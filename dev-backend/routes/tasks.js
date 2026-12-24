@@ -1522,6 +1522,10 @@ router.put('/by-business/:businessId/:id', authenticateToken, async (req, res, n
     if (denied.length > 0) {
       return errorResponse(res, `forbidden_fields:${denied.join(',')}`, 403);
     }
+    // «Cue 에게 맡기기» 창 — 담당자가 이번에 Cue 로 바뀔 때만 종류·직접 지시를 읽는다(services/cueTaskHandoff). 권한 = 담당자 변경과 같다(위에서 통과).
+    const handoff = await require('../services/cueTaskHandoff').readHandoff(task, updates.assignee_id, req.body, { isClient: !!myScope.isClient });
+    if (!handoff.ok) return errorResponse(res, handoff.code, handoff.code === 'member_only' ? 403 : 400);
+    Object.assign(updates, handoff.updates);
     // 알림을 켠 사람 = 발송 대상(담당자와 함께). 끄면 비운다. 권한 검사 뒤에 붙인다(표에 없는 서버 칸).
     if (updates.reminder_minutes !== undefined) updates.reminder_set_by = updates.reminder_minutes === null ? null : myId;
 
@@ -1765,7 +1769,7 @@ router.put('/by-business/:businessId/:id', authenticateToken, async (req, res, n
 
       // 담당자 변경 → Cue 자동 실행(#81) + 새 담당자 알림(본인 지정이면 생략). reassign() 과 같은 함수.
       if (updates.assignee_id !== undefined && updates.assignee_id !== prev.assignee_id) {
-        await taskActions.afterAssigneeChange({ task, prevAssigneeId: prev.assignee_id, actorUserId: req.user.id });
+        await taskActions.afterAssigneeChange({ task, prevAssigneeId: prev.assignee_id, actorUserId: req.user.id, cueInstruction: handoff.instruction });
       } else if (updates.priority_level === 'urgent' && prev.priority_level !== 'urgent') {
         // 미확인 요청을 긴급으로 올린 순간(전이) — 담당자에게 강조 알림. updateFields(AI·Cue)와 같은 함수.
         //   담당자도 같이 바뀌었으면 위 afterAssigneeChange 가 새 담당자에게 같은 알림을 보낸다.

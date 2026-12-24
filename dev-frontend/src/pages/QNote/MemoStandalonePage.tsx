@@ -4,6 +4,7 @@
 // MainLayout 우회 (사이드바/헤더 없음) + MemoPopup 을 standalone 모드로 마운트해 동일 팝업 UI 재사용.
 //
 // route: /memo/:id  (App.tsx 의 ProtectedRoute 안, MainLayout 미적용)
+import TitleHoverTip from '../../components/Common/TitleHoverTip';
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -66,7 +67,8 @@ const MemoStandalonePage: React.FC = () => {
 
   if (pin.mode === 'holder') return <PinHolderView host={pin} label="Q note" />;
 
-  return (
+  return (<>
+    <TitleHoverTip />{/* 이 창에는 MainLayout 이 없다 */}
     <MemoPopup
       open={true}
       onClose={() => window.close()}
@@ -75,7 +77,7 @@ const MemoStandalonePage: React.FC = () => {
       standalone
       pinSlot={<PopoutPinButton host={pin} />}
     />
-  );
+  </>);
 };
 
 export default MemoStandalonePage;

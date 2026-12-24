@@ -2,6 +2,7 @@
 //
 // 제목·접기 화살표·닫기는 부르는 화면이 그린다(업무 칸과 같은 껍데기라서). 상태는 useNoteSummary 한 벌.
 // 요약에 관한 입력은 [AI로 수정] 을 눌렀을 때만 열린다 — 늘 보이는 입력 바는 아래 «AI 추가 요청» 하나다.
+import CueHint from '../Common/CueHint';
 import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -163,6 +164,7 @@ export function NoteSummaryBody({ api, sourceKind, extraError }: {
               ? t('noteSummary.emptyOwner', 'Cue 가 총정리와 간략요약을 함께 만듭니다.')
               : t('noteSummary.emptyReader', '아직 요약이 없어요.')}</EmptyText>
             {isOwner && <Primary type="button" onClick={api.generate} data-testid="note-summary-generate">{t('page.summary.generate', 'Cue 요약')}</Primary>}
+            {isOwner && <CueHint unit="recording" />}
           </Empty>
         )
       ) : mode === 'full' ? (

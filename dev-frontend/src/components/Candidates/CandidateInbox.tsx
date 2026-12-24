@@ -5,6 +5,8 @@
 //   ★ 카드는 공용 TaskCandidateCard(Q talk·Q mail·Q note 와 같은 것) — 출처 줄·사유 메뉴만 얹는다.
 //   ★ 대표·관리자만 [전체 보기](남이 정리할 후보까지 — 단 대표도 볼 수 없는 출처의 후보는 서버가 뺀다).
 //   ★ 실시간: candidate:new / candidate:updated / inbox:refresh 소켓 + 같은 탭 inbox:refresh + 화면 복귀(§16).
+import CueStar from '../Common/CueStar';
+import { useCueHandoff } from '../../hooks/useCueHandoff';
 import { useCueAgentEnabled } from '../../hooks/useCueAgentEnabled';
 import { CueCandidateBar } from '../CueAgent/lazy';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -243,6 +245,12 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
     if (taskId) onRegistered?.(taskId);
   });
   const onReject = (id: number, reason: RejectReason) => act(id, 'reject', { reason }, null);
+  // 맡기기 창이 후보를 업무로 등록한 순간 — 맡기기가 뒤에 실패해도 업무는 만들어졌으니 카드는 뺀다(창이 이어서 말한다)
+  const cueHandoff = useCueHandoff(businessId, { onRegistered: (cid, taskId) => {
+    drop(cid);
+    say('ok', t('candidate.registeredOne', { defaultValue: '업무로 등록했어요' }) as string, openTaskAction(taskId));
+    onRegistered?.(taskId);
+  } });
   // 휴지통 아이콘 — 사유 묻지 않고 바로 버린다(사유 «기타»). 버린 후보는 «이전 후보 보기» 에 기록으로 남는다.
   const onQuickDelete = (id: number) => act(id, 'reject', { reason: 'other' },
     t('candidate.quickDeleted', { defaultValue: '후보를 삭제했어요' }) as string);
@@ -406,6 +414,11 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
                       </ViewSource>
                     )}
                   </SourceLine>
+                  {c.can_act && cueHandoff.canCandidate && (
+                    <HandoffBtn type="button" data-testid="candidate-cue-handoff" disabled={busyId === c.id} onClick={() => cueHandoff.openCandidate(c)}>
+                      <CueStar size={11} />{t('rowAction.cueDelegate')}
+                    </HandoffBtn>
+                  )}
                   {cueAgentOn && (
                     <CueCandidateBar candidateId={c.id} title={c.title} myUserId={myUserId} canAct={c.can_act}
                       suggestion={c.cue_suggestion || null} fromClient={c.author_kind === 'client'}
@@ -453,9 +466,18 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
           })}
         </List>
       )}
+      {cueHandoff.dialog}
     </Wrap>
   );
 };
+
+const HandoffBtn = styled.button`
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; margin: 4px 0 2px;
+  background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; color: #0F766E; font-size: 0.75rem; font-weight: 600; cursor: pointer;
+  &:hover:not(:disabled) { background: #F0FDFA; border-color: #99F6E4; } &:disabled { opacity: 0.6; cursor: default; }
+  &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 1px; }
+  @media (max-width: 640px) { min-height: 44px; }
+`;
 
 export default CandidateInbox;
 

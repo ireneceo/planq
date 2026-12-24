@@ -3,6 +3,7 @@
 // 설계: docs/MAIL_ALIAS_AND_VOICE_DESIGN.md §B
 //   말한다 → 전사 → AI 가 무엇인지 판단(업무·일정·메모·메일) → **미리보기** → 사람이 확인해야 저장.
 //   자동 저장하지 않는다. 잘못 들은 말이 그대로 업무가 되면 그 기능은 두 번 다시 안 쓴다.
+import CueHint from './CueHint';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styled, { keyframes } from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -296,7 +297,7 @@ export default function VoiceCaptureSheet({ onClose }: Props) {
                 <line x1="12" y1="19" x2="12" y2="23" />
               </MicIcon>
             </MicBtn>
-            <MicLabel>{t('voice.tapToSpeak', { defaultValue: '눌러서 말하기' }) as string}</MicLabel>
+            <MicLabel><CueHint action="voice_capture" lead={t('voice.tapToSpeak', { defaultValue: '눌러서 말하기' }) as string} testId="voice-cost" /></MicLabel>
           </Body>
         )}
 

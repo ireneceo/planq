@@ -1,4 +1,5 @@
 // 채팅 설정 통합 모달 — 자동 업무 추출 + 번역 표시 + 참여자 관리 + 프로젝트(read-only)
+import CueHint from '../../components/Common/CueHint';
 import { canManageProjectMembers as canManageProjectMembersOf } from '../../utils/projectMemberPerm';
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -273,7 +274,7 @@ const ChatSettingsModal: React.FC<Props> = ({
                   checked={translationOn} onChange={e => setTranslationOn(e.target.checked)} />
                 <span>{t('settings.translation.enable', '번역 표시 사용')}</span>
               </ToggleLabel>
-              <ToggleHint>{t('settings.translation.hint', '사용 시 메시지에 두 언어가 함께 표시됩니다. 끄면 원문만 보입니다.')}</ToggleHint>
+              <ToggleHint>{t('settings.translation.hint', '사용 시 메시지에 두 언어가 함께 표시됩니다. 끄면 원문만 보입니다.')} <CueHint action="translation" unit="each" testId="chat-translation-cost" /></ToggleHint>
             </ToggleRow>
             {translationOn && (
               <LangRow>

@@ -1,6 +1,7 @@
 // 급여 › 항목 탭 (docs/PAYROLL_DESIGN.md §3.3 · §7.1 · §9) — 지급/공제 항목 정의. 나라별 차이는 «기본 틀» 로만 들어온다.
 //   [+ 항목] CreateDrawer · 행 → ItemDrawer(칸마다 자동저장) · [기본 틀 불러오기] · [AI 로 틀 제안](사람이 고른 것만 추가 — 요율 없음).
 //   ★ 쓰인 항목은 지우지 못하고 «사용» 을 끈다. 확정 회차가 쓰는 항목은 돈의 뜻을 바꾸지 못한다(서버가 막는다).
+import CueHint from '../../components/Common/CueHint';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -231,6 +232,7 @@ function SuggestModal({ businessId, onClose, onAdded }: { businessId: number; on
           <PlanQSelect size="sm" options={kindOpts} value={kindOpts.find((x) => x.value === kind) || null} onChange={(v) => setKind((v as Opt)?.value || 'employment')} /></Field>
         {/* AI 버튼 2단계 규약 — 보조 톤(누르기 전엔 비용이 드는 일이 일어나지 않는다) */}
         <ActionButton tone="secondary" size="md" loading={running} onClick={run} data-testid="payroll-suggest-run">{running ? t('items.suggestModal.running') : t('items.suggestModal.run')}</ActionButton>
+        <CueHint action="payroll_preset" testId="payroll-suggest-cost" />
       </Inline>
       {fallback && <Muted>{t('items.suggestModal.fallback')}</Muted>}
       <PreviewList>

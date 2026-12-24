@@ -2623,7 +2623,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                   {/* 운영 — AI 생성물 재생성 (지시 기반). AI 로 만든 새 문서일 때만 노출 */}
                   {mode === 'new' && aiCtx && (
                     <AiRegenRow>
-                      <AiRegenerateBar busy={regenBusy} onRegenerate={regenerateDoc} />
+                      <AiRegenerateBar busy={regenBusy} cueAction="docs_generate" onRegenerate={regenerateDoc} />
                     </AiRegenRow>
                   )}
                   {/* 툴바를 위 MetaRow 회색 구분선에 바로 붙인다(Body gap 16 상쇄) — 편집 상단 여백 제거(Irene) */}

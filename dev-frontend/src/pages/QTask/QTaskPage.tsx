@@ -1,3 +1,6 @@
+import CueStar from '../../components/Common/CueStar';
+import CueEstimateButton from '../../components/QTask/CueEstimateButton';
+import { useCueHandoff } from '../../hooks/useCueHandoff';
 import React, { Fragment, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import PersonName from '../../components/Common/PersonName';
 import { useTableColumns } from '../../hooks/useTableColumns';
@@ -430,6 +433,7 @@ const QTaskPage:React.FC=()=>{
   const cueAgentOn=useCueAgentEnabled();
   const[cueIds,setCueIds]=useState<Set<number>|null>(null);   // 필터 «Cue» 가 고른 업무 id(null = 거르지 않음)
   const[cueDelegateId,setCueDelegateId]=useState<number|null>(null);
+  const cueHandoff=useCueHandoff(bizId,{onDone:({taskId,task})=>{ if(task) setAllTasks(prev=>prev.map(x=>x.id===taskId?{...x,...task}:x) as never[]); }});
   // #250 — 태그 필터. ★ 이 값은 `filtered`(보기 옵션) 에만 들어간다.
   //   weekSet / displayPriorityMap / 서버 재인덱스 입력에는 **절대 닿지 않는다** —
   //   보기 옵션이 우선순위 번호의 정본 집합을 좁히면 필터 밖 업무의 번호와 충돌한다
@@ -643,8 +647,6 @@ const QTaskPage:React.FC=()=>{
   }, [searchParams, setSearchParams]);
   // 지연 뱃지 quick chip popover (사용자 요청: 마감 지난 업무 즉시 갱신 안내)
   const[delayChipsForId,setDelayChipsForId]=useState<number|null>(null);
-  // AI 예측시간 호출 상태 (per task)
-  const[aiEstLoading,setAiEstLoading]=useState<Record<number,boolean>>({});
   const[aiEstFlash,setAiEstFlash]=useState<Record<number,boolean>>({});
   const[requestedComments,setRequestedComments]=useState<CommentRow[]>([]);
   // 업무 후보 = «내가 정리할 것»(확인 필요·Q task 배지와 같은 서버 함수 · 2-C R10) + 실시간
@@ -1500,22 +1502,12 @@ const QTaskPage:React.FC=()=>{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[todayStr]);
 
-  // AI 예측시간 추천 — 호출 → input 자동 fill + 1초 flash + DB 저장
-  const requestAiEstimate=useCallback(async(taskId:number)=>{
-    setAiEstLoading(prev=>({...prev,[taskId]:true}));
-    try{
-      const r=await apiFetch(`/api/tasks/${taskId}/estimate/ai`,{method:'POST',headers:{'Content-Type':'application/json'}});
-      const j=await r.json();
-      if(!r.ok||!j.success)return;
-      const v=Number(j.data.value);
-      if(!Number.isFinite(v))return;
-      // 입력값 채우기 + DB 저장 (saveField → user 이력 자동 기록)
-      saveField(taskId,'estimated_hours',v);
-      setAiEstFlash(prev=>({...prev,[taskId]:true}));
-      window.setTimeout(()=>setAiEstFlash(prev=>{const n={...prev};delete n[taskId];return n;}),1200);
-    }catch{/* ignore */}
-    finally{setAiEstLoading(prev=>{const n={...prev};delete n[taskId];return n;});}
-  },[]);
+  // Cue 예측 [적용] — 답을 보여 주는 칩(CueEstimateButton)에서 눌렀을 때만 저장한다
+  const applyEstimate=(taskId:number,v:number)=>{
+    saveField(taskId,'estimated_hours',v);
+    setAiEstFlash(prev=>({...prev,[taskId]:true}));
+    window.setTimeout(()=>setAiEstFlash(prev=>{const n={...prev};delete n[taskId];return n;}),1200);
+  };
   useListKeyboardNav<number>({
     itemIds:taskItemIds,
     activeId:detailTaskId,
@@ -2375,7 +2367,7 @@ const QTaskPage:React.FC=()=>{
                       {/* 폰에서는 접는다 — 복사·삭제는 상세에서, 아래에 추가는 [+ 업무 추가] 로 */}
                       <DesktopOnly>
                       <TaskRowActionMenu
-                        onCueDelegate={cueAgentOn && task.assignee_id===myId ? () => setCueDelegateId(task.id) : undefined}
+                        onCueDelegate={cueAgentOn ? (task.assignee_id===myId ? () => setCueDelegateId(task.id) : undefined) : (cueHandoff.can(task) ? () => cueHandoff.open(task) : undefined)}
                         onAddBelow={() => { setNewBelowTitle(''); setAddingBelowId(task.id); }}
                         onCopy={async () => {
                           const r = await apiFetch(`/api/tasks/${task.id}/copy`, { method: 'POST' });
@@ -2667,14 +2659,15 @@ const QTaskPage:React.FC=()=>{
                               </AiInlineBadge>
                             )}
                             {editable && e===0 && (
-                              <AiSparkBtn type="button" disabled={!!aiEstLoading[task.id]}
-                                onClick={ev=>{ev.stopPropagation();requestAiEstimate(task.id);}}
-                                title={t('list.aiEstimate','Cue 예측 다시 만들기') as string}
-                                aria-label={t('list.aiEstimate','Cue 예측 다시 만들기') as string}>
-                                {aiEstLoading[task.id]
-                                  ? <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><circle cx="12" cy="12" r="9" strokeDasharray="40 16"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite"/></circle></svg>
-                                  : <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z"/></svg>}
-                              </AiSparkBtn>
+                              <CueEstimateButton taskId={task.id} onApply={v=>applyEstimate(task.id,v)}>
+                                {({onClick,disabled,loading:asking,tip})=>(
+                                  <AiSparkBtn type="button" disabled={disabled} onClick={onClick} {...tip} data-testid="list-cue-estimate" aria-label={t('estPreview.button') as string}>
+                                    {asking
+                                      ? <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><circle cx="12" cy="12" r="9" strokeDasharray="40 16"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite"/></circle></svg>
+                                      : <CueStar size={10} />}
+                                  </AiSparkBtn>
+                                )}
+                              </CueEstimateButton>
                             )}
                           </EstWrap>
                       </>),
@@ -3014,6 +3007,7 @@ const QTaskPage:React.FC=()=>{
         }}
       />
       {/* ── 탭별 기본 패널 — 항상 렌더. 상세 드로어는 position:fixed로 덮음. ── */}
+      {cueHandoff.dialog}
       {cueAgentOn && cueDelegateId!=null && <CueDelegateDialog taskId={cueDelegateId} onClose={()=>setCueDelegateId(null)} />}
       {isNarrow && rightOverlayOpen && <RightPanelBackdrop onClick={()=>setRightOverlayOpen(false)} />}
       {isNarrow && !detailTaskId && (

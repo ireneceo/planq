@@ -4,6 +4,7 @@
 //   작은 팝업 형태는 안될 것 같아.» — 앱 안 미리보기(PostPreviewModal)는 760px 상자라 표·넓은 본문이 잘리고 버튼도 없었다.
 // 새 화면을 그리지 않는다 — 문서 상세와 **같은 화면**(PostsPage 고정 모드 = 프로젝트 «메뉴에 추가한 문서» 탭과 같은 길)을
 //   사이드바·탭 없이 창 하나에 얹는다(utils/docWindow.openDocWindow 가 연다). 권한은 서버 문서 조회가 그대로 판정한다.
+import TitleHoverTip from '../../components/Common/TitleHoverTip';
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
@@ -45,6 +46,7 @@ const DocStandalonePage: React.FC = () => {
   if (!where) return <Shell><Center>{t('docPopout.loading', '문서를 불러오는 중…') as string}</Center></Shell>;
   return (
     <Shell data-testid="doc-popout">
+      <TitleHoverTip />{/* 이 창에는 MainLayout 이 없다 */}
       <PostsPage
         scope={where.projectId
           ? { type: 'project', businessId: where.businessId, projectId: where.projectId }

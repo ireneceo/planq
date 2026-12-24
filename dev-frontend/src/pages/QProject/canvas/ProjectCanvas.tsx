@@ -1,5 +1,7 @@
 // 프로젝트 캔버스 (D3 #65) — 전략(Why)→실행(How)→산출물·추적을 한 화면에.
 // 컨설팅 논리(SCQA·피라미드·MECE) 구조. /api/projects/:id/canvas 단일 집계 + 실시간(§16).
+import CanvasDraftPreview from './CanvasDraftPreview';
+import { useCueButton } from '../../../hooks/useCueCost';
 import PersonName from '../../../components/Common/PersonName';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styled, { keyframes } from 'styled-components';
@@ -15,7 +17,7 @@ import ScheduleTimeline from '../../../components/Common/ScheduleTimeline';
 import { STATUS_COLOR, type StatusCode } from '../../../utils/taskLabel';
 import { FileTextIcon, AlertTriangleIcon } from '../../../components/Common/Icons';
 import {
-  getCanvas, patchStrategy, aiDraftCanvas,
+  getCanvas, patchStrategy, aiDraftCanvas, applyCanvasDraft, type CanvasDraft,
   type CanvasData, type StrategyKey, type CanvasTaskBrief, type CanvasSource,
 } from '../../../services/projectCanvas';
 import { AutoGenBadge } from '../../../components/Common/SourceHint';
@@ -100,16 +102,22 @@ export default function ProjectCanvas({ projectId, businessId, readOnly = false 
     await patchStrategy(projectId, { [key]: value });
   }, [projectId]);
 
-  // ⑤ AI 초안 생성 — 빈 전략·지표·추진과제를 AI가 채움(비파괴). 중복 제출 가드 + 실패 표면화.
+  // ⑤ Cue 채우기 — 빈 전략·지표·추진과제에 넣을 것을 먼저 보여 주고 [적용] 때만 저장(비파괴).
   const [aiBusy, setAiBusy] = useState(false);
   const [aiMsg, setAiMsg] = useState<string | null>(null);
+  const [aiDraft, setAiDraft] = useState<CanvasDraft | null>(null);
+  const [aiApplying, setAiApplying] = useState(false);
+  const [aiApplyErr, setAiApplyErr] = useState(false);
+  const cue = useCueButton({ action: 'canvas_draft', loading: aiBusy });
   const runAiDraft = useCallback(async () => {
     if (aiBusy) return;
     setAiBusy(true); setAiMsg(null);
     try {
+      setAiDraft(null);
       const res = await aiDraftCanvas(projectId);
-      await silentLoad();
-      if (!res.strategy_filled && !res.metrics_filled && !res.workstreams_created) {
+      if (Object.keys(res.strategy).length || res.metrics.length || res.workstreams.length) {
+        setAiDraft(res);
+      } else {
         // ★ #358 — 빈 결과에는 두 가지 뜻이 있다. 구분하지 않으면 문구가 거짓말이 된다.
         //   ① 이미 채워져 있어서 채울 게 없었다
         //   ② 근거가 부족해 AI 가 **일부러** 안 만들었다 (개수를 채우려고 일반론을 지어내지 않는다)
@@ -124,7 +132,14 @@ export default function ProjectCanvas({ projectId, businessId, readOnly = false 
         ? t('canvas.ai.unavailable', { defaultValue: 'Cue 를 잠시 사용할 수 없어요. 잠시 후 다시 시도해 주세요.' }) as string
         : t('canvas.ai.failed', { defaultValue: '초안 생성에 실패했어요. 잠시 후 다시 시도해 주세요.' }) as string);
     } finally { setAiBusy(false); }
-  }, [aiBusy, projectId, silentLoad, t]);
+  }, [aiBusy, projectId, t]);
+  const applyAiDraft = async () => {
+    if (!aiDraft || aiApplying) return;
+    setAiApplying(true); setAiApplyErr(false);
+    try { await applyCanvasDraft(projectId, aiDraft); setAiDraft(null); await silentLoad(); }
+    catch { setAiApplyErr(true); }
+    finally { setAiApplying(false); }
+  };
 
   if (loading) return <Skeleton><SkelBar style={{ width: '40%' }} /><SkelBlock /><SkelBlock /></Skeleton>;
   if (error || !data) return <ErrorBox><AlertTriangleIcon size={20} /><div>{t('canvas.loadError')}</div><Retry type="button" onClick={silentLoad}>{t('canvas.retry')}</Retry></ErrorBox>;
@@ -155,13 +170,17 @@ export default function ProjectCanvas({ projectId, businessId, readOnly = false 
       {/* ───── ⑤ AI 초안 채우기 (편집 모드) — 빈 항목만, 수정 가능 ───── */}
       {!readOnly && (
         <AiBar>
-          <AiBtn type="button" onClick={runAiDraft} disabled={aiBusy}>
+          <AiBtn type="button" onClick={runAiDraft} disabled={aiBusy || aiApplying} {...cue.tip} data-testid="canvas-cue-fill">
             {aiBusy ? <AiSpinner aria-hidden /> : <CueStar size={12} />}
-            {t('canvas.ai.draftBtn', { defaultValue: 'Cue 채우기' }) as string}
+            {t('canvas.ai.draftBtn', { defaultValue: 'Cue 채우기' }) as string}{cue.suffix}
           </AiBtn>
           <AiHint>{t('canvas.ai.hint', { defaultValue: '빈 전략·지표·추진과제를 Cue 가 초안으로 채워요. 언제든 수정할 수 있어요.' }) as string}</AiHint>
           {aiMsg && <AiMsg role="status">{aiMsg}</AiMsg>}
         </AiBar>
+      )}
+      {!readOnly && aiDraft && (
+        <CanvasDraftPreview draft={aiDraft} busy={aiApplying} error={aiApplyErr ? t('canvas.ai.applyFailed') as string : null}
+          onApply={applyAiDraft} onDiscard={() => { setAiDraft(null); setAiApplyErr(false); }} />
       )}
 
       {/* ───── 일정 진행 타임라인 ★ (시그니처) ───── */}

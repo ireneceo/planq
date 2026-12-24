@@ -15,6 +15,7 @@
 //
 // 저장 경로는 종전 그대로 `saveAsClient` 다(생성 로직을 두 벌로 만들지 않는다).
 //   원문은 **첫 상담 기록**으로 함께 남는다. 값이 틀리면 확인 단계에서 고친다.
+import CueHint from '../Common/CueHint';
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -163,7 +164,7 @@ const SaleCueBar: React.FC<Props> = ({ businessId, onCreated }) => {
       </BarRow>
 
       {stage === 'idle' && draft.text && (
-        <SubHint>{t('cuebar.hintEnter', { defaultValue: 'Enter 로 Cue 에게 보내기 · Shift+Enter 줄바꿈' }) as string}</SubHint>
+        <SubHint><CueHint action="extract" lead={t('cuebar.hintEnter', { defaultValue: 'Enter 로 Cue 에게 보내기 · Shift+Enter 줄바꿈' }) as string} testId="sale-cue-cost" /></SubHint>
       )}
       {stage === 'idle' && err && <ErrorMsg role="alert">{err}</ErrorMsg>}
 

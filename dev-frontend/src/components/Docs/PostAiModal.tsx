@@ -5,6 +5,9 @@
 // 컨텍스트 우선순위 (새 문서 모드만 해당):
 //   1. props.projectId (page-level) → selector 숨김
 //   2. workspace 스코프 → client/project selector 표시
+import CueHint from '../Common/CueHint';
+import CueRemainNote from './CueRemainNote';
+import { useCueCostText } from '../../hooks/useCueCost';
 import React, { useState, useEffect, useMemo } from 'react';
 // 연결 입력 문구는 한 곳에서 온다 (화면마다 적으면 갈라진다)
 import { CONNECT_PROMPT } from '../../components/Common/connectPrompts';
@@ -103,6 +106,7 @@ const PostAiModal: React.FC<Props> = ({ open, onClose, businessId, projectId: pa
       .catch(() => { /* status fetch 실패 — hint 미표시 */ });
     return () => { mounted = false; };
   }, [open, businessId]);
+  const costText = useCueCostText(mode === 'brief' ? 'brief' : 'docs_generate');   // 숫자는 서버가 준다
   const cueRemaining = cueUsage?.limit != null ? Math.max(0, cueUsage.limit - cueUsage.current) : null;
   const cueNearLimit = cueUsage?.limit != null && cueUsage.current / cueUsage.limit >= 0.8;
   const cueOverLimit = cueUsage?.limit != null && cueUsage.current >= cueUsage.limit;
@@ -542,18 +546,13 @@ const PostAiModal: React.FC<Props> = ({ open, onClose, businessId, projectId: pa
           )}
           {/* 사이클 N+20 — Cue 잔여 hint (AI 모드만). 초과 임박/도달 시 강조. */}
           {intent === 'ai' && cueUsage && cueUsage.limit != null && (mode === 'brief' || mode === 'new') && (
-            <CueHint $danger={cueOverLimit} $warn={cueNearLimit && !cueOverLimit}>
-              {cueOverLimit
-                ? t(purchaseCopyKeys('ai.cueOver'), { defaultValue: 'Cue 한도 초과 — 플랜을 업그레이드해야 진행할 수 있어요.' }) as string
-                : cueNearLimit
-                  ? t('ai.cueNear', { remaining: cueRemaining, defaultValue: '잔여 {{remaining}}회 — 진행 시 확인 모달이 뜹니다.' }) as string
-                  : t('ai.cueNormal', { used: cueUsage.current, limit: cueUsage.limit, defaultValue: 'Cue 1회 (이번 달 {{used}}/{{limit}})' }) as string}
-            </CueHint>
+            <CueRemainNote used={cueUsage.current} limit={cueUsage.limit} remaining={cueRemaining} near={cueNearLimit} over={cueOverLimit} cost={costText} />
           )}
           {error && <ErrorBox>{error}</ErrorBox>}
         </Body>
 
         <Footer>
+          {intent === 'ai' && (mode === 'brief' || mode === 'new') && !(cueUsage && cueUsage.limit != null) && <CueHint action={mode === 'brief' ? 'brief' : 'docs_generate'} />}
           <SecondaryBtn type="button" onClick={onClose} disabled={busy}>{t('cancel', '취소')}</SecondaryBtn>
           <PrimaryBtn type="button" $accent={intent === 'ai'} onClick={submit} disabled={busy || !canSubmit || cueOverLimit}>
             {busy ? (
@@ -591,7 +590,8 @@ const PostAiModal: React.FC<Props> = ({ open, onClose, businessId, projectId: pa
                   used: cueUsage.current,
                   limit: cueUsage.limit,
                   remaining: cueRemaining,
-                  defaultValue: '이번 달 Cue {{used}}/{{limit}} — {{remaining}}회 남음. 이 작업은 1회 씁니다.',
+                  cost: costText || 'Cue',
+                  defaultValue: '이번 달 Cue {{used}}/{{limit}} — {{remaining}}회 남음. 이 작업: {{cost}}',
                 }) as string}
               </ConfirmDesc>
               <ConfirmActions>
@@ -749,15 +749,6 @@ const Spinner = styled.span`
 `;
 
 // 사이클 N+20 — Cue 한도 hint + 확인 모달 styled
-const CueHint = styled.div<{ $danger?: boolean; $warn?: boolean }>`
-  margin-top: 8px;
-  padding: 8px 12px;
-  background: ${p => p.$danger ? '#FEF2F2' : p.$warn ? '#FFFBEB' : '#F0FDFA'};
-  border: 1px solid ${p => p.$danger ? '#FECACA' : p.$warn ? '#FDE68A' : '#99F6E4'};
-  color: ${p => p.$danger ? '#991B1B' : p.$warn ? '#78350F' : '#0F766E'};
-  border-radius: 8px;
-  font-size: 0.75rem; font-weight: 500;
-`;
 const ConfirmOverlay = styled.div`
   position: absolute; inset: 0;
   background: rgba(15,23,42,0.45);

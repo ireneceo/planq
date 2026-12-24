@@ -158,6 +158,7 @@ export default function NoteAiRequest({
       {canRequest && (
       <MailAiBar
         testId="qnote-ai-request-bar"
+        cueUnit="recording"
         inputRef={inputRef}
         value={input}
         onChange={setInput}

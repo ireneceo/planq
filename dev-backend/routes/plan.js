@@ -6,7 +6,7 @@ const { authenticateToken, checkBusinessAccess } = require('../middleware/auth')
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const planEngine = require('../services/plan');
 const { PLANS, PLAN_ORDER, ADDONS, toPublicJson, planAtLeast, getAddon, listAddonsForPlan,
-  bonusMonthsForTrialOption, trialDaysFor } = require('../config/plans');
+  bonusMonthsForTrialOption, trialDaysFor, CUE_ACTION_WEIGHTS } = require('../config/plans');
 const { sequelize } = require('../config/database');
 const { isWorkspaceAdminReq } = require('../middleware/access_scope');
 const { adminCheckoutDenial } = require('../services/adminCheckoutGuard');
@@ -27,6 +27,12 @@ router.get('/catalog', authenticateToken, async (req, res, next) => {
     const catalog = PLAN_ORDER.map(code => toPublicJson(code));
     successResponse(res, catalog);
   } catch (error) { next(error); }
+});
+
+// ─── Cue 횟수(기능별 무게) — 화면의 «Cue N회» 는 전부 이 응답을 읽는다(숫자를 화면·문구에 적지 않는다 · CUE_UNIFY_DESIGN 5-4) ───
+//   표에 없는 기능 = default(1). 기록(recordUsage)·사전 검사(plan.can)와 같은 표.
+router.get('/cue-weights', authenticateToken, (req, res) => {
+  successResponse(res, { weights: CUE_ACTION_WEIGHTS, default: 1 });
 });
 
 // ─── PlanQ SaaS 결제 계좌 (자체결제 P-2) ───

@@ -1,6 +1,7 @@
 // 청구서 발행 창 [AI 작성] — 재료(고객 단서·고객·문서·파일·붙여넣은 글)를 받아 서버가 뽑은 값을 보여 주고,
 //   [발행 창에 채우기] 를 누르면 부모(NewInvoiceModal)가 폼에 넣는다. 여기서는 저장·발행하지 않는다.
 // 설계 docs/INVOICE_AI_DRAFT_DESIGN.md §7 (Fable 2026-10-24). 껍데기는 StandardModal · 첨부는 AttachmentField(새로 그리지 않는다).
+import CueHint from '../../components/Common/CueHint';
 import { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -83,6 +84,7 @@ export default function InvoiceAiDraftModal({ open, onClose, businessId, clientO
   return (
     <StandardModal open={open} onClose={onClose} title={t('newInvoice.ai.title') as string} size="lg"
       footer={<>
+        <CueHint action="extract" testId="invoice-ai-cost" />
         <ModalActionButton variant="secondary" onClick={onClose}>{t('newInvoice.actions.cancel')}</ModalActionButton>
         <ModalActionButton variant="ai" onClick={run} disabled={busy || !hasMaterial} data-testid="invoice-ai-run">
           {busy ? t('newInvoice.ai.running') : (d ? t('newInvoice.ai.rerun') : t('newInvoice.ai.run'))}

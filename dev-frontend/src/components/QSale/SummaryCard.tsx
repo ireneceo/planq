@@ -4,6 +4,7 @@
 // ★ 문장마다 근거를 보여주고, 근거가 없으면 회색으로 그렇게 말한다 — 환각을 사용자가 보는 자리에서 거른다.
 //   근거를 누르면 타임라인이 그 항목들만 보여준다(§10.6 ①).
 // ★ 상세 화면에서 떼어냈다(파일 800줄 상한) — 같은 카드를 다른 화면에서도 쓸 수 있다.
+import { useCueButton } from '../../hooks/useCueCost';
 import { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +28,7 @@ export default function SummaryCard({ businessId, clientId, onFilterRefs, refFil
   const { formatDateTime } = useTimeFormat();
   const [status, setStatus] = useState<SummaryStatus | null>(null);
   const [busy, setBusy] = useState(false);
+  const cue = useCueButton({ action: 'summary', unit: 'saved', loading: busy });
   const [msg, setMsg] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -75,8 +77,8 @@ export default function SummaryCard({ businessId, clientId, onFilterRefs, refFil
           {status && (status.new_items > 0
             ? <StaleChip data-testid="sale-summary-stale">{t('summary.stale', { count: status.new_items }) as string}</StaleChip>
             : status.has_summary && <Dim>{t('summary.upToDate') as string}</Dim>)}
-          <MiniBtn type="button" data-testid="sale-summary-refresh" disabled={busy} onClick={() => refresh(false)}>
-            {busy ? (t('summary.refreshing') as string) : (t('summary.refresh') as string)}
+          <MiniBtn type="button" data-testid="sale-summary-refresh" disabled={busy} onClick={() => refresh(false)} {...cue.tip}>
+            {busy ? (t('summary.refreshing') as string) : (t('summary.refresh') as string)}{cue.suffix}
           </MiniBtn>
         </Meta>
       </Head>
@@ -131,7 +133,7 @@ export default function SummaryCard({ businessId, clientId, onFilterRefs, refFil
           <Plain>{status.summary}</Plain>
           <Row>
             <MiniBtn type="button" onClick={() => { setDraft(status.summary || ''); setEditing(true); }}>{t('summary.edit') as string}</MiniBtn>
-            {status.manual && <MiniBtn type="button" disabled={busy} onClick={() => refresh(true)}>{t('summary.regenerate') as string}</MiniBtn>}
+            {status.manual && <MiniBtn type="button" disabled={busy} onClick={() => refresh(true)} {...cue.tip}>{t('summary.regenerate') as string}{cue.suffix}</MiniBtn>}
           </Row>
         </>
       ) : (

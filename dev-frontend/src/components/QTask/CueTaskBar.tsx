@@ -2,6 +2,7 @@
 // 캐주얼하게 한마디 → Cue(AI 팀원)가 업무로 정리 → 인라인 미리보기 → [추가].
 // 모달 아님(제자리 인라인). 백엔드는 분해 모달과 동일 재사용: /api/tasks/ai-create(+/confirm).
 // 생성 후 socket task:new 가 리스트 자동 반영 (실시간 §16). 카드는 AiCandidateCard 공유.
+import CueHint from '../Common/CueHint';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 // styled 는 이 파일에 더 남아 있지 않다 — 껍데기는 Common/cueBarShell 한 곳이다
 import { useTranslation } from 'react-i18next';
@@ -216,7 +217,7 @@ export default function CueTaskBar({ businessId, members, projectId = null, cont
       </BarRow>
 
       {stage === 'idle' && prompt && (
-        <SubHint>{t('ai.bar.hintEnter', 'Enter 로 Cue 에게 보내기 · @이름을 넣으면 그 사람에게 배정 · Shift+Enter 줄바꿈')}</SubHint>
+        <SubHint><CueHint action="ai_task_create" lead={t('ai.bar.hintEnter', 'Enter 로 Cue 에게 보내기 · @이름을 넣으면 그 사람에게 배정 · Shift+Enter 줄바꿈')} testId="cue-bar-cost" /></SubHint>
       )}
       {stage === 'idle' && error && <ErrorMsg role="alert">{error}</ErrorMsg>}
       {stage === 'idle' && notice && <NoticeMsg role="status">{notice}</NoticeMsg>}
@@ -268,7 +269,7 @@ export default function CueTaskBar({ businessId, members, projectId = null, cont
                 {t('ai.bar.editInForm', '자세히 편집')}
               </ModalActionButton>
             )}
-            <AiRegenerateBar busy={submitting} size="sm" onRegenerate={(ins) => send(ins)} />
+            <AiRegenerateBar busy={submitting} size="sm" cueAction="ai_task_create" onRegenerate={(ins) => send(ins)} />
             <ModalActionButton variant="secondary" onClick={reset} disabled={submitting}>{t('ai.bar.close', '닫기')}</ModalActionButton>
           </Actions>
         </Drop>

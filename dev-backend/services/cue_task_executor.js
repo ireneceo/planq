@@ -131,12 +131,14 @@ function feedbackBlock(opts) {
   return lines.length ? `\n\n# 이번 요청에 반영해야 할 사용자 피드백\n${lines.join('\n')}\n` : '';
 }
 
+/** 요약할 재료 = 설명·본문(제목만으로는 요약할 것이 없다) — 맡기기 창(cueTaskHandoff)도 같은 판정으로 먼저 거절한다 */
+function hasSummaryMaterial(task) {
+  return taskMaterial(task, 4000).length - String(task.title || '').length >= 20;
+}
+
 async function execSummarize(task, ctx, opts = {}) {
   const seed = taskMaterial(task, 4000);
-  // 요약할 재료 = 설명·본문(제목만으로는 요약할 것이 없다)
-  if (seed.length - String(task.title || '').length < 20) {
-    return { ok: false, reason: 'no_content_to_summarize' };
-  }
+  if (!hasSummaryMaterial(task)) return { ok: false, reason: 'no_content_to_summarize' };
   const r = await llm(
     '너는 회의 요약 전문가. 핵심 결정·액션 아이템·리스크를 3개 bullet 으로 요약. 한국어.',
     `다음 내용을 요약하세요.\n\n${seed}${feedbackBlock(opts)}`,
@@ -395,4 +397,4 @@ async function executeForTaskInner(taskId, opts = {}) {
   return { ok: true, task_id: task.id, status: 'reviewing', acting_for: ctx.principalId };
 }
 
-module.exports = { executeForTask };
+module.exports = { hasSummaryMaterial, executeForTask };

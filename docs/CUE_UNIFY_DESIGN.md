@@ -316,6 +316,11 @@ AI 가 아닌 것(이름에 «자동» 이 있을 뿐): 접수 확인 자동 회
 
 1단계는 0단계와 독립이라 먼저 나가도 된다. 2~3은 1 뒤.
 
+**2·3단계 한 것 (2026-12-24 · 방 50379c6b)**
+- 횟수: 정본 `config/plans.js CUE_ACTION_WEIGHTS` → `GET /api/plan/cue-weights` → `hooks/useCueCost.ts` → `CueHint`(창·입력줄) · `useCueButton`(바로 도는 단추의 말풍선, 2회 이상은 글자 뒤에 늘). 문구에 숫자를 박으면 가드 `cuename` 이 막는다. 업무 예측은 «Cue 횟수 안 씀»(0).
+- 미리보기: 공용 상자 `CuePreviewBox`(보고서 지금/새 글 · 캔버스 넣을 칸), 예측은 `CueEstimateButton` 칩. 서버도 저장하지 않는다 — `estimate/ai` 는 이력도 안 남기고, `canvas/ai-draft` 는 초안만, `canvas/ai-draft/apply` 가 **그때 아직 빈 칸만** 저장(횟수 없음).
+- 맡기기: `CueHandoffDialog` + `useCueHandoff`(보임 판정 한 곳 — 작성자·대표·관리자 ∧ 고객 아님 ∧ 끝나지 않은 업무). 담당자 변경 PUT 에 `cue_kind`·`cue_instruction` 을 얹고 `services/cueTaskHandoff.js` 가 검사 — 요약할 글이 없거나 대화가 없는 답장은 담당을 바꾸기 전에 거절한다. 내 PC 의 Cue(에이전트)가 켜져 있으면 그쪽 창이 대신 뜬다.
+
 ---
 
 ## 7. 고객 안내 문구 초안

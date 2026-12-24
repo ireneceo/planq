@@ -361,7 +361,7 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
               testId="memo-ai-summary"
               pressed={aiPanel === 'summary'}
               loading={summarizing}
-              onClick={toggleSummary}
+              onClick={toggleSummary} cueUnit="recording"
               label={summarizing ? (t('page.summary.generating', '생성 중...') as string) : (t('memoAi.summary', 'Cue 요약') as string)}
               title={t('noteSummary.emptyOwner', 'Cue 가 총정리와 간략요약을 함께 만듭니다.') as string}
             />
@@ -533,7 +533,7 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
                 <MemoSummaryTitle>{t('page.tasks.title', '업무')}</MemoSummaryTitle>
                 <MemoSummaryActions>
                   <AiAssistButton
-                    onClick={noteTasks.extract}
+                    onClick={noteTasks.extract} cueAction="task_extraction"
                     loading={noteTasks.extracting}
                     label={noteTasks.extracting ? (t('page.tasks.extracting', '추출 중...') as string) : (t('page.tasks.extract', '업무 추출') as string)}
                     title={t('page.tasks.emptyHint', '회의에서 실행할 업무를 Cue 가 찾아 후보로 제안합니다.') as string}

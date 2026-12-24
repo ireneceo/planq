@@ -77,15 +77,21 @@ export async function patchStrategy(projectId: number, patch: Partial<CanvasStra
 }
 
 // ⑤ AI 캔버스 초안 생성 — 빈 전략·지표·추진과제를 AI가 초안으로 채운다(비파괴). 실패 시 throw(message).
-export interface AiDraftResult {
-  strategy_filled: number;
-  metrics_filled: number;
-  workstreams_created: number;
+/** «Cue 채우기» 미리보기 — 빈 칸에 넣을 것만. 저장은 applyCanvasDraft 에서만(2026-12-24). */
+export interface CanvasDraft {
+  strategy: Partial<Record<StrategyKey, string>>;
+  metrics: { label: string; target?: string; unit?: string }[];
+  workstreams: { title: string; description?: string }[];
   /** #358 — 아무것도 못 채웠을 때 그 이유. 빈 문자열이면 "이미 채워져 있어서" 라는 뜻이다. */
   insufficient_reason?: string;
 }
-export async function aiDraftCanvas(projectId: number): Promise<AiDraftResult> {
+export async function aiDraftCanvas(projectId: number): Promise<CanvasDraft> {
   return jsonOf(await apiFetch(`/api/projects/${projectId}/canvas/ai-draft`, { method: 'POST' }));
+}
+export async function applyCanvasDraft(projectId: number, d: CanvasDraft): Promise<{ strategy_filled: number; metrics_filled: number; workstreams_created: number }> {
+  return jsonOf(await apiFetch(`/api/projects/${projectId}/canvas/ai-draft/apply`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ strategy: d.strategy, metrics: d.metrics, workstreams: d.workstreams }),
+  }));
 }
 
 export async function putSuccessMetrics(projectId: number, metrics: SuccessMetric[]): Promise<SuccessMetric[]> {

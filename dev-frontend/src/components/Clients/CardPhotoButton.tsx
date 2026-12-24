@@ -2,6 +2,7 @@
 //   설계 docs/NAME_CARD_V3_STRATEGY.md 9절 결정 3. 저장하지 않는다 — 읽은 값은 폼으로만 가고 사람이 확인해 저장한다.
 //   ★ 사진은 글자를 읽기 위해 OpenAI(미국)로 간다 — 처음 쓸 때 한 번 확인창(사람마다 한 번, 이 기기에 기억).
 //   실패는 이유를 말한다(한도·AI 없음·사진 못 읽음). AI 가 없어도 «직접 입력» 으로 이어진다(부르는 쪽이 빈 폼을 연다).
+import { useCueButton } from '../../hooks/useCueCost';
 import React, { useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +29,7 @@ const CardPhotoButton: React.FC<Props> = ({ businessId, onRead }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
+  const cue = useCueButton({ action: 'card_read', title: t('cardPhoto.button') as string });
 
   const start = () => {
     if (busy) return;
@@ -46,7 +48,7 @@ const CardPhotoButton: React.FC<Props> = ({ businessId, onRead }) => {
   return (
     <>
       <IconBtn type="button" onClick={start} disabled={busy} aria-busy={busy} data-testid="sale-card-photo"
-        title={t('cardPhoto.button') as string} aria-label={t('cardPhoto.button') as string}>
+        {...cue.tip} aria-label={t('cardPhoto.button') as string}>
         {busy ? <Spinner aria-hidden /> : (
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" />

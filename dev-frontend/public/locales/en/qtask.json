@@ -1111,7 +1111,8 @@
       "genScr": "Cue summary",
       "genScrLoading": "Cue is writing…",
       "genScrTitle": "Auto-writes a Situation-Complication-Resolution (SCR) summary from the report data",
-      "genScrErr": "Couldn't create the Cue summary. Please try again shortly."
+      "genScrErr": "Couldn't create the Cue summary. Please try again shortly.",
+      "applyErr": "Could not apply. Please try again."
     },
     "project": {
       "retry": "Retry",
@@ -1317,7 +1318,7 @@
     "contextWorkspace": "Workspace members are auto-injected.",
     "promptLabel": "Work to add",
     "promptHint": "One line gets split into steps; a numbered or line-by-line list is added one task per item.",
-    "projectPlanCost": "One line builds a full project schedule and uses 8 Cue actions. A list uses 1.",
+    "projectPlanCost": "One line builds a full project schedule and uses {{plan}} Cue. A list uses {{list}}.",
     "placeholder": "e.g. Launch the WordPress blog within a month — design to SEO\nor as a list:\n1. Send the quote\n2. Clean up meeting notes",
     "submitHint": "Create",
     "loadingTitle": "Cue is splitting this into tasks",
@@ -2052,5 +2053,39 @@
     "failed": "Couldn't send for review — {{reason}}",
     "writeNote": "Add a note",
     "dismiss": "Close"
+  },
+  "estPreview": {
+    "button": "Get a Cue time estimate",
+    "value": "Cue estimate: {{h}} h",
+    "apply": "Apply",
+    "failed": "Could not estimate. Please try again shortly."
+  },
+  "handoff": {
+    "title": "Hand off to Cue",
+    "what": "What should it do",
+    "kind": {
+      "summarize": "Summarize",
+      "draft_reply": "Draft a reply",
+      "categorize": "Sort",
+      "research": "Research"
+    },
+    "replyOff": "Reply drafts need a task that came from a conversation.",
+    "instruction": "Your instructions (optional)",
+    "instructionPh": "e.g. Decisions only, keep it short",
+    "who": "Who does it",
+    "whoDesc": "Summarizes, drafts, sorts or researches and posts the result. Assignee becomes Cue",
+    "cancel": "Cancel",
+    "submit": "Hand off",
+    "close": "Close",
+    "done": "Handed off. The result will appear in the task when it is ready.",
+    "half": "The task was created, but it has not been handed to Cue yet.",
+    "errRegister": "Could not create the task. Please try again shortly.",
+    "err": {
+      "generic": "Could not hand off. Please try again shortly.",
+      "forbidden": "You do not have permission to change this task's assignee.",
+      "member_only": "Only workspace members can hand off tasks.",
+      "cue_needs_content": "There is nothing to summarize yet. Add a task description first.",
+      "cue_needs_conversation": "This task has no linked conversation, so a reply cannot be drafted."
+    }
   }
 }

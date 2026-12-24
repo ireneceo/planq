@@ -431,7 +431,7 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
         title={t('context.summaryTitle', { defaultValue: '주요 내용' }) as string}
         action={(
           <AiAssistButton
-            onClick={summarize}
+            onClick={summarize} cueAction="thread_summary" cueUnit="saved"
             loading={sumBusy}
             label={sumBusy ? t('context.summarizing', { defaultValue: '요약 중…' }) as string
               : !aiSummary ? t('context.summarize', { defaultValue: '주요 내용 만들기' }) as string
@@ -503,7 +503,7 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
         onToggle={() => setCandOpen((v) => !(v ?? (candidates.length > 0 || !!extractMsg)))}
         action={canExtract ? (
           <AiAssistButton
-            onClick={extract}
+            onClick={extract} cueAction="task_extraction"
             loading={extractBusy}
             label={extractBusy
               ? (t('context.extracting', { defaultValue: '추출 중…' }) as string)

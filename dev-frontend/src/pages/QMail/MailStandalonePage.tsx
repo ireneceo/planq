@@ -8,6 +8,7 @@
 //   메인 창에서 바꿔도 이 창은 그대로이고, 맨 위 띠의 워크스페이스 칩에서만 **이 창만** 바꾼다.
 //   고르는 목록은 직원으로 속한 곳(대표·관리자·멤버)만 — 고객으로 속한 곳은 메일이 없다(서버 /me?view_ws 가 같은 판정).
 //   고정 판정·저장은 utils/popout 한 곳(getPinnedWorkspace) · 다른 창 전환 무시는 WorkspaceSyncGuard.
+import TitleHoverTip from '../../components/Common/TitleHoverTip';
 import React, { useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import styled from 'styled-components';
@@ -65,6 +66,7 @@ const MailStandalonePage: React.FC = () => {
 
   return (
     <Shell>
+      <TitleHoverTip />{/* 이 창에는 MainLayout 이 없다 */}
       <WsStrip data-testid="mail-popout-bar">
         <ChipPopover
           data-testid="mail-popout-workspace"

@@ -7,6 +7,7 @@
 //   (답장 인용 원본·references 체인이 오름차순 전제). 뒤집는 것은 화면 표시뿐이고, 그래서
 //   "맨 위로" 가 항상 정답이라 스크롤 앵커 계산 자체가 없다 (Irene: "최신이 위여야 하는데").
 //   접기 상태는 부모가 쥔다 — 스레드 전환 초기화가 부모의 detail 로드와 같은 phase 여야 하므로.
+import { useCueButton } from '../../hooks/useCueCost';
 import CueStar from '../../components/Common/CueStar';
 import React from 'react';
 import styled from 'styled-components';
@@ -95,6 +96,8 @@ export default function ThreadMessages(p: Props) {
     translateMsg, cancelTranslate, startForward, foldLabels, toAddrList, formatTimeAgo, t,
     transLangByMsg, setTransLangByMsg, guessLangFromText, pickTranslateTarget, uiLang,
   } = p;
+  const transCue = useCueButton({ action: 'translation' });
+  const briefCue = useCueButton({ action: 'thread_summary', unit: 'saved' });
   // 보낸 메일 머리줄 «누가 <주소>» — 세 자리(머리줄·전체보기 버튼·전체 화면)가 같은 함수를 쓴다.
   //   2026-10-21 신고 «나 <hssong@…> — 내가 보낸 게 아닌데 나라고 나와»: 발신자 기록이 없으면(IMAP 으로 가져온
   //   보낸 메일) 무조건 «나» 였다. 이제 확인된 것만 «나» — 서버가 찾은 멤버(sender_*) → 낙관 카드(sent_by_user_id)
@@ -508,7 +511,7 @@ export default function ThreadMessages(p: Props) {
               //   열면 보이게"*) — 서버에 저장된 번역(m.translations) 또는 방금 받은 것이 이 언어면 «번역 보기», AI 를 부르지 않는다.
               const savedText = cached?.text && cached.lang === target ? cached.text : m.translations?.[target];
               return (
-                <TransBtn type="button" data-testid="mail-trans-btn"
+                <TransBtn type="button" data-testid="mail-trans-btn" {...(savedText ? {} : transCue.tip)}
                   onClick={() => {
                     if (savedText) {
                       setMsgTrans(prev => ({ ...prev, [m.id]: { text: savedText, lang: target, showing: true, loading: false, error: false } }));
@@ -517,18 +520,18 @@ export default function ThreadMessages(p: Props) {
                   {!savedText && <CueStar size={11} />}
                   {savedText
                     ? (t('translate.showSaved', { defaultValue: '번역 보기' }) as string)
-                    : (t('translate.translate', { defaultValue: '번역하기' }) as string)}
+                    : `${t('translate.translate', { defaultValue: '번역하기' })}${transCue.suffix}`}
                 </TransBtn>
               );
             })()}
             {msgTrans[m.id]?.loading && (
-              <TransLoading>{t('translate.loading', { defaultValue: '번역 중…' }) as string}</TransLoading>
+              <TransLoading>{t('translate.loading', { defaultValue: '번역 중…' }) as string}{transCue.suffix}</TransLoading>
             )}
             {msgTrans[m.id]?.error && <TransErr>{t('translate.error', { defaultValue: '번역할 수 없습니다' }) as string}</TransErr>}
             {/* 요약·검증 — 번역과 같은 자리, 같은 방식(누르면 아래에 펼쳐진다).
                 Irene 2026-09-08: "번역 옆에 메일 요약 및 검증이 나와서 누르면 번역 처럼 …" */}
             <TransBtn type="button"
-              data-testid="mail-brief-open"
+              data-testid="mail-brief-open" {...(briefOpenFor === m.id ? {} : briefCue.tip)}
               disabled={briefLoading}
               onClick={() => {
                 if (briefOpenFor === m.id) { setBriefOpenFor(null); return; }   // 재클릭 토글
@@ -537,10 +540,10 @@ export default function ThreadMessages(p: Props) {
               }}>
               {!briefLoading && briefOpenFor !== m.id && <CueStar size={11} />}
               {briefLoading
-                ? (t('brief.loading', { defaultValue: '요약 중…' }) as string)
+                ? `${t('brief.loading', { defaultValue: '요약 중…' })}${briefCue.suffix}`
                 : briefOpenFor === m.id
                   ? (t('brief.close', { defaultValue: '메일 내용 요약 닫기' }) as string)
-                  : (t('brief.open', { defaultValue: '메일 내용 요약' }) as string)}
+                  : `${t('brief.open', { defaultValue: '메일 내용 요약' })}${brief ? '' : briefCue.suffix}`}
             </TransBtn>
             {briefError && <TransErr>{t('brief.failed', { defaultValue: '지금은 요약할 수 없어요' }) as string}</TransErr>}
           </TransBar>

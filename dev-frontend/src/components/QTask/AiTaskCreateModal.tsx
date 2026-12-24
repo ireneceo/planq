@@ -1,6 +1,9 @@
 // AI 업무 추가 모달 — /docs (PostAiModal) 와 1:1 동일 디자인.
 // Backdrop + Dialog + Header + Body + FormActions 전부 PostAiModal 패턴 복제.
 // 자연어 한 줄 → AI 가 다중 업무 분해 → 미리보기 → 일괄 확정.
+import CueHint from '../Common/CueHint';
+import { ModeRow, ModeBtn, ModeName, ModeDesc } from './aiTaskModeStyles';
+import { useAiTaskCost } from './useAiTaskCost';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 // 연결 입력 문구는 한 곳에서 온다 (화면마다 적으면 갈라진다)
 import { CONNECT_PROMPT } from '../../components/Common/connectPrompts';
@@ -201,6 +204,8 @@ export default function AiTaskCreateModal({ open, onClose, businessId, projectId
     seedInsRef.current = null;
     void generateRef.current?.(ins);
   }, [open, stage, candidates]);
+
+  const cueCost = useAiTaskCost({ routine: routineMode, inProject: !!selectedProjectId, prompt });
 
   if (!open) return null;
 
@@ -463,7 +468,7 @@ export default function AiTaskCreateModal({ open, onClose, businessId, projectId
                 />
                 <Hint>{(routineMode
                   ? t('ai.promptHintRoutine', '반복 주기와 하고 싶은 일을 적으면 영역·반복 규칙·실행 지침까지 만들어요.')
-                  : t('ai.promptHint', '한 줄로 적으면 단계로 나눠 주고, 번호나 줄바꿈으로 여러 개 적으면 적은 그대로 하나씩 추가해요.')) as string}{!routineMode && selectedProjectId ? ` ${t('ai.projectPlanCost', '한 줄로 적으면 프로젝트 전체 일정을 짜고 Cue 8회를 써요. 목록으로 적으면 1회예요.')}` : ''}</Hint>
+                  : t('ai.promptHint', '한 줄로 적으면 단계로 나눠 주고, 번호나 줄바꿈으로 여러 개 적으면 적은 그대로 하나씩 추가해요.')) as string}{cueCost.planNote}</Hint>
               </FieldRow>
               {recMatch && onUseTemplate && (
                 <RecBanner>
@@ -583,6 +588,7 @@ export default function AiTaskCreateModal({ open, onClose, businessId, projectId
         <Footer>
           {stage === 'input' && (
             <>
+              <CueHint action={cueCost.action} testId="ai-task-cost" />
               <ModalActionButton variant="secondary" onClick={onClose}>{t('ai.cancel', '취소')}</ModalActionButton>
               <ModalActionButton variant="ai" onClick={() => generate()} disabled={!prompt.trim() || submitting}>
                 {submitting ? t('ai.generating', '정리하는 중...') : t('ai.generate', '정리하기')}
@@ -599,7 +605,7 @@ export default function AiTaskCreateModal({ open, onClose, businessId, projectId
           {stage === 'preview' && !notice && (
             <>
               {/* 운영 — AI 재생성 UX 통일: 지시 기반 재생성(인라인). 기존 '입력으로 되돌리기' 대체 */}
-              <AiRegenerateBar busy={submitting} onRegenerate={(ins) => generate(ins)} />
+              <AiRegenerateBar busy={submitting} cueAction={seed ? 'ai_template_refine' : routineMode ? 'ai_routine_plan' : 'ai_task_create'} onRegenerate={(ins) => generate(ins)} />
               <ModalActionButton variant="secondary" onClick={onClose}>{t('ai.cancel', '취소')}</ModalActionButton>
               <ModalActionButton variant="ai" onClick={confirm} disabled={selectedCount === 0 || submitting}>
                 {submitting
@@ -754,29 +760,6 @@ const ReasoningBox = styled.div`
   border-left: 3px solid #14B8A6; border-radius: 6px; font-size: 0.75rem; line-height: 1.5;
 `;
 
-// #354 — 모드 선택 (일회성 분해 / 루틴 설계). 상태색을 버튼 배경에 칠하지 않는다(3톤 규칙) —
-//   선택 표시는 테두리와 옅은 바탕으로만 한다.
-const ModeRow = styled.div`
-  display: flex; gap: 8px; width: 100%;
-  @media (max-width: 640px) { flex-direction: column; }
-`;
-const ModeBtn = styled.button<{ $active: boolean }>`
-  flex: 1; min-width: 0; text-align: left;
-  padding: 10px 12px;
-  border: 1px solid ${(p) => (p.$active ? '#14B8A6' : '#e2e8f0')};
-  background: ${(p) => (p.$active ? '#f0fdfa' : '#ffffff')};
-  border-radius: 10px; cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-  &:hover:not(:disabled) { border-color: ${(p) => (p.$active ? '#14B8A6' : '#cbd5e1')}; }
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
-  &:focus-visible { outline: 2px solid rgba(20,184,166,0.4); outline-offset: 1px; }
-`;
-const ModeName = styled.div`
-  font-size: 0.8125rem; font-weight: 700; color: #0f172a; margin-bottom: 2px;
-`;
-const ModeDesc = styled.div`
-  font-size: 0.75rem; color: #64748b; line-height: 1.4;
-`;
 const BlockSection = styled.div`
   display: flex; flex-direction: column; gap: 8px;
 `;

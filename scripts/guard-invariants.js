@@ -2486,12 +2486,14 @@ function cueNameBad(ns, key, text) {
   if (CUENAME_FREE_NS.has(ns)) return null;
   if (/Cue에게|Q ?helper/.test(text)) return `${id} — «${/Q ?helper/.test(text) ? 'Q helper' : 'Cue에게'}» → «Cue»·«Cue 에게»`;
   if (/✨/.test(text)) return `${id} — 글자 ✨ 대신 CueStar`;
+  // 단추·창의 «Cue N회» 숫자는 서버(plans.js CUE_ACTION_WEIGHTS)가 준다 — 문구에 박으면 바뀔 때 낡는다(요금·한도 200회 같은 세 자리는 대상 아님)
+  if (!/_(one|other)$/.test(key) && /Cue \d{1,2}회|(?<![\d,.])\d{1,2} Cue(?! action)|uses \d+ Cue/.test(text)) return `${id} — «Cue N회» 숫자를 글자로 적음 → CueHint·useCueCostText`;
   if (CUENAME_ALLOW.some((re) => re.test(id))) return null;
   return /(?<![A-Za-z])AI(?![A-Za-z])/.test(text) ? `${id} — «AI» → «Cue» («${text.slice(0, 50)}»)` : null;
 }
 function checkCueName() {
   const bad = []; let n = 0;
-  if (!cueNameBad('qtask', 'x', 'AI 로 만들기') || !cueNameBad('qtask', 'x', 'Cue에게') || cueNameBad('qtask', 'x', 'Cue 요약 · MAIL') || cueNameBad('plan', 'x', 'AI 사용량')) bad.push('양성 대조 실패 — 판정이 죽어 있다');
+  if (!cueNameBad('qtask', 'x', 'AI 로 만들기') || !cueNameBad('qtask', 'x', 'Cue에게') || cueNameBad('qtask', 'x', 'Cue 요약 · MAIL') || cueNameBad('plan', 'x', 'AI 사용량') || !cueNameBad('qtask', 'x', '전체 일정은 Cue 8회') || !cueNameBad('qtask', 'x', '1 Cue per run') || cueNameBad('plan', 'x', '충전 — Cue 200회')) bad.push('양성 대조 실패 — 판정이 죽어 있다');
   for (const loc of ['ko', 'en']) {
     const dir = `${ROOT}/dev-frontend/public/locales/${loc}`;
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {

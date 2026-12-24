@@ -271,7 +271,7 @@ const RightPanel: React.FC<Props> = ({
             defaultOpen={candidates.length > 0}
             action={onOpenExtract ? (
               <AiAssistButton
-                onClick={onOpenExtract}
+                onClick={onOpenExtract} cueAction="task_extraction"
                 loading={!!extracting}
                 label={extracting
                   ? (t('chat.input.extracting', '추출 중...') as string)

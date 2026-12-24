@@ -8,6 +8,7 @@
 // 원본: Q Talk ChatPanel 의 업무 추출 버튼 (운영 라이브 디자인) — 그대로 박제.
 import styled, { keyframes } from 'styled-components';
 import CueStar from './CueStar';
+import { useCueButton, type CueUnit } from '../../hooks/useCueCost';
 
 interface Props {
   onClick: () => void;
@@ -19,15 +20,19 @@ interface Props {
   pressed?: boolean;
   /** 라벨 뒤 작은 숫자(예: 업무 후보 수). 0·없음이면 안 그린다. */
   count?: number;
+  /** 이 단추가 바로 쓰는 Cue 기능 이름(서버 action) — 주면 «Cue N회» 가 말풍선·진행 글자에 붙는다. 창을 여는 단추에는 주지 않는다(창 안 실행 단추 옆 CueHint) */
+  cueAction?: string;
+  cueUnit?: CueUnit;
   testId?: string;
 }
 
-export default function AiAssistButton({ onClick, label, title, disabled, loading, pressed, count, testId }: Props) {
+export default function AiAssistButton({ onClick, label, title, disabled, loading, pressed, count, testId, cueAction, cueUnit }: Props) {
+  const cue = useCueButton({ action: cueAction, unit: cueUnit, title, loading });
   return (
-    <Btn type="button" onClick={onClick} title={title} disabled={disabled || loading}
+    <Btn type="button" onClick={onClick} {...cue.tip} disabled={disabled || loading}
       aria-pressed={pressed === undefined ? undefined : pressed} data-testid={testId}>
       {loading ? <Spinner aria-hidden="true" /> : <CueStar size={12} />}
-      {label}
+      {label}{cue.suffix}
       {!!count && count > 0 && <Count>{count}</Count>}
     </Btn>
   );

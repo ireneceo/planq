@@ -3,6 +3,7 @@
 //   MainLayout 우회 + MemoPopup 을 standalone(풀윈도우) 신규 캡처 모드로 마운트 (existingSessionId 없음).
 //   닫기 = window.close. 기존 메모 열람용 /memo/:id (MemoStandalonePage) 와 별개 — 새 메모 작성 전용.
 //   핀(항상 위) = 이 창 헤더의 핀 아이콘. 누르면 이 창이 고정창을 열고 자신은 홀더로 줄어든다(utils/pinHost.ts).
+import TitleHoverTip from '../../components/Common/TitleHoverTip';
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import MemoPopup from '../../components/QNote/MemoPopup';
@@ -32,7 +33,8 @@ const NoteCaptureStandalonePage: React.FC = () => {
   // 고정 중 — 이 창은 고정창의 주인으로 남는다(닫으면 고정창도 죽는다).
   if (pin.mode === 'holder') return <PinHolderView host={pin} label="Q note" />;
 
-  return (
+  return (<>
+    <TitleHoverTip />{/* 이 창에는 MainLayout 이 없다 */}
     <MemoPopup
       open
       onClose={() => window.close()}
@@ -41,7 +43,7 @@ const NoteCaptureStandalonePage: React.FC = () => {
       /* 녹음 중 핀 해제 = 고정창이 닫힘 = 마이크 사망 → PopoutPinButton 이 ConfirmDialog 로 막는다 */
       pinSlot={<PopoutPinButton host={pin} />}
     />
-  );
+  </>);
 };
 
 export default NoteCaptureStandalonePage;

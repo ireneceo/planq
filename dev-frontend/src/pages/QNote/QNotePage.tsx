@@ -3604,7 +3604,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                 </SummaryToggle>
                 {/* 메일 작업대·메모와 같은 AI 버튼(모양이 자리마다 갈리지 않게) */}
                 <AiAssistButton
-                  onClick={noteTasks.extract}
+                  onClick={noteTasks.extract} cueAction="task_extraction"
                   loading={noteTasks.extracting}
                   label={noteTasks.extracting ? (t('page.tasks.extracting', '추출 중...') as string) : (t('page.tasks.extract', '업무 추출') as string)}
                   title={t('page.tasks.emptyHint', '회의에서 실행할 업무를 Cue 가 찾아 후보로 제안합니다.') as string}

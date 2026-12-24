@@ -75,6 +75,7 @@ export default function ComposeAiRow({ businessId, to, subject, body, isEmptyBod
   return (
     <MailAiBar
       testId="mail-compose-ai-bar"
+      cueAction="email_compose"
       value={instruction}
       onChange={setInstruction}
       onSubmit={() => { void run(); }}

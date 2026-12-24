@@ -5,6 +5,7 @@ import type { RefObject } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { isEnterAction, isComposingEvent } from '../../utils/imeKey';
+import CueHint from './CueHint';
 import { useCueAttachments, CueAttachButton, CueAttachChips } from './CueAttach';
 import type { CueFileRef } from '../../hooks/useCueChat';
 
@@ -15,9 +16,11 @@ interface Props {
   submitting: boolean;
   inputRef: RefObject<HTMLTextAreaElement | null>;
   attachBusinessId: number | null;
+  /** 내 워크스페이스에 묻는 중 — 횟수를 쓰므로 «질문 한 번 = Cue N회» 를 보인다. 사용법 안내는 0회라 없음 */
+  costed?: boolean;
 }
 
-export default function CueComposer({ input, setInput, submit, submitting, inputRef, attachBusinessId }: Props) {
+export default function CueComposer({ input, setInput, submit, submitting, inputRef, attachBusinessId, costed }: Props) {
   const { t } = useTranslation('common');
   const attach = useCueAttachments(attachBusinessId);
   const attachOn = !!attachBusinessId;
@@ -74,6 +77,7 @@ export default function CueComposer({ input, setInput, submit, submitting, input
         </svg>
       </SendBtn>
     </InputWrap>
+    {costed && <CostRow><CueHint action="help" unit="ask" testId="cue-ask-cost" /></CostRow>}
     </ComposerCol>
   );
 }
@@ -83,6 +87,7 @@ const ComposerCol = styled.div`
   flex: 1; min-width: 0;
   display: flex; flex-direction: column;
 `;
+const CostRow = styled.div`padding: 4px 2px 0; line-height: 1.2;`;
 const InputWrap = styled.div`
   flex: 1;
   display: flex; align-items: flex-end; gap: 8px;

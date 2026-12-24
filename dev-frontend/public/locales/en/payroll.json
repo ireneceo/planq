@@ -362,7 +362,8 @@
     "createEarning": "Create earning item",
     "createDeduction": "Create deduction item",
     "ignore": "Ignore",
-    "ignored": "Ignored"
+    "ignored": "Ignored",
+    "pdfCost": "PDF uploads"
   },
   "items": {
     "add": "Item",

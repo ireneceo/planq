@@ -110,7 +110,7 @@ router.post('/estimate-preview', authenticateToken, ...aiEstimateLimiter, async 
   } catch (e) { next(e); }
 });
 
-// POST /api/tasks/:taskId/estimate/ai
+// POST /api/tasks/:taskId/estimate/ai — 미리보기(저장 없음). 적용은 화면이 예측 시간을 저장할 때.
 router.post('/:taskId/estimate/ai', authenticateToken, ...aiEstimateLimiter, async (req, res, next) => {
   try {
     const taskId = parseInt(req.params.taskId, 10);
@@ -135,14 +135,9 @@ router.post('/:taskId/estimate/ai', authenticateToken, ...aiEstimateLimiter, asy
 
     const ai = await callAiEstimate(task.title || '', task.description || '', task.business_id);
     if (!ai) return errorResponse(res, 'ai_unavailable', 503);
-    const row = await TaskEstimation.create({
-      task_id: taskId,
-      business_id: task.business_id,
-      value: ai.hours,
-      source: 'ai',
-      model: AI_MODEL,
-    });
-    return successResponse(res, { value: Number(row.value), reason: ai.reason, model: AI_MODEL });
+    // ★ 저장하지 않는다(2026-12-24 · CUE_UNIFY_DESIGN 5-4) — 화면이 «Cue 예측 N시간 [적용]» 으로 먼저 보인다.
+    //   여기서 이력(source 'ai')을 남기면 적용하지 않아도 사람이 적은 값에 «Cue 예측» 표지가 붙었다.
+    return successResponse(res, { value: ai.hours, reason: ai.reason, model: AI_MODEL });
   } catch (e) { next(e); }
 });
 

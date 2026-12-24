@@ -1,6 +1,7 @@
 // 대장 대조 — 세무사 급여대장 파일 · 못 맞춘 사람·열 결정 (docs/PAYROLL_DESIGN.md §7.2~§7.4)
 //   엑셀·CSV 는 기계가 읽고 PDF 만 AI 가 표로 옮긴다(주민번호·계좌 모양 가린 뒤). 결정은 서버가 저장하고 회차를 다시 싣는다.
 //   ★ 사람이 고른 열은 항목 별칭으로 남아 다음 달엔 자동으로 맞는다.
+import CueHint from '../../components/Common/CueHint';
 import { useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -56,7 +57,7 @@ export default function StatementPanel({ businessId, detail, items, people, onCh
           </>
         )}
       </Head>
-      <Hint>{t('statement.hint')}</Hint>
+      <Hint>{t('statement.hint')} {!locked && <CueHint action="payroll_extract" lead={t('statement.pdfCost')} testId="payroll-statement-cost" />}</Hint>
       {error && <Err role="alert">{t(`error.${error}`, { defaultValue: t('error.generic') as string })}</Err>}
       {st && (
         <>

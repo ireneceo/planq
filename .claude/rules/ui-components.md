@@ -86,6 +86,9 @@ paths:
 - 단추 이름 = «Cue + 하는 일»(요약·초안·수정·다듬기·채우기·예측·업무 추가·추가). 이미 뜻이 분명한 이름(업무 추출·번역하기·말로 추가·메일 내용 요약)은 그대로 두고 별만 붙인다.
 - 그림은 `components/Common/CueStar.tsx` 하나. ✨ 글자·말풍선·체크박스·새 SVG 를 만들지 않는다(`AiActionButton`·`AiAssistButton` 은 별을 스스로 그린다).
 - 한글에서 «Cue 가 · Cue 에게» 처럼 띄어 쓴다. «AI» 는 사용량·한도, 연결된 AI 앱·«내 AI», 동의·약관, 랜딩, 관리자에만.
+- «Cue N회» 는 `CueHint`(창·입력줄)·`cueAction` prop(`AiActionButton`·`AiAssistButton`)·`useCueButton` 으로만 — 숫자는 서버가 준다. 새 Cue 기능은 서버 기록 이름과 같은 action 을 넘긴다. MainLayout 없는 새 창에는 `<TitleHoverTip />` 를 둔다(말풍선이 거기서 그려진다).
+- 있던 내용을 바꾸는 Cue 는 **먼저 보여 주고 [적용] 때만 저장** — `CuePreviewBox`(글)·`CueEstimateButton`(예측 칩). 만들기 라우트는 저장하지 않는다.
+- «Cue 에게 맡기기» 입구를 더할 때는 `useCueHandoff` 의 `can`·`open`·`dialog` 를 쓴다(보임 판정을 새로 적지 않는다).
 - 가드 `node scripts/guard-invariants.js --category=cuename`(양성 대조 포함) — 남길 까닭이 있는 문구는 그 허용 목록에 자리로 더한다.
 
 ### 이름 앞 아이콘은 한 모양이다

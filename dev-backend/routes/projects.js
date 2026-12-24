@@ -2170,35 +2170,24 @@ router.put('/:id/success-metrics', authenticateToken, async (req, res, next) => 
   } catch (err) { next(err); }
 });
 
-// POST /:id/canvas/ai-draft — ⑤ AI 캔버스 초안 생성 (전략·지표·추진과제 비파괴 채움 + source='ai')
-//   비어있는 필드만 AI로 채운다 — 사용자 수동 입력은 절대 덮어쓰지 않음. 채운 필드는 source='ai'(수정하면 flip).
+// POST /:id/canvas/ai-draft — ⑤ Cue 채우기 **미리보기**(저장하지 않는다 — 2026-12-24 docs/CUE_UNIFY_DESIGN.md 5-4 K1)
+//   빈 칸에 넣을 것만 만들어 돌려준다. 저장은 아래 /apply — 사람이 보고 [적용] 했을 때만.
 {
   const { perUserDaily } = require('../middleware/costGuard');
   const canvasAiGuards = perUserDaily('canvas_draft', { perMin: 3, perDay: 30 });
-  router.post('/:id/canvas/ai-draft', authenticateToken, ...canvasAiGuards, async (req, res, next) => {
+  const draftSvc = require('../services/canvasDraftApply');
+  router.post('/:id/canvas/ai-draft', authenticateToken, ...canvasAiGuards, async (req, res, next) => {   // audit-exempt: 저장 없음(미리보기) — 적용은 /apply 가 남긴다
     try {
       const { project, role, error } = await loadProjectOrForbidden(Number(req.params.id), req.user.id);
       if (error) return errorResponse(res, error.message, error.code);
       if (role === 'client') return errorResponse(res, 'member_only', 403);
       const businessId = project.business_id;
 
-      // ★ 채울 자리가 하나도 없으면 **LLM 을 부르지 않는다.**
-      //   이 라우트는 빈 항목만 채운다(비파괴 병합). 이미 다 채워져 있으면 무엇을 만들든 버려진다 —
-      //   Cue 쿼터만 태우고, 게다가 LLM 이 돌려준 "정보가 부족하다" 사유가 화면에 떠서
-      //   **"이미 채워져 있어요" 대신 "근거가 부족합니다" 라는 거짓말**이 됐다(Fable 실측).
-      //   빈 슬롯 계산이 곧 정답이므로 여기서 먼저 끝낸다.
-      const STRAT_KEYS = ['context', 'key_question', 'goal', 'governing_thought', 'approach'];
-      const emptyStrategy = STRAT_KEYS.filter((k) => {
-        const v = project[`strategy_${k}`];
-        return v == null || String(v).trim() === '';
-      }).length;
-      const hasMetricsAlready = Array.isArray(project.success_metrics) && project.success_metrics.length > 0;
-      const wsAlready = await ProjectWorkstream.count({ where: { project_id: project.id } });
-      if (emptyStrategy === 0 && hasMetricsAlready && wsAlready > 0) {
-        return successResponse(res, {
-          strategy_filled: 0, metrics_filled: 0, workstreams_created: 0,
-          insufficient_reason: '',   // 빈 문자열 = "이미 채워져 있어요" (화면이 그렇게 읽는다)
-        });
+      // ★ 채울 자리가 하나도 없으면 LLM 을 부르지 않는다 — 만들어도 버려지고, «근거가 부족하다» 는 거짓말이 화면에 떴다.
+      const slots = await draftSvc.emptySlots(project);
+      if (!draftSvc.hasRoom(slots)) {
+        // 빈 문자열 = «이미 채워져 있어요» (화면이 그렇게 읽는다)
+        return successResponse(res, { strategy: {}, metrics: [], workstreams: [], insufficient_reason: '' });
       }
 
       // plan 게이트 — LLM 비용 (운영 안정성 1번: rate-limit + plan.can + 입력 캡)
@@ -2224,58 +2213,30 @@ router.put('/:id/success-metrics', authenticateToken, async (req, res, next) => 
         return errorResponse(res, 'ai_draft_failed', 502);
       }
 
-      // 비파괴 병합 — 빈 전략 필드만 채우고 source='ai'. 채워진 것은 보존.
-      const STRAT = ['context', 'key_question', 'goal', 'governing_thought', 'approach'];
-      const updates = {};
-      const src = (project.strategy_sources && typeof project.strategy_sources === 'object') ? { ...project.strategy_sources } : {};
-      let strategyFilled = 0;
-      for (const k of STRAT) {
-        const cur = project[`strategy_${k}`];
-        if ((cur == null || String(cur).trim() === '') && draft.strategy[k]) {
-          updates[`strategy_${k}`] = draft.strategy[k]; src[k] = 'ai'; strategyFilled++;
-        }
-      }
-      const curMetrics = Array.isArray(project.success_metrics) ? project.success_metrics : [];
-      let metricsFilled = 0;
-      if (curMetrics.length === 0 && draft.metrics.length) {
-        updates.success_metrics = draft.metrics.map((m, i) => ({ id: `m_${Date.now()}_${i}`, ...m, source: 'ai' }));
-        metricsFilled = updates.success_metrics.length;
-      }
-      if (Object.keys(updates).length) { updates.strategy_sources = src; await project.update(updates); }
-
-      // 추진과제 — 현재 없을 때만 AI 생성 (source='ai')
-      let workstreamsCreated = 0;
-      const wsCount = await ProjectWorkstream.count({ where: { project_id: project.id } });
-      if (wsCount === 0 && draft.workstreams.length) {
-        for (let i = 0; i < draft.workstreams.length; i++) {
-          const w = draft.workstreams[i];
-          await ProjectWorkstream.create({ business_id: project.business_id, project_id: project.id, title: w.title, description: w.description || null, order_index: i, status: 'active', created_by: req.user.id, source: 'ai' });
-          workstreamsCreated++;
-        }
-      }
-
-      // 사용량 기록 (cue_usage) + 감사
+      // 사용량 기록 (cue_usage) — 만든 순간 1회. [적용] 은 세지 않는다.
       try {
         const u = draft.usage || {};
         await require('../services/cue_orchestrator').recordUsage(businessId, 'canvas_draft', u.model, u.input_tokens || 0, u.output_tokens || 0, { cachedTokens: u.cached_tokens || 0 });
       } catch (e) { console.warn('[canvas-draft] usage', e.message); }
-      createAuditLog({ userId: req.user.id, businessId, action: 'project.canvas_ai_draft', targetType: 'project', targetId: project.id, newValue: { strategy_filled: strategyFilled, metrics_filled: metricsFilled, workstreams_created: workstreamsCreated } });
 
-      broadcastCanvas(req, project, 'ai_draft');
-      // ★ 운영 #358 — 아무것도 못 채웠으면 **왜 못 채웠는지 말한다.**
-      //   여태 빈 결과여도 조용히 성공으로 끝나서, 사용자에게는 "AI 가 안 되네" 로만 보였다.
-      //   (반대로 근거가 없는데도 개수를 채우던 옛 프롬프트는 일반론을 만들어 몇 달 방치됐다 —
-      //    프로젝트 10 워크스트림 4개 "현황 분석/데이터 수집/개선 방안 도출/실행 계획 수립", 배정 업무 0건.)
-      //   빈 배열은 이제 **정상 응답**이다. 대신 이유가 따라간다.
-      const filledNothing = strategyFilled === 0 && metricsFilled === 0 && workstreamsCreated === 0;
-      return successResponse(res, {
-        strategy_filled: strategyFilled,
-        metrics_filled: metricsFilled,
-        workstreams_created: workstreamsCreated,
-        //   ★ 위에서 "채울 자리 0" 은 이미 걸러졌다. 여기 오는 filledNothing 은
-        //     "채울 자리는 있었는데 AI 가 근거가 없어 안 만들었다" 뿐이다.
-        insufficient_reason: filledNothing ? (draft.insufficientReason || '') : '',
-      });
+      const fit = draftSvc.fitDraft(draft, slots);
+      // ★ 운영 #358 — 아무것도 못 채웠으면 왜 못 채웠는지 말한다. 빈 배열은 정상 응답이다(개수를 채우려고 지어내지 않는다).
+      return successResponse(res, { ...fit, insufficient_reason: draftSvc.isEmptyDraft(fit) ? (draft.insufficientReason || '') : '' });
+    } catch (err) { next(err); }
+  });
+
+  // POST /:id/canvas/ai-draft/apply — 미리보기에서 본 것을 저장. 그때 **아직 빈 칸만** 채운다(LLM·Cue 횟수 없음).
+  router.post('/:id/canvas/ai-draft/apply', authenticateToken, async (req, res, next) => {
+    try {
+      const { project, role, error } = await loadProjectOrForbidden(Number(req.params.id), req.user.id);
+      if (error) return errorResponse(res, error.message, error.code);
+      if (role === 'client') return errorResponse(res, 'member_only', 403);
+      const out = await draftSvc.applyDraft(project.id, req.body, req.user.id);
+      if (out.strategy_filled || out.metrics_filled || out.workstreams_created) {
+        createAuditLog({ userId: req.user.id, businessId: project.business_id, action: 'project.canvas_ai_draft', targetType: 'project', targetId: project.id, newValue: out });
+        broadcastCanvas(req, project, 'ai_draft');
+      }
+      return successResponse(res, out);
     } catch (err) { next(err); }
   });
 }

@@ -13,6 +13,7 @@
 //     같이 틀어지므로 **변형을 정의**한다(DetailDrawer 폭과 같은 방식).
 import styled, { keyframes } from 'styled-components';
 import CueStar from './CueStar';
+import { useCueButton, type CueUnit } from '../../hooks/useCueCost';
 
 interface Props {
   onClick: () => void;
@@ -21,18 +22,22 @@ interface Props {
   disabled?: boolean;
   loading?: boolean;      // 생성 중 — 별 자리에 스피너 + 클릭 차단
   size?: 'sm' | 'filter' | 'md';
+  /** 이 단추가 바로 쓰는 Cue 기능 이름(서버 action) — 주면 «Cue N회» 가 말풍선·진행 글자에 붙는다. 창을 여는 단추에는 주지 않는다(창 안 실행 단추 옆 CueHint) */
+  cueAction?: string;
+  cueUnit?: CueUnit;
   className?: string;
   testId?: string;        // CLAUDE.md §17 — 모달/드로어 오프너는 data-testid 필수 (하니스 안정성)
 }
 
 export default function AiActionButton({
-  onClick, label, title, disabled, loading, size = 'sm', className, testId,
+  onClick, label, title, disabled, loading, size = 'sm', className, testId, cueAction, cueUnit,
 }: Props) {
+  const cue = useCueButton({ action: cueAction, unit: cueUnit, title, loading });
   return (
     <Btn
       type="button"
       onClick={onClick}
-      title={title}
+      {...cue.tip}
       disabled={disabled || loading}
       $size={size}
       className={className}
@@ -43,7 +48,7 @@ export default function AiActionButton({
       ) : (
         <CueStar size={size === 'md' ? 14 : 12} />
       )}
-      {label}
+      {label}{cue.suffix}
     </Btn>
   );
 }

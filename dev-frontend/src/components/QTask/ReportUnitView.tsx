@@ -1,5 +1,6 @@
 // ReportUnitView — 단위 보고서 (내용 중심). 나의 보고서 · 프로젝트 보고서 · 개별 보고서 공용.
 //   헤더 한 줄(수치 최소) + 코멘트(narrative AutoSave) + ReportContent(실제 업무 내용) + 확정/되돌리기.
+import CuePreviewBox from '../Common/CuePreviewBox';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import AiAssistButton from '../Common/AiAssistButton';
@@ -64,20 +65,34 @@ const ReportUnitView: React.FC<Props> = ({ businessId, scope, refId, periodType 
     const saved = await patchReportUnit(businessId, data.id, { narrative: narrativeRef.current });
     setData((prev) => (prev ? { ...prev, ...saved } : saved));
   }, [businessId, data]);
-  // #85 — SCR(상황·문제·해결) AI 초안 생성 → narrative 채움 + 저장. 사용자가 자유 편집 가능.
+  // #85 — SCR(상황·문제·해결) 초안. 먼저 보여 주고 [적용] 때만 코멘트에 저장한다(2026-12-24).
+  const [draft, setDraft] = useState<{ unitId: number; text: string } | null>(null);
+  const [applyErr, setApplyErr] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const unitRef = useRef<number | null>(null);
+  unitRef.current = data?.id ?? null;
+  useEffect(() => { setDraft(null); setGenErr(false); setApplyErr(false); }, [data?.id]);   // 다른 기간·대상의 초안을 여기에 적용하지 않는다
   const doGenerate = async () => {
     if (!data || genBusy) return;
-    setGenBusy(true); setGenErr(false);
+    const unitId = data.id;
+    setGenBusy(true); setGenErr(false); setApplyErr(false);
     try {
       const lang = (i18n.language || '').startsWith('en') ? 'en' : 'ko';
-      const out = await generateReportNarrative(businessId, data.id, lang);
-      if (out?.narrative) {
-        narrativeRef.current = out.narrative;
-        const saved2 = await patchReportUnit(businessId, data.id, { narrative: out.narrative });
-      setData((prev) => (prev ? { ...prev, ...saved2 } : saved2));
-        setNarrativeKey((k) => k + 1);
-      }
-    } catch { setGenErr(true); } finally { setGenBusy(false); }
+      const out = await generateReportNarrative(businessId, unitId, lang);
+      if (unitRef.current !== unitId) return;
+      if (out?.narrative) setDraft({ unitId, text: out.narrative }); else setGenErr(true);
+    } catch { if (unitRef.current === unitId) setGenErr(true); } finally { setGenBusy(false); }
+  };
+  const applyDraft = async () => {
+    if (!data || !draft || draft.unitId !== data.id || applying) return;
+    setApplying(true); setApplyErr(false);
+    try {
+      const saved = await patchReportUnit(businessId, data.id, { narrative: draft.text });
+      narrativeRef.current = draft.text;
+      setData((prev) => (prev ? { ...prev, ...saved } : saved));
+      setNarrativeKey((k) => k + 1);
+      setDraft(null);
+    } catch { setApplyErr(true); } finally { setApplying(false); }
   };
   const doConfirm = async () => { if (!data || busy) return; setBusy(true); setConfirmAsk(false); try { setData(await confirmReportUnit(businessId, data.id)); } catch { /* */ } finally { setBusy(false); } };
   const doReopen = async () => { if (!data || busy) return; setBusy(true); try { setData(await reopenReportUnit(businessId, data.id)); } catch { /* */ } finally { setBusy(false); } };
@@ -143,12 +158,16 @@ const ReportUnitView: React.FC<Props> = ({ businessId, scope, refId, periodType 
           {scope === 'project' ? t('weeklyReview.unit.pmComment', { defaultValue: 'PM 업무보고' }) : t('weeklyReview.unit.myComment', { defaultValue: '내 코멘트' })}
           {confirmed && <Lock>{t('weeklyReview.unit.locked', { defaultValue: '확정됨 — 되돌려야 수정' })}</Lock>}
           {data.can_edit && !confirmed && (
-            <GenSlot><AiAssistButton onClick={doGenerate} loading={genBusy} testId="report-cue-summary"
+            <GenSlot><AiAssistButton onClick={doGenerate} loading={genBusy} testId="report-cue-summary" cueAction="report_summary"
               title={t('weeklyReview.unit.genScrTitle', { defaultValue: '보고 데이터로 상황·문제·해결(SCR) 구조 요약을 자동 작성합니다' }) as string}
               label={(genBusy ? t('weeklyReview.unit.genScrLoading', { defaultValue: 'Cue 가 쓰는 중…' }) : t('weeklyReview.unit.genScr', { defaultValue: 'Cue 요약' })) as string} /></GenSlot>
           )}
         </SecTitle>
         {genErr && <GenErr role="alert">{t('weeklyReview.unit.genScrErr', { defaultValue: 'Cue 요약을 만들지 못했습니다. 잠시 후 다시 시도해주세요.' })}</GenErr>}
+        {draft && data.can_edit && !confirmed && (
+          <CuePreviewBox before={narrativeRef.current} after={draft.text} busy={applying} error={applyErr ? t('weeklyReview.unit.applyErr') as string : null}
+            onApply={applyDraft} onDiscard={() => setDraft(null)} testId="report-cue-preview" />
+        )}
         {data.can_edit && !confirmed ? (
           <AutoSaveField onSave={saveNarrative} type="input">
             <Area key={narrativeKey} defaultValue={data.narrative} placeholder={t('weeklyReview.unit.narrativePh', { defaultValue: '이번 기간 진행·판단·주요 메모를 적어주세요 (자동 저장)' }) as string} onChange={(e) => { narrativeRef.current = e.target.value; }} />

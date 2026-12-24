@@ -75,6 +75,7 @@ export default function ChatAiBar({ businessId, conversationId, draft, onFill, o
         <BarSlot>
           <MailAiBar
             testId="chat-ai-input"
+            cueAction="chat_compose"
             value={instruction}
             onChange={setInstruction}
             onSubmit={() => { void run(); }}

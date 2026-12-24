@@ -165,7 +165,7 @@ export default function CuePanelSection({ surface, subjectId, location, contextP
       <Foot ref={footRef}>
         {/* 드로어와 같은 입력줄 — Enter 전송·Shift+Enter 줄바꿈·파일 붙이기 */}
         <CueComposer input={chat.input} setInput={chat.setInput} submit={chat.submit} submitting={chat.submitting} inputRef={taRef}
-          attachBusinessId={canAttach && user?.business_id ? Number(user.business_id) : null} />
+          attachBusinessId={canAttach && user?.business_id ? Number(user.business_id) : null} costed />
       </Foot>
     </Wrap>
   );

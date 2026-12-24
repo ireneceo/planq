@@ -1,6 +1,7 @@
 // 글로벌 통합 검색 모달 — ⌘K / Ctrl+\ 또는 사이드바 검색박스 클릭으로 진입.
 // GET /api/search?business_id=X&q=... → 도메인별 결과 (tasks/posts/records/files/...).
 // 좌측 카테고리 (필터) + 우측 결과. Notion / Linear / Slack 패턴.
+import CueHint from './CueHint';
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { BetaChip } from './BetaChip';   // #449
 import { createPortal } from 'react-dom';
@@ -370,7 +371,7 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
               <TypeBadge $color="#F43F5E">{t('search.cueBadge') as string}</TypeBadge>
               <HitMain>
                 <HitTitle>{t('search.askCue', { q: query.trim() }) as string}</HitTitle>
-                <HitSub>{t('search.askCueHint', '여기서 바로 답을 보여드려요') as string}</HitSub>
+                <HitSub><CueHint action="help" lead={t('search.askCueHint', '여기서 바로 답을 보여드려요') as string} testId="search-cue-cost" /></HitSub>
               </HitMain>
             </Hit>
           )}

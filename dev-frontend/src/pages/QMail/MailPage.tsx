@@ -3616,7 +3616,7 @@ const MailPage: React.FC = () => {
                         남기는 방식도 필요» · «다시 생성할 때 입력 위치가 애매» · «엔터로 넘어가게»). 입력과 실행이 한 줄이다.
                         규칙은 aiSuggest 그대로 — 초안 없음+빈 요청 = 알아서 작성 / 초안 있음+빈 요청 = 막음(#262) / 요청 = 반영. */}
                     <MailAiBar
-                      testId="mail-reply-ai-bar"
+                      testId="mail-reply-ai-bar" cueAction="email_reply"
                       inputRef={aiInstructionRef}
                       value={aiInstruction}
                       onChange={setAiInstruction}

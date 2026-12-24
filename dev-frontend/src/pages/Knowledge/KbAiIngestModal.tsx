@@ -1,6 +1,7 @@
 // Q info — AI 자동 분석 추가 모달
 // 사용자가 자유 텍스트 입력 → AI 가 토픽별 분리 + 분류 + 태그 추출 → 검수 → 일괄 저장
 // 설계: docs/KB_AI_INGEST_DESIGN.md
+import CueHint from '../../components/Common/CueHint';
 import React, { useState, useCallback, useEffect } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -393,6 +394,7 @@ const KbAiIngestModal: React.FC<Props> = ({ businessId, onClose, onSaved, initia
         </Body>
 
         <Footer>
+          {step === 'input' && <CueHint action="kb_ingest" testId="kb-ingest-cost" />}
           <SecondaryBtn type="button" onClick={onClose} disabled={analyzing || saving}>
             {t('common.cancel', '취소')}
           </SecondaryBtn>

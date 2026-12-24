@@ -220,7 +220,7 @@ async function assigneeChangeEvent(prevId, nextId) {
  * 담당자가 바뀐 **뒤** 부수효과 — ①새 담당자가 Cue 면 자동 실행(#81) ②새 담당자에게 알림(본인 지정이면 생략).
  *   PUT /tasks/:id 와 reassign() 이 같은 함수를 부른다.
  */
-async function afterAssigneeChange({ task, prevAssigneeId, actorUserId }) {
+async function afterAssigneeChange({ task, prevAssigneeId, actorUserId, cueInstruction = null }) {
   const next = task.assignee_id;
   // 메일 답변 업무면 메일 «답변 담당» 거울을 맞춘다(services/mailReplyTask — 두 값이 갈라지는 길을 두지 않는다, Fable C6).
   if (task.email_thread_id && next !== prevAssigneeId) {
@@ -234,7 +234,7 @@ async function afterAssigneeChange({ task, prevAssigneeId, actorUserId }) {
     const cueBiz = await Business.findByPk(task.business_id, { attributes: ['cue_user_id'] });
     if (cueBiz?.cue_user_id && next === cueBiz.cue_user_id) {
       const { executeForTask } = require('../cue_task_executor');
-      executeForTask(task.id, { triggeredBy: actorUserId })
+      executeForTask(task.id, { triggeredBy: actorUserId, ...(cueInstruction ? { commentNote: cueInstruction } : {}) })   // 맡기기 창의 직접 지시
         .then((r) => console.log('[cue_task_executor] reassign', task.id, r.ok ? 'ok' : `skip: ${r.reason}`))
         .catch((e) => console.error('[cue_task_executor] reassign crash', e.message));
     }

@@ -2,6 +2,7 @@
 //   저장하지 않는다 — 읽은 값은 부르는 쪽(고객 정보 확인 표 · 청구서 발행 창 빈 칸)으로만 가고 사람이 보고 저장한다.
 //   동의창·실패 문구는 명함 사진 읽기(CardPhotoButton)와 같은 계약 — 동의 키도 하나(같은 OpenAI 국외 이전).
 //   명함 버튼은 Q sale 머리줄의 카메라 아이콘이고 이것은 폼 안의 글자 버튼이라 껍데기만 따로 둔다.
+import { useCueButton } from '../../hooks/useCueCost';
 import React, { useRef, useState } from 'react';
 import styled from 'styled-components';
 import CueStar from '../Common/CueStar';
@@ -28,6 +29,7 @@ const BizRegReadButton: React.FC<Props> = ({ businessId, door, onRead, testId = 
   const inputRef = useRef<HTMLInputElement>(null);
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
+  const cue = useCueButton({ action: 'bizreg_read', loading: busy });
 
   const start = () => {
     if (busy) return;
@@ -47,9 +49,9 @@ const BizRegReadButton: React.FC<Props> = ({ businessId, door, onRead, testId = 
 
   return (
     <>
-      <Btn type="button" onClick={start} disabled={busy} aria-busy={busy} data-testid={testId}>
+      <Btn type="button" onClick={start} disabled={busy} aria-busy={busy} data-testid={testId} {...cue.tip}>
         {busy ? <Spinner aria-hidden /> : <CueStar size={14} />}
-        <span>{busy ? t('bizReg.reading') : t('bizReg.button')}</span>
+        <span>{busy ? t('bizReg.reading') : t('bizReg.button')}{cue.suffix}</span>
       </Btn>
       <input ref={inputRef} type="file" accept="image/*,application/pdf" hidden data-testid={`${testId}-input`}
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void read(f); }} />

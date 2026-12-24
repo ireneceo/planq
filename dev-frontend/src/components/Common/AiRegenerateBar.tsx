@@ -5,14 +5,17 @@ import React, { useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { isEnterAction } from '../../utils/imeKey';
+import CueHint from './CueHint';
 
 interface Props {
   onRegenerate: (instruction: string) => void;
   busy?: boolean;
   size?: 'sm' | 'md';
+  /** 다시 만들 때 쓰는 Cue 기능 이름 — «Cue N회» 가 단추 옆에 보인다 */
+  cueAction?: string;
 }
 
-const AiRegenerateBar: React.FC<Props> = ({ onRegenerate, busy, size = 'md' }) => {
+const AiRegenerateBar: React.FC<Props> = ({ onRegenerate, busy, size = 'md', cueAction }) => {
   const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
   const [instruction, setInstruction] = useState('');
@@ -33,6 +36,7 @@ const AiRegenerateBar: React.FC<Props> = ({ onRegenerate, busy, size = 'md' }) =
             <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
           </svg>
           {t('aiRegen.btn', { defaultValue: '다시 만들기' }) as string}
+          <CueHint action={cueAction} />
         </RegenBtn>
       ) : (
         <Row onClick={(e) => e.stopPropagation()}>
@@ -45,6 +49,7 @@ const AiRegenerateBar: React.FC<Props> = ({ onRegenerate, busy, size = 'md' }) =
           <GoBtn type="button" disabled={busy} onClick={run}>
             {busy ? (t('aiRegen.running', { defaultValue: '생성 중…' }) as string) : (t('aiRegen.go', { defaultValue: '재생성' }) as string)}
           </GoBtn>
+          <CueHint action={cueAction} />
           <CancelBtn type="button" disabled={busy} onClick={() => { setOpen(false); setInstruction(''); }} aria-label={t('common.cancel', { defaultValue: '취소' }) as string}>×</CancelBtn>
         </Row>
       )}

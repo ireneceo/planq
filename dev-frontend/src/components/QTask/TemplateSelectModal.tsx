@@ -6,6 +6,7 @@
 //   2) 카드 클릭 → 시작일(또는 시작일~끝날짜 기간 맞춤) + 담당자 매핑 입력 stage
 //   3) [적용] 클릭 → POST /api/task-templates/:id/apply → task 일괄 생성
 //   일정 계산은 서버 한 벌(dry_run) — 미리보기·적용·AI 시작점이 같은 날짜 (2026-10-29, docs/TASK_TEMPLATE_DETAIL_DESIGN.md)
+import CueHint from '../Common/CueHint';
 import { useEffect, useState, useMemo } from 'react';
 import styled from 'styled-components';
 import { modalFooterRadius, phoneSheetFlow } from '../Common/modalShell';
@@ -569,7 +570,7 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
                     onChange={(e) => setAiRequest(e.target.value)}
                     placeholder={t('tpl.aiRefinePh', '예) 디자인 검수 단계를 하나 추가하고, 개발 기간을 2일씩 늘려줘') as string} />
                   <AiRefineRow>
-                    <Hint>{t('tpl.aiRefineHint', '이번에 넣을 업무만 고쳐요. 템플릿 원본은 그대로예요.')}</Hint>
+                    <CueHint action="ai_template_refine" lead={t('tpl.aiRefineHint', '이번에 넣을 업무만 고쳐요. 템플릿 원본은 그대로예요.')} />
                     <ModalActionButton variant="ai" onClick={refineWithAi} disabled={!aiRequest.trim() || items.length === 0 || loading || !schedule}>
                       {t('tpl.aiRefineGo', 'Cue 수정 미리보기')}
                     </ModalActionButton>

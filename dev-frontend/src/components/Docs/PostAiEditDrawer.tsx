@@ -5,6 +5,7 @@
 //   우측 곁패널(DetailDrawer)인 이유 — 문서를 옆에 두고 전후를 대조할 수 있어야 한다.
 //   전후 조각(segments)은 서버가 계산해 준다. 화면은 그리기만 한다(같은 비교를 두 벌로 두지 않는다).
 //   AI 가 쓴 이유·요약·못 한 것은 **글자로만** 그린다(문서 안 글이 지시처럼 섞여 들어와도 HTML 이 되지 않게).
+import CueHint from '../Common/CueHint';
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -135,6 +136,7 @@ const PostAiEditDrawer: React.FC<Props> = ({ open, onClose, postId, onApplied })
               loading={busy === 'propose'} disabled={!instruction.trim() || busy !== null} onClick={() => { void propose(); }}>
               {busy === 'propose' ? t('aiEdit.proposing', '수정안 만드는 중…') : proposal ? t('aiEdit.repropose', '수정안 다시 만들기') : t('aiEdit.propose', '수정안 만들기')}
             </ActionButton>
+            <CueHint action="docs_edit" testId="post-ai-edit-cost" />
           </Row>
         </Field>
 

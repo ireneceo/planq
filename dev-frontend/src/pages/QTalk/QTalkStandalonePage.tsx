@@ -3,6 +3,7 @@
 //   MainLayout 우회(사이드바/헤더 없음) + QTalkPage embedded 모드 → 데스크탑앱 밖에서 채팅 이어가기.
 //   embedded 가 URL 싱크를 끄므로 팝아웃이 /talk 로 튕기지 않고 chrome-less 유지 (재로그인 회귀 차단).
 //   인증은 refresh 쿠키로 자체 부트스트랩 (AuthProvider checkSession).
+import TitleHoverTip from '../../components/Common/TitleHoverTip';
 import React, { useEffect, useRef } from 'react';
 import styled from 'styled-components';
 import { useSearchParams } from 'react-router-dom';
@@ -39,6 +40,7 @@ const QTalkStandalonePage: React.FC = () => {
 
   return (
     <Shell>
+      <TitleHoverTip />{/* 이 창에는 MainLayout 이 없다 */}
       <QTalkPage
         embedded
         initialConvId={ctxRef.current.c}

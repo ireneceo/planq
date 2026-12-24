@@ -4,6 +4,7 @@
 //   - [업무 찾기] → 작은 창(기간 · 대화 속 내 이름) → 서버가 업무 후보를 만든다. 후보는 뽑은 사람만 본다(확인 필요 > 업무 후보).
 //   - 이미 본 줄은 다시 보내지 않는다(서버 원장) — 같은 파일을 다시 눌러도 새 줄만.
 //   - 내 이름은 방마다 이 브라우저에 기억한다(서버에 저장하지 않음).
+import CueHint from '../Common/CueHint';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
@@ -123,6 +124,7 @@ const ChatFileExtractCard: React.FC<{ businessId: number; fileId: number; fileNa
           </>
         ) : (
           <>
+            <CueHint action="task_extraction" unit="bundle" testId="chat-file-extract-cost" />
             <Ghost type="button" onClick={() => setOpen(false)} disabled={busy}>{t('chatExtract.cancel', { defaultValue: '취소' })}</Ghost>
             <Primary type="button" onClick={() => { void run(); }} disabled={busy} data-testid="chat-file-extract-run">
               {busy ? t('chatExtract.running', { defaultValue: '찾는 중…' }) : t('chatExtract.run', { defaultValue: '찾기' })}

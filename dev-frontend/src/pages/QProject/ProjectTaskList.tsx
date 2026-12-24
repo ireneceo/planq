@@ -3,6 +3,7 @@
 // R1-C3: workstreams prop 이 오면 워크스트림(업무 그룹) 단위로 묶어 표시.
 //   그룹 헤더(색·인라인 이름·카운트·진행바·▲▼·삭제) + "(그룹 없음)" + 인라인 추가 그룹
 //   + 행별 그룹 드롭다운 + 드래그 핸들. 캔버스↔업무리스트 단일 진실 원천(project_workstreams) 양방향 동기화.
+import { useCueHandoff } from '../../hooks/useCueHandoff';
 import ProjectTaskRelationChip from './ProjectTaskRelationChip';
 import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -96,24 +97,8 @@ import { sortTaskRows, type TaskSortKey, type TaskSortDir, type TaskGroupMode } 
 import { placeCopiesBelow, copiedTask } from '../../utils/copyPlacement'; import { collaboratorIdsOf } from '../../utils/taskPeople';
 import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
-export interface TaskRow {
-  id: number; project_id: number | null; business_id: number;
-  title: string; description?: string | null;
-  status: string; due_date: string | null; start_date: string | null;
-  progress_percent: number; priority_order?: number | null;
-  /** #353 ⑤ 중요도 — 주간 랭킹 priority_order 와 다른 것. */
-  priority_level?: 'low' | 'normal' | 'high' | 'urgent' | null;
-  /** 이어지는 업무 칩(서버 계산) — docs/TASK_BATON_DESIGN.md §6-3 */
-  baton_state?: string | null; baton_reason?: string | null; baton_blocker?: { id?: number; title?: string; hidden?: boolean } | null;
-  workstream_id?: number | null;
-  // #277 — 표시명 정본은 display_name*. 서버가 applyMemberDisplayName 으로 채워 보내고,
-  //   낙관적 갱신도 같은 모양으로 만든다(둘이 다르면 spread 병합에서 계정명이 이긴다).
-  assignee_id: number | null; assignee?: { id: number; name: string; display_name?: string | null; display_name_localized?: Record<string, string> | null } | null;
-  requester?: { id: number; name: string; display_name?: string | null; display_name_localized?: Record<string, string> | null } | null;
-  source?: string; request_by_user_id?: number | null; created_by?: number;
-  request_ack_at?: string | null; review_round?: number | null;
-  reviewers?: Array<{ id: number; user_id: number; state: 'pending'|'approved'|'revision'; is_client?: boolean }>; watchers?: Array<{ user_id: number; role?: string | null }>;  // role — 함께 하는 사람 «+N»
-}
+import type { TaskRow } from './projectTaskRow';
+export type { TaskRow };
 
 type SortKey = TaskSortKey;
 
@@ -154,6 +139,7 @@ const ProjectTaskList: React.FC<Props> = ({
   const myWsRole = (user?.workspaces || []).find((w) => w.business_id === businessId)?.role
     || (user?.business_id === businessId ? user?.business_role : null);
   const isOwnerOrAdmin = myWsRole === 'owner' || myWsRole === 'admin' || actsAsPlatformAdmin(user);
+  const cueHandoff = useCueHandoff(businessId, { onDone: ({ taskId, task }) => { if (task) onLocalUpdate(taskId, task as Partial<TaskRow>); } });
   const [editingTitle, setEditingTitle] = useState<number | null>(null);
   const [titleDraft, setTitleDraft] = useState('');
   const [copyAnchors, setCopyAnchors] = useState<Map<number, number>>(() => new Map());  // 방금 복사한 업무 → 원본 id
@@ -418,6 +404,7 @@ const ProjectTaskList: React.FC<Props> = ({
               </DragHandle></DesktopOnly>
             )}
             <DesktopOnly><TaskRowActionMenu
+              onCueDelegate={cueHandoff.can(task) ? () => cueHandoff.open(task) : undefined}
               onAddBelow={() => { setNewBelowTitle(''); setAddingBelowId(task.id); }}
               onCopy={async () => {  // 실패 표면화 (onDelete 패턴) — apiFetch throw 안 함
                 const r = await apiFetch(`/api/tasks/${task.id}/copy`, { method: 'POST' });
@@ -776,6 +763,7 @@ const ProjectTaskList: React.FC<Props> = ({
         {noneTasks.length === 0 && !filterActive && addGroupBottom}
         {tasks.length === 0 && !addingGroup && <EmptyMsg>{t('list.empty', '업무가 없습니다')}</EmptyMsg>}
         {seriesDialog}
+        {cueHandoff.dialog}
       </>
     );
   }
@@ -787,6 +775,7 @@ const ProjectTaskList: React.FC<Props> = ({
       {sorted.map(renderTaskRow)}
       {sorted.length === 0 && <EmptyMsg>{t('list.empty', '업무가 없습니다')}</EmptyMsg>}
       {seriesDialog}
+      {cueHandoff.dialog}
     </>
   );
 };

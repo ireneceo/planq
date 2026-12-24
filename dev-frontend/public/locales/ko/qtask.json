@@ -1125,7 +1125,8 @@
       "genScr": "Cue 요약",
       "genScrLoading": "Cue 가 쓰는 중…",
       "genScrTitle": "보고 데이터로 상황·문제·해결(SCR) 구조 요약을 자동 작성합니다",
-      "genScrErr": "Cue 요약을 만들지 못했습니다. 잠시 후 다시 시도해주세요."
+      "genScrErr": "Cue 요약을 만들지 못했습니다. 잠시 후 다시 시도해주세요.",
+      "applyErr": "적용하지 못했습니다. 다시 눌러 주세요."
     },
     "project": {
       "retry": "다시 시도",
@@ -1317,7 +1318,7 @@
     "contextWorkspace": "워크스페이스 멤버 정보가 자동 주입돼요.",
     "promptLabel": "추가할 업무",
     "promptHint": "한 줄로 적으면 단계로 나눠 주고, 번호나 줄바꿈으로 여러 개 적으면 적은 그대로 하나씩 추가해요.",
-    "projectPlanCost": "한 줄로 적으면 프로젝트 전체 일정을 짜고 Cue 8회를 써요. 목록으로 적으면 1회예요.",
+    "projectPlanCost": "한 줄로 적으면 프로젝트 전체 일정을 짜고 Cue {{plan}}회를 써요. 목록으로 적으면 {{list}}회예요.",
     "placeholder": "예: WordPress 블로그 한 달 안에 런칭 — 디자인부터 SEO 까지\n또는 목록으로:\n1. 견적서 발송\n2. 회의록 정리",
     "submitHint": "만들기",
     "loadingTitle": "Cue 가 업무를 나누고 있어요",
@@ -2052,5 +2053,39 @@
     "failed": "확인 요청을 보내지 못했습니다 — {{reason}}",
     "writeNote": "남길 말 쓰기",
     "dismiss": "닫기"
+  },
+  "estPreview": {
+    "button": "Cue 예측 시간 보기",
+    "value": "Cue 예측 {{h}}시간",
+    "apply": "적용",
+    "failed": "예측하지 못했어요. 잠시 뒤 다시 눌러 주세요."
+  },
+  "handoff": {
+    "title": "Cue 에게 맡기기",
+    "what": "무엇을 할까요",
+    "kind": {
+      "summarize": "요약",
+      "draft_reply": "답장 초안",
+      "categorize": "분류",
+      "research": "조사"
+    },
+    "replyOff": "답장 초안은 대화에서 나온 업무일 때만 쓸 수 있어요.",
+    "instruction": "직접 지시(선택)",
+    "instructionPh": "예: 결정된 것만 짧게",
+    "who": "누가 할까요",
+    "whoDesc": "요약·초안·분류·조사를 해서 결과물에 올려요. 담당자가 Cue 로 바뀌어요",
+    "cancel": "취소",
+    "submit": "맡기기",
+    "close": "닫기",
+    "done": "맡겼어요. 끝나면 업무 결과물에 올라와요.",
+    "half": "업무는 만들었어요. 아직 Cue 에게 맡기지는 못했어요.",
+    "errRegister": "업무로 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+    "err": {
+      "generic": "맡기지 못했어요. 잠시 뒤 다시 눌러 주세요.",
+      "forbidden": "이 업무의 담당자를 바꿀 권한이 없어요.",
+      "member_only": "우리 쪽 사람만 맡길 수 있어요.",
+      "cue_needs_content": "요약할 내용이 없어요. 업무 설명을 먼저 적어 주세요.",
+      "cue_needs_conversation": "이 업무에는 이어진 대화가 없어 답장 초안을 쓸 수 없어요."
+    }
   }
 }

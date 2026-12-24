@@ -1,5 +1,6 @@
 // IntegratedReportView — 통합보고서 (프로젝트뷰/멤버뷰). Insights 디자인 언어 재사용.
 //   KpiGrid 전사 집계 + 전사요약 + 단위별 카드(헤더 + ReportContent 펼침). 접기 X. 웹페이지 구성.
+import CuePreviewBox from '../Common/CuePreviewBox';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import AiAssistButton from '../Common/AiAssistButton';
@@ -27,7 +28,7 @@ const HEALTH: Record<string, { bg: string; fg: string; label: string }> = {
 };
 
 const IntegratedReportView: React.FC<Props> = ({ businessId, canManage, periodType }) => {
-  const { t } = useTranslation('qtask');
+  const { t, i18n } = useTranslation('qtask');
   const navigate = useNavigate();
   const [periodStart, setPeriodStart] = useState(() => periodStartOf(periodType));
   useEffect(() => { setPeriodStart(periodStartOf(periodType)); }, [periodType]);
@@ -73,24 +74,38 @@ const IntegratedReportView: React.FC<Props> = ({ businessId, canManage, periodTy
     if (!id) return;
     try { await patchReportUnit(businessId, id, { narrative: execRef.current }); } catch { /* */ }
   }, [businessId, ensureUnitId]);
-  // #85 — 전사 요약도 SCR(상황·문제·해결) AI 초안 생성. 개인·프로젝트 보고서(ReportUnitView)와 같은 라우트·같은 흐름.
+  // #85 — 전사 요약도 SCR 초안. 먼저 보여 주고 [적용] 때만 저장한다 — 개인·프로젝트 보고서(ReportUnitView)와 같은 흐름(2026-12-24).
   const [genBusy, setGenBusy] = useState(false);
   const [execKey, setExecKey] = useState(0);
+  const [genErr, setGenErr] = useState<'gen' | 'apply' | null>(null);
+  const [draft, setDraft] = useState<{ unitId: number; text: string } | null>(null);
+  const [applying, setApplying] = useState(false);
+  const periodKey = `${businessId}|${periodType}|${periodStart}`;
+  const periodRef = useRef(periodKey);
+  periodRef.current = periodKey;
+  useEffect(() => { setDraft(null); setGenErr(null); }, [periodKey]);   // 다른 기간의 초안을 여기에 적용하지 않는다
   const doGenerate = async () => {
     if (genBusy) return;
-    setGenBusy(true);
+    const asked = periodKey;
+    setGenBusy(true); setGenErr(null);
     try {
       const id = await ensureUnitId();
-      if (!id) return;
-      const lang = (typeof navigator !== 'undefined' && navigator.language || '').startsWith('en') ? 'en' : 'ko';
-      const out = await generateReportNarrative(businessId, id, lang);
-      if (out?.narrative) {
-        execRef.current = out.narrative;
-        await patchReportUnit(businessId, id, { narrative: out.narrative });
-        setExecKey((k) => k + 1);
-        await load(true);
-      }
-    } catch { /* 실패 시 기존 요약 유지 */ } finally { setGenBusy(false); }
+      if (!id) { setGenErr('gen'); return; }
+      const out = await generateReportNarrative(businessId, id, (i18n.language || '').startsWith('en') ? 'en' : 'ko');
+      if (periodRef.current !== asked) return;
+      if (out?.narrative) setDraft({ unitId: id, text: out.narrative }); else setGenErr('gen');
+    } catch { if (periodRef.current === asked) setGenErr('gen'); } finally { setGenBusy(false); }
+  };
+  const applyDraft = async () => {
+    if (!draft || applying) return;
+    setApplying(true); setGenErr(null);
+    try {
+      await patchReportUnit(businessId, draft.unitId, { narrative: draft.text });
+      execRef.current = draft.text;
+      await load(true);
+      setExecKey((k) => k + 1);
+      setDraft(null);
+    } catch { setGenErr('apply'); } finally { setApplying(false); }
   };
   const doConfirm = async () => { if (busy) return; setBusy(true); try { await confirmIntegrated(businessId, periodType, periodStart, execRef.current); await load(true); } catch { /* */ } finally { setBusy(false); } };
   const doReopen = async () => { if (busy) return; setBusy(true); try { await reopenIntegrated(businessId, periodType, periodStart); await load(true); } catch { /* */ } finally { setBusy(false); } };
@@ -155,12 +170,17 @@ const IntegratedReportView: React.FC<Props> = ({ businessId, canManage, periodTy
       <SecRow>
         <SectionLabel>{t('weeklyReview.integrated.execSummary', { defaultValue: '전사 요약' })}</SectionLabel>
         {canManage && !igConfirmed && (
-          <GenSlot><AiAssistButton onClick={doGenerate} loading={genBusy} testId="report-cue-summary"
+          <GenSlot><AiAssistButton onClick={doGenerate} loading={genBusy} testId="report-cue-summary" cueAction="report_summary"
               title={t('weeklyReview.unit.genScrTitle', { defaultValue: '보고 데이터로 상황·문제·해결(SCR) 구조 요약을 자동 작성합니다' }) as string}
               label={(genBusy ? t('weeklyReview.unit.genScrLoading', { defaultValue: 'Cue 가 쓰는 중…' }) : t('weeklyReview.unit.genScr', { defaultValue: 'Cue 요약' })) as string} /></GenSlot>
         )}
       </SecRow>
       <ChartCard>
+        {genErr === 'gen' && <ExecErr role="alert">{t('weeklyReview.unit.genScrErr', { defaultValue: 'Cue 요약을 만들지 못했습니다. 잠시 후 다시 시도해주세요.' })}</ExecErr>}
+        {draft && canManage && !igConfirmed && (
+          <CuePreviewBox before={execRef.current} after={draft.text} busy={applying} error={genErr === 'apply' ? t('weeklyReview.unit.applyErr') as string : null}
+            onApply={applyDraft} onDiscard={() => setDraft(null)} testId="report-cue-preview" />
+        )}
         {canManage && !igConfirmed ? (
           <AutoSaveField onSave={saveExec} type="input">
             <ExecArea key={execKey} defaultValue={data.executive_summary} placeholder={t('weeklyReview.integrated.execPh', { defaultValue: '이번 기간 전사 차원의 판단·성과·리스크를 요약해 주세요 (자동 저장)' }) as string} onChange={(e) => { execRef.current = e.target.value; }} />
@@ -230,6 +250,7 @@ const PendChip = styled.span`font-size:0.75rem;font-weight:700;color:#A16207;bac
 const SecRow = styled.div`display:flex;align-items:center;gap:8px;margin-bottom:8px;h2{margin:0;}`;
 const GenSlot = styled.span`margin-left:auto;`;
 const ExecArea = styled.textarea`width:100%;min-height:84px;resize:vertical;border:1px solid #E2E8F0;border-radius:10px;padding:12px 14px;font-size:0.875rem;line-height:1.7;color:#334155;font-family:inherit;&:focus{outline:none;border-color:#14B8A6;box-shadow:0 0 0 3px rgba(20,184,166,.15);}&::placeholder{color:#94A3B8;}`;
+const ExecErr = styled.div`margin-bottom: 8px; font-size: 0.8125rem; color: #B91C1C;`;
 const ExecRead = styled.p`font-size:0.875rem;line-height:1.75;color:#334155;white-space:pre-wrap;margin:0;`;
 const ExecMuted = styled.p`font-size:0.8125rem;color:#94A3B8;margin:0;`;
 

@@ -4,6 +4,7 @@
 //  - 참여자는 워크스페이스 팀원 중 직접 선택.
 //  - 고객 추가는 차후 확장 (프로젝트 연결 시 해당 프로젝트의 고객을 표시, 직접 초대 Phase 2).
 //  - 채널 유형은 자동 결정 (고객 있으면 customer, 팀원만이면 internal).
+import CueHint from '../../components/Common/CueHint';
 import React, { useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -332,6 +333,7 @@ const NewChatModal: React.FC<Props> = ({ businessId, open, preselectedProjectId,
                   checked={translationOn} onChange={(e) => setTranslationOn(e.target.checked)} />
                 <span>{t('newChat.translationEnable', '번역 표시 사용')}</span>
               </ToggleSwitch>
+              <CueHint action="translation" unit="each" testId="newchat-translation-cost" />
             </ToggleLine>
             {translationOn && (
               <LangRow>

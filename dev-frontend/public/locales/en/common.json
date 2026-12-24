@@ -3012,5 +3012,21 @@
       "label": "Draft a document",
       "text": "Draft a document: "
     }
+  },
+  "cueCost": {
+    "n": "{{n}} Cue",
+    "none": "No Cue used",
+    "each": "{{n}} Cue per message",
+    "bundle": "{{n}} Cue per batch",
+    "savedFree": "Viewing a saved summary again is free",
+    "recording": "Included in recording time",
+    "ask": "Each question uses {{n}} Cue · How-to answers are free"
+  },
+  "cuePreview": {
+    "now": "Current",
+    "made": "Written by Cue",
+    "apply": "Apply",
+    "discard": "Discard",
+    "keepNote": "Nothing changes until you press Apply."
   }
 }

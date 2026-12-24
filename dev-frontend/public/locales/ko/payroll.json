@@ -362,7 +362,8 @@
     "createEarning": "지급 항목 만들기",
     "createDeduction": "공제 항목 만들기",
     "ignore": "무시",
-    "ignored": "무시함"
+    "ignored": "무시함",
+    "pdfCost": "PDF 로 올리면"
   },
   "items": {
     "add": "항목",

@@ -1033,7 +1033,7 @@ const CueHelpDrawer: React.FC<{
           {(mode === 'qhelper' || mode === 'workspace') && !pastOpen && (
             // N+93 — Q Talk 컴포저와 동일: 전송 아이콘이 입력란 안. 2026-12-07 파일 붙이기와 함께 CueComposer 로 뺐다(god-file 래칫).
             <CueComposer input={input} setInput={setInput} submit={submit} submitting={submitting} inputRef={inputRef}
-              attachBusinessId={canAttach && mode === 'workspace' ? businessId : null} />
+              attachBusinessId={canAttach && mode === 'workspace' ? businessId : null} costed={mode === 'workspace'} />
           )}
           {mode === 'feedback' && (
             <FbSendBtn type="button" onClick={submitFeedback} disabled={submitting || !fbBody.trim()}>
