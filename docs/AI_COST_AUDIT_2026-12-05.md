@@ -282,3 +282,35 @@
 - 고침: 음성 할 일·캔버스 초안의 실비가 0 으로 적히던 것 → `recordUsage` 한 곳(개발 실호출 $0.007954 · $0.000186).
 - **잔액 추정은 믿을 수 없다**: 운영 장부로는 OpenAI 가 남아 있어야 하는데 12-23 에 0 이 됐다. 같은 잔액을 개발 서버·VOCA Bank 가 같이 쓰고 운영 장부는 그것을 못 본다. `ai_usage_daily` 를 더해도 $1 차이라 안 고침 — 자동 충전 월 한도($30, 12월은 이미 $40 충전)가 원인으로 짐작(OpenAI 화면 확인 필요).
 - 남음: Q note AI 비용은 고객별로 안 갈린다(장부에 워크스페이스 0) · `q-note/services/billing_client.py` 주석의 «손해 없음» 도 틀림(요금 변경 때 같이).
+
+## 15. 잔액 연동 · 더 싼 AI 섞기 · 고객 구독 연결 (2026-12-24 · 방 93718b1a · [Opus] 조사 · Fable 안 씀 — 조사·되돌릴 수 있는 시험 제안)
+Irene: «얼마가 충전돼 있고 얼마가 남았는지 연동해서 받을 순 없어 … 다른 AI 섞어 쓰면 더 저렴 … 고객이 구독하는 Claude·ChatGPT 를 연결해서 쓸 수 있는지»
+
+### ① 잔액 연동
+- 지금: 관리자 화면 카드(`services/providerCredit.js`) = 사람이 넣은 잔액 − 우리 장부. OpenAI 는 `cue_usage` 만 세어 Q note·개발·VOCA Bank 몫이 빠짐 → 안 맞음.
+- OpenAI: 남은 잔액·자동 충전을 읽는 공식 주소를 못 찾음. **실제 쓴 돈**은 공식(`/v1/organization/costs`, 날짜 × 프로젝트 × 키 · Admin 키 필요, 지연 시간은 문서에 없음).
+- Deepgram: 잔액(`/v1/projects/{id}/balances`)·사용량 공식 있음. 지금 키로 불러 봄 → 403(`billing:read`·`usage:read` 권한 없음).
+
+### ② 더 싼 AI
+| | 지금 | 후보 | 차이 |
+|---|---|---|---|
+| 받아쓰기(실시간·말한 사람 구분) | Deepgram 할인가 $0.0068/분(끝나면 $0.0097) | Soniox $0.12/시간 = $0.0020/분(한국어·사람 구분 포함) | −71% |
+| Cue 답 | gpt-5.1 1.25/0.125/10 | gpt-6.1-terra 1.00/0.05/5 | 개발 장부 토큰으로 −36% |
+| Cue 답(가장 싼 쪽) | 〃 | Claude Haiku 5.5 · gpt-6-luna 0.10/0.01/0.50 | 약 −92% · 품질 위험(작은 모델 오답 실측 있음) |
+| 번역·요약·뽑기 | gpt-6-luna | 읽은 공식 가격표에서 뚜렷이 더 싼 곳 없음(DeepSeek 가격은 못 읽음) | — |
+
+끝까지 쓸 때 원가 ÷ 부가세 뺀 요금(월/연 결제 · §14 와 같은 식: 분당 AI $0.0030, Cue 1회 $0.0070, 환율 1,400):
+| | 지금 | 받아쓰기 Soniox | + Cue 답 terra |
+|---|---|---|---|
+| Starter | 44% / 53% | 30% / 36% | 24% / 29% |
+| Basic | 76% / 92% | 59% / 71% | 44% / 53% |
+| Pro | 110% / 132% | 76% / 91% | 61% / 74% |
+- **가격만 본 추정.** 우리 회의로 한국어 정확도·사람 구분을 재지 않았다. 새 회사로 고객 자료를 보내기 전에 개인정보처리방침 국외 이전에 추가해야 한다.
+
+### ③ 고객 구독
+| 방식 | Claude | ChatGPT |
+|---|---|---|
+| PlanQ 서버가 고객 구독으로 AI 를 부름 | 금지(사전 승인 없이는) | 무료 공개 소스·PC 설치 앱만 문서화 · **유료·웹 서비스는 신청서**(openai.com/form/sign-in-with-chatgpt-interest) |
+| 고객 PC 의 공식 프로그램을 고객이 로그인해 씀 | 최종 사용자가 수정 안 한 Claude Code 에 자기 구독으로 로그인하는 것은 막지 않음 · 우리 프로그램이 대신 실행하는 것은 12-20 문의 답 대기 | 불분명 |
+| 고객이 Claude·ChatGPT 안에서 PlanQ 연결 | 이미 있음(외부 AI 앱 연결 — Cue 0회) | 이미 있음 |
+- 출처: code.claude.com/docs/en/legal-and-compliance · developers.openai.com/siwc/token-sharing-open-source · developers.openai.com/api/docs/pricing · soniox.com/pricing · deepgram.com/pricing · platform.claude.com pricing
