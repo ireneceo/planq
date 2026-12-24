@@ -114,7 +114,7 @@
 | 단가표 한 곳 | `dev-backend/services/llmPricing.js`(cue_orchestrator 는 다시 내보내기만 · 임베딩 단가 추가 · 모르는 모델: 한도 원장은 0, 실비 장부는 최고가) |
 | 실비 장부 `ai_usage_daily` | UTC 날짜 × source(backend/qnote) × provider × business_id × user_id × purpose × model — 한 줄 upsert(`INSERT … ON DUPLICATE KEY UPDATE`). business/user 모르면 0(NULL 아님 — UNIQUE 가 NULL 을 서로 다르게 봄). 운영 `migrate-ai-usage-daily.js`(배포 슬롯) |
 | 기록 지점 | 게이트웨이 `services/llm.js` `callLLM`(이미지 포함)·`embed` 성공 직전 — 기다리지 않음. «누구 몫» 은 `services/aiUsageContext`(요청 문맥에 req 참조만, 인증 미들웨어 무변경) |
-| 일일 브레이크 | `services/aiBudget` — 1차 `LLM_DAILY_BUDGET_USD`(기본 개발 1 · 운영 3) 넘으면 뒷일(tier background: 위키 묶기·보고서 문장·새 소식·SNS 글·관리자 답장 초안·지식 태그/뽑기·요청 문맥 없는 임베딩) 멈춤 · 2차 `LLM_DAILY_HARD_USD`(개발 3 · 운영 10) 넘으면 전부 멈춤(면제 없음). 막힌 호출은 OpenAI 를 안 부르고 기존 실패 모양(fallback)+`blocked:'budget'`. DB 를 못 읽으면 열어 둔다 |
+| 일일 브레이크 | `services/aiBudget` — 1차 `LLM_DAILY_BUDGET_USD`(기본 개발 1 · 운영 3) 넘으면 뒷일(tier background: 위키 묶기·새 소식·SNS 글·관리자 답장 초안·지식 태그·요청 문맥 없는 임베딩) 멈춤 · 2차 `LLM_DAILY_HARD_USD`(개발 3 · 운영 10) 넘으면 전부 멈춤(면제 없음). 막힌 호출은 OpenAI 를 안 부르고 기존 실패 모양(fallback)+`blocked:'budget'`. DB 를 못 읽으면 열어 둔다 |
 | Cue 횟수 보호 | 막힌 요청은 고객 Cue 횟수를 깎지 않음(`recordUsage` 한 곳) |
 | 알림 | 80%·1차·2차 각 하루 1번 플랫폼 관리자(중복 방지 표 `ai_budget_alerts`) — 오늘 금액·많이 쓴 용도 3개·푸는 법 |
 | Q note | `q-note/services/ai_usage.py` 가 OpenAI 클라이언트를 한 번 감쌈(호출부 15곳 그대로) → 60초마다 `/api/internal/ai-usage`(내부 키) · 2차 한도면 다듬기·번역 건너뜀(받아쓰기 그대로) · 백엔드에 못 닿으면 열어 두고 다음에 다시. **누구 몫인지(2026-12-24)** — `ai_usage.set_owner` 를 노트를 여는 자리(`_load_session_or_403`·`_owner_session`·`/ws/live`·음성 올리기)에서 노트 행의 `business_id` 로 적는다(요청이 보낸 번호·추정 금지, 못 찾으면 0). AI 를 부르는 새 길을 만들면 그 자리에서도 적는다. 그 전 기록은 0 그대로 |

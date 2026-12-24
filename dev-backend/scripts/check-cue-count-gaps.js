@@ -35,11 +35,14 @@ const GOOD = { kb: JSON.stringify([{ title: '환불 규정', body: '7일 안 전
     ai = () => '깨진 답';
     const bad = await call('POST', `/api/businesses/${b.id}/kb/ai-ingest`, { text }); const bu = await used(b, 'kb_ingest');
     ok(bad.s === 502 && bu.n === 0 && bu.tok === 120, `읽을 수 없는 답 → 횟수 ${bu.n} · 실비만 토큰 ${bu.tok}`);
+    ai = () => '{"items":[]}';
+    const none = await call('POST', `/api/businesses/${b.id}/kb/ai-ingest`, { text }); const nu = await used(b, 'kb_ingest');
+    ok(none.s === 200 && nu.n === 0 && nu.tok === 240, `뽑힌 것 없음 → 횟수 ${nu.n} · 실비만 토큰 ${nu.tok}`);
     ai = () => GOOD.kb;
     const k = await call('POST', `/api/businesses/${b.id}/kb/ai-ingest`, { text });
     const ku = await used(b, 'kb_ingest');
     ok(k.s === 200 && k.d.candidates.length > 0, `후보 ${k.d && k.d.candidates && k.d.candidates.length}건 (${k.s} ${k.m || ''})`);
-    ok(ku.n === 1 && ku.tok === 240, `Cue 1회 · 토큰 ${ku.tok} 기록 (횟수 ${ku.n})`);
+    ok(ku.n === 1 && ku.tok === 360, `Cue 1회 · 토큰 ${ku.tok} 기록 (횟수 ${ku.n})`);
 
     console.log('— 보고서 요약');
     const d = new Date(); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));

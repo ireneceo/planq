@@ -1113,7 +1113,8 @@ async function buildIngestPrompt(businessId) {
 ${names.map((n) => `- ${n}`).join('\n')}`;
 }
 
-router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusinessAccess, async (req, res, next) => { // audit-exempt: 후보만 돌려주고 저장하지 않는다(저장은 documents/batch 가 기록 · 사용량은 cue_usage)
+const kbIngestLimiter = require('../middleware/costGuard').perUserDaily('kb-ingest', { perMin: 6, perDay: 60, message: 'Cue 추가를 너무 자주 호출했습니다. 잠시 후 다시 시도하세요.' });
+router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusinessAccess, kbIngestLimiter, async (req, res, next) => { // audit-exempt: 후보만 돌려주고 저장하지 않는다(저장은 documents/batch 가 기록 · 사용량은 cue_usage)
   try {
     if (req.businessRole === 'client') return errorResponse(res, 'forbidden', 403);
     const businessId = parseInt(req.params.businessId, 10);
@@ -1211,7 +1212,8 @@ router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusi
       })
       .slice(0, AI_MAX);
 
-    await recordIngest();
+    // 읽을 수는 있지만 뽑힌 것이 없으면 횟수는 안 깎는다(보고서 요약의 빈 답과 같은 규칙)
+    await recordIngest(normalized.length ? {} : { count: 0 });
 
     // #322 — 잘렸으면 **잘렸다고 알린다.** 여태 조용히 slice 해서 사용자가 나중에 발견했다.
     return successResponse(res, {
