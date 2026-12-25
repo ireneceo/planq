@@ -139,6 +139,7 @@ const SubTitleH2 = styled.h2<{ $expanded: boolean; $clamp: boolean }>`
      펼침/접힘 어느 쪽이든 헤더(min-height)가 같이 자라므로 아래 줄과 겹치지 않는다. */
   @media (max-width: 640px) {
     white-space: normal;
+    overflow-wrap: anywhere;
     text-overflow: clip;
     line-height: 1.4;
     ${p => (p.$clamp && !p.$expanded)
@@ -341,6 +342,7 @@ export const DetailMetaRight = styled.div`
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  max-width: 100%;
   /* 한 줄에 안 들어가면 **통째로 다음 줄 오른쪽으로** 내려간다(밴드가 wrap 이므로 — 모든 폭). */
   margin-left: auto;
   /* 폰: 안에서 또 감기는 것도 허용한다 — 액션이 4개 이상이면 그쪽이 낫다. */

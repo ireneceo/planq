@@ -602,7 +602,7 @@ function daysSince(iso: string): number {
 const Page = styled.div`display: flex; flex-direction: column; height: 100%; min-height: 0; background: #F8FAFC;`;
 const TitleSlot = styled.div`display: flex; align-items: baseline; gap: 8px; min-width: 0;`;
 const ActionSlot = styled.div`display: flex; align-items: center; gap: 8px; flex-shrink: 0;`;
-const HeaderSub = styled.span`font-size: 0.8125rem; color: #94A3B8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
+const HeaderSub = styled.span`flex: 0 100 auto; min-width: 0; font-size: 0.8125rem; color: #94A3B8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
 const Body = styled.div`
   flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 88px;
   display: grid; grid-template-columns: 360px 1fr; gap: 16px; align-items: start;
@@ -617,7 +617,8 @@ const HistoryStack = styled.div`display: flex; flex-direction: column; gap: 12px
 const Card = styled.section`background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 14px;`;
 const CardTitle = styled.h2`margin: 0 0 10px; font-size: 0.8125rem; font-weight: 700; color: #334155;`;
 const Dim = styled.span`font-size: 0.8125rem; color: #64748B;`;
-const MetaDim = styled.span`font-size: 0.75rem; color: #94A3B8; white-space: nowrap;`;
+const MetaDim = styled.span`font-size: 0.75rem; color: #94A3B8; white-space: nowrap;
+  @media (max-width: 640px) { min-width: 0; white-space: normal; overflow-wrap: anywhere; }`;
 const TagDim = styled.span`margin-left: 6px; font-size: 0.6875rem; font-weight: 700; color: #64748B; background: #F1F5F9; border-radius: 999px; padding: 1px 6px;`;
 const HistoryList = styled.div`display: flex; flex-direction: column; gap: 8px;`;
 const HistoryRow = styled.div`display: flex; align-items: center; justify-content: space-between; gap: 10px;`;

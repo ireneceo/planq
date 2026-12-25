@@ -127,12 +127,12 @@ const Row = styled.button<{ $active: boolean }>`
   &:hover { border-color: #94A3B8; }
 `;
 const RowMain = styled.div`flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px;`;
-const RowTitle = styled.div`${listRowTitleCss}`;
-const RowPerson = styled.div`font-size: 0.75rem; color: #0F766E; font-weight: 600;`;
-const DrawerPerson = styled.div`font-size: 0.75rem; font-weight: 600; color: #0F766E; margin-top: 2px;`;
+const RowTitle = styled.div`${listRowTitleCss} overflow-wrap: anywhere;`;
+const RowPerson = styled.div`overflow-wrap: anywhere; font-size: 0.75rem; color: #0F766E; font-weight: 600;`;
+const DrawerPerson = styled.div`overflow-wrap: anywhere; font-size: 0.75rem; font-weight: 600; color: #0F766E; margin-top: 2px;`;
 const RowPreview = styled.div`font-size: 0.75rem; color: #64748B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
 const RowSide = styled.div`display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0;`;
 const HumanBadge = styled.span`font-size: 0.6875rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #FEF3C7; color: #92400E;`;
 const Unread = styled.span`min-width: 20px; padding: 2px 6px; line-height: 1.45; border-radius: 10px; background: #F43F5E; color: #fff; font-size: 0.6875rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;`;
-const DrawerTitle = styled.div`font-size: 1rem; font-weight: 700; color: #0F172A;`;
+const DrawerTitle = styled.div`overflow-wrap: anywhere; font-size: 1rem; font-weight: 700; color: #0F172A;`;
 const JourneyLink = styled(ChromeLink)`display: inline-block; align-self: flex-start; font-size: 0.75rem; color: #0F766E; text-decoration: underline;`;

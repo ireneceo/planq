@@ -582,8 +582,8 @@ const Row = styled.article<{ $focus?: boolean; $notified?: boolean }>`
   @media (max-width: 768px) { flex-direction: column; align-items: stretch; }
 `;
 const RowLeft = styled.div`flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0;`;
-const RowTop = styled.div`display: flex; gap: 8px; align-items: center;`;
-const BizName = styled.div`font-size: 0.875rem; font-weight: 700; color: #0F172A;`;
+const RowTop = styled.div`display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center;`;
+const BizName = styled.div`min-width: 0; overflow-wrap: anywhere; font-size: 0.875rem; font-weight: 700; color: #0F172A;`;
 const StatusBadge = styled.span<{ $bg: string; $fg: string }>`
   padding: 2px 8px; font-size: 0.6875rem; font-weight: 700;
   background: ${p => p.$bg}; color: ${p => p.$fg}; border-radius: 4px;
@@ -602,8 +602,10 @@ const WhoLine = styled.div`
 // 사람이 고른 청구는 진하게, 자동 청구는 기본 회색 — 같은 «대기» 라도 무게가 다르다
 const OriginText = styled.span<{ $auto: boolean }>`
   color: ${p => p.$auto ? '#94A3B8' : '#0F766E'}; font-weight: ${p => p.$auto ? 400 : 600};
+  min-width: 0; overflow-wrap: anywhere;
 `;
 const RowDates = styled.div`
+  overflow-wrap: anywhere;
   display: flex; gap: 12px; flex-wrap: wrap;
   font-size: 0.6875rem; color: #94A3B8;
 `;

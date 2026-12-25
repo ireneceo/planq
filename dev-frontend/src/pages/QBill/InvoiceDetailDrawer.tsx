@@ -1679,7 +1679,7 @@ const StatusHistChip = styled.span<{ $to?: boolean }>`
   color: ${p => (p.$to ? '#0F766E' : '#64748B')};
 `;
 const StatusHistArrow = styled.span`font-size: 0.75rem; color: #94A3B8;`;
-const StatusHistMeta = styled.div`font-size: 0.6875rem; color: #94A3B8;`;
+const StatusHistMeta = styled.div`overflow-wrap: anywhere; font-size: 0.6875rem; color: #94A3B8;`;
 
 // Q Bill 이벤트 타임라인 (생애주기) — 좌측 점 + 세로 연결선
 const TlList = styled.div`display: flex; flex-direction: column;`;
@@ -1695,8 +1695,8 @@ const TlBody = styled.div`display: flex; flex-direction: column; gap: 2px; min-w
 const TlMain = styled.div`display: flex; align-items: center; gap: 6px; flex-wrap: wrap;`;
 const TlLabel = styled.span`font-size: 0.8125rem; font-weight: 600; color: #0F172A;`;
 const TlSuffix = styled.span`font-size: 0.75rem; color: #64748B;`;
-const TlDest = styled.div`font-size: 0.75rem; color: #0F766E; font-weight: 600; margin-top: 2px; word-break: break-all;`;
-const TlMeta = styled.div`font-size: 0.6875rem; color: #94A3B8;`;
+const TlDest = styled.div`overflow-wrap: anywhere; font-size: 0.75rem; color: #0F766E; font-weight: 600; margin-top: 2px; word-break: break-all;`;
+const TlMeta = styled.div`overflow-wrap: anywhere; font-size: 0.6875rem; color: #94A3B8;`;
 const PayerHint = styled.div`
   margin-top: 8px; padding: 10px 12px;
   background: #FEF3C7; border-radius: 8px;

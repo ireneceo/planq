@@ -674,7 +674,7 @@ const Row = styled.button<{ $active: boolean }>`
 `;
 const RowMain = styled.div`flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px;`;
 const RowTitle = styled.div`
-  ${listRowTitleCss} font-weight: 600; color: #0F172A;`;
+  ${listRowTitleCss} font-weight: 600; color: #0F172A; overflow-wrap: anywhere;`;
 const RowMeta = styled.div`display: flex; align-items: center; gap: 8px; flex-wrap: wrap;`;
 
 const PlanBadge = styled.span<{ $code: PlanCode }>`
@@ -691,8 +691,8 @@ const StateBadge = styled.span<{ $tone: 'info' | 'warn' | 'danger' }>`
 `;
 
 // Drawer
-const DrawerTitle = styled.div`font-size: 1rem; font-weight: 700; color: #0F172A;`;
-const DrawerSub = styled.div`font-size: 0.75rem; color: #94A3B8; margin-top: 2px;`;
+const DrawerTitle = styled.div`font-size: 1rem; font-weight: 700; color: #0F172A; overflow-wrap: anywhere;`;
+const DrawerSub = styled.div`overflow-wrap: anywhere; font-size: 0.75rem; color: #94A3B8; margin-top: 2px;`;
 
 const Section = styled.section`
   padding: 0 0 16px; border-bottom: 1px solid #E2E8F0;
@@ -708,7 +708,7 @@ const KV = styled.div`
   display: flex; align-items: center; padding: 6px 0; gap: 8px;
 `;
 const KLabel = styled.div`width: 110px; font-size: 0.75rem; color: #64748B; flex-shrink: 0;`;
-const KValue = styled.div`flex: 1; font-size: 0.8125rem; color: #0F172A; display: flex; align-items: center; gap: 6px;`;
+const KValue = styled.div`flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.8125rem; color: #0F172A; display: flex; align-items: center; gap: 6px;`;
 
 // Usage
 const UsageGrid = styled.div`
@@ -742,8 +742,8 @@ const ReasonTag = styled.span`
   display: inline-flex; padding: 1px 8px; border-radius: 999px;
   background: #F1F5F9; color: #475569; font-size: 0.625rem; font-weight: 600;
 `;
-const HistMeta = styled.div`font-size: 0.6875rem; color: #94A3B8; margin-top: 2px;`;
-const HistNote = styled.div`font-size: 0.75rem; color: #475569; margin-top: 4px; padding: 6px 10px; background: #F8FAFC; border-radius: 6px;`;
+const HistMeta = styled.div`overflow-wrap: anywhere; font-size: 0.6875rem; color: #94A3B8; margin-top: 2px;`;
+const HistNote = styled.div`overflow-wrap: anywhere; font-size: 0.75rem; color: #475569; margin-top: 4px; padding: 6px 10px; background: #F8FAFC; border-radius: 6px;`;
 
 // Modal
 const DangerBtn = styled.button`

@@ -734,7 +734,7 @@ const NoticeBar = styled.div`
 `;
 const Top = styled.div`display: flex; align-items: center; gap: 12px; padding: 4px 0 16px;`;
 const TopText = styled.div`min-width: 0;`;
-const TopSub = styled.div`margin-top: 2px; font-size: 0.8125rem; color: #64748B;`;
+const TopSub = styled.div`overflow-wrap: anywhere; margin-top: 2px; font-size: 0.8125rem; color: #64748B;`;
 const StageTag = styled.span`
   display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 999px;
   background: #F0FDFA; color: #0F766E; font-size: 0.75rem; font-weight: 600;

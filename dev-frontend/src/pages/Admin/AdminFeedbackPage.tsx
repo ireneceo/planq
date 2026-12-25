@@ -587,7 +587,8 @@ const RowTitle = styled.div`
 `;
 const RowMeta = styled.div`
   font-size: 0.75rem; color: #64748B;
-  white-space: nowrap; flex-shrink: 0;
+  max-width: 45%; overflow-wrap: anywhere;
+  @media (max-width: 640px) { max-width: 100%; }
 `;
 // 종류 배지 — 사용자 화면(MyFeedbackPage KindTag)과 같은 색: 문의 파랑 · 피드백 회색 테두리
 const KindChip = styled.span<{ $inq: boolean }>`

@@ -173,7 +173,7 @@ const Bubble = styled.div<{ $kind: 'cue' | 'staff' | 'member' }>`
 const BubbleHead = styled.div`display: flex; gap: 8px; align-items: baseline; font-size: 0.75rem; color: #334155; margin-bottom: 4px;`;
 const BubbleBody = styled.div`font-size: 0.8125rem; color: #0F172A; white-space: pre-wrap; word-break: break-word;`;
 const Composer = styled.div`display: flex; flex-direction: column; gap: 8px; width: 100%;`;
-const Recipients = styled.div`font-size: 0.75rem; color: #0F766E; font-weight: 600;`;
+const Recipients = styled.div`overflow-wrap: anywhere; font-size: 0.75rem; color: #0F766E; font-weight: 600;`;
 const ReplyBox = styled.textarea`
   width: 100%; box-sizing: border-box; resize: vertical; min-height: 72px; padding: 10px 12px;
   border: 1px solid #CBD5E1; border-radius: 8px; font: inherit; font-size: 0.8125rem;

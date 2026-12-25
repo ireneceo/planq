@@ -274,6 +274,7 @@ const RowTitle = styled.div`
 const RowMeta = styled.div`
   display: flex; flex-wrap: wrap; gap: 4px 12px;
   font-size: 0.75rem; color: #64748B;
+  & > span { min-width: 0; overflow-wrap: anywhere; }
 `;
 const Action = styled.span`
   flex-shrink: 0; font-size: 0.8125rem; font-weight: 600; color: #0F766E;

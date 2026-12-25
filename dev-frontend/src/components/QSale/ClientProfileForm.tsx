@@ -138,5 +138,5 @@ const TextInput = styled.input`
   font-size: 0.8125rem; color: #0F172A; width: 100%;
   &:focus { outline: none; border-color: #5EEAD4; }
 `;
-const ReadOnlyValue = styled.div`font-size: 0.8125rem; color: #334155; padding: 8px 0;`;
+const ReadOnlyValue = styled.div`overflow-wrap: anywhere; font-size: 0.8125rem; color: #334155; padding: 8px 0;`;
 const HintText = styled.div`font-size: 0.6875rem; color: #94A3B8;`;

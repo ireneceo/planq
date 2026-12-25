@@ -264,15 +264,16 @@ const Row = styled.div<{ $active: boolean }>`
   display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; background: #fff;
   border: 1px solid ${(p) => (p.$active ? '#14B8A6' : '#E2E8F0')};
   &:hover { border-color: #94A3B8; }
-  @media (max-width: 640px) { flex-direction: column; }
+  /* 폰 세로 배치에서는 줄마다 카드 폭에 맞춘다 — flex-start 면 글자 칸이 내용만큼 커져 긴 이메일이 카드 밖으로 나갔다(2026-12-25) */
+  @media (max-width: 640px) { flex-direction: column; align-items: stretch; }
 `;
 const RowMain = styled.button`
   flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; text-align: left;
   background: none; border: none; padding: 0; cursor: pointer; font: inherit; color: inherit;
 `;
 const TitleLine = styled.div`display: flex; align-items: center; gap: 6px; min-width: 0;`;
-const RowTitle = styled.div`${listRowTitleCss}`;
-const Owner = styled.div`font-size: 0.75rem; color: #64748B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
+const RowTitle = styled.div`${listRowTitleCss} min-width: 0; overflow-wrap: anywhere;`;
+const Owner = styled.div`font-size: 0.75rem; color: #64748B; overflow-wrap: anywhere;`;
 const Meta = styled.div`
   display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.75rem; color: #334155;
 `;
@@ -292,7 +293,7 @@ const RowSide = styled.div`
 const HumanBadge = styled.span`font-size: 0.6875rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #FEF3C7; color: #92400E;`;
 const Unread = styled.span`min-width: 20px; padding: 2px 6px; line-height: 1.45; border-radius: 10px; background: #F43F5E; color: #fff; font-size: 0.6875rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;`;
 const More = styled.div`display: flex; justify-content: center; padding: 16px 0;`;
-const DrawerTitle = styled.div`font-size: 1rem; font-weight: 700; color: #0F172A;`;
+const DrawerTitle = styled.div`font-size: 1rem; font-weight: 700; color: #0F172A; overflow-wrap: anywhere;`;
 const HelpBlock = styled.div`display: flex; flex-direction: column; gap: 8px;`;
 const HelpTitle = styled.div`font-size: 0.75rem; font-weight: 700; color: #334155;`;
 const HelpBtn = styled.button<{ $sent: boolean }>`
