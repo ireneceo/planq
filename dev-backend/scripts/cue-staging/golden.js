@@ -102,7 +102,14 @@ async function readPlan(base) {
   return out;
 }
 
-async function rowCounts() {
+// 감사 기록은 «이번 실행이 만든 것» 만 센다 — «최근 1시간» 으로 세면 두 실행 사이(2분)에 사본의 옛 줄이 창 밖으로 빠져 헛차이가 난다(12-25 실측 5건)
+async function lastAuditId() {
+  require('dotenv').config();
+  const { sequelize } = require('../../config/database');
+  const [[r]] = await sequelize.query('SELECT COALESCE(MAX(id),0) n FROM audit_logs');
+  return Number(r.n);
+}
+async function rowCounts(sinceAuditId) {
   require('dotenv').config();
   const { sequelize } = require('../../config/database');
   const [[db]] = await sequelize.query('SELECT DATABASE() d');
@@ -111,7 +118,7 @@ async function rowCounts() {
     'cue_agent_jobs', 'cue_agent_job_events'];
   const out = {};
   for (const t of tables) { const [[r]] = await sequelize.query(`SELECT COUNT(*) n FROM ${t}`); out[t] = Number(r.n); }
-  const [acts] = await sequelize.query("SELECT action, COUNT(*) n FROM audit_logs WHERE created_at > NOW() - INTERVAL 1 HOUR GROUP BY action ORDER BY action");
+  const [acts] = await sequelize.query('SELECT action, COUNT(*) n FROM audit_logs WHERE id > ? GROUP BY action ORDER BY action', { replacements: [sinceAuditId] });
   out.recent_audit = acts.map((a) => `${a.action}:${a.n}`);
   await sequelize.close();
   return out;
@@ -119,6 +126,7 @@ async function rowCounts() {
 
 async function writePlan(base) {
   const out = [];
+  const audit0 = await lastAuditId();
   const rec = (label, r) => out.push({ label, status: r.status, body: norm(r.body) });
   const o = await login(base, 'owner');
   const m1 = await login(base, 'member1');
@@ -145,7 +153,7 @@ async function writePlan(base) {
   rec('handover m2→m1', await call(base, o.tok, 'POST', `/api/businesses/${ws}/members/${await memberRowId(base, o.tok, ws, m2.user.id)}/handover`, { to_user_id: m1.user.id }, ws));
   rec('delete', await call(base, o.tok, 'DELETE', `/api/tasks/by-business/${ws}/${tid}`, null, ws));
   if (t2.body?.data?.id) rec('delete 2', await call(base, o.tok, 'DELETE', `/api/tasks/by-business/${ws}/${t2.body.data.id}`, null, ws));
-  out.push({ label: 'row_counts', body: await rowCounts() });
+  out.push({ label: 'row_counts', body: await rowCounts(audit0) });
   return out;
 }
 
