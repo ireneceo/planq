@@ -4,8 +4,8 @@ const { createTagHoldback } = require('./cueQuestionAnalysis');
 
 const wantsStream = (req) => /text\/event-stream/i.test(String(req.headers.accept || ''));
 
-/** 헤더를 보내고 첫 신호(thinking)를 쓴다. 반환: { send, gone, onEvent } — onEvent 는 converse·callLLM 의 신호를 받는다. */
-function openCueStream(res) {
+/** 헤더를 보내고 첫 신호(thinking)를 쓴다. 반환: { send, gone, onEvent } — onEvent 는 converse·callLLM 의 신호를 받는다. guard = cueOutputGuard(내부 이름을 흘리지 않는다). */
+function openCueStream(res, { guard }) {
   res.status(200);
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -20,9 +20,10 @@ function openCueStream(res) {
   };
   // 분류 꼬리표([[cue:…]])는 흘리지 않는다 — 정본은 done 의 answer(parseClassification).
   const hold = createTagHoldback((t) => send('delta', { t }));
+  const names = guard.stream((t) => hold.push(t));   // 모델 조각 → 내부 이름 → 꼬리표 → 화면
   const onEvent = (type, arg) => {
-    if (type === 'delta') hold.push(arg);
-    else if (type === 'reset') { hold.reset(); send('reset', {}); }
+    if (type === 'delta') names.push(arg);
+    else if (type === 'reset') { names.reset(); hold.reset(); send('reset', {}); }
     else if (type === 'status') send('status', { kind: arg });
   };
   send('status', { kind: 'thinking' });

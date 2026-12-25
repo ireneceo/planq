@@ -1459,7 +1459,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       const j = await r.json();
       if (!j.success) {
         // 사유 묶음이 오면 그 문구로(영문 코드를 그대로 보이지 않는다) — 다시 읽어 패널 사유 줄도 맞춘다
-        setCueRerunError(j.group ? (t(`detail.cue.reason.${j.group}`, t('detail.cue.reason.temporary')) as string) : (j.message || 'unknown_error'));
+        setCueRerunError(t(`detail.cue.reason.${j.group || 'temporary'}`, t('detail.cue.reason.temporary')) as string);
         if (j.group) {
           try {
             const d = await (await apiFetch(`/api/tasks/${detailTask.id}/detail`)).json();
@@ -1471,7 +1471,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       setDetailTask(prev => prev ? { ...prev, ...j.data } as TaskDetail : prev);
       onPatch?.({ id: detailTask.id, body: j.data.body, status: j.data.status });
     } catch {
-      setCueRerunError('network_error');
+      setCueRerunError(t('detail.cue.reason.temporary') as string);
     } finally {
       setCueRerunning(false);
     }

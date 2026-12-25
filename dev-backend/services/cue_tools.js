@@ -24,6 +24,7 @@ const { TOOLS, byName } = require('./agent/registry');
 const { runTool, proposeTool } = require('./agent/execute');
 const cfg = require('./agent_oauth/config');
 const { wallOf } = require('../utils/wallTime');
+const { NO_INTERNAL_NAMES_RULE } = require('./cueOutputGuard');
 // 업무 묶음 상한 — 확정 라우트(/api/tasks/ai-create/confirm)와 같은 값 하나(Fable 2026-10-12 (다))
 const { MAX_CONFIRM_CANDIDATES } = require('./aiTaskPlanner');
 // 앱 안 Cue 전용 고위험 행동(고객 보관·삭제) — 레지스트리 밖 별도 목록(docs/CUE_HIGH_ACTIONS_DESIGN.md · 가드 cuehigh).
@@ -255,7 +256,8 @@ function toolRulesText() {
     // 2026-12-23 — 스캔본 메일에서 이름이 비슷한 다른 계약서 내용으로 문서를 만들고, 글자 PDF 도 ①→1. 로 고쳐 썼다(실측)
     + `파일·메일 첨부의 **내용**은 read_file 로 읽은 것만 근거로 한다(메일의 첨부는 «첨부 #번호»). 못 읽었으면(readable:false) 왜 못 읽었는지 말하고, 이름이 비슷한 다른 파일이나 추측으로 대신하지 않는다. `
     + `파일을 **그대로 문서로 옮기거나 서명받게 만드는** 요청(«이 계약서를 서명하게 문서로 만들어줘»)은 convert_file_to_document 만 쓴다(먼저 읽지 않아도 된다) — create_document 본문에 파일 내용을 옮겨 쓰지 않는다. 못 옮긴다고 나오면 이유와 대안을 말하고 카드를 내지 않는다. 서명 요청은 카드를 실행한 뒤 사용자가 [서명 받기] 로 보낸다. 첨부가 여럿이라 어느 것인지 모르면 이름을 들어 묻는다.\n`
-    + `못 하는 일(고객 보관·삭제 밖의 삭제·메일 발송·청구/결제·권한·워크스페이스 설정·반복 일정 시리즈 편집)만 «못 한다» 고 말하고 어느 화면에서 하는지 알려 준다.`;
+    + `못 하는 일(고객 보관·삭제 밖의 삭제·메일 발송·청구/결제·권한·워크스페이스 설정·반복 일정 시리즈 편집)만 «못 한다» 고 말하고 어느 화면에서 하는지 알려 준다.\n`
+    + NO_INTERNAL_NAMES_RULE;
 }
 
 async function buildToolSystemContext(businessId, todayIso, askerId = null, { withRules = true } = {}) {
@@ -664,7 +666,8 @@ function proposalKey(pr) {
 
 // onEvent(type, arg) — 흘려 보낼 때만(docs/CUE_STREAMING_DESIGN.md §2): 'delta'(글 조각) · 'reset'(흘린 글 지움) · 'status'('searching').
 //   라운드 판정은 그대로이고 신호만 더한다. isCanceled() 가 참이면 다음 라운드를 시작하지 않는다(지금 라운드는 끝까지 받아 토큰을 센다).
-async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, isCanceled = null }) {
+//   guard(cueOutputGuard) — 도구가 돌려준 실패 코드를 알려 답 글에서 막게 한다.
+async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, isCanceled = null, guard = null }) {
   const started = Date.now();
   const msgs = [...messages];
   // 사용자가 한 말 — 업무 담당자를 모델 추측이 아니라 이 말로 맞춘다(settleTaskAssignee)
@@ -767,7 +770,7 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
       if (!rejected) return await done(r.content);
       if (onEvent) { searching = false; toSearching(); }
       msgs.push({ role: 'assistant', content: r.content || null, tool_calls: writes });
-      for (const x of replies) msgs.push({ role: 'tool', tool_call_id: x.id, content: JSON.stringify(x.out).slice(0, RESULT_CHARS) });
+      for (const x of replies) { guard?.noteToolResult(x.out); msgs.push({ role: 'tool', tool_call_id: x.id, content: JSON.stringify(x.out).slice(0, RESULT_CHARS) }); }
       continue;
     }
     if (onEvent) toSearching();
@@ -784,6 +787,7 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
         out = await runTool(p, c.function.name, args, { quietRead: true });
         reads.push({ tool: c.function.name, ok: !!out.ok, ...(isFile ? { file_id: Number(args.file_id) || null, chars: out.content ? out.content.length : 0 } : {}) });   // 누가 어느 파일 내용을 읽었나 — 감사 cue.help_reads
       }
+      guard?.noteToolResult(out);
       const result = JSON.stringify(out).slice(0, isFile ? FILE_RESULT_CHARS : RESULT_CHARS);
       if (isFile) fileChars += result.length;
       msgs.push({ role: 'tool', tool_call_id: c.id, content: result });

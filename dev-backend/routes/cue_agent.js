@@ -356,7 +356,8 @@ async function approvalCard(row, job) {
       if (r.unresolved) { out.preview_error = 'target_unresolved'; out.stale = true; }
     }
   } catch (e) {
-    out.preview_error = e.message || 'preview_failed';
+    console.warn('[cue_agent] approval preview', row.tool, e.message);   // 원문은 로그에만 — 화면에는 고정 코드
+    out.preview_error = 'preview_failed';
     out.stale = true;
   }
   return out;

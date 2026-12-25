@@ -23,7 +23,7 @@ const CUE_TOOLS_ENABLED = process.env.CUE_TOOLS_ENABLED !== '0';
 const { SYSTEM_PROMPT_QHELPER, SYSTEM_PROMPT_WORKSPACE, SYSTEM_PROMPT_GUEST, normalizeHistory, historyAnswer, appSafePrompt, isAppBody } = require('../services/cuePrompts');
 // 질문 기록·주제 분석(Fable 판정 B5) — 답변 끝줄 분류 태그(추가 LLM 호출 0)·스위치·가명처리는 services/cueQuestionAnalysis.js 한 곳.
 const cueQA = require('../services/cueQuestionAnalysis');
-const cueStream = require('../services/cueStream');
+const cueStream = require('../services/cueStream'); const { createGuard, cleanText, langOf } = require('../services/cueOutputGuard');   // 내부 이름은 화면으로 안 나간다
 const { logHelpQuestion } = cueQA;
 // 답이 못 나온 까닭 — 하루 AI 한도 / 그 밖. 코드 이름은 노트 질문(q-note note_asks)과 같다 · 글은 화면 errors.json
 const aiFail = (blocked) => (blocked === 'budget' ? ['ai_budget_blocked', 429] : ['ai_unavailable', 503]);
@@ -153,7 +153,7 @@ router.post('/help-public', async (req, res, next) => {
       fallback: '',
     });
     if (fallback) return errorResponse(res, ...aiFail(blocked));
-    const cls = cueQA.parseClassification(content); const answer = cls.answer;
+    const cls = cueQA.parseClassification(content); const answer = cleanText(cls.answer, q);
     if (answer) {
       guestCache.set(hash, { answer, cls, expiresAt: Date.now() + GUEST_CACHE_TTL_MS });
     }
@@ -348,7 +348,8 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
 
     // 흘려 보내기(SSE, docs/CUE_STREAMING_DESIGN.md) — 화면이 Accept: text/event-stream 을 실었을 때만. 위의 모든 거절(400·409·422·429)은
     //   헤더 전이라 지금 JSON 그대로다. 헤더는 문맥을 다 모은 뒤(LLM 직전)에 보낸다.
-    const sse = cueStream.wantsStream(req) ? cueStream.openCueStream(res) : null;
+    const guard = createGuard({ allowText: [q, ...history.map((h) => h.q)], fileText: fileCtx?.fileText, lang: langOf(q) }); if (fileCtx?.reasons) guard.noteToolResult({ reason: fileCtx.reasons });
+    const sse = cueStream.wantsStream(req) ? cueStream.openCueStream(res, { guard }) : null;
 
     // ★ 고정 지시문 / 매번 바뀌는 컨텍스트를 두 메시지로 — 캐시는 같은 앞부분만 적중하고 도구 목록(≈8.2천 토큰)은 첫 system 뒤에 붙는다(실측 1,408 → 9,728 적중).
     const messages = cueFiles.withFileMessages([
@@ -365,7 +366,7 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
     const purpose = finalMode === 'qhelper' ? 'kb_help' : 'kb_answer'; const llmOpts = { ctx: { businessId: workspaceBizId || req.workspaceId }, purpose, temperature: 0.3, fallback: '', cacheKey: `planq-cue-${finalMode}${inApp ? '-app' : ''}`, ...cueFiles.llmOptsFor(fileCtx, purpose) };   // maxTokens 는 덮지 않는다(services/llm.js kb_answer 단일 원천)
     let content; let fallback; let blocked; let usedModel; let input_tokens; let output_tokens; let cached_tokens = 0; let proposedAction = null; let proposedActions = [];
     if (useTools) {
-      const conv = await cueTools.converse({ p: await cueTools.principalOf(req.user.id, workspaceBizId, req.user.platform_role), messages, callLLM, llmOpts,
+      const conv = await cueTools.converse({ p: await cueTools.principalOf(req.user.id, workspaceBizId, req.user.platform_role), messages, callLLM, llmOpts, guard,
         ...(sse ? { onEvent: sse.onEvent, isCanceled: sse.gone } : {}) });
       ({ content = '', fallback = false, blocked } = conv); proposedAction = conv.proposal || null; proposedActions = conv.proposals || (proposedAction ? [proposedAction] : []);
       ({ model: usedModel, input_tokens, output_tokens, cached_tokens = 0 } = conv.usage || {});
@@ -380,7 +381,7 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
       if (sse) { sse.send('error', { message: code }); return res.end(); }
       return errorResponse(res, code, status);
     }
-    const cls = cueQA.parseClassification(content); const answer = cls.answer;
+    const cls = cueQA.parseClassification(content); const answer = guard.clean(cls.answer);
 
     // ── 사용량 원장 (2026-09-03, Fable 판정) ────────────────────────────────
     //   여태 이 라우트는 `plan.can('use_cue')` **게이트는 부르면서 recordUsage 는 하지 않았다.**

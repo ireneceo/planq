@@ -192,7 +192,7 @@ const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHan
     }
   };
 
-  const toolLabel = (card.danger ? t(card.summary_key, { defaultValue: proposal.tool }) : t(`qhelper.tool.${proposal.tool}`, { defaultValue: proposal.tool })) as string;
+  const toolLabel = t(card.danger ? card.summary_key : `qhelper.tool.${proposal.tool}`, { defaultValue: t('qhelper.action.doGeneric', '실행') as string }) as string;   // 번역이 없어도 도구 이름은 보이지 않는다
   const doLabel = isMove
     ? t('qhelper.action.doMove', { count: movable.length, defaultValue: `일정 ${movable.length}건 옮기기` })
     : card.danger
@@ -218,7 +218,7 @@ const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHan
     : { value: o.value, label: o.label });
 
   const renderField = (f: CardField, noLabel = false) => {
-    const label = noLabel ? '' : t(f.label_key, { defaultValue: f.key }) as string;
+    const label = noLabel ? '' : t(f.label_key, { defaultValue: t('qhelper.field.other') as string }) as string;
     const v = params[f.key];
     if (!f.editable || f.type === 'readonly') {
       return (
@@ -410,7 +410,7 @@ const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHan
             const f = card.fields.find((x) => x.key === c.key && x.editable && x.type !== 'readonly');
             return (
               <ChangeRow key={c.key}>
-                <Lbl>{t(c.label_key, { defaultValue: c.key })}</Lbl>
+                <Lbl>{t(c.label_key, { defaultValue: t('qhelper.field.other') as string })}</Lbl>
                 {f ? (
                   <>
                     <Before>{t('qhelper.action.now', '지금')}: {fmtValue(c.key, c.before)}</Before>

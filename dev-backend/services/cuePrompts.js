@@ -11,6 +11,7 @@
 //   화면 라벨과 같은지는 guard-invariants --category=menuname 가 대조한다.
 //   (손으로 두 곳에 적었더니 실제로 갈라졌다: Cue 가 없는 메뉴 "Q knowledge" 를 안내했다.)
 const { M, menuListWithDesc, menuRuleBlock } = require('./cueMenus');
+const { NO_INTERNAL_NAMES_RULE, cleanText, toolLabel, langOf } = require('./cueOutputGuard');
 const { planSummaryForPrompt, trialSummaryForPrompt } = require('../config/plans');
 
 // ★ 말투 — 세 프롬프트가 **같은 한 줄**을 쓴다 (손으로 세 번 적으면 반드시 갈라진다).
@@ -82,6 +83,7 @@ ${menuListWithDesc()}
 - ${FOLLOWUP_RULE}
 - 모르면 솔직히 "현재 모릅니다 — 우측 상단 '피드백 보내기'로 알려주시면 검토합니다"
 - 코드/API 노출 X
+- ${NO_INTERNAL_NAMES_RULE}
 - 본인을 "Cue" 라 부르지 말 것. Cue 는 사용자의 워크스페이스 AI 팀원이고, 너 (Q helper) 와는 별개 페르소나.
 - 워크스페이스 데이터 (고객/업무/회의 등) 질문이 오면: "그 질문은 'Cue' 모드로 전환해서 물어보세요. 저는 PlanQ 사용법 전담입니다."
 
@@ -132,6 +134,7 @@ const SYSTEM_PROMPT_WORKSPACE = `너는 Cue. 이 워크스페이스에 **함께 
 - 컨텍스트에 있는 사실만 인용 (없는 정보 만들지 X)
 - "지금 ○○ 프로젝트 / □□ 고객" 처럼 구체적으로
 - 영어/한국어 질문 언어에 맞춰 답변
+- ${NO_INTERNAL_NAMES_RULE}
 - **PlanQ 사용법·연동·설정 질문**(예: "ChatGPT 에 어떻게 연결해", "메일 계정 연결")이 오면 다른 모드로 보내지 말고
   [컨텍스트]의 'PlanQ 도움말 문서' 를 근거로 **단계별로 바로 안내한다.** 화면 이름·버튼·경로는 문서에 적힌 그대로 쓴다.
   문서에 없는 기능이면 지어내지 말고 "도움말 탭에서 찾아보시거나 피드백으로 알려주세요" 라고 한다.
@@ -231,10 +234,10 @@ function normalizeActions(raw) {
   }).filter(Boolean);
 }
 
-/** 앞 턴의 답 + 실행 결과 줄 — assistant 메시지 하나로. */
+/** 앞 턴의 답 + 실행 결과 줄 — assistant 메시지 하나로. 도구 이름은 사람 말로(모델이 제 말투로 배운다). */
 function historyAnswer(h) {
-  const lines = (h.actions || []).map((x) => `[실행됨] ${x.tool} → ${x.entity_type}${x.entity_id ? ` #${x.entity_id}` : ''}${x.title ? ` «${x.title}»` : ''}`);
-  return [h.a, ...lines].filter(Boolean).join('\n');
+  const lines = (h.actions || []).map((x) => `[실행됨] ${toolLabel(x.tool, langOf(h.q))} → ${x.entity_type}${x.entity_id ? ` #${x.entity_id}` : ''}${x.title ? ` «${x.title}»` : ''}`);
+  return [cleanText(h.a, h.q), ...lines].filter(Boolean).join('\n');
 }
 
 // 앱(iOS/Android)에서 온 질문 — 요금표·체험·추가 구매 블록을 빼고, 요금 질문에는 고정 한 문장 (2026-11-29)
