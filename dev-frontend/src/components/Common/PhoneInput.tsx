@@ -14,6 +14,7 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { afterPress } from '../../utils/afterPress';
 
 interface PhoneInputProps {
   value: string;
@@ -76,7 +77,7 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
     let msg: string | null = null;
     if (required && !value.trim()) msg = t('phone.required', { defaultValue: '전화번호를 입력해주세요' }) as string;
     else if (!isPhoneUsable(value)) msg = t('phone.invalid', { defaultValue: '번호 자리수가 맞지 않아요 (예: 010-1234-5678)' }) as string;
-    setError(msg);
+    afterPress(() => setError(msg));   // 오류 줄은 누르던 단추를 다 누른 뒤에 — 버튼이 내려가 첫 클릭이 빗나간다
     onValidityChange?.(!msg);
     onBlur?.();
   };

@@ -19,6 +19,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import { isEnterAction } from '../../utils/imeKey';
+import { afterPress } from '../../utils/afterPress';
 import { findMatches } from '../../utils/searchMatch';
 import HighlightText from '../../components/Common/HighlightText';
 
@@ -152,7 +153,15 @@ const RecipientInput: React.FC<Props> = ({ value, onChange, placeholder, disable
           const text = e.clipboardData.getData('text');
           if (/[,;\s]/.test(text)) { e.preventDefault(); commit(text); }
         }}
-        onBlur={() => { setMenuOpen(false); commit(draft); }}   // 입력하다 다른 칸으로 가도 잃지 않는다
+        onBlur={() => {   // 입력하다 다른 칸으로 가도 잃지 않는다
+          // 주소 확정은 바로(보내기가 읽는다). 칩이 다음 줄로 넘어가 칸이 커지는 것만 누르던 단추를 다 누른 뒤로 미룬다.
+          const box = boxRef.current;
+          if (box && draft.trim()) {
+            box.style.height = `${box.offsetHeight}px`; box.style.overflow = 'hidden';
+            afterPress(() => { box.style.height = ''; box.style.overflow = ''; });
+          }
+          setMenuOpen(false); commit(draft);
+        }}
       />
       {showMenu && rect && createPortal(
         <Menu

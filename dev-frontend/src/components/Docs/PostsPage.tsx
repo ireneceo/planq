@@ -91,6 +91,7 @@ import { useConflictStash, CoeditTypingNotice, ConflictStashNote, ConflictBar, S
 import PostHistoryPanel from './PostHistoryPanel';
 import PostAiEditDrawer from './PostAiEditDrawer';
 import { isEnterAction } from '../../utils/imeKey';
+import { afterPress } from '../../utils/afterPress';
 import { uploadErrorText } from '../../utils/uploadError';
 import { useDocFocusMode, DocFocusButton } from './docFocusMode';
 import DocHeadActions, { type DocHeadKey, DOC_HEAD_W } from './DocHeadActions';
@@ -1996,7 +1997,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                 ))}
                 {newCatOpen ? (
                   <NewCatInput autoFocus value={newCatDraft} onChange={e => setNewCatDraft(e.target.value)}
-                    onBlur={async () => { const v = newCatDraft.trim(); setNewCatOpen(false); setNewCatDraft(''); if (!v) return; try { await createCategory(scope.businessId, v, scopeProjectId ?? null); await loadMeta(); setFilter({ kind: 'category', name: v }); } catch { /* silent */ } }}
+                    onBlur={async () => { const v = newCatDraft.trim(); setNewCatDraft(''); afterPress(() => setNewCatOpen(false)); if (!v) return; try { await createCategory(scope.businessId, v, scopeProjectId ?? null); await loadMeta(); setFilter({ kind: 'category', name: v }); } catch { /* silent */ } }}
                     onKeyDown={e => { if (isEnterAction(e)) (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setNewCatOpen(false); setNewCatDraft(''); } }}
                     placeholder={t('filter.newCategoryPlaceholder', '카테고리 이름 (Enter)') as string} maxLength={40} />
                 ) : !isClientViewer && (
@@ -2211,8 +2212,8 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
               onChange={e => setNewCatDraft(e.target.value)}
               onBlur={async () => {
                 const v = newCatDraft.trim();
-                setNewCatOpen(false);
                 setNewCatDraft('');
+                afterPress(() => setNewCatOpen(false));
                 if (!v) return;
                 try {
                   await createCategory(scope.businessId, v, scopeProjectId ?? null);

@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { afterPress } from '../../utils/afterPress';
 
 // 서버(`routes/sale_save.js` EMAIL_RE)와 **같은 수준**의 검사. 더 엄격하게 만들면 서버는 받는데
 // 화면만 막는 일이 생긴다(그 반대도 나쁘다).
@@ -47,7 +48,7 @@ const EmailInput: React.FC<Props> = ({
     let msg: string | null = null;
     if (required && !norm) msg = t('email.required', { defaultValue: '이메일을 입력해주세요' }) as string;
     else if (!isEmailUsable(norm)) msg = t('email.invalid', { defaultValue: '이메일 형식이 아니에요 (예: name@company.com)' }) as string;
-    setError(msg);
+    afterPress(() => setError(msg));   // 오류 줄은 누르던 단추를 다 누른 뒤에 — 버튼이 내려가 첫 클릭이 빗나간다
     onValidityChange?.(!msg);
     onBlur?.();
   };

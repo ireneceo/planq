@@ -25,6 +25,7 @@ import ContextTaskList from '../../components/Workbench/ContextTaskList';
 import CueTaskBar from '../../components/QTask/CueTaskBar';
 import AiAssistButton from '../../components/Common/AiAssistButton';
 import { isEnterAction } from '../../utils/imeKey';
+import { afterPress } from '../../utils/afterPress';
 import { isPanelToggleKey } from '../../utils/panelShortcut';
 
 interface Props {
@@ -160,15 +161,14 @@ const RightPanel: React.FC<Props> = ({
     if (!newIssueText.trim()) return;
     onAddIssue(newIssueText);
     setNewIssueText('');
-    setShowAddIssue(false);
+    afterPress(() => setShowAddIssue(false));
   };
 
   const submitEditIssue = () => {
     if (editingIssueId == null) return;
     const trimmed = editIssueText.trim();
     if (trimmed) onUpdateIssue(editingIssueId, trimmed);
-    setEditingIssueId(null);
-    setEditIssueText('');
+    afterPress(() => setEditingIssueId((cur) => (cur === editingIssueId ? null : cur)));
   };
 
 

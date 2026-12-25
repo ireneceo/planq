@@ -189,7 +189,7 @@ function buildStyles(
       /* ★ X(지우기)는 마우스를 올렸거나 포커스됐을 때만 (2026-10-12 Irene «화살표랑 X 가 공간을 차지해서
            실제 내용이 안 보인다»). 상시로 두면 sm 셀렉트에서 화살표+X 가 64px — 업무 상세 145px 칸에서
            글자 칸이 55px 만 남았다. 터치는 누르면 포커스되므로 그때 X 가 나타난다(메뉴가 열린 채 X 를 누르면 지워진다). */
-      '&:hover [data-pq-clear]': { display: 'flex' },
+      '&:hover [data-pq-clear]': { display: 'flex', visibility: 'visible' },
     }),
     valueContainer: (base) => ({
       ...base,
@@ -229,6 +229,7 @@ function buildStyles(
       padding: 0,
     }),
     indicatorSeparator: () => ({ display: 'none' }),
+    indicatorsContainer: (base) => ({ ...base, position: 'relative' }),
     dropdownIndicator: (base, state) => ({
       ...base,
       // inline 읽기 전용은 화살표도 걷는다 — 고를 수 없는 값에 화살표가 있으면 눌러도 안 열리는 버튼이다.
@@ -242,9 +243,15 @@ function buildStyles(
       transform: state.selectProps.menuIsOpen ? 'rotate(180deg)' : 'rotate(0deg)',
       '&:hover': { color: C.primary600 },
     }),
+    /* ★ X 가 나타나고 사라져도 **폭·키가 그대로**여야 한다 (2026-12-25). 자리를 차지하면 옆 단추를 누르는 순간
+         포커스를 잃어 28px 좁아지고, 단추가 손 밑에서 움직여 첫 클릭이 사라진다(채팅 설정 [초대]).
+         하나 고르기 = 화살표 왼쪽에 겹쳐 띄운다(평소 글자 칸은 안 준다). 여러 개 고르기 = 겹치면 마지막 칩의 × 를
+         덮어 «전부 지우기» 가 되므로 자리를 늘 잡아 두고 보이기만 바꾼다. 검사 scripts/e2e/canary-press-shift.js */
     clearIndicator: (base, state) => ({
       ...base,
-      display: state.isFocused ? 'flex' : 'none',
+      ...(state.selectProps.isMulti
+        ? { display: 'flex', visibility: state.isFocused ? 'visible' as const : 'hidden' as const }
+        : { display: state.isFocused ? 'flex' : 'none', position: 'absolute' as const, right: '100%', top: '50%', transform: 'translateY(-50%)', backgroundColor: C.white, borderRadius: 4 }),
       color: C.neutral400,
       padding: cell ? '0 2px' : size === 'sm' || inline ? 4 : 6,
       '&:hover': { color: C.errorBorder },

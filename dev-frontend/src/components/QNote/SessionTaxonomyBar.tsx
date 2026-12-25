@@ -1,11 +1,12 @@
 // 운영 #54 — Q Note 세션 분류/태그 편집 바 (메모·음성 공통).
 //   클릭하여 분류 입력, 태그 칩 추가/삭제. 변경 시 updateSession 즉시 저장(자동저장 패턴).
 //   소유자만 편집 가능, 비소유자는 읽기 전용 배지.
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { updateSession } from '../../services/qnote';
 import { isEnterAction } from '../../utils/imeKey';
+import { afterPress } from '../../utils/afterPress';
 
 interface Props {
   sessionId: number;
@@ -22,26 +23,34 @@ const SessionTaxonomyBar: React.FC<Props> = ({ sessionId, category, tags, editab
   const [tagDraft, setTagDraft] = useState('');
   const [addingTag, setAddingTag] = useState(false);
   const list = tags || [];
+  // 화면 반영(칩이 늘고 줄어드는 것)은 누르던 단추를 다 누른 뒤로 미루므로, 저장은 늘 이 최신 목록에서 계산한다 —
+  //   안 그러면 태그를 치다 옆 태그의 × 를 누를 때 방금 넣은 태그가 빠진 채 저장된다.
+  const latest = useRef(list);
+  const waiting = useRef(0);
+  if (waiting.current === 0) latest.current = list;
 
   const saveCategory = async (val: string) => {
     const next = val.trim() || null;
-    setEditingCat(false);
-    if (next === (category || null)) return;
-    onChange?.({ category: next });
+    const changed = next !== (category || null);
+    afterPress(() => { setEditingCat(false); if (changed) onChange?.({ category: next }); });
+    if (!changed) return;
     try { await updateSession(sessionId, { category: next }); } catch { /* 인라인 자동저장 — 조용히 */ }
   };
 
   const commitTags = async (next: string[]) => {
-    onChange?.({ tags: next });
+    latest.current = next;
+    waiting.current += 1;
+    afterPress(() => { waiting.current -= 1; onChange?.({ tags: next }); });
     try { await updateSession(sessionId, { tags: next }); } catch { /* noop */ }
   };
   const addTag = async () => {
     const v = tagDraft.trim();
-    setTagDraft(''); setAddingTag(false);
-    if (!v || v.length > 40 || list.some((x) => x.toLowerCase() === v.toLowerCase()) || list.length >= 20) return;
-    await commitTags([...list, v]);
+    afterPress(() => { setTagDraft(''); setAddingTag(false); });
+    const cur = latest.current;
+    if (!v || v.length > 40 || cur.some((x) => x.toLowerCase() === v.toLowerCase()) || cur.length >= 20) return;
+    await commitTags([...cur, v]);
   };
-  const removeTag = async (tg: string) => { await commitTags(list.filter((x) => x !== tg)); };
+  const removeTag = async (tg: string) => { await commitTags(latest.current.filter((x) => x !== tg)); };
 
   if (!editable && !category && list.length === 0) return null;
 

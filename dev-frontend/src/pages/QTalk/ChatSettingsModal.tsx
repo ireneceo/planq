@@ -520,7 +520,9 @@ const PendingNote = styled.div`
 const PendingList = styled.div`
   display:flex;flex-direction:column;gap:2px;margin-top:6px;font-weight:600;color:#475569;
 `;
-const InviteRow = styled.div`display:flex;gap:6px;align-items:flex-start;`;
+/* 셀렉트가 줄을 채운다 — 내용 폭이면 고른 이름 길이에 따라 [초대] 가 움직인다 */
+const InviteRow = styled.div`display:flex;gap:6px;align-items:flex-start;
+  & > :first-child{flex:1 1 auto;min-width:0;}`;
 const PrimaryBtn = styled.button`
   height:36px;padding:0 14px;background:#14B8A6;color:#fff;border:none;
   border-radius:8px;font-size:0.8125rem;font-weight:600;cursor:pointer;

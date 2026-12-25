@@ -89,6 +89,7 @@ import TagManageModal from '../../components/QTask/TagManageModal';
 import { usePanelStack } from '../../hooks/usePanelStack';
 import { askCue } from '../../utils/cueAsk';
 import { isEnterAction } from '../../utils/imeKey';
+import { afterPress } from '../../utils/afterPress';
 import ImportanceChip from '../../components/QTask/ImportanceChip';
 import BatonChip from '../../components/QTask/baton/BatonChip';
 import SecurityLevelBadge from '../../components/Common/SecurityLevelBadge';
@@ -2759,7 +2760,7 @@ const QTaskPage:React.FC=()=>{
                           }
                           if (e.key === 'Escape') { setAddingBelowId(null); setNewBelowTitle(''); }
                         }}
-                        onBlur={() => { if (!newBelowTitle.trim()) setAddingBelowId(null); }}
+                        onBlur={() => { if (!newBelowTitle.trim()) afterPress(() => setAddingBelowId(cur => (cur === task.id ? null : cur))); }}
                       />
                     </QTaskInlineAddRow>
                   )}
