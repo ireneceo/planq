@@ -25,6 +25,8 @@ async function run() {
     }).catch(() => null);
     // ★ 목록 행은 확정 손잡이(mail-thread-row)로 찾는다 (2026-10-07). 옛 «크기·글자 수» 휴리스틱은 사이드바에
     //   «개인» 묶음이 생기자 그것을 첫 행으로 집어 스레드를 한 번도 못 열었다 — 검사가 0개인 채 빨갰다.
+    //   목록은 늦게 뜬다(서버가 밀리면 3초 넘음) — 첫 행이 그려질 때까지 최대 15초 기다린다(2026-12-24).
+    await page.waitForSelector('[data-testid="mail-thread-row"]', { timeout: 15000 }).catch(() => null);
     const opened = await page.evaluate(() => {
       const row = document.querySelector('[data-testid="mail-thread-row"]');
       if (!row) return false;

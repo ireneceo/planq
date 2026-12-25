@@ -90,6 +90,20 @@ async function run() {
         await page.keyboard.press('Escape').catch(() => null);
         await page.evaluate(closeOverlays);
         await b.sleep(600);
+        // ★ «Loading…» 은 빈 화면이 아니다 — 서버가 밀리면 /business/settings 가 6초 넘게 불러오는 중이었다(2026-12-24 실측 17자).
+        //   글이 찰 때까지 최대 12초 기다린다. 끝까지 안 차면 그대로 빨강이고, 무슨 글이었는지 적는다.
+        const paneText = () => {
+          const p = [...document.querySelectorAll('[data-pane-tab]')].filter((x) => x.getBoundingClientRect().width > 0)[0]
+            || document.getElementById('root') || document.body;
+          return (p.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+        };
+        let seen = '';
+        for (let i = 0; i < 24; i++) {
+          seen = await page.evaluate(paneText);
+          if (seen.length >= 40) break;
+          await b.sleep(500);
+        }
+        if (seen.length < 40) rec.seen = seen;
         // ★ assertRendered(elementFromPoint) 는 이 화면들에서 못 쓴다 — 상단 알림 배너나 우하단 도크
         //   백드롭이 모든 히트를 가로채 **멀쩡한 화면도 painted 0** 으로 찍힌다(접기 전에도 0 이었다).
         //   신호를 바꾼다: "사용자가 읽을 글이 화면에 있는가" + "본문 폭이 살아있는가".
@@ -148,7 +162,7 @@ async function run() {
         });
         const blank = r.textLen < 40 || r.widest < 200;
         rec.ok = !blank && squashed.length === 0;
-        rec.msg = `${blank ? '🔴 빈 화면 ' : ''}글자 ${r.textLen}자 · 본문폭 ${r.widest}px · ${r.scope} · 접은 패널 ${rec.collapsedHere ?? collapsedCount}개`
+        rec.msg = `${blank ? '🔴 빈 화면 ' : ''}글자 ${r.textLen}자 · 본문폭 ${r.widest}px · ${r.scope} · 접은 패널 ${rec.collapsedHere ?? collapsedCount}개${rec.seen ? ` · 본 글 «${rec.seen}»` : ''}`
           + (path === '/docs' ? ` · 문서열기 ${opened}` : '')
           + (squashed.length ? ` · 🔴 본문 압착: ${squashed.join(' | ')}` : '');
       } catch (e) { rec.ok = false; rec.msg = 'ERROR: ' + e.message.slice(0, 100); }
