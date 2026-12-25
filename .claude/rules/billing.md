@@ -175,3 +175,6 @@ paths:
 - 입금 전에 열리므로 미결제 충전이 있으면 새 충전 거절(`topup_unpaid`) · 종류마다 한 달 4묶음(`topup_month_limit`) · 무료·체험·면제 거절.
 - **동시 신청은 이름 잠금만으로 못 막는다** — 이름 잠금은 커밋보다 먼저 풀린다. 잠근 뒤 미결제 행을 `FOR UPDATE` 로 읽어 앞 신청의 커밋을 기다린다(실측: 셋 눌러 청구서 둘).
 - 회귀 `cd dev-backend && node scripts/check-usage-topup.js`(32).
+
+- **안 낸 충전 닫기는 `usageTopup.cancelUnpaid` 하나** (2026-12-25) — 대표·관리자는 «하나도 안 썼고 입금 통보 전» 만(쓴 뒤 취소가 되면 공짜), 플랫폼 관리자는 미입금이면 언제나.
+- **멤버별 사용량은 `services/memberUsage` 한 곳** (2026-12-25 · D90 ⑤) — 한도 원장은 `cue_usage` 그대로, `cue_usage_member` 는 «누가» 만 나눈다(사람 없는 일 = user 0). 월 합계만 내고 날짜·제목·금액·순위는 응답에 넣지 않는다. 검사 `check-member-usage.js` · `e2e/member-usage-canary.js`.

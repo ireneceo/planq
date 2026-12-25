@@ -3,6 +3,7 @@
 // Irene 2026-12-24 «다 바꿔. 권고대로» (D90) · 근거 docs/AI_COST_AUDIT_2026-12-05.md §14 · 설계 docs/AI_USAGE_CONTROL_DESIGN.md D 0단계
 //  - 대상: 살아 있는 구독(active·past_due·grace)이 있고 결제 면제가 아닌 곳. 무료·체험은 순수입이 0 이라 비율이 없다(체험 캡이 막는다).
 //  - 순수입 = 지금 정기 청구 한 달치(billing.buildRenewalLines — 할인·추가 구매 포함) − 부가세. 연 결제는 ÷12. 카드 수수료는 빼지 않는다.
+//    + 그 달에 산 한 번 충전(결제 완료분).
 //  - 원가 = cue_usage 실비 + 녹음 분 × 단가(config/plans MARGIN_POLICY). 분은 실제 처리한 초(stt_seconds)로 센다 — 한도 차감 초가 아니다.
 //  - 고객에게는 아무것도 보내지 않고, 아무것도 막지 않는다.
 //  - 단계마다 한 달 한 번: usage_limit_notices(kind 'cost') UNIQUE 를 먼저 쥔 쪽만 보낸다. 못 보냈으면 놓아서 다음 날 다시 보낸다.
@@ -26,6 +27,14 @@ function monthlyNetUsd(sub, biz) {
   return (sub.currency || 'KRW') === 'KRW'
     ? monthly / MARGIN_POLICY.krw_vat_divisor / MARGIN_POLICY.krw_per_usd
     : monthly;   // 해외 결제는 부가세가 없다
+}
+
+/** 그 달에 산 한 번 충전(결제 완료분) 순수입(USD) — 원가에는 충전으로 더 쓴 몫이 이미 들어 있다 */
+async function monthlyTopupNetUsd(businessId, ym) {
+  const [rows] = await sequelize.query(
+    `SELECT p.currency c, SUM(p.amount) a FROM usage_topups u JOIN payments p ON p.id = u.payment_id
+      WHERE u.business_id = ? AND u.bought_month = ? AND p.status = 'paid' GROUP BY p.currency`, { replacements: [businessId, ym] });
+  return rows.reduce((s, r) => s + (r.c === 'KRW' ? Number(r.a) / MARGIN_POLICY.krw_vat_divisor / MARGIN_POLICY.krw_per_usd : Number(r.a)), 0);
 }
 
 /** 그 달 원가(USD) — { ai, recording, total, minutes } */
@@ -54,7 +63,7 @@ const release = (businessId, ym, stages) => sequelize.query(
   { replacements: [businessId, ym, stages.map(String)] });
 
 async function checkOne(biz, sub, ym) {
-  const net = monthlyNetUsd(sub, biz);
+  const net = monthlyNetUsd(sub, biz) + await monthlyTopupNetUsd(biz.id, ym);
   if (!(net > 0)) return null;
   const cost = await monthlyCostUsd(biz.id, ym);
   const pct = (cost.total / net) * 100;
@@ -113,4 +122,4 @@ async function run(now = new Date()) {
   return out;
 }
 
-module.exports = { run, monthlyNetUsd, monthlyCostUsd };
+module.exports = { run, monthlyNetUsd, monthlyTopupNetUsd, monthlyCostUsd };

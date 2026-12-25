@@ -684,6 +684,7 @@ app.use('/api/folders', require('./routes/file_folders'));
 app.use('/api/cloud', require('./routes/cloud'));
 app.use('/api/plan', require('./routes/plan'));
 app.use('/api/plan', require('./routes/plan_limit_approval'));   // AI 한도 승인·승인 요청(꼬리 경로 /limit-approval)
+app.use('/api/plan', require('./routes/plan_member_usage'));   // 멤버별 AI 사용량(꼬리 경로 /usage/members)
 app.use('/api/plan', require('./routes/plan_refund'));   // 체험 중 결제 환불 요청 — 꼬리 경로가 plan.js 와 겹치지 않는다
 app.use('/api/plan', require('./routes/plan_referral'));   // 리퍼럴 — 내 추천 링크·현황(꼬리 경로 /referral)
 app.use('/api/plan', require('./routes/plan_survey'));   // 가입 설문 + 첫 결제 할인(꼬리 경로 /signup-survey)

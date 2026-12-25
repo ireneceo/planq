@@ -269,6 +269,16 @@ const AdminPaymentsPage = () => {
     } finally { setBusyId(null); setConfirmPay(null); }
   };
 
+  const [closing, setClosing] = useState<PaymentRow | null>(null);   // 끝내 미입금인 한 번 충전 닫기
+  const handleCloseTopup = async (p: PaymentRow) => {
+    setBusyId(p.id); setError(null);
+    try {
+      const j = await (await apiFetch(`/api/admin/payments/${p.id}/cancel-topup`, { method: 'POST' })).json();
+      if (!j.success) throw new Error(j.message || 'failed');
+      await load(); refreshAdminTodo();
+    } catch { setError(t('payments.closeTopupFailed') as string); } finally { setBusyId(null); setClosing(null); }
+  };
+
   const handleIssueTaxInvoice = async (p: PaymentRow) => {
     setBusyId(p.id); setError(null);
     try {
@@ -435,6 +445,9 @@ const AdminPaymentsPage = () => {
                         </PrimaryBtn>
                       </PendingPaymentAction>
                     )}
+                    {p.status === 'pending' && p.kind === 'topup' && (
+                      <DangerBtn type="button" disabled={busyId === p.id} data-testid={`admin-topup-close-${p.id}`} onClick={() => setClosing(p)}>{t('payments.closeTopup')}</DangerBtn>
+                    )}
                     {p.status === 'paid' && (p.tax_invoice_status === 'requested' || p.tax_invoice_status === 'failed') && (
                       <PrimaryBtn type="button" disabled={busyId === p.id}
                         onClick={() => handleIssueTaxInvoice(p)}
@@ -485,6 +498,11 @@ const AdminPaymentsPage = () => {
             onConfirm={() => handleMarkPaid(confirmPay)}
             onClose={() => setConfirmPay(null)}
           />
+        )}
+        {closing && (
+          <ConfirmDialog isOpen variant="danger" title={t('payments.closeTopup') as string}
+            message={t('payments.closeTopupMsg', { biz: closing.business?.name, amount: `${closing.currency} ${fmtKRW(closing.amount)}` }) as string}
+            confirmText={t('payments.closeTopup') as string} onConfirm={() => handleCloseTopup(closing)} onClose={() => setClosing(null)} />
         )}
         {confirm && (
           <ConfirmDialog

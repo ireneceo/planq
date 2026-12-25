@@ -2,6 +2,7 @@
 //   GET  /:businessId/limit-approval?kind=qnote|cue[&quantity=n]   지금 누가 무엇을 할 수 있나(읽기)
 //   POST /:businessId/limit-approval/approve          대표·관리자 — 확인창에서 본 금액 그대로일 때만 한 번 충전(1~4묶음)
 //   POST /:businessId/limit-approval/request          멤버 — 대표·관리자에게 승인 요청(한도는 안 바뀐다)
+//   POST /:businessId/topups/:paymentId/cancel        대표·관리자 — 안 낸 충전 취소(안 썼을 때만)
 const express = require('express');
 const router = express.Router();
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
@@ -78,5 +79,18 @@ router.post('/:businessId/limit-approval/request', authenticateToken, checkBusin
       return successResponse(res, { requested: true, already_today: !r.sent });
     } catch (err) { next(err); }
   });
+
+// 아직 안 낸 충전을 되돌린다 — 하나도 안 썼을 때만(판정은 usageTopup.cancelUnpaid 한 곳)
+router.post('/:businessId/topups/:paymentId/cancel', authenticateToken, checkBusinessAccess, async (req, res, next) => { // audit-exempt: usageTopup.cancelUnpaid 가 같은 트랜잭션에 남긴다
+  try {
+    if (!isWorkspaceAdminReq(req)) return errorResponse(res, 'owner_or_admin_only', 403);
+    return successResponse(res, await require('../services/usageTopup').cancelUnpaid({
+      businessId: Number(req.params.businessId), paymentId: Number(req.params.paymentId), by: 'customer', userId: req.user.id, ip: req.ip,
+    }));
+  } catch (err) {
+    if (err.code && err.statusCode && err.statusCode < 500) return errorResponse(res, err.code, err.statusCode);
+    next(err);
+  }
+});
 
 module.exports = router;

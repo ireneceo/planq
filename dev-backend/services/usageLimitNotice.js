@@ -4,7 +4,7 @@
 // Irene 2026-12-23: «고객이 문제면 그냥 작동이 꺼지면 안되고 이제 ai 사용이 멈춘다 승인하라고 알려야지. 사용은 가능하다고»
 //   여태는 대시보드 노란 카드(80%)와 막힌 뒤 창뿐이라, 대시보드를 안 보면 갑자기 꺼졌다. 설계: Fable (docs/AI_STOP_NOTICE_DESIGN.md §3 ②)
 //
-//  - 단계 80 = 종·푸시 · 100 = 종·푸시·메일 · request(멤버 요청) = 종·푸시, 하루 1번.
+//  - 단계 80 = 종·푸시(충전할 수 있는 곳은 메일도 — 쓴 양·권장 수량) · 100 = 종·푸시·메일 · request(멤버 요청) = 종·푸시, 하루 1번.
 //  - usage_limit_notices UNIQUE(워크스페이스·달·종류·단계·한도값·날) INSERT IGNORE 가 된 쪽만 보낸다 → 같은 달 반복 0.
 //    한도값이 열쇠에 있어 추가 구매로 한도가 바뀌면 새 한도에서 다시 알린다.
 //  - 여기서 한도를 바꾸지 않는다. 승인은 services/limitApproval → usageTopup.order 하나뿐.
@@ -110,8 +110,9 @@ async function send(businessId, kind, stage, { requester = null } = {}) {
     //   승인 안내는 메일에만 붙는 줄(emailExtra)로 — 폰 앱의 종·푸시에는 실리지 않는다.
     await notify({
       ...base, body, ctaLabel: L.cta, tag: `limit-${businessId}-${kind}`,
-      skipChannels: stage === '100' ? [] : ['email'],
-      emailExtra: stage === '100' && st.approvable ? () => L.approve(offerText(L, kind, st.quote, u.language)) : undefined,
+      // 80% 메일은 «미리 충전할 수 있는 곳» 에만 — 살 수 없는 곳은 지금처럼 종·푸시만(설계 A-3)
+      skipChannels: stage === '100' || (stage === '80' && st.approvable) ? [] : ['email'],
+      emailExtra: stage !== 'request' && st.approvable ? () => L.approve(offerText(L, kind, st.quote, u.language)) : undefined,
     }).catch((e) => console.warn('[usageLimitNotice]', e.message));
   }
   return users.length;

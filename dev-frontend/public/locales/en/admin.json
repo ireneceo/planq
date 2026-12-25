@@ -246,7 +246,10 @@
     "topupMinutes": "{{n}} min",
     "refundEffectTopup": "{{used}} of this {{units}} top-up has been used. Refunding removes it from the limit ({{left}} left) and returns the full amount. The subscription is unchanged.",
     "refundEffectTopupKept": "Only the payment is recorded as refunded; the top-up stays usable (goodwill refund).",
-    "refundKeepTopup": "Keep the top-up — goodwill refund"
+    "refundKeepTopup": "Keep the top-up — goodwill refund",
+    "closeTopup": "Close as unpaid",
+    "closeTopupMsg": "Close the {{amount}} top-up invoice for {{biz}} as unpaid. What is left of the top-up is removed from the limit and what was used is written off. The customer can top up again.",
+    "closeTopupFailed": "Couldn't close it. Refresh and try again."
   },
   "subs": {
     "title": "Subscriptions",

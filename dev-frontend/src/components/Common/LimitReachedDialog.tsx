@@ -8,7 +8,8 @@ import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import { canPurchaseInApp, purchaseCopyKeys } from '../../utils/purchase';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
-import { fetchStatus, fetchAddons } from '../../services/plan';
+import { fetchStatus, fetchAddons, fetchMemberUsage, type MemberUsageRow } from '../../services/plan';
+import { useTopupCopy } from './useTopupCopy';
 import LimitApproveAction from './LimitApproveAction';
 import FileCleanupModal from './FileCleanupModal';
 import { formatBytes } from '../../services/files';
@@ -65,10 +66,15 @@ const LimitReachedDialog: React.FC = () => {
   const [helpInfo, setHelpInfo] = useState<{ planCode: string | null; clientsLeft: number | null; resetsAt: string | null } | null>(null);
   const [driveConnected, setDriveConnected] = useState<boolean | null>(null);
   const [cleanupOpen, setCleanupOpen] = useState(false);
+  const [mine, setMine] = useState<MemberUsageRow | null>(null);   // 멤버 본인의 이번 달 사용(서버가 자기 줄만 준다)
+  const { amountOf } = useTopupCopy();
   useEffect(() => {
-    setTrialSwitch(null); setSwitchErr(''); setBuyable(null); setHelpInfo(null); setDriveConnected(null);
+    setTrialSwitch(null); setSwitchErr(''); setBuyable(null); setHelpInfo(null); setDriveConnected(null); setMine(null);
     if (!detail || !bizId) return;
     let alive = true;
+    if (user?.business_role === 'member' && /^(cue|qnote)_quota_exceeded$/.test(detail.code || '')) {
+      fetchMemberUsage(bizId).then((d) => { if (alive) setMine(d.members[0] || null); }).catch(() => { /* 없으면 줄을 안 보인다 */ });
+    }
     (async () => {
       try {
         fetchAddons(bizId).then((a) => { if (alive) setBuyable(new Set(a?.trial_blocked ? [] : [...(a?.catalog || []), ...(a?.topups || [])].map((x) => x.code))); }).catch(() => { if (alive) setBuyable(new Set()); });
@@ -225,6 +231,9 @@ const LimitReachedDialog: React.FC = () => {
             {detail.current != null && (<span>{t('limit.current', '현재')}: <b>{fmtQty(detail.current)}</b></span>)}
             {detail.limit != null && (<span>{t('limit.maximum', '한도')}: <b>{fmtQty(detail.limit)}</b></span>)}
           </Stats>
+        )}
+        {mine && (
+          <Stats data-testid="limit-mine"><span>{t('limit.mine')}: <b>{code === 'cue_quota_exceeded' ? amountOf('cue', mine.cue.total) : amountOf('qnote', Math.round(mine.qnote.seconds / 60))}</b></span></Stats>
         )}
         {helpCards.length > 0 && (
           <HelpBox data-testid="limit-help">

@@ -262,6 +262,49 @@ async function order({ businessId, kind, quantity, userId, now = new Date() }) {
   return pay;
 }
 
+/**
+ * 미결제 충전 닫기 — 닫히는 순간 그 몫은 한도에서 빠진다(LIVE 술어).
+ *   by 'customer'(대표·관리자) = 하나도 안 썼고 입금 통보도 안 한 것만. 쓴 뒤 취소가 되면 «쓰고 취소하고 또 신청» 으로 공짜가 된다.
+ *   by 'platform'(플랫폼 관리자) = 미입금이면 언제나(끝내 안 들어온 돈 — 그 워크스페이스가 다시 충전할 수 있게).
+ */
+async function cancelUnpaid({ businessId = null, paymentId, by, userId = null, ip = null, now = new Date() }) {
+  const { Payment } = require('../models');
+  if (!Number.isInteger(paymentId)) throw err('payment_not_found', 404);
+  const p = await Payment.findOne({ where: { id: paymentId, kind: 'topup', ...(businessId ? { business_id: businessId } : {}) } });
+  if (!p) throw err('payment_not_found', 404);
+  if (p.status !== 'pending') throw err('not_pending');
+  const biz = p.business_id;
+  const [[row]] = await sequelize.query('SELECT kind, units, used_units, expires_at FROM usage_topups WHERE payment_id = ?', { replacements: [p.id] });
+  let used = 0;
+  if (row) {
+    // 지난달 넘친 몫을 먼저 뺀다 — 만료된 충전은 한도 확인이 더는 정산하지 않는다
+    const [due] = await sequelize.query('SELECT year_month_key ym FROM usage_topup_months WHERE business_id = ? AND kind = ? AND settled_at IS NULL AND year_month_key < ? ORDER BY year_month_key', { replacements: [biz, row.kind, ymOf(now)] });
+    for (const d of due) await settleMonth(biz, row.kind, d.ym);
+    const [[fresh]] = await sequelize.query('SELECT used_units FROM usage_topups WHERE payment_id = ?', { replacements: [p.id] });
+    require('./plan').invalidateBusinessCache(biz);
+    const hit = (await openLeft(biz, row.kind, now)).find((x) => x.payment_id === p.id);
+    used = hit ? Number(row.units) - hit.left : Number(fresh.used_units);
+  }
+  if (by !== 'platform') {
+    if (p.notify_paid_at) throw err('topup_notified');
+    if (used > 0) throw err('topup_used');
+  }
+  await sequelize.transaction(async (t) => {
+    const [n] = await Payment.update({ status: 'canceled', cancel_reason: by === 'platform' ? 'topup_not_paid' : 'topup_canceled' },
+      { where: { id: p.id, status: 'pending', ...(by === 'platform' ? {} : { notify_paid_at: null }) }, transaction: t });
+    if (n !== 1) {   // 그사이 입금 통보가 먼저 왔나, 이미 닫혔나 — 화면이 맞는 까닭을 말하게
+      const [[now2]] = await sequelize.query('SELECT status FROM payments WHERE id = ?', { replacements: [p.id] });
+      throw err(now2 && now2.status === 'pending' ? 'topup_notified' : 'not_pending');
+    }
+    await require('./auditService').writeAudit({
+      userId, businessId: biz, action: 'usage_topup.cancel', targetType: 'payment', targetId: p.id, ipAddress: ip,
+      oldValue: { status: 'pending' }, newValue: { status: 'canceled', by, units: row ? Number(row.units) : null, used_units: used, amount: Number(p.amount), currency: p.currency },
+    }, { transaction: t });
+  });
+  require('./plan').invalidateBusinessCache(biz);
+  return { canceled: true, payment_id: p.id, used_units: used };
+}
+
 /** 환불로 거둘 남은 몫 — 관리자가 «얼마나 썼나» 를 알고 정하게. 만료된 충전은 0. */
 async function remainingOfPayments(paymentIds) {
   if (!paymentIds.length) return new Map();
@@ -276,4 +319,4 @@ async function remainingOfPayments(paymentIds) {
 /** 보상성 환불 — 돈은 돌려주고 충전분은 남긴다 */
 const keepAfterRefund = (paymentId, transaction) => sequelize.query('UPDATE usage_topups SET keep_after_refund = 1 WHERE payment_id = ?', { replacements: [paymentId], transaction });
 
-module.exports = { KINDS, topupOfKind, getTopup, extraFor, balance, catalogFor, recommend, blockedReason, quote, order, settleMonth, remainingOfPayments, keepAfterRefund, _expiryOf: expiryOf };
+module.exports = { KINDS, topupOfKind, getTopup, extraFor, balance, catalogFor, recommend, blockedReason, quote, order, settleMonth, cancelUnpaid, remainingOfPayments, keepAfterRefund, _expiryOf: expiryOf };

@@ -57,7 +57,6 @@
     "warningFull": "Limit reached",
     "cueUnit": "actions",
     "qnoteUnit": "minutes",
-    "cueBreakdown": "Cue Usage — By Feature",
     "cueKind": {
       "brief": "Brief",
       "docs_generate": "Doc Generation",
@@ -97,7 +96,34 @@
     },
     "prospects": "Prospects",
     "warningOver": "Over limit — can't add more",
-    "seatFull": "Full — all seats in use"
+    "seatFull": "Full — all seats in use",
+    "member": {
+      "view": "How to break down usage",
+      "month": "Month",
+      "byType": "By feature",
+      "byMember": "By member",
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "recording": "Recording",
+      "meetings": "Meetings: {{count}}",
+      "left": "Former member ({{name}})",
+      "auto": "Automatic (no person)",
+      "before": "Used before per-member tracking began (cannot be split): {{amount}}",
+      "since": "Per-member Cue counts start from {{date}}.",
+      "noteAll": "Only monthly totals (counts and time) are shown, never the content.",
+      "noteSelf": "Owners and admins only see monthly totals per member (counts and time), never the content.",
+      "loading": "Loading…",
+      "failed": "Couldn't load usage by member. Please try again shortly.",
+      "noneYet": "Cue hasn't been used yet this month.",
+      "group": {
+        "ask": "Ask Cue",
+        "docs": "Documents",
+        "tasks": "Tasks",
+        "comm": "Mail and chat",
+        "digest": "Summaries and translation",
+        "other": "Other"
+      }
+    }
   },
   "comparison": {
     "title": "Compare Plans",
@@ -437,7 +463,17 @@
     "hint": "The limit is already applied. Pay by bank transfer, then click \"I have paid\".",
     "hintCard": "The limit is already applied. Click \"Proceed to payment\" to pay by card.",
     "waitingHint": "We received your payment notice. It is marked paid once an admin confirms it.",
-    "topupUntil": "Valid until {{to}}."
+    "topupUntil": "Valid until {{to}}.",
+    "cancel": "Cancel top-up",
+    "cancelKeep": "Keep it",
+    "cancelTitle": "Cancel this top-up?",
+    "cancelMsg": "{{item}} · {{amount}}\nThe top-up is removed from your limit right away and the invoice is closed. You haven't paid yet, so there is nothing to refund.",
+    "cancelErr": {
+      "topup_used": "You've already started using this top-up, so it can't be canceled. Please complete the payment.",
+      "topup_notified": "You've told us this was paid, so it can't be canceled. We're checking the deposit.",
+      "not_pending": "This invoice has already been processed. Please refresh the page.",
+      "other": "Couldn't cancel. Please try again shortly."
+    }
   },
   "referral": {
     "title": "Refer and save",

@@ -448,6 +448,9 @@ export const fetchLimitApproval = (businessId: number, kind: LimitKind, quantity
 /** 확인창에서 본 금액을 같이 보낸다 — 그사이 달라졌으면 서버가 quote_changed 로 거절한다 */
 export const approveLimit = (businessId: number, kind: LimitKind, quote: TopupQuote) =>
   limitCall<{ approved: boolean; currency: Currency; charge_amount: number; payment_id: number }>(`/api/plan/${businessId}/limit-approval/approve`, { kind, quote });
+/** 아직 안 낸 충전 취소 — 하나도 안 썼을 때만 된다(판정은 서버) */
+export const cancelTopup = (businessId: number, paymentId: number) =>
+  limitCall<{ canceled: boolean }>(`/api/plan/${businessId}/topups/${paymentId}/cancel`, {});
 export const requestLimitApproval = (businessId: number, kind: LimitKind) =>
   limitCall<{ requested: boolean; already_today: boolean }>(`/api/plan/${businessId}/limit-approval/request`, { kind });
 export async function fetchAddonQuote(businessId: number, addonCode: string, quantity: number): Promise<AddonQuote> {
@@ -456,6 +459,19 @@ export async function fetchAddonQuote(businessId: number, addonCode: string, qua
   if (!j.success) throw new Error(j.message || 'quote failed');
   return j.data as AddonQuote;
 }
+
+// ─── 멤버별 사용량(월 합계) — 대표·관리자는 전체, 멤버는 자기 줄만(서버 services/memberUsage) ───
+export interface MemberUsageLine { cue: { total: number; groups: Record<string, number> }; qnote: { seconds: number; meetings: number } }
+export interface MemberUsageRow extends MemberUsageLine {
+  user_id: number; left: boolean; name: string; name_localized: Record<string, string> | null;
+  display_name: string | null; display_name_localized: Record<string, string> | null;
+}
+export interface MemberUsage {
+  month: string; last: boolean; scope: 'all' | 'self'; groups: string[]; members: MemberUsageRow[];
+  auto?: MemberUsageLine; before?: number; since?: string | null;
+}
+export const fetchMemberUsage = (businessId: number, last = false) =>
+  limitCall<MemberUsage>(`/api/plan/${businessId}/usage/members${last ? '?month=last' : ''}`);
 
 // 따로 발행된 애드온 청구(일할·별도) 중 안 낸 것 — /status.pending_addon_payments
 export interface PendingAddonPayment {

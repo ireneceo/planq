@@ -19,6 +19,7 @@ import CheckoutModal from './CheckoutModal';
 import PendingAddonInvoices from './PendingAddonInvoices';
 import { PayDueCard, PayDueHead, PayDueLabel, PayDueRow, PayDueInfo, PayDuePlan, PayDueAmount, PayDueLines, PayDueHint, PayDueBtn, StateBadge } from './payDueStyles';
 import AddonSection from './AddonSection';
+import UsageBreakdown from '../../components/Settings/UsageBreakdown';
 import { browserRegion } from '../../utils/countries';
 import BillingCountryPicker from './BillingCountryPicker';
 import { Seg, SegBtn } from './planSegStyles';
@@ -604,26 +605,8 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
             t={t}
           />
         </UsageGrid>
-        {/* 사이클 N+20 — Cue 사용량 기능별 breakdown.
-            cue_actions_by_type 응답 있을 때만 (이번 달 사용 0 이면 객체 비어있을 수 있음). */}
-        {usage.cue_actions_by_type && Object.keys(usage.cue_actions_by_type).length > 0 && (
-          <CueBreakdown>
-            <CueBreakdownTitle>{t('usage.cueBreakdown', 'Cue 사용 — 기능별 내역')}</CueBreakdownTitle>
-            <CueBreakdownList>
-              {Object.entries(usage.cue_actions_by_type)
-                .sort((a, b) => b[1] - a[1])
-                .map(([kind, count]) => (
-                  <CueBreakdownRow key={kind}>
-                    <CueBreakdownLabel>{t(`usage.cueKind.${kind}`, kind)}</CueBreakdownLabel>
-                    <CueBreakdownBar>
-                      <CueBreakdownFill style={{ width: `${Math.min(100, (count / Math.max(1, usage.cue_actions_this_month)) * 100)}%` }} />
-                    </CueBreakdownBar>
-                    <CueBreakdownCount>{count}</CueBreakdownCount>
-                  </CueBreakdownRow>
-                ))}
-            </CueBreakdownList>
-          </CueBreakdown>
-        )}
+        {/* 기능별 | 멤버별 내역 */}
+        <UsageBreakdown businessId={businessId} byType={usage.cue_actions_by_type} total={usage.cue_actions_this_month} />
       </Section>
 
       {/* 비교표 — 네이티브 앱에서는 통째로 숨긴다(App Store 3.1.1).
@@ -1279,45 +1262,4 @@ function planBadge(code: PlanCode): string {
   }
 }
 
-// 사이클 N+20 — Cue 사용량 기능별 breakdown
-const CueBreakdown = styled.div`
-  margin-top: 16px;
-  padding: 14px 16px;
-  background: #F8FAFC;
-  border: 1px solid #E2E8F0;
-  border-radius: 10px;
-`;
-const CueBreakdownTitle = styled.div`
-  font-size: 0.75rem; font-weight: 700; color: #64748B;
-  text-transform: uppercase; letter-spacing: 0.4px;
-  margin-bottom: 10px;
-`;
-const CueBreakdownList = styled.div`
-  display: flex; flex-direction: column; gap: 8px;
-`;
-const CueBreakdownRow = styled.div`
-  display: grid;
-  grid-template-columns: 140px 1fr 60px;
-  align-items: center;
-  gap: 12px;
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr 50px;
-    grid-template-rows: auto auto;
-    gap: 4px;
-    & > :nth-child(2) { grid-column: 1 / -1; }
-  }
-`;
-const CueBreakdownLabel = styled.div`
-  font-size: 0.8125rem; color: #0F172A; font-weight: 500;
-`;
-const CueBreakdownBar = styled.div`
-  height: 6px; background: #E2E8F0; border-radius: 999px; overflow: hidden;
-`;
-const CueBreakdownFill = styled.div`
-  height: 100%; background: #14B8A6;
-  transition: width 0.3s;
-`;
-const CueBreakdownCount = styled.div`
-  font-size: 0.8125rem; color: #0F766E; font-weight: 700; text-align: right;
-`;
 const UsdNote = styled.p`margin: -4px 0 12px; font-size: 0.75rem; color: #64748B;`;

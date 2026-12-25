@@ -70,7 +70,7 @@ const ym = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).pa
 
     console.log('— 환불');
     await setQnote(a, 1000 * 60);   // 기본 900 + 100 을 충전분에서
-    const mid = await call(A, 'GET', `/api/admin/payments?business_id=${a.id}&status=paid`); const lefts = (mid.d.items || mid.d.payments || mid.d).filter((p) => p.refund_topup).map((p) => p.refund_topup.left).sort((x, y) => x - y);
+    const mid = await call(A, 'GET', `/api/admin/payments?business_id=${a.id}&status=paid`); const lefts = (mid.d.items || mid.d.payments || mid.d).filter((p) => p.refund_topup && Number(p.business_id ?? p.business?.id) === a.id).map((p) => p.refund_topup.left).sort((x, y) => x - y);
     ok(lefts.join() === '500,600', `100분 쓴 만큼 먼저 산 것에서 빠져 보인다 (${lefts})`);
     const keep = await call(A, 'POST', `/api/admin/payments/${r2.d.payment_id}/refund`, { reason: '시험', keep_subscription: true });
     ok(keep.s === 200 && (await limitOf(a, 'qnote_minutes_monthly')) === 2100, '보상성 환불 → 충전분 유지');

@@ -1440,7 +1440,8 @@
         "not_manager": "충전은 대표·관리자만 할 수 있어요.",
         "not_available": "지금은 충전할 수 없어요."
       }
-    }
+    },
+    "mine": "이번 달 내가 쓴 양"
   },
   "trialBanner": {
     "trial": {

@@ -417,6 +417,14 @@ router.post('/payments/:id/mark-paid', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// POST /admin/payments/:id/cancel-topup — 끝내 입금되지 않은 한 번 충전 닫기
+// audit-exempt: 감사는 서비스 안 usageTopup.cancelUnpaid(`usage_topup.cancel`) 한 곳
+router.post('/payments/:id/cancel-topup', async (req, res, next) => {
+  try {
+    return successResponse(res, await require('../services/usageTopup').cancelUnpaid({ paymentId: Number(req.params.id), by: 'platform', userId: req.user.id, ip: req.ip }));
+  } catch (err) { return err.statusCode ? errorResponse(res, err.code, err.statusCode) : next(err); }
+});
+
 // POST /admin/payments/:id/issue-tax-invoice — 세금계산서 발행 마킹
 //   현재: Payment.tax_invoice_status='issued' 수동 마킹 + AuditLog. 팝빌 자동 발행은 다음 사이클.
 //   body: { issued_by? — 발행 시스템 ('manual'|'popbill'), reference? }
