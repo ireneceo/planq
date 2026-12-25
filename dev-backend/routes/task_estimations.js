@@ -69,6 +69,7 @@ async function callAiEstimate(title, description, businessId = null) {
   const user = `제목: ${title}${description ? `\n설명: ${description.slice(0, 600)}` : ''}`;
   try {
     const { content, fallback, model, input_tokens, output_tokens } = await callLLM({
+      ctx: { businessId },
       purpose: 'task_estimate',
       messages: [
         { role: 'system', content: sys },

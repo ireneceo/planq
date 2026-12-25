@@ -26,9 +26,10 @@ const { reportStall } = require('./cueTaskNotice');
 //   이 호출부는 실패를 삼키지 않는다 — Cue 가 업무를 "했다" 고 빈 결과를 남기면 안 된다 (옛 동작: throw).
 const { callLLM, isEnabled } = require('./llm');
 
-async function llm(system, user, maxTokens = 800) {
+async function llm(system, user, maxTokens = 800, businessId = null) {
   if (!isEnabled()) throw new Error('OPENAI_API_KEY missing');
   const r = await callLLM({
+    ctx: { businessId },
     purpose: 'cue_task',
     messages: [
       { role: 'system', content: system },
@@ -142,7 +143,7 @@ async function execSummarize(task, ctx, opts = {}) {
   const r = await llm(
     '너는 회의 요약 전문가. 핵심 결정·액션 아이템·리스크를 3개 bullet 으로 요약. 한국어.',
     `다음 내용을 요약하세요.\n\n${seed}${feedbackBlock(opts)}`,
-    600,
+    600, task.business_id,
   );
   return { ok: true, body: htmlWrap(`# 자동 요약\n\n${r.content}`), input_tokens: r.input_tokens, output_tokens: r.output_tokens };
 }
@@ -172,7 +173,7 @@ async function execDraftReply(task, ctx, opts = {}) {
   const r = await llm(
     '너는 친절한 고객 응대 담당자. 정확하고 전문적이며 짧고 명확한 답장 초안. 한국어. 3~5문장.',
     `다음 대화에 대한 답장 초안을 작성하세요. 업무 지시: "${task.title}"\n\n${conversation}${feedbackBlock(opts)}`,
-    500,
+    500, task.business_id,
   );
   return { ok: true, body: htmlWrap(`# 답장 초안\n\n${r.content}`), input_tokens: r.input_tokens, output_tokens: r.output_tokens };
 }
@@ -182,7 +183,7 @@ async function execCategorize(task, ctx, opts = {}) {
   const r = await llm(
     '너는 분류 전문가. JSON 만 출력. 형식: {"category":"...","tags":["...","..."]}',
     `다음 업무를 분류하고 태그를 추천하세요.\n\n${text}${feedbackBlock(opts)}`,
-    200,
+    200, task.business_id,
   );
   return { ok: true, body: htmlWrap(`# 자동 분류\n\n${r.content}`), input_tokens: r.input_tokens, output_tokens: r.output_tokens };
 }
@@ -202,7 +203,7 @@ async function execResearch(task, ctx, opts = {}) {
   const r = await llm(
     '너는 자료 조사 전문가. KB 자료를 인용하며 답변. 출처 없으면 솔직히 "자료 부족" 명시.',
     `요청: ${taskMaterial(task, 2000)}\n\n참조 자료:\n${context || '(없음)'}\n\n답변을 정리하세요.${feedbackBlock(opts)}`,
-    600,
+    600, task.business_id,
   );
   return { ok: true, body: htmlWrap(`# 자료 조사\n\n${r.content}`), input_tokens: r.input_tokens, output_tokens: r.output_tokens };
 }

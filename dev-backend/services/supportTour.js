@@ -340,11 +340,12 @@ const PICK_SYSTEM = [
 ].join('\n');
 const LANG_NAME = { ko: '한국어', en: 'English' };
 const PICK_HEAD = { ko: (l) => `${l}에 특히 좋은 기능이에요.`, en: (l) => `Features that work especially well for ${l}:` };
-async function pickForWork(text, lang) {
+async function pickForWork(text, lang, businessId = null) {
   const L = lang2(lang);
   const list = HIGHLIGHTS.map((h) => `${h.key}: ${h[L]}`).join('\n');
   const { callLLM } = require('./llm');
   const r = await callLLM({
+    ctx: { businessId },
     purpose: 'kb_help', json: true, temperature: 0.2, fallback: '',
     messages: [{ role: 'system', content: `${PICK_SYSTEM}\n★ label·why 는 반드시 ${LANG_NAME[L]} 로 쓴다(사용자 글의 언어와 달라도 — 화면 언어가 ${LANG_NAME[L]}).\n\n# 기능 목록 (key: 문장)\n${list}` }, { role: 'user', content: String(text || '').slice(0, 500) }],
   });

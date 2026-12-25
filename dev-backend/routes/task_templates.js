@@ -95,7 +95,7 @@ router.post('/recommend', authenticateToken, recommendLimiter, async (req, res, 
     if (prompt.length < 6) return successResponse(res, { match: null });
 
     // 프롬프트 임베딩 (OPENAI 없거나 실패 시 graceful null → 배너 안 뜸)
-    const qBlob = await embedText(prompt);
+    const qBlob = await embedText(prompt, { businessId });
     if (!qBlob) return successResponse(res, { match: null });
     const qVec = blobToFloats(qBlob);
     if (!qVec) return successResponse(res, { match: null });

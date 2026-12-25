@@ -136,7 +136,7 @@ async function extractChatFileCandidates({ file, userId, businessId, meName = nu
       try {
         llm = await ex.callLLMJson(
           ex.buildExtractionMessages({ messagesText: text, memberNames, language, participants, materialHead: `Chat file: ${ex.flatText(file.file_name || '')}` }),
-          { temperature: 0.1, maxTokens: 1500 },
+          { temperature: 0.1, maxTokens: 1500, businessId },
         );
       } catch (e) {
         // 한 묶음이 실패하면 거기서 멈춘다 — 그 묶음과 뒤 묶음 줄은 «본 줄» 에 넣지 않아 다시 누르면 이어서 된다

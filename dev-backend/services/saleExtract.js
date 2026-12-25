@@ -49,6 +49,7 @@ async function extractInquiry(businessId, rawText, { userId } = {}) {
   if (usage.over) return { ok: false, reason: 'usage_limit' };
 
   const r = await callLLM({
+    ctx: { businessId },
     purpose: 'sale_extract',
     json: true,
     messages: [

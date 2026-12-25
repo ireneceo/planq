@@ -111,7 +111,7 @@ async function generateYoutubeMeta(projectId) {
     `새 계정 모드 채널: ${SNS.filter((x) => na[x]).join(', ') || '(없음)'}`,
     '영상 화면 글:', text || '(없음)',
   ].filter(Boolean).join('\n');
-  const r = await callLLM({ purpose: 'video_youtube_meta', json: true, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }] });
+  const r = await callLLM({ ctx: { platform: true }, purpose: 'video_youtube_meta', json: true, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }] });
   if (r.fallback || !r.content) return { ok: false, reason: 'llm_unavailable' };
   let j; try { j = JSON.parse(r.content); } catch { return { ok: false, reason: 'llm_bad_json' }; }
   const meta = normalize(j, p);
@@ -119,7 +119,7 @@ async function generateYoutubeMeta(projectId) {
   // 자기검토 1번 — 기계 위반과 함께 SNS 글만 다시 받는다. 고친 글은 위반이 늘지 않고 채널이 빠지지 않을 때만 받는다
   let issues = snsIssues(meta.sns, na);
   const before = lint.codes(issues);
-  const rv = await callLLM({ purpose: 'social_draft_check', json: true, messages: [{ role: 'system', content: SYSTEM_CHECK }, { role: 'user', content: JSON.stringify({
+  const rv = await callLLM({ ctx: { platform: true }, purpose: 'social_draft_check', json: true, messages: [{ role: 'system', content: SYSTEM_CHECK }, { role: 'user', content: JSON.stringify({
     facts: user, sns: meta.sns, new_account: na, lint_violations: issues.map((x) => ({ code: x.code, channel: x.provider, detail: x.detail })),
   }) }] }).catch(() => null);
   if (rv && !rv.fallback && rv.content) {

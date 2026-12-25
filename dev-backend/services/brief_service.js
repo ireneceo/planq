@@ -138,6 +138,7 @@ async function buildAndCreatePost(opts) {
   if (!isEnabled()) throw new Error('OPENAI_API_KEY missing');
 
   const res = await callLLM({
+    ctx: { businessId: business_id },
     purpose: 'brief',
     messages: [
       { role: 'system', content: systemPromptFor(lang) },

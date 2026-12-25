@@ -167,7 +167,7 @@ function problems(spec) {
   let spec = null;
   let errs = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const r = await callLLM({ purpose: 'release_note', messages, json: true, fallback: '' });
+    const r = await callLLM({ ctx: { platform: true }, purpose: 'release_note', messages, json: true, fallback: '' });
     if (r.fallback || !r.content) { errs = [`AI 호출 실패 (${r.model})`]; break; }
     try { spec = JSON.parse(r.content); } catch { spec = null; }
     errs = spec ? problems(spec) : ['JSON 아님'];

@@ -562,6 +562,8 @@ app.use('/api/social-oauth', require('./routes/social_oauth'));
 // 시연 영상 작업자 API — dev 작업자 전용 문(§20.4). .env VIDEO_WORKER_TOKEN_SHA256 이 있을 때만 마운트(없으면 표면 없음 = 404).
 //   인증은 라우터 첫 줄 workerAuth(토큰 해시 + IP 허용 목록) — 사용자 토큰을 쓰지 않는다.
 if (require('./utils/workerAuth').configured()) app.use('/api/video-worker', require('./routes/video_worker'));
+// 개발 서버가 보내는 AI 비용 합계 — .env AI_USAGE_INGEST_TOKEN_SHA256 이 있을 때만 마운트(없으면 404). 인증은 라우터 첫 줄(전용 토큰 해시 + 허용 IP).
+if (require('./utils/workerAuth').configured('AI_USAGE_INGEST')) app.use('/api/ai-usage-ingest', require('./routes/ai_usage_ingest'));
 // 공유 파일 링크 미리보기 이미지(무인증, `/files/:token/og.jpg` 하나) — 새 접두어라 다른 라우터와 안 겹친다(2026-10-30)
 app.use('/api/share-og', require('./routes/share_og'));
 app.use('/api/insights', require('./routes/insights'));
@@ -1007,6 +1009,9 @@ initCalendarReminderCron();
 require('./services/taskReminderCron').initTaskReminderCron();
 // 창구 P2 — 끝난 상담 예약을 상담 원장(client_interactions)에 1행씩(멱등, 15분 단위)
 require('./services/booking').initBookingCron();
+// AI 비용 한 화면(2026-12-25 · docs/AI_COST_UNIFIED_DESIGN.md) — 개발: 10분마다 합계 보내기 · 운영: 12시간 넘게 안 오면 알림. 각자 .env 가 있을 때만
+require('./services/aiUsagePush').initAiUsagePushCron();
+require('./services/aiUsageExternal').initAiUsageExternalCron();
 // 2026-12-14 — 저장 전 만든 Meet 링크 초안 중 버려진 것의 구글 일정 지우기(30분 · services/meetDraft)
 require('./services/meetDraft').initMeetDraftCron();
 

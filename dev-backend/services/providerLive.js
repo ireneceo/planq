@@ -68,6 +68,7 @@ async function readOpenai(since) {
   for (const d of days) if (d.t >= month) by[d.project_id || ''] = (by[d.project_id || ''] || 0) + d.usd;
   return {
     month_usd: sum(month),
+    today_usd: sum(today),
     daily_usd: sum(today - 14 * DAY, today) / 14,       // 오늘은 덜 끝난 날이라 뺀다
     since: since ? new Date(since).toISOString() : null,
     since_usd: since ? sum(utcDay(new Date(since))) : null,   // 넣은 날 하루를 통째로 센다 — 잔액이 많아 보이는 쪽으로 틀리지 않게

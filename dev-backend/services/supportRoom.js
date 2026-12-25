@@ -336,11 +336,11 @@ async function afterMessage({ conv, message, io }) {
   let yesBatch = null;
   if (tourTurn) {
     if (tour.isYes(message.content)) yesBatch = await tour.nextBatch(conv.id, lang, room.tour_intro_at);
-    else yesBatch = await tour.pickForWork(message.content, lang).catch((e) => { console.warn('[supportTour pick]', e.message); return null; });
+    else yesBatch = await tour.pickForWork(message.content, lang, conv.business_id).catch((e) => { console.warn('[supportTour pick]', e.message); return null; });
   }
   if (!yesBatch) try {
     r = await require('./qhelperAnswer').answerQhelper({
-      question: message.content, history, usageContext,
+      businessId: conv.business_id, question: message.content, history, usageContext,
       extraContext: tourTurn ? tour.tourContext(tourTurn.prevText, lang) : '',
     });
   } catch (e) { console.warn('[supportRoom cue]', e.message); r = { ok: false }; }

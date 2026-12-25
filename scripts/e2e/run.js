@@ -29,6 +29,7 @@ const SUITES = {
   richresize: () => require('./canary-richeditor-resize'),
   narrowtext: () => require('./narrow-text-audit'),   // 세로로 쌓인 텍스트 (제목 붕괴)
   crosscut: () => require('./canary-crawl'),   // 표시명(계정명) 누출 카나리 크롤
+  aiusage: () => require('./canary-ai-usage'),   // 관리자 AI 사용량 — 운영·개발·OpenAI 한 화면(3폭×ko/en)
   l1: () => require('./canary-l1'),             // L1 개인자원 누출 카나리 (백엔드 API 크롤)
   tenant: () => require('./canary-tenant'),     // 멀티테넌트 격리 카나리 (비멤버 biz 403 실증) — **GET 전용**
   // 일괄 **쓰기** 격리 (2026-09-17 Fable 22차 소견). 정적 문자열 검사는 우회된다 —
@@ -510,6 +511,7 @@ function waitDeployIdle(key) {
   if (r.status === 2) { console.log(`⛔ 운영 배포가 90분 넘게 안 끝나 ${key} 부터 돌리지 않는다`); process.exit(3); }
 }
 
+const NAMED_BY_USER = !!process.env.PLANQ_AI_TEST;
 async function main() {
   const arg = (process.argv.find((s) => s.startsWith('--suite=')) || '').split('=')[1]
     || (process.argv.includes('--suite') ? process.argv[process.argv.indexOf('--suite') + 1] : '')
@@ -520,6 +522,7 @@ async function main() {
     const load = SUITES[key];
     if (!load) { console.log(`⚠️ 알 수 없는 스위트: ${key} (가능: ${Object.keys(SUITES).join(', ')})`); continue; }
     waitDeployIdle(key);
+    if (!NAMED_BY_USER) process.env.PLANQ_AI_TEST = key;   // 이 스위트가 쓴 AI 비용에 이름이 남는다(lib/gate-header)
     const before = await accountState();
     const suite = load();
     const results = await suite.run();

@@ -87,13 +87,13 @@ async function draftAdminReply(p) {
   parts.push(lang === 'en' ? '[Reply language] English only.' : '[답 언어] 한국어');
 
   const messages = [{ role: 'system', content: SYSTEM[lang] }, { role: 'user', content: parts.join('\n\n') }];
-  const r = await callLLM({ purpose: 'admin_reply', messages });
+  const r = await callLLM({ ctx: { platform: true }, purpose: 'admin_reply', messages });
   if (r.fallback || !r.content) return { ok: false, reason: 'ai_unavailable' };
   let text = String(r.content).trim();
   // «없다» 단정이면 한 번만 되묻는다 — 관리자가 그렇게 쓰지 않았는데 초안이 «지원하지 않습니다» 로 끝내면(fb#482)
   //   도움말에 대안이 있는지 다시 보게 한다. 두 번째 답이 비거나 실패하면 첫 답을 쓴다(막지 않는다).
   if (text && deniesFeature(text) && !deniesFeature(`${instruction}\n${currentDraft}`) && wiki.docBlocks.length) {
-    const r2 = await callLLM({ purpose: 'admin_reply', messages: [...messages,
+    const r2 = await callLLM({ ctx: { platform: true }, purpose: 'admin_reply', messages: [...messages,
       { role: 'assistant', content: text },
       { role: 'user', content: RECHECK[lang] || RECHECK.ko }] });
     const t2 = !r2.fallback && r2.content ? String(r2.content).trim() : '';
@@ -163,6 +163,7 @@ async function draftAdminOutreach(p) {
   parts.push('[다시 한 번] 위 «관리자가 쓴 글» 의 지시대로, 채팅 메시지 본문만 쓴다.');
 
   const r = await callLLM({
+    ctx: { platform: true },
     purpose: 'admin_reply',
     messages: [{ role: 'system', content: OUTREACH_SYSTEM[lang] }, { role: 'user', content: parts.join('\n\n') }],
   });

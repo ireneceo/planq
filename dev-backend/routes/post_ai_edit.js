@@ -75,6 +75,7 @@ router.post('/:id/ai-edit/propose', authenticateToken, proposeLimiter, async (re
 
     const { callLLM } = require('../services/llm');
     const r = await callLLM({
+      ctx: { businessId: post.business_id },
       purpose: 'doc_edit',
       json: true,
       fallback: '',

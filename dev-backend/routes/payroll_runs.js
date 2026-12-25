@@ -220,7 +220,7 @@ router.post('/:businessId/runs/:id/statement', ...writer, ...perUserDaily('payro
       const can = await require('../services/plan').can(businessId, 'use_cue');
       if (!can.ok) return errorResponse(res, can.reason || 'cue_quota_exceeded', 409);
     }
-    const parsed = await S.parseStatement(req.file.buffer, kind);
+    const parsed = await S.parseStatement(req.file.buffer, kind, { businessId });
     if (parsed.llm) require('../services/cue_orchestrator').recordUsage(businessId, 'payroll_extract', parsed.llm.model, parsed.llm.input_tokens, parsed.llm.output_tokens).catch((e) => console.warn('[payroll extract usage]', e.message));
     if (!parsed.ok) return errorResponse(res, parsed.code, 422);
     if (!parsed.rows.length) return errorResponse(res, 'no_rows', 422);

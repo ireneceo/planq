@@ -13,7 +13,7 @@ const MIN_SEG = 1.5;
 
 async function vision(jpegBuf, ask) {
   const { callLLM } = require('/opt/planq/dev-backend/services/llm');
-  const r = await callLLM({ purpose: 'generic', model: 'gpt-5.1', maxTokens: 900, timeoutMs: 90000, json: true, fallback: '',
+  const r = await callLLM({ ctx: { platform: true }, purpose: 'video_assets', model: 'gpt-5.1', maxTokens: 900, timeoutMs: 90000, json: true, fallback: '',
     messages: [{ role: 'system', content: ask }, { role: 'user', content: [{ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${jpegBuf.toString('base64')}`, detail: 'low' } }] }] });
   return r.content ? JSON.parse(r.content) : null;
 }

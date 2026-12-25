@@ -28,7 +28,7 @@ async function revise(id, request) {
     '대본 모양 참고:', SCHEMA,
   ].join('\n');
   const user = [`수정 요청: ${request}`, '', '지금 대본:', JSON.stringify(cur.script), '', '녹화 장면:', ...catalog.map((c) => `- ${c.id}: ${c.desc} · beats ${Object.keys(c.beats).join(',')}`), '', '제품 사실:', ...facts().map((f) => '- ' + f)].join('\n');
-  const r = await callLLM({ purpose: 'generic', model: 'gpt-5.1', maxTokens: 6000, timeoutMs: 120000, maxInputChars: 40000, temperature: 0.2, json: true, fallback: '',
+  const r = await callLLM({ ctx: { platform: true }, purpose: 'video_revise', model: 'gpt-5.1', maxTokens: 6000, timeoutMs: 120000, maxInputChars: 40000, temperature: 0.2, json: true, fallback: '',
     messages: [{ role: 'system', content: sys }, { role: 'user', content: user }] });
   if (!r.content) throw new Error('AI 수정 실패');
   const j = JSON.parse(r.content);

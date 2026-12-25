@@ -133,7 +133,7 @@ async function generate({ mode = 'instruction', template, seconds, id, instructi
     '', '쓸 수 있는 녹화 장면(id · 장치 · 길이 · 내용 · beat 키):',
     ...catalog.map((c) => `- ${c.id} · ${c.device} · ${c.seconds || '?'}초 · ${c.desc} · beats: ${Object.entries(c.beats).map(([k, v]) => `${k}(${v})`).join(', ')}`),
   ].join('\n');
-  const r = await callLLM({ purpose: 'generic', model: 'gpt-5.1', maxTokens: 4000, timeoutMs: 120000, maxInputChars: 20000, temperature: 0.7, json: true, fallback: '',
+  const r = await callLLM({ ctx: { platform: true }, purpose: 'video_script', model: 'gpt-5.1', maxTokens: 4000, timeoutMs: 120000, maxInputChars: 20000, temperature: 0.7, json: true, fallback: '',
     messages: [{ role: 'system', content: system(mode, tpl, seconds) }, { role: 'user', content: user }] });
   if (!r.content) throw new Error('AI 대본 실패: ' + JSON.stringify({ fallback: r.fallback, model: r.model }));
   const script = JSON.parse(r.content);

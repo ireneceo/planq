@@ -275,7 +275,7 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
     stats.fallback++; stats.blocked = (stats.blocked || 0) + 1; bump(purpose, 'failed');
     stats.last_error = { at: new Date().toISOString(), purpose, status: 0, message: `budget_${blocked}` };
     markBudgetBlocked();
-    aiBudget.record({ source: 'backend', businessId: owner.businessId, userId: owner.userId, purpose, model: cfg.model, calls: 0, blockedCalls: 1 });
+    aiBudget.record({ source: 'backend', businessId: owner.businessId, userId: owner.userId, purpose: owner.ledgerName(purpose), model: cfg.model, calls: 0, blockedCalls: 1 });
     return { content: fallback, tool_calls: [], finish_reason: null, input_tokens: 0, output_tokens: 0, fallback: true, blocked: 'budget', model: cfg.model, ms: 0, attempts: 0, truncated: false };
   }
 
@@ -349,7 +349,7 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
       }
       // 실비 장부 — 성공한 호출만 금액이 생긴다(실패는 OpenAI 가 과금하지 않음). 기다리지 않는다.
       aiBudget.record({
-        source: 'backend', businessId: owner.businessId, userId: owner.userId, purpose, model: cfg.model,
+        source: 'backend', businessId: owner.businessId, userId: owner.userId, purpose: owner.ledgerName(purpose), model: cfg.model,
         tokensIn: inTok, tokensCached: data.usage?.prompt_tokens_details?.cached_tokens || 0, tokensOut: outTok,
       });
       return {
@@ -452,7 +452,7 @@ async function readSseBody(r, { onDelta, onToolStart } = {}) {
  *   detail 기본 low — 사업자등록증(글자가 작다)만 'high'(bizRegRead, Fable 2026-10-23).
  *   그 뒤는 callLLM 그대로(재시도·통계·fallback) — 배열 content 는 capMessages 가 길이를 세지 못해 건드리지 않는다.
  */
-async function callLLMImage({ purpose = 'card_read', system, text = '', imageJpegBuf, json = true, fallback = '', detail = 'low' }) {
+async function callLLMImage({ purpose = 'card_read', system, text = '', imageJpegBuf, json = true, fallback = '', detail = 'low', ctx = null }) {
   const cfg = resolve(purpose);
   if (String(system || '').length + String(text || '').length > cfg.maxInputChars) {
     return { content: fallback, tool_calls: [], input_tokens: 0, output_tokens: 0, fallback: true, model: cfg.model, ms: 0, attempts: 0, truncated: true };
@@ -464,7 +464,7 @@ async function callLLMImage({ purpose = 'card_read', system, text = '', imageJpe
     ...(text ? [{ type: 'text', text: String(text) }] : []),
     { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${imageJpegBuf.toString('base64')}`, detail: detail === 'high' ? 'high' : 'low' } },
   ];
-  return callLLM({ purpose, json, fallback, messages: [{ role: 'system', content: String(system || '') }, { role: 'user', content }] });
+  return callLLM({ ctx, purpose, json, fallback, messages: [{ role: 'system', content: String(system || '') }, { role: 'user', content }] });
 }
 
 /** 임베딩 — 실패 시 null (호출부가 키워드 검색으로 폴백한다) */
@@ -477,7 +477,7 @@ async function embed(text, { model = EMBED_MODEL, ctx = null } = {}) {
   if (blocked) {
     stats.blocked = (stats.blocked || 0) + 1; bump('embed', 'failed');
     markBudgetBlocked();
-    aiBudget.record({ source: 'backend', businessId: owner.businessId, userId: owner.userId, purpose: 'embed', model, calls: 0, blockedCalls: 1 });
+    aiBudget.record({ source: 'backend', businessId: owner.businessId, userId: owner.userId, purpose: owner.ledgerName('embed'), model, calls: 0, blockedCalls: 1 });
     return null;
   }
   const started = Date.now();
@@ -511,7 +511,7 @@ async function embed(text, { model = EMBED_MODEL, ctx = null } = {}) {
       stats.ok++; stats.total_ms += ms;
       stats.input_tokens += data.usage?.prompt_tokens || 0;
       bump('embed', 'ok'); bump('embed', 'ms', ms);
-      aiBudget.record({ source: 'backend', businessId: owner.businessId, userId: owner.userId, purpose: 'embed', model, tokensIn: data.usage?.prompt_tokens || 0 });
+      aiBudget.record({ source: 'backend', businessId: owner.businessId, userId: owner.userId, purpose: owner.ledgerName('embed'), model, tokensIn: data.usage?.prompt_tokens || 0 });
       return data.data?.[0]?.embedding || null;
     } catch (err) {
       if (attempt < MAX_ATTEMPTS) { stats.retries++; continue; }

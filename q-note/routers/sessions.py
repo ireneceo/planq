@@ -13,7 +13,7 @@ from typing import Optional, List
 from urllib.parse import urlparse
 
 import aiosqlite
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Form, Header, Body
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Form, Header, Body, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -1297,10 +1297,15 @@ class GenerateKeywordsRequest(BaseModel):
 )
 async def generate_keywords(
   body: GenerateKeywordsRequest,
+  request: Request,
   user: dict = Depends(get_current_user),
 ):
   """회의 브리프·자료·참여자·사용자 프로필에서 STT 보정용 어휘 사전을 AI로 추출.
   사용자가 검토·수정 후 세션 생성 시 전달하는 흐름."""
+  # 아직 노트가 없다 — 창이 밝힌 워크스페이스가 이 사람 소속으로 **확인될 때만** 그 회사 몫으로 적는다(못 확인하면 모름).
+  _biz = request.headers.get('x-workspace-id') or ''
+  if _biz.isdigit() and await check_membership(user['user_id'], int(_biz)) is True:
+    ai_usage.set_owner(int(_biz), user['user_id'])
   # 사용자 프로필 조회 (Node 백엔드의 User 테이블) — 미지원이면 메모리 내 user 객체 사용
   user_profile = None
   if body.include_user_profile:

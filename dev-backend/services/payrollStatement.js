@@ -136,7 +136,7 @@ function parseCsv(text) {
 }
 
 /** PDF → (가린) 본문 → AI 가 표로. 결과는 parseGrid 와 같은 모양으로 맞춘다. */
-async function parsePdf(buf) {
+async function parsePdf(buf, businessId) {
   const { PDFParse } = require('pdf-parse');
   const parser = new PDFParse({ data: buf });
   let text = '';
@@ -145,6 +145,7 @@ async function parsePdf(buf) {
   const masked = maskSensitive(text).slice(0, 30_000);
   const { callLLM } = require('./llm');
   const r = await callLLM({
+    ctx: { businessId },
     purpose: 'payroll_extract', json: true, fallback: '',
     messages: [
       { role: 'system', content: 'You convert a payroll register (급여대장) text into JSON. Output {"headers":["column header as written"],"rows":[{"name":"","employee_no":"","cells":{"<header>":number}}]} only. Use the exact column headers from the document. Numbers without thousands separators; parentheses or △ mean negative; "-" means 0. Skip total rows (합계/계). Never output resident registration numbers or bank accounts; masked values (***) must be omitted.' },
@@ -174,7 +175,7 @@ async function parsePdf(buf) {
 }
 
 /** 파일 → 추출. kind: xlsx | csv | pdf */
-async function parseStatement(buf, kind) {
+async function parseStatement(buf, kind, { businessId } = {}) {
   if (kind === 'xlsx') {
     const sheets = require('./officeText').extractXlsxRows(buf);
     for (const sh of sheets) {
@@ -191,7 +192,7 @@ async function parseStatement(buf, kind) {
     }
     return parseGrid(parseCsv(text));
   }
-  if (kind === 'pdf') return parsePdf(buf);
+  if (kind === 'pdf') return parsePdf(buf, businessId);
   return { ok: false, code: 'unsupported_file' };
 }
 

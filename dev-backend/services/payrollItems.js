@@ -212,11 +212,12 @@ async function previewPreset(businessId, presetKey) {
  *   ★ 요율이 와도 버린다 — 정률을 제안해도 external 로 바꿔 돌려준다(요율은 사람이 직접 넣는다).
  *   LLM 이 꺼져 있으면 generic 프리셋을 돌려준다(fallback:true).
  */
-async function suggestItems({ country, employmentKind, headers }) {
+async function suggestItems({ country, employmentKind, headers, businessId }) {
   const generic = PRESETS.generic.items.map((x) => ({ ...x }));
   const { callLLM } = require('./llm');
   const hdr = (Array.isArray(headers) ? headers : []).map((h) => String(h).replace(/\d{6}-?\d{7}/g, '***').slice(0, 40)).slice(0, 60);
   const r = await callLLM({
+    ctx: { businessId },
     purpose: 'payroll_preset',
     json: true,
     fallback: '',

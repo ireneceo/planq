@@ -1153,6 +1153,7 @@ router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusi
     // kb_extract — 원문 보존이 핵심이라 temperature 0.1 (레지스트리 값). 옛 호출부엔 타임아웃이
     //   아예 없었다 → 게이트웨이가 45s 를 건다 (OpenAI hang 시 요청이 영영 안 끝나던 구멍).
     const { content: raw, fallback, input_tokens, output_tokens, cached_tokens, model } = await callLLM({
+      ctx: { businessId },
       purpose: 'kb_extract',
       messages,
       json: true,

@@ -47,7 +47,7 @@ async function indexArticle(articleId) {
   const chunks = splitIntoChunks(text);
   let inserted = 0;
   for (const c of chunks) {
-    const embedding = await embedText(c.content);  // 키 없으면 null → FTS only
+    const embedding = await embedText(c.content, { platform: true });  // 키 없으면 null → FTS only
     await KbChunk.create({
       kb_document_id: null,
       source_type: 'wiki',
@@ -103,7 +103,7 @@ async function ftsSearchScores(query, { onlyPublic }) {
 
 // ─── 시맨틱 검색 (wiki 청크 임베딩) → { id: cosineScore } ───
 async function semanticSearchScores(query, { onlyPublic }) {
-  const qBlob = await embedText(query);
+  const qBlob = await embedText(query, {});   // 묻는 사람의 회사(요청 문맥)를 따른다
   if (!qBlob) return {};  // 키 없음 → 시맨틱 skip
   const qVec = blobToFloats(qBlob);
   if (!qVec) return {};

@@ -1,5 +1,5 @@
 {
-  "_generated": "2026-12-23",
+  "_generated": "2026-12-25",
   "_db": "planq_dev_db",
   "_note": "스키마 변경 후 `node scripts/dump-schema.js` 로 갱신할 것. guard-invariants schemacol 이 읽는다.",
   "tables": {
@@ -92,6 +92,16 @@
       "total_usd",
       "created_at"
     ],
+    "ai_member_limits": [
+      "id",
+      "business_id",
+      "user_id",
+      "kind",
+      "monthly_cap",
+      "set_by",
+      "created_at",
+      "updated_at"
+    ],
     "ai_outage_incidents": [
       "id",
       "provider",
@@ -128,6 +138,28 @@
       "cost_usd",
       "created_at",
       "updated_at"
+    ],
+    "ai_usage_external_daily": [
+      "id",
+      "server",
+      "usage_date",
+      "source",
+      "provider",
+      "purpose",
+      "model",
+      "calls",
+      "blocked_calls",
+      "tokens_in",
+      "tokens_cached",
+      "tokens_out",
+      "cost_usd",
+      "created_at"
+    ],
+    "ai_usage_external_sync": [
+      "server",
+      "last_received_at",
+      "last_sent_ms",
+      "pending_dates"
     ],
     "ai_work_daily": [
       "id",
@@ -1172,6 +1204,16 @@
       "token_input",
       "token_output",
       "cost_usd",
+      "created_at",
+      "updated_at"
+    ],
+    "cue_usage_member": [
+      "id",
+      "business_id",
+      "year_month_key",
+      "user_id",
+      "action_type",
+      "action_count",
       "created_at",
       "updated_at"
     ],
@@ -4127,6 +4169,31 @@
       "usage_date",
       "business_id",
       "done_at"
+    ],
+    "usage_topup_months": [
+      "id",
+      "business_id",
+      "kind",
+      "year_month_key",
+      "base_limit",
+      "taken_units",
+      "settled_at",
+      "created_at"
+    ],
+    "usage_topups": [
+      "id",
+      "business_id",
+      "kind",
+      "code",
+      "quantity",
+      "units",
+      "used_units",
+      "bought_month",
+      "expires_at",
+      "payment_id",
+      "keep_after_refund",
+      "created_by",
+      "created_at"
     ],
     "user_dismissals": [
       "id",

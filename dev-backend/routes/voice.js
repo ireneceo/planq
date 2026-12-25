@@ -224,6 +224,7 @@ async function proposeLikeCue(text, businessId, userId = null, platformRole = nu
 
 ${ctx}`;
   const r = await callLLM({
+    ctx: { businessId },
     purpose: 'kb_answer',
     temperature: 0.2,
     fallback: '',
@@ -318,6 +319,7 @@ async function classifyIntent(text, opts = {}) {
   const todayLocal = opts.todayLocal || todayInTz('Asia/Seoul');
   const tz = opts.tz || 'Asia/Seoul';
   const r = await callLLM({
+    ctx: { businessId: opts.businessId },
     purpose: 'task_plan',
     json: true,
     // 이 호출의 출력은 짧은 JSON 한 덩어리다 — task_plan 의 기본 상한(업무 분해용, 2000)을 물려받지 않는다.
@@ -386,7 +388,7 @@ async function interpretText(text, businessId, user) {
   // 상대 날짜의 기준은 워크스페이스 타임존이다 (/api/tasks/ai-create 와 동일 규칙)
   const biz = await Business.findByPk(businessId, { attributes: ['timezone'] });
   const tz = biz?.timezone || 'Asia/Seoul';
-  const { usage, ...intent } = await classifyIntent(text, { todayLocal: todayInTz(tz), tz });
+  const { usage, ...intent } = await classifyIntent(text, { todayLocal: todayInTz(tz), tz, businessId });
   // 지목된 이름 → 멤버 확정. 멤버 풀은 이 business_id 스코프라 타 워크스페이스 이름은 매칭되지 않는다.
   const resolved = await resolveAssignee(intent.assignee_name, businessId);
   intent.assignee_user_id = resolved.assignee_user_id;

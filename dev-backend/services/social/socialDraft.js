@@ -159,7 +159,7 @@ function shape(j, providers) {
 }
 
 async function callJson(purpose, system, user) {
-  const r = await callLLM({ purpose, json: true, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] });
+  const r = await callLLM({ ctx: { platform: true }, purpose, json: true, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] });
   if (r.fallback || !r.content) return { error: 'llm_unavailable' };
   try { return { json: JSON.parse(r.content) }; } catch { return { error: 'llm_bad_json' }; }
 }

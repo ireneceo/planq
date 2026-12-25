@@ -778,6 +778,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
       stt_langs = _resolve_stt_languages(session['meeting_languages'], session['business_id'])
       capture_mode = session['capture_mode'] or 'microphone'
       session_business_id = session['business_id']
+      ai_usage.set_test(websocket.headers.get('x-planq-ai-test'))
       ai_usage.set_owner(session_business_id, user['user_id'])   # 이 연결에서 뜨는 번역·답 찾기 작업이 모두 물려받는다
       # #241 — 번역 설정. 연결 시 1회만 읽는다(발화마다 SELECT 하면 스트림이 느려진다).
       #   회의 도중 설정을 바꾸면 클라이언트가 {"action":"settings:reload"} 를 보내 갱신한다.

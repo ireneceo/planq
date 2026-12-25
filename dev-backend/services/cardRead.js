@@ -42,7 +42,7 @@ async function readCardImage(businessId, buf) {
   const small = await normalizeJpeg(buf, 1024);
   const usage = await checkUsageLimit(businessId);
   if (usage.over) throw new CardReadError('usage_limit', 429);
-  const r = await callLLMImage({ purpose: 'card_read', system: SYSTEM, text: '이 명함의 글자를 칸에 나눠 주세요.', imageJpegBuf: small, json: true });
+  const r = await callLLMImage({ ctx: { businessId }, purpose: 'card_read', system: SYSTEM, text: '이 명함의 글자를 칸에 나눠 주세요.', imageJpegBuf: small, json: true });
   if (r.fallback || !r.content) throw new CardReadError('ai_unavailable', 503);
   let parsed = null;
   try { parsed = JSON.parse(r.content); } catch { parsed = null; }
@@ -105,7 +105,7 @@ async function readSignatureText(businessId, { text, fromName, fromEmail }) {
   const { callLLM } = require('./llm');
   const user = `보낸 사람 표시 이름: ${String(fromName || '').slice(0, 100) || '(없음)'}\n보낸 사람 주소: ${email || '(없음)'}\n\n메일 끝부분:\n${body}`;
   const r = await callLLM({
-    purpose: 'card_read', json: true, fallback: '',
+    ctx: { businessId }, purpose: 'card_read', json: true, fallback: '',
     messages: [{ role: 'system', content: SIG_SYSTEM }, { role: 'user', content: user }],
   });
   if (r.fallback || !r.content) throw new CardReadError('ai_unavailable', 503);

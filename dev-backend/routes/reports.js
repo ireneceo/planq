@@ -231,7 +231,7 @@ router.post('/:biz/unit/:id/generate-narrative', authenticateToken, narrativeLim
     const periodLabel = `${unit.period_type} ${unit.period_start}`;
     let out;
     try {
-      out = await generateScrNarrative({ snapshot, scopeLabel: unit.scope, periodLabel, lang });
+      out = await generateScrNarrative({ snapshot, scopeLabel: unit.scope, periodLabel, lang, businessId });
     } catch (e) {
       console.error('[report narrative]', e.message);
       if (e.usage) await recordNarrative(e.usage, { count: 0 });   // 빈 답 — 실비만

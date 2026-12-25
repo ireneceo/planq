@@ -128,9 +128,10 @@ async function recordUsage(businessId, actionType, model, inputTokens, outputTok
 //   ※ 모델은 호출부가 고른 것(nano/mini)을 그대로 넘긴다 — 모델 선택 결과 1:1 보존.
 const CUE_FALLBACK = '확인 후 답변드리겠습니다.';
 
-async function callLLM(model, messages, opts = {}) {
+async function callLLM(model, messages, opts = {}) {   // opts.businessId — 실비 장부에 적을 회사
   const { callLLM: gatewayCall } = require('./llm');
   const r = await gatewayCall({
+    ctx: { businessId: opts.businessId },
     purpose: opts.purpose || 'cue_reply',
     model,
     messages,
@@ -331,7 +332,7 @@ async function respondToMessage({ message, conversation, business, client }) {
   const llmResult = await callLLM(null, [
     { role: 'system', content: systemPrompt },
     { role: 'user', content: target }
-  ], { temperature: 0.3, json: true });
+  ], { temperature: 0.3, json: true, businessId: business.id });
   const llmModel = llmResult.model;
 
   // 5-B. 판정 — 실패·파싱 불가·none·handoff 는 메시지를 만들지 않는다(Fable 2026-11-25).
@@ -497,7 +498,7 @@ async function generateClientSummary(clientId) {
 Respond in ${business.default_language === 'en' ? 'English' : 'Korean'}.`
     },
     { role: 'user', content: historyText }
-  ], { temperature: 0.2, maxTokens: 300 });
+  ], { temperature: 0.2, maxTokens: 300, businessId: business.id });
 
   await recordUsage(business.id, 'summary', MODEL_MINI, result.input_tokens, result.output_tokens);
 
@@ -522,7 +523,7 @@ async function generateDocumentDraft(businessId, { systemPrompt, userPrompt, max
     { role: 'system', content: systemPrompt },
     { role: 'user', content: userPrompt },
   ];
-  const result = await callLLM(MODEL_MINI, messages, { temperature: 0.4, maxTokens });
+  const result = await callLLM(MODEL_MINI, messages, { temperature: 0.4, maxTokens, businessId });
   if (result.fallback) {
     return { error: 'llm_unavailable', fallback: true };
   }
@@ -617,7 +618,7 @@ async function generateEmailReplyDraft(businessId, { businessName, subject, late
   let result = await callLLM(MODEL_MINI, [
     { role: 'system', content: systemPrompt },
     { role: 'user', content: userPrompt },
-  ], { temperature: 0.4, maxTokens: 600 });
+  ], { temperature: 0.4, maxTokens: 600, businessId });
   if (result.fallback) return { error: 'llm_unavailable', fallback: true };
   await recordUsage(businessId, 'email_reply', MODEL_MINI, result.input_tokens, result.output_tokens);
 
@@ -629,7 +630,7 @@ async function generateEmailReplyDraft(businessId, { businessName, subject, late
         + `\n\nCRITICAL: your previous attempt simply copied the incoming email back. That is wrong. `
         + `The other party already said that. Write OUR next message to them instead.` },
       { role: 'user', content: userPrompt },
-    ], { temperature: 0.7, maxTokens: 600 });
+    ], { temperature: 0.7, maxTokens: 600, businessId });
     if (!retry.fallback) {
       await recordUsage(businessId, 'email_reply', MODEL_MINI, retry.input_tokens, retry.output_tokens);
       result = retry;
@@ -675,7 +676,7 @@ async function generateEmailComposeDraft(businessId, { businessName, instruction
   const result = await callLLM(MODEL_MINI, [
     { role: 'system', content: systemPrompt },
     { role: 'user', content: userPrompt },
-  ], { temperature: 0.4, maxTokens: 600 });
+  ], { temperature: 0.4, maxTokens: 600, businessId });
   if (result.fallback) return { error: 'llm_unavailable', fallback: true };
   await recordUsage(businessId, 'email_compose', MODEL_MINI, result.input_tokens, result.output_tokens);
   return { content: result.content, usage: await checkUsageLimit(businessId) };
@@ -718,7 +719,7 @@ async function generateChatComposeDraft(businessId, { businessName, instruction 
   const result = await callLLM(MODEL_MINI, [
     { role: 'system', content: systemPrompt },
     { role: 'user', content: userPrompt },
-  ], { temperature: 0.4, maxTokens: 400 });
+  ], { temperature: 0.4, maxTokens: 400, businessId });
   if (result.fallback) return { error: 'llm_unavailable', fallback: true };
   await recordUsage(businessId, 'chat_compose', MODEL_MINI, result.input_tokens, result.output_tokens);
   const content = String(result.content || '').trim();
@@ -816,7 +817,7 @@ async function summarizeThread(businessId, { subject, threadText, language = 'ko
   const result = await callLLM(MODEL_MINI, [
     { role: 'system', content: systemPrompt },
     { role: 'user', content: userPrompt },
-  ], { temperature: 0.2, maxTokens: 800 });
+  ], { temperature: 0.2, maxTokens: 800, businessId });
   if (result.fallback) return { error: 'llm_unavailable', fallback: true };
   await recordUsage(businessId, 'thread_summary', MODEL_MINI, result.input_tokens, result.output_tokens);
   const content = fixTodoDirection((result.content || '').trim(), { lastFrom, lastDirection, replyNeeded, language });

@@ -352,11 +352,12 @@ ${workstreamBlock}
 }${routineBlock}${projectPlanBlock}`;
 }
 
-async function callOpenAi(systemPrompt, userPrompt, purpose = 'task_plan') {
+async function callOpenAi(systemPrompt, userPrompt, purpose = 'task_plan', businessId = null) {
   if (!isEnabled()) {
     return { content: '{"tasks":[],"reasoning":"OPENAI_API_KEY not configured"}', input_tokens: 0, output_tokens: 0, fallback: true };
   }
   const r = await callLLM({
+    ctx: { businessId },
     // #354 — 루틴 설계는 출력이 6배라 별도 purpose(routine_plan). 여기서 task_plan 으로 고정하면
     //   12,000토큰 상한이 2,000 으로 되돌아가 JSON 이 중간에서 잘린다(= 전량 유실).
     purpose,
@@ -639,7 +640,7 @@ async function planTasksFromPrompt({ prompt, businessId, projectContext, members
   //   task_plan 자체는 voice.js 도 쓰므로 그대로 둔다.
   // 2026-11-16 — 프로젝트 «전체 업무 일정» 은 상위 모델(project_plan — llm.js 주석).
   const planPurpose = isRoutine ? 'routine_plan' : (planCtx ? 'project_plan' : 'task_plan_list');
-  const result = await callOpenAi(systemPrompt, userPrompt, planPurpose);
+  const result = await callOpenAi(systemPrompt, userPrompt, planPurpose, businessId);
 
   let parsed;
   let parseFailed = false;
@@ -847,7 +848,7 @@ async function planTasksFromPrompt({ prompt, businessId, projectContext, members
       const note = '\n\n[CONTRACT VIOLATIONS — your previous answer was rejected. Fix ALL of these and output the FULL JSON again]\n'
         + missing.map((m, i) => `${i + 1}. ${m.llm}`).join('\n');
       try {
-        const retry = await callOpenAi(systemPrompt, userPrompt + note, 'routine_plan');
+        const retry = await callOpenAi(systemPrompt, userPrompt + note, 'routine_plan', businessId);
         const rp = JSON.parse(retry.content);
         const rTasks = Array.isArray(rp.tasks) ? rp.tasks : [];
         if (rTasks.length) {
@@ -922,7 +923,7 @@ async function planTasksFromPrompt({ prompt, businessId, projectContext, members
       ? `\n\n[Constraint] Each "instruction" must be under ${MAX_INSTRUCTION_LEN} characters. Rewrite them shorter, keeping every step.`
       : `\n\n[제약] 각 "instruction" 은 ${MAX_INSTRUCTION_LEN}자 미만이어야 한다. 단계를 빠뜨리지 말고 더 짧게 다시 써라.`;
     try {
-      const retry = await callOpenAi(systemPrompt, userPrompt + retryNote, planPurpose);
+      const retry = await callOpenAi(systemPrompt, userPrompt + retryNote, planPurpose, businessId);
       const reparsed = JSON.parse(retry.content);
       const retried = buildCandidates(Array.isArray(reparsed.tasks) ? reparsed.tasks : []);
       if (retried.length) candidates = retried;
@@ -951,7 +952,7 @@ async function planTasksFromPrompt({ prompt, businessId, projectContext, members
         ? `\n\n[Constraint] The user listed ${enumerated} items. Output EXACTLY ${enumerated} tasks — one per listed item, in the same order. Do not merge, drop, split or add. Your previous answer had ${got}.`
         : `\n\n[제약] 사용자가 ${enumerated}개 항목을 나열했다. 정확히 ${enumerated}개 업무를 항목 순서대로, 항목당 1개씩 낸다. 합치거나 빼거나 쪼개거나 더하지 마라. 직전 답은 ${got}개였다.`;
       try {
-        const retry = await callOpenAi(systemPrompt, userPrompt + note, planPurpose);
+        const retry = await callOpenAi(systemPrompt, userPrompt + note, planPurpose, businessId);
         const rp = JSON.parse(retry.content);
         const retried = buildCandidates(Array.isArray(rp.tasks) ? rp.tasks : []);
         if (retried.length && Math.abs(retried.length - enumerated) < Math.abs(got - enumerated)) candidates = retried;
@@ -976,7 +977,7 @@ async function planTasksFromPrompt({ prompt, businessId, projectContext, members
       ? `\n\n[Constraint] Your previous answer had only ${got} tasks:\n${listed}\nKeep all of them and ADD what is missing — every area the user named must have its own task. Total 20~${MAX_CONFIRM_CANDIDATES}.`
       : `\n\n[제약] 직전 답은 ${got}개뿐이었다:\n${listed}\n이것을 모두 유지하고 빠진 것을 **더한다** — 사용자가 적은 영역은 하나도 빠짐없이 자기 업무가 있어야 한다. 합계 20~${MAX_CONFIRM_CANDIDATES}개.`;
     try {
-      const retry = await callOpenAi(systemPrompt, userPrompt + note, planPurpose);
+      const retry = await callOpenAi(systemPrompt, userPrompt + note, planPurpose, businessId);
       const rp = JSON.parse(retry.content);
       const retried = buildCandidates(Array.isArray(rp.tasks) ? rp.tasks : []);
       if (retried.length > got) candidates = retried;
@@ -997,7 +998,7 @@ async function planTasksFromPrompt({ prompt, businessId, projectContext, members
       ? `\n\n[Constraint] Your previous plan had only ${got} tasks:\n${listed}\nKeep all of them and ADD the missing work so every phase is complete. Total ${PROJECT_PLAN_MIN}~${PROJECT_PLAN_MAX}.`
       : `\n\n[제약] 직전 일정은 ${got}개뿐이었다:\n${listed}\n이것을 모두 유지하고 빠진 업무를 **더해** 단계마다 빠짐없이 채운다. 합계 ${PROJECT_PLAN_MIN}~${PROJECT_PLAN_MAX}개.`;
     try {
-      const retry = await callOpenAi(systemPrompt, userPrompt + note, planPurpose);
+      const retry = await callOpenAi(systemPrompt, userPrompt + note, planPurpose, businessId);
       const rp = JSON.parse(retry.content);
       const retried = buildCandidates(Array.isArray(rp.tasks) ? rp.tasks : []);
       if (retried.length > got) candidates = retried;

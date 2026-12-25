@@ -37,7 +37,7 @@ async function learnForBusiness(businessId) {
     ? `#${i + 1} [고쳐 보냄]\n초안: ${String(r.original_text).slice(0, MAX_CHARS)}\n보낸 글: ${String(r.final_text || '').slice(0, MAX_CHARS)}`
     : `#${i + 1} [거절]\n초안: ${String(r.original_text).slice(0, MAX_CHARS)}`)).join('\n\n');
   const { callLLM } = require('./llm');
-  const out = await callLLM({ purpose: 'cue_learn', json: true, fallback: '', messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: sample }] });
+  const out = await callLLM({ ctx: { businessId }, purpose: 'cue_learn', json: true, fallback: '', messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: sample }] });
   if (out.fallback) return { businessId, skipped: 'llm_failed' };
   try {
     await require('./cue_orchestrator').recordUsage(businessId, 'cue_learn', out.model, out.input_tokens || 0, out.output_tokens || 0, { count: 0 });

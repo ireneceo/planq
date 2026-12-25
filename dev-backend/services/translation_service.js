@@ -66,6 +66,7 @@ JSON RULES:
 
   try {
     const { content: raw, fallback: failed, input_tokens, output_tokens, model } = await callLLM({
+      ctx: { businessId },
       purpose: 'translation',
       messages: [
         { role: 'system', content: systemPrompt },
@@ -206,6 +207,7 @@ JSON RULES:
   try {
     // 단방향이라 출력량은 대략 입력 문자수에 비례. 잘림이 곧 실패이므로 넉넉히 잡되 상한은 purpose 가 캡한다.
     const { content: raw, fallback: failed, finish_reason, input_tokens, output_tokens, model } = await callLLM({
+      ctx: { businessId },
       purpose: 'translation_long',
       messages: [
         { role: 'system', content: systemPrompt + insistNote },

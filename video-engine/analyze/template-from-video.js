@@ -58,7 +58,7 @@ async function vision(sheet, times, meta) {
     ' "transitions":["cut","fade","slide","zoom","wipe","whip"] 중 보이는 것,',
     ' "background":"footage|solid|gradient|mixed","mood":"한 줄","notes":"재현에 중요한 특징 2~3개"}',
   ].join('\n');
-  const r = await callLLM({ purpose: 'generic', model: 'gpt-5.1', maxTokens: 900, timeoutMs: 90000, json: true, fallback: '',
+  const r = await callLLM({ ctx: { platform: true }, purpose: 'video_template', model: 'gpt-5.1', maxTokens: 900, timeoutMs: 90000, json: true, fallback: '',
     messages: [{ role: 'system', content: sys }, { role: 'user', content: [
       { type: 'text', text: `칸별 시각(초): ${times.join(', ')} · 영상 ${meta.width}×${meta.height} · ${r2(meta.duration)}초` },
       { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${img}`, detail: 'high' } },

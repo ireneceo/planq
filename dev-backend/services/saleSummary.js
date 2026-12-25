@@ -179,6 +179,7 @@ async function generateSaleSummary(businessId, clientId, { userId, force = false
   const userContent = capText(`${prev}접점 기록(최근 → 과거):\n${lines.join('\n')}`, MAX_INPUT_CHARS);
 
   const r = await callLLM({
+    ctx: { businessId },
     purpose: 'sale_summary',
     json: true,
     messages: [{ role: 'system', content: systemPrompt(lang) }, { role: 'user', content: userContent }],

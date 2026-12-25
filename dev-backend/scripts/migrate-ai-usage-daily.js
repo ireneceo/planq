@@ -20,7 +20,7 @@ async function run() {
     provider VARCHAR(24) NOT NULL DEFAULT 'openai',
     business_id INT NOT NULL DEFAULT 0 COMMENT '0 = 플랫폼 몫/모름',
     user_id INT NOT NULL DEFAULT 0 COMMENT '0 = 모름',
-    purpose VARCHAR(40) NOT NULL,
+    purpose VARCHAR(80) NOT NULL,
     model VARCHAR(60) NOT NULL,
     calls INT UNSIGNED NOT NULL DEFAULT 0,
     blocked_calls INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '브레이크로 안 부른 횟수',

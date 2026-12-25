@@ -8,15 +8,17 @@
 //     (워크스페이스 표는 그대로).
 //     &group=paid|free_trial|tester|partner|internal|unknown — 고객 종류로 좁힌다(워크스페이스 표 포함). 종류별 합계(groups)는 늘 전체라
 //     더하면 totals 와 같다. 종류 판정은 services/aiUsageGroups 한 곳.
-//   GET /api/admin/ai-usage/openai — OpenAI 가 실제로 청구한 이번 달 지출(프로젝트별) · 이 서버 장부의 같은 달 합계. 외부 조회라 따로 부른다.
+//   no_workspace — business_id 0 을 회의 기록(예전)/PlanQ 자체 작업/확인 안 됨 으로 나눈 것(services/aiUsageNoWorkspace). 셋의 합 = 0번 줄.
 const express = require('express');
 const router = express.Router();
 const { sequelize } = require('../config/database');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 const { successResponse } = require('../middleware/errorHandler');
+const { breakdown } = require('../services/aiUsageNoWorkspace');
 const { GROUPS, GROUP_BIZ_COLS, groupOf } = require('../services/aiUsageGroups');
 
 router.use(authenticateToken, requireRole('platform_admin'));
+router.use(require('./admin_ai_usage_overview'));   // GET /overview · /dev — 운영·개발·OpenAI 를 나란히
 
 const ROW_CAP = 300; // 집계 행 상한 — 워크스페이스·사용자가 늘어도 응답이 끝없이 커지지 않게
 
@@ -97,6 +99,7 @@ router.get('/', async (req, res, next) => {
       totals: totals(totAll),
       scoped_totals: totals(totScoped),
       groups,
+      no_workspace: await breakdown(since),
       workspaces: workspaces.map((r) => ({ business_id: num(r.business_id), business_name: bizName(r), group: groupByBiz.get(num(r.business_id)) || 'unknown', users: num(r.users), ...sums(r) })),
       users: users.map((r) => ({
         user_id: num(r.user_id), user_name: num(r.user_id) ? (r.user_name || null) : null, user_email: num(r.user_id) ? (r.user_email || null) : null,
@@ -104,25 +107,6 @@ router.get('/', async (req, res, next) => {
       })),
       purposes: purposes.map((r) => ({ source: r.source, purpose: r.purpose, model: r.model, ...sums(r) })),
       daily: daily.map((r) => ({ date: r.d, cost_usd: usd(r.cost_usd), calls: num(r.calls) })),
-    });
-  } catch (err) { next(err); }
-});
-
-// OpenAI 실제 지출 — 키가 없으면 connected=false(«연결 안 됨»). 숫자를 지어내지 않는다.
-router.get('/openai', async (req, res, next) => {
-  try {
-    const month = `${utcDate(new Date()).slice(0, 7)}-01`;
-    const [own] = await sequelize.query(
-      "SELECT ROUND(SUM(cost_usd), 6) usd FROM ai_usage_daily WHERE provider = 'openai' AND usage_date >= :month",
-      { replacements: { month }, type: sequelize.QueryTypes.SELECT });
-    // providerCredit.status 를 거친다 — providerLive 캐시는 기준일마다 따로라, 직접 부르면 크레딧 카드와 번갈아 외부를 다시 부른다
-    const st = await require('../services/providerCredit').status('openai');
-    return successResponse(res, {
-      server: serverName(), since: month,
-      connected: !!st.live_key_set, live: !!st.live, at: st.live_at || null,
-      month_usd: st.live ? usd(st.month_usd) : null,
-      projects: st.live ? (st.projects || []).map((p) => ({ name: p.name, usd: usd(p.usd) })) : [],
-      ledger_month_usd: usd(own && own.usd),
     });
   } catch (err) { next(err); }
 });

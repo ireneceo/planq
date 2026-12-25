@@ -1762,6 +1762,12 @@ function checkPlanCopyGuard() {
   report('plancopy', `공개 글의 요금·한도 = plans.js (숫자 ${n}개)`, bad.length === 0, bad);
 }
 
+// aiowner — AI 를 부르는 곳은 누구 몫인지 밝힌다 (2026-12-25). 본문은 scripts/lib/guard-ai-owner.js
+function checkAiOwnerGuard() {
+  const { bad, n } = require('./lib/guard-ai-owner').checkAiOwner(ROOT);
+  report('aiowner', `AI 호출에 «누구 몫» 이 있음 (${n}곳)`, bad.length === 0, bad);
+}
+
 // ═══════════════════════════════════════════════
 // 10. panelhandle — 패널 핸들 시각 단일 정의 + 숨김 경계 봉합
 //   패널 접기 핸들이 두 컴포넌트로 갈라져 시각이 따로 놀았다(하나는 그라데이션+그림자 2겹,
@@ -4800,6 +4806,7 @@ const CATEGORIES = {
   godfile: checkGodfile,
   dataclass: checkDataClass,
   plancopy: checkPlanCopyGuard,
+  aiowner: checkAiOwnerGuard,
   spalink: checkSpaLink,
   applinks: checkAppLinks,
   panelhandle: checkPanelHandle,

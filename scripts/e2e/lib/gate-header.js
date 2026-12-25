@@ -11,9 +11,14 @@
 //     setRequestInterception(페이지 세션)과 따로 돈다(둘 다 걸린 페이지에서 차단·통과 실측).
 //   붙는 곳: ① puppeteer.launch·connect 로 연 모든 브라우저(페이지·새 창 전부) ② Node 쪽 전역 fetch.
 //   lib/browser.js 와 run.js 가 불러 둔다 — 카나리를 따로 돌려도 붙는다. 여러 번 불러도 한 번만 건다.
+//   같은 자리에서 **시험 이름**(X-PlanQ-Ai-Test)도 붙인다 (2026-12-25 · docs/AI_COST_UNIFIED_DESIGN.md §4) — 진짜 AI 를 부르는 시험이
+//   개발 AI 비용 장부에 «용도@이름» 으로 남는다. 이름 = run.js 의 스위트 이름 또는 PLANQ_AI_TEST, 없으면 돌린 파일 이름. 관문 토큰이 없어도 붙는다.
 const fs = require('fs');
+const path = require('path');
 
 const HEADER = 'X-Board-Gate-Test';
+const TEST_HEADER = 'X-PlanQ-Ai-Test';
+const LOCAL_API = new Set(['localhost:3003', '127.0.0.1:3003']);   // Node 에서 백엔드를 바로 부르는 시험
 const TOKEN_FILE = process.env.BOARD_GATE_TEST_TOKEN_FILE || '/home/irene/dev-server/board/secrets/gate-test-token';
 
 function readToken() {
@@ -32,13 +37,21 @@ function isGated(url, hosts) {
   try { return hosts.has(new URL(url).host); } catch { return false; }
 }
 
+function testName() {
+  const raw = process.env.PLANQ_AI_TEST || path.basename(process.argv[1] || '', '.js');
+  return raw.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').slice(0, 30) || 'e2e';
+}
+
 async function attachToTarget(target, token, hosts) {
   const s = await target.createCDPSession();
   s.on('Fetch.requestPaused', (e) => {
     const headers = Object.entries(e.request.headers || {})
-      .filter(([k]) => k.toLowerCase() !== HEADER.toLowerCase())
+      .filter(([k]) => ![HEADER, TEST_HEADER].some((h) => h.toLowerCase() === k.toLowerCase()))
       .map(([name, value]) => ({ name, value: String(value) }));
-    if (isGated(e.request.url, hosts)) headers.push({ name: HEADER, value: token });
+    if (isGated(e.request.url, hosts)) {
+      if (token) headers.push({ name: HEADER, value: token });
+      headers.push({ name: TEST_HEADER, value: testName() });
+    }
     s.send('Fetch.continueRequest', { requestId: e.requestId, headers }).catch(() => { /* 페이지가 닫힘 */ });
   });
   await s.send('Fetch.enable', { patterns: [...hosts].map((h) => ({ urlPattern: `*://${h}/*`, requestStage: 'Request' })) });
@@ -49,8 +62,7 @@ function warn(e) { console.warn(`  [harness] 관문 표식 붙이기 실패: ${e
 function install() {
   if (globalThis.__boardGateHeaderInstalled) return;
   globalThis.__boardGateHeaderInstalled = true;
-  const token = readToken();
-  if (!token) return;
+  const token = readToken();   // 없으면 관문 표식만 빠진다(시험 이름은 붙는다)
   const hosts = gateHosts();
 
   // ① Node 쪽 fetch(카나리의 API 직접 호출)
@@ -58,9 +70,11 @@ function install() {
     const orig = globalThis.fetch;
     globalThis.fetch = function gatedFetch(input, init) {
       const url = typeof input === 'string' ? input : (input && (input.href || input.url));
-      if (!isGated(url, hosts)) return orig.call(this, input, init);
+      const gated = isGated(url, hosts);
+      if (!gated && !isGated(url, LOCAL_API)) return orig.call(this, input, init);
       const headers = new Headers((init && init.headers) || (input instanceof Request ? input.headers : undefined));
-      headers.set(HEADER, token);
+      if (gated && token) headers.set(HEADER, token);
+      if (!headers.has(TEST_HEADER)) headers.set(TEST_HEADER, testName());
       return orig.call(this, input, { ...(init || {}), headers });
     };
   }
@@ -82,4 +96,4 @@ function install() {
 
 install();
 
-module.exports = { install, HEADER };
+module.exports = { install, HEADER, TEST_HEADER, testName };

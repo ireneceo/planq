@@ -15,9 +15,10 @@ const { callLLM, embed: gatewayEmbed, isEnabled, EMBED_MODEL } = require('./llm'
 const EMBED_DIM = 1536;
 
 // ─── 임베딩 — 게이트웨이(services/llm.js) 경유 ───
-async function embedText(text) {
+// owner — 누구 몫인지(실비 장부): { businessId } · 우리 일이면 { platform: true } (services/aiUsageContext)
+async function embedText(text, owner) {
   if (!isEnabled() || !text) return null;
-  const vec = await gatewayEmbed(text);   // 실패 시 null (게이트웨이가 재시도까지 하고도 실패)
+  const vec = await gatewayEmbed(text, { ctx: owner });   // 실패 시 null (게이트웨이가 재시도까지 하고도 실패)
   if (!Array.isArray(vec) || vec.length !== EMBED_DIM) return null;
   return floatsToBlob(vec);
 }
@@ -90,7 +91,7 @@ async function indexDocument(docId) {
     const chunks = splitIntoChunks(text);
     let insertedCount = 0;
     for (const c of chunks) {
-      const embedding = await embedText(c.content);
+      const embedding = await embedText(c.content, { businessId: doc.business_id });
       // N+68 — race-safe: embed 동안 doc 삭제됐을 가능성. final check + FK catch.
       const stillExists = await KbDocument.findByPk(doc.id, { attributes: ['id'] });
       if (!stillExists) {
@@ -133,7 +134,7 @@ async function embedPinnedFaq(faq) {
     faq.short_answer || '',
     Array.isArray(faq.keywords) ? faq.keywords.join(' ') : ''
   ].filter(Boolean).join('\n');
-  const emb = await embedText(corpus);
+  const emb = await embedText(corpus, { businessId: faq.business_id });
   if (emb) {
     await faq.update({ embedding: emb });
   }
@@ -182,7 +183,7 @@ async function hybridSearch(businessId, query, opts = {}) {
   //   아래 청크 fetch(필터·캡)·정렬(기본점수)·반환(슬라이스)이 smallKb 로 분기한다.
   const totalKbBytes = await getWorkspaceKbBytes(businessId);
   const smallKb = totalKbBytes > 0 && totalKbBytes < SMALL_KB_BYTES;
-  const queryEmbedding = smallKb ? null : await embedText(query);
+  const queryEmbedding = smallKb ? null : await embedText(query, { businessId });
 
   // ─── Pinned FAQ ───
   const faqs = await KbPinnedFaq.findAll({
@@ -333,6 +334,7 @@ async function extractTags(docId) {
   try {
     const text = `${doc.title || ''}\n${(doc.body || '').slice(0, 4000)}`;
     const { content: raw, fallback, input_tokens, output_tokens, model } = await callLLM({
+      ctx: { businessId: doc.business_id },
       purpose: 'kb_tags',
       messages: [
         { role: 'system', content: '당신은 한국어/영어 혼용 문서에서 핵심 키워드를 추출하는 도구입니다. JSON 만 출력하세요.' },

@@ -136,7 +136,7 @@ async function status(provider, { wait = true } = {}) {
   const meta = PROVIDER_META[provider] || { label: provider, defaultTopup: null };
   const live = await providerLive.getLive(provider, { since: provider === 'openai' && row ? row.balance_start_at : null, wait });
   const liveInfo = { live_key_set: providerLive.hasKey(provider), live: !!live, live_at: live ? live.at : null };
-  if (provider === 'openai' && live) Object.assign(liveInfo, { month_usd: live.month_usd, projects: live.projects });
+  if (provider === 'openai' && live) Object.assign(liveInfo, { month_usd: live.month_usd, today_usd: live.today_usd, projects: live.projects });
   if (!row && !(provider === 'deepgram' && live)) {
     return {
       ...liveInfo,

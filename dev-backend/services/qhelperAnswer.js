@@ -13,7 +13,7 @@ const cueQA = require('./cueQuestionAnalysis');
  * @param {{ question: string, history?: Array<{q:string,a:string}>, usageContext?: string, extraContext?: string }} p
  * @returns {Promise<{ ok: boolean, answer: string, cls: object, answered: boolean, topArticleId: number|null, usage: object }>}
  */
-async function answerQhelper({ question, history = [], usageContext = '', extraContext = '' }) {
+async function answerQhelper({ question, history = [], usageContext = '', extraContext = '', businessId = null }) {
   const q = String(question || '').trim().slice(0, 1000);
   if (!q || !isEnabled()) return { ok: false, answer: '', cls: {}, answered: false, topArticleId: null, usage: {} };
   const retrievalQuery = history.length ? `${history[history.length - 1].q}\n${q}` : q;
@@ -31,7 +31,7 @@ async function answerQhelper({ question, history = [], usageContext = '', extraC
     ...history.flatMap((h) => [{ role: 'user', content: h.q }, { role: 'assistant', content: h.a }]),
     { role: 'user', content: q },
   ];
-  const r = await callLLM({ purpose: 'kb_help', temperature: 0.3, fallback: '', cacheKey: 'planq-cue-qhelper', messages });
+  const r = await callLLM({ ctx: { businessId }, purpose: 'kb_help', temperature: 0.3, fallback: '', cacheKey: 'planq-cue-qhelper', messages });
   if (r.fallback) return { ok: false, answer: '', cls: {}, answered: false, topArticleId: null, usage: {} };
   const cls = cueQA.parseClassification(r.content);
   return {

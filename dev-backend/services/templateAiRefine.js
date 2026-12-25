@@ -259,6 +259,7 @@ async function refineTemplateItems({ businessId, items, startDate, instructions,
   if (!isEnabled()) return { ok: false, code: 'ai_unavailable', http: 503 };
   const { system, user } = buildPrompts({ items, startDate, instructions, language, workstreams });
   const r = await callLLM({
+    ctx: { businessId },
     purpose: PURPOSE,
     messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
     json: true,

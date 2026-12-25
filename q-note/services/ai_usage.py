@@ -18,6 +18,7 @@ import contextvars
 import inspect
 import logging
 import os
+import re
 import time
 from typing import Optional
 
@@ -35,7 +36,10 @@ _SEND_MAX = 500           # 백엔드가 한 번에 받는 줄 수(routes/intern
 # 지금 하는 일이 누구 몫인가 — (business_id, user_id), 0 = 모름
 _owner: contextvars.ContextVar = contextvars.ContextVar('planq_ai_owner', default=(0, 0))
 
-# (purpose, model, business_id, user_id) → [calls, tokens_in, tokens_cached, tokens_out, blocked_calls]
+# 시험 이름(개발에서만 장부에 남는다 — 운영은 백엔드가 버린다)
+_test: contextvars.ContextVar = contextvars.ContextVar('planq_ai_test', default='')
+
+# (purpose, model, business_id, user_id, test) → [calls, tokens_in, tokens_cached, tokens_out, blocked_calls]
 _pending: dict = {}
 _hard_blocked = False
 _last_flush = 0.0
@@ -76,11 +80,17 @@ def set_owner(business_id=None, user_id=None) -> None:
   _owner.set((_pos_int(business_id), _pos_int(user_id)))
 
 
-def _add(purpose: str, model: str, calls=0, tin=0, tcached=0, tout=0, blocked=0, owner=None):
+def set_test(name=None) -> None:
+  """진짜 AI 를 부르는 시험의 이름 — 머리글 X-PlanQ-Ai-Test. 모양이 틀리면 비운다."""
+  s = str(name or '').lower()
+  _test.set(s if re.fullmatch(r'[a-z0-9_-]{1,30}', s) else '')
+
+
+def _add(purpose: str, model: str, calls=0, tin=0, tcached=0, tout=0, blocked=0, owner=None, test=None):
   biz, uid = owner if owner is not None else _owner.get()
-  k = (purpose or 'qnote', model or 'unknown', biz, uid)
+  k = (purpose or 'qnote', model or 'unknown', biz, uid, _test.get() if test is None else test)
   if k not in _pending and len(_pending) >= _MAX_KEYS:
-    k = ('qnote_overflow', model or 'unknown', 0, 0)
+    k = ('qnote_overflow', model or 'unknown', 0, 0, '')
   row = _pending.setdefault(k, [0, 0, 0, 0, 0])
   row[0] += calls; row[1] += tin; row[2] += tcached; row[3] += tout; row[4] += blocked
 
@@ -104,7 +114,7 @@ def _caller_purpose() -> str:
     name = caller.f_code.co_name if caller else 'qnote'
   finally:
     del f
-  return ('qn_' + name.lstrip('_'))[:40]
+  return ('qn_' + name.lstrip('_'))[:48]
 
 
 async def flush():
@@ -124,9 +134,9 @@ async def flush():
       while True:   # 비어 있어도 한 번은 보낸다(브레이크 상태 묻기)
         part = rows[sent:sent + _SEND_MAX]
         items = [
-          {'purpose': p, 'model': m, 'business_id': b, 'user_id': u,
+          {'purpose': p, 'model': m, 'business_id': b, 'user_id': u, 'test': t or None,
            'calls': v[0], 'tokens_in': v[1], 'tokens_cached': v[2], 'tokens_out': v[3], 'blocked_calls': v[4]}
-          for (p, m, b, u), v in part
+          for (p, m, b, u, t), v in part
         ]
         r = await client.post(f'{_node_base()}/api/internal/ai-usage', headers={'x-internal-api-key': key}, json={'items': items})
         if r.status_code != 200:
@@ -143,8 +153,8 @@ async def flush():
   except Exception as e:
     # 못 보낸 줄만 되돌려 놓는다(다음에 다시). 브레이크 상태는 그대로(열어 둔 쪽).
     async with _lock:
-      for (p, m, b, u), v in rows[sent:]:
-        _add(p, m, *v, owner=(b, u))
+      for (p, m, b, u, t), v in rows[sent:]:
+        _add(p, m, *v, owner=(b, u), test=t)
     logger.warning(f'[ai_usage] 장부 보내기 실패 — 다음에 다시: {e}')
 
 

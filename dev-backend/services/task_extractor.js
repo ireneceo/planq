@@ -26,6 +26,7 @@ const MAX_MESSAGES = 50;
 // ─── LLM 호출 (JSON 모드) ─── 게이트웨이 경유 (services/llm.js: 재시도·타임아웃·상한·통계)
 async function callLLMJson(messages, opts = {}) {
   const r = await callLLM({
+    ctx: { businessId: opts.businessId },
     purpose: 'task_extract',
     messages,
     json: true,
@@ -543,7 +544,7 @@ async function extractTaskCandidates({ conversationId, userId, businessId }) {
     // LLM 호출
     const llmResult = await callLLMJson(
       buildExtractionMessages({ messagesText, memberNames, language, participants: conversationParticipantNames, dateBlock }),
-      { temperature: 0.1, maxTokens: 1500 },
+      { temperature: 0.1, maxTokens: 1500, businessId },
     );
 
     // 사용량 기록
@@ -758,7 +759,7 @@ NOT tasks: notices that something is already done (발행 완료·결제 완료�
 
   const llmResult = await callLLMJson(
     buildExtractionMessages({ messagesText, memberNames, language, participants: participantNote, materialHead: `Subject: ${flatText(thread.subject || '')}`, dateBlock: mailDateBlock }),
-    { temperature: 0.1, maxTokens: 1500 },
+    { temperature: 0.1, maxTokens: 1500, businessId },
   );
   await recordUsage(businessId, 'task_extraction', MODEL, llmResult.input_tokens, llmResult.output_tokens, { userId, automatic: !userId });
 
@@ -868,7 +869,7 @@ async function extractNoteTaskCandidates({ text, title, qnoteSessionId, userId, 
 
   const llmResult = await callLLMJson(
     buildExtractionMessages({ messagesText, memberNames, language, participants: note, materialHead: `Title: ${flatText(title || '')}`, extraSystem: alreadyBlock }),
-    { temperature: 0.1, maxTokens: 1500 },
+    { temperature: 0.1, maxTokens: 1500, businessId },
   );
   await recordUsage(businessId, 'task_extraction', MODEL, llmResult.input_tokens, llmResult.output_tokens, { userId, automatic: !userId });
 

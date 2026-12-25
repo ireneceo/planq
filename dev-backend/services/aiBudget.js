@@ -26,6 +26,7 @@
 // DB 를 못 읽으면 **열어 둔다**(막지 않는다) — 장부 고장으로 고객 기능이 죽으면 안 된다(Fable 고칠 점 ③).
 const { sequelize } = require('../config/database');
 const { costOf } = require('./llmPricing');
+const { currentTest, testNameOf } = require('./aiUsageContext');
 
 const IS_PROD = process.env.NODE_ENV === 'production';
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
@@ -110,11 +111,14 @@ const toInt = (v) => { const n = Math.round(Number(v) || 0); return n > 0 ? n : 
  * @param {object} p
  */
 function record({ source = 'backend', provider = 'openai', businessId = 0, userId = 0, purpose = 'generic', model = 'unknown',
-  calls = 1, blockedCalls = 0, tokensIn = 0, tokensCached = 0, tokensOut = 0 } = {}) {
+  calls = 1, blockedCalls = 0, tokensIn = 0, tokensCached = 0, tokensOut = 0, testName } = {}) {
   rollDay();
   const tin = toInt(tokensIn);
   const tcached = Math.min(toInt(tokensCached), tin);
   const tout = toInt(tokensOut);
+  // 시험 이름은 여기서만 붙인다(용도@이름). 운영에서는 버린다 — 고객이 머리글을 실어도 장부 이름이 바뀌지 않는다.
+  const test = IS_PROD ? null : (testName !== undefined ? testNameOf(testName) : currentTest());
+  const name = `${String(purpose).split('@')[0].slice(0, 48)}${test ? `@${test}` : ''}`;
   const cost = costOf(String(model), tin, tcached, tout, { unknown: 'max' });
   state.local += cost;
   const day = state.day;
@@ -128,7 +132,7 @@ function record({ source = 'backend', provider = 'openai', businessId = 0, userI
        tokens_out = tokens_out + VALUES(tokens_out), cost_usd = cost_usd + VALUES(cost_usd), updated_at = NOW()`,
     {
       replacements: [day, String(source).slice(0, 16), String(provider).slice(0, 24), toInt(businessId), toInt(userId),
-        String(purpose).slice(0, 40), String(model).slice(0, 60), toInt(calls), toInt(blockedCalls), tin, tcached, tout, cost.toFixed(6)],
+        name, String(model).slice(0, 60), toInt(calls), toInt(blockedCalls), tin, tcached, tout, cost.toFixed(6)],
     },
   ).catch((e) => console.warn('[aiBudget] 장부 쓰기 실패(호출은 그대로):', e.message));
   if (cost > 0) maybeAlert().catch(() => {});

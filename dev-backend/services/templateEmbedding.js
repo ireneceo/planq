@@ -23,7 +23,7 @@ async function recomputeTemplateEmbedding(templateId) {
     if (!tpl) return false;
     const text = buildTemplateText(tpl, tpl.items || []);
     if (!text.trim()) return false;
-    const blob = await embedText(text);         // OPENAI 없거나 실패 시 null, 성공 시 BLOB
+    const blob = await embedText(text, { businessId: tpl.business_id });         // OPENAI 없거나 실패 시 null, 성공 시 BLOB
     if (!blob) return false;
     await tpl.update({ embedding: blob });
     return true;

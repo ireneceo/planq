@@ -59,6 +59,7 @@ async function generateCanvasDraft(project, context = {}) {
   }
 
   const res = await callLLM({
+    ctx: { businessId: project.business_id },
     purpose: 'brief',
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },

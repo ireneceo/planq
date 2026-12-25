@@ -42,7 +42,7 @@ stg_cnf() {
 
 # 서버용 env — 개발 .env 에서 발송·AI·외부 자격을 빼고 스테이징 값으로 덮는다
 make_env() { # $1 port  $2 out
-  grep -vE '^(PORT|DB_NAME|NODE_ENV|SMTP_[A-Z_]*|OPENAI_API_KEY|GOOGLE_CLIENT_SECRET|VAPID_PRIVATE_KEY|APNS_[A-Z0-9_]*|FCM_[A-Z_]*|DEEPGRAM_API_KEY|DEV_LOGIN_SECRET|KAKAO_REST_API_KEY|GOOGLE_PLACES_API_KEY|MAIL_RELAY_URL|QMAIL_FORWARD_ENABLED|EMAIL_SENDING_ENABLED|DEMO_CAPTURE_PASSWORD|JWT_SECRET|JWT_REFRESH_SECRET|CUE_AGENT_[A-Z_]*|PLANQ_[A-Z_]*_DISABLED)=' "$DEVENV" > "$2"
+  grep -vE '^(PORT|DB_NAME|NODE_ENV|SMTP_[A-Z_]*|OPENAI_API_KEY|GOOGLE_CLIENT_SECRET|VAPID_PRIVATE_KEY|APNS_[A-Z0-9_]*|FCM_[A-Z_]*|DEEPGRAM_API_KEY|DEV_LOGIN_SECRET|AI_USAGE_PUSH_[A-Z]*|KAKAO_REST_API_KEY|GOOGLE_PLACES_API_KEY|MAIL_RELAY_URL|QMAIL_FORWARD_ENABLED|EMAIL_SENDING_ENABLED|DEMO_CAPTURE_PASSWORD|JWT_SECRET|JWT_REFRESH_SECRET|CUE_AGENT_[A-Z_]*|PLANQ_[A-Z_]*_DISABLED)=' "$DEVENV" > "$2"
   # 로그인 열쇠는 개발 서버와 나눈다 — 같으면 dev 토큰이 스테이징(cue.dev)에서, 스테이징 토큰이 dev 에서 통한다. 스테이징 열쇠는 한 번 만들어 둔다(base·branch 같은 값).
   [ -f "$DATA/jwt.staging" ] || { umask 077; printf 'JWT_SECRET=%s\nJWT_REFRESH_SECRET=%s\n' "$(openssl rand -hex 48)" "$(openssl rand -hex 48)" > "$DATA/jwt.staging"; }
   cat "$DATA/jwt.staging" >> "$2"

@@ -334,6 +334,7 @@ async function buildInvoiceDraft({ businessId, user, body }) {
     material.push(`### ${s.label}\n${chunk}`);
   }
   const r = await callLLM({
+    ctx: { businessId },
     purpose: 'invoice_draft',
     json: true,
     messages: [

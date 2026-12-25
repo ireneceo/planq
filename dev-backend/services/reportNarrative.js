@@ -12,7 +12,7 @@ function briefList(arr, n = 12) {
 }
 
 // 스냅샷 + 컨텍스트 → { headline, situation, complication, resolution, narrative }
-async function generateScrNarrative({ snapshot, scopeLabel, periodLabel, lang = 'ko' }) {
+async function generateScrNarrative({ snapshot, scopeLabel, periodLabel, lang = 'ko', businessId = null }) {
   if (!isEnabled()) throw new Error('OPENAI_API_KEY missing');
   const s = snapshot || {};
   const data = {
@@ -42,6 +42,7 @@ async function generateScrNarrative({ snapshot, scopeLabel, periodLabel, lang = 
 Rules: only facts present in the data, no exaggeration or speculation. English. Respond as JSON only: {"headline","situation","complication","resolution"}`;
 
   const { content, fallback, model, input_tokens, output_tokens, cached_tokens } = await callLLM({
+    ctx: { businessId },
     purpose: 'report',
     messages: [
       { role: 'system', content: SYSTEM },

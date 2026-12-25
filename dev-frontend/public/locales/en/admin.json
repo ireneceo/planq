@@ -1252,7 +1252,7 @@
   },
   "aiUsage": {
     "title": "AI usage",
-    "note": "Based on the AI call cost ledger (dates in UTC, the same boundary as OpenAI). Records start on {{started}}. \"No workspace\" means calls with no known customer (automated work, help, and Q note records before 2026-12-24).",
+    "note": "Based on the AI call cost ledger (dates in UTC, the same boundary as OpenAI). Records start on {{started}}.",
     "noteNoData": "Based on the AI cost ledger (dates in UTC).",
     "loading": "Loading…",
     "emptyTitle": "No AI calls in this period",
@@ -1303,14 +1303,47 @@
     },
     "byWorkspaceIn": "By workspace — {{name}}",
     "openai": {
-      "title": "Actual OpenAI spend — this month",
-      "hint": "The amount OpenAI billed. It includes other servers and services on the same account, so it can differ from this server's records.",
-      "ledger": "Our records — {{server}}",
-      "total": "OpenAI billed total",
       "noProject": "No project",
       "off": "Not connected",
-      "failed": "Can't be read right now",
-      "offHint": "Add an OpenAI admin key on the server to see spend per project."
+      "failed": "Can't be read right now"
+    },
+    "ov": {
+      "title": "AI cost this month — production and development",
+      "hint": "Only what goes to OpenAI (dates in UTC). The tables below include other AI providers, so they can differ slightly.",
+      "where": "Where",
+      "month": "This month",
+      "production": "Production (customers and us)",
+      "development": "Development (testing)",
+      "total": "Total",
+      "openai": "Actual OpenAI spend",
+      "openaiHint": "Today can look low because OpenAI reports with a delay. Below: this month by project.",
+      "diff": "Difference",
+      "diffHint": "Outside PlanQ (VOCA Bank etc.) or unknown",
+      "unknown": "Unknown",
+      "open": "See by date and purpose",
+      "close": "Close",
+      "received": "Development records last received: {{at}}",
+      "stale": "nothing for over an hour",
+      "pending": "{{count}} day(s) not matched yet",
+      "neverReceived": "The development server is not connected yet.",
+      "devServer": "Production cost isn’t known on the development server. See the total in the production admin.",
+      "failed": "Can’t read this right now. Please open it again shortly.",
+      "devTitle": "Development cost — last 31 days",
+      "devHint": "Select a date to see which test used which model and how much it cost.",
+      "date": "Date",
+      "test": "Test: {{name}}",
+      "noTest": "No test name",
+      "capped": "Showing the latest 5,000 rows."
+    },
+    "nows": {
+      "title": "“No workspace” broken down",
+      "hint": "Calls with no record of which customer they were for. Select a row to see purposes. Past records were not filled in by guessing.",
+      "meeting_old": "Meeting notes (older records)",
+      "meeting_oldHint": "Before Q note started recording the workspace",
+      "platform": "PlanQ’s own work",
+      "platformHint": "Things we used ourselves, like website help, writing and guides",
+      "unresolved": "Workspace not confirmed",
+      "unresolvedHint": "The workspace was not recorded, so we can’t tell"
     }
   },
   "video": {

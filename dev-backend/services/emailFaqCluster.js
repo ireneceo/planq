@@ -61,7 +61,7 @@ async function clusterForBusiness(businessId) {
     if (qtext.length < 10) continue;
     let emb = m.faq_embedding;
     if (!emb) {
-      emb = await embedText(qtext); // BLOB 반환
+      emb = await embedText(qtext, { businessId }); // BLOB 반환
       if (emb) { try { await m.update({ faq_embedding: emb }); } catch { /* ignore */ } }
     }
     const vec = emb ? blobToFloats(emb) : null;

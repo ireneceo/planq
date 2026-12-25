@@ -89,7 +89,7 @@ router.post('/:businessId/items/suggest', ...writer, ...perUserDaily('payroll-su
     const plan = require('../services/plan');
     const can = await plan.can(businessId, 'use_cue');
     if (!can.ok) return errorResponse(res, can.reason || 'cue_quota_exceeded', 409);
-    const r = await I.suggestItems({ country: req.body?.country, employmentKind: req.body?.employment_kind, headers: req.body?.headers });
+    const r = await I.suggestItems({ businessId, country: req.body?.country, employmentKind: req.body?.employment_kind, headers: req.body?.headers });
     if (r.llm && !r.fallback) {
       require('../services/cue_orchestrator').recordUsage(businessId, 'payroll_preset', r.llm.model, r.llm.input_tokens, r.llm.output_tokens).catch((e) => console.warn('[payroll suggest usage]', e.message));
     }

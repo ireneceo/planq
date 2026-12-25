@@ -34,6 +34,7 @@ function draftSlug(repQuestion) {
 async function generateDraft(questions) {
   if (!isEnabled()) return null;
   const { content, fallback } = await callLLM({
+    ctx: { platform: true },
     purpose: 'wiki_cluster',
     json: true,
     timeoutMs: 60_000,   // 옛 호출부 값 보존 (초안 생성은 길다)
@@ -72,7 +73,7 @@ async function runWikiQuestionClustering() {
   // 임베딩 (질문은 짧아 캐시 없이 매회 — 상한 500)
   const items = [];
   for (const l of logs) {
-    const emb = await embedText(String(l.question).slice(0, 500));
+    const emb = await embedText(String(l.question).slice(0, 500), { platform: true });
     const vec = emb ? blobToFloats(emb) : null;
     if (vec) items.push({ log: l, vec });
   }

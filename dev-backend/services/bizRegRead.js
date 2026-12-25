@@ -73,7 +73,7 @@ async function readBizRegImage(businessId, buf, mime) {
   const jpeg = await toJpeg(buf, mime);
   const usage = await checkUsageLimit(businessId);
   if (usage.over) throw new CardReadError('usage_limit', 429);
-  const r = await callLLMImage({ purpose: 'bizreg_read', system: SYSTEM, text: '이 이미지의 글자를 읽어 칸에 나눠 주세요. 사업자등록증이 아니면 doc_type 은 "other" 입니다.', imageJpegBuf: jpeg, json: true, detail: 'high' });
+  const r = await callLLMImage({ ctx: { businessId }, purpose: 'bizreg_read', system: SYSTEM, text: '이 이미지의 글자를 읽어 칸에 나눠 주세요. 사업자등록증이 아니면 doc_type 은 "other" 입니다.', imageJpegBuf: jpeg, json: true, detail: 'high' });
   if (r.fallback || !r.content) throw new CardReadError('ai_unavailable', 503);
   let parsed = null;
   try { parsed = JSON.parse(r.content); } catch { parsed = null; }
