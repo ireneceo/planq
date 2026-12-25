@@ -1,11 +1,134 @@
+- ✅ [Opus] 공개 페이지 이동 때 맨 위에서 시작 (방 c5bb5720 · 2026-12-25) · [검증 전] Fable 안 씀(화면) · 운영 반영: 다음 배포 때
+  한 곳 `components/Landing/PublicScrollManager` · 검사 `--suite publicscroll` 72/72(폰·태블릿·데스크탑) · 대조군 뒤집힘 · 빌드 0 · 가드 0
+  보인 것(안 고침): 로그인한 데스크탑에서 /directory 를 열면 회사 찾기 대신 워크스페이스 셸이 뜬다 — `utils/publicSurface` EXACT/PREFIX 에 /directory 없음(/for/·/service/check·/w/ 도 목록에 없음, 이 셋은 확인 못 함)
+  /개발완료 기록: DEVELOPMENT_PLAN 2026-12-25 절 · 배포 게이트 110/110 · tenant 0 · 도움말 검사 0 · 다뤄진 운영 피드백 없음
+  다음 할 일: 묶음 검증(이 커밋 포함) · 답 기다림 4건(a4998617·57b2af34·74e0e7b4·4c1e8697) · Cue 품질 결함 3건
+
+- ⏸ [Opus 조사 · Fable PASS(조건부, 반영함)] 고객사 AI 성과 계획 (방 a4998617 · 2026-12-25) — `docs/CUSTOMER_AI_OUTCOME_PLAN.md` · 제품 코드 변경 0
+  핵심 사실: Cue 에게 업무 여러 개를 부탁하면 4번 중 3번 1개만 카드로 나오고 빠졌다는 표시 없음(`services/cue_tools.js` converse) · 통계 «첫 응답 중앙값» 은 최댓값(`services/stats.js:430` percentile 50→0.5) · 시험 자료 ws6 업무 19422 `[확인용]`
+### 답 기다림: 고객사 AI 성과 계획을 권고대로 시작할지 (방 a4998617 · 2026-12-25)
+  정할 것: Q1 완료 기준 칸(권고 둔다, P1-B) · Q2 말로 하는 예약은 정해진 보고로 좁힘(권고) · Q3 진단표를 새 10문항으로(권고)
+  답이 오면: P0·P1-A 를 대기열(/api/rooms)에 넣고 번호를 문서 5장에 적음 · 확정된 Q1~Q3 를 `docs/DECISIONS.md` 에 · 상황판 ✅
+### 나중에 — 고객사 AI 성과 계획 뒷단계 · 조건이 차면 · 문서 5장 (방 a4998617)
+  P1-B·P2: P1-A 완료 뒤 · N1 정기 보고: 예약 요청 5건 또는 고객 2곳 · N2 팀 지식: 5명 이상 회사 1곳이 매주 3명 이상 Cue 사용 · N3 견적→청구: P2 뒤 고객 1곳이 끝까지 사용 · N4 말로 Cue 에게 맡기기: 품질 재시험 통과 + my2rycfk · N5 내 AI: Anthropic 답 + Irene
+
+- 🕓 [Opus] 개발 AI 비용을 운영 «AI 사용량» 한 화면에 (방 a4ba087c · 2026-12-25) · 커밋 04917b5cd + 동시 수신 고침 · [검증함] Fable PASS · 운영 반영: 다음 배포 때
+  정본 `docs/AI_COST_UNIFIED_DESIGN.md` §10 · 받는 문 `/api/ai-usage-ingest` · 따로 표 `ai_usage_external_*` · 보내기 `services/aiUsagePush` · 가드 `aiowner` · 검사 `dev-backend/scripts/check-ai-usage-external.js`(44) · `--suite aiusage`(66)
+### 나중에 — 개발↔운영 AI 비용 연결 · 다음 운영 배포가 끝나면 · Irene 가 `bash /opt/planq/scripts/set-ai-usage-link.sh` (방 a4ba087c · 상황판 직접 할 일)
+  그때 할 일: 스크립트 출력 «연결됨» 확인 → 운영 외부 표 합계 = 개발 장부(읽기) → 화면 «마지막으로 받은 시각» 확인 → ✅
+
+- ⏸ [Opus] AI 테스트 묶음 5개 (방 57b2af34 · 2026-12-25) — 11줄 중 9 통과 · 문제 2개 · 코드 변경 0
+### 답 기다림: AI 테스트 묶음 문제 2개를 고칠 일로 넣을지 (방 57b2af34 · 2026-12-25)
+  ① 폰 녹음 중 답을 받으면 화면이 넘쳐 위쪽 [중지]·[종료] 나 아래 질문 칸이 잘림(노트 100003057) ② 컴퓨터 채팅 설정에서 사람을 고른 뒤 [초대] 첫 누름이 빗나감(선택 칸이 28px 줄어 단추가 움직임)
+  답이 오면: «고쳐» → 두 건을 대기열에 새 일로(사진 `~/.claude/jobs/57b2af34/shots/1-1-rec-ask2-m.png`·`1-1-cut-답받음-m.png`·`5-1-inv1.png`) / «그대로» → 끝
+
+- ⏸ AI 테스트 묶음 5개 (방 74e0e7b4 · 2026-12-25) — 13줄 중 11 통과 · 문제 2개 · 이 방 코드 변경 0 · 사진은 상황판 이 방 카드
+### 답 기다림: AI 테스트 문제 2개를 고칠 일로 넣을지 (방 74e0e7b4 · 2026-12-25)
+  ① 폰 `/admin/followup` 긴 이메일이 카드 밖으로 43px 나감(`AdminFollowupPage.tsx` 640px 이하 Row 가 세로로 바뀌며 RowMain 폭 제한 없음) — 권고 고치기
+  ② `/admin/videos?tab=await` 교체판 줄에서 [링크 확인]이 «바꿀 옛 영상이 지금 공개 상태가 아님» — 개발서버에 공개된 옛 영상이 없음(#478 published=0 · 나머지는 보관) — 권고 그대로 두기
+  답이 오면: 고칠 것만 대기열(/api/rooms)에 넣고 ✅ 로 보고
+
+- ⏸ [Opus] 구축형 A4 — 운영 백업 구멍 메우기 + 복구 연습 (방 4c1e8697 · 2026-12-25) · 커밋 1335b53fc·04bf6d61b · [검증함] Fable PASS(이 커밋만) · 절차 `docs/BACKUP_RESTORE.md`
+  된 것: 덤프 실패=실패 · 첨부+Q note+설정 잠가 보내기 · 받는 쪽 검사·경고(개발 crontab 하루 네 번 — 이미 돎) · 배포 백업 DB 실패면 멈춤 · 복구 연습 통과(표 259·32만 행·파일 4,399 · 139초). 배포 스크립트 변경은 다음 배포부터 바로 쓰임. 운영 서버는 아직 그대로
+  첨부는 배포 백업에서 7일 연속 온전할 때 저절로 빠짐(사람 손 필요 없음)
+### 답 기다림: 백업 열쇠 만들고 운영에 새 백업을 걸지 (방 4c1e8697 · 2026-12-25)
+  무엇: Irene 가 서버 창에서 `/opt/planq/scripts/backup-key.sh` → 열쇠 두 곳 보관 → «했어요»(= 운영에 걸기 승인)
+  답이 오면: `scripts/backup-public.asc` 확인·커밋 → `scripts/install-prod-backup.sh`(보기) → `--apply` → `check-planq-backups.py` 0 → ENTERPRISE_BUILD_PLAN 0장 A4 «끝»·9장 기록. 뒤에 볼 것: logs/check-planq-backups.log 첫 예약 줄
+
+- ✅ [Opus] 설정 › Cue «Cue 가 알아서 하는 일» — 단계 3/4 (방 26d0fd0e · 2026-12-25) · [검증함] Fable PASS · 운영 반영: 다음 배포 때
+  표 `CueAutomationsSection` ← `GET /api/businesses/:id/cue/automations(/rooms)` · 술어 `services/cueAutomations` · B5 끄기 `permissions.cue_auto.estimate`(기본 켜짐) · 멤버에게는 이 표 + 본인 «내 Cue 기억» 만
+  검사 `scripts/e2e/cue-automations-canary.js [server|owner|member]` · 앱 안 탭은 주소의 # 를 버린다 → 화면 안 자리로 보낼 땐 ?view=
+  다음: 단계 4/4 «내 AI» 문구(5단계). 6단계 Thinking Studio 는 D96 — 0단계 Irene 고름 뒤
+
+- ✅ [Opus] 프로젝트 목록 — 업무를 한 번에 읽기 (방 b35b3b3b · 2026-12-25) · [검증 전] Fable 안 씀(권한 판정 그대로 재사용, 옛 결과와 기계 대조) · 운영 반영: 다음 배포 때
+  `GET /api/projects/workspace/:businessId/project-tasks` · 한 벌 `services/projectTaskList`(단건 /:id/tasks 도 이걸 씀) · 화면 `QProject/projectTasks.ts` · 멤버 명단 `services/memberList.fetchMembers`(답이 안 온 요청만 나눠 씀 — 명단을 바꾼 직후에는 listMembers)
+  ws5 새로고침 61건→1건 · 옛=새 역할 6가지 같음(본문 칸 4개는 뺌) · 비소속 403 · 빌드 0 · 가드 0 · tenant 0 · collapsed 0
+
+- ✅ [Opus] 🧪 묶음 검증 6개 — 통과 (방 f7b73e55 · 2026-12-25) · 검증 기준 커밋 986757bb2 · 제품 코드 변경 0 · 운영 반영: 다음 배포 때
+  빌드 0 · health 110/110 · 가드 0 · tenant·toggles 0 · 서버 검사 16개 0 · 화면 스위트 30개 0 · 순찰 0(태블릿 /talk 한 번은 요청 한도 탓, 다른 계정 재측정 0) · 구독 관리 섞임 0(폰·컴퓨터 8번씩, 전환·검색) · Fable PASS(2e4e2e2ce·2a5bdb72f·0f96b5fb9)
+  키 넣기 스크립트는 실행 안 함(읽기 + 앞선 Fable PASS). 운영 named_task_gap 0명.
+  다음 방이 볼 것: 개발 DB 연결 상한 50 — 다른 솔루션 전체 검사와 겹치면 «Too many connections» 헛빨강 · 순찰은 «양보하는 일» 이라 세 번까지 끊겨 «Connection closed» · 개발 백엔드가 512MB 에서 다시 켜질 때 502 HTML · dockexit 는 폭별로 나눠야 상자 안(E2E_DOCK_VPS)
+  남김(전부터): 공개 노트의 «적은 글» 이 열람자의 Cue 답에 나옴 — Irene 결정(상황판 질문)
+
+- ✅ [Opus] /en 공개 주소 — 한국어 브라우저에서도 처음부터 영어 (방 f19c5449 · 2026-12-25) · [검증함] Fable 안 씀(화면 언어 시작값 — 기계로 갈림) · 운영 반영: 다음 배포 때
+  i18n 시작 언어 · EnglishRoute(화면 안 이동은 한 번 기다림 · 나갈 때 계정 언어로) · AuthContext 는 /en 에서 언어를 안 바꿈 · 공개 첫 묶음에 brochure·enterprise·compare·for·directory·w·guide
+  검사 `--suite enfirst` 34/34 ×2(고치기 전 27 빨강) · brochure·publiclang·landingfirst·tenant 0 · 가드 0 · health 109/110(PDF 렌더 시간 초과 — 단독으로 다시 0)
+
+- ✅ [Opus] 프로젝트에서 빠졌거나 회사가 보관된 고객 — 이름 박힌 업무·업무 알림도 닫음 · 옛 초대 문 410 (방 c25c7912 · 2026-12-25) · D98 · [검증함] Fable PASS(이 커밋만) · 운영 반영: 다음 배포 때
+  술어 한 벌 `services/clientTaskReach` · 알림 관문 `notifyRecipient.refuse` · 검사 `dev-backend/scripts/check-client-task-reach.js` · 같이 고침: 고객이 «요청 업무 댓글» 주소로 내부 댓글을 받던 것
+  배포 때 볼 것: `client-access-gap.sql` named_task_gap(배포 순간 닫히는 사람×업무 수, 읽기)
+  남김: 빠진 고객이 유일한 담당·컨펌자인 진행 중 업무는 우리 화면에 «그 사람 대기» 로 남음
+
+- ✅ [Opus] 구축형 A1 — Enterprise 화면의 못 지키는 약속 빼기 (방 b8491fad · 2026-12-25) · [검증함] Fable 안 씀(문구 — 설계 A1 «대상 아님», 자체 검증) · 운영 반영: 다음 배포 때
+  `config/plans.js` enterprise sso=false · 플랜 카드 문구 넷(ko/en)·기준 50명 · 비교표 SSO 줄 삭제 · 빌드 0 · 가드 0 · money 11/11 · 화면 3폭×2언어 6/6
+  남김(5번, 다음 약관 개정에 묶음): 약관 제8조 SLA «보장» · 비교표 SLA 줄 · plans.js 의 99.9
+
+- ✅ [Opus] 정기 점검 12/25 00:15 (방 71e7e5db · 2026-12-25) — 개발완료 안 함(같은 폴더에 일하는 중인 방 d805b9d6·50379c6b, 묶음 검증 5e434503 도 도중) · 개발시작 끝 · Fable 안 씀(검사 스크립트만 — 자체 검증)
+  운영 문의: 열린 것 0(완료 481 · 보류 2) → 상황판 0건 올림.
+  밤 검사(12-23) 실패 41 · 다시 돌리거나 12-24 밤 결과로 모두 0(같은 시험 계정을 두 방이 같이 쓴 요청 한도·AI 하루 한도·검사 기다림 부족). 12-24 순찰 고객 화면 실패 10 = 브라우저 끊김, 다시 0.
+  실결함 1 → 대기열: 프로젝트 목록이 프로젝트 수만큼 업무 요청(60건)을 보냄 — 새로고침 때 설정 화면이 Loading 에 머묾.
+  검사기 6개 고침(4a432b85f·8b298a569 — 푸시 안 함, 다음 개발완료): collapsed·mailfwd·docscollapse·consultlinks·taskquicksearch·phonefooter → 0(collapsed 는 12-24 밤 0 + 대조군 빨강).
+  남김: 12-24 전체 검사는 아직 도는 중 · recmulti·mobilesweep 은 방 5e434503 이 봄 · 개발 ws5 에 health-check 찌꺼기 문서 2개(18150·18151).
+
+- ⏸ [Opus] 🧪 묶음 검증 5개 — 반쯤 함 (방 5e434503 · 2026-12-25) · HEAD 3f3186b58 · 코드 변경 0 · 아직 «통과» 판정 아님
+  된 것(전부 0): 빌드(error TS 0) · health-check 110/110 · 가드 100/101 rc 0 · e2e tenant·toggles·talkcare·qnotecueask·cueerr·fab · check-cue-count-gaps·margin-alert·usage-topup·provider-live·project-plan-cue
+  구독 관리: 폰 pending 8번 섞임 0·탭 전환·검색 통과 · 컴퓨터 pending 8번 섞임 0(탭 전환·검색은 시간 제한에 잘려 못 잼)
+### (이전) 답 기다림: 키 넣기 스크립트의 «틀린 키는 저장 안 함» 시험을 실제로 돌릴지 (방 5e434503 · 2026-12-25)
+  왜: `scripts/set-provider-key.sh` 는 서버 설정 파일(.env)·운영 접속까지 하는 스크립트라 실행 허락에서 멈춘 것으로 보임(어느 명령이 막혔는지는 기록이 끊겨 확인 못 함). 실행 안 함 · .env 그대로
+  답이 오면: 권고(실행 없이 읽기로만)면 그 시험을 빼고 / 허락이면 가짜 키로 개발 서버에서만 → 이어서 다음 할 일
+### (이전 — 방 f7b73e55 가 끝냄) 다음 할 일 — 묶음 검증 이어서 (방 5e434503)
+  남은 e2e: projecttabs·recsettings·recmulti(밤 검사 빨강 2 — 00:21 에 이 방이 서버를 다시 켠 때와 겹침, 다시 재야 가름)·screenbreak·mobilesweep(밤 검사 빨강 1, 까닭 미확인)·mobilepanels·headerdrift·modaltop·dropdowns·qnotefollow·qnotenoteask·cuehistory·dockexit·patrol(바뀐 화면)
+  남은 실호출: 구독 관리 컴퓨터 탭·검색 · AI 사용량 종류별 합=전체·권한 · Q note 비용이 워크스페이스 앞으로 적히는지 · 노트 권한(남의 노트 404)
+  Fable gate 필요 여부: 2e4e2e2ce·2a5bdb72f(q-note 로그인 파일·비용 장부) · 0f96b5fb9(Cue 가 노트를 읽는 권한 — 설계만 Fable) 는 완료 판정 기록이 없음 → 묶어서 한 번
+
+- ✅ [Opus] 프로젝트에서 뺀 고객 새 글 알림 차단 · 내부 프로젝트 방 고객 접근 닫기 (방 97edcdb1 · 2026-12-24) · [검증함] Fable PASS(이 커밋만) · 운영 반영: 다음 배포 때
+  알림 문 셋(글·카드/전달·청구서 카드)이 `convReadAccess.openRecipients` 로 거름 · `access_scope` 고객 갈래 둘에 «프로젝트 방이면 customer 채널만» · 검사 check-conv-room-join 0 · 가드 0 · tenant 0 · health 108/110(2건은 개발 AI 하루 한도)
+  남김(정책 · 전부터): 프로젝트 없는 내부 방에 참여자로 든 고객은 목록·읽기·쓰기가 열림
+
+- ✅ [Opus] 작은 고침 3건 — 폰 채팅 칩 글자 잘림 · 폰·태블릿 프로젝트 노트 [Cue] 가림 · Cue 오류 까닭 안내 (방 6ca65920 · 2026-12-24) · [검증 전] · Fable 안 씀(작은 버그) · 운영 반영: 다음 배포 때
+  검사: `--suite talkcare`·`qnotecueask`·`cueerr`(새로)·`fab` 0 · 가드 0 · 실제 하루 한도 상태에서 메일 Cue 탭 «오늘은 더 쓸 수 없어요» 확인
+  남김(이 일 밖): 메일 «한 줄 업무 등록» 은 AI 한도로 막혀도 «더 구체적으로 입력해 주세요» 라고 말한다(qtask.json noCandidates)
+
+- ✅ [Opus] 🧪 묶음 검증 1개 — 통과 (방 88115638 · 2026-12-25) · 검증 기준 커밋 3f3186b58 · 운영 반영: 다음 배포 때
+  고침 1cdabafcf(세팅 초안 되돌아감 · 원가 메일 0통 · 잔액 0 키) · Fable PASS(8a9096fa8·252c70cd8·74b380ed9 묶음) · 구독 관리 탭 섞임(ae7c5bcdf) 폰·컴퓨터 각 8번 섞임 0
+  다음 점검이 볼 검사 도구 흠(제품 아님): docscollapse(맨 위가 health-check 가 남긴 설문이면 헛빨강) · consultlinks(맨 위 메일이 우리 주소에서 온 것이면 헛빨강) · taskquicksearch(폭이 바뀌며 흔들림, 전날도) · 밤 순찰 desktop-client 는 브라우저가 닫혀 못 잼
+  ★ 같은 시험 계정(health-check@)으로 두 방이 화면 검사를 겹쳐 돌리면 현재 워크스페이스가 73 으로 바뀌어 헛빨강이 쏟아진다 — 겹치지 말 것
+  Fable 비차단 권고 남음: 기준선이 없어도 Deepgram 잔액 0 이면 전 고객 녹음을 막고 화면에서 끌 길이 없음(N5) · llm 가드 예외 구멍(N4) · check-margin-alert 가 dev 실제 워크스페이스도 훑음(N2)
+
 - ✅ [Opus] AI 를 «Cue» 하나로 — 단계 2/4 횟수 표시·미리보기·맡기기 창 (방 50379c6b · 2026-12-25) · [검증함] Fable 안 씀(설계 9절 자체 검증) · 운영 반영: 다음 배포 때
   정본 `docs/CUE_UNIFY_DESIGN.md` 6절 «2·3단계 한 것» · 서버 12/12 · 화면 49/49(폰·태블릿·데스크탑) · 가드 0 · 양성 대조 1→7회(원복) · 실제 AI: 예측 저장 0 · 캔버스 +1회 · 맡긴 결과물·지시 반영·+1회
   다음(대기열 3/4): 설계 4단계 «자동 목록»(5-5 · B5 스위치) — `docs/AI_USAGE_CONTROL_DESIGN.md` 2단계 멤버별 사용량(B) 화면이 들어간 뒤
+
+- ✅ [Opus] 프로젝트에서 뺀 고객 — 그 프로젝트 대화방을 목록·실시간에서도 닫음 (방 3adb9fbb · 2026-12-24) · [검증함] Fable PASS(이 커밋만) · 운영 반영: 다음 배포 때
+  글 읽기와 같은 선으로 좁힘(access_scope 고객 갈래 둘) · 다시 넣으면 새로고침 없이 복귀 · 운영 해당자 0명(`dev-backend/scripts/client-access-gap.sql`)
+  남김 → 대기열: 뺀 고객에게 새 글 알림 본문이 감(재현됨) · 고객 채널 아닌 프로젝트 방의 목록·실시간
+
+- ✅ [Opus] 고객을 보관하면 프로젝트·대화·업무 접근도 끊김 (방 3adb9fbb · 2026-12-24) · Irene «권고대로» = D97 · [검증함] Fable 1차 FAIL(업무 두 군데) → 고침 → PASS · 운영 반영: 다음 배포 때
+  판정 한 벌 `services/clientAccess.liveProjectLinks`(연결 줄은 남김 → 되살리면 복귀) · 같은 회사 담당자도 같이 · 묵은 초대 무효 · 가드 0 · tenant 0 · health 108/110(2건은 Q note 번역 — 개발 AI 하루 한도)
+  남김: 되살린 뒤 열려 있던 화면의 프로젝트 고객 방은 새로고침해야 돌아옴
+
+- ✅ AI 테스트 묶음 5개(방 de435899 · 2026-12-24) — 13줄 중 11 통과 · 문제 3개(폰 채팅 칩 글자 잘림 · 폰 프로젝트 노트 [Cue] 가림 · Cue llm_error 문구)는 Irene «권고대로» 로 대기열에 넣음. 이 방 코드 변경 0.
+
+- ✅ [Opus·Fable] PlanQ 소개자료 PDF 내려받기 (방 6830f32a · 2026-12-24) — `docs/BROCHURE_DESIGN.md` · D95 · Fable PASS · 운영 반영: 다음 배포 때
+  /brochure·/en/brochure · 서버 시작·매일 0시에 바뀐 때만 다시 만듦 · 검사 `check-brochure.js`·`--suite brochure`·가드 plancopy · 새 소식 뒤 홈페이지 문장 검사(check-wiki-freshness)
+  배포 뒤 볼 것: 운영 `/api/platform/brochure` 두 언어 available(아니면 운영 서버 한글 글꼴 fonts-noto-cjk)
+  남김: 데모 «프로젝트 수익성» 화면에 «인건비가 불완전합니다» 경고(멤버 단가 없음)
 
 - ✅ [Opus] «구축형» 홈페이지 안내 `/enterprise` + 연결 5곳 + 상담 양식 — 개발서버 끝, 운영은 다음 배포 때 · Fable 미검증(자체 검증) (방 136abc48 · 2026-12-25)
 
 ### 나중에 — 구축형 [B] · 구축형 의향서·계약이 생기면 B 공통 필수부터 · 문서 `docs/ENTERPRISE_BUILD_PLAN.md`
   그때 할 일: 0장 문턱 2(서명·착수금·질문표 답·손익 조건) 확인 → 6.2 작업 지시문을 채워 붙여 넣기. 의향서·계약 없이는 시작하지 않는다.
+
+- ⏸ Thinking Studio 0단계 — 답 20개 다 뽑음 · 원가·없는 기능 통과 · Irene 고름 기다림 (방 3905b64d · D96 · 규칙 `docs/thinking-studio/STAGE0_PROTOCOL.md` · 시험 도구 `.claude/thinking-studio-input/stage0/` git 밖)
+- ✅ [Opus·Fable] Thinking Studio 최종 결정 · 연구 · 실측 (방 3905b64d · 2026-12-24) — `docs/thinking-studio/DECISION.md`·`RESEARCH.md` · [Fable] decision(반대 0 · b·c·f 수정) · 코드·DB 변경 0 · 시험 원자료 `.claude/thinking-studio-input/bench-2026-12-24/`(git 밖)
+
+### 답 기다림: Thinking Studio 0단계 — 가린 10쌍 고르기 (방 3905b64d · 2026-12-25)
+- 무엇: 상황판 이 방 카드의 «📥 답고르기_10쌍.html» 을 열어 10쌍을 고르고 «결과 복사» 글을 답으로 붙인다. 왜: 업무설계는 Irene 만 채점할 수 있다(D96 ①)
+- 답이 오면: `.claude/thinking-studio-input/stage0/key.json` 의 pairs(번호 → [가, 나])와 맞춰 flow 를 고른 수를 센다. 7 이상 = 1단계 Fable 설계 · 6 = 흐름 한 번 고쳐 다시 · 5 이하 = 화면 안 만듦(D96 ②). `docs/thinking-studio/STAGE0_RESULT.md` 채우고 커밋. 고르기 전에는 어느 쪽인지 말하지 않는다
+
+### (이전) 답 기다림: Thinking Studio 0단계(싼 증명)를 권고대로 시작할지 (방 3905b64d · 2026-12-24)
+  정할 것: ① 답 10쌍을 Irene 이 가린 채 고름 ② 5쌍 이하면 화면을 만들지 않음 ③ 한 건 Cue 약 14회, 플랜으로 안 막음 — 셋 다 권고
+  답이 오면: `docs/DECISIONS.md` 에 번호 → 0단계(진짜 Cue 로 업무설계 10건 × 두 방식, 하루 AI 한도 $3 안에서 이틀) → 10쌍을 상황판에 올림. 단계별 실행은 분석 출력 상한 2,000 이상으로.
 
 - ✅ [Opus·Fable] AI 를 «Cue» 하나로 — 0단계(횟수)·1단계(이름·별) (방 7c1072d5 · 2026-12-24) — `docs/CUE_UNIFY_DESIGN.md` 6절 · D92·D93 · 운영 반영: 다음 배포 때
   0단계 Fable PASS · 1단계 문구 ko/en 45파일 + `CueStar` + 가드 `cuename`(양성 대조). 새 문구에 «AI 로 …»·✨ 를 쓰면 가드가 막는다
@@ -18,14 +141,23 @@
   새 연결의 고객 자동 입장도 입장 판정을 거친다(server.js). 검사 check-conv-room-join ④(옛 코드면 7건 빨강) · 가드 rc 0 · health 110/110 · tenant 0
   남김 → 대기열: 프로젝트에서 뺀 고객의 목록·실시간과 글 읽기 판정이 갈라짐 · 보관해도 프로젝트 연결이 남으면 열림(Irene 결정)
 
-### 답 기다림: 운영 워크스페이스 종류 표시 7곳 + 한 번 충전 이어서 만들기 (방 971a8401 · 2026-12-24)
-- 끝난 것: 관리자 «AI 사용량» 을 고객 종류별(유료·무료/체험·테스터·파트너·내부·모름)·서버별로 나눔 + OpenAI 실제 지출 나란히 + Q note 비용을 워크스페이스·사람 앞으로 적음. 자체 검증(Fable 안 씀 — 합계 대조로 갈리는 읽기 화면). 운영 반영: 다음 배포 때. Fable 미검증.
-- 묻는 것 ① 운영 표시(요금 면제에도 쓰이는 값이라 확인 전에 안 바꿈): 내부 = 9 테스트 워크스페이스 · 10 irene 의 워크스페이스 · 24 IRENE WP 의 워크스페이스 · 15 루아 테스트 · 16 루아테스트2 / 테스터 = 19 HJ Y 의 워크스페이스(이미 테스터인 20 끄트머리집과 주인이 같음). 전부 무료라 요금은 안 바뀜. 21 지메이트는 실제 결제 2회 → 내부로 바꾸면 청구가 멈춤, 권고는 유료 그대로. 누군지 모르는 곳 13 Test123@ · 14 HJ's Workspace · 25 Test 는 그대로 둠.
-- 묻는 것 ② 한 번 충전(1단계) 나머지: 서버 파일 10개 + 배포 스크립트 한 줄(`scripts/deploy-planq.sh` 표 만들기) + 도움말. 지금은 멈춤 · 미커밋(`config/plans.js` TOPUPS · `services/usageTopup.js` 등) · 사는 문 없음(고객 화면은 옛 그대로). Fable 통과 전 커밋 금지.
-- 답이 오면: ① 답한 곳만 운영에서 표시를 바꾸고 다시 읽어 확인 ② limitApproval·plan_limit_approval·usageLimitNotice·refundRequest·admin_billing·plan.js → 배포 스크립트 → 화면·문구 → 실호출 검사 → Fable → 커밋 → 2·3단계
-- 다른 방에 알림: `q-note/routers/sessions.py` `_internal_readable_session` 의 `ai_usage.set_owner(business_id, user_id)` 한 줄은 내가 넣었다 — 그 함수를 만든 방이 커밋할 때 같이 올린다(빼지 않는다)
+- ✅ [Opus] Q note 녹음 목록 «준비됨» · 문장 시각 되감김 (방 a8293683 · 2026-12-24) · [검증 전] · Fable 안 씀(작은 버그) · 운영 반영: 다음 배포 때(q-note·화면 같이)
+  목록 줄은 상세를 합친다(QNotePage) · 새 녹음 연결은 앞에서 녹음한 초를 더한다(live.py `time_base`). `--suite recsettings` 18/18(고치기 전 3건 빨강) · recorder-lock 32/32 · 가드 rc 0. 확인용 노트 100003196(ws 6).
+  남김(재현 안 함): 이어 녹음하면 받아쓰기 화자 번호도 0부터 다시 매겨져 앞뒤 다른 사람이 한 화자로 묶일 수 있음. 정찰 계획 qmy18ii9t·qmy18ihh7 끝.
+
+### 나중에 — 운영 배포가 나가면 · Drive 고침 다시 넣기 (방 622eb35d · 2026-12-25)
+- 12-25 08:24Z 점검(todo-check my1r4601pl): 아래 예약은 03:54Z 에 끝남(검증 5e434503 이 다 못 끝냄 → 이어서 배포 안 함) · 그 뒤 묶음 검증 6개는 08:24Z 통과(방 f7b73e55) · 운영은 아직 12-22 → Irene 가 «배포» 를 다시 눌러야 나감(상황판 카드 askmy2gingafe)
+- (이전) 12-25 02:36Z: Irene 가 01:52Z «배포» 누름 → 예약 살아 있음(07:52Z 까지, 카드가 빠져도 유지) · 묶음 검증 5e434503 은 답 받고 대기열에서 이어질 차례 · 운영은 아직 12-22
+- 검증하며 커밋이 생기면 상황판이 «배포» 를 한 번 더 누르라는 카드를 올린다
+- 그때 할 일: planq.kr/version.json 확인 → `git revert 558f345b8` → 빌드·검사 → /api/deploy-hold 다시 걸기 → Irene 에게 폰 확인 다시 부탁 — 앱 말고 폰 사파리로 dev.planq.kr 로그인부터(아래 방 0f7ea25f 절) (12-25 답은 고침이 빠진 상태였음)
+
+### (이전 · 12-24 «권고대로» 답 받음) AI 테스트 묶음 1개(방 467bff5f) — 문제 2개 고칠 일로 넣음 (방 853882f0 · 2026-12-24)
+- ① 녹음 중 언어를 바꾸면 그 뒤 문장 시각이 00:00 부터 다시 시작(새 녹음 연결의 time_offset 이 0 — live.py `_dg_factory`) ② 컴퓨터 목록 줄이 녹음 중인데 «준비됨»(2번 중 1번, 저장 직후 목록 다시 읽기와 겹칠 때로 추정) — 권고 둘 다 고치기
+- 답이 오면: 고칠 것만 대기열(/api/rooms)에 넣음. 이 방 코드 변경 0. 확인용 노트 100003092~100003094(ws 6).
 
 - ✅ [Opus] 고객 AI 구독·키 연결 옵션 검토 (방 de3f1620 · 2026-12-24) · Irene «권고대로» → 지금 안 만듦(D91) · [Fable] decision · 코드 변경 0 · docs/AI_COST_AUDIT_2026-12-05.md §16
+
+- ✅ [Opus] AI 테스트 묶음 4개 (방 fa1a01a2 · 2026-12-24) — 12줄 중 10줄 통과 · Irene «권고대로»: 채팅방 연 직후 «+» 메뉴 닫힘은 대기열에 넣음 · 메일 초안 3초(한가할 때 35번 중 5번 초과, 최대 4.41초)는 그대로 둠 · 코드 변경 0
 
 - ✅ [Opus] Q note 에서 Cue 로 이어 묻기 (방 3951be4f · 2026-12-24) · 설계 [Fable] DESIGN-READY · 완료 검증은 Fable 판정대로 자체 검증 · 운영 반영: 다음 배포 때(q-note·백엔드·화면 같이)
   질문 줄 [Cue]·카드 [Cue 에게 묻기] → Cue 창 · D89 · 회귀 `--suite qnotecueask` · get_meeting_note 화자 이름·메모 글자 고침. 정찰 계획 qmxzzwtc6 은 1·2단계 모두 끝.
@@ -45,9 +177,9 @@
   내보내기 = «이제 못 보는가» 로 판정 · 역할 변경 두 문(PUT·PATCH)도 회수 · 다시 초대·승격하면 새로고침 없이 되돌아옴. 검사 check-conv-room-join(실소켓, 옛 동작이면 5건 빨강) · 가드 rc 0 · health 110/110 · tenant 0
   남김(전부터 있던 것 · 재현 안 함): 고객 보관·삭제 때 고객 소켓 회수 없음 · 프로젝트 연결 끊기로 사적 방이 될 때 회수 없음 → 대기열
 
-### 답 기다림: 구독 관리 탭 섞임 — 고친 화면을 시험 관리자 계정으로 열어 확인해도 될지 (방 c82bbc3f · 2026-12-24)
-- 무엇: `AdminSubscriptionsPage.tsx` load 에 결제 이력과 같은 loadSeq(늦게 온 응답 버림)를 넣음. 실브라우저 확인(개발서버 · admin@test.planq.kr · 읽기만, 컴퓨터·휴대폰 각 8번 + 탭 전환·검색) 명령이 허락 창에서 멈춰 실행 안 함.
-- 답이 «예» 면: 그 확인을 돌려 섞임 0 이면 ✅. «아니오» 면: 묶음 검증에서 볼 것으로 넘김.
+- [Opus] 구독 관리 탭 섞임 (방 c82bbc3f · 2026-12-24 · ae7c5bcdf) · [검증 전] · Irene «권고대로» → 화면 확인은 묶음 검증으로 넘김 · 운영 반영: 다음 배포 때
+  늦게 온 «전체» 응답을 버림(결제 이력과 같은 방식). 빌드 0 · 가드 rc 0 · 브라우저 시험은 허락 창에 막혀 한 번도 안 돎.
+  묶음 검증에서 볼 것: /admin/subscriptions?status=pending 를 컴퓨터·폰 각 7번 이상(«전체» 응답을 늦춘 경우 포함) 열어 섞임 0 · 탭 빠른 전환 · 검색.
 
 - ✅ [Opus] 워크스페이스를 기기마다 따로 기억 (방 467165cd · 2026-12-24 · 5d101de18) · [검증함] Fable PASS(이 커밋 하나만 — 게이트 마커는 안 씀, 다른 방 커밋이 섞여 있어서) · 운영 반영: 다음 배포 때
   설계 `docs/WORKSPACE_PER_DEVICE_DESIGN.md` · D86 이 09-11 Q4 «모든 기기 같이» 를 바꿈 · check-device-workspace 28/28 · wsdevice·wssync·wstab·wslastpath·mailpin·desktopws·invite·detailopen·tenant 0 · 가드 rc 0 · health 110/110
@@ -57,9 +189,19 @@
 - 3장 메일(`SetupMailStep`·서버 `services/setupMailHint.js`·GET setup/mail-hint) · 대시보드 «준비 끝» 띠(`SetupDoneBand`) · «나중에» 뒤 체크리스트 줄(onboarding `setup_draft`, 대표만).
 - 구글은 바로 로그인이 닫혀 있어 앱 비밀번호 창. 실제 메일 연결 끝단은 시험 메일 계정이 없어 확인 못 함. 도움말 글(setup draft)은 다음 배포 시드 때 반영.
 
-- 🔧 [Opus] AI 사용량 — 필요한 만큼 충전 · 멤버별 사용량 · 멤버 상한 (방 971a8401 · 2026-12-24 Irene «권고대로 진행해 줘» 세 가지 모두 «가» · D90) · 설계 `docs/AI_USAGE_CONTROL_DESIGN.md`
-  0단계(Pro 30시간·일정 8회·원가 경보) = 시험 끝 → 커밋. 1단계(한 번 충전 — 돈, 끝에 Fable 완료 검증 뒤 커밋) 진행 중 → 2단계 멤버별 사용량 → 3단계 멤버 상한(Fable)
-  Soniox 시험은 방 93718b1a 카드(키 발급)가 맡음 — 여기서 따로 안 함
+- ✅ [Opus] AI 사용량 — 필요한 만큼 충전 · 멤버별 사용량 · 멤버 상한 (방 971a8401 · D90) · 설계 `docs/AI_USAGE_CONTROL_DESIGN.md`
+  0~3단계 모두 커밋(3단계 12-25). 운영 반영: 다음 배포 때.
+
+### (이전 · 12-25 «권고대로» 로 답 받음) 멤버별 AI 월 한도(3단계) (방 971a8401 · 2026-12-25)
+- 1단계 충전 99dcb8392 · 2단계 멤버별 사용량+충전 뒷일 e8c385a15 — 둘 다 Fable PASS.
+- 3단계 끝 — Fable 1차 FAIL(관리자 자기 한도 풀기 · Cue 줄) → 고침 → PASS → 커밋함. 운영 반영: 다음 배포 때(표 2개는 배포 스크립트가 만든다). 남은 비차단은 docs/FABLE_GATE_QUEUE.md 맨 위.
+
+### (이전 · 12-24 «권고대로 진행해 줘» 로 답 받음) 운영 워크스페이스 종류 표시 7곳 + 한 번 충전 이어서 만들기 (방 971a8401 · 2026-12-24)
+- 끝난 것: 관리자 «AI 사용량» 을 고객 종류별(유료·무료/체험·테스터·파트너·내부·모름)·서버별로 나눔 + OpenAI 실제 지출 나란히 + Q note 비용을 워크스페이스·사람 앞으로 적음. 자체 검증(Fable 안 씀 — 합계 대조로 갈리는 읽기 화면). 운영 반영: 다음 배포 때. Fable 미검증.
+- 묻는 것 ① 운영 표시(요금 면제에도 쓰이는 값이라 확인 전에 안 바꿈): 내부 = 9 테스트 워크스페이스 · 10 irene 의 워크스페이스 · 24 IRENE WP 의 워크스페이스 · 15 루아 테스트 · 16 루아테스트2 / 테스터 = 19 HJ Y 의 워크스페이스(이미 테스터인 20 끄트머리집과 주인이 같음). 전부 무료라 요금은 안 바뀜. 21 지메이트는 실제 결제 2회 → 내부로 바꾸면 청구가 멈춤, 권고는 유료 그대로. 누군지 모르는 곳 13 Test123@ · 14 HJ's Workspace · 25 Test 는 그대로 둠.
+- 묻는 것 ② 한 번 충전(1단계) 나머지: 서버 파일 10개 + 배포 스크립트 한 줄(`scripts/deploy-planq.sh` 표 만들기) + 도움말. 지금은 멈춤 · 미커밋(`config/plans.js` TOPUPS · `services/usageTopup.js` 등) · 사는 문 없음(고객 화면은 옛 그대로). Fable 통과 전 커밋 금지.
+- 답이 오면: ① 답한 곳만 운영에서 표시를 바꾸고 다시 읽어 확인 ② limitApproval·plan_limit_approval·usageLimitNotice·refundRequest·admin_billing·plan.js → 배포 스크립트 → 화면·문구 → 실호출 검사 → Fable → 커밋 → 2·3단계
+- 다른 방에 알림: `q-note/routers/sessions.py` `_internal_readable_session` 의 `ai_usage.set_owner(business_id, user_id)` 한 줄은 내가 넣었다 — 그 함수를 만든 방이 커밋할 때 같이 올린다(빼지 않는다)
 
 - ✅ [Opus] 묶음 검증 2개 통과 (방 ffcb67b7 · 2026-12-24) · 검증 기준 커밋 5b8aba36c · 범위 fd01e2cc3..5b8aba36c · 운영 반영: 다음 배포 때
   검사(모두 5b8aba36c 에서 rc 0): 빌드 0·error TS 0 · health 110/110 · 가드 98/99 rc 0(문서 경고 1) · tenant,toggles · 화면 6종 · 기능 스위트 18개 · 순찰 7환경
@@ -118,9 +260,11 @@
   운영 읽기: 마지막 안드로이드 녹음 = 12-23 10:46 UTC(그 뒤 없음). ① 노트 119·122 번역 en·답변 ko 로 뒤바뀌어 저장 → 16907097b 의 단추로 풀림(운영에 없음) ② 10:46 앱 복귀 때 연결 2번·소리 0 — 까닭은 추정(누름 없이 소리 장치가 안 깨어남)
   고침: 이어 켤 때 소리 장치가 안 깨어나면 재시도 없이 바로 [녹음 이어하기] (24.3초 → 5.1초). 확인: 폰 화면 실호출 한국어 번역·누르면 0.8초 재개 · recmulti 0 · 가드 0 · 빌드 0. 확인 못 함: 실제 안드로이드 기기
 
-### 답 기다림 — AI 비용 3가지(실제 지출 자동 연동 · Soniox/terra 비교 시험 · ChatGPT 구독 연결 신청)를 시작할지 (방 93718b1a · 2026-12-24)
-- 조사 끝: docs/AI_COST_AUDIT_2026-12-05.md §15. 코드 변경 없음
-- «권고대로» 면: ① 관리자 잔액 카드에 OpenAI 실제 지출·Deepgram 잔액 자동(읽기용 키 2개는 Irene 발급) ② 개발에서 시험 녹음·Cue 문제집으로 비교(고객 자료 안 보냄) ③ 신청서 초안 작성 → Irene 이 보냄
+### 나중에 — AI 비용: Irene 이 키 3개를 넣으면 · 실제 읽기 확인과 받아쓰기 비교 (방 93718b1a · 2026-12-24 «권고대로»)
+- 끝: 실제 잔액·지출 연동 코드(운영 반영 다음 배포) · 키 넣기 scripts/set-provider-key.sh · Cue 모델 비교 = **gpt-5.1 유지**(terra 는 실제로 더 비쌌음, AI_COST_AUDIT §17) · 신청서 초안 docs/CHATGPT_PLAN_USE_APPLICATION.md
+- Irene 할 일(상황판): Deepgram 키 · OpenAI 관리자 키 · Soniox 키 · 신청서 보내기 · (앞서) 자동 충전 한도 $100
+- 그때 할 일: Soniox 키 → q-note/scripts/stt_vendor_bench README 순서로 real·real_noise·S3 비교 → §17 에 적고 바꿀지 권고. 바꾸면 처리방침 국외 이전 추가·Q note 받아쓰기 구조라 Fable 설계 1회
+- 다음 할 일: 장부에 저장 요금(1.25배) 넣기 · 2027-04-01 전에 gpt-5.1 대체 다시 비교
 
 ### (이전 · 직접 할 일 카드로 옮김) OpenAI 자동 충전 월 한도를 $30 → $100 으로 올렸는지 (방 93718b1a · 2026-12-23)
 - 자동 충전 켬(Irene · 12-24 01:04 화면 확인: $5 이하면 $11 까지 · 월 한도 $30). 한도를 올렸다는 확인은 아직 없음 — 카드 메모가 여전히 $30
@@ -161,7 +305,13 @@
 - 답이 오면: 이 방에서 고치지 말고 /api/rooms 대기열(planq)에 문제마다 한 건
 - 되돌림 끝: #17793 참조(시험 중 잘못 들어간 1명)·owner 태그 고정
 
-### 답 기다림 — 폰에서 Drive 파일 하나 골라 보기 (방 0f7ea25f · 2026-12-23)
+### (이전 · 답 받음 12-25) 폰에서 Drive 파일 하나 골라 보기 (방 0f7ea25f · 2026-12-23)
+- **방 0f7ea25f 확인(12-25)**: 폰이 본 것은 개발서버도 아니다 — 12-23 07:00Z 뒤 개발서버에 폰 로그인 0건 · 옛 화면 안 창 기록(`drive_picker_token_issued`) 0건. 운영(또는 운영 앱)의 옛 창으로 본다. 새 창 방식의 폰 결과는 아직 **없음**(성공도 실패도 아님)
+  Irene 의 새 창 시도는 12-23 09:16Z 한 번 — 그때 개발서버 로그인은 맥 크롬뿐 · 시작만 있고 고름·취소 기록 없음(까닭 모름, 서버 실패 로그도 없음)
+  다시 부탁할 때: «PlanQ 앱 말고 **폰 사파리에서 dev.planq.kr 주소를 열어 로그인**» 을 1단계로 못 박고, 새 구글 창이 따로 떴는지도 묻는다
+- ⚠ **방 0f7ea25f 먼저 읽기 (방 622eb35d · 12-25)**: Irene 12-25 폰 답 «Google 계정에 액세스 할 수 없습니다 · 닫을 수도 없음» 은 **고침이 빠진 개발서버에서 본 옛 오류**다 — 558f345b8(12-24 07:15Z)로 e909d24c2·5c8bf31e2 를 되돌려 개발서버에 없었다. «새 창 방식 실패» 로 읽지 말 것(설계 다시 하지 않음).
+  운영 배포가 예약돼 있다(12-25 01:52Z · 묶음 검증 뒤). **배포가 나가기 전에는 Drive 고침을 커밋하지 않는다**(섞이면 확인 안 된 것이 운영에 나감). 나간 뒤 `git revert 558f345b8` 로 다시 넣고 그때 폰 확인을 다시 부탁 — 이 일은 방 622eb35d 가 한다. 이 방은 지금 할 것 없음 → 🕓 로 끝내면 된다.
+  새로 안 것: 옛 창은 폰에서 오류가 나면 **닫을 수도 없다** — 새 창 방식을 다시 넣을 때 이것도 같이 확인.
 - 무엇: dev 에서 Irene 폰으로 채팅 첨부 › 회사 Drive › 찾아보기 → 파일 1개. 왜: 구글 로그인 뒤는 이 서버가 못 거친다 → Fable 완료 검증 FAIL 의 유일한 까닭(코드 결함 0)
 - 답이 오면: audit_logs `drive_pick_started`·`drive_pick_selected`(ws 3·6)와 새 files 행, 서버 로그 `[drive/pick] failed` 확인 → 되면 게이트 PASS 처리 근거로 ✅ · 안 되면(keys 에 picked_file_ids 없음) 설계부터 다시(OAuth 클라이언트 종류)
 - 그 전에는 e909d24c2·5c8bf31e2 를 운영에 내보내지 않는다
