@@ -2,6 +2,7 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import HttpBackend from 'i18next-http-backend';
 import LanguageDetector from 'i18next-browser-languagedetector';
+import { isEnglishPublicPath } from './utils/englishPath';
 
 export const ALL_NS = ['common', 'auth', 'layout', 'profile', 'qnote', 'settings', 'qtalk', 'qtask', 'qproject', 'qdocs', 'qfile', 'clients', 'qcalendar', 'plan', 'legal', 'admin', 'dashboard', 'qbill', 'knowledge', 'insights', 'qtable', 'landing', 'errors', 'focus', 'qmail', 'qsale', 'wiki', 'org', 'appdownload', 'attendance', 'guest', 'payroll', 'cards', 'welcome', 'wspage', 'workcheck', 'setup'];
 
@@ -24,25 +25,38 @@ const inNativeShell = (() => {
     return !!c?.isNativePlatform?.();
   } catch { return false; }
 })();
+const startPath = (() => {
+  try { return typeof window !== 'undefined' ? window.location.pathname : ''; } catch { return ''; }
+})();
 const isPublicFirstPath = !inNativeShell && (() => {
   try {
-    const p = typeof window !== 'undefined' ? window.location.pathname : '';
-    return /^\/(en(\/|$))?(pricing|features|about|service|security|start|insights|login|register|forgot-password|contact|details|diagnosis|blog|app|terms|privacy|legal)?(\/|$)/.test(p);
+    const p = startPath;
+    return /^\/(en(\/|$))?(pricing|features|about|service|security|start|insights|login|register|forgot-password|contact|details|diagnosis|blog|app|terms|privacy|legal|brochure|enterprise|compare|for|directory|w|guide)?(\/|$)/.test(p);
   } catch { return false; }
 })();
+// 회사 찾기·워크스페이스 공개 페이지·Q위키는 자기 묶음을 하나 더 쓴다 — 빼면 «dir.companies» 같은 이름이 보인다.
+const publicFirstNs = [
+  ...PUBLIC_FIRST_NS,
+  ...(/^\/(en\/)?(directory|w)(\/|$)/.test(startPath) ? ['wspage', 'guest'] : []),
+  ...(/^\/(en\/)?guide(\/|$)/.test(startPath) ? ['wiki'] : []),
+];
+// ★ 2026-12-25 — /en/… 로 바로 열면 저장값·브라우저 언어와 상관없이 처음부터 영어로 시작한다.
+//   전에는 한국어로 그린 뒤 EnglishRoute 가 바꿔 0.4~1.4초 한국어가 보였다. 앱 안은 제외 — /en 이 대개 앱 화면으로 넘어가 앱 언어가 영어로 남는다.
+const startInEnglish = !inNativeShell && isEnglishPublicPath(startPath);
 
 i18n
   .use(HttpBackend)
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
+    ...(startInEnglish ? { lng: 'en' } : {}),
     // ★ 2026-11-02 — 한국어 사용자는 영어 번역을 받지 않는다. 여태 «모자라면 영어로» 때문에 33개 이름공간을
     //   한국어·영어 두 벌(76개 요청) 받고 둘 다 해석했다(CPU ×4 실측 번역 처리 0.4초). ko/en 키는
     //   가드 `--category=parity` 가 0 차이로 막고 있어 한국어에 없는 키가 없다. 다른 언어는 종전대로 영어로 떨어진다.
     fallbackLng: (code: string) => (/^ko\b/.test(code) ? [] : ['en']),
     supportedLngs: ['en', 'ko'],
 
-    ns: isPublicFirstPath ? PUBLIC_FIRST_NS : ALL_NS,
+    ns: isPublicFirstPath ? publicFirstNs : ALL_NS,
     defaultNS: 'common',
 
     backend: {

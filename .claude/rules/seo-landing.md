@@ -57,3 +57,7 @@ dev 에만 있는 글이 운영에 샌다(그래서 배포 rsync 가 생성물�
 **소개자료 PDF (2026-12-24 · D95 · `docs/BROCHURE_DESIGN.md`)** — 정본은 `landing.json` 의 `brochure.*`(+ 보안·비교·단계 문구 재사용)·`config/plans.js`·`wiki-img` 그림·새 소식. `services/brochure` 가
 서버 시작·매일 0시에 **바뀐 때만** 다시 만든다(`dev-backend/generated/brochure`, git 제외). ★ 공개 주소는 만들어 둔 파일만 읽는다 — 요청이 크롬·DB 를 부르게 하지 않는다.
 ★ 소개자료 문구에 금액을 글자로 적지 않는다(`{{basic.price}}` · 가드 plancopy). 한 쪽이라도 넘치면 새 파일을 버리고 옛 파일을 둔다 → 문구를 고친 뒤 `node dev-backend/scripts/check-brochure.js`.
+
+**★ 2026-12-25 — /en/… 는 저장값·브라우저·계정 언어와 상관없이 첫 프레임부터 영어다.** 주소로 바로 연 경우는 `src/i18n.ts`(`startInEnglish`), 화면 안에서 옮겨 온 경우는 `EnglishRoute` 가 영어가 준비될 때까지 한 번 기다린다.
+로그인한 사람도 /en 에서는 영어로 두고(`AuthContext` 계정 언어 맞춤이 건너뜀) 나갈 때 `EnglishRoute` 가 계정 언어로 되돌린다. «/en 인가» 는 `utils/englishPath.ts` 하나.
+새 공개 페이지를 만들면 `i18n.ts` `isPublicFirstPath` 목록에도 넣는다 — 빠지면 번역 37개를 다 받고서야 글자가 나온다(그 페이지만 쓰는 묶음은 `publicFirstNs`). 검사 `node scripts/e2e/run.js --suite enfirst`.

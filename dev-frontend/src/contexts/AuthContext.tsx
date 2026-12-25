@@ -6,6 +6,7 @@ import { purgeRecentOf } from '../stores/recentVisits';
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import type { ReactNode } from 'react';
 import i18n from '../i18n';
+import { isEnglishPublicPath } from '../utils/englishPath';
 import { detectClientKind, isNativeApp } from '../services/native';
 import { setDatePrefs, type DateFormatPref, type TimeFormatPref, type WeekStartPref } from '../utils/dateFormat';
 import { clearPageCache } from '../lib/pageCache';
@@ -1183,6 +1184,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     if (!user?.language) return;
     const lng = String(user.language).toLowerCase();
     if (lng !== 'ko' && lng !== 'en') return;
+    // /en/… 은 계정 언어와 상관없이 영어 화면 — 다음에 열 때의 언어만 남긴다(나갈 때 EnglishRoute 가 되돌린다).
+    if (isEnglishPublicPath(window.location.pathname)) { i18n.services.languageDetector?.cacheUserLanguage?.(lng); return; }
     if (i18n.language === lng) return;
     i18n.changeLanguage(lng);  // i18next-browser-languagedetector 가 localStorage 도 자동 갱신
   }, [user?.language]);
