@@ -53,6 +53,8 @@ async function run() {
         });
         await b.sleep(2000);
         before = await page.evaluate(measure);
+        // 설문 편집 칸은 최대 760px 로 고정이라 접어도 안 넓어진다 — 글 편집기가 아니니 다음 행으로(2026-12-25: 남은 «[health] survey v2 secret» 이 맨 위)
+        if (await page.$('[data-testid="survey-editor"]')) before = { editorW: -1, grid: null };
       }
       // 검사 대상이 성립했는지부터 — 문서를 못 열었거나 편집에 못 들어갔으면 **판정 불가(실패)**
       if (!opened || !edited || before.editorW <= 0) {

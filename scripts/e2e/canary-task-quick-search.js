@@ -54,6 +54,7 @@ async function run() {
       await b.login(page);
       await b.goto(page, '/tasks');
       await b.dismissBlockers(page);
+      await page.waitForSelector('[data-testid="qtask-quick-search"]', { timeout: 15000 }).catch(() => null);   // 목록 머리는 늦게 뜬다
       await sleep(800);
 
       const btn = await page.evaluate(() => {

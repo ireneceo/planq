@@ -57,7 +57,8 @@ async function run() {
     await page.setViewport(v.vp); if (v.vp.isMobile) await page.setUserAgent(UA);
     await b.login(page);
     for (const c of CASES) {
-      await b.goto(page, c.path); await b.dismissBlockers(page); await sleep(900);
+      await b.goto(page, c.path); await b.dismissBlockers(page);
+      await page.waitForSelector(`[data-testid="${c.open}"]`, { timeout: 15000 }).catch(() => null); await sleep(900);   // 여는 버튼은 늦게 뜬다(2026-12-25)
       await page.evaluate((id) => document.querySelector(`[data-testid="${id}"]`)?.click(), c.open);
       let m = null; for (let i = 0; i < 15 && !m; i++) { await sleep(300); m = await measure(page); }
       const tag = `${v.key} · ${c.key}`;
@@ -66,7 +67,9 @@ async function run() {
       if (v.phone) {
         // ① 처음: 내용이 넘치면 버튼 줄은 화면 밖(내용 뒤) · 안 넘치면 바닥
         ok(`${tag} ① 버튼 줄 고정 안 됨(넘침=${overflow})`, overflow ? m.foot.t >= m.dlg.b - 1 : Math.abs(m.foot.b - m.dlg.b) <= 1, m);
-        await scrollEnd(page); const e = await measure(page);
+        await scrollEnd(page); let e = await measure(page);
+        // 늦게 온 칸(프로젝트·분류)이 내용을 늘리면 바닥이 멀어진다 — 높이가 그대로일 때까지 다시 내린다(최대 5번)
+        for (let i = 0; i < 5; i++) { await sleep(400); const n = await measure(page); if (n.sh === e.sh && n.st + n.ch >= n.sh - 2) { e = n; break; } await scrollEnd(page); e = await measure(page); }
         ok(`${tag} ② 끝까지 내리면 버튼 줄 보임·눌림 · 머리 위에 붙음`, e.foot.b <= e.dlg.b + 1 && e.footHit && Math.abs(e.head.t - e.dlg.t) <= 1, e);
         // ③ 키보드 흉내 — 보이는 높이 480
         await page.evaluate(() => { const d=[...document.querySelectorAll('[aria-modal="true"]')].pop(); d.scrollTop = 0; document.documentElement.style.setProperty('--vvh', '480px'); document.body.setAttribute('data-keyboard-up', '1'); });

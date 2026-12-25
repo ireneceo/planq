@@ -62,12 +62,22 @@ async function run() {
 
     // ② 메일 상세 툴바의 [상담으로 보내기]
     await page.setViewport({ width: 1440, height: 900, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
-    await b.goto(page, '/mail?folder=all');
-    await b.sleep(3000);
+    //   상대가 있는 메일로 잰다 — 맨 위 행이 우리 메일함이 스스로에게 보낸 알림(서버 인증서 등)이면 등록할 상대가 없어
+    //   [고객으로 등록] 이 없는 것이 맞다(2026-12-25 밤 검사 헛빨강). 고객 안 붙은 · 남이 보낸 최신 스레드를 고른다.
+    const { sequelize } = require('/opt/planq/dev-backend/config/database');
+    const [ext] = await sequelize.query(
+      `SELECT t.id FROM email_threads t JOIN email_accounts a ON a.id=t.account_id
+        WHERE t.business_id=5 AND t.client_id IS NULL
+          AND EXISTS (SELECT 1 FROM email_messages m WHERE m.thread_id=t.id AND m.direction='inbound')
+          AND NOT EXISTS (SELECT 1 FROM email_messages m WHERE m.thread_id=t.id AND LOWER(m.from_email)=LOWER(a.email))
+        ORDER BY t.id DESC LIMIT 1`, { type: 'SELECT' });
+    await b.goto(page, '/mail?folder=all' + (ext ? `&thread=${ext.id}` : ''));
+    await page.waitForSelector(ext ? '[data-testid="mail-extract-task"]' : '[data-testid="mail-thread-row"]', { timeout: 15000 }).catch(() => null);
+    await b.sleep(1500);
     // ★ 행 표식은 `mail-thread-row` 다. 처음에 `[data-testid^="mail-row-"]` 로 집었더니
     //   **뱃지**(`mail-row-reply-needed`)가 잡혀 상세가 열리지 않았고, 그 결과를 "버튼이 없다" 로
     //   보고했다 — 검사기가 거짓말한 것이다(memory feedback_false_fail_suspect_the_judge).
-    const opened = await page.evaluate(() => {
+    const opened = ext ? true : await page.evaluate(() => {
       const row = document.querySelector('[data-testid="mail-thread-row"]');
       if (row) { row.click(); return true; }
       return false;
