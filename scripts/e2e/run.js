@@ -281,7 +281,7 @@ const SUITES = {
   recstart: () => require('./canary-rec-start'),   // Q note 녹음 켜기 — 한 번에 켜짐·연타·떠나기·거부·폰 버튼 크기(2026-12-23) · STT 과금 2분
   pressshift: () => require('./canary-press-shift'),   // 누르는 순간 단추가 움직여 첫 클릭이 빗나가지 않는다(2026-12-25)
   midwidth: () => require('./canary-mid-width'),   // 노트북 폭 1024~1440 전 화면 글자·입력칸 눌림(2026-12-25) — MW_PART=1/3 로 나눠 돌릴 수 있다
-  longtext: () => require('./canary-long-text'),   // 긴 이름·이메일·회사명·주소가 고객 카드 밖으로 안 나감 23화면 × 360·390·820·1280 (2026-12-25)
+  longtext: () => require('./canary-long-text'),   // 긴 이름·이메일·회사명·주소가 고객 카드 밖으로 안 나감 24화면 × 360·390·820·1280 (2026-12-25)
   selectkb: () => require('./canary-select-keyboard'),   // 터치에서 셀렉트를 열어도 키보드가 안 올라온다(2026-12-23)
   recmulti: () => require('./canary-rec-multidevice'),   // Q note 여러 기기 녹음(2026-12-08) — 보는 기기·옮겨 녹음·다시 잇기 · 실제 말소리 wav · STT 과금 몇 분
   recindicator: () => require('./canary-rec-indicator'),   // Q note «녹음 중» 상시 표시(탭바·메뉴) + 노트 새 창·옮겨 녹음(2026-12-11) · 실제 말소리 wav · STT 과금 1~2분

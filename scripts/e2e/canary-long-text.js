@@ -13,6 +13,19 @@ const { crushedText } = require('./lib/crushed-text');
 
 const WIDTHS = [[360, 800], [390, 844], [820, 1180], [1280, 900]];
 const click = (sel) => async (page) => { await page.waitForSelector(sel, { timeout: 12000 }).catch(() => null); await page.evaluate((s) => document.querySelector(s)?.click(), sel); await b.sleep(1800); };
+/** 새 프로젝트 창에서 기존 고객 한 명을 골라 고객 줄을 만든다 — 긴 이름이 이메일 칸을 0 으로 눌렀다(2026-12-25) */
+const pickProjectClient = async (page) => {
+  await page.waitForSelector('button[aria-label="새 프로젝트"]', { timeout: 12000 });
+  await page.evaluate(() => document.querySelector('button[aria-label="새 프로젝트"]').click());
+  const pick = await page.waitForSelector('[data-testid="newproject-client-pick"] [class*="-control"]', { timeout: 12000 });
+  await pick.evaluate((e) => e.scrollIntoView({ block: 'center' })); await b.sleep(400);
+  await pick.click(); await page.waitForSelector('[role=option]', { timeout: 5000 });
+  await page.evaluate(() => ([...document.querySelectorAll('[role=option]')].find((o) => /@/.test(o.innerText)) || document.querySelector('[role=option]')).click());
+  await page.waitForSelector('[data-testid="newproject-client-row"]', { timeout: 5000 });
+  // 대조군 LT_CONTROL=1 — 고치기 전 모양(이름 폭 제한 없음)이면 빨강이어야 한다
+  if (process.env.LT_CONTROL) await page.evaluate(() => { document.querySelector('[data-testid="newproject-client-row"]').children[1].style.maxWidth = 'none'; });
+  await b.sleep(400);
+};
 /** need = 재기 전에 보여야 하는 것(없으면 미측정) */
 const SCENES = [
   { id: 'followup', as: 'admin', url: '/admin/followup', need: '[data-testid^="admin-followup-row-"]' },
@@ -38,6 +51,7 @@ const SCENES = [
   { id: 'chat-card', as: 'owner', url: '/talk/3247', need: '[data-testid="chat-profile-card-client"]' },
   { id: 'chat-settings', as: 'owner', url: '/talk/3247', open: click('[data-testid="chat-open-settings"]'), need: '[aria-modal="true"]' },
   { id: 'cards', as: 'owner', url: '/me/cards' },
+  { id: 'project-new-client', as: 'owner', url: '/projects', open: pickProjectClient, need: '[data-testid="newproject-client-row"]' },
 ];
 
 /** 브라우저 안: 응답 JSON 의 이름·이메일 칸을 긴 글자로 (화면만 · 저장 없음) */
