@@ -6,6 +6,7 @@
 // ★ 업종 주소(/directory/design)는 같은 화면에 제목만 바뀐다. 검색어는 주소 쿼리(?q=) — 검색 결과 주소는 색인하지 않는다(서버 생성물에 없다).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom';
+import { KEEP_SCROLL } from '../../utils/publicSurface';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import LandingLayout from '../../components/Landing/LandingLayout';
@@ -65,7 +66,7 @@ export default function DirectoryPage() {
     for (const [k, v] of Object.entries(patch)) { if (v) n.set(k, v); else n.delete(k); }
     setSp(n, { replace: true });
   };
-  const goCat = (c: string | null) => navigate(`${pre}/directory${c ? `/${c}` : ''}${sp.toString() ? `?${sp.toString()}` : ''}`);
+  const goCat = (c: string | null) => navigate(`${pre}/directory${c ? `/${c}` : ''}${sp.toString() ? `?${sp.toString()}` : ''}`, { state: KEEP_SCROLL });
 
   return (
     <LandingLayout transparentTop={false}>

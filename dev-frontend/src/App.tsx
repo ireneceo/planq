@@ -8,6 +8,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import ErrorBoundary from './components/Common/ErrorBoundary';
 import { isPopoutWindow, isAppSurface } from './utils/popout';
 import { isPublicSurfacePath, isPublicViewPath } from './utils/publicSurface';
+import PublicScrollManager from './components/Landing/PublicScrollManager';
 import { useAppI18nReady } from './hooks/useAppI18nReady';
 import { isNonAppPath } from './utils/nonAppPath';
 import TabMirror from './components/Tab/TabMirror';
@@ -323,6 +324,7 @@ function ShellApp() {
     <>
       {/* 랜딩 마케팅 측정(GTM) — 랜딩·가입 화면은 로그인 전이라 언제나 이 셸 트리다(services/marketingTags) */}
       <Suspense fallback={null}><MarketingTags /></Suspense>
+      <PublicScrollManager />
       <Suspense fallback={<PageLoadingFallback />}>
       <Routes>
         {/* Public routes */}

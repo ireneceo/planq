@@ -1,3 +1,5 @@
+import { isNonAppPath } from './nonAppPath';
+
 /**
  * 공개 표면(public surface) 판정 — 비로그인 방문자에게 노출되는 경로.
  *
@@ -53,3 +55,17 @@ export function isPublicSurfacePath(pathname: string): boolean {
 export function isPublicViewPath(pathname: string): boolean {
   return pathname.startsWith('/public/') || pathname.startsWith('/sign/') || pathname.startsWith('/c/');
 }
+
+/**
+ * 문서(창) 자체가 스크롤하는 공개 화면인가 — 이동 때 맨 위로·뒤로 가면 보던 자리(components/Landing/PublicScrollManager).
+ * 로그인 뒤 앱 화면과 팝아웃 창은 안쪽 상자가 스크롤하므로 아니다.
+ */
+const DOCUMENT_SCROLL_EXTRA = /^\/(directory|w|for|service\/check|account-deletion)(\/|$)/;
+const INNER_SCROLL_WINDOW = /^\/(memo|welcome|setup|[a-z]+-popout)(\/|$)/;
+export function isDocumentScrollPath(pathname: string): boolean {
+  return isPublicSurfacePath(pathname) || DOCUMENT_SCROLL_EXTRA.test(pathname)
+    || (isNonAppPath(pathname) && !INNER_SCROLL_WINDOW.test(pathname));
+}
+
+/** 같은 화면 안에서 주소만 바꾸는 이동(회사 찾기 업종 고르기)이 state 로 붙이는 표시 — 보던 자리를 둔다 */
+export const KEEP_SCROLL = { keepScroll: true } as const;

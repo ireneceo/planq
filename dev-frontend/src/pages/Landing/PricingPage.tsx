@@ -1,7 +1,6 @@
 // 요금제 페이지 — Free / Starter / Basic / Pro 4 plan + Addon + FAQ.
 // 2026-11-25 무료 재도입(docs/FREE_PLAN_PROPOSAL_2026-11-25.md) — 0원 칸 + «팀이라면 30일 팀 체험» + «무료 한도는 조정될 수 있음».
-import { useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
@@ -24,13 +23,6 @@ const Reveal: React.FC<{ children: React.ReactNode; as?: React.ElementType }> = 
 
 const PricingPage: React.FC = () => {
   const { t } = useTranslation('landing');
-  const { hash } = useLocation();
-  // 가입 화면 «조건 보기»(/pricing#referral) — 그 칸으로 내린다(첫 그림 뒤)
-  useEffect(() => {
-    if (hash !== '#referral') return;
-    const id = window.setTimeout(() => document.getElementById('referral')?.scrollIntoView({ block: 'start' }), 150);
-    return () => window.clearTimeout(id);
-  }, [hash]);
 
   return (
     <LandingLayout transparentTop={false}>

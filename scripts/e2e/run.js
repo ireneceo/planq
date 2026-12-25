@@ -232,6 +232,7 @@ const SUITES = {
   openaipixel: () => require('./canary-openaipixel'),   // OpenAI(ChatGPT 광고) 픽셀 — 랜딩 3개·홈만 · 입력 화면 0 · 주소 안 실림 · 동의 끄기 · 공지 7일 (OPX_CONTROL=1 대조군)
   enfirst: () => require('./canary-en-first'),   // 한국어 브라우저로 /en/… 를 열어도 첫 프레임부터 영어 · KO/EN·한국어 주소·로그인 그대로 (2026-12-25)
   brochure: () => require('./canary-brochure'),   // 소개자료 PDF 내려받기 — 공개 주소·PDF 구조·/brochure 3폭·들어가는 길 (BROCHURE_CONTROL=1 대조군, 2026-12-24)
+  publicscroll: () => require('./canary-public-scroll'),   // 공개 페이지 이동 스크롤(2026-12-25) — 새 화면 맨 위·뒤로 보던 자리·#항목 3폭 (PSCROLL_CONTROL=1 대조군)
   landinggnb: () => require('./canary-landing-gnb'),   // 랜딩 상단 메뉴 정리(2026-10-12 Fable) — 메뉴 5·리소스·문의 버튼·시트·소개 순서 4폭 (LGNB_CONTROL=1 대조군)
   landingreveal: () => require('./canary-landing-reveal'),   // 공개 페이지 스크롤 등장 구역 — 긴 목록·전 페이지 3폭 (2026-12-22 /insights 빈 화면) (LRV_CONTROL=1 대조군)
   landingoverlay: () => require('./canary-landing-overlay'),   // 랜딩 폰·태블릿 펼침 메뉴 ↔ 동의 띠·설정 창·Q helper 순서(2026-12-17) 4폭 (LOV_CONTROL=1 대조군)

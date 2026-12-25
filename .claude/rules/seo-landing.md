@@ -61,3 +61,7 @@ dev 에만 있는 글이 운영에 샌다(그래서 배포 rsync 가 생성물�
 **★ 2026-12-25 — /en/… 는 저장값·브라우저·계정 언어와 상관없이 첫 프레임부터 영어다.** 주소로 바로 연 경우는 `src/i18n.ts`(`startInEnglish`), 화면 안에서 옮겨 온 경우는 `EnglishRoute` 가 영어가 준비될 때까지 한 번 기다린다.
 로그인한 사람도 /en 에서는 영어로 두고(`AuthContext` 계정 언어 맞춤이 건너뜀) 나갈 때 `EnglishRoute` 가 계정 언어로 되돌린다. «/en 인가» 는 `utils/englishPath.ts` 하나.
 새 공개 페이지를 만들면 `i18n.ts` `isPublicFirstPath` 목록에도 넣는다 — 빠지면 번역 37개를 다 받고서야 글자가 나온다(그 페이지만 쓰는 묶음은 `publicFirstNs`). 검사 `node scripts/e2e/run.js --suite enfirst`.
+
+**★ 2026-12-25 — 공개 페이지 이동의 스크롤은 `components/Landing/PublicScrollManager` 한 곳.** 새 화면 = 맨 위 · 뒤로/앞으로 = 보던 자리(본문이 늦게 와도 다시 맞춤) ·
+주소의 `#id` = 그 항목 · 같은 화면의 거르기(`?q=`)와 언어(/en)만 바뀜 = 그대로. 페이지에 `window.scrollTo(0,0)` 을 넣지 않는다(뒤로 와도 맨 위로 튄다).
+경로가 바뀌는 거르기는 `navigate(…, { state: KEEP_SCROLL })`. 대상 경로 판정 `utils/publicSurface` `isDocumentScrollPath`(로그인 뒤 앱 화면·팝아웃은 아님). 검사 `--suite publicscroll`.

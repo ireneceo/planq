@@ -57,7 +57,6 @@ const BlogPostPage: React.FC = () => {
   useEffect(() => {
     let alive = true;
     setStatus('loading');
-    window.scrollTo(0, 0);
     fetch(`/api/blog/posts/${encodeURIComponent(slug)}?lang=${lang}`) // lang = 영상 제목 언어(본문은 두 언어 다 온다)
       .then((r) => r.json())
       .then((j) => {
