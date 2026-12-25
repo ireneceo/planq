@@ -806,7 +806,7 @@
       "err": {
         "tooMany": "문서·파일은 각각 {{max}}개까지 연결할 수 있습니다.",
         "no_readable_material": "읽을 수 있는 자료가 없습니다 — 붙여넣기 글이나 다른 자료를 더하세요.",
-        "usage_limit": "이번 달 Cue 사용 한도를 다 썼습니다.",
+        "usage_limit": "이번 달에 쓸 수 있는 Cue 가 남아 있지 않아요.",
         "ai_unavailable": "Cue 가 지금 응답하지 않습니다. 잠시 후 다시 시도하세요.",
         "ai_unparsable": "Cue 결과를 읽지 못했습니다. 다시 시도하세요.",
         "text_too_long": "붙여넣기 글이 너무 깁니다(8,000자까지).",

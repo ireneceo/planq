@@ -828,15 +828,14 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
       except Exception:
         pass
       return
-    _quota = await check_quota(session_business_id, seconds=1)
+    _quota = await check_quota(session_business_id, seconds=1, user_id=user['user_id'])
     _over = _quota is not None and _quota.get('ok') is False
     # 유예 중이던 녹음이 잠깐 끊겼다 다시 이어진 것은 받는다(새 녹음은 막는다) — 끝나는 시각은 그대로
     if _over and not (_is_customer_limit(_quota) and quota_grace.left(session_id) > 0):
       # 사유가 다르면 안내도 달라야 한다 — "우리 플랜 한도 초과"와 "플랫폼 크레딧 소진"은
       #   사용자가 할 수 있는 일이 정반대다(전자는 플랜 조정, 후자는 기다리는 것뿐).
       #   프론트는 message 로 문구를 고르므로 message 자체를 갈라 보낸다.
-      _msg = ('platform_credit_exhausted'
-              if _quota.get('reason') == 'platform_credit_exhausted'
+      _msg = (_quota.get('reason') if _quota.get('reason') in ('platform_credit_exhausted', 'member_cap_exceeded')
               else 'qnote_quota_exceeded')
       try:
         await websocket.send_json({
@@ -1400,7 +1399,8 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
       quota_warned = True
       # 다 썼지만 하던 녹음은 30분 이어 준다 — 끝나는 시각에 아래 루프가 멈춘다
       try:
-        await websocket.send_json({'type': 'quota_warning', 'grace': True, 'remaining_seconds': int(quota_grace.begin(session_id))})
+        await websocket.send_json({'type': 'quota_warning', 'grace': True, 'member': q.get('reason') == 'member_cap_exceeded',
+                                   'remaining_seconds': int(quota_grace.begin(session_id))})
       except Exception:
         pass
       return True
@@ -1418,7 +1418,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
       return False
     quota_warned = True
     try:
-      await websocket.send_json({'type': 'quota_warning', 'remaining_seconds': int(wall)})
+      await websocket.send_json({'type': 'quota_warning', 'member': q.get('scope') == 'member', 'remaining_seconds': int(wall)})
     except Exception:
       pass
     return True
@@ -1433,7 +1433,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
       flushed_bytes += delta_bytes
       segment_seq = seq + 1
       flush_fail_streak = 0
-      q = await check_quota(session_business_id, seconds=1)
+      q = await check_quota(session_business_id, seconds=1, user_id=user['user_id'])
       # ★ 고객 한도일 때만 유예·멈춤으로 간다(_is_customer_limit). 우리 쪽 추정 잔액(platform_credit_exhausted)으로 도는 녹음을 끊고 «한도 초과» 라고
       #   말하면 우리 문제를 고객에게 결제하라는 셈이다 — 진짜 소진이면 Deepgram 이 직접 거절한다(2026-12-23 Fable).
       if await _warn_quota(q):
@@ -1684,12 +1684,12 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
     while True:
       # 비용폭탄 C1 — 월 한도를 넘긴 뒤 유예 30분이 끝났다. 마지막 1분 사이 승인됐을 수 있어 한 번 더 묻는다.
       if quota_grace.active(session_id) and quota_grace.left(session_id) <= 0:
-        _q = await check_quota(session_business_id, seconds=1)
+        _q = await check_quota(session_business_id, seconds=1, user_id=user['user_id'])
         if _q is not None and _q.get('ok'):
           await _warn_quota(_q)   # 유예를 지우고 화면의 안내도 걷는다
           continue
         try:
-          await websocket.send_json({'type': 'error', 'message': 'qnote_quota_exceeded'})
+          await websocket.send_json({'type': 'error', 'message': 'member_cap_exceeded' if (_q or {}).get('reason') == 'member_cap_exceeded' else 'qnote_quota_exceeded'})
           # 번호 없이 끊으면 화면이 «연결이 끊겨 녹음이 멈췄어요» 로 덮어쓴다 — 한도로 멈춘 것을 말해야 한다(2026-12-23)
           await websocket.close(code=4030)
         except Exception:

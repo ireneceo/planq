@@ -1,3 +1,4 @@
+import { signalLimitReached, MEMBER_CAP_HEADER } from '../utils/limitSignal';
 import { confirmLeaveAsync } from '../services/recordingGuard';
 import type { NavPrefs } from '../config/navPrefs';
 import type { NavFavorites } from '../config/navFavorites';
@@ -579,22 +580,8 @@ const apiFetch = async (url: string, options: ApiFetchOptions = {}): Promise<Res
     }
   }
 
-  // 422 plan quota — 글로벌 이벤트로 LimitReachedDialog 띄움. 호출자는 그대로 응답 받음.
-  // ★ 413 도 같이 본다 (2026-09-14) — 파일 업로드 쿼터는 **413** 으로 나간다(routes/files.js).
-  //   여기서 422 만 보고 있어서 **저장 공간이 가득 찼을 때 아무 창도 안 떴다.**
-  //   크기 초과(file_size_exceeded)는 제외한다 — 그 안내는 업로드 줄에 인라인으로 붙고,
-  //   해결책이 "플랜 업그레이드" 가 아니라 "Drive 연결·프로젝트에 올리기" 라 창이 거짓말이 된다.
-  if (response.status === 422 || response.status === 413) {
-    try {
-      const j = await response.clone().json();
-      const quotaRe = response.status === 413
-        ? /storage_quota_exceeded/
-        : /quota_exceeded|feature_not_in_plan|subscription_inactive/;
-      if (j?.code && quotaRe.test(String(j.code))) {
-        window.dispatchEvent(new CustomEvent('planq:limit-reached', { detail: j }));
-      }
-    } catch { /* noop */ }
-  }
+  // 한도에 막힌 응답 → 한도 창(utils/limitSignal). 호출자는 그대로 응답 받음.
+  await signalLimitReached(response);
   // 409 workspace_stale — 다른 창·기기에서 워크스페이스가 바뀌었다. 호출자는 그대로 응답 받음.
   if (!isAuthEndpoint) await signalWorkspaceStale(response);
 
@@ -658,7 +645,7 @@ function xhrSend(url: string, body: FormData, token: string | null, opts?: ApiUp
       //   `retryAfterMsOf`), 값이 안 와서 늘 기본 15초로 떨어졌다 — 서버가 실제로 준 값은 54초였다.
       //   실측으로 잡았다: 리셋 3초를 주입했는데 화면이 «15초 후» 라고 말했다.
       //   ★ 열거식이라 새 헤더를 쓰려면 여기 한 줄을 늘려야 한다. 그게 보이도록 이름을 적어 둔다.
-      for (const h of ['RateLimit-Reset', 'RateLimit-Remaining', 'Retry-After']) {
+      for (const h of ['RateLimit-Reset', 'RateLimit-Remaining', 'Retry-After', MEMBER_CAP_HEADER]) {
         const v = xhr.getResponseHeader(h);
         if (v) headers.set(h, v);
       }
@@ -690,18 +677,7 @@ const apiUpload = async (url: string, body: FormData, opts?: ApiUploadOptions): 
       try { window.dispatchEvent(new Event('planq:session-expired')); } catch { /* noop */ }
     }
   }
-  // 업로드는 쿼터를 413 으로 돌려준다 — 위 apiFetch 와 같은 술어.
-  if (res.status === 422 || res.status === 413) {
-    try {
-      const j = await res.clone().json();
-      const quotaRe = res.status === 413
-        ? /storage_quota_exceeded/
-        : /quota_exceeded|feature_not_in_plan|subscription_inactive/;
-      if (j?.code && quotaRe.test(String(j.code))) {
-        window.dispatchEvent(new CustomEvent('planq:limit-reached', { detail: j }));
-      }
-    } catch { /* noop */ }
-  }
+  await signalLimitReached(res);   // 업로드 쿼터는 413 — apiFetch 와 같은 술어
   await signalWorkspaceStale(res);
   return res;
 };

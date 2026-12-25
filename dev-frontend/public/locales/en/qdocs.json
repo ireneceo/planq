@@ -1388,7 +1388,7 @@
       "llm": "Cue isn't responding right now. Please try again shortly.",
       "truncated": "Too many changes to receive at once. Split the instruction into smaller requests.",
       "invalid": "Couldn't read Cue's response. Please try again.",
-      "quota": "You've used this month's Cue allowance. You can raise it in your plan.",
+      "quota": "You have no Cue actions left to use this month. Your owner or an admin can raise the limit.",
       "rate": "Too many requests. Try again in a minute.",
       "generic": "Something went wrong. Please try again shortly."
     },

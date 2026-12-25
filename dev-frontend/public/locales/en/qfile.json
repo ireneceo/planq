@@ -77,7 +77,7 @@
       "unread": "{{n}} messages weren't checked because Cue didn't respond. Press again to continue from there."
     },
     "err": {
-      "quota": "This month's Cue usage limit is used up.",
+      "quota": "You have no Cue actions left to use this month.",
       "tooMany": "Please try again in a moment.",
       "busy": "Already searching this file. Try again when it finishes.",
       "generic": "Couldn't find tasks. Please try again."

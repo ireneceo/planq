@@ -357,7 +357,7 @@
     "aiDraft": "Cue draft",
     "dismiss": "No reply needed",
     "waitingDays": "{{n}} {{n, plural(one: day; other: days)}} waiting",
-    "aiLimitExceeded": "You've used all Cue actions this month.",
+    "aiLimitExceeded": "You have no Cue actions left to use this month.",
     "aiHint": "Tell Cue what you want to say and it drafts the reply · leave empty to let it decide",
     "aiInstructionPlaceholder": "Ask Cue to revise (e.g., more polite · emphasize price · shorter) · Enter",
     "aiInstructionLabel": "Ask Cue",

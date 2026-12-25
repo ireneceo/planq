@@ -155,7 +155,7 @@
     "no_rows": "No person rows found in the register.",
     "file_too_large": "Files up to 10MB.",
     "file_required": "Choose a file.",
-    "cue_quota_exceeded": "This month's Cue quota is used up.",
+    "cue_quota_exceeded": "You have no Cue actions left to use this month.",
     "storage_quota_exceeded": "Not enough storage.",
     "no_statement": "Upload a register first.",
     "adjustment_open": "An unconfirmed adjustment run already exists. Finish it first.",

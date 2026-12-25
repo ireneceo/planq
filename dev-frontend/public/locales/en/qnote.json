@@ -285,7 +285,10 @@
     "quota": {
       "soon": "This month's recording time ends in about {{minutes}} min. This recording continues for up to 30 minutes after that, but new recordings can't start. Your records, notes and everything else keep working.",
       "grace": "This month's recording time is used up. This recording continues for about {{minutes}} more min, then transcription stops. Your records, notes and everything else keep working.",
-      "stopped": "This month's recording time is used up, so transcription has stopped. Your records, notes and everything else keep working."
+      "stopped": "This month's recording time is used up, so transcription has stopped. Your records, notes and everything else keep working.",
+      "soonMember": "Your recording limit for this month, set by your admin, ends in about {{minutes}} min. This recording continues for up to 30 minutes after that, but new recordings can't start. Your records, notes and everything else keep working.",
+      "graceMember": "You've used your recording limit for this month, set by your admin. This recording continues for about {{minutes}} more min, then transcription stops. Your records, notes and everything else keep working.",
+      "stoppedMember": "Transcription isn't available because of the recording limit your admin set. Your records, notes and everything else keep working."
     },
     "sameLang": {
       "text": "This note is set to translate {{lang}} into {{lang}}, so no translation appears.",
@@ -675,7 +678,8 @@
     "errGeneric": "Upload failed.",
     "processingNotice": "Turning the recording into text. It will appear here automatically when it is done.",
     "failedNotice": "Transcription failed. Please try uploading the file again.",
-    "translateHint": "When on, each line gets a translation in the chosen language after transcription. This can make the note take a little longer."
+    "translateHint": "When on, each line gets a translation in the chosen language after transcription. This can make the note take a little longer.",
+    "errMemberCap": "This file is longer than what's left of your recording limit this month. Ask your owner or an admin to raise it."
   },
   "link": {
     "project": "Project",

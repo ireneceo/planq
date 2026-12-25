@@ -148,7 +148,7 @@ async def upload_audio(
                         detail=f'audio too long ({int(duration//60)}min, max {MAX_DURATION_SECONDS//3600}h)')
 
   # ── 과금 사전 게이트 — ★업로드는 fail-closed ──
-  quota = await check_quota(business_id, int(duration))
+  quota = await check_quota(business_id, int(duration), user_id=uid)
   if quota is None:
     # None = Node 미도달 또는 키 미설정. 키가 있는데 못 갔으면 거부한다.
     if os.getenv('INTERNAL_API_KEY'):

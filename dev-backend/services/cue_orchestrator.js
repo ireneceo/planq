@@ -50,19 +50,23 @@ function currentYearMonth() {
 }
 
 // ─── 사용량 한도 검사 — plan engine 경유 ───
-async function checkUsageLimit(businessId /*, plan */) {
+// automatic = 사람이 시키지 않은 일(자동 답변·맡은 업무·상태 표시) — 멤버별 한도를 보지 않는다
+async function checkUsageLimit(businessId, { automatic = false } = {}) {
   const ym = currentYearMonth();
   const rows = await CueUsage.findAll({ where: { business_id: businessId, year_month: ym } });
   const total = rows.reduce((s, r) => s + (r.action_count || 0), 0);
   const limit = await planEngine.getLimit(businessId, 'cue_actions_monthly');
   const effectiveLimit = limit === Infinity ? Number.MAX_SAFE_INTEGER : limit;
-  return { total, limit: effectiveLimit, remaining: Math.max(0, effectiveLimit - total), over: total >= effectiveLimit };
+  const out = { total, limit: effectiveLimit, remaining: Math.max(0, effectiveLimit - total), over: total >= effectiveLimit };
+  if (out.over || automatic) return out;
+  const mine = await require('./memberLimit').check(businessId, require('./aiUsageContext').currentOwner().userId, 'cue', 1);
+  return mine.ok ? out : { ...out, over: true, member_cap: true };
 }
 
 // ─── 사용량 기록 (UPSERT) ───
 // opts.count       — 횟수(한도)에 더할 값. 기본 = 기능 무게(cueWeight, 표에 없으면 1). **0 이면 실비만 남기고 한도는 건드리지 않는다**(Cue 카드 제안 턴 'help_card').
 //                    한도 합산(getCueActionsThisMonth)은 action_count 를 더하므로 0 행은 구조적으로 한도에 안 든다 — 제외 목록이 필요 없다.
-// opts.userId — 시킨 사람(멤버별 집계). 안 주면 요청 문맥의 사람, 그것도 없으면 «자동 처리».
+// opts.userId — 시킨 사람(멤버별 집계). 안 주면 요청 문맥의 사람, 그것도 없으면 «자동 처리». opts.automatic = 사람이 시키지 않은 일.
 // opts.cachedTokens — inputTokens 중 공급자 프롬프트 캐시 적중분(단가 1/10). 안 주면 0(정가 — 실비보다 작게 적지 않는다).
 async function recordUsage(businessId, actionType, model, inputTokens, outputTokens, opts = {}) {
   // 기본 count = 그 기능의 무게(config/plans.cueWeight — 2026-12-06 · 사전 검사와 같은 표). 호출부가 count 를 주면 그 값(0 = 실비만).
@@ -113,7 +117,7 @@ async function recordUsage(businessId, actionType, model, inputTokens, outputTok
       { where: { id: row.id } },
     );
   }
-  await require('./memberUsage').record(businessId, actionType, count, opts.userId);   // 같은 횟수를 «누가» 로도(멤버별 화면 — 한도는 위 cue_usage 만 본다)
+  await require('./memberUsage').record(businessId, actionType, count, opts.automatic ? 0 : opts.userId);   // 같은 횟수를 «누가» 로도(멤버별 화면 — 한도는 위 cue_usage 만 본다)
   if (count > 0) require('./usageLimitNotice').check(businessId, 'cue');   // 80%·100% 에 대표·관리자에게(기다리지 않는다)
   return { cost, ym };
 }
@@ -284,7 +288,7 @@ async function respondToMessage({ message, conversation, business, client }) {
   }
 
   // 3. 월 한도 확인
-  const usage = await checkUsageLimit(business.id);
+  const usage = await checkUsageLimit(business.id, { automatic: true });
   if (usage.over) {
     return { skipped: true, reason: 'usage_limit_exceeded', usage };
   }

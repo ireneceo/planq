@@ -122,6 +122,17 @@
         "comm": "Mail and chat",
         "digest": "Summaries and translation",
         "other": "Other"
+      },
+      "cap": {
+        "title": "Monthly limit",
+        "cue": "Cue",
+        "qnote": "Recording",
+        "unit_cue": "times",
+        "unit_qnote": "hours",
+        "none": "No limit",
+        "off": "Off",
+        "of": "limit {{amount}}",
+        "hint": "Leave it empty for no limit, or enter 0 to turn it off for this member. Automatic work, tasks assigned to Cue and automatic chat translation are never blocked. If the limit is reached while recording, that recording continues for up to 30 minutes."
       }
     }
   },

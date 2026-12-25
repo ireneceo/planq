@@ -465,6 +465,8 @@ export interface MemberUsageLine { cue: { total: number; groups: Record<string, 
 export interface MemberUsageRow extends MemberUsageLine {
   user_id: number; left: boolean; name: string; name_localized: Record<string, string> | null;
   display_name: string | null; display_name_localized: Record<string, string> | null;
+  limitable: boolean;   // 대표·나간 멤버에게는 한도를 못 건다
+  caps: { cue: number | null; qnote: number | null };   // 월 한도 — null 제한 없음 · 0 끔 · cue 횟수 / qnote 분
 }
 export interface MemberUsage {
   month: string; last: boolean; scope: 'all' | 'self'; groups: string[]; members: MemberUsageRow[];
@@ -472,6 +474,17 @@ export interface MemberUsage {
 }
 export const fetchMemberUsage = (businessId: number, last = false) =>
   limitCall<MemberUsage>(`/api/plan/${businessId}/usage/members${last ? '?month=last' : ''}`);
+
+/** 멤버 월 한도 정하기(대표·관리자) — null = 제한 없음 · 0 = 끔 · cue 횟수 / qnote 분 */
+export async function setMemberCap(businessId: number, userId: number, kind: LimitKind, monthlyCap: number | null): Promise<void> {
+  const r = await apiFetch(`/api/plan/${businessId}/member-limits/${userId}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, monthly_cap: monthlyCap }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!j.success) throw new Error(j.message || `HTTP ${r.status}`);
+}
+export const requestMemberCap = (businessId: number, kind: LimitKind) =>
+  limitCall<{ requested: boolean; already_today: boolean }>(`/api/plan/${businessId}/member-limits/request`, { kind });
 
 // 따로 발행된 애드온 청구(일할·별도) 중 안 낸 것 — /status.pending_addon_payments
 export interface PendingAddonPayment {

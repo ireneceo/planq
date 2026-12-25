@@ -806,7 +806,7 @@
       "err": {
         "tooMany": "You can link up to {{max}} {{max, plural(one: document; other: documents)}} and {{max}} {{max, plural(one: file; other: files)}}.",
         "no_readable_material": "Nothing readable — paste some text or add other materials.",
-        "usage_limit": "This month's Cue usage limit has been reached.",
+        "usage_limit": "You have no Cue actions left to use this month.",
         "ai_unavailable": "Cue is not responding right now. Please try again shortly.",
         "ai_unparsable": "Could not read Cue's result. Please try again.",
         "text_too_long": "The pasted text is too long (8,000 characters max).",

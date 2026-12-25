@@ -690,6 +690,8 @@ sync_database() {
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-usage-topups.js 2>&1 | tail -5"
   # 2026-12-24 멤버별 Cue 횟수 — cue_usage_member 표(멱등). ★ PM2 reload 앞 — 없으면 한도·AI 는 그대로 돌고 멤버별 기록만 빈다.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-cue-usage-member.js 2>&1 | tail -5"
+  # 2026-12-25 멤버별 AI 월 한도 — ai_member_limits 표(멱등). ★ PM2 reload 앞 — 없으면 한도 저장만 500(AI 는 그대로).
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-ai-member-limits.js 2>&1 | tail -5"
   # 사용 통계 5표(2026-12-14 · docs/ADMIN_USAGE_ANALYTICS_DESIGN.md) — 멱등. 라우트·밤 크론이 이 표를 쓰므로 reload 전.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-usage-analytics.js 2>&1 | tail -5"
   # 2026-12-08 Q note 다국어 회의 — qnote_usage_events.stream_count·stt_seconds(멱등). ★ PM2 reload 앞 — 없으면 모든 녹음의 사용량 기록(INSERT)이 실패한다.

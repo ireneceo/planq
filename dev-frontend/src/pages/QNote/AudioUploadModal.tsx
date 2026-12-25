@@ -83,7 +83,7 @@ export default function AudioUploadModal({ open, businessId, projectId = null, u
       const status = (e as Error & { status?: number }).status;
       if (status === 429) setError(t('audioUpload.errRateLimited') as string);
       else if (status === 409) setError(t('audioUpload.errBusy') as string);
-      else if (status === 402) setError(t('audioUpload.errQuota') as string);
+      else if (status === 402) setError(t(/member_cap_exceeded/.test(msg) ? 'audioUpload.errMemberCap' : 'audioUpload.errQuota') as string);
       else if (status === 503) setError(t('audioUpload.errUnavailable') as string);
       else if (/duration/.test(msg)) setError(t('audioUpload.errCorrupt') as string);
       else if (/too long/.test(msg)) setError(t('audioUpload.errTooLong') as string);

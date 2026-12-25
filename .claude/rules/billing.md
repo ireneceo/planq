@@ -178,3 +178,6 @@ paths:
 
 - **안 낸 충전 닫기는 `usageTopup.cancelUnpaid` 하나** (2026-12-25) — 대표·관리자는 «하나도 안 썼고 입금 통보 전» 만(쓴 뒤 취소가 되면 공짜), 플랫폼 관리자는 미입금이면 언제나.
 - **멤버별 사용량은 `services/memberUsage` 한 곳** (2026-12-25 · D90 ⑤) — 한도 원장은 `cue_usage` 그대로, `cue_usage_member` 는 «누가» 만 나눈다(사람 없는 일 = user 0). 월 합계만 내고 날짜·제목·금액·순위는 응답에 넣지 않는다. 검사 `check-member-usage.js` · `e2e/member-usage-canary.js`.
+- **멤버별 월 한도는 `services/memberLimit.check` 하나 · 문은 둘** (2026-12-25 · D90 ⑥) — `plan.can(use_cue·use_qnote)` 와 `cue_orchestrator.checkUsageLimit`(메일·번역·추출 등)이 같은 함수를 부른다. 새 AI 기능은 둘 중 하나만 지나면 걸린다.
+  사람이 시키지 않은 일은 `automatic: true` 로 부르고 **기록도** `recordUsage(..., { automatic: true })` — 요청 문맥(ALS)이 뒷일까지 이어져, 안 적으면 마지막에 말한 사람 몫이 된다.
+  워크스페이스 한도가 먼저 · 행 없음/NULL = 제한 없음 · 0 = 끔 · 대표·Cue(role ai)에는 못 건다 · 관리자도 자기 한도는 스스로 못 바꾼다. 막힌 응답에는 `X-Planq-Member-Cap` 표지가 붙고 화면은 `utils/limitSignal` 이 «내 한도» 창을 띄운다(충전·플랜을 말하지 않는다). 검사 `check-member-limits.js` · `e2e/member-limits-canary.js`.

@@ -322,7 +322,7 @@ async function extractTags(docId) {
   let overLimit = false;
   try {
     const cueOrch = require('./cue_orchestrator');
-    const usage = await cueOrch.checkUsageLimit(doc.business_id);
+    const usage = await cueOrch.checkUsageLimit(doc.business_id, { automatic: true });
     overLimit = usage.over;
   } catch { /* checkUsageLimit 실패 시 통과 (best-effort) */ }
   if (!isEnabled() || overLimit) {

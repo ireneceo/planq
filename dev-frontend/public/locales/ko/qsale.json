@@ -282,7 +282,7 @@
     "refreshing": "요약 만드는 중…",
     "empty": "접점이 쌓이면 요약이 만들어집니다",
     "unavailable": "Cue 를 잠시 사용할 수 없어요",
-    "usageLimit": "이번 달 Cue 사용 한도를 다 썼어요",
+    "usageLimit": "이번 달에 쓸 수 있는 Cue 가 남아 있지 않아요",
     "noItems": "요약할 접점이 아직 없어요",
     "section": {
       "situation": "상황",
@@ -348,7 +348,7 @@
     "aiFilled": "Cue 가 채운 값입니다 — 확인하고 고칠 수 있어요",
     "aiNotFound": "뽑을 정보를 찾지 못했습니다. 직접 입력해 주세요.",
     "aiFailed": "Cue 가 채우지 못했습니다. 직접 입력해 주세요.",
-    "aiUsageLimit": "이번 달 Cue 사용량을 다 썼습니다.",
+    "aiUsageLimit": "이번 달에 쓸 수 있는 Cue 가 남아 있지 않아요.",
     "aiEmpty": "붙여넣은 내용이 없습니다.",
     "noteKindLabel": "상담 종류",
     "noteLabel": "상담 내용 (선택)",

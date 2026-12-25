@@ -282,7 +282,7 @@
     "refreshing": "Writing the summary…",
     "empty": "A summary appears once there are touchpoints",
     "unavailable": "Cue is temporarily unavailable",
-    "usageLimit": "You've used this month's Cue allowance",
+    "usageLimit": "You have no Cue actions left to use this month",
     "noItems": "No touchpoints to summarize yet",
     "section": {
       "situation": "Situation",
@@ -348,7 +348,7 @@
     "aiFilled": "Filled by Cue — review and edit as needed",
     "aiNotFound": "Nothing to extract. Please type it in.",
     "aiFailed": "Cue couldn't fill it in. Please type it in.",
-    "aiUsageLimit": "You've used up this month's Cue quota.",
+    "aiUsageLimit": "You have no Cue actions left to use this month.",
     "aiEmpty": "Nothing was pasted.",
     "noteKindLabel": "Consultation type",
     "noteLabel": "Consultation note (optional)",

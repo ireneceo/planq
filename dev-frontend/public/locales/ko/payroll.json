@@ -155,7 +155,7 @@
     "no_rows": "대장에서 사람 행을 찾지 못했습니다.",
     "file_too_large": "10MB 이하 파일만 올릴 수 있습니다.",
     "file_required": "파일을 고르세요.",
-    "cue_quota_exceeded": "이번 달 Cue 사용량을 다 썼습니다.",
+    "cue_quota_exceeded": "이번 달에 쓸 수 있는 Cue 가 남아 있지 않아요.",
     "storage_quota_exceeded": "저장 공간이 부족합니다.",
     "no_statement": "먼저 대장을 올리세요.",
     "adjustment_open": "아직 확정 안 된 정정 회차가 있습니다. 그 회차를 먼저 마무리하세요.",

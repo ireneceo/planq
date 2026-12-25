@@ -38,7 +38,7 @@ async function translateForBilingual(text, languages, businessId = null) {
   if (businessId) {
     try {
       const { checkUsageLimit } = require('./cue_orchestrator');
-      const usage = await checkUsageLimit(businessId);
+      const usage = await checkUsageLimit(businessId, { automatic: true });   // 대화 번역은 저절로 돈다 — 멤버 한도로 끊으면 받는 사람이 못 읽는다
       if (usage.over) {
         return { detected_language: null, translations: null, fallback: true, reason: 'usage_limit_exceeded' };
       }
@@ -115,7 +115,7 @@ JSON RULES:
     if (businessId) {
       try {
         const { recordUsage } = require('./cue_orchestrator');
-        await recordUsage(businessId, 'translation', model, input_tokens || 0, output_tokens || 0);
+        await recordUsage(businessId, 'translation', model, input_tokens || 0, output_tokens || 0, { automatic: true });
       } catch (e) { console.warn('[translation] recordUsage failed', e.message); }
     }
     // ★ 2026-11-04 — 두 언어가 다 원문과 같으면 번역이 아니다(단방향 번역의 untranslated_echo 와 같은 규칙).

@@ -533,7 +533,7 @@ async function extractTaskCandidates({ conversationId, userId, businessId }) {
 
     // 워크스페이스 월 Cue 한도 검사 — 초과 시 추출 skip (다음 cron 사이클에 다시 시도)
     try {
-      const usage = await checkUsageLimit(businessId);
+      const usage = await checkUsageLimit(businessId, { automatic: !userId });
       if (usage.over) {
         console.warn('[task_extractor] usage limit exceeded — skip', { businessId, total: usage.total, limit: usage.limit });
         return { extracted: 0, skipped: 'usage_limit_exceeded' };
@@ -547,7 +547,7 @@ async function extractTaskCandidates({ conversationId, userId, businessId }) {
     );
 
     // 사용량 기록
-    await recordUsage(businessId, 'task_extraction', MODEL, llmResult.input_tokens, llmResult.output_tokens);
+    await recordUsage(businessId, 'task_extraction', MODEL, llmResult.input_tokens, llmResult.output_tokens, { userId, automatic: !userId });
 
     // JSON 파싱
     let extracted = [];
@@ -754,13 +754,13 @@ NOT tasks: notices that something is already done (발행 완료·결제 완료�
 
   // 제목도 함께 본다 — 한글 제목 + 영문 템플릿 본문에서 업무 제목이 영어로 나오던 것을 막는다.
   const language = detectLang(messagesText, 'ko', thread.subject);
-  try { const usage = await checkUsageLimit(businessId); if (usage.over) return { candidates: [], skipped: 'usage_limit_exceeded' }; } catch { /* best-effort */ }
+  try { const usage = await checkUsageLimit(businessId, { automatic: !userId }); if (usage.over) return { candidates: [], skipped: 'usage_limit_exceeded' }; } catch { /* best-effort */ }
 
   const llmResult = await callLLMJson(
     buildExtractionMessages({ messagesText, memberNames, language, participants: participantNote, materialHead: `Subject: ${flatText(thread.subject || '')}`, dateBlock: mailDateBlock }),
     { temperature: 0.1, maxTokens: 1500 },
   );
-  await recordUsage(businessId, 'task_extraction', MODEL, llmResult.input_tokens, llmResult.output_tokens);
+  await recordUsage(businessId, 'task_extraction', MODEL, llmResult.input_tokens, llmResult.output_tokens, { userId, automatic: !userId });
 
   let extracted = [];
   try { const parsed = JSON.parse(llmResult.content); extracted = Array.isArray(parsed.tasks) ? parsed.tasks : []; } catch { extracted = []; }
@@ -849,7 +849,7 @@ async function extractNoteTaskCandidates({ text, title, qnoteSessionId, userId, 
 
   const messagesText = clean.slice(0, 8000);
   const language = detectLang(messagesText, 'ko', title);
-  try { const usage = await checkUsageLimit(businessId); if (usage.over) return { candidates: [], skipped: 'usage_limit_exceeded' }; } catch { /* best-effort */ }
+  try { const usage = await checkUsageLimit(businessId, { automatic: !userId }); if (usage.over) return { candidates: [], skipped: 'usage_limit_exceeded' }; } catch { /* best-effort */ }
 
   // ★ 2026-09-19 — 이미 이 세션에서 뽑힌 것을 **모델에게 알려준다.** 제목 대조만으로는 못 막는다:
   //   [다시 추출] 을 누르면 모델이 **같은 일을 다른 문장으로** 내놓아 비슷한 후보가 쌓였다
@@ -870,7 +870,7 @@ async function extractNoteTaskCandidates({ text, title, qnoteSessionId, userId, 
     buildExtractionMessages({ messagesText, memberNames, language, participants: note, materialHead: `Title: ${flatText(title || '')}`, extraSystem: alreadyBlock }),
     { temperature: 0.1, maxTokens: 1500 },
   );
-  await recordUsage(businessId, 'task_extraction', MODEL, llmResult.input_tokens, llmResult.output_tokens);
+  await recordUsage(businessId, 'task_extraction', MODEL, llmResult.input_tokens, llmResult.output_tokens, { userId, automatic: !userId });
 
   let extracted = [];
   try { const parsed = JSON.parse(llmResult.content); extracted = Array.isArray(parsed.tasks) ? parsed.tasks : []; } catch { extracted = []; }

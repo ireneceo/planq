@@ -367,6 +367,12 @@ async function can(businessId, action, ctx = {}) {
   return { ...result, exempt: !!exempt };
 }
 
+// 멤버별 월 한도(services/memberLimit) — 워크스페이스 한도를 통과한 뒤에만. ctx.automatic = 사람이 시키지 않은 일.
+function memberGate(businessId, kind, needed, ctx) {
+  if (ctx.automatic) return { ok: true };
+  return require('./memberLimit').check(businessId, ctx.userId || require('./aiUsageContext').currentOwner().userId, kind, needed);
+}
+
 async function canInner(businessId, action, ctx = {}) {
   const { plan, biz, active, inTrial } = await getBusinessPlan(businessId);
   if (!biz) return { ok: false, reason: 'business_not_found' };
@@ -464,7 +470,8 @@ async function canInner(businessId, action, ctx = {}) {
       if (cur + needed > limits.cue_actions_monthly) {
         return { ok: false, reason: 'cue_quota_exceeded', limit: limits.cue_actions_monthly, current: cur, needed };
       }
-      return { ok: true };
+      const mine = await memberGate(businessId, 'cue', needed, ctx);
+      return mine.ok ? { ok: true } : mine;
     }
     case 'send_survey': {
       // 설문 발송 월 한도 — 받는 사람 1명 = 1건(수동·자동 공통, docs/SURVEY_V2_DESIGN.md §7.4).
@@ -487,7 +494,12 @@ async function canInner(businessId, action, ctx = {}) {
         return { ok: false, reason: 'qnote_quota_exceeded', limit: limitMinutes, current: Math.floor(curSeconds / 60) };
       }
       // 남은 시간(차감 초) — 녹음 화면이 «곧 멈춰요» 를 미리 알린다(q-note live). 한도가 없으면 null
-      return { ok: true, remaining_seconds: limitSeconds === Infinity ? null : Math.max(0, limitSeconds - curSeconds) };
+      const mine = await memberGate(businessId, 'qnote', neededSeconds, ctx);
+      if (!mine.ok) return mine;
+      const left = limitSeconds === Infinity ? null : Math.max(0, limitSeconds - curSeconds);
+      // 이 멤버 몫이 먼저 끝나면 그 시간으로 — 화면이 «충전» 이 아니라 «내 한도» 를 말하게 scope 를 같이 준다
+      if (mine.left != null && (left == null || mine.left < left)) return { ok: true, remaining_seconds: mine.left, scope: 'member' };
+      return { ok: true, remaining_seconds: left };
     }
     case 'public_listing': {
       // PlanQ «회사 찾기»·공개 주소(/w/) 노출 자격 (2026-11-20 · docs/WORKSPACE_PUBLIC_PAGE_DESIGN.md §6.5 · Irene 결정 ⑤ 가)
@@ -594,6 +606,9 @@ function buildQuotaError(checkResult, businessId) {
     conversations_quota_exceeded: { message: '대화방 수 한도 초과', message_en: 'Conversation limit exceeded' },
     cue_quota_exceeded: { message: 'Cue AI 월 사용 한도 초과', message_en: 'Cue monthly limit exceeded' },
     qnote_quota_exceeded: { message: 'Q Note 월 녹음 시간 한도 초과', message_en: 'Q Note monthly minutes exceeded' },
+    member_cap_exceeded: checkResult.off
+      ? { message: '관리자가 이 기능을 꺼 두었어요.', message_en: 'Your admin has turned this off for you.' }
+      : { message: '이번 달 내 사용 한도를 다 썼어요. 한도는 워크스페이스 관리자가 정해요.', message_en: "You've used your allowance for this month. Your workspace admin sets this limit." },
     feature_not_in_plan: { message: '현재 플랜에서 지원되지 않는 기능', message_en: 'Feature not in your plan' },
     subscription_inactive: { message: '구독이 비활성화 상태입니다', message_en: 'Subscription is inactive' },
   };

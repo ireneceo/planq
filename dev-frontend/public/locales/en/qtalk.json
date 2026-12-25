@@ -600,7 +600,7 @@
     },
     "ai": {
       "menu": "Cue draft",
-      "limit": "You've used all of this month's Cue usage.",
+      "limit": "You have no Cue actions left to use this month.",
       "unavailable": "Cue is unavailable right now. Please try again shortly.",
       "needInstruction": "Tell Cue in one line what to write.",
       "tooMany": "Too many requests. Please try again in a moment.",

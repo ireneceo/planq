@@ -73,7 +73,8 @@ async def check_membership(user_id: int, business_id: int) -> Optional[bool]:
   return None
 
 
-async def check_quota(business_id: int, seconds: int = 1) -> Optional[dict]:
+async def check_quota(business_id: int, seconds: int = 1, user_id: Optional[int] = None) -> Optional[dict]:
+  # user_id = 녹음하는 사람 — 관리자가 정한 멤버별 월 한도까지 본다(Node services/memberLimit)
   key = _key()
   if not key:
     return None
@@ -81,7 +82,7 @@ async def check_quota(business_id: int, seconds: int = 1) -> Optional[dict]:
     async with httpx.AsyncClient(timeout=2.0) as client:
       r = await client.get(
         f'{_node_base()}/api/internal/qnote/can',
-        params={'business_id': business_id, 'seconds': seconds},
+        params={'business_id': business_id, 'seconds': seconds, **({'user_id': int(user_id)} if user_id else {})},
         headers={'x-internal-api-key': key},
       )
       if r.status_code == 200:

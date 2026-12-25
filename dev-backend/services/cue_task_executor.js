@@ -272,7 +272,7 @@ async function executeForTaskInner(taskId, opts = {}) {
   // 워크스페이스 월 Cue 한도 검사 — 초과 시 실행 skip (인박스 누적 방지)
   const cueOrch = require('./cue_orchestrator');
   try {
-    const usage = await cueOrch.checkUsageLimit(biz.id);
+    const usage = await cueOrch.checkUsageLimit(biz.id, { automatic: true });
     if (usage.over) {
       await audit({
         task, cueUserId, actingForUserId: ctx.principalId,

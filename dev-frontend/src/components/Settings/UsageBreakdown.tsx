@@ -4,10 +4,11 @@
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { fetchMemberUsage, type MemberUsage, type MemberUsageLine } from '../../services/plan';
+import { fetchMemberUsage, type LimitKind, type MemberUsage, type MemberUsageLine, type MemberUsageRow } from '../../services/plan';
 import { displayName } from '../../utils/displayName';
 import { formatDay } from '../../utils/dateFormat';
 import { SegmentedBtn, SegmentedToggle } from '../Common/segmentedToggle';
+import MemberCapField from './MemberCapField';
 import { useTopupCopy } from '../Common/useTopupCopy';
 
 interface Props { businessId: number; byType: Record<string, number> | null | undefined; total: number }
@@ -15,7 +16,7 @@ interface Props { businessId: number; byType: Record<string, number> | null | un
 const UsageBreakdown: React.FC<Props> = ({ businessId, byType, total }) => {
   const { t, i18n } = useTranslation('plan');
   const { amountOf } = useTopupCopy();
-  const [tab, setTab] = useState<'type' | 'member'>('type');
+  const [tab, setTab] = useState<'type' | 'member'>(() => (new URLSearchParams(window.location.search).get('usage') === 'members' ? 'member' : 'type'));   // 알림 링크 ?usage=members
   const [last, setLast] = useState(false);
   const [data, setData] = useState<MemberUsage | null>(null);
   const [failed, setFailed] = useState(false);
@@ -30,18 +31,32 @@ const UsageBreakdown: React.FC<Props> = ({ businessId, byType, total }) => {
   }, [tab, businessId, last]);
 
   const types = Object.entries(byType || {}).sort((a, b) => b[1] - a[1]);
-  const row = (id: number, name: string, x: MemberUsageLine, left = false) => {
+  const capText = (kind: LimitKind, m?: MemberUsageRow) => {
+    const cap = m && !last ? m.caps[kind] : null;
+    return cap === null ? null : <em data-testid={`usage-cap-${kind}-${m?.user_id}`}>{cap === 0 ? t('usage.member.cap.off') : t('usage.member.cap.of', { amount: amountOf(kind, cap) })}</em>;
+  };
+  const saved = (uid: number, kind: LimitKind, cap: number | null) => setData((d) => d && { ...d, members: d.members.map((m) => (m.user_id === uid ? { ...m, caps: { ...m.caps, [kind]: cap } } : m)) });
+  const row = (id: number, name: string, x: MemberUsageLine, left = false, m?: MemberUsageRow) => {
+    const canSet = !!m?.limitable && data?.scope === 'all' && !last;
     const parts = (data?.groups || []).filter((g) => x.cue.groups[g] > 0);
     const shown = open === id;
     return (
       <Item key={id} data-testid={`usage-member-${id}`}>
-        <Head type="button" aria-expanded={shown} disabled={!parts.length} onClick={() => setOpen(shown ? null : id)}>
+        <Head type="button" aria-expanded={shown} disabled={!parts.length && !canSet} onClick={() => setOpen(shown ? null : id)}>
           <Name>{left ? t('usage.member.left', { name }) : name}</Name>
-          <Num><small>Cue</small>{amountOf('cue', x.cue.total)}</Num>
-          <Num><small>{t('usage.member.recording')}</small>{amountOf('qnote', Math.round(x.qnote.seconds / 60))}{x.qnote.meetings > 0 && <em>{t('usage.member.meetings', { count: x.qnote.meetings })}</em>}</Num>
-          <Caret aria-hidden $on={shown} $hide={!parts.length}>▾</Caret>
+          <Num><small>Cue</small>{amountOf('cue', x.cue.total)}{capText('cue', m)}</Num>
+          <Num><small>{t('usage.member.recording')}</small>{amountOf('qnote', Math.round(x.qnote.seconds / 60))}{x.qnote.meetings > 0 && <em>{t('usage.member.meetings', { count: x.qnote.meetings })}</em>}{capText('qnote', m)}</Num>
+          <Caret aria-hidden $on={shown} $hide={!parts.length && !canSet}>▾</Caret>
         </Head>
-        {shown && <Parts>{parts.map((g) => <span key={g}>{t(`usage.member.group.${g}`)} <b>{amountOf('cue', x.cue.groups[g])}</b></span>)}</Parts>}
+        {shown && parts.length > 0 && <Parts>{parts.map((g) => <span key={g}>{t(`usage.member.group.${g}`)} <b>{amountOf('cue', x.cue.groups[g])}</b></span>)}</Parts>}
+        {shown && canSet && m && (
+          <Caps data-testid={`usage-caps-${id}`}>
+            <CapTitle>{t('usage.member.cap.title')}</CapTitle>
+            <MemberCapField key={`cue-${id}`} businessId={businessId} userId={id} kind="cue" cap={m.caps.cue} onSaved={(c) => saved(id, 'cue', c)} />
+            <MemberCapField key={`qnote-${id}`} businessId={businessId} userId={id} kind="qnote" cap={m.caps.qnote} onSaved={(c) => saved(id, 'qnote', c)} />
+            <CapHint>{t('usage.member.cap.hint')}</CapHint>
+          </Caps>
+        )}
       </Item>
     );
   };
@@ -76,7 +91,7 @@ const UsageBreakdown: React.FC<Props> = ({ businessId, byType, total }) => {
       {tab === 'member' && data && (
         <>
           <List data-testid="usage-members">
-            {data.members.map((m) => row(m.user_id, displayName(m, i18n.language), m, m.left))}
+            {data.members.map((m) => row(m.user_id, displayName(m, i18n.language), m, m.left, m))}
             {data.auto && (data.auto.cue.total > 0 || data.auto.qnote.seconds > 0) && row(0, t('usage.member.auto') as string, data.auto)}
             {!!data.before && <Before data-testid="usage-before">{t('usage.member.before', { amount: amountOf('cue', data.before) })}</Before>}
           </List>
@@ -117,3 +132,6 @@ const Num = styled.span`
 `;
 const Caret = styled.span<{ $on: boolean; $hide: boolean }>`color: #64748B; visibility: ${(p) => (p.$hide ? 'hidden' : 'visible')}; transform: ${(p) => (p.$on ? 'rotate(180deg)' : 'none')};`;
 const Parts = styled.div`display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0 12px 10px; font-size: 0.75rem; color: #475569; b { font-weight: 600; color: #0F172A; }`;
+const Caps = styled.div`display: flex; flex-direction: column; gap: 8px; margin: 0 12px; padding: 10px 0 12px; border-top: 1px solid #E2E8F0;`;
+const CapTitle = styled.div`font-size: 0.8125rem; font-weight: 600; color: #0F172A;`;
+const CapHint = styled.div`font-size: 0.75rem; line-height: 1.6; color: #64748B;`;

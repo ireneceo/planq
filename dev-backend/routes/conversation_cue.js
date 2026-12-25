@@ -51,7 +51,7 @@ async function addCueParticipant(conv) {
 
 async function statePayload(conv) {
   const business = await Business.findByPk(conv.business_id, { attributes: ['id', 'cue_mode', 'cue_paused'] });
-  const usage = await require('../services/cue_orchestrator').checkUsageLimit(conv.business_id).catch(() => null);
+  const usage = await require('../services/cue_orchestrator').checkUsageLimit(conv.business_id, { automatic: true }).catch(() => null);
   const unlimited = usage && usage.limit >= Number.MAX_SAFE_INTEGER;
   return {
     room_mode: cueReplyMode.roomChoice(conv),

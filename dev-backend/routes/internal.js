@@ -253,7 +253,7 @@ router.post('/audit', async (req, res, next) => {
 });
 
 // Q Note 월 한도 게이트 — Deepgram 연결 전 hard-block 판정.
-// GET /api/internal/qnote/can?business_id=N&seconds=S
+// GET /api/internal/qnote/can?business_id=N&seconds=S&user_id=U  (user_id = 녹음하는 사람 — 멤버별 한도)
 router.get('/qnote/can', async (req, res, next) => {
   try {
     const bizId = Number(req.query.business_id);
@@ -273,8 +273,8 @@ router.get('/qnote/can', async (req, res, next) => {
       });
     }
     aiOutage.reportOk('deepgram', aiOutage.LEDGER_FP, 'ok_call', ['estimate_block']);
-    const r = await planEngine.can(bizId, 'use_qnote', { seconds });
-    if (!r.ok) require('../services/usageLimitNotice').check(bizId, 'qnote', { blocked: true });
+    const r = await planEngine.can(bizId, 'use_qnote', { seconds, userId: Number(req.query.user_id) || 0 });
+    if (!r.ok && r.reason === 'qnote_quota_exceeded') require('../services/usageLimitNotice').check(bizId, 'qnote', { blocked: true });
     return successResponse(res, r);
   } catch (err) { next(err); }
 });

@@ -192,3 +192,5 @@ surface `drawer`(Q helper) / `talk`·`mail`(우측 패널 — 대상마다 1개,
 > **2026-12-23 — AI 멈춤 알림(D83)** — `ai_outage_incidents`(우리 문제로 멈춘 사건 — 제공사·종류·키 지문당 열린 것 하나, 보낸 횟수·다음 발송 때) · `usage_limit_notices`(고객 한도 80·100% 알림과 멤버 요청을 «한 번만» 보내는 자리 — UNIQUE 가 중복 발송을 막는다). 둘 다 `scripts/migrate-ai-outage.js`(멱등 · 배포 슬롯). 모델 없이 `services/aiOutage.js`·`services/usageLimitNotice.js` 만 읽고 쓴다.
 
 > **2026-12-25 — `cue_usage_member`**(business_id · year_month_key · user_id 0 = 자동 · action_type · action_count, UNIQUE 4칸) — 멤버별 Cue 횟수. 백필 없음. `migrate-cue-usage-member.js`(배포 슬롯, reload 앞).
+
+> **2026-12-25 — `ai_member_limits`**(business_id · user_id · kind cue\|qnote · monthly_cap NULL=제한 없음 0=끔, cue 횟수/qnote 분 · set_by, UNIQUE 3칸) — 멤버별 AI 월 한도. 백필 없음. `migrate-ai-member-limits.js`(배포 슬롯, reload 앞).

@@ -1305,6 +1305,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
     }
 
     if (ev.type === 'error') {
+      if (ev.message === 'member_cap_exceeded') { setQuotaLeft({ seconds: 0, member: true }); return; }   // 내 한도 — QuotaBar 가 말한다
       setLiveError(liveErrorText(ev.message));
       return;
     }
@@ -1346,7 +1347,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       return;
     }
     if (ev.type === 'quota_ok') { setQuotaLeft(null); return; }
-    if (ev.type === 'quota_warning') { setQuotaLeft({ seconds: Math.max(1, ev.remaining_seconds), grace: ev.grace }); return; }
+    if (ev.type === 'quota_warning') { setQuotaLeft({ seconds: Math.max(1, ev.remaining_seconds), grace: ev.grace, member: ev.member }); return; }
     if (ev.type === 'settings_reloaded') {
       if (ev.needs_restart) requestRestartRef.current();
       return;
@@ -1362,7 +1363,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       clearInterim();
       flushPending();
       setLiveError(ev.type === 'closed' && ev.code === 4030 ? null : recorderStopText(ev, t));   // 한도로 멈춘 것은 QuotaBar 가 말한다
-      if (ev.type === 'closed' && ev.code === 4030) setQuotaLeft({ seconds: 0 });
+      if (ev.type === 'closed' && ev.code === 4030) setQuotaLeft((q) => ({ seconds: 0, member: q?.member }));
       setPhase((p) => (p === 'recording' ? 'paused' : p));
       return;
     }

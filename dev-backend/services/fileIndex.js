@@ -100,7 +100,7 @@ async function indexFile(fileId, opts = {}) {
 
     // 비용이 나가는 지점 — 플랜 게이트를 여기서 본다(임베딩은 Cue 월 한도와 같은 카운터를 쓴다).
     const plan = require('./plan');
-    const allowed = await plan.can(file.business_id, 'use_cue').catch(() => ({ allowed: true }));
+    const allowed = await plan.can(file.business_id, 'use_cue', { automatic: true }).catch(() => ({ allowed: true }));
     if (allowed && allowed.allowed === false) return { indexed: false, reason: 'plan_blocked' };
 
     const text = await extractFileText(file, { maxChars: INDEX_MAX_CHARS });

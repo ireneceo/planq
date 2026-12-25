@@ -153,4 +153,27 @@ async function request(businessId, kind, requesterName) {
   return { sent: true };
 }
 
-module.exports = { KINDS, kindOfReason, usageOf, check, request };
+const MEMBER_COPY = {
+  ko: { cue: 'Cue', qnote: 'Q note 녹음', t: (n, k) => `${n} 님이 ${k} 월 한도를 늘려 달라고 요청했어요`,
+    b: (cap, used) => (cap ? `지금 한도 ${cap} · 이번 달 ${used} 사용. 멤버별 사용량에서 한도를 바꿀 수 있어요.` : '지금은 꺼져 있어요. 멤버별 사용량에서 켤 수 있어요.') },
+  en: { cue: 'Cue', qnote: 'Q note recording', t: (n, k) => `${n} asked for a higher monthly ${k} limit`,
+    b: (cap, used) => (cap ? `Current limit ${cap} · ${used} used this month. You can change it under usage by member.` : 'It is turned off now. You can turn it on under usage by member.') },
+};
+/** 멤버가 «내 한도» 를 늘려 달라고 — 그 사람·종류·한도당 하루 1번. 결제는 말하지 않는다(워크스페이스 몫은 남아 있다). */
+async function memberRequest(businessId, userId, kind, { cap, used }) {
+  if (!(await claim(businessId, kind, `m${userId}`, cap, new Date().toISOString().slice(0, 10)))) return { sent: false };
+  const { notify } = require('../routes/notifications');
+  const me = await User.findByPk(userId, { attributes: ['name'] });
+  const m = await BusinessMember.findOne({ where: { business_id: businessId, user_id: userId }, attributes: ['name'] });
+  const who = (m && m.name) || (me && me.name) || 'PlanQ';
+  for (const u of (await managers(businessId)).filter((x) => x.id !== userId)) {
+    const lang = String(u.language || 'ko').startsWith('en') ? 'en' : 'ko'; const L = MEMBER_COPY[lang]; const amount = (v) => COPY[lang].amountOf(kind, v);
+    await notify({
+      userId: u.id, businessId, eventKind: 'system', title: L.t(who, L[kind]), body: L.b(cap ? amount(cap) : '', amount(used)),
+      link: `${LINK}?usage=members`, ctaLabel: COPY[lang].cta, tag: `member-limit-${businessId}-${userId}-${kind}`, skipChannels: ['email'],
+    }).catch((e) => console.warn('[usageLimitNotice]', e.message));
+  }
+  return { sent: true };
+}
+
+module.exports = { KINDS, kindOfReason, usageOf, check, request, memberRequest };

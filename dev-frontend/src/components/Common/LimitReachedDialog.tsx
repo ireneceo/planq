@@ -11,6 +11,7 @@ import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { fetchStatus, fetchAddons, fetchMemberUsage, type MemberUsageRow } from '../../services/plan';
 import { useTopupCopy } from './useTopupCopy';
 import LimitApproveAction from './LimitApproveAction';
+import MemberCapAction from './MemberCapAction';
 import FileCleanupModal from './FileCleanupModal';
 import { formatBytes } from '../../services/files';
 import { formatDay } from '../../utils/dateFormat';
@@ -22,6 +23,7 @@ interface LimitDetail {
   message_en?: string;
   limit?: number | null;
   current?: number;
+  kind?: 'cue' | 'qnote';   // member_cap_exceeded
   needed?: number;   // 이 일이 쓰는 Cue 횟수(1 보다 클 때만 온다)
   upgrade_url?: string;
   alternatives?: string[];
@@ -40,6 +42,7 @@ const CODE_TO_KEY: Record<string, { titleKey: string; descKey: string; addonHint
   needs_drive_for_large_file:   { titleKey: 'limit.needsDrive.title', descKey: 'limit.needsDrive.desc' },
   cue_quota_exceeded:           { titleKey: 'limit.cue.title',       descKey: 'limit.cue.desc',       addonHintKey: 'limit.cue.addon', addonCode: 'cue_200_once' },
   qnote_quota_exceeded:         { titleKey: 'limit.qnote.title',     descKey: 'limit.qnote.desc',     addonHintKey: 'limit.qnote.addon', addonCode: 'qnote_5h' },
+  member_cap_exceeded:          { titleKey: 'limit.member.title',    descKey: 'limit.member.desc' },   // 관리자가 정한 내 한도 — 결제·플랜을 말하지 않는다
   feature_not_in_plan:          { titleKey: 'limit.feature.title',   descKey: 'limit.feature.desc' },
   subscription_inactive:        { titleKey: 'limit.inactive.title',  descKey: 'limit.inactive.desc' },
 };
@@ -126,15 +129,20 @@ const LimitReachedDialog: React.FC = () => {
   if (!detail) return cleanupModal;
 
   const code = detail.code || '';
+  // 관리자가 정한 내 한도(D90 ⑥) — 워크스페이스 몫은 남아 있어 충전·플랜 단추를 두지 않는다
+  const myCap = code === 'member_cap_exceeded';
+  const capKind = detail.kind === 'qnote' || code === 'qnote_quota_exceeded' ? 'qnote' : 'cue';
+  const capOff = myCap && detail.limit === 0;
   const map = CODE_TO_KEY[code] || { titleKey: 'limit.generic.title', descKey: 'limit.generic.desc' };
   // 앱에서는 «플랜·구독» 이 들어간 제목도 중립 변형(_native)으로(3.1.3(f) · 2026-11-29)
-  const title = t(purchaseCopyKeys(map.titleKey), detail.message || code);
+  const title = myCap ? t(capOff ? 'limit.member.offTitle' : 'limit.member.title', { what: t(`limit.member.what_${capKind}`) }) as string : t(purchaseCopyKeys(map.titleKey), detail.message || code);
   // 버튼(아래 CTA)은 이미 숨기지만 설명문이 "상위 플랜으로 업그레이드하세요" 라고 말한다 —
   // App Store 3.1.1 은 유도 문구 자체를 금지하므로 네이티브에선 _native 변형으로 대체한다.
   // 조금 남았는데 무거운 일이 막힌 경우 — «다 썼어요» 는 거짓이라 필요한 횟수와 남은 횟수를 말한다
   const left = detail.limit != null && detail.current != null ? detail.limit - detail.current : 0;
   const desc = (code === 'cue_quota_exceeded' && detail.needed && left > 0
     ? t('limit.cue.descNeeds', { n: detail.needed, left, defaultValue: '이 작업은 Cue {{n}}회가 필요한데 이번 달 {{left}}회 남았어요.' })
+    : myCap ? t(capOff ? 'limit.member.offDesc' : 'limit.member.desc')
     : t(purchaseCopyKeys(map.descKey), { defaultValue: detail.message_en || '' })) as string;
   // App Store 3.1.1 — add-on 안내 문구는 가격·구매 방법을 담고 있어 네이티브에선 숨긴다.
   // "구매를 웹으로 안내하는 문구도 두지 않는다"(utils/purchase) 원칙과 정렬.
@@ -150,7 +158,7 @@ const LimitReachedDialog: React.FC = () => {
   const isPhoneWidth = typeof window !== 'undefined' && window.innerWidth <= BP.phone;
   const fmtDay = (iso: string | null | undefined) => formatDay(iso);
   // 저장 공간은 바이트로 온다 — 524288000 을 그대로 보이지 않는다
-  const fmtQty = (n: number) => (detail?.code === 'storage_quota_exceeded' ? formatBytes(n) : n.toLocaleString());
+  const fmtQty = (n: number) => (detail?.code === 'storage_quota_exceeded' ? formatBytes(n) : myCap ? amountOf(capKind, n) : n.toLocaleString());
   type HelpCard = { key: string; title: string; desc: string; action?: { label: string; testid: string; onClick: () => void } };
   const helpCards: HelpCard[] = [];
   let helpHead = '';
@@ -172,15 +180,15 @@ const LimitReachedDialog: React.FC = () => {
         action: isAdminish ? { label: t('limit.help.driveCta') as string, testid: 'limit-help-drive', onClick: () => { close(); navigate('/business/settings/storage'); } } : undefined,
       });
     }
-  } else if (code === 'cue_quota_exceeded' || code === 'qnote_quota_exceeded') {
-    const isCue = code === 'cue_quota_exceeded';
+  } else if (code === 'cue_quota_exceeded' || code === 'qnote_quota_exceeded' || myCap) {
+    const isCue = capKind === 'cue';
     helpHead = t('limit.help.aiHead') as string;
     helpCards.push({
       key: 'noai',
       title: t('limit.help.noAiTitle') as string,
       desc: t(isCue ? (isPhoneWidth ? 'limit.help.noAiCuePhone' : 'limit.help.noAiCue') : 'limit.help.noAiQnote') as string,
     });
-    if (helpInfo?.resetsAt) {
+    if (helpInfo?.resetsAt && !capOff) {
       helpCards.push({ key: 'reset', title: t('limit.help.resetTitle') as string, desc: t('limit.help.resetDesc', { date: fmtDay(helpInfo.resetsAt) }) as string });
     }
   } else if (code === 'members_quota_exceeded') {
@@ -226,7 +234,7 @@ const LimitReachedDialog: React.FC = () => {
       <Card onClick={e => e.stopPropagation()}>
         <Title>{title}</Title>
         {desc && <Desc>{desc}</Desc>}
-        {(detail.limit != null || detail.current != null) && (
+        {(detail.limit != null || detail.current != null) && !capOff && (
           <Stats>
             {detail.current != null && (<span>{t('limit.current', '현재')}: <b>{fmtQty(detail.current)}</b></span>)}
             {detail.limit != null && (<span>{t('limit.maximum', '한도')}: <b>{fmtQty(detail.limit)}</b></span>)}
@@ -258,6 +266,7 @@ const LimitReachedDialog: React.FC = () => {
         {(code === 'cue_quota_exceeded' || code === 'qnote_quota_exceeded') && bizId && (
           <LimitApproveAction businessId={bizId} kind={code === 'cue_quota_exceeded' ? 'cue' : 'qnote'} zIndex={10000} />
         )}
+        {myCap && bizId && <MemberCapAction businessId={bizId} kind={capKind} />}
         {helpCards.length === 0 && detail.alternatives && detail.alternatives.length > 0 && (
           <AltList>{detail.alternatives.map((a, i) => <li key={i}>{a}</li>)}</AltList>
         )}
@@ -293,7 +302,7 @@ const LimitReachedDialog: React.FC = () => {
             <PrimaryBtn type="button" data-testid="limit-trial-switch" disabled={switching} onClick={doTrialSwitch}>
               {trialSwitch.fromFree ? t('limit.teamTrial.cta') : t(`limit.trialSwitch.cta_${trialSwitch.next}`)}
             </PrimaryBtn>
-          ) : canPurchaseInApp() && !detail.exempt && (
+          ) : canPurchaseInApp() && !detail.exempt && !myCap && (
             <PrimaryBtn type="button" onClick={() => { close(); navigate(upgradeUrl); }}>
               {t('limit.cta', '플랜·Add-on 보기')}
             </PrimaryBtn>

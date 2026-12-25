@@ -1441,7 +1441,16 @@
         "not_available": "Top-ups aren't available right now."
       }
     },
-    "mine": "My usage this month"
+    "mine": "My usage this month",
+    "member": {
+      "title": "You've used your {{what}} limit for this month",
+      "desc": "Your workspace owner or admin sets this limit. If you need more, ask them to raise it.",
+      "offTitle": "Your admin has turned off {{what}} for you",
+      "offDesc": "If you need it, ask your owner or an admin to turn it on.",
+      "what_cue": "Cue",
+      "what_qnote": "recording",
+      "request": "Ask for a higher limit"
+    }
   },
   "trialBanner": {
     "trial": {

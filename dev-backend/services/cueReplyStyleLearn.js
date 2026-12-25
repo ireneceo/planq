@@ -30,7 +30,7 @@ async function learnForBusiness(businessId) {
   const pendingNow = await CueKnowledge.count({ where: { business_id: businessId, scope: 'workspace', kind: 'reply_style', status: 'pending' } });
   if (pendingNow >= PENDING_CAP) return { businessId, skipped: 'pending_cap' };
   const planEngine = require('./plan');
-  const can = await planEngine.can(businessId, 'use_cue', { actions: 1 });
+  const can = await planEngine.can(businessId, 'use_cue', { actions: 1, automatic: true });
   if (!can.ok) return { businessId, skipped: 'plan_limit' };
 
   const sample = rows.map((r, i) => (r.action === 'edited'
