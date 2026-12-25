@@ -7,7 +7,7 @@
 //   ② 목적 «강의» → 역할이 «듣는 쪽» 으로 따라감 · 역할을 직접 누른 뒤에는 목적을 바꿔도 안 따라감
 //   ③ 녹음 멈춘 노트(실제 말소리로 질문 1개) — «듣는 쪽»: 카드 배지 «들린 질문» · 회색 카드 · 자동 답 없음 ·
 //      [답 찾기] 가 흰 외곽선(빨강 아님) · 상단 «내 역할» 토글이 보이고 «듣는 쪽» 이 눌려 있음 · 입력칸 기본 «노트에게 묻기» ·
-//      «말할 답» 탭 이름이 «AI 설명»
+//      «말할 답» 탭 이름이 «설명»(2026-12-24 D92 — 옛 «AI 설명»)
 //   ④ 토글로 «답하는 쪽» → 서버 값이 answer · 배지 «답할 질문» · 강조색(양성 대조군: ③ 과 다른 판정) · «다음 질문부터» 안내 줄 ·
 //      [내 질문이에요] → 확인창에 사라질 카드 수(취소)
 //   ⑤ 녹음이 끝난 노트 — 역할은 토글이 아니라 글씨(바꿔도 달라지는 동작이 없다)
@@ -192,7 +192,7 @@ async function run() {
       let n = await page.evaluate(probeNote);
       push(`${vp.name}/③ 듣는 쪽 — 배지 «들린 질문» · 회색 · [답 찾기] 흰 외곽선`, n.card && n.badge === '들린 질문' && n.badgeSeen && /148, 163, 184/.test(n.border) && n.findSeen && n.findText === '답 찾기' && /255, 255, 255/.test(n.findBg),
         `카드 ${n.card} · 배지 «${n.badge}» 보임 ${n.badgeSeen} · 왼선 ${n.border} · 버튼 «${n.findText}» ${n.findBg} 보임 ${n.findSeen}`);
-      push(`${vp.name}/③ 듣는 쪽 — 기본 탭 «노트에게 묻기» · 다른 탭 이름 «AI 설명» · [내 질문이에요] 없음`, n.askOn && n.sayTab === 'AI 설명' && !n.mineSeen,
+      push(`${vp.name}/③ 듣는 쪽 — 기본 탭 «노트에게 묻기» · 다른 탭 이름 «설명» · [내 질문이에요] 없음`, n.askOn && n.sayTab === '설명' && !n.mineSeen,
         `묻기 선택 ${n.askOn} · 탭 «${n.sayTab}» · 내 질문이에요 ${n.mineSeen}`);
       push(`${vp.name}/③ 상단 «내 역할» 토글이 보임 · 듣는 쪽 눌림 · 가로 넘침 없음`, n.toggleSeen.length === 2 && n.toggleSeen.every(Boolean) && n.toggleChecked === 'qnote-my-role-listen' && !n.overflowX,
         `보임 [${n.toggleSeen}] · 눌림 ${n.toggleChecked} · 넘침 ${n.overflowX}`);
