@@ -131,6 +131,6 @@ paths:
 - 회귀 `cd dev-backend && node scripts/check-file-to-document.js`(AI 0회 · 금액 한 글자 바꾼 대조군 포함).
 
 ## Cue 의 이름은 «Cue» 하나 · 화면은 대화형 한 모양 (2026-12-23 · Irene «큐에게 묻기가 아니라 큐라고만»)
-- 버튼·칸 이름은 «Cue»(«Cue 에게 묻기/말하기» 를 새로 쓰지 않는다 — «맡기기» 는 내 PC 에이전트의 다른 일이라 그대로). 메일·채팅 우측 패널은 `[정보 | Cue]` 탭(`Common/PanelCueTabs`), 입력줄 `CueComposer` · 대화 `CueTurnList` · 빈 화면 단추 `CueStarters` 를 드로어와 같이 쓴다.
+- 버튼·칸 이름은 «Cue»(«Cue 에게 묻기/말하기» 를 새로 쓰지 않는다 — «맡기기» 는 업무를 넘기는 다른 일이라 그대로 · 직원 자기 PC 의 AI 는 화면에서 «내 AI»(D93)). 메일·채팅 우측 패널은 `[정보 | Cue]` 탭(`Common/PanelCueTabs`), 입력줄 `CueComposer` · 대화 `CueTurnList` · 빈 화면 단추 `CueStarters` 를 드로어와 같이 쓴다.
 - 시작 단추는 **대상이 정해진 것만 바로 보낸다**(이 메일·이 대화·오늘). 내용이 필요하면 입력칸에 머리말만.
 - 패널 입력줄이 보이는 동안 우하단 떠 있는 버튼은 숨는다(`body[data-cue-input]` — RightDock).

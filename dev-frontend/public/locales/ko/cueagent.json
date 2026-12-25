@@ -1,23 +1,23 @@
 {
-  "name": "Cue · 내 PC",
+  "name": "내 AI",
   "room": {
-    "title": "Cue",
+    "title": "내 AI",
     "subtitle": "내 PC 에서 맡긴 일",
     "empty": "아직 맡긴 일이 없어요",
-    "emptyHint": "업무 목록에서 [Cue 에게 맡기기] 를 누르면 여기에 나와요",
-    "noDevice": "연결된 PC 가 없어요 — 프로필 «연결된 AI 앱» 에서 Cue 연결을 먼저 하세요",
+    "emptyHint": "업무에서 [Cue 에게 맡기기] 를 누르고 «내 AI 로 실행» 을 고르면 여기에 나와요",
+    "noDevice": "연결된 PC 가 없어요 — 프로필 «연결된 AI 앱» 에서 내 AI 를 먼저 연결하세요",
     "noDeviceLink": "연결된 AI 앱 열기",
     "device": "{{label}} · 클라우드",
     "deviceUnknown": "내 PC · 클라우드",
     "lastSeen": "마지막 연결 {{when}}",
     "neverSeen": "아직 연결된 적 없음",
     "waitTrigger": "대기 중 — AI 앱에서 ‘대기열 처리해’ 라고 말하면 시작해요",
-    "inputPlaceholder": "Cue 에게 말하기",
+    "inputPlaceholder": "내 AI 에게 말하기",
     "send": "보내기",
     "older": "이전 기록 더 보기",
     "loadError": "불러오지 못했어요",
     "retry": "다시 시도",
-    "panelOpen": "Cue가 하는 일 보기",
+    "panelOpen": "내 AI 가 하는 일 보기",
     "stopAll": "작업 중지",
     "jobsSection": "맡긴 일",
     "back": "목록으로"
@@ -55,10 +55,10 @@
     "hide": "접기",
     "stop": "중지",
     "lastLine": "마지막 진행",
-    "question": "Cue 의 질문",
+    "question": "내 AI 의 질문",
     "answerPlaceholder": "답을 적어 주세요",
     "answer": "답하기",
-    "declined": "Cue 가 못 했어요",
+    "declined": "내 AI 가 못 했어요",
     "reason": "이유",
     "alternatives": "이렇게 해 볼까요?",
     "pickAlt": "이걸로 다시 맡기기",
@@ -189,17 +189,17 @@
     "remember_for_cue": "Cue 에게 기억시키기"
   },
   "sidebar": {
-    "working": "Cue 작업 중 · {{count}}건",
+    "working": "내 AI 작업 중 · {{count}}건",
     "needsMe": "내 확인 {{count}}건",
     "room": "대화방",
     "stop": "중지",
-    "stopTitle": "Cue 작업을 모두 멈출까요?",
+    "stopTitle": "내 AI 작업을 모두 멈출까요?",
     "stopBody": "지금 하는 일 {{count}}건을 멈춰요. 승인·결과 확인을 기다리는 일은 그대로 둬요.",
     "stopConfirm": "모두 중지",
     "stopped": "{{count}}건 멈췄어요"
   },
   "panel": {
-    "title": "Cue가 하는 일",
+    "title": "내 AI 가 하는 일",
     "connections": "연결",
     "abilities": "할 수 있는 일",
     "routines": "반복 작업",
@@ -229,68 +229,45 @@
     "routineKind": {
       "other": "{{kind}}"
     },
-    "connectionConsent": "«{{name}}» Cue 연결 — {{when}} 동의",
+    "connectionConsent": "«{{name}}» 내 AI 연결 — {{when}} 동의",
     "thisPc": "이 PC"
   },
   "delegate": {
-    "menu": "Cue 에게 맡기기",
-    "title": "Cue 에게 맡기기",
     "template": "무엇을 할까요",
     "tpl": {
       "do_task": "이 업무 처리하기",
       "draft_reply": "답장 초안 쓰기",
       "summarize": "내용 요약하기",
       "from_candidate": "후보에서 처리하기"
-    },
-    "instruction": "직접 지시(선택)",
-    "instructionPlaceholder": "예: 견적은 지난달 기준으로",
-    "submit": "맡기기",
-    "done": "맡겼어요",
-    "openRoom": "Cue 방에서 보기",
-    "disabled": {
-      "not_assignee": "내가 담당인 업무만 맡길 수 있어요",
-      "task_closed": "끝난 업무는 맡길 수 없어요",
-      "task_restricted": "보안 등급이 일반이 아니거나 지금 상태에서는 맡길 수 없어요",
-      "assignee_is_server_cue": "이미 Cue 가 담당이에요",
-      "active_job_exists": "이미 맡긴 일이 있어요"
     }
   },
   "candidate": {
-    "badge": "Cue · 내 PC — {{name}}",
+    "badge": "내 AI — {{name}}",
     "opinion": "의견",
-    "delegate": "Cue 에게 맡기기",
-    "taskOnly": "업무로만 만들기",
-    "ignore": "무시",
-    "delegated": "맡겼어요",
-    "halfFail": "업무는 만들었어요 · Cue 에게는 못 맡겼어요 ({{reason}})",
-    "retryDelegate": "다시 맡기기",
-    "client": "고객이 보낸 글",
-    "confirmTitle": "후보를 업무로 만들고 Cue 에게 맡길까요?",
-    "confirmBody": "담당자를 나로 해서 업무를 만들고 내 PC 의 Cue 에게 맡깁니다.\n«{{title}}»"
+    "client": "고객이 보낸 글"
   },
   "task": {
-    "chip": "Cue",
-    "line": "Cue · {{status}}",
-    "popTitle": "Cue 일감",
+    "chip": "내 AI",
+    "line": "내 AI · {{status}}",
+    "popTitle": "내 AI 일감",
     "delegateAgain": "다시 맡기기",
     "doMyself": "내가 하기",
-    "openRoom": "Cue 방에서 보기",
-    "section": "Cue 일감",
-    "viewResult": "결과 보기",
-    "noJob": "맡긴 일이 없어요"
+    "openRoom": "내 AI 방에서 보기",
+    "section": "내 AI 일감",
+    "viewResult": "결과 보기"
   },
   "filter": {
-    "label": "Cue",
+    "label": "내 AI",
     "all": "전체",
     "delegated": "맡긴 일",
     "delegable": "맡길 수 있음"
   },
   "suggest": {
-    "title": "Cue 제안",
+    "title": "내 AI 제안",
     "line": "{{count}}건 맡기면 약 {{hours}}시간",
     "unknown": " + 예상 시간 없는 {{n}}건",
     "review": "한 번에 검토",
-    "modalTitle": "Cue 에게 한 번에 맡기기",
+    "modalTitle": "내 AI 로 한 번에 실행",
     "modalHint": "고른 업무를 차례로 처리해요 (한 번에 최대 {{max}}건)",
     "selectAll": "모두 고르기",
     "submit": "{{count}}건 맡기기",
@@ -299,7 +276,7 @@
     "itemOk": "맡김"
   },
   "profile": {
-    "line": "Cue · 내 PC",
+    "line": "내 AI",
     "desc": "내 PC 의 AI 앱이 맡긴 업무를 처리해요. 보내기·고치기는 내가 승인한 것만 해요."
   },
   "error": {
@@ -313,11 +290,12 @@
     "invalid_transition": "지금 상태에서는 할 수 없어요",
     "alternative_invalid": "그 대안은 고를 수 없어요",
     "not_found": "찾을 수 없어요",
-    "cue_agent_off": "Cue 가 꺼져 있어요",
+    "cue_agent_off": "내 AI 가 꺼져 있어요",
     "already_appended": "이미 본문에 넣었어요",
     "body_locked": "지금은 결과물을 고칠 수 없는 상태예요",
     "pair_code_rate_limited": "코드를 너무 자주 받았어요. 잠시 뒤 다시 해 주세요.",
-    "launcher_not_found": "그 PC 연결을 찾을 수 없어요. 목록을 다시 확인해 주세요."
+    "launcher_not_found": "그 PC 연결을 찾을 수 없어요. 목록을 다시 확인해 주세요.",
+    "job_active_exists": "이미 맡긴 일이 있어요"
   },
   "time": {
     "now": "방금",
@@ -327,7 +305,7 @@
   },
   "launcher": {
     "title": "PC 에서 버튼으로 시작하기",
-    "lead": "PC 에 PlanQ Cue 연결 프로그램을 켜 두면, Cue 에게 일을 맡길 때 PC 가 저절로 시작해요. 프로그램은 PlanQ 자료를 읽지 않고 «시작» 신호만 받아요.",
+    "lead": "PC 에 PlanQ Cue 연결 프로그램을 켜 두면, 내 AI 에게 일을 맡길 때 PC 가 저절로 시작해요. 프로그램은 PlanQ 자료를 읽지 않고 «시작» 신호만 받아요.",
     "pairOpen": "이 PC 에서 버튼으로 시작하기",
     "addAnother": "다른 PC 연결하기",
     "codeTitle": "PC 연결 코드",
@@ -341,7 +319,7 @@
     "askConfirm": "{{name}} — 방금 연결한 프로그램이 맞나요?",
     "yes": "맞아요",
     "no": "아니요",
-    "done": "연결됐어요. 이제 Cue 에게 일을 맡기면 이 PC 가 저절로 시작해요.",
+    "done": "연결됐어요. 이제 내 AI 에게 일을 맡기면 이 PC 가 저절로 시작해요.",
     "close": "닫기",
     "cancel": "취소",
     "nameWithVersion": "{{os}} · 앱 {{version}}",
@@ -360,7 +338,7 @@
       "ok": "잘 끝났어요",
       "login_required": "PC 의 AI 프로그램에 다시 로그인이 필요해요",
       "not_installed": "PC 에 AI 실행 프로그램이 없어요",
-      "connection_required": "PlanQ Cue 연결이 필요해요",
+      "connection_required": "«내 AI» 연결이 필요해요",
       "workspace_mismatch": "다른 워크스페이스와 연결되어 있어요",
       "unsupported_config": "PC 설정 때문에 안전하게 실행하지 못했어요",
       "timeout": "시간 안에 끝나지 않았어요",
@@ -374,5 +352,14 @@
     "startSent": "PC 에 알렸어요",
     "startOffline": "PC 가 꺼져 있어요 · 켜지면 처리해요",
     "startNothing": "PC 가 할 일이 없어요"
+  },
+  "handoff": {
+    "name": "내 AI 로 실행",
+    "desc": "내 PC 에 연결한 내 AI 앱이 해요. 보내기·고치기는 내가 승인한 것만. 담당자는 그대로 나",
+    "descCandidate": "내 PC 에 연결한 내 AI 앱이 해요. 보내기·고치기는 내가 승인한 것만. 업무로 만들고 담당자는 나로 둬요",
+    "noDevice": "PC 연결이 필요해요",
+    "connect": "연결하기",
+    "done": "내 AI 에게 맡겼어요.",
+    "openRoom": "내 AI 방에서 보기"
   }
 }

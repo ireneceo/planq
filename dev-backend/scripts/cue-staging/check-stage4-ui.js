@@ -9,7 +9,7 @@ const PASSWORD = process.env.TEST_PASSWORD || 'Test1234!';
 const API = 'http://127.0.0.1:3013';
 const MCP = 'http://127.0.0.1:3015';
 const WEB = 'http://localhost:3017';
-let pass = 0; let fail = 0;
+let pass = 0; let fail = 0; let limited = 0;
 const ok = (name, cond, extra = '') => { if (cond) { pass += 1; console.log(`✓ ${name}`); } else { fail += 1; console.log(`✗ ${name} ${extra}`); } };
 const q1 = async (sql, rep) => (await sequelize.query(sql, { replacements: rep }))[0][0] || {};
 const qx = (sql, rep) => sequelize.query(sql, { replacements: rep });
@@ -102,6 +102,7 @@ const st = (x, i = 0) => data(x)?.results?.[i]?.status;
   const { browser, page } = await lib.launch();
   const errs = []; const cueReq = []; const locales = [];
   page.on('pageerror', (e) => errs.push(String(e.message || e).slice(0, 160)));
+  page.on('response', (r) => { if (r.status() === 429) limited += 1; });
   page.on('request', (rq) => { const u = rq.url(); if (u.includes('/api/cue-agent/')) cueReq.push(u); if (u.includes('/cueagent.json')) locales.push(u); });
   await lib.login(page, { email: 'owner@test.planq.kr', password: PASSWORD });
   const shown = (sel) => page.evaluate((s) => {
@@ -112,6 +113,7 @@ const st = (x, i = 0) => data(x)?.results?.[i]?.status;
   }, sel);
   const waitSel = (sel, ms = 15000) => page.waitForSelector(sel, { timeout: ms }).then(() => true).catch(() => false);
   for (const w of [390, 768, 1440]) {
+    if (w !== 390) await new Promise((r) => setTimeout(r, 35000));   // 폭마다 화면 3개를 새로 열어 분당 요청 한도에 걸린다(12-25 실측 429 22번 → 헛빨강)
     await page.setViewport({ width: w, height: w === 390 ? 844 : 900, isMobile: w === 390, hasTouch: w === 390 });
     await page.goto(`${WEB}/talk?cue=1`, { waitUntil: 'domcontentloaded' });
     ok(`${w} Cue 방 열림`, await waitSel('[data-testid="cue-room"]'));
@@ -165,34 +167,7 @@ const st = (x, i = 0) => data(x)?.results?.[i]?.status;
   ok('패널 동의 = 연결 동의 날짜', pc && !ptxt.includes('동의 기록이 없습니다'), ptxt.slice(-120));
   await page.goto(`${WEB}/talk?cue=1`, { waitUntil: 'domcontentloaded' });
   await new Promise((r) => setTimeout(r, 1500));
-  // 후보 [Cue에게 맡기기] — 확인창 먼저 · 취소면 업무 0 · 확인하면 업무 +1 · 일감(candidate) 1 (Fable 차단 1)
-  const nTask = async () => Number((await q1('SELECT COUNT(*) n FROM tasks WHERE business_id=6')).n);
-  await page.goto(`${WEB}/inbox?seg=candidates`, { waitUntil: 'domcontentloaded' });
-  await waitSel('[data-testid="candidate-cue-delegate"]', 15000);
-  // 화면에 보이는 첫 후보 카드로 잰다 — id 는 바(data-candidate-id)에서, 제목은 DB 에서
-  const cand = Number(await page.$eval('[data-testid="candidate-cue-bar"]', (b) => b.getAttribute('data-candidate-id')));
-  const candTitle = (await q1('SELECT title FROM task_candidates WHERE id=?', [cand]))?.title || '';
-  const clickMine = () => page.evaluate((id) => {
-    const btn = document.querySelector(`[data-testid="candidate-cue-bar"][data-candidate-id="${id}"] [data-testid="candidate-cue-delegate"]`);
-    if (btn) { btn.scrollIntoView({ block: 'center' }); btn.click(); return true; } return false;
-  }, cand);
-  // 이 화면에 먼저 뜨는 다른 창(오늘 시작하기 등)은 닫고 잰다 — 남아 있으면 확인창 판정이 그 창을 집는다
-  for (let i = 0; i < 3 && await page.$('[aria-modal="true"]'); i++) { await page.keyboard.press('Escape'); await new Promise((r) => setTimeout(r, 400)); }
-  const pre = await page.$$eval('[aria-modal="true"]', (a) => a.map((m) => m.innerText.slice(0, 30)));
-  ok('다른 창 없이 시작', pre.length === 0, JSON.stringify(pre));
-  const t0 = await nTask();
-  const found = await clickMine();
-  const dlg1 = await waitSel('[aria-modal="true"]', 5000);
-  const dlgText = dlg1 ? await page.evaluate(() => [...document.querySelectorAll('[aria-modal="true"]')].pop().innerText) : '';
-  ok('후보 맡기기 → 확인창(후보 제목·담당 나)', found && dlg1 && dlgText.includes(candTitle.slice(0, 20)) && dlgText.includes('담당자를 나로'), `${found} ${dlgText.slice(0, 120)}`);
-  await page.evaluate(() => { const m = [...document.querySelectorAll('[aria-modal="true"]')].pop(); const b = m && [...m.querySelectorAll('button')].find((x) => /취소/.test(x.innerText)); b && b.click(); });
-  await new Promise((r) => setTimeout(r, 1500));
-  ok('취소 → 업무 수 그대로', (await nTask()) === t0, `${t0} ${await nTask()}`);
-  await clickMine();
-  await waitSel('[aria-modal="true"]', 5000);
-  await page.evaluate(() => { const m = [...document.querySelectorAll('[aria-modal="true"]')].pop(); const b = m && [...m.querySelectorAll('button')].pop(); b && b.click(); });
-  let jc = 0; for (let i = 0; i < 20 && !jc; i++) { await new Promise((r) => setTimeout(r, 500)); jc = Number((await q1('SELECT COUNT(*) n FROM cue_agent_jobs WHERE candidate_id=?', [cand])).n); }
-  ok('확인 → 업무 +1 · 후보 일감 1', (await nTask()) === t0 + 1 && jc === 1, `${t0} ${await nTask()} jobs=${jc}`);
+  // 후보·업무에서 맡기기(창 하나)는 check-handoff-ui.js 가 잰다(5단계 문구 통일 · 2026-12-25)
   ok('화면 오류 0', errs.length === 0, JSON.stringify(errs.slice(0, 3)));
   ok('켜진 직원 — Cue 요청 있음(대조군)', cueReq.length > 0, String(cueReq.length));
   // 영어 한 번
@@ -235,7 +210,7 @@ const st = (x, i = 0) => data(x)?.results?.[i]?.status;
   await b3.browser.close();
   await qx('UPDATE users SET active_business_id=? WHERE id=?', [ws0, o.id]);
 
-  console.log(`\n${pass} 통과 · ${fail} 실패`);
+  console.log(`\n${pass} 통과 · ${fail} 실패${limited ? ` · 요청 한도(429) ${limited}번` : ''}`);
   await sequelize.close();
   process.exit(fail ? 1 : 0);
 })().catch(async (e) => { console.error(e); try { await sequelize.close(); } catch (_) { /* */ } process.exit(2); });

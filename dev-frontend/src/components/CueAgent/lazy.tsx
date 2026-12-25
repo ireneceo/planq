@@ -17,7 +17,7 @@ export const CueRoom = wrap(() => import('./CueRoom'));
 export const CueRoomListItem = wrap(() => import('./CueRoomListItem'));
 export const CueTaskChip = wrap(() => import('./CueTaskChip'));
 export const CueTaskSection = wrap(() => import('./CueTaskSection'));
-export const CueDelegateDialog = wrap(() => import('./CueDelegateDialog'));
+export const CueHandoffWithAgent = wrap(() => import('./CueHandoffWithAgent'));
 export const CueSuggestSection = wrap(() => import('./CueSuggestSection'));
 export const CueTaskFilter = wrap(() => import('./CueTaskFilter'));
 export const CueCandidateBar = wrap(() => import('./CueCandidateBar'));

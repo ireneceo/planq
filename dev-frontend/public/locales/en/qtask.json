@@ -2074,11 +2074,12 @@
     "instructionPh": "e.g. Decisions only, keep it short",
     "who": "Who does it",
     "whoDesc": "Summarizes, drafts, sorts or researches and posts the result. Assignee becomes Cue",
+    "whoOff": "Only people who can change the assignee (creator, owner, admin) can choose this.",
     "cancel": "Cancel",
     "submit": "Hand off",
     "close": "Close",
     "done": "Handed off. The result will appear in the task when it is ready.",
-    "half": "The task was created, but it has not been handed to Cue yet.",
+    "half": "The task was created, but it has not been handed off yet.",
     "errRegister": "Could not create the task. Please try again shortly.",
     "err": {
       "generic": "Could not hand off. Please try again shortly.",

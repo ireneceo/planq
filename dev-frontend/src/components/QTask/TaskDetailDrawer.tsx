@@ -2020,7 +2020,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               {/* 이어지는 업무(바통) 흐름 줄 + 알림에서 들어온 띠 — 우리 쪽만(docs/TASK_BATON_DESIGN.md §6-1). 연결 없으면 그리지 않는다 */}
               {myWsRole !== 'client' && <TaskFlowLine key={`baton-${detailTask.id}`} taskId={detailTask.id} />}
               {/* Cue 에이전트(내 PC) 일감 — 켜진 직원만(꺼지면 조각을 안 싣는다 · 4단계 F8) */}
-              {cueAgentOn && <CueTaskSection key={`cue-${detailTask.id}`} taskId={detailTask.id} isAssignee={detailTask.assignee_id === myId} />}
+              {cueAgentOn && <CueTaskSection key={`cue-${detailTask.id}`} taskId={detailTask.id} />}
               {/* #290 — 팝아웃은 "오늘 내 업무를 체크하는" 용도(Irene). 관리 필드 8칸이 440px 창에서
                   2열로 쌓여 300px 를 먹는 바람에 정작 업무 내용이 화면 밖으로 밀렸다.
                   팝아웃에서만 기본 접힘 — 섹션 순서·구성은 메인과 동일하게 두고(두 화면이 갈리면

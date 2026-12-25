@@ -18,7 +18,6 @@ export const DRAFT_KINDS = {
   // «Cue 에게 맡기기» 창의 직접 지시(업무 줄·상세·후보 카드 공용)
   'cue-handoff-instruction': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/QTask/CueHandoffDialog.tsx'] },
   // Cue 에이전트(내 PC) — 맡길 때 덧붙이는 말·방 입력·물음 답·다시 해 달라는 말·승인 «고쳐서 다시» 메모(4단계 · 꺼지면 안 쓰인다)
-  'cue-delegate-instruction': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/CueAgent/CueDelegateDialog.tsx'] },
   'cue-room-input': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/CueAgent/CueRoom.tsx'] },
   'cue-job-answer': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/CueAgent/CueCards.tsx'] },
   'cue-job-redo': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/CueAgent/CueCards.tsx'] },

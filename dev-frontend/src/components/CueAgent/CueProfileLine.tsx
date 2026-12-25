@@ -1,5 +1,5 @@
 /**
- * F12 — 프로필 «연결된 AI 앱» 의 Cue 연결 줄: «Cue · 내 PC» + 권한 문장. 연결 끊기는 그 줄의 기존 버튼(끊으면 쥔 일감도 놓는다 — 2단계 onGrantRevoked).
+ * F12 — 프로필 «연결된 AI 앱» 의 Cue 연결 줄: «내 AI» + 권한 문장. 연결 끊기는 그 줄의 기존 버튼(끊으면 쥔 일감도 놓는다 — 2단계 onGrantRevoked).
  */
 import styled from 'styled-components';
 import { useCueT } from './common';

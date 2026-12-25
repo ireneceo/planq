@@ -29,7 +29,7 @@
   - 받으면 250ms 묶어 다시 읽는다. `useVisibilityRefresh` 와 `socket:reconnected` 도 같이 단다.
 - **모양:** 시안의 색·크기·배치는 쓰지 않는다. 아래 기존 부품의 모양을 따른다.
 - **이름:** 화면 어디에서도 «Claude» 라는 상표 이름을 쓰지 않는다(Q-A). 연결은 «AI 구독(본인 계정)» / «API 키(이 PC)» 처럼 종류로 적는다.
-- **표시:** Cue 결과가 보이는 모든 곳에 «내 PC» 표시를 붙인다(Q-B).
+- **표시:** ~~Cue 결과가 보이는 모든 곳에 «내 PC» 표시를 붙인다(Q-B).~~ → **화면 이름은 «내 AI» / My AI**(D93 · 2026-12-24). 시작하는 문은 «Cue 에게 맡기기» 창의 «내 AI 로 실행» 하나(`docs/CUE_UNIFY_DESIGN.md` 5-3).
 
 ### 1-1. 확인 필요 → 업무 후보
 파일 흐름: `pages/Todo/TodoPage.tsx` → `components/Candidates/CandidateInbox.tsx` → `components/Common/TaskCandidateCard.tsx`
@@ -567,7 +567,7 @@ CONSTRAINT ck_cue_job_instr CHECK (instruction IS NOT NULL OR instruction_templa
 | # | 무엇 | 선택지 | 권고 |
 |---|---|---|---|
 | Q-A | 모드 명칭 | ① 빠름 / 안전 / 내 PC만 ② 클라우드 / 보호 / 로컬 ③ 기본 / 보호 / 오프라인 | ② — 영어(Cloud/Protected/Local)와 이어진다. 1차는 클라우드만 보인다 |
-| Q-B | 기존 Cue 와 구분 | ① «Cue · 내 PC» ② «Cue 에이전트» ③ 이름은 «Cue» 그대로, Cue 결과가 보이는 모든 곳에 «내 PC» 표시 | ③ — Cue 이름 고정 브랜드 규칙 |
+| Q-B | 기존 Cue 와 구분 | ① «Cue · 내 PC» ② «Cue 에이전트» ③ 이름은 «Cue» 그대로, Cue 결과가 보이는 모든 곳에 «내 PC» 표시 | ③ — Cue 이름 고정 브랜드 규칙 → **D93 으로 바뀜: «내 AI»** |
 | Q-C | 첨부파일 | ① 사람이 고른 것만 ② AI 가 고르면 승인 카드에 같이 보이고 승인 뒤 보냄 | ② — 기존 PlanQ 파일 id 만 쓰고, 첨부 목록이 승인 지문에 들어간다 |
 | Q-D | 연결 프로그램 기술 | Electron / Tauri / 메뉴바 앱 + CLI | 지금은 «기존 데스크탑 앱과 별 패키지» 만 확정. 기술은 5단계 전 별도 설계 |
 | Q-E | PC 전용 결과를 기존 Cue 가 못 읽게 | ① 표시 → 서버 Cue 문맥·검색·추출에서 제외 ② 없음 | ① 2차 때. Cue 방이 채팅 표 밖이라 1차 진행 기록은 이미 서버 Cue 가 못 읽는다 |

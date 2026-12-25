@@ -328,6 +328,13 @@ AI 가 아닌 것(이름에 «자동» 이 있을 뿐): 접수 확인 자동 회
 - 멤버에게 연 것: 이 표 + 본인 «내 Cue 기억»(서버가 본인만). 답 방식·사용량·워크스페이스 지식은 대표만, 질문 분석은 대표·관리자만.
 - 검사 `node scripts/e2e/cue-automations-canary.js [server|owner|member]`(양쪽 역할 403 · 실제 AI 켬/끔 · 3폭×ko/en).
 
+**5단계 한 것 (2026-12-25 · 방 fa79a7b2 · `feature/cue-agent`)**
+- 창은 `CueHandoffDialog` 한 벌. 에이전트가 켜진 곳에서만 `CueAgent/CueHandoffWithAgent`(지연 조각)가 «내 AI 로 실행» 줄을 만들어 넘긴다 — 꺼진 곳은 그 문구·요청·조각이 0. 옛 `CueDelegateDialog`·후보 줄의 맡기기 단추·상세 «일감» 칸의 맡기기 단추는 없앴다(시작하는 문 = 이 창 하나).
+- 종류는 하는 쪽마다 다르다: Cue = 요약·답장 초안·분류·조사 / 내 AI = 이 업무 처리하기(후보면 «후보에서 처리하기»)·내용 요약하기·답장 초안 쓰기(서버 틀 그대로 — 새 서버 표면 0).
+- 창이 뜨는 사람: 담당자를 바꿀 수 있는 사람, 또는 켜진 곳에서 그 업무의 담당자. 못 고르는 줄은 흐리게 + 까닭(담당자 못 바꿈 · 내 담당 아님 · 이미 맡김 · PC 없음[연결하기]).
+- 그대로 둔 것: 여러 건을 한 번에 맡기는 «내 AI 제안» · PC 에 까는 프로그램의 이름 «PlanQ Cue»(앱 이름·창 제목 — 바꿀지는 공개 전에 정한다) · AI 에게만 보이는 도구 설명.
+- 검사 `dev-backend/scripts/cue-staging/check-handoff-ui.js <flow|member|candidate|widths|off>`(화면 서버 `web.js`).
+
 ---
 
 ## 7. 고객 안내 문구 초안

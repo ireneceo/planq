@@ -1,23 +1,23 @@
 {
-  "name": "Cue · My PC",
+  "name": "My AI",
   "room": {
-    "title": "Cue",
-    "subtitle": "Work handed to my PC",
-    "empty": "Nothing handed to Cue yet",
-    "emptyHint": "Press [Hand to Cue] in your task list and it shows up here",
-    "noDevice": "No PC connected — connect Cue first under “Connected AI apps” in your profile",
+    "title": "My AI",
+    "subtitle": "Work handed to the AI on my PC",
+    "empty": "Nothing handed to my AI yet",
+    "emptyHint": "Press [Hand off to Cue] on a task and choose “Run with my AI” — it shows up here",
+    "noDevice": "No PC connected — connect my AI first under “Connected AI apps” in your profile",
     "noDeviceLink": "Open connected AI apps",
     "device": "{{label}} · cloud",
     "deviceUnknown": "My PC · cloud",
     "lastSeen": "Last connected {{when}}",
     "neverSeen": "Never connected yet",
     "waitTrigger": "Waiting — say “process the queue” in your AI app to start",
-    "inputPlaceholder": "Tell Cue",
+    "inputPlaceholder": "Tell my AI",
     "send": "Send",
     "older": "Show earlier",
     "loadError": "Couldn’t load",
     "retry": "Try again",
-    "panelOpen": "See what Cue does",
+    "panelOpen": "See what my AI does",
     "stopAll": "Stop work",
     "jobsSection": "Handed off",
     "back": "Back to list"
@@ -55,10 +55,10 @@
     "hide": "Collapse",
     "stop": "Stop",
     "lastLine": "Latest",
-    "question": "Cue’s question",
+    "question": "My AI’s question",
     "answerPlaceholder": "Type your answer",
     "answer": "Answer",
-    "declined": "Cue couldn’t do it",
+    "declined": "My AI couldn’t do it",
     "reason": "Reason",
     "alternatives": "How about this?",
     "pickAlt": "Hand off again this way",
@@ -67,7 +67,7 @@
     "result": "Result",
     "confirm": "Confirm",
     "redo": "Redo",
-    "redoPlaceholder": "Tell Cue what to do differently",
+    "redoPlaceholder": "Tell my AI what to do differently",
     "appendBody": "Add to result",
     "appended": "Added to result",
     "appendTitle": "Append to the task result",
@@ -94,7 +94,7 @@
     "locked": "Can’t approve right now",
     "lockReason": {
       "target_unresolved": "The target can’t be confirmed",
-      "stale": "The content changed meanwhile — ask Cue to request again",
+      "stale": "The content changed meanwhile — ask my AI to request again",
       "missing_scope": "The connection lacks permission",
       "other": "The preview couldn’t be built"
     },
@@ -189,17 +189,17 @@
     "remember_for_cue": "Have Cue remember"
   },
   "sidebar": {
-    "working": "Cue working · {{count}}",
+    "working": "My AI working · {{count}}",
     "needsMe": "{{count}} to check",
     "room": "Chat",
     "stop": "Stop",
-    "stopTitle": "Stop all Cue work?",
+    "stopTitle": "Stop all my AI work?",
     "stopBody": "Stops {{count}} running jobs. Jobs waiting for approval or result check stay as they are.",
     "stopConfirm": "Stop all",
     "stopped": "Stopped {{count}}"
   },
   "panel": {
-    "title": "What Cue does",
+    "title": "What my AI does",
     "connections": "Connections",
     "abilities": "Can do",
     "routines": "Routines",
@@ -229,68 +229,45 @@
     "routineKind": {
       "other": "{{kind}}"
     },
-    "connectionConsent": "“{{name}}” Cue connection — agreed {{when}}",
+    "connectionConsent": "“{{name}}” My AI connection — agreed {{when}}",
     "thisPc": "This PC"
   },
   "delegate": {
-    "menu": "Hand to Cue",
-    "title": "Hand to Cue",
-    "template": "What should Cue do",
+    "template": "What should it do",
     "tpl": {
       "do_task": "Work on this task",
       "draft_reply": "Draft a reply",
       "summarize": "Summarize",
       "from_candidate": "Handle from candidate"
-    },
-    "instruction": "Your instruction (optional)",
-    "instructionPlaceholder": "e.g. use last month’s prices for the quote",
-    "submit": "Hand off",
-    "done": "Handed to Cue",
-    "openRoom": "View in Cue room",
-    "disabled": {
-      "not_assignee": "Only tasks assigned to you can be handed off",
-      "task_closed": "Closed tasks can’t be handed off",
-      "task_restricted": "Not general security level, or not in a status that can be handed off",
-      "assignee_is_server_cue": "Cue is already the assignee",
-      "active_job_exists": "Already handed off"
     }
   },
   "candidate": {
-    "badge": "Cue · My PC — {{name}}",
+    "badge": "My AI — {{name}}",
     "opinion": "Opinion",
-    "delegate": "Hand to Cue",
-    "taskOnly": "Just create task",
-    "ignore": "Ignore",
-    "delegated": "Handed to Cue",
-    "halfFail": "Task created · couldn’t hand it to Cue ({{reason}})",
-    "retryDelegate": "Hand off again",
-    "client": "From a client",
-    "confirmTitle": "Create a task and hand it to Cue?",
-    "confirmBody": "This creates a task assigned to you and hands it to Cue on your PC.\n“{{title}}”"
+    "client": "From a client"
   },
   "task": {
-    "chip": "Cue",
-    "line": "Cue · {{status}}",
-    "popTitle": "Cue job",
+    "chip": "My AI",
+    "line": "My AI · {{status}}",
+    "popTitle": "My AI job",
     "delegateAgain": "Hand off again",
     "doMyself": "I’ll do it",
-    "openRoom": "View in Cue room",
-    "section": "Cue job",
-    "viewResult": "View result",
-    "noJob": "Not handed off"
+    "openRoom": "View in My AI room",
+    "section": "My AI job",
+    "viewResult": "View result"
   },
   "filter": {
-    "label": "Cue",
+    "label": "My AI",
     "all": "All",
     "delegated": "Handed off",
     "delegable": "Can hand off"
   },
   "suggest": {
-    "title": "Cue suggestions",
+    "title": "My AI suggestions",
     "line": "Hand off {{count}} for about {{hours}}h",
     "unknown": " + {{n}} without an estimate",
     "review": "Review together",
-    "modalTitle": "Hand several to Cue",
+    "modalTitle": "Run several with my AI",
     "modalHint": "Selected tasks are processed one after another (up to {{max}} at a time)",
     "selectAll": "Select all",
     "submit": "Hand off {{count}}",
@@ -299,7 +276,7 @@
     "itemOk": "Handed off"
   },
   "profile": {
-    "line": "Cue · My PC",
+    "line": "My AI",
     "desc": "The AI app on your PC works on tasks you hand off. It only sends or changes things you approve."
   },
   "error": {
@@ -313,11 +290,12 @@
     "invalid_transition": "Not possible in the current status",
     "alternative_invalid": "That option can’t be chosen",
     "not_found": "Not found",
-    "cue_agent_off": "Cue is off",
+    "cue_agent_off": "My AI is off",
     "already_appended": "Already added to the description",
     "body_locked": "The result can’t be edited right now",
     "pair_code_rate_limited": "Too many codes in a short time. Please try again later.",
-    "launcher_not_found": "That PC connection could not be found. Check the list again."
+    "launcher_not_found": "That PC connection could not be found. Check the list again.",
+    "job_active_exists": "Already handed off"
   },
   "time": {
     "now": "just now",
@@ -327,7 +305,7 @@
   },
   "launcher": {
     "title": "Start from a button on your PC",
-    "lead": "Keep the PlanQ Cue connector open on your PC and it starts by itself when you hand work to Cue. The connector does not read PlanQ data — it only receives a “start” signal.",
+    "lead": "Keep the PlanQ Cue connector open on your PC and it starts by itself when you hand work to my AI. The connector does not read PlanQ data — it only receives a “start” signal.",
     "pairOpen": "Start from a button on this PC",
     "addAnother": "Connect another PC",
     "codeTitle": "PC connection code",
@@ -341,7 +319,7 @@
     "askConfirm": "{{name}} — is this the program you just connected?",
     "yes": "Yes, that’s it",
     "no": "No",
-    "done": "Connected. When you hand work to Cue, this PC now starts by itself.",
+    "done": "Connected. When you hand work to my AI, this PC now starts by itself.",
     "close": "Close",
     "cancel": "Cancel",
     "nameWithVersion": "{{os}} · app {{version}}",
@@ -360,7 +338,7 @@
       "ok": "Finished",
       "login_required": "The AI program on the PC needs you to sign in again",
       "not_installed": "The AI program is not installed on the PC",
-      "connection_required": "The PlanQ Cue connection is needed",
+      "connection_required": "The My AI connection is needed",
       "workspace_mismatch": "It is connected to a different workspace",
       "unsupported_config": "It could not run safely with this PC setup",
       "timeout": "It did not finish in time",
@@ -374,5 +352,14 @@
     "startSent": "Told your PC",
     "startOffline": "Your PC is off · it will start when it’s on",
     "startNothing": "Nothing for the PC to do"
+  },
+  "handoff": {
+    "name": "Run with my AI",
+    "desc": "The AI app connected on your PC does it. Sending and editing only with your approval. You stay the assignee",
+    "descCandidate": "The AI app connected on your PC does it. Sending and editing only with your approval. This creates a task assigned to you",
+    "noDevice": "A connected PC is needed",
+    "connect": "Connect",
+    "done": "Handed to my AI.",
+    "openRoom": "View in My AI room"
   }
 }

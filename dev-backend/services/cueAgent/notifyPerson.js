@@ -7,10 +7,10 @@
 const flag = require('../cueAgentFlag');
 
 const TEXT = {
-  question: { ko: 'Cue · 내 PC — 물어볼 것이 있어요', en: 'Cue · My PC has a question' },
-  approval: { ko: 'Cue · 내 PC — 승인이 필요해요', en: 'Cue · My PC needs your approval' },
-  declined: { ko: 'Cue · 내 PC — 못 한 일이 있어요', en: 'Cue · My PC couldn\u2019t do a task' },
-  failed: { ko: 'Cue · 내 PC — 연결이 끊겨 멈췄어요', en: 'Cue · My PC stopped (connection lost)' },
+  question: { ko: '내 AI — 물어볼 것이 있어요', en: 'My AI has a question' },
+  approval: { ko: '내 AI — 승인이 필요해요', en: 'My AI needs your approval' },
+  declined: { ko: '내 AI — 못 한 일이 있어요', en: 'My AI couldn\u2019t do a task' },
+  failed: { ko: '내 AI — 연결이 끊겨 멈췄어요', en: 'My AI stopped (connection lost)' },
 };
 
 async function notifyPerson(job, kind) {

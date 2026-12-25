@@ -2483,7 +2483,7 @@ const CUENAME_ALLOW = [
   /^layout:nav\.(aiUsage|searchAliases)/, /^settings:cue\.(usageLink|sectionDesc)$/, /^common:cueTip\.title$/,
   /^profile:(aiApps|agentConsent|devConnect)\./, /^settings:(aiAgent|serviceKey|wsDeletion|wspage)\./,
   /^qmail:sentVia/, /^qtalk:(chat\.viaAgentGeneric|page\.comingSoon)/, /^qcalendar:defaults\./, /^org:activity\./, /^dashboard:onboarding\.step\.connect_ai_app/,
-  /^cueagent:/,                                                                     // «내 AI» (5단계)
+  /^cueagent:/, /^dashboard:.*\.cue_declined$/,                                     // «내 AI» (D93 — 에이전트가 켜진 곳에서만 보인다)
   /\.consentTitle$/, /^qfile:chatExtract\.privacy$/, /^payroll:statement\.hint$/,   // 자료가 AI 로 나간다는 고지
   /^common:signupSurvey\./, /^profile:qnoteProfile\.bioPlaceholder$/, /^settings:brand\.taglinePlaceholder$/, // 예문
 ];

@@ -1,6 +1,6 @@
 /**
- * F8 — 업무 상세 위 접이식 «Cue 일감». 이 업무의 최신 일감 하나(by-task 한 벌).
- *   일감 없음 ∧ 담당 = 나 → [Cue에게 맡기기] 만 · 있으면 상태·PC·마지막 진행 · 카드 버튼(JobActions) · [Cue 방에서 보기]
+ * F8 — 업무 상세 위 접이식 «내 AI 일감». 이 업무의 최신 일감 하나(by-task 한 벌) — 상태·PC·마지막 진행 · 카드 버튼(JobActions) · [내 AI 방에서 보기]
+ *   일감이 없으면 아무것도 없다. 새로 맡기는 문은 담당자 칸의 «Cue 에게 맡기기» 창 하나(D93).
  */
 import { useState } from 'react';
 import styled from 'styled-components';
@@ -10,49 +10,35 @@ import { useCueAgentBusinessId } from '../../hooks/useCueAgentEnabled';
 import { useCueAgentJobs } from '../../hooks/useCueAgentJobs';
 import { useCueT, statusText, cueRoomJobPath, ago } from './common';
 import { JobActions } from './CueCards';
-import CueDelegateDialog from './CueDelegateDialog';
 
-export default function CueTaskSection({ taskId, isAssignee }: { taskId: number; isAssignee: boolean }) {
+export default function CueTaskSection({ taskId }: { taskId: number }) {
   const { t, ready } = useCueT();
   const biz = useCueAgentBusinessId();
   const snap = useCueAgentJobs(biz);
   const nav = useChromeNav();
   const [open, setOpen] = useState(true);
-  const [ask, setAsk] = useState(false);
   if (!ready || !biz || !snap.loaded) return null;
   const line = snap.byTask.get(Number(taskId));
-  if (!line && !isAssignee) return null;
-  const canDelegateAgain = !line || ['done', 'stopped'].includes(line.status);
+  if (!line) return null;
   const dev = snap.status?.device;
   return (
     <Box data-testid="task-detail-cue">
       <Head type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span>{t('task.section')}</span>
-        {line && <St>{statusText(t, line.status, line.trigger_type, line.stop_reason)}</St>}
+        <St>{statusText(t, line.status, line.trigger_type, line.stop_reason)}</St>
         <Caret $open={open} aria-hidden>▾</Caret>
       </Head>
       {open && (
         <Body>
-          {line ? (
-            <>
-              <Meta>{dev && dev.label ? t('room.device', { label: dev.label }) : t('room.deviceUnknown')}{dev && dev.last_seen_at ? ` · ${t('room.lastSeen', { when: ago(t, dev.last_seen_at) })}` : ''}</Meta>
-              {line.last_line && line.last_line.text && <LastLine><b>{t('card.lastLine')}</b> {line.last_line.text}</LastLine>}
-              {line.result_summary && <Result>{line.result_summary}</Result>}
-              <JobActions biz={biz} job={{ id: line.job_id, status: line.status, task_id: line.task_id, alternatives: line.alternatives, decline_reason: line.decline_reason, result_summary: line.result_summary, appended: line.appended }} />
-              <Row>
-                <ActionButton tone="secondary" size="sm" onClick={() => nav(cueRoomJobPath(line.job_id))}>{t('task.openRoom')}</ActionButton>
-                {isAssignee && canDelegateAgain && <ActionButton tone="secondary" size="sm" data-testid="task-detail-cue-delegate" onClick={() => setAsk(true)}>{t('delegate.menu')}</ActionButton>}
-              </Row>
-            </>
-          ) : (
-            <Row>
-              <Meta>{t('task.noJob')}</Meta>
-              <ActionButton tone="secondary" size="sm" data-testid="task-detail-cue-delegate" onClick={() => setAsk(true)}>{t('delegate.menu')}</ActionButton>
-            </Row>
-          )}
+          <Meta>{dev && dev.label ? t('room.device', { label: dev.label }) : t('room.deviceUnknown')}{dev && dev.last_seen_at ? ` · ${t('room.lastSeen', { when: ago(t, dev.last_seen_at) })}` : ''}</Meta>
+          {line.last_line && line.last_line.text && <LastLine><b>{t('card.lastLine')}</b> {line.last_line.text}</LastLine>}
+          {line.result_summary && <Result>{line.result_summary}</Result>}
+          <JobActions biz={biz} job={{ id: line.job_id, status: line.status, task_id: line.task_id, alternatives: line.alternatives, decline_reason: line.decline_reason, result_summary: line.result_summary, appended: line.appended }} />
+          <Row>
+            <ActionButton tone="secondary" size="sm" onClick={() => nav(cueRoomJobPath(line.job_id))}>{t('task.openRoom')}</ActionButton>
+          </Row>
         </Body>
       )}
-      {ask && <CueDelegateDialog taskId={taskId} onClose={() => setAsk(false)} />}
     </Box>
   );
 }

@@ -41,7 +41,7 @@ import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { cacheKey, readCache, hasCache, writeCache } from '../../lib/pageCache';
 import TaskRowActionMenu from '../../components/QTask/TaskRowActionMenu';
 import { useCueAgentEnabled } from '../../hooks/useCueAgentEnabled';
-import { CueTaskChip, CueDelegateDialog, CueTaskFilter, CueSuggestSection } from '../../components/CueAgent/lazy';
+import { CueTaskChip, CueTaskFilter, CueSuggestSection } from '../../components/CueAgent/lazy';
 import FloatingMenu from '../../components/Common/FloatingMenu';
 import { responsiveDrawerWidth } from '../../utils/responsiveDrawer';
 import { plainToHtml } from '../../utils/plainToHtml';
@@ -433,7 +433,6 @@ const QTaskPage:React.FC=()=>{
   // Cue 에이전트(내 PC) — 꺼지면 아래 셋은 쓰이지 않는다(조각도 안 실림)
   const cueAgentOn=useCueAgentEnabled();
   const[cueIds,setCueIds]=useState<Set<number>|null>(null);   // 필터 «Cue» 가 고른 업무 id(null = 거르지 않음)
-  const[cueDelegateId,setCueDelegateId]=useState<number|null>(null);
   const cueHandoff=useCueHandoff(bizId,{onDone:({taskId,task})=>{ if(task) setAllTasks(prev=>prev.map(x=>x.id===taskId?{...x,...task}:x) as never[]); }});
   // #250 — 태그 필터. ★ 이 값은 `filtered`(보기 옵션) 에만 들어간다.
   //   weekSet / displayPriorityMap / 서버 재인덱스 입력에는 **절대 닿지 않는다** —
@@ -2368,7 +2367,7 @@ const QTaskPage:React.FC=()=>{
                       {/* 폰에서는 접는다 — 복사·삭제는 상세에서, 아래에 추가는 [+ 업무 추가] 로 */}
                       <DesktopOnly>
                       <TaskRowActionMenu
-                        onCueDelegate={cueAgentOn ? (task.assignee_id===myId ? () => setCueDelegateId(task.id) : undefined) : (cueHandoff.can(task) ? () => cueHandoff.open(task) : undefined)}
+                        onCueDelegate={cueHandoff.can(task) ? () => cueHandoff.open(task) : undefined}
                         onAddBelow={() => { setNewBelowTitle(''); setAddingBelowId(task.id); }}
                         onCopy={async () => {
                           const r = await apiFetch(`/api/tasks/${task.id}/copy`, { method: 'POST' });
@@ -3009,7 +3008,6 @@ const QTaskPage:React.FC=()=>{
       />
       {/* ── 탭별 기본 패널 — 항상 렌더. 상세 드로어는 position:fixed로 덮음. ── */}
       {cueHandoff.dialog}
-      {cueAgentOn && cueDelegateId!=null && <CueDelegateDialog taskId={cueDelegateId} onClose={()=>setCueDelegateId(null)} />}
       {isNarrow && rightOverlayOpen && <RightPanelBackdrop onClick={()=>setRightOverlayOpen(false)} />}
       {isNarrow && !detailTaskId && (
         <FloatingPanelToggle
