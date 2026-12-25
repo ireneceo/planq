@@ -494,28 +494,65 @@ show_changes() {
 create_backup() {
   log "Creating backup on prod..."
 
-  prod_run "
-    mkdir -p $BACKUP_DIR
-    [ -f $PROD_BE/.env ] && cp $PROD_BE/.env $BACKUP_DIR/.env.backup || true
-    if [ -d $PROD_BE ] && [ \"\$(ls -A $PROD_BE 2>/dev/null)\" ]; then
-      tar -czf $BACKUP_DIR/backend.tar.gz --exclude=node_modules --exclude='*.log' -C /opt/planq backend 2>/dev/null || true
-    fi
-    if [ -d $PROD_FE_BUILD ] && [ \"\$(ls -A $PROD_FE_BUILD 2>/dev/null)\" ]; then
-      tar -czf $BACKUP_DIR/frontend-build.tar.gz -C /opt/planq frontend-build 2>/dev/null || true
-    fi
+  # 첨부 겹침 줄이기 (구축형 A4 구멍 ⑤ · 2026-12-25) — 첨부는 매일 따로 잠가 개발 서버로 간다(backup-planq-prod-files.py).
+  #   그것이 **7일 연속 온전히 온 것을 받은 쪽에서 확인했을 때만** 배포 백업에서 뺀다. 하루라도 끊기면 저절로 다시 담는다.
+  local UPLOADS_EXCLUDE="" BK_OUT BK_RC=0
+  if python3 "$SNAP/scripts/check-planq-backups.py" --streak 7 >/dev/null 2>&1; then
+    UPLOADS_EXCLUDE="--exclude=backend/uploads"
+    log "첨부는 매일 백업이 7일 연속 온전 → 이번 배포 백업에서는 뺀다"
+  fi
+
+  # ★ 실패를 삼키지 않는다 (구축형 A4 구멍 ② · 2026-12-25) — 옛 코드는 `|| true` 라 묶기가 통째로 실패해도 «Backup 완료» 였다.
+  #   DB 덤프: 실패면 배포를 멈춘다(운영은 아직 아무것도 안 바뀐 때다). 덤프가 없으면 되돌릴 길이 없다.
+  #     판정 = 덤프·압축 종료 코드(pipefail) + gzip -t + 덤프 끝맺음 줄. 만들다 만 폴더는 지운다 — 14벌 보관에서 좋은 것을 밀어내지 않게.
+  #   폴더 묶기: 실패면 크게 알리고 계속한다. tar 의 1 은 «읽는 동안 바뀐 파일이 있음»(돌고 있는 서버라 생긴다), 2 이상이 진짜 실패다.
+  #   `set -o pipefail` 은 원격 셸에 직접 — prod_run 위 설명.
+  BK_OUT=$(prod_run "
+    set -o pipefail
+    mkdir -p $BACKUP_DIR || { echo 'BACKUP-DB-FAIL: 폴더를 못 만듦'; exit 42; }
+    [ -s /opt/planq/.db-password ] || { echo 'BACKUP-DB-FAIL: /opt/planq/.db-password 없음'; rmdir $BACKUP_DIR; exit 42; }
     # DB mysqldump (운영 변경 직전 스냅샷, 롤백용 — 일별 백업과 별개)
-    if [ -f /opt/planq/.db-password ]; then
-      mysqldump --single-transaction --quick --lock-tables=false --routines --triggers --no-tablespaces \\
-        -u planq_admin -p\$(cat /opt/planq/.db-password) planq_prod_db 2>/dev/null \\
-        | gzip > $BACKUP_DIR/db.sql.gz || echo 'WARN: db dump failed (continue)'
-    else
-      echo 'WARN: /opt/planq/.db-password 없음 — DB 백업 스킵'
+    if ! mysqldump --single-transaction --quick --lock-tables=false --routines --triggers --no-tablespaces \\
+        -u planq_admin -p\$(cat /opt/planq/.db-password) planq_prod_db 2>$BACKUP_DIR/db.err \\
+        | gzip > $BACKUP_DIR/db.sql.gz \\
+       || ! gzip -t $BACKUP_DIR/db.sql.gz \\
+       || ! gunzip -c $BACKUP_DIR/db.sql.gz | tail -c 200 | grep -q '^-- Dump completed on '; then
+      echo \"BACKUP-DB-FAIL: \$(grep -v 'Using a password' $BACKUP_DIR/db.err | head -c 300)\"
+      rm -rf $BACKUP_DIR
+      exit 42
     fi
+    rm -f $BACKUP_DIR/db.err
+    if [ -f $PROD_BE/.env ]; then cp $PROD_BE/.env $BACKUP_DIR/.env.backup || echo 'BACKUP-WARN: .env 사본 실패'; fi
+    pack() { # 이름 폴더 [제외…]
+      local out=\$1 dir=\$2 rc=0; shift 2
+      [ -d /opt/planq/\$dir ] && [ \"\$(ls -A /opt/planq/\$dir 2>/dev/null)\" ] || return 0
+      tar -czf $BACKUP_DIR/\$out \"\$@\" -C /opt/planq \$dir 2>$BACKUP_DIR/tar.err || rc=\$?
+      [ \$rc -le 1 ] || echo \"BACKUP-WARN: \$out 묶기 실패 (tar \$rc) \$(tail -c 200 $BACKUP_DIR/tar.err)\"
+      rm -f $BACKUP_DIR/tar.err
+    }
+    pack backend.tar.gz backend --exclude=node_modules --exclude='*.log' $UPLOADS_EXCLUDE
+    pack frontend-build.tar.gz frontend-build
     # Rotation: 최신 14개만 보관 (deploy 백업)
     ls -1t $PROD_BACKUPS 2>/dev/null | tail -n +15 | xargs -I {} rm -rf $PROD_BACKUPS/{} 2>/dev/null || true
     echo \"Backup at: $BACKUP_DIR\"
-  "
-  success "Backup 완료"
+  ") || BK_RC=$?
+  printf '%s\n' "$BK_OUT"
+
+  if [ "$BK_RC" -ne 0 ]; then
+    echo ""
+    error "배포 전 백업 실패 (종료 $BK_RC) — 되돌릴 사본이 없으므로 배포를 멈춘다. 운영은 바뀌지 않았다."
+    exit 1
+  fi
+  if printf '%s' "$BK_OUT" | grep -q '^ *BACKUP-WARN'; then
+    BACKUP_CHECK_RESULT="⚠️ 일부 실패 — $(printf '%s' "$BK_OUT" | grep '^ *BACKUP-WARN' | tr '\n' ' ' | head -c 300)"
+    echo -e "${RED}!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!${NC}"
+    echo -e "${RED}  배포 백업의 일부를 못 묶었다 — DB 사본은 온전하다${NC}"
+    echo -e "${RED}  $BACKUP_CHECK_RESULT${NC}"
+    echo -e "${RED}!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!${NC}"
+  else
+    BACKUP_CHECK_RESULT="OK${UPLOADS_EXCLUDE:+ (첨부는 매일 백업에)}"
+    success "Backup 완료"
+  fi
 }
 
 # ──────────────────────────────────────────
@@ -2069,6 +2106,7 @@ show_summary() {
   echo "  Timestamp: $TIMESTAMP"
   echo "  Backup:    $BACKUP_DIR (on prod)"
   echo ""
+  echo "  배포 백업: ${BACKUP_CHECK_RESULT:-미실행}"
   echo "  PDF 렌더:  ${PDF_CHECK_RESULT:-미실행}"
   echo "  이미지게이트: ${IMAGEGATE_CHECK_RESULT:-미실행}"
   echo "  운영 CSP:  ${CSP_CHECK_RESULT:-미실행}"

@@ -1,0 +1,55 @@
+# PlanQ 운영 백업·복구 (한 장)
+
+> 2026-12-25 · 설계 `docs/ENTERPRISE_BUILD_PLAN.md` 2.3·A4. 바꾸면 이 문서도 같이.
+
+## 무엇이 어디에
+| 묶음 | 언제 | 어디로 | 잠김 | 보관 |
+|---|---|---|---|---|
+| DB | 매일 03:30 (UTC) | 운영 `/opt/planq/backups-db/daily` + 개발 `~/backups/cross-backup/prod-planq` | 아니오 | 7일 / 14일 |
+| 첨부 · Q note · 설정·열쇠 | 매일 03:45 | 개발 `~/backups/cross-backup/prod-planq-files` | **예** | 14일(최소 3벌) |
+| 배포 직전 | 배포 때 | 운영 `/opt/planq/backups/<시각>` | 아니오 | 14벌 |
+
+- 첨부는 바뀐 것만 보내지만 하루치 하나하나가 완전한 복구 지점이다.
+- 배포 백업은 첨부 매일 백업이 **7일 연속** 온전할 때만 첨부를 뺀다. 끊기면 저절로 다시 담는다.
+- DB 덤프가 실패하면 배포가 멈춘다.
+
+## 푸는 열쇠
+- `PLANQ-BACKUP-KEY:` 로 시작하는 한 줄. **Irene · lua 두 사람의 비밀번호 앱에만** 있다. 서버·저장소·대화에는 없다.
+- 둘 다 잃으면 첨부·설정 백업은 아무도 못 연다. 한 사람이 잃거나 바뀌면 `scripts/backup-key.sh` 로 새로 만든다(옛 백업은 옛 열쇠로만 풀리니 14일은 옛것도 둔다).
+- 운영 `.env` 의 `EMAIL_ENCRYPTION_KEY` 가 없으면 DB 를 되살려도 메일 계정·비밀 칸은 못 푼다 — 그래서 설정 묶음이 있다.
+
+## 잘 오고 있나
+`python3 scripts/check-planq-backups.py` — 도착한 것의 속을 본다. 개발 서버가 하루 네 번 돌리고, 24시간 넘게 안 오거나 빠진 것이 있으면 상황판 맨 위에 뜬다.
+기록: 운영 `/opt/planq/logs/backup-planq-prod.log` · `backup-planq-prod-files.log`
+
+## 운영 서버가 죽었을 때 (새 서버에)
+1. 새 서버에 MySQL 8.0 · Node · Python · nginx, 폴더 `/opt/planq/{backend,q-note,frontend-build,logs,secrets,backups}`.
+2. 개발 서버에서 열쇠를 메모리에만 올린다(사람 터미널에서 · 붙여 넣은 뒤 엔터):
+   ```bash
+   mkdir -m 700 /dev/shm/k && read -rs K && printf %s "${K#PLANQ-BACKUP-KEY:}" | base64 -d | gpg --homedir /dev/shm/k --batch --import; unset K
+   ```
+3. 풀기: `scripts/restore-planq-files.py --recv ~/backups/cross-backup/prod-planq-files --gpg-home /dev/shm/k --out ~/backups/restore`
+   → `files/`(첨부·Q note) · `conf/planq/`(`.env`·secrets·`.db-password`) · `conf/system/`(crontab)
+   끝나면 `gpgconf --homedir /dev/shm/k --kill all; rm -rf /dev/shm/k`
+4. DB: 새 서버에 `planq_prod_db` · `planq_admin`(비밀번호 = 풀린 `.db-password`)을 만들고 `gunzip -c db_<날짜>.sql.gz | mysql planq_prod_db`
+5. 풀린 `files/`·`conf/planq/` 를 `/opt/planq/` 로 rsync(권한 유지). crontab 은 `conf/system/crontab.txt` 를 보고 손으로. **nginx 설정·인증서는 백업에 없다**(운영에서 root 만 읽는다) — `scripts/nginx-planq.kr.conf`·`scripts/apply-nginx-*.sh` 로 다시 만들고 인증서는 새로 받는다.
+6. 코드: `scripts/deploy-planq.sh` 의 운영 주소를 새 서버로 바꿔 배포. **DNS 를 옮기기 전에** 로그인·첨부 열기·메일 계정 연결을 본다.
+7. 옛 서버가 살아 있으면 PM2·crontab 을 먼저 멈춘다 — 메일·예약 작업이 두 곳에서 나간다.
+- 하루치를 잃을 수 있다(마지막 03:30 이후).
+
+## 한 가지만 되돌릴 때
+- 첨부 몇 개: 3번으로 풀어 그 파일만. · DB 몇 행: 따로 띄운 DB 에 부어(`scripts/restore-drill.sh` 의 [5]) 그 행만 옮긴다. 운영 DB 를 통째로 덮지 않는다.
+- 배포 되돌리기: 배포 끝 화면의 Rollback 줄.
+
+## 복구 연습
+```bash
+scripts/restore-drill.sh fetch ~/backups/drill/d1
+~/dev-server/bin/mem-slot run planq-restore-drill 1200 -- scripts/restore-drill.sh restore ~/backups/drill/d1 1
+scripts/restore-drill.sh clean ~/backups/drill/d1     # 고객 자료다 — 꼭 지운다
+```
+연습은 임시 열쇠로 새로 떠서 하고, 공용 MySQL·PlanQ 서버를 쓰지 않는다. 진짜 열쇠가 맞는지는 열쇠를 만들 때 되받아 확인한다.
+
+### 연습 기록
+| 날짜 | 결과 |
+|---|---|
+| 2026-12-25 | 통과 — 표 259·행 320,702 같음 · 첨부 4,391 + Q note 7 + Q note DB 내용 일치(무작위 50/50 은 운영 지금 것과) · 메일 계정 1건 풀림 · 열쇠 없이/틀린 열쇠는 실패 · 평문 열쇠 0. 뜨기·보내기 70초, 되살리기 139초(첨부 66 · DB 54). 두 번째 보내기는 바뀐 것만 |
