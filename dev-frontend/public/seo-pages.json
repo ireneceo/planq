@@ -290,6 +290,27 @@
       "faq": "pricingPage.faq.items"
     },
     {
+      "path": "/enterprise/",
+      "changefreq": "monthly",
+      "priority": "0.7",
+      "title": {
+        "ko": "PlanQ 구축형 — 우리 회사 서버에 두는 업무 공간",
+        "en": "Self-hosted PlanQ — a workspace on your own server"
+      },
+      "description": {
+        "ko": "대화·업무·문서·회의 기록을 회사 전용 서버에 두는 PlanQ 구축형. 로그인, 메일, 저장소, AI 연결을 회사 조건에 맞춰 구축합니다. 도입 상담을 받습니다.",
+        "en": "PlanQ set up on a server dedicated to your company: chat, tasks, documents and meeting notes. Sign-in, mail, storage and AI are matched to your requirements. Talk to us."
+      },
+      "h1": {
+        "ko": "우리 회사 서버에 두는 PlanQ",
+        "en": "PlanQ on your own server"
+      },
+      "label": "구축형",
+      "sections": [
+        "enterprisePage"
+      ]
+    },
+    {
       "path": "/service/",
       "changefreq": "monthly",
       "priority": "0.7",

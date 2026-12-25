@@ -182,6 +182,7 @@ const LandingCompare = lazyRetry(() => import('./pages/Landing/ComparePage'));
 const LandingAdLanding = lazyRetry(() => import('./pages/Landing/AdLandingPage'));
 const LandingStart = lazyRetry(() => import('./pages/Landing/StartPage'));
 const LandingBrochure = lazyRetry(() => import('./pages/Landing/BrochurePage'));
+const LandingEnterprise = lazyRetry(() => import('./pages/Landing/EnterprisePage'));   // 구축형 안내 (2026-12-25)
 const EnglishRoute = lazyRetry(() => import('./components/Landing/EnglishRoute'));
 const LandingService = lazyRetry(() => import('./pages/Landing/ServicePage'));
 const LandingDiagnosis = lazyRetry(() => import('./pages/Landing/DiagnosisPage'));
@@ -890,6 +891,8 @@ function ShellApp() {
         <Route path="/" element={isNativeApp() || isDesktopApp() ? <NativeMarketingRedirect /> : <RootRoute />} />
         <Route path="/features" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingFeatures />} />
         <Route path="/pricing" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingPricing />} />
+        <Route path="/enterprise" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingEnterprise />} />
+        <Route path="/en/enterprise" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingEnterprise /></EnglishRoute>} />
         <Route path="/details" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingDetails />} />
         {/* 보안·데이터 정책 (2026-10-23, docs/TRUST_SERVICES_DESIGN.md D2) */}
         <Route path="/security" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingSecurity />} />

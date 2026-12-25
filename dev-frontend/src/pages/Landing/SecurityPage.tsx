@@ -137,6 +137,7 @@ const SecurityPage: React.FC = () => {
             <NotYet data-testid="security-not-yet">
               <SmallName>{t('securityPage.notYet.name')}</SmallName>
               <SmallLead>{t('securityPage.notYet.lead')}</SmallLead>
+              <DocLink to="/enterprise" data-testid="security-enterprise-link">{t('enterprisePage.securityLink')}</DocLink>
             </NotYet>
           </Limits>
           <Docs>

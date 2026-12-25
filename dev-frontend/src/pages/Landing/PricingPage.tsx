@@ -74,6 +74,14 @@ const PricingPage: React.FC = () => {
             <TeamTrialLink to="/register?plan=basic" data-testid="pricing-team-trial">{t('pricingPage.teamTrialCta', '팀이라면 30일 동안 다 같이 먼저 써 보세요')} →</TeamTrialLink>
             <FreeNote data-testid="pricing-free-note">{t('pricingPage.freeNote', '무료 플랜의 한도는 서비스 운영에 따라 조정될 수 있습니다.')}</FreeNote>
           </PlansFoot>
+          {/* 구축형 — 맞는 요금제가 없는 큰 회사가 멈추는 자리(2026-12-25 · docs/ENTERPRISE_BUILD_PLAN.md A7). 가격은 쓰지 않는다 */}
+          <EnterpriseBand data-testid="pricing-enterprise-band">
+            <div>
+              <EnterpriseTitle>{t('enterprisePage.band.title')}</EnterpriseTitle>
+              <EnterpriseText>{t('enterprisePage.band.text')}</EnterpriseText>
+            </div>
+            <EnterpriseLink to="/enterprise">{t('enterprisePage.band.link')}</EnterpriseLink>
+          </EnterpriseBand>
         </Container>
       </PlansSection>
 
@@ -122,7 +130,7 @@ const PricingPage: React.FC = () => {
               {FAQ_KEYS.map(k => (
                 <FaqItem key={k}>
                   <FaqQ>{t(`pricingPage.faq.items.${k}.q`)}</FaqQ>
-                  <FaqA>{t(`pricingPage.faq.items.${k}.a`)}</FaqA>
+                  <FaqA>{t(`pricingPage.faq.items.${k}.a`)}{k === 'enterprise' && <> <ConsultLink to="/enterprise">{t('enterprisePage.faqLink')}</ConsultLink></>}</FaqA>
                 </FaqItem>
               ))}
             </FaqList>
@@ -329,6 +337,18 @@ const FaqItem = styled.div`
 const FaqQ = styled.div`font-size: 0.9375rem; font-weight: 700; color: #0F172A; margin-bottom: 8px;`;
 const FaqA = styled.div`font-size: 0.875rem; line-height: 1.7; color: #475569; word-break: keep-all;`;
 
+const EnterpriseBand = styled.div`
+  margin-top: 40px; padding: 28px 32px; border-radius: 12px; background: #134E4A;
+  display: flex; align-items: center; justify-content: space-between; gap: 20px 32px; flex-wrap: wrap;
+  @media (max-width: 640px) { padding: 24px 20px; }
+`;
+const EnterpriseTitle = styled.h2`margin: 0 0 6px; font-size: 1.25rem; font-weight: 700; color: #FFFFFF; line-height: 1.4; word-break: keep-all;`;
+const EnterpriseText = styled.p`margin: 0; font-size: 0.9375rem; color: #CCFBF1; line-height: 1.6; word-break: keep-all;`;
+const EnterpriseLink = styled(Link)`
+  min-height: 44px; padding: 0 22px; display: inline-flex; align-items: center; border-radius: 999px;
+  background: #FFFFFF; color: #0F766E; font-size: 0.9375rem; font-weight: 600; text-decoration: none; white-space: nowrap;
+  &:hover { background: #CCFBF1; }
+`;
 const ConsultBand = styled.div`
   margin-top: 40px; padding: 20px 24px;
   display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap;

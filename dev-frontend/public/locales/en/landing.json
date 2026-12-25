@@ -746,7 +746,7 @@
         },
         "enterprise": {
           "q": "Is there an enterprise plan for larger teams?",
-          "a": "Yes. For teams of more than 50 people or with special requirements, we arrange terms separately. Reach us through the contact page."
+          "a": "Yes. For teams of more than 50 people or with special requirements, we arrange terms separately. We can also set PlanQ up on your company's own server."
         },
         "secret": {
           "q": "Can I keep sensitive things like passwords in PlanQ?",
@@ -2669,6 +2669,141 @@
     "lang": {
       "ko": "한국어",
       "en": "English"
+    }
+  },
+  "enterprisePage": {
+    "eyebrow": "ENTERPRISE",
+    "title": "PlanQ on your own server",
+    "sub": "Chat, tasks, documents and meeting notes. We set up a PlanQ just for your company, on a server dedicated to you.",
+    "ask": "Talk to us about it",
+    "cloud": "See standard plans",
+    "pic": {
+      "server": "Your company's own server",
+      "a": "Chat · Tasks · Docs · Mail",
+      "b": "Meeting notes",
+      "c": "Clients · Billing",
+      "data": "Your company data is stored on this server"
+    },
+    "fit": {
+      "title": "A good fit for",
+      "data": {
+        "name": "Companies that must keep data in-house",
+        "lead": "When security rules or client terms make outside services difficult, your data is stored on your own server."
+      },
+      "own": {
+        "name": "Companies with their own IT setup",
+        "lead": "Sign-in, mail and access rules differ by company. We match them during setup."
+      },
+      "size": {
+        "name": "Companies with many teams",
+        "lead": "For more than 50 people, or several departments and affiliates, we agree on seats and storage separately."
+      }
+    },
+    "choice": {
+      "title": "Two questions to start with",
+      "sub": "Your answers shape how we build it and what it costs.",
+      "yes": "Yes",
+      "no": "No",
+      "manage": {
+        "q": "Can PlanQ connect to the server to manage it?",
+        "yes": "We update it at agreed times and look into problems directly.",
+        "no": "We prepare a guide and training so your own staff can run it."
+      },
+      "internet": {
+        "q": "Does the server have internet access?",
+        "yes": "AI and meeting transcription can connect to outside AI services.",
+        "no": "We design a separate way to install and update without internet."
+      }
+    },
+    "build": {
+      "title": "Built around your requirements",
+      "sub": "Pick what you need when we talk, and it goes into the scope and schedule.",
+      "login": {
+        "name": "Sign-in and verification",
+        "lead": "Company account sign-in (SSO) and two-step verification, set up to your standards."
+      },
+      "app": {
+        "name": "Phones and computers",
+        "lead": "Web access comes first. If you need the dedicated apps connected, we add that to the scope."
+      },
+      "mail": {
+        "name": "Your mail server",
+        "lead": "Notifications and invitations go out from your company address."
+      },
+      "storage": {
+        "name": "Storage and backup",
+        "lead": "We follow your rules for where attachments and backups are kept."
+      },
+      "ai": {
+        "name": "AI connection",
+        "lead": "Decide whether to use AI, and whether to connect your own account or in-house AI."
+      },
+      "brand": {
+        "name": "Your name and address",
+        "lead": "A workspace with your company logo and web address."
+      }
+    },
+    "base": {
+      "title": "Included in every setup",
+      "work": "Chat, tasks, calendar, documents, files, mail, meeting notes, clients and billing",
+      "device": "Web access on computers and phones",
+      "backup": "Backup and recovery procedures",
+      "audit": "An audit log of who changed what",
+      "update": "Regular updates and weekday technical support",
+      "training": "Administrator training and a guide"
+    },
+    "steps": {
+      "title": "How it works",
+      "talk": {
+        "name": "Talk",
+        "lead": "We learn your team size, current setup and must-haves."
+      },
+      "scope": {
+        "name": "Set the scope",
+        "lead": "We go over servers, security and systems to connect."
+      },
+      "quote": {
+        "name": "Quote and schedule",
+        "lead": "You get the cost and timeline for the agreed scope."
+      },
+      "build": {
+        "name": "Build",
+        "lead": "We check it on a test server, then install it on yours."
+      },
+      "run": {
+        "name": "Train and run",
+        "lead": "We train your staff and continue with updates and support."
+      }
+    },
+    "cta": {
+      "title": "Tell us what your company needs",
+      "sub": "Share your team size and requirements, and we will work out the scope with you."
+    },
+    "band": {
+      "title": "Need PlanQ on your own server?",
+      "text": "Talk to us about a setup on a server dedicated to your company.",
+      "link": "See the self-hosted option →"
+    },
+    "nav": "Self-hosted",
+    "faqLink": "See the self-hosted option →",
+    "securityLink": "Run PlanQ on your own server →",
+    "contact": {
+      "title": "Self-hosted PlanQ",
+      "sub": "Talk to us about PlanQ on your company's own server. Just fill in what you know.",
+      "people": "Number of people",
+      "p50": "Up to 50",
+      "p100": "51–100",
+      "p300": "101–300",
+      "p301": "More than 300",
+      "manage": "Can PlanQ connect to the server to manage it?",
+      "internet": "Does the server have internet access?",
+      "yes": "Yes",
+      "no": "No",
+      "unsure": "Not sure yet",
+      "message": "What you must have",
+      "placeholder": "Company sign-in, your mail server, security standards, when you want to start, and so on.",
+      "submit": "Request a consultation",
+      "sideLink": "Ask about your own server →"
     }
   }
 }

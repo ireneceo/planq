@@ -47,6 +47,13 @@ const SCOPE_LABEL_KEY: Record<Scope, string> = {
   build: 'scopeBuild', improve: 'scopeImprove', migration: 'scopeMigration',
 };
 
+// 구축형 상담에서 고르는 것 — /enterprise 의 «먼저 두 가지» 와 같은 축. 값 = enterprisePage.contact 의 키
+const ENT_FIELDS = [
+  { key: 'people', options: ['p50', 'p100', 'p300', 'p301'] },
+  { key: 'manage', options: ['yes', 'no', 'unsure'] },
+  { key: 'internet', options: ['yes', 'no', 'unsure'] },
+] as const;
+
 const ContactPage: React.FC = () => {
   const { t, i18n } = useTranslation('landing');
   const { t: tErr } = useTranslation('errors');
@@ -56,6 +63,9 @@ const ContactPage: React.FC = () => {
   const isQuote = params.get('type') === 'quote';
   const isCall = params.get('type') === 'onboarding';
   const isVisit = params.get('type') === 'visit';
+  // 구축형 도입 상담(2026-12-25) — 같은 폼의 모드. 고른 답은 본문 끝에 붙는다(칸을 새로 만들지 않는다)
+  const isEnterprise = params.get('type') === 'enterprise';
+  const [ent, setEnt] = useState<Record<string, string>>({});
   const [visit, setVisit] = useState<VisitConsultValue>(emptyVisitConsult);
   // ?topic=migration 으로 들어오면(요금제 FAQ·Q file 안내) «자료 옮기기» 만 골라 둔다
   const callTopicParam = params.get('topic');
@@ -101,6 +111,9 @@ const ContactPage: React.FC = () => {
       const scopeLine = (isQuote && scopes.length)
         ? `\n\n[${t('contactPage.scopeLine', '관심 범위')}] ${scopes.map(sc => t(`contactPage.${SCOPE_LABEL_KEY[sc]}`)).join(', ')}`
         : '';
+      const entLines = isEnterprise
+        ? ENT_FIELDS.filter(f => ent[f.key]).map(f => `\n[${t(`enterprisePage.contact.${f.key}`)}] ${t(`enterprisePage.contact.${ent[f.key]}`)}`).join('')
+        : '';
       const r = await fetch('/api/inquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -128,13 +141,13 @@ const ContactPage: React.FC = () => {
         } : {
           locale: i18n.language,
           // 라우트 계약 그대로 — 필드명이 어긋나면 전건 400 이다.
-          kind: isQuote ? 'enterprise' : 'landing',
-          source: isQuote ? 'landing_service_quote' : `landing_contact:${reason}`,
+          kind: isQuote || isEnterprise ? 'enterprise' : 'landing',
+          source: isEnterprise ? 'landing_enterprise' : isQuote ? 'landing_service_quote' : `landing_contact:${reason}`,
           from_name: name,
           from_email: email,
           from_company: company || undefined,
           from_phone: phone || undefined,
-          message: message + scopeLine,
+          message: message + scopeLine + (entLines && `\n${entLines}`),
         }) }),
       });
       const j = await r.json();
@@ -145,9 +158,9 @@ const ContactPage: React.FC = () => {
         ? { lead_type: 'visit_consult' }
         : isCall
         ? { lead_type: 'onboarding_call' }
-        : { lead_type: isQuote ? 'quote' : 'contact', contact_reason: isQuote ? 'quote' : reason });
+        : { lead_type: isEnterprise ? 'enterprise' : isQuote ? 'quote' : 'contact', contact_reason: isEnterprise ? 'enterprise' : isQuote ? 'quote' : reason });
       setName(''); setEmail(''); setMessage(''); setReason('sales');
-      setCompany(''); setPhone(''); setScopes([]); setCall(initialCall()); setVisit(emptyVisitConsult());
+      setCompany(''); setPhone(''); setScopes([]); setCall(initialCall()); setEnt({}); setVisit(emptyVisitConsult());
     } catch (err) {
       setResult('err');
       setErrMsg(mapApiError(err, tErr));
@@ -167,6 +180,8 @@ const ContactPage: React.FC = () => {
             ? t('contactPage.call.title', '화상으로 업무 설계·사용 안내 받기')
             : isQuote
             ? t('contactPage.quoteTitle', '견적 문의')
+            : isEnterprise
+            ? t('enterprisePage.contact.title')
             : t('contactPage.title', '편하게 연락 주세요')}</Title>
           <Sub>{isVisit
             ? t('visitConsult.pageSub')
@@ -174,6 +189,8 @@ const ContactPage: React.FC = () => {
             ? t('contactPage.call.sub', '30분 화상 미팅으로 지금 일하는 방식을 듣고, PlanQ 에서 어떻게 나누고 쓰면 좋을지 맞춰 안내해 드려요.')
             : isQuote
             ? t('contactPage.quoteSub', '')
+            : isEnterprise
+            ? t('enterprisePage.contact.sub')
             : t('contactPage.sub', '도입 문의·기술 지원·제휴 어떤 주제든 환영합니다. 확인하는 대로 답변드립니다.')}</Sub>
         </Container>
       </SubHero>
@@ -182,7 +199,7 @@ const ContactPage: React.FC = () => {
         <Container>
           {isVisit
             ? <OfferWrap><VisitConsultOffer withCta={false} testId="contact-visit-offer" /></OfferWrap>
-            : <HintWrap><VisitConsultHint testId="contact-visit-hint" /></HintWrap>}
+            : !isEnterprise && <HintWrap><VisitConsultHint testId="contact-visit-hint" /></HintWrap>}
           <Layout>
             <Reveal>
               <SideCard>
@@ -206,6 +223,9 @@ const ContactPage: React.FC = () => {
                     {t('contactPage.call.link', '화상으로 업무 설계·사용 안내 받기 →')}
                   </SideCallLink>
                 )}
+                {!isEnterprise && (
+                  <SideCallLink to="/contact?type=enterprise" data-testid="contact-enterprise-link">{t('enterprisePage.contact.sideLink')}</SideCallLink>
+                )}
               </SideCard>
             </Reveal>
 
@@ -217,6 +237,8 @@ const ContactPage: React.FC = () => {
                   ? t('contactPage.call.formTitle', '신청서')
                   : isQuote
                   ? t('contactPage.quoteTitle', '견적 문의')
+                  : isEnterprise
+                  ? t('enterprisePage.contact.title')
                   : t('contactPage.form.title', '메시지 보내기')}</FormTitle>
                 <Field>
                   <FieldLabel htmlFor="contact-name">{t('contactPage.form.name', '이름')}</FieldLabel>
@@ -286,6 +308,31 @@ const ContactPage: React.FC = () => {
                       <ServiceHintLink to="/contact?type=onboarding">{t('contactPage.call.link', '시작 안내 30분 신청 →')}</ServiceHintLink>
                     </ServiceHint>
                   </>
+                ) : isEnterprise ? (
+                  <>
+                    <Field>
+                      <FieldLabel htmlFor="contact-company">{t('contactPage.company', '회사명')}</FieldLabel>
+                      <FieldInput id="contact-company" type="text" value={company} onChange={e => setCompany(e.target.value)} maxLength={100} />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="contact-phone">{t('contactPage.phone', '연락처')}</FieldLabel>
+                      <FieldInput id="contact-phone" type="tel" value={phone} onChange={e => setPhone(e.target.value)} maxLength={40} />
+                    </Field>
+                    {ENT_FIELDS.map(f => (
+                      <Field key={f.key}>
+                        <FieldLabel>{t(`enterprisePage.contact.${f.key}`)}</FieldLabel>
+                        <ReasonGroup role="group" aria-label={t(`enterprisePage.contact.${f.key}`) as string}>
+                          {f.options.map(o => (
+                            <ReasonChip key={o} type="button" $active={ent[f.key] === o} aria-pressed={ent[f.key] === o}
+                              data-testid={`contact-ent-${f.key}-${o}`}
+                              onClick={() => setEnt(prev => ({ ...prev, [f.key]: prev[f.key] === o ? '' : o }))}>
+                              {t(`enterprisePage.contact.${o}`)}
+                            </ReasonChip>
+                          ))}
+                        </ReasonGroup>
+                      </Field>
+                    ))}
+                  </>
                 ) : (
                   <Field>
                     <FieldLabel>{t('contactPage.form.reason', '문의 유형')}</FieldLabel>
@@ -303,9 +350,11 @@ const ContactPage: React.FC = () => {
                     ? t('contactPage.call.note', '더 알려 주실 것 (선택)')
                     : isQuote
                     ? t('contactPage.quoteMessage', '회사 상황과 원하시는 것')
+                    : isEnterprise
+                    ? t('enterprisePage.contact.message')
                     : t('contactPage.form.message', '메시지')}</FieldLabel>
                   <FieldTextarea id="contact-message" rows={isCall ? 3 : 6} value={message}
-                    placeholder={isQuote ? (t('contactPage.quotePlaceholder', '') as string) : undefined}
+                    placeholder={isQuote ? (t('contactPage.quotePlaceholder', '') as string) : isEnterprise ? (t('enterprisePage.contact.placeholder') as string) : undefined}
                     onChange={e => setMessage(e.target.value)} required={!isCall} maxLength={isCall ? 200 : 2000} />
                 </Field>}
                 <SubmitRow>
@@ -314,6 +363,7 @@ const ContactPage: React.FC = () => {
                       ? t('contactPage.form.sending', '보내는 중…')
                       : isVisit ? t('visitConsult.form.submit')
                       : isCall ? t('contactPage.call.submit', '화상 안내 신청하기')
+                      : isEnterprise ? t('enterprisePage.contact.submit')
                       : (isQuote ? t('contactPage.quoteSubmit', '견적 문의 보내기') : t('contactPage.form.submit', '문의 보내기'))}
                   </SubmitBtn>
                   {result === 'ok' && <ResultOk>{isVisit
