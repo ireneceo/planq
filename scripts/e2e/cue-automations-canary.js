@@ -84,6 +84,8 @@ const uids = []; let br;
     await call('boss', 'PUT', base, { auto_estimate: true });
     const t1 = await mk('회사 소개서 10쪽 디자인 시안 만들기'); const e1 = await wait(t1, 40000); ok('켜면 채워짐', e1.h > 0 && e1.n === 1, e1);
     const [[al]] = await q("SELECT COUNT(*) n FROM audit_logs WHERE business_id=? AND action='cue.auto_estimate'", [id]); ok('감사 기록 2건', Number(al.n) === 2, al);
+    for (const paused of [true, false]) { await call('boss', 'PUT', base, { paused }); await b.sleep(500); }   // 감사는 응답 뒤에 써진다
+    const [ps2] = await q("SELECT action FROM audit_logs WHERE business_id=? AND action IN ('cue.pause','cue.resume') ORDER BY id", [id]); ok('일시정지·다시 켬이 제 이름으로 남음', ps2.map((x) => x.action).join() === 'cue.pause,cue.resume', ps2);
 
     }
     // ── 화면 ──

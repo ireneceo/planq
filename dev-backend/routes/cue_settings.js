@@ -37,7 +37,7 @@ router.put('/:businessId/cue', authenticateToken, checkBusinessAccess, async (re
     await createAuditLog({
       userId: req.user.id,
       businessId: business.id,
-      action: updates.permissions ? 'cue.auto_estimate' : (updates.paused ? 'cue.pause' : (updates.cue_mode ? 'cue.mode_change' : 'cue.resume')),
+      action: updates.permissions ? 'cue.auto_estimate' : (updates.cue_paused ? 'cue.pause' : (updates.cue_mode ? 'cue.mode_change' : 'cue.resume')),
       targetType: 'business',
       targetId: business.id,
       newValue: updates.permissions ? { ...updates, permissions: undefined, auto_estimate } : updates
