@@ -57,7 +57,8 @@ import {
   type ProjectFile, type FileSource, type FileFolder, parseFileId, canOpenInNewTab } from '../../services/files';
 import VisibilityField, { parseVisibility, type VisibilityValue } from '../../components/Common/VisibilityField';
 import { listProjects, listWorkspaceClients, type ApiProject, type WorkspaceClientRow } from '../../services/qtalk';
-import { apiFetch, useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import { cacheKey, readCache, hasCache, writeCache } from '../../lib/pageCache';
 import { useIncrementalList, IncrementalSentinel } from '../../hooks/useIncrementalList';
 import TrashDrawer from '../../components/Trash/TrashDrawer';
@@ -283,7 +284,7 @@ const DocsTab: React.FC<Props> = (props) => {
     if (!bizId) return;
     listProjects(bizId).then(setProjects).catch(() => {});
     listWorkspaceClients(bizId).then(c => setClients(c.filter(x => x.status !== 'archived'))).catch(() => {});
-    apiFetch(`/api/businesses/${bizId}/members`).then(r => r.json()).then(j => {
+    fetchMembers(bizId).then(r => r.json()).then(j => {
       if (j?.success && Array.isArray(j.data)) {
         setMembers(pickableMembers(j.data)); // 초대 대기·Cue 제외 — utils/pickableMembers (2026-11-12: 대기 행 id 가 사람 id 로 새던 것)
       }

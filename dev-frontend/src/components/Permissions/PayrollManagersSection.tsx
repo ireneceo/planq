@@ -4,7 +4,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { apiFetch, useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import AutoSaveField from '../Common/AutoSaveField';
 import PlanQSelect from '../Common/PlanQSelect';
 import { payrollApi } from '../../pages/Payroll/payrollApi';
@@ -24,7 +25,7 @@ export default function PayrollManagersSection({ businessId }: { businessId: num
   const load = useCallback(async () => {
     try {
       const [mr, cur] = await Promise.all([
-        apiFetch(`/api/businesses/${businessId}/members`).then((r) => r.json()),
+        fetchMembers(businessId).then((r) => r.json()),
         payrollApi.managers(businessId),
       ]);
       const opts: Opt[] = ((mr?.data || []) as MemberRow[])

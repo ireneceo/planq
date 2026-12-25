@@ -9,7 +9,7 @@ import StandardModal from '../../components/Common/StandardModal';
 import LetterAvatar from '../../components/Common/LetterAvatar';
 import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmentedToggle';
 import { listSaleClients, type SaleClient } from '../../services/sale';
-import { listMembers, type WorkspaceMember } from '../../services/workspace';
+import { listMembersShared, type WorkspaceMember } from '../../services/workspace';
 import { sendProfileCard, type ProfileCardKind } from '../../services/profileCards';
 
 interface Props {
@@ -44,7 +44,7 @@ const SendProfileCardModal: React.FC<Props> = ({ open, onClose, businessId, conv
   useEffect(() => {
     if (!open || tab !== 'member' || members) return undefined;
     let alive = true;
-    listMembers(businessId)
+    listMembersShared(businessId)
       .then((rows) => { if (alive) setMembers(rows); })
       .catch(() => { if (alive) { setMembers([]); setErr(t('chat.profile.loadListFailed', '목록을 불러오지 못했어요') as string); } });
     return () => { alive = false; };

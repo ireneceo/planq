@@ -20,7 +20,8 @@ import type { CalendarEvent, CalendarViewMode, CalendarItem, PersonalCalendarEve
 import {
   addDays, addMonths, getWeekDays, startOfDay, startOfMonth, startOfWeek, toDateKey, nextSlot, defaultStartOn,
 } from './dateUtils';
-import { useAuth } from '../../contexts/AuthContext';
+import { apiFetch, useAuth } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import {
   listEvents, createEvent, updateEvent, deleteEvent,
   createMeetingRoom, listTasksForCalendar,
@@ -29,7 +30,6 @@ import { inviteResultText, createdResultText } from './gcalSyncText';
 import { listProjects } from '../../services/qtalk';
 import { taskToEvent, isTaskEvent, personalToEvent, TASK_EVENT_ID_OFFSET } from './taskToEvent';
 import TaskDetailDrawer from '../../components/QTask/TaskDetailDrawer';
-import { apiFetch } from '../../contexts/AuthContext';
 import DetailFallbackDrawer from '../../components/Common/DetailFallbackDrawer';
 import { useDirectDetail } from '../../hooks/useDirectDetail';
 import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
@@ -164,7 +164,7 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
   const [clientsList, setClientsList] = useState<Array<{ id: number; display_name?: string | null; company_name?: string | null }>>([]);
   useEffect(() => {
     if (!bizId) return;
-    apiFetch(`/api/businesses/${bizId}/members`).then((r) => r.json()).then((j) => {
+    fetchMembers(bizId).then((r) => r.json()).then((j) => {
       if (j.success) {
         // 표시명은 공용 헬퍼가 정본이다. 백엔드가 `user` (소문자 alias) 에 워크스페이스 표시명을
         // enrich 해서 내려준다(businesses.js GET /:businessId/members). 여태 대문자 `User` 를 읽어

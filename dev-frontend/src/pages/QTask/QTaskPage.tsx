@@ -20,6 +20,7 @@ import { quickActionFor, rowAckPending } from '../../components/QTask/popoutQuic
 import { useRowSubmit } from '../../components/QTask/useRowSubmit';   // 행에서 확인요청 — 누르면 바로(D74)
 import { AckBtn as PopAckBtn, AckIcon, SubmitBtn as PopSubmitBtn, SendIcon as RowSendIcon } from '../../components/QTask/TaskPopoutView.styles';   // 체크박스 노출 규칙 — 팝아웃과 단일 원천
 import { useAuth } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import { useTabActive } from '../../contexts/TabActiveContext';
 import { joinRoom, leaveRoom, onSocket, getSocket } from '../../services/socket';
 import CapacityWorkdays, { type CapacityInfo } from '../../components/QTask/CapacityWorkdays';
@@ -713,7 +714,7 @@ const QTaskPage:React.FC=()=>{
       //   ③ 남은 쪽은 **병렬**로 받아 한 번에 이어 붙인다 — 쪽마다 붙이면 정렬·번호가 여러 번 튄다.
       //   받는 중에는 목록 끝이 «불러오는 중» 을 말하고(listPartial), 캐시에는 **다 받은 뒤 한 번만** 쓴다
       //   (잘린 목록을 캐시에 쓰면 다음 진입이 그것을 최신으로 그린다). 상한은 종전 그대로 5,000건.
-      const membersP=apiFetch(`/api/businesses/${bizId}/members`).then(r=>r.json()).catch(()=>null);
+      const membersP=fetchMembers(bizId).then(r=>r.json()).catch(()=>null);
       const doneQ=fullDone ? '' : '&done=recent';
       const urlAt=(offset:number,limit:number)=>`/api/projects/workspace/${bizId}/all-tasks?offset=${offset}&limit=${limit}${doneQ}`;
       const r1=await(await apiFetch(urlAt(0,TASK_FIRST_PAGE))).json().catch(()=>null);
@@ -1717,7 +1718,7 @@ const QTaskPage:React.FC=()=>{
     try{
       let memberId=myMemberIdRef.current;
       if(!memberId){                                // 캐시가 없을 때만 1회 조회
-        const mr=await(await apiFetch(`/api/businesses/${bizId}/members`)).json();
+        const mr=await(await fetchMembers(bizId)).json();
         const me=mr.data?.find((m:{user_id:number;id:number})=>m.user_id===myId);
         if(!me){ setCapacity(prevCap); setHolidayDays(prevHol); throw new Error('member_not_found'); }
         memberId=me.id; myMemberIdRef.current=me.id;

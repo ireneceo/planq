@@ -12,6 +12,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { clientOptionLabel } from '../../utils/clientLabel';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import type { CalendarEvent, EventCategory, EventVisibility } from './types';
 import CategoryPicker from './CategoryPicker';
 import { toDateKey } from './dateUtils';
@@ -209,7 +210,7 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
   useEffect(() => {
     if (!businessId) return;
     listWorkspaceClients(businessId).then(c => setClientsList(c.filter(x => x.status !== 'archived'))).catch(() => {});
-    apiFetch(`/api/businesses/${businessId}/members`).then(r => r.json()).then(j => {
+    fetchMembers(businessId).then(r => r.json()).then(j => {
       if (j?.success && Array.isArray(j.data)) {
         setMembers(pickableMembers(j.data)); // 초대 대기·Cue 제외 — utils/pickableMembers (2026-11-12: 대기 행 id 가 사람 id 로 새던 것)
       }

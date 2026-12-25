@@ -49,7 +49,7 @@ import RecordModal from '../../components/QSale/RecordModal';
 // 업무 추가는 **업무 추가 폼의 단일 원천**을 쓴다 — 우측 패널과 같은 창이다(자리마다 새로 만들지 않는다)
 import TaskCreateForm from '../../components/QTask/TaskCreateForm';
 import AiTaskCreateModal from '../../components/QTask/AiTaskCreateModal';
-import { listMembers } from '../../services/workspace';
+import { listMembersShared } from '../../services/workspace';
 import { openSaleTimelineItem } from '../../utils/saleTimelineTarget';
 import { ACCESS_STYLE, type AccessKind } from '../../utils/clientLabel';
 import {
@@ -109,7 +109,7 @@ export default function SaleDetailPage() {
     setExtractText(text);
     if (!businessId || extractMembers.length) return;
     try {
-      const ms = await listMembers(businessId);
+      const ms = await listMembersShared(businessId);
       setExtractMembers(ms.filter((m) => m.user_id && m.role !== 'ai')
         .map((m) => ({ user_id: m.user_id as number, name: m.user?.display_name || m.user?.name || '' })));
     } catch { /* 멤버를 못 읽어도 분해는 된다 — 담당자 추정만 빠진다 */ }

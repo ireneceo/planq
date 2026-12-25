@@ -82,6 +82,7 @@ import ListSortSelect, { sortRows, LIST_SORT_DEFAULT, type ListSortKey } from '.
 import SecurityLevelBadge, { useSecurityLevelLabel } from '../Common/SecurityLevelBadge';
 import { usePostSecurityChange } from './usePostSecurityChange';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import { cacheKey, readCache, hasCache, writeCache } from '../../lib/pageCache';
 import FloatingPanelToggle from '../Common/FloatingPanelToggle';
 import PanelResizeHandle, { usePanelWidth } from '../Layout/PanelResizeHandle';
@@ -261,7 +262,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
     if (!visBizId) return;
     listProjects(visBizId).then(setVisProjects).catch(() => {});
     listWorkspaceClients(visBizId).then(c => setVisClients(c.filter(x => x.status !== 'archived'))).catch(() => {});
-    apiFetch(`/api/businesses/${visBizId}/members`).then(r => r.json()).then(j => {
+    fetchMembers(visBizId).then(r => r.json()).then(j => {
       if (j?.success && Array.isArray(j.data)) {
         setVisMembers(pickableMembers(j.data)); // 초대 대기·Cue 제외 — utils/pickableMembers (2026-11-12: 대기 행 id 가 사람 id 로 새던 것)
       }

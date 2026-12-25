@@ -1,4 +1,5 @@
 import { apiFetch } from '../contexts/AuthContext';
+import { fetchMembers } from './memberList';
 
 export interface Workspace {
   id: number;
@@ -125,6 +126,11 @@ export async function updateSettings(id: number, payload: Partial<Workspace>): P
 
 export async function listMembers(id: number): Promise<WorkspaceMember[]> {
   return unwrap(await apiFetch(`/api/businesses/${id}/members`));
+}
+
+/** 처음 그릴 때 읽는 명단 — 같은 때 겹친 요청을 나눠 쓴다. 명단을 바꾼 직후에는 위 listMembers 를 쓴다. */
+export async function listMembersShared(id: number): Promise<WorkspaceMember[]> {
+  return unwrap(await fetchMembers(id));
 }
 
 export async function inviteMember(id: number, payload: { email: string; default_role?: string }): Promise<WorkspaceMember> {

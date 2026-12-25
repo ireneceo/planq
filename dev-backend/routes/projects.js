@@ -2784,34 +2784,7 @@ router.get('/:id/tasks', authenticateToken, async (req, res, next) => {
   try {
     const { project, role, error } = await loadProjectOrForbidden(Number(req.params.id), req.user.id);
     if (error) return errorResponse(res, error.message, error.code);
-    const { literal } = require('sequelize');
-    // 공개 범위 — 읽기 판정 한 곳(taskListWhere)을 그대로 건다(멤버도 남의 «나만 보기»·지정 멤버 업무는 빠진다).
-    const visWhere = await require('../middleware/access_scope').taskListWhere(req.user.id, project.business_id);
-    if (!visWhere) return successResponse(res, []);
-    const taskWhere = { project_id: project.id, [Op.and]: [visWhere] };
-    const tasks = await Task.findAll({
-      where: taskWhere,
-      attributes: {
-        include: [
-          // 최신 estimation source — AI 자동 예측 task 시각 분기 (회색 + ✨)
-          [literal('(SELECT source FROM task_estimations WHERE task_id = `Task`.`id` ORDER BY id DESC LIMIT 1)'), 'latest_estimation_source'],
-        ],
-      },
-      include: [
-        { model: User, as: 'assignee', attributes: ['id', 'name', 'name_localized'], required: false },
-        { model: User, as: 'requester', attributes: ['id', 'name', 'name_localized'], required: false },
-        { model: TaskReviewer, as: 'reviewers', attributes: ['id', 'user_id', 'state', 'is_client', 'seen_at', 'seen_tracked'], required: false },
-        { model: TaskWatcher, as: 'watchers', attributes: ['id', 'user_id', 'role'], required: false },
-      ],
-      order: [['created_at', 'DESC']],
-    });
-    // 워크스페이스 표시명(BusinessMember.name) 적용 — 타임라인 등에서 User.name(예: 한수정) 대신 표시명(예: 루아) 노출
-    const json = tasks.map((t) => t.toJSON());
-    await applyMemberDisplayName(json, project.business_id, ['assignee', 'requester']);
-    // 이어지는 업무 칩(locked/ready/slip) — 우리 쪽만(docs/TASK_BATON_DESIGN.md §6-3)
-    if (role !== 'client') await require('../services/taskBaton/state').attachBatonStates(json, { businessId: project.business_id, viewer: { userId: req.user.id, platformRole: req.user.platform_role } });
-    // 고객에게는 내부 공수·예측 출처·공유 열쇠를 싣지 않는다 — 업무 상세와 같은 직렬화(2026-10-09 보안점검).
-    return successResponse(res, role === 'client' ? clientTasks(json) : json);
+    return successResponse(res, await require('../services/projectTaskList').listProjectTasks({ project, role, viewer: req.user }));
   } catch (err) { next(err); }
 });
 
@@ -2825,7 +2798,7 @@ router.get('/conversations/:convId/notes', authenticateToken, async (req, res, n
     const convId = Number(req.params.convId);
     const { conversation, error } = await loadStandaloneConvOrForbidden(convId, req.user.id);
     if (error) return errorResponse(res, error.message, error.code);
-    const { Op } = require('sequelize');
+    // 범위 — project_notes 에는 business_id 칸이 없다. 위 문이 conversation.business_id 소속·참여를 확인했고 그 방 메모만 읽는다.
     const notes = await ProjectNote.findAll({
       where: {
         conversation_id: conversation.id,
@@ -3172,6 +3145,17 @@ router.post('/task-candidates/:id/reject', authenticateToken, async (req, res, n
     }
     next(err);
   }
+});
+
+// GET /api/projects/workspace/:businessId/project-tasks — 볼 수 있는 프로젝트들의 업무를 한 번에 { [project_id]: 업무[] } (2026-12-25)
+//   프로젝트 목록 화면용 — 프로젝트마다 /:id/tasks 를 부르던 것을 한 번으로. 비소속 403 은 all-tasks 와 같은 선.
+router.get('/workspace/:businessId/project-tasks', authenticateToken, async (req, res, next) => {
+  try {
+    const businessId = Number(req.params.businessId);
+    const { assertWorkspaceAccess } = require('../middleware/access_scope');
+    if (!businessId || !(await assertWorkspaceAccess(req.user.id, businessId, req.user.platform_role))) return errorResponse(res, 'forbidden', 403);
+    return successResponse(res, await require('../services/projectTaskList').listTasksByProject({ businessId, viewer: req.user }));
+  } catch (err) { next(err); }
 });
 
 // ============================================

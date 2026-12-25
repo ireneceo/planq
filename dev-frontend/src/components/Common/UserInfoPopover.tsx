@@ -16,6 +16,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import LetterAvatar from './LetterAvatar';
 import EmailLink from '../People/EmailLink';
 import { tabStore } from '../../stores/tabStore';
@@ -96,7 +97,7 @@ async function fetchAndResolve(businessId: number, userId: number, clientId?: nu
   } else {
     try {
       const [mRes, cRes] = await Promise.all([
-        apiFetch(`/api/businesses/${businessId}/members`),
+        fetchMembers(businessId),
         apiFetch(`/api/clients/${businessId}`),
       ]);
       const mJson = await mRes.json().catch(() => null);

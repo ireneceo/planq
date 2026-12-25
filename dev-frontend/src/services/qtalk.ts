@@ -1,6 +1,7 @@
 import type { ConvCare } from '../pages/QTalk/careList';
 import { orderProjectsForMe } from '../utils/projectOrder';
 import { apiFetch } from '../contexts/AuthContext';
+import { fetchMembers } from './memberList';
 
 /**
  * Q Talk API client — 실데이터 기반. Mock 아님.
@@ -140,7 +141,7 @@ export interface WorkspaceMemberRow {
 }
 
 export async function listBusinessMembers(businessId: number): Promise<WorkspaceMemberRow[]> {
-  const res = await apiFetch(`/api/businesses/${businessId}/members`);
+  const res = await fetchMembers(businessId);
   return handle<WorkspaceMemberRow[]>(res);
 }
 

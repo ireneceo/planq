@@ -34,7 +34,7 @@ const CareChips: React.FC<Props> = ({ businessId, conversationId, care, myUserId
   useEffect(() => { setFailed(false); setOpenTasks(0); setQuery(''); }, [conversationId]);
   useEffect(() => {
     let alive = true;
-    import('../../services/workspace').then(({ listMembers }) => listMembers(businessId)).then((ms) => {
+    import('../../services/workspace').then(({ listMembersShared }) => listMembersShared(businessId)).then((ms) => {
       if (!alive) return;
       setMembers((ms || [])
         .filter((m) => m.user_id && m.user && m.role !== 'ai' && !m.user.is_ai)

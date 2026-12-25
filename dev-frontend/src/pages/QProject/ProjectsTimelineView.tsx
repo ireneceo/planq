@@ -111,7 +111,7 @@ const TimelineView: React.FC<{
                   onKeyDown={(e) => { if (isEnterAction(e)) onOpen(p.id); }}
                   style={{ borderLeft: `3px solid ${color}` }}>
                   <strong><HighlightText text={p.name} query={query} /></strong>
-                  <small>{p.progressPercent}%</small>
+                  <small>{p.tasksUnknown ? '—' : `${p.progressPercent}%`}</small>
                 </ProjectNameBtn>
               </TimelineRowLabel>
               <TimelineTrack>

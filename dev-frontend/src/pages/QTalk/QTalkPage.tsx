@@ -25,6 +25,7 @@ import {
   type TaskStatus,
 } from './types';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import * as qtalkApi from '../../services/qtalk';
 import { getTeamChannel } from '../../services/teamChannel';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
@@ -1630,7 +1631,7 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
     let alive = true;
     (async () => {
       try {
-        const r = await apiFetch(`/api/businesses/${businessId}/members`);
+        const r = await fetchMembers(businessId);
         const j = await r.json();
         if (!alive || !j.success) return;
         setWsMembers((j.data || []).map((m: { user_id: number; name?: string; user?: { name?: string }; role?: string; is_ai?: boolean }) => ({

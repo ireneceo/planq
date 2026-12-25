@@ -1046,6 +1046,7 @@
   },
   "loadError": {
     "title": "Couldn't load your projects",
+    "tasks": "Couldn't load task counts and progress",
     "desc": "Please try again in a moment. If it keeps failing, check your network connection.",
     "retry": "Try again"
   },

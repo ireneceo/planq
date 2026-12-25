@@ -2,7 +2,8 @@
 //   보임 = 우리 쪽 사람(고객 아님) ∧ 이 워크스페이스에 Cue 가 있음 ∧ 담당자를 바꿀 수 있는 사람(작성자·대표·관리자 = 서버 FIELD_RULES.assignee_id)
 //        ∧ 끝나지 않았고 이미 Cue 담당이 아님. 내 PC 의 Cue(에이전트)가 켜져 있으면 그쪽 창을 쓰므로 여기서는 안 보인다.
 import { useEffect, useState, type ReactNode } from 'react';
-import { apiFetch, useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/AuthContext';
+import { fetchMembers } from '../services/memberList';
 import { actsAsPlatformAdmin } from '../utils/platformRole';
 import { pickableMembers } from '../utils/pickableMembers';
 import { useCueAgentEnabled } from './useCueAgentEnabled';
@@ -12,7 +13,7 @@ const cueIds = new Map<number, Promise<number | null>>();
 function loadCueId(biz: number): Promise<number | null> {
   let p = cueIds.get(biz);
   if (!p) {
-    p = apiFetch(`/api/businesses/${biz}/members`)
+    p = fetchMembers(biz)
       .then((r) => { if (!r.ok) throw new Error('members'); return r.json(); })
       .then((j) => pickableMembers(j?.data, undefined, { includeAi: true }).find((m) => m.is_ai)?.user_id ?? null)
       .catch(() => { cueIds.delete(biz); return null; });   // 실패는 기억하지 않는다

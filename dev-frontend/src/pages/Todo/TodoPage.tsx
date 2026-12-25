@@ -29,6 +29,7 @@ import type { TodoItem, TodoResponse } from '../../services/dashboard';
 import type { CalendarEvent } from '../../pages/QCalendar/types';
 import { updateEvent, deleteEvent, createMeetingRoom } from '../../services/calendar';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import { landOnWorkspace } from '../../services/workspaceSync';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { cacheKey, readCache, hasCache, writeCache } from '../../lib/pageCache';
@@ -217,7 +218,7 @@ const TodoPage: React.FC = () => {
   // 드로어에 필요한 멤버 목록 로드
   useEffect(() => {
     if (!bizId) return;
-    apiFetch(`/api/businesses/${bizId}/members`)
+    fetchMembers(bizId)
       .then(r => r.json())
       .then(j => {
         if (j.success) {

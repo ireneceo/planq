@@ -22,6 +22,7 @@ import styled from 'styled-components';
 import { mediaPhone } from '../../theme/breakpoints';
 import { useTranslation } from 'react-i18next';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import { applyTaskCreateFollowups } from './taskCreateFollowups';
 import CreateDrawer from '../Common/CreateDrawer';
 import CalendarPicker from '../Common/CalendarPicker';
@@ -266,7 +267,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
     if (membersProp || !bizId) return undefined;
     let alive = true;
     (async () => {
-      const r = await apiFetch(`/api/businesses/${bizId}/members`);
+      const r = await fetchMembers(bizId);
       if (!r.ok) return;                       // apiFetch 는 throw 하지 않는다
       const j = await r.json().catch(() => null);
       if (!alive || !j?.success) return;

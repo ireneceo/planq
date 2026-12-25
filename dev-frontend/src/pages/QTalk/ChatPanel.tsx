@@ -313,7 +313,7 @@ const ChatPanel: React.FC<Props> = ({
     if (!mentionBizId) return;
     let cancelled = false;
     import('../../services/workspace')
-      .then(({ listMembers }) => listMembers(mentionBizId))
+      .then(({ listMembersShared }) => listMembersShared(mentionBizId))
       .then((ms) => {
         if (cancelled) return;
         const arr = (ms || [])

@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import AutoSaveField from '../Common/AutoSaveField';
 import PlanQSelect from '../Common/PlanQSelect';
 import { Switch, SwitchKnob } from '../Common/switchShell';
@@ -39,7 +40,7 @@ const BookingSettings: React.FC<Props> = ({ businessId, isOwner }) => {
         const [e, b, m] = await Promise.all([
           apiFetch(`/api/businesses/${businessId}/customer-entry`).then((r) => r.json()),
           apiFetch(`/api/businesses/${businessId}`).then((r) => r.json()),
-          apiFetch(`/api/businesses/${businessId}/members`).then((r) => r.json()),
+          fetchMembers(businessId).then((r) => r.json()),
         ]);
         if (!alive) return;
         if (e?.success) setBk(e.data.customer_entry?.booking || null);

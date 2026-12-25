@@ -34,6 +34,7 @@ import { findOtherWorkspaceOf } from '../../utils/workspaceMatch';
 import { PanelGridLayout, CollapsibleSidebar, SidebarBackdrop, Panel } from '../../components/Layout/PanelLayout';
 import { actsAsPlatformAdmin } from '../../utils/platformRole';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import MailImpersonationNote from './MailImpersonationNote';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
@@ -949,7 +950,7 @@ const MailPage: React.FC = () => {
   const loadMembers = useCallback(async () => {
     if (!businessId) return;
     try {
-      const j = await apiFetch(`/api/businesses/${businessId}/members`).then(r => r.json());
+      const j = await fetchMembers(businessId).then(r => r.json());
       // 표시명은 공용 헬퍼가 정본이다 (#263). 백엔드 GET /:businessId/members 는 소문자 alias `user` 에
       //   워크스페이스 표시명(display_name·display_name_localized)을 enrich 해서 내려준다
       //   (routes/businesses.js). 여태 대문자 `User` 를 읽어 **항상 undefined** 였고, 워크스페이스

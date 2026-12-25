@@ -43,7 +43,7 @@ import {
   updateBrand,
   updateLegal,
   updateSettings,
-  listMembers,
+  listMembers, listMembersShared,
   inviteMembersBulk,
   removeMember,
   getCueInfo,
@@ -849,7 +849,7 @@ export default function WorkspaceSettingsPage() {
       try {
         const [w, m, c] = await Promise.all([
           getWorkspace(businessId),
-          listMembers(businessId).catch(() => []),
+          listMembersShared(businessId).catch(() => []),
           // 운영 #303 — "설정이 안보이는데 어떻게 된건지 알려줘."
           //   여기서 실패를 삼키면 cue 가 null 로 남고, 아래 `tab === 'cue' && cue` 게이트가
           //   **탭을 통째로 빈 화면**으로 만든다. 사용자에겐 "기능이 사라진 것" 으로 보인다.

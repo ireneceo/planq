@@ -14,6 +14,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import ActionButton from '../../components/Common/ActionButton';
 import EmptyState from '../../components/Common/EmptyState';
 import { formatDayTime } from '../../utils/dateFormat';
@@ -67,7 +68,7 @@ const ActivityLogSection: React.FC<{ businessId: number | null }> = ({ businessI
     let alive = true;
     (async () => {
       try {
-        const r = await apiFetch(`/api/businesses/${businessId}/members`);
+        const r = await fetchMembers(businessId);
         if (!r.ok) return;
         const j = await r.json();
         const opts = ((j.data || []) as { user_id: number | null; role?: string; user?: { name?: string; display_name?: string; is_ai?: boolean } }[])

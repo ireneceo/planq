@@ -52,6 +52,7 @@ import { usePopoutDensity, COMPACT_TEXT_CODES } from './usePopoutDensity';
 import { inTodaySet, isUnackedRequestToMe } from '../../utils/todayTaskSet';
 import { detectBrowserTz, dateStrInTz } from '../../utils/timezones';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { useFocusControl } from '../../hooks/useFocusControl';
 import PopoutFocusButton from './PopoutFocusButton';
@@ -294,7 +295,7 @@ const TaskPopoutView: React.FC<TaskPopoutViewProps> = ({ pinSlot, embedded }) =>
   useEffect(() => {
     if (!bizId) return;
     let cancelled = false;
-    apiFetch(`/api/businesses/${bizId}/members`)
+    fetchMembers(bizId)
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         if (cancelled || !j?.success) return;

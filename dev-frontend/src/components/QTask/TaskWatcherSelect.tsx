@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import PlanQSelect from '../Common/PlanQSelect';
-import { apiFetch } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 
 interface Candidate { user_id: number; name: string }
 
@@ -37,7 +37,7 @@ export default function TaskWatcherSelect({ businessId, value, excludeIds = [], 
     if (cache.has(businessId)) { setCands(cache.get(businessId) || []); return undefined; }
     let alive = true;
     (async () => {
-      const r = await apiFetch(`/api/businesses/${businessId}/members`);
+      const r = await fetchMembers(businessId);
       if (!r.ok) return;
       const j = await r.json().catch(() => null);
       if (!j?.success) return;

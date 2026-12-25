@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams, Link } from 'react-router-dom';
 import DetailDrawer from '../../components/Common/DetailDrawer';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import {
   listEmailAccounts, updateEmailAccount, deleteEmailAccount,
   testEmailAccount, setDefaultEmailAccount, syncNowEmailAccount,
@@ -90,7 +91,7 @@ const EmailAccountSettings: React.FC = () => {
     let alive = true;
     (async () => {
       try {
-        const j = await apiFetch(`/api/businesses/${businessId}/members`).then(r => r.json());
+        const j = await fetchMembers(businessId).then(r => r.json());
         if (!alive || !j.success) return;
         setMembers((j.data || [])
           .filter((m: { user_id: number | null; role?: string }) => m.user_id && m.role !== 'ai')

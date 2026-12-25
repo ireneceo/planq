@@ -11,6 +11,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { clientOptionLabel } from '../../utils/clientLabel';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import ClientAddDrawer from '../../components/Clients/ClientAddDrawer';
 import ClientPanel from '../../components/QSale/ClientPanel';
 import PersonBasics from '../../components/People/PersonBasics';
@@ -520,7 +521,7 @@ const QProjectDetailPage: React.FC = () => {
         // 비즈니스 멤버 후보 로드 (멤버 추가 드롭다운용)
         if (pr.data.business_id) {
           const [mr, cr] = await Promise.all([
-            apiFetch(`/api/businesses/${pr.data.business_id}/members`).then(r => r.json()).catch(() => null),
+            fetchMembers(pr.data.business_id).then(r => r.json()).catch(() => null),
             apiFetch(`/api/clients/${pr.data.business_id}`).then(r => r.json()).catch(() => null),
           ]);
           // 사이클 P8 — Cue (is_ai=true) 도 팀원으로 노출. 업무 자동 실행 가능.

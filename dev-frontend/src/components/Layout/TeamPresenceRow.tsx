@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { attendanceOn } from '../../utils/workspaceModules';
 import { useTeamPresence, PRESENCE_DOT, type PresenceState } from '../../hooks/useTeamPresence';
-import { listMembers, type WorkspaceMember } from '../../services/workspace';
+import { listMembersShared, type WorkspaceMember } from '../../services/workspace';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
 import LetterAvatar from '../Common/LetterAvatar';
 
@@ -39,7 +39,7 @@ const TeamPresenceRow: React.FC = () => {
   useEffect(() => {
     if (!open || !bizId) return;
     let alive = true;
-    listMembers(bizId).then((rows) => { if (alive) setMembers(rows); }).catch(() => { if (alive) setMembers([]); });
+    listMembersShared(bizId).then((rows) => { if (alive) setMembers(rows); }).catch(() => { if (alive) setMembers([]); });
     return () => { alive = false; };
   }, [open, bizId]);
   useEffect(() => { setMembers(null); setOpen(false); }, [bizId]);

@@ -32,6 +32,7 @@ import {
 } from '../../services/qnote';
 import type { QAPair, QNoteDocument } from '../../services/qnote';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import { draftStorageKey } from '../../services/draftStore';
 import FilePicker, { type FilePickerResult } from '../../components/Common/FilePicker';
 import { fetchWorkspaceFiles } from '../../services/files';
@@ -474,7 +475,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
   useEffect(() => {
     if (!open || !businessId) return;
     let dead = false;
-    apiFetch(`/api/businesses/${businessId}/members`).then((r) => r.json()).then((j) => {
+    fetchMembers(businessId).then((r) => r.json()).then((j) => {
       if (dead || !j?.success || !Array.isArray(j.data)) return;
       const raw = j.data as Array<RawMemberRow & { job_title?: string | null; default_role?: string | null }>;
       setPickMembers(pickableMembers(raw).map((m) => {

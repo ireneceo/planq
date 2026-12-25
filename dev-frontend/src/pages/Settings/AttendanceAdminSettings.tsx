@@ -17,6 +17,7 @@ import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmented
 import ChromeLink from '../../components/Tab/ChromeLink';
 import styled from 'styled-components';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import AttendanceModuleSwitch from '../../components/Settings/AttendanceModuleSwitch';   // 맨 위 켜기/끄기
 import { attendanceOn } from '../../utils/workspaceModules';
 import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
@@ -119,7 +120,7 @@ export default function AttendanceAdminSettings({ businessId }: Props) {
 
   useEffect(() => {
     (async () => {
-      const r = await apiFetch(`/api/businesses/${businessId}/members`);
+      const r = await fetchMembers(businessId);
       if (!r.ok) return;
       const j = await r.json().catch(() => null);
       if (!j?.success) return;

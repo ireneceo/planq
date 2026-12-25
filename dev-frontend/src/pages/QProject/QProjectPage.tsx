@@ -26,6 +26,7 @@ import FloatingMenu from '../../components/Common/FloatingMenu';
 import TimelineView from './ProjectsTimelineView';
 import { useLiveReload } from '../../hooks/useLiveReload';
 import { useProjectTaskLive } from './useProjectTaskLive';
+import { fetchTasksByProject } from './projectTasks';
 
 const PROJECT_LIST_EVENTS = ['project:new', 'project:updated'] as const;
 
@@ -95,6 +96,8 @@ export interface ProjectWithStats extends ProjectRow {
   overdueTasks: number;
   progressPercent: number;
   tasks: TaskRow[];
+  /** 업무를 아직 못 읽었다 — 0% · 0/0 대신 «—» 로 보인다 */
+  tasksUnknown: boolean;
 }
 
 const STATUS_COLOR: Record<string, { bg: string; fg: string }> = {
@@ -181,6 +184,7 @@ const QProjectPage: React.FC = () => {
   // ★ "못 불러옴" 과 "프로젝트가 없음" 은 다른 상태다. 여태는 실패해도 빈 상태가 떠서
   //   사용자가 프로젝트가 사라진 것으로 읽었다(500 재현으로 실측).
   const [loadError, setLoadError] = useState(false);
+  const [tasksError, setTasksError] = useState(false);   // 목록은 왔는데 업무만 못 읽음
 
   const bizId = user?.business_id || null;
   const wsTz = user?.workspace_timezone || detectBrowserTz();
@@ -190,28 +194,18 @@ const QProjectPage: React.FC = () => {
     if (!bizId) return;
     if (!hasCache(projKey)) setLoading(true);   // 캐시로 이미 그렸으면 스피너로 되돌리지 않는다
     try {
-      const pr = await (await apiFetch(`/api/projects?business_id=${bizId}`)).json();
-      if (!pr.success) {
-        // ★ 실패를 빈 목록으로 바꾸지 않는다. 게다가 옛 코드는 그 빈 결과를 **캐시에까지 써서**
-        //   실패가 저장됐다 — 다음 진입에서도 "프로젝트 없음" 으로 보였다.
-        setLoadError(true);
-        return;
-      }
-      const list: ProjectRow[] = pr.data;
+      // 업무는 한 번에 — 프로젝트마다 부르면 프로젝트 수만큼 요청이 나가 계정당 한도(429)에 걸렸다
+      const [pr, map] = await Promise.all([
+        apiFetch(`/api/projects?business_id=${bizId}`).then((r) => r.json()).catch(() => null),
+        fetchTasksByProject<TaskRow>(bizId),
+      ]);
+      // ★ 실패를 빈 목록으로 바꾸지 않는다(캐시에도 쓰지 않는다 — 다음 진입에서도 "프로젝트 없음" 으로 보였다).
+      if (!pr?.success) { setLoadError(true); return; }
       setLoadError(false);
-      setProjects(list);
-      writeCache(projKey, list);
-      // 각 프로젝트의 tasks 병렬 fetch
-      const results = await Promise.all(
-        list.map((p) => apiFetch(`/api/projects/${p.id}/tasks`).then((r) => r.json()).catch(() => ({ success: false })))
-      );
-      const map: Record<number, TaskRow[]> = {};
-      list.forEach((p, i) => {
-        const r = results[i];
-        map[p.id] = r.success ? r.data : [];
-      });
-      setTasksByProject(map);
-      writeCache(`${projKey}:tasks`, map);
+      setProjects(pr.data);
+      writeCache(projKey, pr.data);
+      setTasksError(!map);   // 업무만 못 읽었으면 보던 값은 그대로 두고 알린다
+      if (map) { setTasksByProject(map); writeCache(`${projKey}:tasks`, map); }
     } finally {
       setLoading(false);
     }
@@ -244,7 +238,7 @@ const QProjectPage: React.FC = () => {
         : Math.round(
             active.reduce((s, t) => s + (t.status === 'completed' ? 100 : (t.progress_percent || 0)), 0) / totalTasks
           );
-      return { ...p, totalTasks, completedTasks, overdueTasks, progressPercent, tasks };
+      return { ...p, totalTasks, completedTasks, overdueTasks, progressPercent, tasks, tasksUnknown: !tasksByProject[p.id] };
     });
   }, [projects, tasksByProject, todayStr]);
 
@@ -376,6 +370,12 @@ const QProjectPage: React.FC = () => {
         <ActionErrorBar role="alert" data-testid="project-action-error">
           <span>{actionError}</span>
           <ErrorClose type="button" onClick={() => setActionError(null)} aria-label={t('common.close', { defaultValue: '닫기' }) as string}>×</ErrorClose>
+        </ActionErrorBar>
+      )}
+      {tasksError && !loadError && (
+        <ActionErrorBar role="alert" data-testid="project-tasks-error">
+          <span>{t('loadError.tasks', '업무 수와 진행률을 불러오지 못했습니다')}</span>
+          <ErrorRetry type="button" onClick={() => { void load(); }}>{t('loadError.retry', '다시 시도')}</ErrorRetry>
         </ActionErrorBar>
       )}
       {/* #183 — 필터 행 (헤더 아래, 다른 페이지 레이아웃처럼). 좁은 화면에서 줄바꿈. */}
@@ -732,8 +732,8 @@ const ListView: React.FC<{
             <ProgressFill $pct={p.progressPercent} />
           </ProgressBar>
           <ProgressMeta>
-            <ProgressPct>{p.progressPercent}%</ProgressPct>
-            <ProgressTaskCount>{p.completedTasks} / {p.totalTasks}{t('card.tasksUnit')}</ProgressTaskCount>
+            <ProgressPct>{p.tasksUnknown ? '—' : `${p.progressPercent}%`}</ProgressPct>
+            {!p.tasksUnknown && <ProgressTaskCount>{p.completedTasks} / {p.totalTasks}{t('card.tasksUnit')}</ProgressTaskCount>}
             {p.overdueTasks > 0 && (
               <OverdueChip title={t('stats.overdue') as string}>
                 ⚠ {p.overdueTasks}
@@ -1300,3 +1300,4 @@ const ErrorClose = styled.button`
   font-size: 1rem; line-height: 1; cursor: pointer; padding: 2px 6px;
   &:hover { color: #7F1D1D; }
 `;
+const ErrorRetry = styled(ErrorClose)`font-size: 0.8125rem; font-weight: 600; white-space: nowrap;`;

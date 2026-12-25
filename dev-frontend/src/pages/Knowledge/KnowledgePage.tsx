@@ -13,6 +13,7 @@ import { useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
+import { fetchMembers } from '../../services/memberList';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import DetailFallback from '../../components/Common/DetailFallback';
 import CategoryTree, { Split, MainArea } from '../../components/Common/CategoryTree';
@@ -307,7 +308,7 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
     });
     // N+64 — 카테고리 마스터 + 워크스페이스 멤버 fetch
     reloadCategories();
-    apiFetch(`/api/businesses/${businessId}/members`).then(r => r.json()).then(j => {
+    fetchMembers(businessId).then(r => r.json()).then(j => {
       if (j?.success && Array.isArray(j.data)) {
         setMembers(pickableMembers(j.data)); // 초대 대기·Cue 제외 — utils/pickableMembers (2026-11-12: 대기 행 id 가 사람 id 로 새던 것)
       }
