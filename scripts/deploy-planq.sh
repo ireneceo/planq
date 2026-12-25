@@ -517,7 +517,7 @@ create_backup() {
         | gzip > $BACKUP_DIR/db.sql.gz \\
        || ! gzip -t $BACKUP_DIR/db.sql.gz \\
        || ! gunzip -c $BACKUP_DIR/db.sql.gz | tail -c 200 | grep -q '^-- Dump completed on '; then
-      echo \"BACKUP-DB-FAIL: \$(grep -v 'Using a password' $BACKUP_DIR/db.err | head -c 300)\"
+      echo \"BACKUP-DB-FAIL: 덤프가 실패했거나 끝맺음 줄 없이 끊김 \$(grep -v 'Using a password' $BACKUP_DIR/db.err | head -c 300)\"
       rm -rf $BACKUP_DIR
       exit 42
     fi
@@ -527,6 +527,8 @@ create_backup() {
       local out=\$1 dir=\$2 rc=0; shift 2
       [ -d /opt/planq/\$dir ] && [ \"\$(ls -A /opt/planq/\$dir 2>/dev/null)\" ] || return 0
       tar -czf $BACKUP_DIR/\$out \"\$@\" -C /opt/planq \$dir 2>$BACKUP_DIR/tar.err || rc=\$?
+      # 반쪽 묶음은 이름을 바꾼다 — Rollback 줄이 그것을 풀지 않게
+      [ \$rc -le 1 ] || mv $BACKUP_DIR/\$out $BACKUP_DIR/\$out.broken 2>/dev/null || true
       [ \$rc -le 1 ] || echo \"BACKUP-WARN: \$out 묶기 실패 (tar \$rc) \$(tail -c 200 $BACKUP_DIR/tar.err)\"
       rm -f $BACKUP_DIR/tar.err
     }

@@ -19,8 +19,9 @@
 - 운영 `.env` 의 `EMAIL_ENCRYPTION_KEY` 가 없으면 DB 를 되살려도 메일 계정·비밀 칸은 못 푼다 — 그래서 설정 묶음이 있다.
 
 ## 잘 오고 있나
-`python3 scripts/check-planq-backups.py` — 도착한 것의 속을 본다. 개발 서버가 하루 네 번 돌리고, 24시간 넘게 안 오거나 빠진 것이 있으면 상황판 맨 위에 뜬다.
-기록: 운영 `/opt/planq/logs/backup-planq-prod.log` · `backup-planq-prod-files.log`
+`python3 scripts/check-planq-backups.py` — 도착한 것의 속을 본다. 개발 서버 crontab 이 하루 네 번(05:10·11:10·17:10·23:10 UTC, `--notify --prune`) 돌리고, 24시간 넘게 안 오거나 빠진 것이 있으면 상황판 맨 위에 뜬다.
+경고 길만 시험: `--notify-test` · 14일 정리도 이 예약이 한다. 이 줄이 crontab 에서 빠지면 경고도 정리도 멈춘다.
+기록: 개발 `/opt/planq/logs/check-planq-backups.log` · 운영 `/opt/planq/logs/backup-planq-prod.log` · `backup-planq-prod-files.log`
 
 ## 운영 서버가 죽었을 때 (새 서버에)
 1. 새 서버에 MySQL 8.0 · Node · Python · nginx, 폴더 `/opt/planq/{backend,q-note,frontend-build,logs,secrets,backups}`.

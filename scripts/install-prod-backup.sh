@@ -25,11 +25,11 @@ scp -q -o BatchMode=yes scripts/backup-planq-prod-db.sh "$PROD:/opt/planq/script
 scp -q -o BatchMode=yes scripts/backup-planq-prod-files.py "$PROD:/opt/planq/scripts/backup-planq-prod-files.py"
 scp -q -o BatchMode=yes scripts/backup-public.asc "$PROD:/opt/planq/backup-public.asc"
 $SSH $PROD "set -e; cd /opt/planq/scripts; bash -n backup-planq-prod-db.sh.new
-  cmp -s backup-planq-prod-db.sh.new backup-planq-prod-db.sh || cp -p backup-planq-prod-db.sh backup-planq-prod-db.sh.bak
+  cmp -s backup-planq-prod-db.sh.new backup-planq-prod-db.sh || cp -p backup-planq-prod-db.sh backup-planq-prod-db.sh.bak-\$(date +%Y%m%d%H%M%S)
   chmod 755 backup-planq-prod-db.sh.new backup-planq-prod-files.py; mv backup-planq-prod-db.sh.new backup-planq-prod-db.sh
-  crontab -l > /tmp/planq-cron.\$\$; n=\$(wc -l < /tmp/planq-cron.\$\$); [ \$n -gt 0 ]
-  grep -q backup-planq-prod-files /tmp/planq-cron.\$\$ || { printf '%s\n' '$LINE' >> /tmp/planq-cron.\$\$; crontab /tmp/planq-cron.\$\$; }
-  rm -f /tmp/planq-cron.\$\$; [ \$(crontab -l | wc -l) -ge \$n ]; crontab -l | grep planq"
+  C=\$(mktemp); crontab -l > \$C; n=\$(wc -l < \$C); [ \$n -gt 0 ]
+  grep -q backup-planq-prod-files \$C || { printf '%s\n' '$LINE' >> \$C; crontab \$C; }
+  rm -f \$C; [ \$(crontab -l | wc -l) -ge \$n ]; crontab -l | grep planq"
 echo "== 바로 한 번 돌려 본다"
 $SSH $PROD 'nice -n 10 ionice -c3 /opt/planq/scripts/backup-planq-prod-db.sh 2>&1 | grep -v "Using a password"; echo "DB 종료 ${PIPESTATUS[0]}"; nice -n 10 ionice -c3 /opt/planq/scripts/backup-planq-prod-files.py; echo "첨부 종료 $?"'
 python3 scripts/check-planq-backups.py

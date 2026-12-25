@@ -80,6 +80,7 @@ class Sender:
         self.gpg = ['gpg', '--homedir', self.home, '--batch', '--yes', '--no-tty', '--quiet', '--trust-model', 'always',
                     '--compress-algo', 'none', '--recipient-file', PUBKEY]
         self.staged = 0
+        self.sizes = {}   # 보낸 쪽에서 잰 잠긴 크기 — 받은 쪽과 대조한다
 
     def close(self):
         shutil.rmtree(self.home, ignore_errors=True)
@@ -120,7 +121,8 @@ class Sender:
         if h.hexdigest() != sha:
             os.unlink(dst)
             return False
-        self.staged += os.path.getsize(dst)
+        self.sizes[sha] = os.path.getsize(dst)
+        self.staged += self.sizes[sha]
         return True
 
     def flush(self):
@@ -254,6 +256,9 @@ def main():
         miss = [h for h in need if h not in have]
         if miss:
             raise Fail(f'받는 쪽에 없는 파일 {len(miss)}개')
+        short = [h for h, n in s.sizes.items() if have.get(h) != n]
+        if short:
+            raise Fail(f'받는 쪽 크기가 보낸 것과 다른 파일 {len(short)}개')
         meta['objects'] = {h: have[h] for h in need}
         meta['sent'] = sent
         meta['secs'] = round(time.time() - t0)

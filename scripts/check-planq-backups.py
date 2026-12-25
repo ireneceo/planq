@@ -9,7 +9,7 @@
   check-planq-backups.py --notify    + 문제가 있으면 상황판 맨 위에 올린다(같은 제목이라 쌓이지 않는다)
   check-planq-backups.py --prune     + 14일 지난 첨부 백업 정리(늘 최근 3벌은 남긴다 · 검사가 통과했을 때만)
   check-planq-backups.py --streak 7  첨부가 7일 연속 온전히 왔으면 0 — 배포 백업에서 첨부를 뺄지 정하는 데 쓴다
-예약: 개발 서버 crontab 하루 네 번. 절차 docs/BACKUP_RESTORE.md
+예약: 개발 서버 crontab 하루 네 번(05:10·11:10·17:10·23:10 UTC) `--notify --prune` · 기록 logs/check-planq-backups.log. 절차 docs/BACKUP_RESTORE.md
 """
 import argparse
 import datetime as dt
@@ -146,23 +146,27 @@ def prune():
     print(f'정리  남긴 백업 {len(keep)}벌 · 지운 잠긴 파일 {gone}개')
 
 
-def notify(probs):
-    body = {'project': 'planq', 'title': 'PlanQ 운영 백업이 안 오고 있어요',
+def notify(probs, test=False):
+    body = {'project': 'planq', 'title': '[시험] 백업 경고가 상황판에 닿는지 — 답하지 않아도 돼요(3분 뒤 사라짐)' if test else 'PlanQ 운영 백업이 안 오고 있어요',
             'question': '개발 서버에서 받은 사본을 보니:\n' + '\n'.join(f'- {p}' for p in probs)
                         + '\n\n**PlanQ 방 하나에 백업 멈춤 원인을 보고 고치게 할까요?**',
             'recommend': '예 — 볼 곳: 운영 /opt/planq/logs/backup-planq-prod*.log · 절차 docs/BACKUP_RESTORE.md',
-            'expiresAt': dt.datetime.fromtimestamp(NOW + 8 * 3600, dt.timezone.utc).isoformat()}
+            'expiresAt': dt.datetime.fromtimestamp(NOW + (180 if test else 8 * 3600), dt.timezone.utc).isoformat()}
     req = urllib.request.Request(BOARD, json.dumps(body).encode(), {'Content-Type': 'application/json', 'Origin': 'http://localhost:8800'})
     with urllib.request.urlopen(req, timeout=10) as r:
-        print('상황판에 올림', r.status)
+        print('상황판에 올림', r.status, r.read().decode()[:200])
 
 
 def main():
     a = argparse.ArgumentParser()
     a.add_argument('--notify', action='store_true')
+    a.add_argument('--notify-test', action='store_true', help='경고 길만 시험 — «[시험]» 이라고 적어 올리고 3분 뒤 사라진다')
     a.add_argument('--prune', action='store_true')
     a.add_argument('--streak', type=int)
     o = a.parse_args()
+    if o.notify_test:
+        notify(['(시험) 실제 문제는 없습니다'], test=True)
+        return 0
     if o.streak:
         k = streak(o.streak)
         print(f'첨부 백업 연속 {k}일(필요 {o.streak}일)')
