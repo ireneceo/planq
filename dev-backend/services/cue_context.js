@@ -374,10 +374,11 @@ async function getPersonalScheduleSnapshot({ userId, businessId, businessTimezon
 
 async function getUserSnapshot(userId, businessId, businessTimezone, scope) {
   if (!userId || !businessId) return null;
+  const reach = await require('./clientTaskReach').namedTaskReachWhere(userId, businessId);   // 고객 — 빠진 프로젝트의 업무는 빼고(D98)
   // 이번 주 본인 담당 task
   const myTasks = await Task.findAll({
     where: {
-      business_id: businessId,
+      business_id: businessId, [Op.and]: [reach],
       assignee_id: userId,
       status: { [Op.in]: ['in_progress', 'reviewing', 'revision_requested', 'task_requested', 'waiting', 'external_review', 'on_hold'] },
     },
@@ -411,7 +412,7 @@ async function getUserSnapshot(userId, businessId, businessTimezone, scope) {
   // 받은 업무 요청 (ack 전)
   const inboxTasks = await Task.findAll({
     where: {
-      business_id: businessId,
+      business_id: businessId, [Op.and]: [reach],
       assignee_id: userId,
       request_by_user_id: { [Op.ne]: userId, [Op.not]: null },
       request_ack_at: null,

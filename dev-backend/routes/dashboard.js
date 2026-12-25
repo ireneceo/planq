@@ -313,7 +313,7 @@ async function collectTasks(businessId, userId, lang, isClient = false) {
   // 7) 이어지는 업무 — 내 차례가 됨 · 다음 사람이 기다림(services/todo/batonBucket). 위 버킷에 이미 있는 업무는 설명만 덧붙인다.
   if (!isClient) items.push(...await require('../services/todo/batonBucket').collectBaton(businessId, userId, lang, items, { dueOf: toIsoDateOnlyAsDate }));
 
-  return items;
+  return isClient ? require('../services/clientTaskReach').dropClosedTasks(userId, businessId, items, (it) => it.drawer.id) : items;   // 빠진 프로젝트의 업무는 고객에게 안 센다(D98)
 }
 
 /* ─────────────────────────────────────────────

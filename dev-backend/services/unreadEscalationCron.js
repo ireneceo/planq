@@ -164,7 +164,7 @@ async function runUnreadEscalation() {
       //
       //   대가: 메일을 전부 끈 사람은 푸시가 조용히 죽었을 때 메일로도 못 받는다.
       //   그건 **사용자가 고른 것**이고, 설정 화면이 그 뜻을 한 줄로 말한다(NotificationSettings).
-      const allowed = await selectEscalatable(g.userId, g.businessId, fresh);
+      const allowed = await require('./notifyRecipient').openRows(g.userId, g.businessId, await selectEscalatable(g.userId, g.businessId, fresh));   // 그 사이 닫힌 업무는 빼고(D98)
       if (user && user.email && allowed.length) {
         const ok = await sendUnreadNotificationEmail({
           to: user.email,

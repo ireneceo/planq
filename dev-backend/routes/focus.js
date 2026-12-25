@@ -359,13 +359,13 @@ router.get('/daily-prompt-items', authenticateToken, async (req, res, next) => {
     // due_date 는 DATEONLY 다 — 워크스페이스 tz 의 '오늘' 문자열로 비교하면 tz 왜곡이 없다.
     //   (옛 코드는 서버 로컬 setHours 로 Date 를 만들어 tz 가 다른 워크스페이스에서 하루가 밀렸다.)
     const todayStr = todayInTz(tz);
-    const today = todayStr;        // due_date <= 오늘
-    const yesterday = todayStr;    // due_date >= 오늘  (오늘 마감 구간의 하한)
+    const [today, yesterday] = [todayStr, todayStr];   // due_date <= 오늘 · >= 오늘(오늘 마감 구간의 하한)
 
+    const reach = await require('../services/clientTaskReach').namedTaskReachWhere(userId, businessId);   // 빠진 프로젝트의 업무는 고객에게 안 보인다(D98)
     // 1) 오늘 마감 (담당자=me, due_date <= 오늘, 미완료)
     const todayDue = await Task.findAll({
       where: {
-        business_id: businessId,
+        business_id: businessId, [Op.and]: [reach],
         assignee_id: userId,
         status: { [Op.in]: ['not_started', 'waiting', 'in_progress', 'revision_requested'] },
         due_date: { [Op.lte]: today, [Op.gte]: yesterday },
@@ -379,7 +379,7 @@ router.get('/daily-prompt-items', authenticateToken, async (req, res, next) => {
       where: { user_id: userId, state: 'pending' },
       include: [{
         model: Task,
-        where: { business_id: businessId, [Op.and]: [require('../services/reviewStage').stageWhere()] },   // 외부컨펌으로 넘어간 컨펌 단계 포함
+        where: { business_id: businessId, [Op.and]: [require('../services/reviewStage').stageWhere(), reach] },   // 외부컨펌으로 넘어간 컨펌 단계 포함
         attributes: ['id', 'title', 'status', 'due_date', 'progress_percent', 'business_id', 'project_id'],
         required: true,
       }],
@@ -389,7 +389,7 @@ router.get('/daily-prompt-items', authenticateToken, async (req, res, next) => {
     // 3) 지연된 업무 (담당자=me, due_date < 오늘 시작, 미완료)
     const overdue = await Task.findAll({
       where: {
-        business_id: businessId,
+        business_id: businessId, [Op.and]: [reach],
         assignee_id: userId,
         status: { [Op.in]: ['not_started', 'waiting', 'in_progress', 'revision_requested'] },
         due_date: { [Op.lt]: yesterday },

@@ -3745,6 +3745,11 @@ router.post('/invite/:token/accept', authenticateToken, async (req, res, next) =
     if (!pc || !(await require('../services/invites').resolveInviteToken(req.params.token))) return errorResponse(res, 'invalid_or_expired_invite', 404);   // 보관된 고객의 묵은 초대 포함
     if (pc.contact_user_id) return errorResponse(res, 'already_accepted', 400);
     if (isInviteExpired(pc.invited_at)) return errorResponse(res, 'invalid_or_expired_invite', 410);
+    // 고객 줄 없이 이메일로만 온 초대라도, 이 계정이 여기서 보관된 고객이면 410 — services/invites.acceptInvite 와 같은 검사(D97)
+    if (!pc.client_id) {
+      const bizId = (await Project.findByPk(pc.project_id, { attributes: ['business_id'] }))?.business_id;
+      if ((await require('../services/clientAccess').archivedClientUserIds(bizId, [req.user.id])).size) return errorResponse(res, 'invalid_or_expired_invite', 410);
+    }
 
     // ★ 토큰=인증: 초대 토큰 소유 = 메일함 수신 증명 = 본인. 이메일 주소 대조 제거 (다중 이메일 대응).
 

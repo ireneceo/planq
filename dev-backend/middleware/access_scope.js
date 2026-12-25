@@ -14,7 +14,7 @@
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
 const {
-  BusinessMember, Client, ProjectClient, ConversationParticipant,
+  BusinessMember, Client, ConversationParticipant,
   Conversation, Project, ProjectMember, TaskReviewer, TaskWatcher, Business,
   CalendarEventAttendee,
 } = require('../models');
@@ -496,8 +496,8 @@ async function canAccessTask(userId, task, scope) {
   const memberish = isMemberOrAbove(scope);
   if (!memberish && !scope.isClient) return false;
 
-  // ① 이름이 박힌 사람(참조자 포함)
-  if (await isNamedOnTask(uid, task)) return true;
+  // ① 이름이 박힌 사람(참조자 포함) — 고객의 이름은 그 프로젝트에 붙어 있는 동안만 유효하다(2026-12-25 D98 · services/clientTaskReach)
+  if (await isNamedOnTask(uid, task) && (memberish || await require('../services/clientTaskReach').nameStillValid(scope, task.project_id))) return true;
 
   const v = taskVlevel(task);
   if (memberish) {
@@ -570,7 +570,9 @@ async function taskListWhere(userId, businessId, scope) {
     return { business_id: businessId, [Op.and]: [{ [Op.or]: or }] };
   }
 
-  // 고객 — 관계로 닿는 축은 taskRelationOpenWhere 를 같이 건다
+  // 고객 — 이름 박힌 업무는 붙어 있는 프로젝트만(D98) · 관계로 닿는 축은 taskRelationOpenWhere 를 같이 건다
+  const named = { [Op.and]: [{ [Op.or]: or.splice(0) }, await require('../services/clientTaskReach').nameValidWhere(scope)] };
+  or.push(named);
   const partRows = await ConversationParticipant.findAll({ where: { user_id: uid }, attributes: ['conversation_id'] });
   // 참여자 행이 남았어도 지금 볼 수 있는 방만(canAccessTask ③ 과 같은 선 — 2026-12-24 D97)
   const convWhere = partRows.length ? await conversationListWhere(uid, businessId, scope) : null;
@@ -620,16 +622,10 @@ async function assertAssignable(targetUserId, businessId, projectId) {
   const pid = Number(projectId);
   if (!pid) return { ok: false, reason: 'external_requires_project' };
   // (a) contact_user_id 로 프로젝트 참여 (getUserScope 가 이미 수집)
-  if (targetScope.projectClientProjectIds.includes(pid)) {
-    return { ok: true, kind: 'client', clientIds: targetScope.clientIds };
-  }
   // (b) client_id 로 프로젝트 참여 (ProjectClient.client_id 링크 — contact_user_id 미설정 케이스)
-  if (targetScope.clientIds.length > 0) {
-    const pc = await ProjectClient.findOne({
-      where: { project_id: pid, client_id: { [Op.in]: targetScope.clientIds } },
-      attributes: ['id'],
-    });
-    if (pc) return { ok: true, kind: 'client', clientIds: targetScope.clientIds };
+  //   두 갈래 다 clientTaskReach 한 벌 — «지금 지정할 수 있는 사람만 이름이 유효하다»
+  if (await require('../services/clientTaskReach').nameStillValid(targetScope, pid)) {
+    return { ok: true, kind: 'client', clientIds: targetScope.clientIds };
   }
   return { ok: false, reason: 'external_not_in_project' };
 }

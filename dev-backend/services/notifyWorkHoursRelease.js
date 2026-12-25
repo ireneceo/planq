@@ -61,7 +61,7 @@ async function runOnce() {
           && (!g.businessId || await require('./notifyRecipient').isWorkspaceRecipient(g.userId, g.businessId));
         if (recipientOk) {
           // 안 읽은 것만 — 잡은 뒤 다시 읽는다(읽음은 앱에서 언제든 찍힌다)
-          const fresh = await Notification.findAll({ where: { id: ids, read_at: null } });
+          const fresh = await require('./notifyRecipient').openRows(g.userId, g.businessId, await Notification.findAll({ where: { id: ids, read_at: null } }));   // 그 사이 닫힌 업무는 빼고(D98)
           if (fresh.length) {
             const lang = user.language === 'en' ? 'en' : 'ko';
             let wsName = null;

@@ -132,7 +132,7 @@ router.get('/my-week', authenticateToken, async (req, res, next) => {
     const tasks = await Task.findAll({
       // ★ tzOffset 을 넘겨야 completed_at(UTC 저장)이 **워크스페이스 주간 경계**와 같은 축에서 비교된다.
       //   안 넘기면 KST 새벽 완료분이 전날로 계산돼 이번 주에서 사라진다(2026-08-24 운영 실측).
-      where: myWeekWhere(uid, businessId, monday, sunday, { tzOffset: tzOffsetOf(tz) }),
+      where: { [Op.and]: [myWeekWhere(uid, businessId, monday, sunday, { tzOffset: tzOffsetOf(tz) }), await require('../services/clientTaskReach').namedTaskReachWhere(uid, businessId)] },
       // 컨펌자 수 — 팝아웃/리스트의 퀵액션 분기(체크 완료 vs 컨펌 요청)가 이 값으로 갈린다.
       //   ★ attributes 는 반드시 { include: [...] } 형태 — 배열로 나열하면 전 컬럼이 날아간다.
       attributes: {
@@ -2163,8 +2163,7 @@ router.get('/:id/detail', authenticateToken, async (req, res, next) => {
     // 보안등급 일반 밖 업무 — 이름이 박혀 계속 보는 고객(요청자·컨펌자·담당자·작성자)을 멤버 화면이 말한다(2026-12-01 §3.2)
     if (!scope.isClient && task.security_level && task.security_level !== 'general') {
       try {
-        const { namedTaskUserIds } = require('../middleware/access_scope');
-        const named = [...(await namedTaskUserIds(task))];
+        const named = [...(await require('../services/clientTaskReach').liveNamedUserIds(task))];   // 프로젝트에서 빠진 고객은 이제 못 본다(D98)
         const { BusinessMember: BM2, User: U2 } = require('../models');
         const staff = named.length ? new Set((await BM2.findAll({ where: { business_id: task.business_id, user_id: named, removed_at: null }, attributes: ['user_id'] })).map((m) => Number(m.user_id))) : new Set();
         const clientIds = named.filter((id) => !staff.has(id));
@@ -2556,7 +2555,7 @@ router.get('/requested', authenticateToken, async (req, res, next) => {
     const { limit, page, offset } = parsePagination(req, { defaultLimit: 200, maxLimit: 500 });
     const { rows, count } = await Task.findAndCountAll({
       where: {
-        business_id: businessId,
+        business_id: businessId, [Op.and]: [await require('../services/clientTaskReach').namedTaskReachWhere(req.user.id, businessId)],
         created_by: req.user.id,
         assignee_id: { [Op.and]: [{ [Op.ne]: null }, { [Op.ne]: req.user.id }] },
       },
@@ -2583,13 +2582,14 @@ router.get('/requested-comments', authenticateToken, async (req, res, next) => {
     }
     // 내가 만든 업무 (assignee != me)
     const myRequested = await Task.findAll({
-      where: { business_id: businessId, created_by: req.user.id, assignee_id: { [Op.ne]: req.user.id } },
+      where: { business_id: businessId, created_by: req.user.id, assignee_id: { [Op.ne]: req.user.id }, [Op.and]: [await require('../services/clientTaskReach').namedTaskReachWhere(req.user.id, businessId)] },
       attributes: ['id', 'title'],
     });
     const taskIds = myRequested.map(t => t.id);
     if (taskIds.length === 0) return successResponse(res, []);
+    const staff = isMemberOrAbove(await getUserScope(req.user.id, businessId, req.user.platform_role));   // 고객에게는 공유 댓글만(상세 taskClientView 와 같은 규칙)
     const comments = await TaskComment.findAll({
-      where: { task_id: taskIds },
+      where: { task_id: taskIds, ...(staff ? {} : { visibility: 'shared' }) },
       include: [
         { model: User, as: 'author', attributes: ['id', 'name', 'name_localized'] },
         { model: Task, attributes: ['id', 'title'] },

@@ -77,6 +77,8 @@ paths:
   예외 둘: 서명이 살아 있는 문서(대표·관리자 봄) · 볼 사람 0명 명단 자료(대표만 — `access_scope.adminListFallback`). 문서는 명단이 프로젝트보다 이긴다.
   대표·관리자 목록 SQL 은 `listRowsForAdminSql` 한 벌. 프로젝트·고객 대화는 계속 대표·관리자가 읽되 방 머리 칩 «대표·관리자 열람 가능» + 방 설정 명단으로 늘 보인다.
 - **업무도 문서와 같은 공개 범위·보안등급이다** (2026-10-12, Irene *"문서랑 일정처럼 … 기존 기능 그대로 반영해야지"*) — `tasks.vlevel`·`target_member_ids`·`security_level`.
+  ★ 고객의 이름은 **그 프로젝트에 붙어 있는 동안만** 유효하다(2026-12-25 D98 · 술어 한 벌 `services/clientTaskReach`). 이름 칸(assignee_id·request_by_user_id·created_by·task_reviewers)으로
+  업무를 직접 찾는 목록이 고객에게도 열리면 `namedTaskReachWhere` 를 같이 건다. 고객에게 가는 업무 알림은 `notify()` 한 곳이 거른다(`notifyRecipient.refuse`). 검사 `dev-backend/scripts/check-client-task-reach.js`.
   업무에 이름이 박힌 사람(작성·담당·요청·컨펌)은 범위와 무관하게 본다(일정 참석자 규칙). 판정 `access_scope.canAccessTask`/`taskListWhere` 한 곳,
   값 정규화 `services/taskVisibility`, 실시간은 **`services/taskRoom.emitTask` 한 문**(L1·L2 행은 볼 수 있는 사람 개인 방에만).
   업무 제목을 내보내는 새 화면·보고서·AI 문맥은 `taskListWhere` 를 건다(보는 사람을 모르면 L3·L4 만). 설계 `docs/TASK_SECURITY_LEVEL_DESIGN.md`.

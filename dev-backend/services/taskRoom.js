@@ -30,7 +30,7 @@ function targetsOf(p) {
 async function viewerIds(p, hidden = null) {
   const { BusinessMember, ProjectMember } = require('../models');
   // 이름 박힌 사람(담당·작성·요청·컨펌·참조) — canAccessTask ① 과 같은 한 벌
-  const ids = await require('../middleware/access_scope').namedTaskUserIds(p);
+  const ids = await require('./clientTaskReach').liveNamedUserIds(p);
   // 숨은 프로젝트(참여 멤버만)의 L3·L4 는 «프로젝트 L2» 와 같은 청중이다(관리자 + 프로젝트 멤버 + 관계 고객). 2026-10-16
   if (p.vlevel === 'L2' || (hidden && (OPEN.has(p.vlevel) || !p.vlevel))) {
     const targets = p.vlevel === 'L2' ? targetsOf(p) : [];
@@ -99,7 +99,8 @@ async function stillInside(businessId, ids) {
 async function emitTask(io, event, payload, opts = {}) {
   if (!io || !payload) return;
   const bizId = payload.business_id ?? opts.businessId;
-  const projectId = payload.project_id ?? opts.projectId;
+  // 프로젝트 없는 업무(null)와 칸을 안 실은 방송(undefined)을 가른다 — 고객의 이름 판정이 뒤쪽만 닫는다(D98)
+  const projectId = payload.project_id ?? opts.projectId ?? (payload.project_id === null ? null : undefined);
   const { emitProject } = require('./projectRoom');
   // 숨은 프로젝트(참여 멤버만)면 L3·L4 업무도 워크스페이스 방에 행을 싣지 않는다(2026-10-16 · Fable 검증 FAIL ②).
   //   vlevel 을 안 실었어도 제목·설명이 실린 행이면 같은 판정을 탄다(앞으로 축약 payload 가 생겨도 새지 않게 — Fable 재검증 비차단).
@@ -113,7 +114,7 @@ async function emitTask(io, event, payload, opts = {}) {
   const as = require('../middleware/access_scope');
   const levelClosed = event !== 'task:deleted' && carriesContent && payload.security_level !== undefined && !as.clientLevelOpen(payload);
   if (!restricted && levelClosed) {
-    const named = [...(await stillInside(bizId, await as.namedTaskUserIds(payload)))];
+    const named = [...(await require('./clientTaskReach').liveNamedUserIds({ ...payload, business_id: bizId, project_id: projectId }))];
     const { BusinessMember } = require('../models');
     const staff = named.length ? new Set((await BusinessMember.findAll({
       where: { business_id: bizId, user_id: named, removed_at: null, role: { [Op.notIn]: ['client'] } }, attributes: ['user_id'],
@@ -136,7 +137,7 @@ async function emitTask(io, event, payload, opts = {}) {
   let ids = [...(await viewerIds({ ...payload, business_id: bizId, project_id: projectId }, hidden))];
   if (hidden) {
     // 숨은 프로젝트 — 직원은 «프로젝트를 볼 수 있는 사람 ∪ 이름이 박힌 사람» 만(canAccessTask 와 같은 선). 고객(비멤버)은 위 관계 판정 그대로.
-    const named = await require('../middleware/access_scope').namedTaskUserIds(payload);
+    const named = await require('./clientTaskReach').liveNamedUserIds({ ...payload, business_id: bizId, project_id: projectId });
     const { BusinessMember: BM } = require('../models');
     const staff = new Set((await BM.findAll({ where: { business_id: bizId, user_id: ids, removed_at: null }, attributes: ['user_id'] })).map((m) => Number(m.user_id)));
     ids = ids.filter((id) => !staff.has(id) || hidden.has(id) || named.has(id));

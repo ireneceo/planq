@@ -26,3 +26,11 @@ SELECT 'link_no_client' k, COUNT(*) n, COUNT(DISTINCT pc.contact_user_id) people
 WHERE pc.contact_user_id IS NOT NULL
   AND NOT EXISTS(SELECT 1 FROM clients c WHERE c.business_id=pj.business_id AND (c.id=pc.client_id OR c.user_id=pc.contact_user_id))
   AND NOT EXISTS(SELECT 1 FROM business_members m WHERE m.business_id=pj.business_id AND m.user_id=pc.contact_user_id AND m.removed_at IS NULL);
+-- named_task_gap : 붙어 있지 않은 프로젝트의 업무에 요청·담당·컨펌·참조·작성으로 이름이 남은 고객(2026-12-25 D98) — 배포하면 그 업무가 이 사람에게 닫힌다
+SELECT 'named_task_gap' k, COUNT(DISTINCT x.uid) people, COUNT(DISTINCT x.tid, x.uid) pairs, COUNT(DISTINCT x.b) workspaces FROM (
+  SELECT id tid, business_id b, project_id p, assignee_id uid FROM tasks UNION SELECT id, business_id, project_id, created_by FROM tasks UNION SELECT id, business_id, project_id, request_by_user_id FROM tasks
+  UNION SELECT t.id, t.business_id, t.project_id, r.user_id FROM task_reviewers r JOIN tasks t ON t.id=r.task_id UNION SELECT t.id, t.business_id, t.project_id, w.user_id FROM task_watchers w JOIN tasks t ON t.id=w.task_id
+) x JOIN clients c ON c.business_id=x.b AND c.user_id=x.uid AND c.status='active'
+WHERE x.p IS NOT NULL AND NOT EXISTS(SELECT 1 FROM business_members m WHERE m.business_id=x.b AND m.user_id=x.uid AND m.removed_at IS NULL)
+  AND NOT EXISTS(SELECT 1 FROM project_clients pc LEFT JOIN clients o ON o.id=pc.client_id WHERE pc.project_id=x.p
+    AND ((pc.contact_user_id=x.uid AND (o.id IS NULL OR o.status<>'archived')) OR pc.client_id=c.id));

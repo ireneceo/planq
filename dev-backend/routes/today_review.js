@@ -87,6 +87,7 @@ router.get('/today-review', authenticateToken, async (req, res, next) => {
     const tomorrowStart = new Date(todayStart.getTime() + 86400000);
     // "어제 이후" = 24시간이 아니라 **어제 0시부터**. 아침에 열었을 때 어제 저녁 일이 빠지면 안 된다.
     const since = new Date(todayStart.getTime() - 86400000);
+    const reach = await require('../services/clientTaskReach').namedTaskReachWhere(userId, bizIds);   // 고객 — 빠진 프로젝트의 업무는 빼고(D98)
 
     // ── 숫자 ────────────────────────────────────────────────
     const [projectsActive, todayTasks, approvals, dueSoon] = await Promise.all([
@@ -97,12 +98,12 @@ router.get('/today-review', authenticateToken, async (req, res, next) => {
       Task.count({
         where: {
           business_id: { [Op.in]: bizIds },
-          [Op.and]: [require('../services/reviewStage').stageWhere()],
+          [Op.and]: [require('../services/reviewStage').stageWhere(), reach],
           id: { [Op.in]: literal(`(SELECT task_id FROM task_reviewers WHERE user_id = ${Number(userId)} AND state = 'pending')`) },
         },
       }),
       // 기한 임박 = 오늘·내일 마감 (지연은 위 '오늘 처리 필요' 가 담당)
-      Task.count({ where: dueSoonWhere(userId, bizIds, today, tomorrow) }),
+      Task.count({ where: { [Op.and]: [dueSoonWhere(userId, bizIds, today, tomorrow), reach] } }),
     ]);
 
     // ── 주요 변경 (어제 이후) ────────────────────────────────
@@ -120,7 +121,7 @@ router.get('/today-review', authenticateToken, async (req, res, next) => {
     });
     if (hist.length) {
       const tids = [...new Set(hist.map((h) => h.task_id))];
-      const tasks = await Task.findAll({ where: { id: { [Op.in]: tids } }, attributes: ['id', 'title', 'business_id', 'project_id'] });
+      const tasks = await Task.findAll({ where: { id: { [Op.in]: tids }, [Op.and]: [reach] }, attributes: ['id', 'title', 'business_id', 'project_id'] });
       const tmap = new Map(tasks.map((t) => [t.id, t]));
       const actorIds = [...new Set(hist.map((h) => h.actor_user_id).filter(Boolean))];
       // 위와 같은 이유 — User 는 전역이고, 이 id 는 내가 관여한 업무의 이력에서 나왔다(scope 근거).
@@ -284,7 +285,7 @@ router.get('/today-review', authenticateToken, async (req, res, next) => {
     const focusApprovals = await Task.findAll({
       where: {
         business_id: { [Op.in]: bizIds },
-        [Op.and]: [require('../services/reviewStage').stageWhere()],   // 외부컨펌으로 넘어간 컨펌 단계 포함
+        [Op.and]: [require('../services/reviewStage').stageWhere(), reach],   // 외부컨펌으로 넘어간 컨펌 단계 포함
         id: { [Op.in]: literal(`(SELECT task_id FROM task_reviewers WHERE user_id = ${Number(userId)} AND state = 'pending')`) },
       },
       order: [['due_date', 'ASC']], limit: MAX_FOCUS,
@@ -296,7 +297,7 @@ router.get('/today-review', authenticateToken, async (req, res, next) => {
     if (focus.length < MAX_FOCUS) {
       const rest = await Task.findAll({
         where: {
-          business_id: { [Op.in]: bizIds }, assignee_id: userId,
+          business_id: { [Op.in]: bizIds }, assignee_id: userId, [Op.and]: [reach],
           status: { [Op.notIn]: ['completed', 'canceled', 'on_hold'] },
           due_date: { [Op.lte]: tomorrow },
           id: { [Op.notIn]: focus.length ? focus.map((f) => f.id) : [0] },

@@ -110,7 +110,7 @@ function weekRange(todayStr) {
  * 오늘 처리 필요 = 이번 주 내 담당 집합 중 **마감이 오늘 이하**(지연 포함) 인 활성 업무 수.
  * 오늘의 업무 리뷰(today_tasks)와 매일 아침 요약 알림(services/dailyBriefCron)이 **같이 쓴다**(공식 한 벌).
  */
-function todayTaskCount(userId, bizIds, today) {
+async function todayTaskCount(userId, bizIds, today) {
   const { Task } = require('../models');
   const { myAssignedWeekWhere } = require('./weekTaskSet');
   const { monday, sunday } = weekRange(today);
@@ -118,7 +118,7 @@ function todayTaskCount(userId, bizIds, today) {
     where: {
       business_id: { [Op.in]: bizIds },
       status: { [Op.notIn]: ['completed', 'canceled', 'on_hold'] },
-      [Op.and]: [myAssignedWeekWhere(userId, monday, sunday)],
+      [Op.and]: [myAssignedWeekWhere(userId, monday, sunday), await require('./clientTaskReach').namedTaskReachWhere(userId, bizIds)],
       due_date: { [Op.lte]: today },
     },
   });
