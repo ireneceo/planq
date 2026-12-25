@@ -758,6 +758,7 @@
 ### 🕓 나중에 — 직접 할 일 «WhatsApp 실발송 시작할 때 — Meta 결제 수단 등록»(상황판 카드 · then = templates·check·시험 1통) · WhatsApp 운영 켜기 = 크레딧 S3(Meta 결제 수단 등록) 때 · 그날 Irene 서버 창 `bash /opt/planq/scripts/set-whatsapp-env.sh templates`(Enter 9번) → check → 시험 1통 (방 fa3a9891 · 2026-12-20)
 - 12-20 17:18 양식 18개 전부 APPROVED(반려·재분류 0). 표시 이름 PENDING_REVIEW. 운영 양식 이름 0/9 — 일부러 안 넣음(넣으면 번호 연결이 열리는데 결제 수단 없으면 인증번호 안 감). 설계 §8-4.
 - 12-22 점검(방 d0419d1d · 카드 todomxxk1yg5 그대로): 운영 check — 양식 18개 APPROVED · 번호 CONNECTED · 표시 이름 PENDING_REVIEW · 양식 이름 0/9(꺼짐). 결제 수단 등록 여부는 Meta 화면에서만 보여 확인 못 함.
+- 12-25 점검(카드 todomxxk1yg5 그대로): 운영 check — **표시 이름 APPROVED**(심사 끝) · 양식 18개 APPROVED · 번호 CONNECTED · 양식 이름 0/9(꺼짐). 남은 것은 결제 수단 하나 — 등록 여부는 Meta 화면에서만 보여 확인 못 함.
 
 ### ✅ (이전) 직접 할 일 «Meta 메시징 계정 IreneKim 에 planqbot 전체 액세스 주기» — Irene 함 · check 로 양식 조회 확인 (방 fa3a9891 · 2026-12-20 · [Opus] · 상황판 todomxvmce9v)
 - 확인(운영 check·읽기만): 토큰·앱 시크릿·번호 ID·WABA ID·확인 토큰 있음 · 번호 +82 70-8080-3664 CONNECTED · Cloud API 등록됨(register 불필요) · 표시 이름 PENDING_REVIEW · 양식 목록 «missing permissions».
