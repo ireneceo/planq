@@ -51,7 +51,7 @@ const SCENES = [
   { id: 'chat-card', as: 'owner', url: '/talk/3247', need: '[data-testid="chat-profile-card-client"]' },
   { id: 'chat-settings', as: 'owner', url: '/talk/3247', open: click('[data-testid="chat-open-settings"]'), need: '[aria-modal="true"]' },
   { id: 'cards', as: 'owner', url: '/me/cards' },
-  { id: 'project-new-client', as: 'owner', url: '/projects', open: pickProjectClient, need: '[data-testid="newproject-client-row"]' },
+  { id: 'project-new-client', as: 'owner', url: '/projects', open: pickProjectClient, need: '[data-testid="newproject-client-row"]', scope: '[data-testid="newproject-client-row"]' },   // 창 안 멤버 줄·뒤 목록은 재지 않는다
 ];
 
 /** 브라우저 안: 응답 JSON 의 이름·이메일 칸을 긴 글자로 (화면만 · 저장 없음) */
@@ -79,10 +79,11 @@ function inject() {
 }
 
 /** 브라우저 안: ZQ 글자 가운데 카드·화면 밖이거나 말줄임 없이 잘린 것 */
-function measure() {
+/** root = 그 안만 잰다(장면의 scope) — 비우면 화면 전체 */
+function measure(root) {
   const vw = document.documentElement.clientWidth;
   const out = []; let seen = 0; let dots = 0;
-  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const w = document.createTreeWalker((root && document.querySelector(root)) || document.body, NodeFilter.SHOW_TEXT);
   while (w.nextNode()) {
     const n = w.currentNode;
     if (!/ZQ/i.test(n.nodeValue)) continue;
@@ -159,7 +160,7 @@ async function run() {
           if (s.need && !s.open) await page.waitForSelector(s.need, { timeout: 8000 }).catch(() => null);
           if (s.open) await s.open(page).catch(() => null);
           if (s.need && !(await page.$(s.need).catch(() => null))) { bad.push(`${w}: 미측정 — ${s.need} 없음`); continue; }
-          const m = await page.evaluate(measure).catch((e) => ({ seen: 0, dots: 0, page: 0, bad: [e.message.slice(0, 80)] }));
+          const m = await page.evaluate(measure, s.scope || '').catch((e) => ({ seen: 0, dots: 0, page: 0, bad: [e.message.slice(0, 80)] }));
           seen.push(`${w}:${m.seen}(말줄임 ${m.dots})`);
           if (!m.seen) bad.push(`${w}: 미측정 — 긴 글자 0`);
           if (m.page > 1) bad.push(`${w}: 화면 가로 밀림 ${m.page}px`);
