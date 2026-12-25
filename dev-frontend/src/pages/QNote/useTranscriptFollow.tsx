@@ -82,17 +82,24 @@ export const TranscriptJumpButton: React.FC<{ show: boolean; hasNew: boolean; on
 export const TranscriptFrame = styled.div`
   position: relative;
   flex: 1;
-  min-height: 0;
+  /* 펼친 «내 질문» 에 밀려 0 이 되지 않게 몇 줄은 남긴다 · 넘치는 것은 여기서 자른다(아래 제목줄·입력칸을 덮었다 2026-12-25) */
+  min-height: 96px;
+  overflow: hidden;
+  @media (max-height: 700px) { min-height: 48px; }
+  body[data-keyboard-up='1'] & { min-height: 0; }
   display: flex;
   flex-direction: column;
 `;
 
-/** 내용 감싸개 — 높이 변화를 재는 대상. 간격은 녹취 상자와 같다 */
+/** 내용 감싸개 — 높이 변화를 재는 대상. 간격은 녹취 상자와 같다.
+ *  위아래 여백은 여기 있다 — 스크롤 상자에 두면 상자가 그 여백(144px)보다 작아지지 못한다 */
 export const TranscriptBody = styled.div`
   flex: none;
   display: flex;
   flex-direction: column;
   gap: 18px;
+  padding: 24px 0 120px;
+  @media (max-width: 640px) { padding: 16px 0 24px; }
 `;
 
 const JumpBtn = styled.button`
