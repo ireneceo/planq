@@ -3107,6 +3107,8 @@ const AdminViewTag = styled.button<{ $client?: boolean }>`
 `;
 const AdminViewText = styled.span`
   @media (max-width: 640px) { display: none; }
+  /* 오른쪽 작업대까지 열린 1280 화면 — 이 글자가 방 이름을 45px 로 눌렀다(2026-12-25). 폰처럼 눈 아이콘만(뜻은 title) */
+  @container chattitle (max-width: 280px) { display: none; }
 `;
 const EyeIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -3215,6 +3217,7 @@ const HeaderLeft = styled.div`
   gap: 10px;
   flex: 1;
   min-width: 0;
+  container: chattitle / inline-size;
 `;
 
 const HeaderRight = styled.div`

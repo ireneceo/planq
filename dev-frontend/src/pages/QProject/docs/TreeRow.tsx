@@ -35,6 +35,8 @@ export interface TreeRowProps {
 
 export const INDENT_PX = 18;
 export const BASE_PAD_PX = 8;
+/** 깊은 폴더 — 4단계부터는 조금만 들여 쓴다. 단계마다 18px 이면 9단계에서 이름이 6px 만 남았다(2026-12-25) */
+export const treeIndent = (depth: number) => BASE_PAD_PX + Math.min(depth, 4) * INDENT_PX + Math.max(0, depth - 4) * 4;
 
 const TreeRow: React.FC<TreeRowProps> = ({
   selected, dropOver, flash, depth = 0, icon, name, title, count, actions, actionsVisible,
@@ -48,7 +50,7 @@ const TreeRow: React.FC<TreeRowProps> = ({
     $actions={!!actions}
     data-testid={testId}
     aria-expanded={ariaExpanded}
-    style={depth ? { paddingLeft: BASE_PAD_PX + depth * INDENT_PX } : undefined}
+    style={depth ? { paddingLeft: treeIndent(depth) } : undefined}
     onClick={onClick}
     onDoubleClick={onDoubleClick}
     {...(dropProps || {})}

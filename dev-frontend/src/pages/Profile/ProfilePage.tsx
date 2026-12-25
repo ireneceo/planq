@@ -825,7 +825,8 @@ export default function ProfilePage() {
 // align-items 명시 제거 → grid default stretch → 같은 행 카드 높이 자동 동일 (사용자 호소 정돈).
 const Container = styled.div`
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* 두 열은 카드가 360px 는 될 때만 — 1025 에서 카드 264px 라 «등록되지 않음» 이 한 글자씩 섰다(2026-12-25). 최대 두 열(40%) */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(360px, 40%)), 1fr));
   grid-auto-flow: dense;
   gap: 16px;
   @media (max-width: 1024px) {

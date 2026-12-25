@@ -147,7 +147,7 @@ function titleOf(
   return label(`timeline.channel.${it.type}`);
 }
 
-const List = styled.div`display: flex; flex-direction: column; gap: 8px;`;
+const List = styled.div`display: flex; flex-direction: column; gap: 8px; container: tllist / inline-size;`;
 const Row = styled.div<{ $clickable: boolean }>`
   display: grid; grid-template-columns: 76px 1fr auto; gap: 12px; align-items: start;
   width: 100%; text-align: left;
@@ -172,7 +172,9 @@ const Metas = styled.div`display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2
 const Meta = styled.span`font-size: 0.6875rem; font-weight: 600; color: #475569; background: #F1F5F9; border-radius: 999px; padding: 1px 8px;`;
 const MetaWarn = styled(Meta)`color: #9A3412; background: #FFEDD5;`;
 const Right = styled.div`display: flex; align-items: center; gap: 8px; flex-shrink: 0;
-  @media (max-width: 640px) { grid-column: 2; justify-content: flex-start; }`;
+  @media (max-width: 640px) { grid-column: 2; justify-content: flex-start; }
+  /* 옆 칸이 있는 노트북 폭 — 버튼 줄이 본문 옆이면 제목이 34px 로 눌렸다(2026-12-25). 폰과 같은 모양 */
+  @container tllist (max-width: 560px) { grid-column: 2; justify-content: flex-start; flex-wrap: wrap; }`;
 const TimeCell = styled.div`font-size: 0.75rem; color: #94A3B8; white-space: nowrap;`;
 const Empty = styled.div`
   display: flex; align-items: center; justify-content: center;

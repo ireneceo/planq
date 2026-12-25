@@ -5,7 +5,7 @@ import { FolderSvg, FolderOpenSvg, AllSvg, PlusSvg, SystemFolderIcon } from './t
 import {
   TreeRoot, TreeDivider, FolderRow, FolderIconWrap, SectionRow, FolderSectionLabel, EmptyHint, RowPlusBtn, FolderNewBtn, RenameInput
 } from './treeStyles';
-import TreeRow from './TreeRow';
+import TreeRow, { treeIndent } from './TreeRow';
 import { sourceShortLabel } from './fileSource';
 import { useFolderDrop, type FolderDropFn } from './folderDrop';
 import OverflowMenu from '../../../components/Common/OverflowMenu';
@@ -129,7 +129,7 @@ const FolderTree: React.FC<FolderTreeProps> = ({ folders, counts, total, selecte
         />
         {children.map(c => renderFolder(c, depth + 1))}
         {creatingParent === f.id && (
-          <FolderRow style={{ paddingLeft: 8 + (depth + 1) * 18 }}>
+          <FolderRow style={{ paddingLeft: treeIndent(depth + 1) }}>
               <FolderIconWrap><FolderSvg /></FolderIconWrap>
             <RenameInput autoFocus placeholder={tr('docs.folder.placeholder', '폴더 이름')} value={newName}
               onChange={e => setNewName(e.target.value)} onBlur={commitCreate}

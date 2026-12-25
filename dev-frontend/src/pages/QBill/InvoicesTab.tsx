@@ -441,7 +441,11 @@ const EmptyDesc = styled.div`
 `;
 const List = styled.div`
   background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; overflow: hidden;
+  container: invlist / inline-size;
 `;
+// 노트북 폭(1025~1200)은 메뉴 옆이라 목록이 980px 이 안 된다 — 고정 칸 720px 을 빼면 제목이 0~14px 이었다(2026-12-25).
+//   그때는 제목을 고객 이름 아래 줄에 둔다.
+const NARROW_COLS = '112px minmax(0, 1fr) 110px 84px 110px 92px';
 const ListHead = styled.div`
   display: grid;
   grid-template-columns: 130px 180px minmax(0, 1.5fr) 130px 100px 140px 110px;
@@ -450,6 +454,9 @@ const ListHead = styled.div`
   font-size: 0.6875rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.4px;
   @media (max-width: 1280px) {
     grid-template-columns: 130px 160px minmax(0, 1fr) 110px 90px 130px 100px;
+  }
+  @media (min-width: 901px) {
+    @container invlist (max-width: 980px) { grid-template-columns: ${NARROW_COLS}; > :nth-child(3) { display: none; } }
   }
   @media (max-width: 900px) { display: none; }
 `;
@@ -464,6 +471,15 @@ const Row = styled.div<{ $active: boolean }>`
   &:last-child { border-bottom: none; }
   @media (max-width: 1280px) {
     grid-template-columns: 130px 160px minmax(0, 1fr) 110px 90px 130px 100px;
+  }
+  @media (min-width: 901px) {
+    @container invlist (max-width: 980px) {
+      grid-template-columns: ${NARROW_COLS};
+      grid-template-rows: auto 1fr; row-gap: 4px;
+      > * { grid-row: 1 / 3; }
+      > :nth-child(2) { grid-area: 1 / 2; }
+      > :nth-child(3) { grid-area: 2 / 2; }
+    }
   }
   @media (max-width: 900px) {
     /* minmax(0,…) — 그냥 1fr 은 최소 폭이 글자 폭이라 긴 고객 이름이 카드 밖으로 밀려 잘렸다(폰 375 실측) */

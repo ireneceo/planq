@@ -317,6 +317,7 @@ const Row = styled.tr<{ $selected: boolean }>`
 const Td = styled.td`
   padding: 10px 12px; border-bottom: 1px solid #F1F5F9;
   color: #334155; vertical-align: middle;
+  &:first-child { white-space: nowrap; }  /* 시각이 42px 로 눌려 세 줄로 섰다(1152 이하) */
 `;
 const ActionTag = styled.span`
   display: inline-block; padding: 2px 8px;

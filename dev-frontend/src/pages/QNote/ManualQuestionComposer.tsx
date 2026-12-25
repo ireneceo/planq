@@ -88,6 +88,7 @@ const CueBtn = styled.button`
   color: #0f766e; background: #ffffff; border: 1px solid #99f6e4; border-radius: 6px; cursor: pointer; white-space: nowrap;
   &:hover { background: #f0fdfa; }
   @media (max-width: 640px) { width: 44px; min-height: 44px; padding: 0; & > span { display: none; } }
+  @container qnask (max-width: 700px) { width: 44px; padding: 0; & > span { display: none; } }
 `;
 
 const Bar = styled.div`
@@ -108,9 +109,14 @@ const Bar = styled.div`
 `;
 
 // 폰(≤640)은 알약을 입력칸 윗줄에 전체 폭으로, 그 아래 입력·단추 한 줄(Fable).
+//   컴퓨터에서도 옆 칸(목록·준비)이 열려 **이 줄이** 좁으면 같다 — 입력칸이 33px 로 눌려 «이 노트(» 만 보였다(2026-12-25).
 const ModeToggle = styled(SegmentedToggle)`
   align-self: center;
   @media (max-width: 640px) {
+    flex-basis: 100%;
+    & > button { flex: 1; }
+  }
+  @container qnask (max-width: 700px) {
     flex-basis: 100%;
     & > button { flex: 1; }
   }
