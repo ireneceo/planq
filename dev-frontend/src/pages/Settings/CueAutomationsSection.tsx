@@ -20,7 +20,7 @@ interface Props {
 export default function CueAutomationsSection({ businessId, replyKey }: Props) {
   const { t } = useTranslation('settings');
   const navigate = useNavigate();
-  const { hash } = useLocation();
+  const { search, key } = useLocation();
   const [data, setData] = useState<CueAutomations | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<CueRoomKind | null>(null);
@@ -32,7 +32,7 @@ export default function CueAutomationsSection({ businessId, replyKey }: Props) {
     return () => { dead = true; };
   }, [businessId, replyKey]);
   const loaded = !!data;
-  useEffect(() => { if (loaded && hash === '#auto') wrapRef.current?.scrollIntoView({ block: 'start' }); }, [loaded, hash]);
+  useEffect(() => { if (loaded && new URLSearchParams(search).get('view') === 'auto') wrapRef.current?.scrollIntoView({ block: 'start' }); }, [loaded, search, key]);   // key — 같은 주소로 다시 눌러도 다시 데려간다
 
   const [est, setEst] = useState(true);
   const estRef = useRef(true);
@@ -62,7 +62,7 @@ export default function CueAutomationsSection({ businessId, replyKey }: Props) {
   const detail = (kind: CueRoomKind) => (open === kind ? <CueAutoRooms businessId={businessId} kind={kind} onCount={bump(kind)} /> : null);
 
   return (
-    <section ref={wrapRef} id="auto" data-testid="cue-automations" style={{ scrollMarginTop: 16 }}>
+    <section ref={wrapRef} data-testid="cue-automations" style={{ scrollMarginTop: 16 }}>
       <Title>{t('cueAuto.title')}</Title>
       <Desc>{t('cueAuto.desc')}</Desc>
       {!data ? <Desc role={failed ? 'alert' : undefined}>{failed ? t('cueAuto.loadFailed') : t('cue.loading')}</Desc> : (

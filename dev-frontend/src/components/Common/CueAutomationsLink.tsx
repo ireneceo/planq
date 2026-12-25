@@ -5,7 +5,8 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 
-export const CUE_AUTOMATIONS_PATH = '/business/settings/cue#auto';
+// «#» 는 앱 안 탭이 버린다(경로+? 만 기억) — ? 로 알린다
+const CUE_AUTOMATIONS_PATH = '/business/settings/cue?view=auto';
 
 export default function CueAutomationsLink({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation('common');
