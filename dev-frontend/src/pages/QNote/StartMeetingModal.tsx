@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import styled from 'styled-components';
 import { useTranslation, Trans } from 'react-i18next';
+import CueAutomationsLink from '../../components/Common/CueAutomationsLink';
 import PlanQSelect from '../../components/Common/PlanQSelect';
 import { suggestTranslationLang } from './TranslationSameLangBar';
 import { QNOTE_PURPOSES, QNOTE_MY_ROLES, defaultMyRoleFor, type QNoteMyRole } from '../../utils/qnotePurpose';
@@ -1396,6 +1397,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
                 />
                 <span>{t('startModal.translateNeeded', '번역 필요')}</span>
               </CheckboxLabel>
+              <CueAutomationsLink onNavigate={onClose} />
             </Field>
             <LangRow>
               {translateEnabled && (

@@ -199,6 +199,7 @@ const CUE_ACTION_WEIGHTS = {
   project_plan: 8,  // 프로젝트 전체 일정 만들기(gpt-5.1 · 다시 부르기 포함) — 최대 약 $0.056 (2026-12-24 · D90). 부를지 판정은 aiTaskPlanner.usesProjectPlan 하나
   kb_embed: 0,      // 지식 문서 넣기(임베딩) — 원가 ≈ 0
   task_estimate: 0, // 업무 예측 시간 — 기록도 count 0(실비만). 화면이 «Cue 횟수 안 씀» 으로 읽는다
+  cue_learn: 0,     // 고객 답장 방식 배우기(주 1회 제안) — 기록도 count 0
   agent_tool: 0,    // 외부 AI 앱(ChatGPT·Claude 연결) 도구 호출 — LLM 원가는 그 앱 쪽
 };
 function cueWeight(actionType) {

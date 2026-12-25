@@ -321,6 +321,13 @@ AI 가 아닌 것(이름에 «자동» 이 있을 뿐): 접수 확인 자동 회
 - 미리보기: 공용 상자 `CuePreviewBox`(보고서 지금/새 글 · 캔버스 넣을 칸), 예측은 `CueEstimateButton` 칩. 서버도 저장하지 않는다 — `estimate/ai` 는 이력도 안 남기고, `canvas/ai-draft` 는 초안만, `canvas/ai-draft/apply` 가 **그때 아직 빈 칸만** 저장(횟수 없음).
 - 맡기기: `CueHandoffDialog` + `useCueHandoff`(보임 판정 한 곳 — 작성자·대표·관리자 ∧ 고객 아님 ∧ 끝나지 않은 업무). 담당자 변경 PUT 에 `cue_kind`·`cue_instruction` 을 얹고 `services/cueTaskHandoff.js` 가 검사 — 요약할 글이 없거나 대화가 없는 답장은 담당을 바꾸기 전에 거절한다. 내 PC 의 Cue(에이전트)가 켜져 있으면 그쪽 창이 대신 뜬다.
 
+**4단계 한 것 (2026-12-25 · 방 26d0fd0e)**
+- 표: `pages/Settings/CueAutomationsSection`(+`CueAutoRooms`) ← `GET /api/businesses/:id/cue/automations` · `…/automations/rooms?kind=reply|extract|translation`(`routes/cue_settings.js` · 술어 `services/cueAutomations.js`). 새 자동 일을 더하면 이 표에 한 줄 더한다(AI 아닌 자동은 넣지 않는다).
+- 방 이름은 «보이고 바꿀 수 있는 방» 만, 나머지는 개수. 스위치 저장은 채팅 설정과 같은 문(PATCH conversations · PUT …/cue) — 새 권한 0. 메일함은 볼 수 없는 공용 메일함이 있다는 것도 알리지 않는 규칙(qmail ⑬)이 먼저라 **보이는 것만 센다**.
+- B5 스위치 = `businesses.permissions.cue_auto.estimate`(없으면 켜짐 · 읽기는 `autoEstimateOn` 하나 · 저장 `PUT /:id/cue {auto_estimate}` 대표만). 끄면 AI 를 부르지 않는다. 이미 채운 값은 그대로.
+- 멤버에게 연 것: 이 표 + 본인 «내 Cue 기억»(서버가 본인만). 답 방식·사용량·워크스페이스 지식은 대표만, 질문 분석은 대표·관리자만.
+- 검사 `node scripts/e2e/cue-automations-canary.js [server|owner|member]`(양쪽 역할 403 · 실제 AI 켬/끔 · 3폭×ko/en).
+
 ---
 
 ## 7. 고객 안내 문구 초안

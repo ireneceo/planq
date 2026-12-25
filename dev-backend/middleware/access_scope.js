@@ -215,7 +215,11 @@ function scopedOr(scope, rest, col) {
 function isWorkspaceAdmin(scope) { return !!(scope?.isPlatformAdmin || scope?.isOwner || scope?.isAdmin); }
 /** req 모양(checkBusinessAccess/attachWorkspaceScope 를 지난 라우트). */
 function isWorkspaceAdminReq(req) {
-  return req.user?.platform_role === 'platform_admin' || req.businessRole === 'owner' || req.businessRole === 'admin';
+  return isWorkspaceOwnerReq(req) || req.businessRole === 'admin';
+}
+/** 대표만(admin 은 빠짐) — 회사 설정·Cue 방식처럼 정말 대표 것인 문. 관리 판정은 위 isWorkspaceAdminReq. */
+function isWorkspaceOwnerReq(req) {
+  return req.user?.platform_role === 'platform_admin' || req.businessRole === 'owner';
 }
 
 // member 이상 boolean 가드 — 라우트의 인라인 BusinessMember.findOne 패턴 통일용.
@@ -1431,7 +1435,7 @@ module.exports = {
   normIdList,
   fileNotMemberListedLiteral,
   isWorkspaceAdmin,
-  isWorkspaceAdminReq,
+  isWorkspaceOwnerReq, isWorkspaceAdminReq,
   getUserScope,
   assertWorkspaceAccess,
   assertMemberOrAbove,

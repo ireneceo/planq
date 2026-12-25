@@ -3030,7 +3030,9 @@
     "bundle": "{{n}} Cue per batch",
     "savedFree": "Viewing a saved summary again is free",
     "recording": "Included in recording time",
-    "ask": "Each question uses {{n}} Cue · How-to answers are free"
+    "ask": "Each question uses {{n}} Cue · How-to answers are free",
+    "reply": "{{n}} Cue per reply",
+    "item": "{{n}} Cue per item"
   },
   "cuePreview": {
     "now": "Current",
@@ -3038,5 +3040,8 @@
     "apply": "Apply",
     "discard": "Discard",
     "keepNote": "Nothing changes until you press Apply."
+  },
+  "cueAuto": {
+    "viewAll": "See everything Cue does on its own"
   }
 }

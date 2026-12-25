@@ -9,7 +9,7 @@
 // #235 — 같은 모양의 계정 설정이 하나 더 생겼다(업무 자동추출 범위). **베끼지 않고**
 //   이 껍데기를 필드 무관하게 일반화해 둘이 같이 움직이게 한다
 //   (memory: 베낀 컴포넌트는 반드시 갈라진다 — 껍데기를 뽑아라).
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
@@ -28,6 +28,8 @@ interface Props {
   options?: ScopeOption[];
   /** 제목·설명 i18n 키 접두. 기본 'notifyScope'. */
   i18nPrefix?: string;
+  /** 선택지 아래 한 줄(예: «Cue 가 알아서 하는 일 전체 보기») */
+  footer?: ReactNode;
 }
 
 // 문구는 전부 i18n(qmail ns) — 이 파일에 사용자 노출 문자열을 두지 않는다.
@@ -39,7 +41,7 @@ const OPTIONS: ScopeOption[] = [
 
 export default function MailNotifyScopeSection({
   businessId, accountId, initialScope,
-  field = 'notify_scope', options, i18nPrefix = 'notifyScope',
+  field = 'notify_scope', options, i18nPrefix = 'notifyScope', footer,
 }: Props) {
   const { t } = useTranslation('qmail');
   const opts = options || OPTIONS;
@@ -95,6 +97,7 @@ export default function MailNotifyScopeSection({
           </Option>
         ))}
       </Options>
+      {footer}
     </Wrap>
   );
 }

@@ -23,7 +23,8 @@ import BillingSettings from './BillingSettings';
 import EmailSettings from './EmailSettings';
 import EmailAccountSettings from './EmailAccountSettings';
 import DataExportSettings from './DataExportSettings';
-import CueKnowledgeSection from './CueKnowledgeSection';
+import CueAutomationsSection from './CueAutomationsSection';
+import CueKnowledgeSection, { MyCueMemory } from './CueKnowledgeSection';
 import NotificationSettings from './NotificationSettings';
 import WorkManagementSettings from '../../components/Settings/WorkManagementSettings';
 import { mapApiError } from '../../utils/apiError';
@@ -1016,7 +1017,7 @@ export default function WorkspaceSettingsPage() {
       {error && <ErrorBanner>{error}</ErrorBanner>}
       {/* mail-accounts 탭은 멤버도 개인 메일을 관리할 수 있어 admin 안내 배너 숨김 */}
       {/* 근태 관리·활동 기록은 owner/admin 이 관리한다(서버 isManager) — admin 에게 «관리자만» 배너를 띄우면 거짓이다(#424). */}
-      {!isAdmin && tab !== 'mail-accounts' && !(isWsAdmin && (tab === 'attendance' || tab === 'activity' || tab === 'signatures' || tab === 'permissions'))
+      {!isAdmin && tab !== 'mail-accounts' && tab !== 'cue' && !(isWsAdmin && (tab === 'attendance' || tab === 'activity' || tab === 'signatures' || tab === 'permissions'))
         && <InfoBanner>{t('messages.adminRequired')}</InfoBanner>}
 
       {/* 탭 UI 완전 제거 — 사이드바 설정 Secondary 에서 직접 섹션 접근.
@@ -2044,7 +2045,7 @@ export default function WorkspaceSettingsPage() {
 
       {/* ─── CUE ─── */}
       {/* 운영 #303 — 조회가 실패해도 화면이 사라지지 않는다. 왜 안 보이는지 말하고 다시 시도할 문을 준다. */}
-      {tab === 'cue' && !cue && (
+      {tab === 'cue' && isAdmin && !cue && (
         <Card>
           <SectionTitle>{t('cue.sectionTitle')}</SectionTitle>
           <SectionDesc>
@@ -2054,13 +2055,13 @@ export default function WorkspaceSettingsPage() {
           </SectionDesc>
         </Card>
       )}
-      {tab === 'cue' && cue && (
+      {tab === 'cue' && isAdmin && cue && (
         <>
           <Card>
             <SectionTitle>{t('cue.sectionTitle')}</SectionTitle>
             <SectionDesc>{t('cue.sectionDesc')}</SectionDesc>
 
-            <div style={{ marginTop: 8 }}>
+            <div id="cue-reply-mode" style={{ marginTop: 8, scrollMarginTop: 16 }}>
               <Label>{t('cue.modeTitle')}</Label>
               <div style={{ marginTop: 10 }}>
                 {(['auto', 'draft'] as const).map((m) => (
@@ -2097,6 +2098,14 @@ export default function WorkspaceSettingsPage() {
             </PauseToggleRow>
           </Card>
 
+        </>
+      )}
+      {/* «Cue 가 알아서 하는 일» — 이 칸만 멤버에게도 연다(2026-12-25 · docs/CUE_UNIFY_DESIGN.md 5-5). 답 방식·사용량·지식은 대표만 */}
+      {tab === 'cue' && !!businessId && (
+        <Card><CueAutomationsSection businessId={businessId} replyKey={`${cue?.mode}:${cue?.paused}`} /></Card>
+      )}
+      {tab === 'cue' && isAdmin && cue && (
+        <>
           {/* 사용량의 집은 요금제 «AI 사용량» 하나 — 여기는 한 줄과 가는 길만 */}
           <Card>
             <UsageLine data-testid="cue-usage-line">
@@ -2120,13 +2129,13 @@ export default function WorkspaceSettingsPage() {
               <CueKnowledgeSection businessId={businessId} isAdmin={isAdmin} />
             </Card>
           )}
-          {/* Cue 질문 분석 스위치 — 워크스페이스의 개인정보 결정이라 owner/admin(Fable 판정 B5) */}
-          {businessId && (isAdmin || user?.business_role === 'admin') && (
-            <Card>
-              <CueAnalysisPolicySection businessId={businessId} />
-            </Card>
-          )}
         </>
+      )}
+      {/* 내 Cue 기억 — 본인 것(서버가 본인만). 대표는 위 지식 칸 안에 같이 있다 */}
+      {tab === 'cue' && !isAdmin && !!businessId && <Card><MyCueMemory businessId={businessId} /></Card>}
+      {/* Cue 질문 분석 스위치 — 워크스페이스의 개인정보 결정이라 owner/admin(Fable 판정 B5) */}
+      {tab === 'cue' && !!businessId && isWsAdmin && (
+        <Card><CueAnalysisPolicySection businessId={businessId} /></Card>
       )}
       </SettingsHeaderActionProvider>
     </PageShell>

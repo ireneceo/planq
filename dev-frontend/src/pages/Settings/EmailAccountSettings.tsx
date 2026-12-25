@@ -18,6 +18,7 @@ import MailRulesSection from './MailRulesSection';
 import MailSignatureSection from './MailSignatureSection';
 import MailAutoAckSection from './MailAutoAckSection';
 import MailNotifyScopeSection from './MailNotifyScopeSection';
+import CueAutomationsLink from '../../components/Common/CueAutomationsLink';
 import MailAliasSection from './MailAliasSection';
 import MailExtraFoldersSection from './MailExtraFoldersSection';
 import MailDomainRuleSection from './MailDomainRuleSection';
@@ -398,6 +399,7 @@ const EmailAccountSettings: React.FC = () => {
             { value: 'reply_needed', labelKey: 'autoExtract.replyNeeded', descKey: 'autoExtract.replyNeededDesc' },
             { value: 'recommended', labelKey: 'autoExtract.recommended', descKey: 'autoExtract.recommendedDesc' },
           ]}
+          footer={<CueAutomationsLink />}
         />
         )}
 

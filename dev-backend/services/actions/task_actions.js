@@ -1099,6 +1099,9 @@ async function afterCreate({ task, businessId, projectId, subjectId, actor, isRe
 
 // 백그라운드 AI 예측 — 실패해도 업무 생성에는 영향 없다
 async function aiEstimateInBackground(taskId, businessId, projectId, actorUserId) {
+  // 대표가 끌 수 있다 — 설정 › Cue «Cue 가 알아서 하는 일» (2026-12-25). 끄면 AI 를 부르지도 않는다.
+  const biz = await Business.findByPk(businessId, { attributes: ['permissions'] });
+  if (!require('../cueAutomations').autoEstimateOn(biz?.permissions)) return;
   const { callAiEstimate, AI_MODEL } = require('../../routes/task_estimations');
   const task = await Task.findByPk(taskId, { attributes: ['id', 'title', 'description'] });
   if (!task) return;

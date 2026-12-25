@@ -509,6 +509,7 @@ app.use('/api/businesses', require('./routes/approvers'));   // 결재자 지정
 app.use('/api/me/brands', require('./routes/brands').myBrands);            // 개인 브랜드(내 명함용, 본인 것만)
 app.use('/api/businesses', require('./routes/workspace_deletion').deleteRouter);   // 워크스페이스 삭제 (2026-10-29) — «/:id/delete»·«/:id/deletion-preflight» 꼬리만, businesses.js 보다 앞
 app.use('/api/businesses', require('./routes/setup_draft'));   // 세팅 초안 (2026-12-21, docs/WORKSPACE_SETUP_DRAFT_DESIGN.md) — «/:businessId/setup…» 꼬리만, businesses.js 보다 앞
+app.use('/api/businesses', require('./routes/cue_settings'));   // Cue 설정·«Cue 가 알아서 하는 일» (2026-12-25 businesses.js 에서 옮김) — «/:businessId/cue…» 꼬리만, businesses.js 보다 앞
 app.use('/api/businesses', require('./routes/businesses'));
 // KNOWLEDGE_LOOP 축1 — Cue 워크스페이스 지식 카드
 app.use('/api/businesses', require('./routes/cue_knowledge'));

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
+import CueStar from '../Common/CueStar';
 import FloatingMenu from '../Common/FloatingMenu';
 import { useCueButton } from '../../hooks/useCueCost';
 import { formatHours } from '../../utils/hours';
@@ -77,6 +78,16 @@ export default function CueEstimateButton({ taskId, onApply, children }: Props) 
     </>
   );
 }
+
+/** 값 옆 «Cue 예측» 표지 — Cue 가 채운 값(사람이 아직 확정하지 않음). 사람이 적으면 사라진다 */
+export function CueEstimateMark() {
+  const { t } = useTranslation('qtask');
+  return <Mark data-testid="cue-estimate-mark" title={t('detail.meta.aiEstHint') as string}><CueStar size={10} />{t('detail.meta.aiEstShort')}</Mark>;
+}
+const Mark = styled.span`
+  display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; white-space: nowrap; font-size: 0.6875rem; font-weight: 600; color: #64748B;
+  svg { color: #F43F5E; }
+`;
 
 const Chip = styled.div`
   position: fixed; z-index: 9000; max-width: min(300px, calc(100vw - 16px)); box-sizing: border-box;

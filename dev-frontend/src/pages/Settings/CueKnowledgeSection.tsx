@@ -230,7 +230,7 @@ const CueKnowledgeSection: React.FC<{ businessId: number; isAdmin: boolean }> = 
         onClose={() => setReplyAsk(null)}
         onConfirm={() => { const a = replyAsk; setReplyAsk(null); if (a) void decide(a.id, 'active', true); }}
       />
-      <MyCueMemory businessId={businessId} />
+      <MemDivider><MyCueMemory businessId={businessId} /></MemDivider>
     </Wrap>
   );
 };
@@ -279,7 +279,7 @@ const Empty = styled.div`font-size: 0.75rem; color: #94A3B8; padding: 10px 0;`;
 
 // ── 내 Cue 기억 — 개인 카드(scope personal). 본인만 보고 고친다(대표도 못 봄). Q helper 에서 이 사람이 물을 때만 Cue 가 쓴다 ──
 interface MemoryCard { id: number; title: string; body: string; updated_at?: string }
-const MyCueMemory: React.FC<{ businessId: number }> = ({ businessId }) => {
+export const MyCueMemory: React.FC<{ businessId: number }> = ({ businessId }) => {
   const { t } = useTranslation('settings');
   const [rows, setRows] = useState<MemoryCard[]>([]);
   const [loading, setLoading] = useState(true);
@@ -318,7 +318,7 @@ const MyCueMemory: React.FC<{ businessId: number }> = ({ businessId }) => {
     } finally { setBusy(false); }
   }, [base, load, t]);
   return (
-    <MemWrap data-testid="cue-my-memory">
+    <div data-testid="cue-my-memory">
       <Head>
         <div>
           <Title>{t('cueKnowledge.mine.title', '내 Cue 기억')}</Title>
@@ -365,9 +365,9 @@ const MyCueMemory: React.FC<{ businessId: number }> = ({ businessId }) => {
         onClose={() => setDelAsk(null)}
         onConfirm={() => { const a = delAsk; setDelAsk(null); if (a) void del(a.id); }}
       />
-    </MemWrap>
+    </div>
   );
 };
-const MemWrap = styled.div`margin-top: 24px; padding-top: 16px; border-top: 1px solid #E2E8F0;`;
+const MemDivider = styled.div`margin-top: 24px; padding-top: 16px; border-top: 1px solid #E2E8F0;`;
 
 export default CueKnowledgeSection;

@@ -115,7 +115,8 @@ export const WORKSPACE_MENUS: NavMenuEntry[] = [
   // 급여 설정 — 기능 켜기·끄기 · 급여 담당자 지정. 대표의 결정이라 owner 만(docs/PAYROLL_DESIGN.md §2.1). 기능이 꺼져 있어도 보인다(켜는 문)
   { key: 'ws-payroll', to: '/business/settings/payroll', labelKey: 'nav.payrollSettings', section: 'settings', roles: ['owner'] },
   // (2026-10-16) 'ws-clients'(설정 > 고객) 는 없앴다 — 고객 관리는 Q sale > 고객 탭 하나다(docs/CLIENT_SCREENS_MERGE_DESIGN.md)
-  { key: 'ws-cue', to: '/business/settings/cue', labelKey: 'nav.cue', section: 'settings', roles: ['owner'] },
+  // Cue — 멤버에게는 «Cue 가 알아서 하는 일» 과 본인 «내 Cue 기억» 만 그린다(2026-12-25 · docs/CUE_UNIFY_DESIGN.md 5-5). 나머지 칸은 화면이 대표에게만 그린다
+  { key: 'ws-cue', to: '/business/settings/cue', labelKey: 'nav.cue', section: 'settings', roles: ['owner', 'member'] },
   { key: 'ws-company-mail', to: '/business/settings/mail-accounts', labelKey: 'nav.companyMail', section: 'settings', roles: ['owner', 'member'] },
   { key: 'ws-email', to: '/business/settings/email', labelKey: 'nav.email', section: 'settings', roles: ['owner'] },
   { key: 'ws-storage', to: '/business/settings/storage', labelKey: 'nav.storage', section: 'settings', roles: ['owner'] },

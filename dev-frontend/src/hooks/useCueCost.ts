@@ -26,7 +26,7 @@ function refresh() {
     .finally(() => { pending = null; });
 }
 
-export type CueUnit = 'each' | 'bundle' | 'saved' | 'recording' | 'ask';
+export type CueUnit = 'each' | 'bundle' | 'saved' | 'recording' | 'ask' | 'reply' | 'item';
 
 /** 이 기능 1번의 횟수. action 이 없거나 아직 못 읽었으면 null */
 export function useCueCost(action?: string | null): number | null {
@@ -52,6 +52,8 @@ export function useCueCostText(action?: string | null, unit?: CueUnit): string |
   if (cost === 0) return t('cueCost.none') as string;
   if (unit === 'ask') return t('cueCost.ask', { n: cost }) as string;
   if (unit === 'each') return t('cueCost.each', { n: cost }) as string;
+  if (unit === 'reply') return t('cueCost.reply', { n: cost }) as string;
+  if (unit === 'item') return t('cueCost.item', { n: cost }) as string;
   if (unit === 'bundle') return t('cueCost.bundle', { n: cost }) as string;
   if (unit === 'saved') return `${t('cueCost.n', { n: cost })} · ${t('cueCost.savedFree')}`;
   return t('cueCost.n', { n: cost }) as string;

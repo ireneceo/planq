@@ -3030,7 +3030,9 @@
     "bundle": "묶음마다 Cue {{n}}회",
     "savedFree": "저장된 요약은 다시 봐도 안 써요",
     "recording": "녹음 시간에 포함",
-    "ask": "질문 한 번 = Cue {{n}}회 · 사용법 안내는 안 써요"
+    "ask": "질문 한 번 = Cue {{n}}회 · 사용법 안내는 안 써요",
+    "reply": "답마다 Cue {{n}}회",
+    "item": "항목마다 Cue {{n}}회"
   },
   "cuePreview": {
     "now": "지금 내용",
@@ -3038,5 +3040,8 @@
     "apply": "적용",
     "discard": "버리기",
     "keepNote": "[적용] 을 누르기 전에는 바뀌지 않아요."
+  },
+  "cueAuto": {
+    "viewAll": "Cue 가 알아서 하는 일 전체 보기"
   }
 }

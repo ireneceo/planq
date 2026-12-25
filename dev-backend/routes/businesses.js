@@ -7,6 +7,7 @@ const multer = require('multer');
 const { Business, BusinessMember, User, CueUsage, Client, Department, Team } = require('../models');
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
+const { isWorkspaceOwnerReq } = require('../middleware/access_scope');
 const { parseRateFraction, parseTaxMode } = require('../services/taxCalc');
 const { createAuditLog } = require('../middleware/audit');
 const { logAudit, auditDiff } = require('../services/auditService');
@@ -42,8 +43,7 @@ const currentYearMonth = () => {
 // (애드온 합산 포함). 2026-10-08 0-G: 여기 따로 있던 표(free 500/basic 5,000 …)가 실제 게이트
 // (free 30/starter 50/basic 1,500/pro 7,500)와 달라 설정 화면 숫자가 거짓이었다.
 
-const isAdmin = (req) =>
-  req.user?.platform_role === 'platform_admin' || req.businessRole === 'owner';
+const isAdmin = isWorkspaceOwnerReq;   // 대표 전용(+들어가 있지 않은 플랫폼 관리자)
 
 // ─── List businesses for current user ───
 router.get('/', authenticateToken, async (req, res, next) => {
@@ -1159,43 +1159,7 @@ router.get('/:businessId/cue', authenticateToken, checkBusinessAccess, async (re
   }
 });
 
-// ─── Cue 모드·일시정지 설정 ───
-router.put('/:businessId/cue', authenticateToken, checkBusinessAccess, async (req, res, next) => {
-  try {
-    if (!isAdmin(req)) return errorResponse(res, 'Admin permission required', 403);
-    const business = await Business.findByPk(req.params.businessId);
-    if (!business) return errorResponse(res, 'Workspace not found', 404);
-
-    const { mode, paused } = req.body;
-    const updates = {};
-    if (mode !== undefined) {
-      // 워크스페이스 방식은 둘(바로 답변 / 초안만) — 옛 'smart' 는 받지 않는다(services/cueReplyMode · 2026-12-09 Fable 설계 C)
-      if (!require('../services/cueReplyMode').WORKSPACE_MODES.includes(mode)) {
-        return errorResponse(res, 'Invalid mode', 400);
-      }
-      updates.cue_mode = mode;
-    }
-    if (paused !== undefined) updates.cue_paused = !!paused;
-
-    await business.update(updates);
-
-    await createAuditLog({
-      userId: req.user.id,
-      businessId: business.id,
-      action: updates.paused ? 'cue.pause' : (updates.cue_mode ? 'cue.mode_change' : 'cue.resume'),
-      targetType: 'business',
-      targetId: business.id,
-      newValue: updates
-    });
-
-    successResponse(res, {
-      mode: require('../services/cueReplyMode').normalizeWorkspaceMode(business.cue_mode),
-      paused: business.cue_paused
-    });
-  } catch (error) {
-    next(error);
-  }
-});
+// Cue 방식·일시정지 저장과 «Cue 가 알아서 하는 일» 은 routes/cue_settings.js (2026-12-25 옮김)
 
 // ─── PATCH /api/businesses/:id/members/:memberId/work-hours ───
 router.patch('/:id/members/:memberId/work-hours', authenticateToken, async (req, res, next) => {

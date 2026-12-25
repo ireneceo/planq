@@ -1,7 +1,7 @@
 // 업무 상세 드로어 — 오버레이(position:fixed) 패널.
 // QTaskPage / QProjectDetailPage 양쪽에서 공용. 단일 taskId 를 받아 상세 + 워크플로우
 // (리뷰어/히스토리/댓글/첨부/리치 본문) 를 자체 로드·편집.
-import CueEstimateButton from './CueEstimateButton';
+import CueEstimateButton, { CueEstimateMark } from './CueEstimateButton';
 import CueStarIcon from '../Common/CueStar';
 import { useCueHandoff } from '../../hooks/useCueHandoff';
 import { sameHours } from '../../utils/hours';
@@ -2200,6 +2200,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                           }
                           onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if ((v === null || !isNaN(v)) && isAssignee && !sameHours(e.target.value, e.target.defaultValue)) saveField('estimated_hours', v); }} />
                         <MetaUnit>h</MetaUnit>
+                        {detailTask.latest_estimation_source === 'ai' && eHours > 0 && <CueEstimateMark />}
                         {isAssignee && (
                           <CueEstimateButton taskId={detailTask.id} onApply={(v) => {
                             setDetailTask(prev => prev ? { ...prev, estimated_hours: v } as TaskDetail : prev);

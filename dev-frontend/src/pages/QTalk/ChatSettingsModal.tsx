@@ -1,4 +1,5 @@
 // 채팅 설정 통합 모달 — 자동 업무 추출 + 번역 표시 + 참여자 관리 + 프로젝트(read-only)
+import CueAutomationsLink from '../../components/Common/CueAutomationsLink';
 import CueHint from '../../components/Common/CueHint';
 import { canManageProjectMembers as canManageProjectMembersOf } from '../../utils/projectMemberPerm';
 import React, { useState, useEffect } from 'react';
@@ -317,6 +318,7 @@ const ChatSettingsModal: React.FC<Props> = ({
                 <span>{t('settings.autoExtract.enable', '메시지에서 업무 후보 자동 추출')}</span>
               </ToggleLabel>
               <ToggleHint>{t('settings.autoExtract.hint', '대화 내용을 분석해 업무 후보를 자동으로 모읍니다. 우측 패널 또는 확인 필요에서 검토합니다.')}</ToggleHint>
+              <CueAutomationsLink onNavigate={onClose} />
             </ToggleRow>
           </Section>
 

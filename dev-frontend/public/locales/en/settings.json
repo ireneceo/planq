@@ -1667,5 +1667,68 @@
     "noDay": "Pick at least one working day",
     "err": "Couldn't save. Please try again",
     "noDaySummary": "No working days"
+  },
+  "cueAuto": {
+    "title": "What Cue does on its own",
+    "desc": "Everything Cue does without anyone pressing a button, in one place. You can switch only the rooms and mailboxes you can already change.",
+    "loadFailed": "Couldn't load this list. Please try again in a moment.",
+    "on": "On",
+    "off": "Off",
+    "view": "View",
+    "hide": "Hide",
+    "roomsOn": "Rooms on: {{count}}",
+    "mailOn": "Mailboxes on: {{count}}",
+    "mailOpen": "Mail account settings",
+    "roomsNone": "There are no rooms you can change here.",
+    "roomsOthers": "Other rooms that are on: {{count}}. You can't change these, so only the number is shown.",
+    "replyEdit": "Change how Cue replies",
+    "ownerDecides": "Set by the owner",
+    "reply": {
+      "name": "Customer replies",
+      "when": "When a customer writes in a customer room, Cue answers or drafts a reply."
+    },
+    "extract": {
+      "name": "Auto task extraction: chat rooms",
+      "when": "As new messages build up, Cue finds task candidates and collects them in your inbox.",
+      "note": "New customer rooms start with this on"
+    },
+    "mail": {
+      "name": "Auto task extraction: mailboxes",
+      "when": "When new mail arrives, Cue looks for task candidates.",
+      "cap": "up to {{n}} emails a day"
+    },
+    "translation": {
+      "name": "Chat translation",
+      "when": "In rooms with translation on, each new message is shown in two languages."
+    },
+    "info": {
+      "name": "Q info auto translation",
+      "when": "Items added with Cue are also created in the other language.",
+      "where": "Turn on in the Add with Cue window in Q info"
+    },
+    "estimate": {
+      "name": "Auto-fill task estimates",
+      "when": "If you create a task without an estimate, Cue fills it in. Values people enter are never changed."
+    },
+    "card": {
+      "name": "Reading email signatures",
+      "when": "When you open Add client from an email, Cue reads the signature and fills in contact details.",
+      "where": "Only when you open that window"
+    },
+    "note": {
+      "name": "Q note live help",
+      "when": "Translates, detects questions and suggests answers while recording, and prepares answers from uploaded materials.",
+      "where": "Change it in each note's settings"
+    },
+    "index": {
+      "name": "File and Q info indexing",
+      "when": "Cue reads new files and items so it can find their contents.",
+      "where": "Can't be turned off. Confidential files are never read"
+    },
+    "learn": {
+      "name": "Cue learning suggestions",
+      "when": "Cue looks at reply style and work patterns and suggests them as knowledge.",
+      "where": "Used only after the owner accepts"
+    }
   }
 }

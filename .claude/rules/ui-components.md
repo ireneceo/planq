@@ -89,6 +89,7 @@ paths:
 - «Cue N회» 는 `CueHint`(창·입력줄)·`cueAction` prop(`AiActionButton`·`AiAssistButton`)·`useCueButton` 으로만 — 숫자는 서버가 준다. 새 Cue 기능은 서버 기록 이름과 같은 action 을 넘긴다. MainLayout 없는 새 창에는 `<TitleHoverTip />` 를 둔다(말풍선이 거기서 그려진다).
 - 있던 내용을 바꾸는 Cue 는 **먼저 보여 주고 [적용] 때만 저장** — `CuePreviewBox`(글)·`CueEstimateButton`(예측 칩). 만들기 라우트는 저장하지 않는다.
 - «Cue 에게 맡기기» 입구를 더할 때는 `useCueHandoff` 의 `can`·`open`·`dialog` 를 쓴다(보임 판정을 새로 적지 않는다).
+- 사람이 누르지 않아도 도는 Cue 일을 새로 만들면 설정 › Cue «Cue 가 알아서 하는 일» 표(`CueAutomationsSection`)에 한 줄 더하고, 그 스위치 옆에 `CueAutomationsLink` 를 둔다.
 - 가드 `node scripts/guard-invariants.js --category=cuename`(양성 대조 포함) — 남길 까닭이 있는 문구는 그 허용 목록에 자리로 더한다.
 
 ### 이름 앞 아이콘은 한 모양이다
