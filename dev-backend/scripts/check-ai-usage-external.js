@@ -54,6 +54,8 @@ const sum = (rows) => rows.reduce((s, r) => s + Math.round(Number(r.usd) * 1e6),
     ok('다시 보내면 보낼 것 없음', r2.stale === 0 || a[a.length - 1].d === today, JSON.stringify(r2));
     const d = await push.buildDay(old); await one(old, d.rows); await one(old, d.rows);
     ok('같은 하루를 두 번 더 보내도 금액 그대로', JSON.stringify((await got()).filter((x) => x.d === old)) === JSON.stringify(a.filter((x) => x.d === old)));
+    const t0 = Date.now(); const many = await Promise.all(Array.from({ length: 12 }, () => one(old, d.rows, t0)));
+    ok('같은 하루 12번을 동시에 보내도 모두 받고 금액 그대로', many.every((x) => x.s === 200) && JSON.stringify((await got()).filter((x) => x.d === old)) === JSON.stringify(a.filter((x) => x.d === old)), many.map((x) => x.s).join(','));
     const spentAfter = (await q('SELECT SUM(cost_usd) v FROM ai_usage_daily WHERE usage_date = ?', [today]))[0].v;
     ok('하루 한도가 더하는 표는 그대로', Number(spentAfter) - Number(spentBefore) < 0.5 , `${spentBefore} → ${spentAfter}`);
     ok('한도 코드가 외부표를 읽지 않음', !/external/.test(require('fs').readFileSync(require.resolve('../services/aiBudget'), 'utf8')));

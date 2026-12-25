@@ -76,9 +76,10 @@ async function receive(body) {
   }
   if (!index && !day) throw bad('empty');
 
+  // 거래 밖에서 만든다 — 안에서 하면 공유 잠금을 쥔 채 FOR UPDATE 로 올리다 동시에 온 두 요청이 서로 막힌다(교착)
+  await sequelize.query('INSERT IGNORE INTO ai_usage_external_sync (server) VALUES (?)', { replacements: [b.server] });
   const out = await sequelize.transaction(async (transaction) => {
     const q = (sql, replacements) => sequelize.query(sql, { replacements, transaction });
-    await q('INSERT IGNORE INTO ai_usage_external_sync (server) VALUES (?)', [b.server]);
     const [[sync]] = await q('SELECT last_sent_ms FROM ai_usage_external_sync WHERE server = ? FOR UPDATE', [b.server]);
     if (sentMs < Number(sync.last_sent_ms)) return { ignored: 'older' };
     const have = await storedTotals(b.server, transaction);
