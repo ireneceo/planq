@@ -167,7 +167,6 @@
     "externalCloud": "외부 클라우드 연동",
     "dataExport": "데이터 내보내기",
     "apiAccess": "API 접근",
-    "sso": "SSO (SAML)",
     "prioritySupport": "우선 지원",
     "support": "지원 채널",
     "sla": "SLA",
@@ -353,12 +352,12 @@
   },
   "enterprise": {
     "title": "Enterprise — 대규모 팀·맞춤 계약",
-    "desc": "100명 이상 팀, 맞춤 SLA, 전담 도입 매니저, 커스텀 통합·보안 요구가 있는 조직을 위한 플랜입니다. 요구사항에 맞춰 견적을 드립니다.",
+    "desc": "50명 이상 팀이나 별도 조건이 필요한 조직을 위한 플랜입니다. 요구사항을 듣고 견적을 드립니다.",
     "bullets": {
-      "sla": "SLA 99.9%+ 보장",
-      "support": "전담 도입 매니저 · 24/7 지원",
-      "security": "SSO · 데이터 지역 선택 · 감사 로그",
-      "custom": "커스텀 통합 · 데이터 이관"
+      "capacity": "인원·용량 협의",
+      "onboarding": "도입 지원",
+      "audit": "감사 기록",
+      "dedicated": "전용 설치(구축형) 협의"
     },
     "contactBtn": "문의하기"
   },

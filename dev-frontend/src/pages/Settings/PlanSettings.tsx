@@ -678,7 +678,6 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
                   <FeatItem><FK>{t('features.externalCloud')}</FK><FV>{p.features.external_cloud ? <CheckIcon size={14} /> : '—'}</FV></FeatItem>
                   <FeatItem><FK>{t('features.dataExport')}</FK><FV>{p.features.data_export ? <CheckIcon size={14} /> : '—'}</FV></FeatItem>
                   <FeatItem><FK>{t('features.apiAccess')}</FK><FV>{p.features.api_access ? <CheckIcon size={14} /> : '—'}</FV></FeatItem>
-                  <FeatItem><FK>{t('features.sso')}</FK><FV>{p.features.sso ? <CheckIcon size={14} /> : '—'}</FV></FeatItem>
                   <FeatItem><FK>{t('features.retention')}</FK><FV>{p.limits.trash_retention_days} {t('features.days')}</FV></FeatItem>
                   <FeatItem><FK>{t('features.support')}</FK><FV>{t(`support.${p.support}`)}</FV></FeatItem>
                   <FeatItem><FK>{t('features.sla')}</FK><FV>{p.sla ? `${p.sla}%` : '—'}</FV></FeatItem>
@@ -743,10 +742,10 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
           <EntTitle>{t('enterprise.title')}</EntTitle>
           <EntDesc>{t('enterprise.desc')}</EntDesc>
           <EntBullets>
-            <li>{t('enterprise.bullets.sla')}</li>
-            <li>{t('enterprise.bullets.support')}</li>
-            <li>{t('enterprise.bullets.security')}</li>
-            <li>{t('enterprise.bullets.custom')}</li>
+            <li>{t('enterprise.bullets.capacity')}</li>
+            <li>{t('enterprise.bullets.onboarding')}</li>
+            <li>{t('enterprise.bullets.audit')}</li>
+            <li>{t('enterprise.bullets.dedicated')}</li>
           </EntBullets>
         </EntContent>
         <EntCta>

@@ -167,7 +167,6 @@
     "externalCloud": "External Cloud",
     "dataExport": "Data Export",
     "apiAccess": "API Access",
-    "sso": "SSO (SAML)",
     "prioritySupport": "Priority Support",
     "support": "Support",
     "sla": "SLA",
@@ -353,12 +352,12 @@
   },
   "enterprise": {
     "title": "Enterprise — custom contracts for larger teams",
-    "desc": "For organizations with 100+ teammates, custom SLAs, dedicated onboarding, and specific security or integration needs. We'll tailor the quote to your requirements.",
+    "desc": "For organizations with 50+ people or special requirements. Tell us what you need and we'll prepare a quote.",
     "bullets": {
-      "sla": "SLA 99.9%+ guarantee",
-      "support": "Dedicated onboarding manager · 24/7 support",
-      "security": "SSO · data region · audit logs",
-      "custom": "Custom integrations · data migration"
+      "capacity": "Team size and capacity to fit your needs",
+      "onboarding": "Onboarding support",
+      "audit": "Audit logs",
+      "dedicated": "Dedicated installation, by arrangement"
     },
     "contactBtn": "Contact us"
   },

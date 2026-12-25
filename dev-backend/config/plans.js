@@ -179,7 +179,7 @@ const PLANS = {
       external_cloud: true,
       data_export: true,
       api_access: true,
-      sso: true,
+      sso: false,
       priority_support: true,
     },
     support: 'dedicated_manager',
