@@ -1,3 +1,9 @@
+- ⏸ [Opus] «AI 를 Cue 하나로» 단계 4/4 — «내 AI» 문구·맡기기 창 하나 (방 fa79a7b2 · 2026-12-25) · 브랜치 `feature/cue-agent` c51ee046e + 골든 고침 · main 에는 아직 없음 · [검증함] Fable 안 씀(정해진 설계 구현)
+  창 = `CueHandoffDialog`, 켜진 곳에서만 `CueAgent/CueHandoffWithAgent` 가 «내 AI 로 실행» 줄 추가 · 정본 `docs/CUE_UNIFY_DESIGN.md` 6절 «5단계 한 것»(브랜치) · 시험 `cue-staging/check-handoff-ui.js`+`web.js`
+### 답 기다림: «내 AI» 를 꺼진 채 main 에 합칠지 (방 fa79a7b2 · 2026-12-25)
+  답이 오면: main 최신을 브랜치에 합침 → main 에 합침 → 빌드 → `pm2 restart planq-dev-backend` → 가드 → ✅ (운영 켜기는 Anthropic 답 뒤 Irene)
+### 나중에 — Cue 하나로 6단계 Thinking Studio · 0단계 답 10쌍 뒤(D96) · 메뉴·이어가기 단추·좌측 Cue 줄 빼기 (방 fa79a7b2)
+
 - ✅ [Opus] 공개 페이지 이동 때 맨 위에서 시작 (방 c5bb5720 · 2026-12-25) · [검증 전] Fable 안 씀(화면) · 운영 반영: 다음 배포 때
   한 곳 `components/Landing/PublicScrollManager` · 검사 `--suite publicscroll` 72/72(폰·태블릿·데스크탑) · 대조군 뒤집힘 · 빌드 0 · 가드 0
   보인 것(안 고침): 로그인한 데스크탑에서 /directory 를 열면 회사 찾기 대신 워크스페이스 셸이 뜬다 — `utils/publicSurface` EXACT/PREFIX 에 /directory 없음(/for/·/service/check·/w/ 도 목록에 없음, 이 셋은 확인 못 함)
