@@ -1,3 +1,9 @@
+- ✅ [Opus] 타임라인 이름 눌림 · Cue 내부 이름 막기 (방 d78aa842 · 2026-12-25) · [검증함] Fable 안 씀(기계로 갈림) · 운영 반영: 다음 배포 때
+  ① 이름이 막대에 가려 안 눌리던 것 226줄 중 171 → 0 (390·768·820·1440)
+  ② 거르는 곳 하나 `services/cueOutputGuard` · 가드 `cueoutput`(답을 내보내는 자리·도구를 싣는 새 LLM 길·이름표 ko/en) · 순수 검사 `dev-backend/scripts/check-cue-output-guard.js` 14,048 · 새 도구를 Cue 에 열면 LABELS + common.json qhelper.tool + cueagent.json tool 에 이름을 넣는다
+  안 막은 것: 외부 AI 앱이 직접 쓴 거절 이유·결과 글(계약 그대로) · 확인 못 함: 폰·영어 화면의 카드(글자는 가드가 대조)
+  보인 것(안 고침): 영어 질문에 한글 파일 이름이 들어가면 답이 한국어로 나온다(`cueHelpHints.englishAnswerMessages` 가 한글이 한 글자라도 있으면 건너뜀) 2번 중 2번
+
 - ✅ [Opus] 화면 고침 3건 (방 f5019c00 · 2026-12-25) · [검증 전] Fable 안 씀(화면) · 운영 반영: 다음 배포 때
   방 cecdc01f ①②③ · 57b2af34 ①② · d9060a75 ② 를 이 방이 끝냈다(또 넣지 않는다)
   ① 폰 녹음 화면 1a0d87f62 `--suite qnotefit` 24/24(전 7/24) ② 첫 클릭 815c61309 `pressshift` 15/15 ③ 노트북 폭 a40af162f `midwidth` 112개 눌림 0
