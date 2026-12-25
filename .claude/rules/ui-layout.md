@@ -247,3 +247,8 @@ const handleSelect = (id) => {
 - 밖에서 넣는 문(우클릭 «즐겨찾기에 고정»·[☆])은 `utils/quickNavSignal.sendQuickNav` 신호만 — 저장은 QuickNav 한 곳.
 - 숫자 배지를 달지 않는다(배지 계약을 두 곳으로 늘리지 않는다) · 폰 길게 누름 없음(펼침 ✎) · 서랍에서 누르면 서랍 닫힘 · 단축키 ⌥1~6 만(e.code · 입력칸·조합 중 무시).
 - 회귀 `node scripts/e2e/run.js --suite quicknav`(6폭 · QN_CONTROL=1 대조군).
+
+## 줄바꿈은 화면 폭이 아니라 «그 칸의 폭» 으로 정한다 (2026-12-25 · 방 f5019c00)
+- 1024~1440 화면은 사이드바·설정 메뉴·옆 칸 때문에 실제 칸이 화면보다 400~700px 좁다. 줄·표·카드가 접히는 기준은 `container: 이름 / inline-size` + `@container` 로 잡는다(`@media` 만 쓰면 글자가 한 글자씩 서거나 0px 로 사라진다).
+- 감싸는 칸 안에 포털 아닌 `position: fixed` 창이 있으면 그 칸에는 걸지 않는다(기준점이 바뀐다). 검사 `node scripts/e2e/run.js --suite midwidth`.
+- 포커스를 잃을 때 줄이 생기거나 없어지는 입력칸은 `utils/afterPress` 로 미룬다 — 누르던 단추가 움직여 첫 클릭이 빗나간다. 검사 `--suite pressshift`.
