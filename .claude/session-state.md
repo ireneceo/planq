@@ -1,3 +1,8 @@
+### ✅ 운영 배포됨 — 12-26 12:40Z Irene 배포 버튼 · (이전) 답 기다림: 묶음 검증(352f6bb3·475a428b) 뒤 PlanQ «배포» 다시 누르기 — Irene «권고대로» (방 24b3424e · 2026-12-26 · [Opus] 읽기 확인만 · 코드 변경 0 · Fable 안 씀)
+- 실행 depmy4eq39b · 커밋 1d51560ad · exit 0 · 757초 · 운영 표식 2026-12-26T12:47:03Z · planq.kr 200 · /api/health 200 · 운영 백업 backups/20261226_124006
+- 475a428b 의 «문제 1개»(Drive 첨부)는 끊긴 연결 안내 ca1ef5710 까지 나감 · 실제 고르기 성공 뒤 고침 7bbd3271c 는 아직
+- 다음 배포 때 나갈 것: 7bbd3271c Drive 첨부 · e25eb4b72·b08b40ba4 로그인 기록(셋 다 [검증함]) · e42a7a9df 업무 상세 예측 줄([검증 전])
+
 - ✅ [Opus] 로그인 기록(refresh_tokens) 색인 + 지난 기록 정리 (방 b9695095 · 2026-12-26) · [검증함] Fable PASS(이 방 변경만 — 마커 안 씀) · 예행 뒤 고친 것(b08b40ba4)도 Fable PASS · 운영 반영: 다음 배포 때(색인 + 세기만)
   색인 `refresh_tokens_user_live` — /me(28만 행 계정) 1.2~1.5초 → 0.03초. 정리 `services/loginRecordPurge`(끝난 지 90일 · 사람마다 마지막으로 쓴 행은 남김 · 04:00 UTC) — **기본 세기만**, `LOGIN_RECORD_PURGE_APPLY=1` 일 때만 지움. 검사 `node scripts/check-login-record-purge.js` 8/8(2,500행 사슬 포함)
   개발 DB 정리 끝(Irene «권고대로»): 32,093행 지움 · 9.7초 · 산 세션 31,301·사람별 마지막 접속 1,310명 그대로 · 다시 세면 0
