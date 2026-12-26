@@ -1058,6 +1058,7 @@ const ChatPanel: React.FC<Props> = ({
       uploadMany(result.uploaded);
     }
     if (result.existingFileIds && result.existingFileIds.length > 0 && businessId) {
+      setStagedExistingMeta(prev => ({ ...prev, ...result.existingFileMeta }));   // 번호가 먼저 보이지 않게
       addStagedInOrder(result.existingFileIds, ++uploadSeqRef.current);
       // 메타 fetch (이름·크기 표시)
       try {
@@ -2690,7 +2691,7 @@ const ChatPanel: React.FC<Props> = ({
               return (
                 <StagedChip key={`ex-${id}`} title={t('chat.input.attachExisting', '기존 파일 (재업로드 X)') as string}>
                   <ExistingDot />
-                  <StagedName title={meta?.name}>{meta?.name || `#${id}`}</StagedName>
+                  <StagedName title={meta?.name}>{meta?.name || t('common:attach.typeFile')}</StagedName>
                   {meta?.size != null && <StagedSize>{formatBytes(meta.size)}</StagedSize>}
                   <StagedX type="button" onClick={() => removeExisting(id)} aria-label="remove">×</StagedX>
                 </StagedChip>
@@ -2701,7 +2702,7 @@ const ChatPanel: React.FC<Props> = ({
               return (
                 <StagedChip key={`post-${id}`} title={t('chat.input.attachPost', '문서 카드') as string}>
                   <PostDot />
-                  <StagedName title={meta?.title}>{meta?.title || `#${id}`}</StagedName>
+                  <StagedName title={meta?.title}>{meta?.title || t('common:attach.typePost')}</StagedName>
                   <StagedX type="button" onClick={() => removePost(id)} aria-label="remove">×</StagedX>
                 </StagedChip>
               );

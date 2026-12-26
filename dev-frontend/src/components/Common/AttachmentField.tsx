@@ -24,6 +24,8 @@ import { fetchWorkspaceFiles, fetchWorkspaceFolders, formatBytes, type ProjectFi
 import { buildFolderAttachOptions, FOLDER_ATTACH_MAX } from './attachFolders';
 import { fetchPosts, type PostRow } from '../../services/posts';
 import DriveImportSection from './DriveImportSection';
+import type { AttachedFileMeta } from './DriveImportSection';
+import GDriveIcon from './GDriveIcon';
 import { canTakePhoto, isTouchAttach, useDevicePick } from '../../hooks/useDevicePick';
 
 interface Props {
@@ -31,7 +33,8 @@ interface Props {
   uploads: File[];
   onUploadsChange: (next: File[]) => void;
   existingFileIds: number[];
-  onExistingFileIdsChange: (ids: number[]) => void;
+  /** meta = 그중 이 칸이 이름을 아는 파일 — 받는 쪽이 목록을 다시 읽지 않고 이름을 보인다. */
+  onExistingFileIdsChange: (ids: number[], meta: Record<number, AttachedFileMeta>) => void | Promise<void>;
   // 옵션: 기존 문서(post) 도 같이 첨부 가능하게 — Q Talk 채팅 등에서 사용
   includePosts?: boolean;
   existingPostIds?: number[];
@@ -93,6 +96,20 @@ const AttachmentField: React.FC<Props> = ({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const wsFiles = providedFiles ?? internalFiles;
+  // Drive 에서 방금 들인 파일은 위 목록(열 때 한 번 읽음)에 없다 — 이름을 여기 들고 있는다.
+  //   안 그러면 칩이 «#24349» 로 보인다(2026-12-26 Irene «무슨 번호냐»).
+  const [imported, setImported] = useState<Record<number, AttachedFileMeta>>({});
+  const [filesLoaded, setFilesLoaded] = useState(!!providedFiles || hideExistingSearch);
+  const metaOf = (id: number): AttachedFileMeta | undefined => {
+    const f = wsFiles.find(x => Number(String(x.id).replace('direct-', '')) === id);
+    return f ? { name: f.file_name, size: f.file_size } : imported[id];
+  };
+  const metaFor = (ids: number[]) => Object.fromEntries(
+    ids.map(id => [id, metaOf(id)] as const).filter((e): e is [number, AttachedFileMeta] => !!e[1]));
+  // Drive 고르기는 몇 분 뒤에 끝난다 — 누를 때가 아니라 **들어올 때**의 목록에 더한다.
+  //   안 그러면 여러 개를 골라도 마지막 하나만 남고, 그 사이 붙인 다른 파일도 사라진다.
+  const live = useRef({ ids: existingFileIds, change: onExistingFileIdsChange });
+  live.current = { ids: existingFileIds, change: onExistingFileIdsChange };
 
   useEffect(() => {
     if (providedFiles) return; // 외부 제공이면 fetch 생략
@@ -100,7 +117,8 @@ const AttachmentField: React.FC<Props> = ({
     let cancelled = false;
     fetchWorkspaceFiles(businessId)
       .then(fs => { if (!cancelled) setInternalFiles(fs.filter(f => f.source === 'direct')); })
-      .catch(() => { /* skip */ });
+      .catch(() => { /* skip */ })
+      .finally(() => { if (!cancelled) setFilesLoaded(true); });
     return () => { cancelled = true; };
   }, [businessId, providedFiles, hideExistingSearch]);
 
@@ -133,13 +151,16 @@ const AttachmentField: React.FC<Props> = ({
     [wsFiles, formatDateTime]
   );
 
-  const valueOptions = useMemo(() =>
-    existingFileIds.map(id => {
-      const f = wsFiles.find(x => Number(String(x.id).replace('direct-', '')) === id);
-      return { value: String(id), label: f ? `${f.file_name} (${formatBytes(f.file_size)})` : `#${id}` };
-    }),
-    [existingFileIds, wsFiles]
-  );
+  // 이름을 모르면 번호가 아니라 «파일» — 번호는 사람에게 아무 뜻이 없다.
+  const noName = (type: string) => (filesLoaded ? type : t('attach.nameLoading', '불러오는 중…') as string);
+  const valueOptions = existingFileIds.map(id => {
+    const f = metaOf(id);
+    return {
+      value: String(id),
+      label: f ? `${f.name} (${formatBytes(f.size)})` : noName(t('attach.typeFile', '파일') as string),
+      fromDrive: !!imported[id],
+    };
+  });
 
   const addUploads = useCallback((fs: FileList | File[]) => {
     const arr = Array.from(fs);
@@ -167,8 +188,10 @@ const AttachmentField: React.FC<Props> = ({
   };
   const removeUpload = (idx: number) =>
     onUploadsChange(uploads.filter((_, i) => i !== idx));
-  const removeExisting = (id: number) =>
-    onExistingFileIdsChange(existingFileIds.filter((x) => x !== id));
+  const removeExisting = (id: number) => {
+    const next = existingFileIds.filter((x) => x !== id);
+    void onExistingFileIdsChange(next, metaFor(next));
+  };
 
   // 접는 모드의 칩 줄 — 머리줄 바로 아래(드롭존 위). 접혀 있을 때는 기존 파일(검색으로 붙인 것)도 칩으로 보인다 —
   //   펼치면 그것들은 검색칸의 선택값으로 보이므로 두 번 그리지 않는다.
@@ -182,11 +205,13 @@ const AttachmentField: React.FC<Props> = ({
         ))}
         {showExisting && valueOptions.map((o) => (
           <Chip key={`f${o.value}`}>
-            <ChipFileIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-            </ChipFileIcon>
-            <ChipText>{o.label}</ChipText>
+            {o.fromDrive ? <GDriveIcon size={14} /> : (
+              <ChipFileIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+              </ChipFileIcon>
+            )}
+            <ChipText title={o.label}>{o.label}</ChipText>
             <ChipX type="button" onClick={() => removeExisting(Number(o.value))} disabled={disabled}
               aria-label={t('attach.remove', { name: o.label, defaultValue: '{{name}} 빼기' }) as string}>×</ChipX>
           </Chip>
@@ -309,10 +334,13 @@ const AttachmentField: React.FC<Props> = ({
             : (t('attach.searchPlaceholder', '기존 파일 검색해서 추가...') as string)
         )}
         value={[
-          ...valueOptions.map(o => ({ value: `f:${o.value}`, label: o.label })),
+          ...valueOptions.map(o => ({
+            value: `f:${o.value}`, label: o.label,
+            chipIcon: o.fromDrive ? <GDriveIcon size={12} style={{ verticalAlign: '-2px', marginRight: 4 }} /> : undefined,
+          })),
           ...(includePosts ? existingPostIds.map(id => {
             const p = posts.find(x => x.id === id);
-            return { value: `p:${id}`, label: p?.title || `#${id}` };
+            return { value: `p:${id}`, label: p?.title || (t('attach.typePost', '문서') as string) };
           }) : []),
         ]}
         onChange={(opts) => {
@@ -338,7 +366,7 @@ const AttachmentField: React.FC<Props> = ({
               }
             }
           }
-          onExistingFileIdsChange(fileIds);
+          void onExistingFileIdsChange(fileIds, metaFor(fileIds));
           if (includePosts && onExistingPostIdsChange) onExistingPostIdsChange(postIds);
         }}
         options={[
@@ -384,10 +412,12 @@ const AttachmentField: React.FC<Props> = ({
         scope={driveScope}
         projectId={projectId}
         disabled={disabled}
-        onImported={(fileId) => {
+        onImported={(fileId, meta) => {
+          setImported(prev => ({ ...prev, [fileId]: meta }));
+          const { ids, change } = live.current;
           // 중복 방지 — 같은 파일을 두 번 고르면 칩이 두 개가 된다.
-          if (existingFileIds.includes(fileId)) return;
-          onExistingFileIdsChange([...existingFileIds, fileId]);
+          if (ids.includes(fileId)) return undefined;
+          return change([...ids, fileId], { ...metaFor(ids), [fileId]: meta });
         }}
       />
       </>}

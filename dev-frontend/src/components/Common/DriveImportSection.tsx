@@ -33,6 +33,7 @@ import { apiFetch } from '../../contexts/AuthContext';
 import { openGoogleDrivePicker, pickerConfigured } from '../../utils/googlePicker';
 import { canUseEmbeddedPicker, useDrivePickWindow } from '../../hooks/useDrivePickWindow';
 import DrivePickWaiting from './DrivePickWaiting';
+import GDriveIcon from './GDriveIcon';
 import { formatBytes } from '../../services/files';
 import { isTouchPrimary } from '../../utils/device';
 
@@ -43,6 +44,8 @@ interface DriveFile {
   size: number | null;
   web_view_link: string | null;
 }
+
+export interface AttachedFileMeta { name: string; size: number }
 
 interface Props {
   businessId: number;
@@ -56,8 +59,8 @@ interface Props {
   vlevel?: 'L1';
   /** 처음부터 펼쳐 둔다(전용 창 안에서 쓸 때). */
   defaultOpen?: boolean;
-  /** 들이기 성공 — 새로 만들어진 PlanQ File id */
-  onImported: (fileId: number) => void;
+  /** 들이기 성공 — 새로 만들어진 PlanQ File id 와 이름. 여러 개면 하나가 저장된 뒤 다음을 부른다. */
+  onImported: (fileId: number, meta: AttachedFileMeta) => void | Promise<void>;
   disabled?: boolean;
 }
 
@@ -81,6 +84,8 @@ const DriveImportSection: React.FC<Props> = ({
   const [note, setNote] = useState<string | null>(null);
   const [embedded] = useState(() => canUseEmbeddedPicker() && pickerConfigured());
   const [touch] = useState(isTouchPrimary);
+  // 고르기 시간이 지남 — 큰 버튼이 «다시 고르기» 가 되고, 한 번 누르면 새 창이 바로 다시 열린다(컴퓨터 크롬도).
+  const [expired, setExpired] = useState(false);
   const win = useDrivePickWindow();
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -154,7 +159,7 @@ const DriveImportSection: React.FC<Props> = ({
     const fileId = Number(j?.data?.file_id);
     if (!fileId) { setError(t('attach.drive.importFailed') as string); return false; }
     setDoneIds(prev => new Set(prev).add(driveFileId));
-    onImported(fileId);
+    await onImported(fileId, { name: String(j.data.file_name || ''), size: Number(j.data.file_size) || 0 });
     return true;
   }, [businessId, scope, personal, projectId, folderId, vlevel, onImported, reasonText, t]);
 
@@ -217,6 +222,7 @@ const DriveImportSection: React.FC<Props> = ({
     setNote(null);
     try {
       const got = await win.pick(businessId, scope);   // await 앞에 아무것도 두지 않는다 — 창이 막힌다
+      setExpired(false);
       if (!got) { if (touch) setNote(t('attach.drive.pickAlt') as string); return; }   // 취소 — 폰은 다른 길을 알려 준다
       let all = true;
       for (const id of got.files) if (!(await importById(id, got.pickId))) { all = false; break; }
@@ -224,6 +230,7 @@ const DriveImportSection: React.FC<Props> = ({
       if (open) void load(q);
     } catch (e) {
       const code = e instanceof Error ? e.message : '';
+      if (code === 'pick_expired') setExpired(true);   // 다시 열다 난 잠깐의 오류로는 «다시 고르기» 를 거두지 않는다
       if (code === 'drive_not_connected' || code === 'drive_reconnect') { setConnected(false); setBroken(code === 'drive_reconnect'); }
       else setError(t(code === 'pick_in_app_browser' ? 'attach.drive.pickInApp'
         : code === 'pick_popup_blocked' ? 'attach.drive.pickPopupBlocked'
@@ -237,11 +244,7 @@ const DriveImportSection: React.FC<Props> = ({
     <Wrap>
       <Toggle type="button" onClick={() => setOpen(v => !v)} aria-expanded={open}
         data-testid="attach-drive-toggle" disabled={disabled}>
-        <GDriveIcon viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="#0F9D58" d="M7.7 3h8.6l4.3 7.5h-8.6z" />
-          <path fill="#4285F4" d="M3.4 18.5 7.7 11h8.6l-4.3 7.5z" />
-          <path fill="#FFCD40" d="M12 18.5h8.6l-4.3-7.5-4.3 7.5z" />
-        </GDriveIcon>
+        <GDriveIcon />
         <span>{personal
           ? (t('attach.drive.titlePersonal') as string)
           : (t('attach.drive.title') as string)}</span>
@@ -261,15 +264,15 @@ const DriveImportSection: React.FC<Props> = ({
               {/* ★ 목록보다 **위**에 둔다 — 목록에 없는 파일을 찾으러 온 사람이 먼저 만나야 한다.
                   화면 안 창 키가 없는 서버도 새 창 방식은 된다(키가 필요 없다). */}
               {win.phase === 'idle' && (
-                <PickerBtn type="button" onClick={embedded ? openPicker : openInWindow}
-                  data-testid="attach-drive-picker" data-pick-mode={embedded ? 'embedded' : 'window'} disabled={disabled || picking}>
+                <PickerBtn type="button" onClick={embedded && !expired ? openPicker : openInWindow}
+                  data-testid="attach-drive-picker" data-pick-mode={embedded && !expired ? 'embedded' : 'window'} disabled={disabled || picking}>
                   {picking
                     ? (t('attach.drive.pickerOpening') as string)
-                    : (t('attach.drive.pickerOpen') as string)}
+                    : (t(expired ? 'attach.drive.pickAgain' : 'attach.drive.pickerOpen') as string)}
                 </PickerBtn>
               )}
               {/* 컴퓨터 크롬이라도 쿠키를 막아 둔 곳(시크릿·회사 정책)에서는 화면 안 창이 같은 문구로 막힌다 — 빠져나갈 길. */}
-              {embedded && win.phase === 'idle' && (
+              {embedded && !expired && win.phase === 'idle' && (
                 <WindowLink type="button" onClick={openInWindow} disabled={disabled || picking} data-testid="attach-drive-picker-window">
                   {t('attach.drive.pickInWindow') as string}
                 </WindowLink>
@@ -323,7 +326,6 @@ const Toggle = styled.button`
   /* 터치 타겟 (반응형 원칙 2) */
   @media (hover: none), (max-width: 640px) { min-height: 40px; }
 `;
-const GDriveIcon = styled.svg`width:16px;height:16px;flex-shrink:0;`;
 const Caret = styled.svg<{ $open: boolean }>`
   width:14px;height:14px;margin-left:auto;color:#94A3B8;
   transform:rotate(${p => p.$open ? 180 : 0}deg);transition:transform 0.15s;

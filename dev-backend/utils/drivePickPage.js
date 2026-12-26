@@ -8,7 +8,7 @@ const TEXT = {
   ko: {
     picked: ['파일을 골랐습니다', '이 창을 닫고 PlanQ 로 돌아가면 파일이 들어와 있습니다.'],
     canceled: ['고르기를 취소했습니다', '이 창을 닫고 PlanQ 로 돌아가세요.'],
-    expired: ['시간이 지났습니다', 'PlanQ 로 돌아가 «Drive 에서 찾아보기» 를 다시 눌러 주세요.'],
+    expired: ['시간이 지났습니다', '이 창을 닫고 PlanQ 에서 «다시 고르기» 를 누르면 바로 다시 열립니다.'],
     nothing_picked: ['고른 파일이 없습니다', 'PlanQ 로 돌아가 다시 고르면 됩니다.'],
     failed: ['파일을 가져오지 못했습니다', 'PlanQ 로 돌아가 다시 시도해 주세요.'],
     code: ['PlanQ 에 이 숫자를 입력해 주세요', '이 창을 닫고 파일을 고르던 PlanQ 화면에 입력하면 파일이 들어옵니다.'],
@@ -18,7 +18,7 @@ const TEXT = {
   en: {
     picked: ['Files selected', 'Close this window and go back to PlanQ — your files will be there.'],
     canceled: ['Selection canceled', 'Close this window and go back to PlanQ.'],
-    expired: ['This took too long', 'Go back to PlanQ and tap “Browse Drive” again.'],
+    expired: ['This took too long', 'Close this window and choose “Choose again” in PlanQ — it opens right away.'],
     nothing_picked: ['No files selected', 'Go back to PlanQ to choose again.'],
     failed: ["Couldn't get the files", 'Go back to PlanQ and try again.'],
     code: ['Enter this number in PlanQ', 'Close this window and enter it on the PlanQ screen where you were choosing files.'],

@@ -1053,6 +1053,7 @@
     "recentChanged": "Recently changed"
   },
   "attach": {
+    "nameLoading": "Loading…",
     "toggle": "Attach files",
     "takePhoto": "Take photo",
     "choosePhotosFiles": "Choose photos or files",
@@ -1098,7 +1099,8 @@
       "pickCodeLabel": "6-digit number",
       "pickCodeSubmit": "Get files",
       "pickCodeBad": "That number doesn't match. Please check it again.",
-      "pickExpired": "This took too long. Tap Browse Drive again.",
+      "pickExpired": "This took too long. Click “Choose again” and the Google window opens right away.",
+      "pickAgain": "Choose again",
       "pickPopupBlocked": "Your browser blocked the new window. Allow pop-ups and try again.",
       "pickInApp": "Google blocks sign-in inside browsers built into apps like KakaoTalk or Instagram. Open this page in Safari or Chrome.",
       "pickOtherProject": "This isn't the Google account connected as Company Drive, so the file can't go into a project. Choose with the connected account, or download the file and upload it.",

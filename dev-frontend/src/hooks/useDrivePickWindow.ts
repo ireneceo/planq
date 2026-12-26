@@ -27,7 +27,8 @@ type View = { status: string; reason: string | null; files: string[]; account_em
 const POLL_MS = 2000;
 const CODE_GRACE_MS = 4000;             // 앱은 planq:// 로 곧 돌아온다 — 그동안 숫자를 묻지 않는다
 const DISMISS_GRACE_MS = 3000;          // 로그인 창이 닫힌 뒤 — planq:// 확인(claim)이 먼저 끝날 틈
-const LIMIT_MS = 21 * 60 * 1000;        // 고르기 10분 + 숫자 입력 10분
+const SLOW_AFTER_MS = 10 * 60 * 1000;   // 오래 걸리는 고르기 — 뜸하게 묻는다. 화면으로 돌아오면 바로 묻는다
+const SLOW_EVERY = 5;
 
 export function useDrivePickWindow() {
   const [phase, setPhase] = useState<DrivePickPhase>('idle');
@@ -113,7 +114,7 @@ export function useDrivePickWindow() {
       };
       const check = async () => {
         if (done || asking) return;
-        if (Date.now() - startedAt > LIMIT_MS) { finish(null, 'pick_expired'); return; }
+        // 시간은 서버가 정한다(services/drivePick) — 만료면 404. 여기서 따로 끊으면 이미 고른 것도 버린다.
         asking = true;
         try {
           const r = await apiFetch(`/api/drive/pick/${id}`);
@@ -147,7 +148,13 @@ export function useDrivePickWindow() {
       };
       window.addEventListener('planq:oauth-dismissed', onDismissed);
       document.addEventListener('visibilitychange', onVisible);
-      timer = window.setInterval(() => { if (document.visibilityState === 'visible') void check(); }, POLL_MS);
+      let tick = 0;
+      timer = window.setInterval(() => {
+        tick += 1;
+        if (document.visibilityState !== 'visible') return;
+        if (Date.now() - startedAt > SLOW_AFTER_MS && tick % SLOW_EVERY !== 0) return;
+        void check();
+      }, POLL_MS);
       run.current = { id, finish, check: () => { void check(); } };
     });
   }, []);

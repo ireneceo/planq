@@ -17,8 +17,11 @@ const { google } = require('googleapis');
 const gdrive = require('./gdrive');
 const gscopes = require('./googleScopes');
 
-const WAIT_TTL_MS = 10 * 60 * 1000;
-const PICKED_TTL_MS = 30 * 60 * 1000;   // 큰 파일 여러 개를 들이는 시간. access token 수명(1시간)보다 짧게.
+// 구글 창을 열어 둔 채 다른 일을 하다 온다 — 10분이면 실제로 끊겼다(2026-12-26: 88분 뒤에 골랐는데 버려짐).
+//   기다리는 세션에는 토큰이 없다. 남이 대신 고르는 길은 시간이 아니라 쿠키·숫자(위 2번)가 막는다.
+const WAIT_TTL_MS = 3 * 60 * 60 * 1000;
+const CLAIM_TTL_MS = 10 * 60 * 1000;     // 6자리 숫자 — 화면 문구(«10분»)와 같은 값
+const PICKED_TTL_MS = 50 * 60 * 1000;    // 고른 뒤 PlanQ 로 돌아와 들이는 시간. access token 수명(1시간)보다 짧게.
 const MAX_PER_USER = 3;
 const MAX_TOTAL = 500;
 const MAX_FILES = 50;
@@ -68,7 +71,12 @@ function start(o) {
   const mine = [...sessions.entries()].filter(([, s]) => s.userId === o.userId);
   // 넘치면 가장 오래된 것을 버린다 — 창을 닫고 다시 누른 사람을 막지 않는다.
   mine.slice(0, Math.max(0, mine.length - MAX_PER_USER + 1)).forEach(([id]) => sessions.delete(id));
-  if (sessions.size >= MAX_TOTAL) return null;
+  if (sessions.size >= MAX_TOTAL) {
+    // 오래 기다리는 세션이 자리를 다 차지해 남을 막지 않게 — 가장 오래된 «고르는 중» 을 비운다
+    const old = [...sessions.entries()].find(([, s]) => s.status === 'waiting');
+    if (!old) return null;
+    sessions.delete(old[0]);
+  }
 
   const id = rand(32);
   const bind = rand(32);
@@ -162,7 +170,7 @@ async function handleCallback(id, query, cookies) {
   s.status = 'pending_claim';
   s.claim = rand(24);
   s.code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-  s.expiresAt = Date.now() + WAIT_TTL_MS;
+  s.expiresAt = Date.now() + CLAIM_TTL_MS;
   return { result: 'pending_claim', session: s, claim: s.claim, code: s.code };
 }
 

@@ -1053,6 +1053,7 @@
     "recentChanged": "최근 바뀐 것"
   },
   "attach": {
+    "nameLoading": "불러오는 중…",
     "toggle": "파일 첨부",
     "takePhoto": "사진 찍기",
     "choosePhotosFiles": "사진·파일 고르기",
@@ -1098,7 +1099,8 @@
       "pickCodeLabel": "숫자 6자리",
       "pickCodeSubmit": "파일 가져오기",
       "pickCodeBad": "숫자가 맞지 않습니다. 다시 확인해 주세요.",
-      "pickExpired": "고르기 시간이 지났습니다. 'Drive 에서 찾아보기' 를 다시 눌러 주세요.",
+      "pickExpired": "고르기 시간이 지났습니다. «다시 고르기» 를 누르면 구글 창이 바로 다시 열립니다.",
+      "pickAgain": "다시 고르기",
       "pickPopupBlocked": "브라우저가 새 창을 막았습니다. 팝업을 허용한 뒤 다시 눌러 주세요.",
       "pickInApp": "카카오톡·네이버 같은 앱 안의 브라우저에서는 구글이 로그인을 막습니다. 사파리나 크롬으로 이 화면을 열어 주세요.",
       "pickOtherProject": "회사 Drive 를 연결한 구글 계정이 아니어서 프로젝트에 넣을 수 없습니다. 연결한 계정으로 다시 고르거나, 파일을 내려받아 올려 주세요.",

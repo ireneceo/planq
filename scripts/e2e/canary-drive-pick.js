@@ -33,6 +33,7 @@ const ENVS = [
   { k: '파이어폭스', want: 'window', vp: DESK, plat: 'Win32', ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:145.0) Gecko/20100101 Firefox/145.0' },
   { k: '홈 화면 앱(컴퓨터)', want: 'window', vp: DESK, plat: 'Win32', pwa: true, ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' },
   { k: '컴퓨터 크롬(대조군)', want: 'embedded', vp: DESK, plat: 'Win32', ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' },
+  { k: '컴퓨터 크롬 — 새 창·이름', want: 'embedded', names: true, vp: DESK, plat: 'Win32', ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' },
   { k: '안드로이드 PlanQ 앱', want: 'window', app: 'android', vp: PHONE, plat: 'Linux armv8l', ua: 'Mozilla/5.0 (Linux; Android 15; Pixel 9 Build/AP4A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36' },
   { k: '같은 UA 의 남의 앱 안(대조군)', want: 'window', kakao: true, vp: PHONE, plat: 'Linux armv8l', ua: 'Mozilla/5.0 (Linux; Android 15; Pixel 9 Build/AP4A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36' },
   { k: '아이폰 PlanQ 앱', want: 'window', app: 'ios', vp: PHONE, plat: 'iPhone', ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148' },
@@ -147,6 +148,56 @@ async function closeCase(env, page) {
   await shot(page, 'desk-broken');
 }
 
+// 컴퓨터 크롬 «새 창에서 고르기» — ① 시간이 지나면 한 번 눌러 새 창이 바로 다시 열림 ② 여러 개를 골라도 다 남고 이름·Drive 그림으로 보임(번호 0)
+//   ③ 이미 있던 파일을 검색으로 더한 것도 이름 ④ 채팅 입력칸에서도 이름. 서버 답만 바꾸고 화면은 진짜.
+async function nameCase(env, browser, page) {
+  let mode = 'expired'; let n = 0; const imported = [];
+  await page.setRequestInterception(true);
+  page.on('request', (r) => {
+    const u = r.url(); const json = (d, status = 200) => r.respond({ status, contentType: 'application/json', body: JSON.stringify(status === 200 ? { success: true, data: d } : { success: false, message: 'pick_expired' }) });
+    if (/\/api\/drive\/pick\/(?!start)[^/]+$/.test(u) && r.method() === 'GET') return mode === 'expired' ? json(null, 404) : json({ status: 'picked', files: ['fileAAAAAAAAAA', 'fileBBBBBBBBBB'], other_account: false });
+    if (/\/api\/drive\/import$/.test(u)) { n += 1; imported.push(n); return json({ file_id: 910000 + n, file_name: `시험 문서 ${n}.pdf`, file_size: 12345 }); }
+    return r.continue();
+  });
+  const open = async (sel) => {
+    const seen = new Set(await browser.pages());
+    for (let i = 0; i < 2; i += 1) {
+      const w = page.waitForResponse((r) => r.url().includes('/pick/start'), { timeout: 15000 });
+      await page.$eval(sel, (e) => { e.scrollIntoView({ block: 'center' }); }); await page.click(sel);
+      if ((await w).status() !== 429) break;
+      await b.sleep(61000);                       // 1분 10번 한도
+    }
+    await b.sleep(1200); const pop = (await browser.pages()).find((p) => !seen.has(p)); await page.bringToFront(); return pop;
+  };
+  const p1 = await open(tid('attach-drive-picker-window'));
+  await page.waitForFunction((s) => document.querySelector(s)?.dataset.pickMode === 'window', { timeout: 10000 }, tid('attach-drive-picker')).catch(() => null);
+  const again = await page.$eval(tid('attach-drive-picker'), (e) => `${e.innerText}|${e.dataset.pickMode}`).catch(() => '');
+  ok(`${env.k} — 시간이 지나면 «다시 고르기» 한 버튼`, !!p1 && /^(다시 고르기|Choose again)\|window$/.test(again), again);
+  await shot(page, 'desk-expired');
+  mode = 'picked';
+  const p2 = await open(tid('attach-drive-picker'));
+  ok(`${env.k} — 한 번 누르면 구글 창이 바로 다시 열림`, !!p2 && /google\.com/.test(p2.url()), p2 ? p2.url().slice(0, 60) : '창 없음');
+  await page.waitForFunction(() => document.body.innerText.includes('시험 문서 2.pdf'), { timeout: 12000 }).catch(() => null);
+  await b.sleep(500);
+  const field = () => page.evaluate(() => { const c = document.querySelector('#attach-search')?.closest('[class*="-control"]'); return { t: c?.innerText || '', icons: c?.querySelectorAll('[data-testid="gdrive-icon"]').length || 0 }; });
+  let f = await field();
+  ok(`${env.k} — 고른 2개가 다 이름 + Drive 그림으로 · 번호 없음`, f.t.includes('시험 문서 1.pdf') && f.t.includes('시험 문서 2.pdf') && f.icons === 2 && !/#\d/.test(f.t), JSON.stringify(f));
+  // 기존 파일 검색으로 하나 더
+  await page.click('#attach-search'); await page.waitForSelector('[role="option"]', { timeout: 10000 });
+  const picked = await page.evaluate(() => { const o = [...document.querySelectorAll('[role="option"]')].find((x) => /^\[(파일|File)\]/.test(x.innerText)); if (!o) return ''; const t = o.innerText.split('\n')[0].replace(/^\[[^\]]+\] /, ''); o.click(); return t; });
+  await b.sleep(400); f = await field();
+  ok(`${env.k} — 기존 파일 검색도 이름 · Drive 것도 그대로`, !!picked && f.t.includes(picked) && f.t.includes('시험 문서 2.pdf') && !/#\d/.test(f.t), `${picked} / ${f.t}`);
+  await shot(page, 'desk-names');
+  const seenNumber = await page.evaluate(async () => {
+    const btn = [...document.querySelectorAll('button')].find((x) => /^(첨부|Attach).*\(3\)/.test(x.innerText.trim())); if (!btn) return '버튼 없음';
+    btn.click(); const until = Date.now() + 6000; let bad = ''; let good = false;
+    while (Date.now() < until) { const t = document.body.innerText; const m = t.match(/#91000\d/); if (m) bad = m[0]; if (t.includes('시험 문서 1.pdf') && t.includes('시험 문서 2.pdf')) good = true; await new Promise((r) => setTimeout(r, 60)); }
+    return bad || (good ? 'ok' : '이름 없음');
+  });
+  ok(`${env.k} — 채팅 입력칸에서도 번호가 한순간도 안 보임`, seenNumber === 'ok', seenNumber);
+  await shot(page, 'desk-composer');
+}
+
 async function run() {
   results.length = 0;
   const [[c]] = await sequelize.query("SELECT c.id FROM conversations c JOIN conversation_participants p ON p.conversation_id=c.id JOIN users u ON u.id=p.user_id WHERE c.business_id=? AND u.email='owner@test.planq.kr' AND c.status='active' ORDER BY c.id DESC LIMIT 1", { replacements: [BIZ] });
@@ -156,7 +207,7 @@ async function run() {
       const o = await openDrive(env, c.id); browser = o.browser; const page = o.page;
       const mode = await page.$eval(tid('attach-drive-picker'), (e) => e.dataset.pickMode);
       ok(`${env.k} — 방식 ${env.want}`, mode === env.want, mode);
-      if (env.want === 'embedded') { ok(`${env.k} — «새 창에서 고르기» 있음`, !!(await page.$(tid('attach-drive-picker-window')))); await shot(page, 'desk'); await closeCase(env, page); return; }
+      if (env.want === 'embedded') { ok(`${env.k} — «새 창에서 고르기» 있음`, !!(await page.$(tid('attach-drive-picker-window')))); await shot(page, 'desk'); if (env.names) await nameCase(env, browser, page); else await closeCase(env, page); return; }
       if (env.kakao) {
         await page.click(tid('attach-drive-picker')); await b.sleep(600);
         ok(`${env.k} — 바깥 브라우저 안내`, await page.evaluate(() => /사파리나 크롬|Safari or Chrome/.test(document.body.innerText))); return;
@@ -181,7 +232,7 @@ async function run() {
         const v = { status, reason: null, files: status === 'picked' ? ['fileAAAAAAAAAA', 'fileBBBBBBBBBB'] : [], account_email: 'x@example.test', other_account: status === 'picked' };
         if (/\/api\/drive\/pick\/[^/]+\/claim$/.test(u)) { status = 'picked'; return json({ ...v, status, files: ['fileAAAAAAAAAA', 'fileBBBBBBBBBB'], other_account: true }); }
         if (/\/api\/drive\/pick\/(?!start)[^/]+$/.test(u) && r.method() === 'GET') return json(v);
-        if (/\/api\/drive\/import$/.test(u)) { imported.push(JSON.parse(r.postData())); return json({ file_id: 900000 + imported.length }); }
+        if (/\/api\/drive\/import$/.test(u)) { imported.push(JSON.parse(r.postData())); return json({ file_id: 900000 + imported.length, file_name: `폰 문서 ${imported.length}.pdf`, file_size: 2345 }); }
         return r.continue();
       });
       const again = await pressPick(browser, page); await page.bringToFront();
@@ -193,6 +244,8 @@ async function run() {
       await page.type(tid('drive-pick-code'), '123 456'); await page.keyboard.press('Enter'); await b.sleep(1500);
       ok(`${env.k} — 고른 파일 2개를 그 고르기 번호로 가져옴`, imported.length === 2 && imported.every((x) => x.pick_id === again.d.pick_id), imported.length);
       ok(`${env.k} — 다른 계정 안내`, await page.evaluate(() => document.body.innerText.includes('x@example.test')));
+      const chips = await page.evaluate(() => document.querySelector('#attach-search')?.closest('[class*="-control"]')?.innerText || '');
+      ok(`${env.k} — 2개 다 이름으로 보임 · 번호 없음`, chips.includes('폰 문서 1.pdf') && chips.includes('폰 문서 2.pdf') && !/#\d/.test(chips), chips);
       await shot(page, 'phone-done');
     } catch (e) { ok(`${env.k} — 실행`, false, e.message); } finally { if (browser) await browser.close().catch(() => {}); }
   };

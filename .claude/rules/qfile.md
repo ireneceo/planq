@@ -228,4 +228,6 @@ Q file(`ProjectGroups`)과 프로젝트>파일(`FolderTree`)은 **같은 행**�
 - **앱 판정이 «남의 앱 안» 판정보다 먼저** — 안드로이드 PlanQ 앱 UA 에도 `; wv)` 가 있다. `usesSystemBrowserAuth()` 를 보고 나서 `detectInAppBrowser()`.
 - **회사 Drive 목록은 PlanQ 사본을 뺀다**(`services/driveImportList`) — `drive.file` 로 보이는 범위는 «구글 계정 × 앱» 이라 같은 계정을 연결한 다른 워크스페이스·개발서버 파일까지 섞였다(559개 중 558개). 부모가 보이는 폴더면 PlanQ 사본. Drive 파일은 건드리지 않는다. ws6 에 올리는 카나리는 올린 파일을 스스로 치운다.
 - **끊긴 연결(invalid_grant)은 `{connected:false, reason:'…_drive_reconnect'}`** — 판정은 `personal_drive.resolveDrive` 한 곳(목록·화면 안 창·새 창·가져오기 공통). «잠시 후 다시» 로 말하지 않는다(2026-12-26 — ws 3 이 12-12 이전부터 끊겨 있었는데 화면이 숨겼다). 사람에게 시험을 부탁하기 전에 **그 사람이 쓸 워크스페이스**의 연결이 산 것인지 먼저 잰다.
+- **고르기는 3시간까지 기다린다**(2026-12-26 — 88분 뒤에 고른 것이 버려졌다). 6자리 숫자는 10분 그대로. 지나면 큰 버튼이 «다시 고르기» 가 되어 한 번에 새 창이 다시 열린다. 화면이 따로 시간을 재지 않는다(서버 404 가 정본).
+- **첨부 칸은 파일 번호를 보이지 않는다**(Irene «무슨 번호냐») — 가져온 파일 이름은 `DriveImportSection.onImported(id, meta)` → `AttachmentField` → `FilePicker.existingFileMeta` 로 같이 넘긴다. 모르면 «파일». 더할 때는 누른 순간이 아니라 **들어온 순간의 목록**에 더한다(안 그러면 여러 개 골라도 마지막만 남는다).
 - **폰·앱 확인 답은 어느 서버의 답인지 기록부터 읽는다** — 앱은 운영만 연다. `drive_picker_token_issued` = 옛 화면 안 창 · `drive_pick_started` = 새 창. «폰 확인 전 배포 금지» 로 두면 앱 사용자는 영영 확인할 수 없다(12-23~26 두 번 헛돌았다).

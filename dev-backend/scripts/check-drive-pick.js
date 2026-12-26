@@ -101,6 +101,13 @@ const ok = (name, c, extra = '') => { n += 1; if (!c) bad += 1; console.log(`${c
     ok('본인 맞는 숫자 → picked', (await call('POST', `/api/drive/pick/${c.id}/claim`, owner, { code })).j?.data?.status === 'picked');
     const d = await begin(owner); await back(d.state, { code: 'c', picked_file_ids: F1 });
     let last; for (let i = 0; i < 5; i += 1) last = await call('POST', `/api/drive/pick/${d.id}/claim`, owner, { code: 'x' });
+    // 오래 열어 둔 창 — 88분 뒤에 고른 것이 버려졌다(2026-12-26). 숫자는 그대로 10분.
+    const late = await begin(member); const sl = pick._sessions.get(late.id); sl.expiresAt -= 88 * 60000;
+    const waitLeft = sl.expiresAt - Date.now(); await back(late.state, { code: 'c', picked_file_ids: F1 }, late.ck);
+    ok('88분 뒤에 골라도 받는다', waitLeft > 0 && (await call('GET', `/api/drive/pick/${late.id}`, member)).j?.data?.status === 'picked', waitLeft);
+    ok('기다림 쿠키도 같이 길다', Number((late.cookie.match(/Max-Age=(\d+)/i) || [])[1]) >= 88 * 60, late.cookie);
+    const lc = await begin(member); await back(lc.state, { code: 'c', picked_file_ids: F1 });
+    ok('6자리 숫자는 10분 그대로', pick._sessions.get(lc.id).expiresAt - Date.now() <= 10 * 60000);
     ok('5번 틀리면 폐기', last.s === 404 && !pick._sessions.has(d.id));
 
     // 앱

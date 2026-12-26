@@ -58,6 +58,7 @@ export interface PlanQSelectOption {
   description?: string; // 부가 설명 (예: 언어명 옆에 영문)
   subline?: string;     // 둘째 줄 — 제목 아래 작은 글씨(예: 문서의 작성자 · 작성일 · 프로젝트)
   icon?: React.ReactNode; // 아이콘/국기 등
+  chipIcon?: React.ReactNode; // 여러 개 고르기에서 고른 칩 앞의 작은 그림(예: Drive 에서 가져온 파일)
   isDisabled?: boolean;
   isFixed?: boolean;    // 여러 개 고르기에서 지울 수 없는 칩(× 숨김) — 예: 업무요청의 «나(요청자)» 컨펌자. 지우기 막기는 호출부 onChange 가 다시 붙여서 한다
 }
@@ -358,6 +359,10 @@ const Option = (props: any) => {
   );
 };
 
+const MultiValueLabel = (props: any) => (
+  <components.MultiValueLabel {...props}>{props.data.chipIcon}{props.children}</components.MultiValueLabel>
+);
+
 const SingleValue = (props: any) => {
   const { data } = props;
   return (
@@ -466,7 +471,7 @@ function PlanQSelect<IsMulti extends boolean = false>(
       {...touchProps}
       onMenuClose={() => { setTyping(false); rest.onMenuClose?.(); }}
       styles={buildStyles(size, hasError, density, variant) as any}
-      components={{ Option, SingleValue, ClearIndicator, Input: TouchInput, MenuList: TouchMenuList, ...(rest.components || {}) }}
+      components={{ Option, SingleValue, MultiValueLabel, ClearIndicator, Input: TouchInput, MenuList: TouchMenuList, ...(rest.components || {}) }}
       noOptionsMessage={({ inputValue }) =>
         inputValue
           ? t('select.noResultFor', { defaultValue: "'{{query}}'에 대한 결과 없음", query: inputValue })

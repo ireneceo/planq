@@ -1471,7 +1471,7 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
                     } catch { /* skip */ }
                   }}
                   existingFileIds={detail.attached_file_ids || []}
-                  onExistingFileIdsChange={async (ids) => {
+                  onExistingFileIdsChange={async (ids, known) => {
                     // 추가된 ID 만 빠르게 PATCH (제거는 위 AttachRemoveBtn 에서 처리)
                     const current = Array.isArray(detail.attached_file_ids) ? detail.attached_file_ids : [];
                     const added = ids.filter(id => !current.includes(id));
@@ -1490,6 +1490,10 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
                           storage_provider: f.storage_provider || 'planq',
                           external_url: f.external_url || null,
                         }));
+                      // Drive 에서 방금 들인 파일은 wsFiles 에 없다 — 첨부 칸이 준 이름으로 바로 보인다
+                      for (const id of added) {
+                        if (known[id] && !addedMeta.some(m => m.id === id)) addedMeta.push({ id, file_name: known[id].name, file_size: known[id].size, mime_type: null, storage_provider: 'planq', external_url: null });
+                      }
                       setDetail(prev => prev ? {
                         ...prev,
                         attached_file_ids: next,

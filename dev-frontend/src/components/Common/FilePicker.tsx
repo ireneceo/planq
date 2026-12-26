@@ -11,12 +11,15 @@ import { modalFooterRadius } from './modalShell';
 import { useTranslation } from 'react-i18next';
 import DetailDrawer from './DetailDrawer';
 import AttachmentField from './AttachmentField';
+import type { AttachedFileMeta } from './DriveImportSection';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
 
 export interface FilePickerResult {
   uploaded?: File[];
   existingFileIds?: number[];
+  /** 위 파일들의 이름·크기(아는 것만) — 받는 쪽이 목록을 다시 읽는 동안 번호가 보이지 않게 */
+  existingFileMeta?: Record<number, AttachedFileMeta>;
   existingPostIds?: number[];
 }
 
@@ -40,6 +43,7 @@ const FilePicker: React.FC<Props> = ({
   const { t } = useTranslation('common');
   const [uploads, setUploads] = useState<File[]>([]);
   const [existingIds, setExistingIds] = useState<number[]>([]);
+  const [existingMeta, setExistingMeta] = useState<Record<number, AttachedFileMeta>>({});
   const [existingPostIds, setExistingPostIds] = useState<number[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
@@ -47,6 +51,7 @@ const FilePicker: React.FC<Props> = ({
     if (!open) {
       setUploads([]);
       setExistingIds([]);
+      setExistingMeta({});
       setExistingPostIds([]);
     }
   }, [open]);
@@ -60,7 +65,7 @@ const FilePicker: React.FC<Props> = ({
     try {
       const result: FilePickerResult = {};
       if (uploads.length > 0) result.uploaded = uploads;
-      if (existingIds.length > 0) result.existingFileIds = existingIds;
+      if (existingIds.length > 0) { result.existingFileIds = existingIds; result.existingFileMeta = existingMeta; }
       if (existingPostIds.length > 0) result.existingPostIds = existingPostIds;
       await onPick(result);
       onClose();
@@ -76,7 +81,7 @@ const FilePicker: React.FC<Props> = ({
         uploads={uploads}
         onUploadsChange={setUploads}
         existingFileIds={existingIds}
-        onExistingFileIdsChange={setExistingIds}
+        onExistingFileIdsChange={(ids, meta) => { setExistingIds(ids); setExistingMeta(prev => ({ ...prev, ...meta })); }}
         includePosts={includePosts}
         existingPostIds={existingPostIds}
         onExistingPostIdsChange={setExistingPostIds}

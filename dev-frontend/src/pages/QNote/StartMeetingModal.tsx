@@ -177,6 +177,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
   const businessId = user?.business_id ? Number(user.business_id) : null;
   const handleWorkspaceFilePick = async (result: FilePickerResult) => {
     if (!result.existingFileIds || result.existingFileIds.length === 0 || !businessId) return;
+    setWorkspaceFileMeta(prev => ({ ...prev, ...result.existingFileMeta }));
     setWorkspaceFileIds(prev => [...new Set([...prev, ...result.existingFileIds!])]);
     try {
       const all = await fetchWorkspaceFiles(businessId);
@@ -1127,7 +1128,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
                   return (
                     <FileRow key={`ws-${id}`}>
                       <FileIcon><FileTextIcon size={14} /></FileIcon>
-                      <FileName>{meta?.name || `#${id}`}</FileName>
+                      <FileName>{meta?.name || t('common:attach.typeFile')}</FileName>
                       {meta?.size != null && <FileSize>{formatFileSize(meta.size)}</FileSize>}
                       <WorkspaceTag>{t('startModal.workspaceTag', '기존')}</WorkspaceTag>
                       <RemoveBtn onClick={() => removeWorkspaceFile(id)} aria-label={t('startModal.removeLabel')}>
