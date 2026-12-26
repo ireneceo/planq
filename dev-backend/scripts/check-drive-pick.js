@@ -120,6 +120,16 @@ const ok = (name, c, extra = '') => { n += 1; if (!c) bad += 1; console.log(`${c
     const o = await begin(owner); pick._sessions.get(o.id).expiresAt = 1; const po = await back(o.state, { code: 'c', picked_file_ids: F1 }, o.ck); ok('만료 → 연결 처리로 안 새고 만료 화면', po.s === 200 && po.t.includes('시간이 지났습니다'));
     const q = await begin(owner); await call('DELETE', `/api/drive/pick/${q.id}`, owner); ok('그만두기 → 404', (await call('GET', `/api/drive/pick/${q.id}`, owner)).s === 404);
     ok('사람당 3개까지', [...pick._sessions.values()].filter((s) => s.userId === pick._sessions.get(m.id)?.userId).length <= 3);
+    // 가져오기 목록 — PlanQ 가 올린 사본은 빼고, 사용자가 골라 연 파일만(services/driveImportList)
+    const imp2 = require('../services/driveImportList');
+    const DIR = 'application/vnd.google-apps.folder';
+    const fake = (pages) => ({ files: { list: async (a) => (a.q.includes(`mimeType='${DIR}'`) ? { data: { files: [{ id: 'dirA' }] } }
+      : { data: { files: pages[Number(a.pageToken || 0)], nextPageToken: pages[Number(a.pageToken || 0) + 1] ? String(Number(a.pageToken || 0) + 1) : undefined } }) } });
+    const row = (id, parent, mimeType = 'image/png') => ({ id, name: id, mimeType, size: '107', parents: parent ? [parent] : undefined });
+    const pages = [[row('copy1', 'dirA'), row('copy2', 'rootX'), row('dirA', 'rootX', DIR)], [row('mine', 'userFolder'), row('shared', null)]];
+    const li = await imp2.listImportable(fake(pages), { root_folder_id: 'rootX' }, {});
+    ok('목록 = 사본 2·폴더 1 빠지고 골라 연 것 2 (둘째 쪽까지 넘겨 찾음)', li.files.map((f) => f.id).join() === 'mine,shared' && !('parents' in li.files[0]), li);
+    ok('대조군 — 거르지 않으면 첫 쪽이 전부 사본·폴더', (await gdrive.listDriveFiles(fake(pages), {})).files.length === 3);
     ok('연결 행은 한 글자도 안 바뀜', before === await rowSnap());
   } catch (e) { bad += 1; console.error(e); } finally {
     const files = await File.findAll({ where: { business_id: WS, external_id: [F1, F2] } });

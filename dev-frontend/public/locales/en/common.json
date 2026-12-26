@@ -1091,6 +1091,8 @@
       "pickInApp": "Google blocks sign-in inside browsers built into apps like KakaoTalk or Instagram. Open this page in Safari or Chrome.",
       "pickOtherProject": "This isn't the Google account connected as Company Drive, so the file can't go into a project. Choose with the connected account, or download the file and upload it.",
       "pickOtherNote": "You chose from a different Google account ({{email}}) than Company Drive, so the file is visible only to you in Files.",
+      "pickerClose": "Close Google window",
+      "pickAlt": "On a phone you can also tap “Choose photos or files” (Upload in Q file) and choose Google Drive in the Files app (the Google Drive app must be installed).",
       "pickNothing": "No files came back from the Google window. Tap again and choose a file."
     },
     "typeFolder": "Folder",

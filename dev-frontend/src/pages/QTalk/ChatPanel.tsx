@@ -48,7 +48,7 @@ import { useDevicePick } from '../../hooks/useDevicePick';
 import UserInfoPopover from '../../components/Common/UserInfoPopover';
 import ChatPinnedBar, { AnnouncementHead } from './ChatPinnedBar';
 import NameCardViewDrawer from '../../components/NameCard/NameCardViewDrawer';
-import { fetchWorkspaceFiles, uploadMyFile, isImage as isRenderableImage } from '../../services/files';
+import { fetchWorkspaceFiles, uploadMyFile, formatBytes, isImage as isRenderableImage } from '../../services/files';
 import AttachmentPreviewDrawer, { type PreviewAttachment } from '../../components/Common/AttachmentPreviewDrawer';
 import { DownloadAllButton, RemovedAttachNote } from '../../components/Common/AttachmentList';
 import CueHandoffNote from './CueHandoffNote';
@@ -2305,7 +2305,7 @@ const ChatPanel: React.FC<Props> = ({
                             card.onclick = () => downloadAttachment(a.id, a.file_name);
                             card.style.cssText = 'display:inline-flex;align-items:center;gap:10px;padding:10px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;cursor:pointer;font:inherit;color:#0F172A;max-width:280px;';
                             const ext = (a.file_name.split('.').pop() || 'FILE').slice(0, 4).toUpperCase();
-                            card.innerHTML = `<span style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;background:#E2E8F0;color:#475569;border-radius:6px;font-size:0.625rem;font-weight:700;flex-shrink:0">${ext}</span><span style="display:flex;flex-direction:column;min-width:0;text-align:left"><span style="font-size:0.8125rem;font-weight:600;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px">${a.file_name.replace(/</g,'&lt;')}</span><span style="font-size:0.6875rem;color:#64748B">${(a.file_size/1024).toFixed(0)}KB · 미리보기 불가</span></span>`;
+                            card.innerHTML = `<span style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;background:#E2E8F0;color:#475569;border-radius:6px;font-size:0.625rem;font-weight:700;flex-shrink:0">${ext}</span><span style="display:flex;flex-direction:column;min-width:0;text-align:left"><span style="font-size:0.8125rem;font-weight:600;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px">${a.file_name.replace(/</g,'&lt;')}</span><span style="font-size:0.6875rem;color:#64748B">${formatBytes(a.file_size)} · 미리보기 불가</span></span>`;
                             img.parentElement?.replaceWith(card);
                           }}
                         />
@@ -2331,7 +2331,7 @@ const ChatPanel: React.FC<Props> = ({
                         })}>
                         <AttachIcon>{a.file_name.split('.').pop()?.slice(0, 4).toUpperCase() || 'FILE'}</AttachIcon>
                         <AttachName>{a.file_name}</AttachName>
-                        <AttachSize>{(a.file_size / 1024).toFixed(0)}KB</AttachSize>
+                        <AttachSize>{formatBytes(a.file_size)}</AttachSize>
                         {/* 카드에서 바로 내려받기 — 업무 첨부와 같은 규칙(2026-10-02). 카드 자체는 미리보기를 연다. */}
                         <AttachDl role="button" tabIndex={0} title={t('attachList.download', { ns: 'common', defaultValue: '내려받기' }) as string}
                           aria-label={`${t('attachList.download', { ns: 'common', defaultValue: '내려받기' })}: ${a.file_name}`}
@@ -2672,7 +2672,7 @@ const ChatPanel: React.FC<Props> = ({
                 <StagedChip key={u.tempId} title={t('chat.input.uploading', '업로드 중...') as string}>
                   <UploadSpinner />
                   <StagedName title={u.name}>{u.name}</StagedName>
-                  <StagedSize>{(u.size / 1024).toFixed(0)}KB</StagedSize>
+                  <StagedSize>{formatBytes(u.size)}</StagedSize>
                   <StagedX type="button" onClick={() => removeUploading(u.tempId)} aria-label="remove">×</StagedX>
                 </StagedChip>
               )
@@ -2681,7 +2681,7 @@ const ChatPanel: React.FC<Props> = ({
               <StagedChip key={key} data-testid="qtalk-staged-raw">
                 <ExistingDot />
                 <StagedName title={file.name}>{file.name}</StagedName>
-                <StagedSize>{(file.size / 1024).toFixed(0)}KB</StagedSize>
+                <StagedSize>{formatBytes(file.size)}</StagedSize>
                 <StagedX type="button" onClick={() => removeRaw(key)} aria-label="remove">×</StagedX>
               </StagedChip>
             ))}
@@ -2691,7 +2691,7 @@ const ChatPanel: React.FC<Props> = ({
                 <StagedChip key={`ex-${id}`} title={t('chat.input.attachExisting', '기존 파일 (재업로드 X)') as string}>
                   <ExistingDot />
                   <StagedName title={meta?.name}>{meta?.name || `#${id}`}</StagedName>
-                  {meta?.size != null && <StagedSize>{(meta.size / 1024).toFixed(0)}KB</StagedSize>}
+                  {meta?.size != null && <StagedSize>{formatBytes(meta.size)}</StagedSize>}
                   <StagedX type="button" onClick={() => removeExisting(id)} aria-label="remove">×</StagedX>
                 </StagedChip>
               );

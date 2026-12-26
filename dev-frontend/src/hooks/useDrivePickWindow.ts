@@ -8,7 +8,7 @@
 //   (`closed` 가 거짓으로 true 가 된다). 그래서 창이 닫혔는지로 판단하지 않는다.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../contexts/AuthContext';
-import { detectClientKind, usesSystemBrowserAuth } from '../services/native';
+import { detectClientKind, isNativeApp, usesSystemBrowserAuth } from '../services/native';
 import { startAuthPopup } from '../services/oauth';
 import { isIOSDevice, isTouchPrimary } from '../utils/device';
 import { detectInAppBrowser } from '../utils/inAppBrowser';
@@ -26,6 +26,7 @@ type View = { status: string; reason: string | null; files: string[]; account_em
 
 const POLL_MS = 2000;
 const CODE_GRACE_MS = 4000;             // 앱은 planq:// 로 곧 돌아온다 — 그동안 숫자를 묻지 않는다
+const DISMISS_GRACE_MS = 3000;          // 로그인 창이 닫힌 뒤 — planq:// 확인(claim)이 먼저 끝날 틈
 const LIMIT_MS = 21 * 60 * 1000;        // 고르기 10분 + 숫자 입력 10분
 
 export function useDrivePickWindow() {
@@ -66,9 +67,11 @@ export function useDrivePickWindow() {
 
   /** 고른 파일. 취소면 null. 실패는 이유 코드로 던진다. **누른 순간 바로** 불러야 한다(창 차단). */
   const pick = useCallback(async (businessId: number, scope: 'workspace' | 'personal'): Promise<DrivePickResult | null> => {
-    if (detectInAppBrowser()) throw new Error('pick_in_app_browser');   // 카톡·네이버 안 — 구글이 로그인을 거절한다
-    run.current?.finish(null);
     const app = usesSystemBrowserAuth();
+    // 카톡·네이버 안 — 구글이 로그인을 거절한다. ★ 우리 앱부터 가른다: 안드로이드 PlanQ 앱의 UA 에도 «; wv)» 가 있어
+    //   이 판정에 걸린다(GoogleAuthButton 과 같은 순서). 앱은 시스템 브라우저로 여니 해당 없다.
+    if (!app && detectInAppBrowser()) throw new Error('pick_in_app_browser');
+    run.current?.finish(null);
     // 응답을 기다린 뒤 열면 사파리가 막는다 — 빈 창을 먼저 연다.
     const win = app ? null : window.open('', '_blank', isTouchPrimary() ? '' : 'width=720,height=760');
     if (!app && !win) throw new Error('pick_popup_blocked');
@@ -94,11 +97,15 @@ export function useDrivePickWindow() {
       let timer = 0;
       let done = false;
       let asking = false;
+      let last = '';
+      let dismissTimer = 0;
       const finish = (v: View | null, err?: string) => {
         if (done) return;
         done = true;
         window.clearInterval(timer);
+        window.clearTimeout(dismissTimer);
         document.removeEventListener('visibilitychange', onVisible);
+        window.removeEventListener('planq:oauth-dismissed', onDismissed);
         run.current = null;
         setPhase('idle');
         if (err) reject(new Error(err));
@@ -113,6 +120,7 @@ export function useDrivePickWindow() {
           if (r.status === 404) { finish(null, 'pick_expired'); return; }
           if (!r.ok) return;                       // 잠깐의 끊김 — 다음 번에 다시
           const v = (await r.json())?.data as View;
+          last = v.status;
           if (v.status === 'picked') finish(v);
           else if (v.status === 'canceled') finish(null);
           else if (v.status === 'failed') finish(null, v.reason === 'nothing_picked' ? 'pick_nothing' : 'pick_failed');
@@ -123,6 +131,21 @@ export function useDrivePickWindow() {
         } catch { /* 네트워크 — 다음 번에 다시 */ } finally { asking = false; }
       };
       const onVisible = () => { if (document.visibilityState === 'visible') void check(); };
+      // 폰 앱에서 구글 창을 그냥 닫음 — 구글도 서버도 모른다. 잠깐 뒤에도 «고르는 중» 이면 취소로 끝낸다.
+      //   데스크탑 앱은 창 전환만으로 이 신호가 와서(DesktopBridge) 아직 고르는 중일 수 있다 — 되묻기만 한다.
+      const onDismissed = () => {
+        void check();
+        if (!isNativeApp()) return;
+        window.clearTimeout(dismissTimer);
+        dismissTimer = window.setTimeout(() => {
+          void check().then(() => {
+            if (done || last !== 'waiting') return;
+            void apiFetch(`/api/drive/pick/${id}`, { method: 'DELETE' });
+            finish(null);
+          });
+        }, DISMISS_GRACE_MS);
+      };
+      window.addEventListener('planq:oauth-dismissed', onDismissed);
       document.addEventListener('visibilitychange', onVisible);
       timer = window.setInterval(() => { if (document.visibilityState === 'visible') void check(); }, POLL_MS);
       run.current = { id, finish, check: () => { void check(); } };

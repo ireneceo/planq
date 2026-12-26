@@ -19,6 +19,12 @@ html {
    새 빌드 안내(BuildVersionGuard 2147483000) 아래에 둔다. 띄우는 곳은 utils/googlePicker.ts 한 곳. */
 .picker-dialog-bg { z-index: 2147482000 !important; }
 .picker-dialog { z-index: 2147482001 !important; }
+/* 우리 쪽 닫기 — 구글이 오류 화면을 그리면 그 안에는 닫기가 없다(2026-12-26 «닫을 수도 없어»). */
+.picker-escape {
+  position: fixed; z-index: 2147482002; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 12px);
+  min-height: 44px; padding: 0 18px; border: 1px solid #CBD5E1; border-radius: 8px;
+  background: #fff; color: #0F172A; font-family: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer;
+}
 
 /* ── 브라우저 기본 컨트롤 색 = 브랜드 민트 (2026-10-07, 운영 #459) ──────────────────────
    Irene: "체크박스가 기본 기능 스타일이던데 … 색상도 파랑인데 민트여야지. … 기본기능 사용한 곳 있으면 찾아서 맞춰줘."

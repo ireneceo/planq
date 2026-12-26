@@ -22,6 +22,7 @@ const personalOauth = require('../services/personalOauth');
 const gdrive = require('../services/gdrive');
 const { importDriveFile } = require('../services/driveImport');
 const { logAudit } = require('../services/auditService');
+const driveImportList = require('../services/driveImportList');
 const drivePick = require('../services/drivePick');
 const { cookieSecure } = require('../services/authTokens');
 
@@ -92,7 +93,11 @@ async function listHandler(req, res, next, forcedScope) {
     if (!r.ok) return successResponse(res, { connected: false, scope, reason: r.code, files: [], next_page_token: null });
 
     try {
-      const out = await gdrive.listDriveFiles(r.drive, { q: req.query.q, pageToken: req.query.page_token });
+      const opts = { q: req.query.q, pageToken: req.query.page_token };
+      // 회사 Drive 는 PlanQ 가 올린 사본을 뺀다(services/driveImportList) — 개인 Drive 는 종전대로.
+      const out = scope === 'workspace'
+        ? await driveImportList.listImportable(r.drive, r.token, opts)
+        : await gdrive.listDriveFiles(r.drive, opts);
       return successResponse(res, { connected: true, scope, account_email: r.label, ...out });
     } catch (e) {
       console.error(`[drive/files] ${scope} fetch failed biz=${bizId}`, e.message);

@@ -33,11 +33,28 @@ const ENVS = [
   { k: '파이어폭스', want: 'window', vp: DESK, plat: 'Win32', ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:145.0) Gecko/20100101 Firefox/145.0' },
   { k: '홈 화면 앱(컴퓨터)', want: 'window', vp: DESK, plat: 'Win32', pwa: true, ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' },
   { k: '컴퓨터 크롬(대조군)', want: 'embedded', vp: DESK, plat: 'Win32', ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' },
+  { k: '안드로이드 PlanQ 앱', want: 'window', app: 'android', vp: PHONE, plat: 'Linux armv8l', ua: 'Mozilla/5.0 (Linux; Android 15; Pixel 9 Build/AP4A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36' },
+  { k: '같은 UA 의 남의 앱 안(대조군)', want: 'window', kakao: true, vp: PHONE, plat: 'Linux armv8l', ua: 'Mozilla/5.0 (Linux; Android 15; Pixel 9 Build/AP4A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36' },
+  { k: '아이폰 PlanQ 앱', want: 'window', app: 'ios', vp: PHONE, plat: 'iPhone', ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148' },
   { k: '카카오톡 안', want: 'window', vp: PHONE, plat: 'iPhone', kakao: true, ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KAKAOTALK 11.0.0' },
 ];
 
+// 앱 흉내 — 네이티브 다리만 있는 껍데기. 로그인 창(PlanqAuthSession·Browser)은 부른 주소를 적고, 답은 시험이 정한다.
+function appStub(kind) {
+  window.__native = []; window.__auth = null;
+  const method = (n) => ({ name: n, rtype: 'promise' });
+  const cb = { name: 'addListener' };
+  const headers = [{ name: 'App', methods: [cb, method('removeAllListeners'), method('getInfo'), method('getLaunchUrl')] }, { name: 'Browser', methods: [cb, method('open'), method('close')] }];
+  if (kind === 'ios') headers.push({ name: 'PlanqAuthSession', methods: [method('start')] });
+  window.Capacitor = { PluginHeaders: headers,
+    nativePromise: (pl, me, op) => { window.__native.push({ p: pl, m: me, o: op || null }); return pl === 'PlanqAuthSession' ? new Promise((r) => { window.__auth = r; }) : Promise.resolve({}); },
+    nativeCallback: () => String(Math.random()) };
+  const post = { postMessage() {} };
+  if (kind === 'ios') window.webkit = { messageHandlers: { bridge: post } }; else window.androidBridge = post;
+}
 async function openDrive(env, cid) {
   const { browser, page } = await b.launch();
+  if (env.app) await page.evaluateOnNewDocument(appStub, env.app);
   await page.setUserAgent(env.ua); await page.setViewport(env.vp);
   await page.evaluateOnNewDocument((e) => {
     Object.defineProperty(navigator, 'platform', { get: () => e.plat });
@@ -68,6 +85,60 @@ async function pressPick(browser, page) {
   return { d: j.data, pop };
 }
 
+// 앱 — ① 카톡 안내로 안 막히고 app:true 로 시작 ② 시스템 로그인 창이 구글 주소로 열림 ③ 창을 그냥 닫으면 버튼이 돌아옴 ④ planq:// 로 돌아오면 claim → 그 번호로 가져옴
+async function appCase(env, page) {
+  const sent = []; let picked = false; let claims = 0; const imported = []; let fakeOn = false;
+  await page.setRequestInterception(true);
+  page.on('request', (r) => {
+    const u = r.url(); const json = (d) => r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: d }) });
+    if (/pick\/start$/.test(u) && r.method() === 'POST') sent.push(JSON.parse(r.postData()));
+    if (fakeOn && /\/claim$/.test(u)) { claims += 1; picked = true; return json({ status: 'picked', files: ['fileAAAAAAAAAA'], other_account: false }); }
+    if (fakeOn && /\/api\/drive\/pick\/(?!start)[^/]+$/.test(u) && r.method() === 'GET') return json({ status: picked ? 'picked' : 'pending_claim', files: picked ? ['fileAAAAAAAAAA'] : [], other_account: false });
+    if (/\/api\/drive\/import$/.test(u)) { imported.push(JSON.parse(r.postData())); return json({ file_id: 900001 }); }
+    return r.continue();
+  });
+  const press = async () => { const w = page.waitForResponse((r) => r.url().includes('/pick/start'), { timeout: 15000 }); await page.$eval(tid('attach-drive-picker'), (e) => e.click()); const j = await (await w).json(); await b.sleep(900); return j.data; };
+  const d1 = await press().catch(() => null);
+  ok(`${env.k} — 앱으로 시작(app:true · 카톡 안내 없음)`, !!d1 && sent[0]?.app === true, JSON.stringify(sent[0] || 'start 없음'));
+  if (!d1) return;
+  const calls = await page.evaluate(() => window.__native.filter((x) => (x.p === 'PlanqAuthSession' && x.m === 'start') || (x.p === 'Browser' && x.m === 'open')));
+  ok(`${env.k} — 시스템 창으로 구글을 엶(화면 안 창 0)`, calls.length === 1 && calls[0].p === (env.app === 'ios' ? 'PlanqAuthSession' : 'Browser') && /accounts\.google\.com.*trigger_onepick=true/.test(calls[0].o?.url || '') && !(await page.$('.picker-dialog')), calls.map((x) => x.p).join());
+  // 그냥 닫음
+  if (env.app === 'ios') await page.evaluate(() => window.__auth({ canceled: true })); else await page.evaluate(() => window.dispatchEvent(new CustomEvent('planq:oauth-dismissed')));
+  const back = await page.waitForSelector(tid('attach-drive-picker'), { timeout: 9000 }).then(() => true).catch(() => false);
+  ok(`${env.k} — 구글 창을 닫으면 버튼이 돌아옴 · 다른 길 안내`, back && !(await page.$(tid('drive-pick-waiting'))) && await page.evaluate(() => /Google Drive (를 골라|in the Files)/.test(document.body.innerText)));
+  await shot(page, `app-${env.app}-closed`);
+  // 고르고 돌아옴
+  fakeOn = true;
+  const d2 = await press();
+  const ret = `planq://oauth/native-return?kind=drivepick&pick=${d2.pick_id}&claim=CLAIMX`;
+  if (env.app === 'ios') await page.evaluate((u) => window.__auth({ url: u }), ret);
+  else await page.evaluate((x) => window.dispatchEvent(new CustomEvent('planq:drivepick', { detail: { pick: x, claim: 'CLAIMX' } })), d2.pick_id);
+  await b.sleep(1800);
+  ok(`${env.k} — 돌아오면 확인 1번 → 그 고르기 번호로 가져옴`, claims === 1 && imported.length === 1 && imported[0].pick_id === d2.pick_id, `claim ${claims} · import ${imported.length}`);
+}
+// 컴퓨터 크롬 화면 안 창 — 구글이 무엇을 그리든 우리 쪽에서 닫힌다. 목록 크기 표기도 여기서 본다.
+async function closeCase(env, page) {
+  ok(`${env.k} — 목록에 «0KB» 없음`, !(await page.evaluate(() => /(^|\s)0 ?KB/m.test(document.body.innerText))));
+  const n = () => page.evaluate(() => document.querySelectorAll('.picker-dialog, .picker-dialog-bg, .picker-escape').length);
+  for (const how of ['버튼', 'Esc', '바깥', '뒤로']) {
+    await page.click(tid('attach-drive-picker'));
+    const up = await page.waitForFunction(() => document.querySelector('.picker-dialog') && document.querySelector('.picker-escape'), { timeout: 20000 }).then(() => true).catch(() => false);
+    await b.sleep(1200);
+    if (how === '버튼') {
+      await shot(page, 'desk-picker');
+      const hit = await page.$eval('.picker-escape', (e) => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e; });
+      ok(`${env.k} — 닫기 버튼이 맨 위에 보임`, up && hit); await page.click('.picker-escape');
+    } else if (how === 'Esc') await page.keyboard.press('Escape');
+    else if (how === '바깥') await page.mouse.click(8, 400);
+    else await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')));
+    await b.sleep(700);
+    const re = await page.$eval(tid('attach-drive-picker'), (e) => { const r = e.getBoundingClientRect(); const h = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !e.disabled && (h === e || e.contains(h)); }).catch(() => false);
+    ok(`${env.k} — ${how}로 닫힘 · 첨부 창은 그대로 · 다시 누를 수 있음`, up && (await n()) === 0 && re, `열림 ${up} 남음 ${await n()} 다시 ${re}`);
+    if (!re) return;
+  }
+}
+
 async function run() {
   results.length = 0;
   const [[c]] = await sequelize.query("SELECT c.id FROM conversations c JOIN conversation_participants p ON p.conversation_id=c.id JOIN users u ON u.id=p.user_id WHERE c.business_id=? AND u.email='owner@test.planq.kr' AND c.status='active' ORDER BY c.id DESC LIMIT 1", { replacements: [BIZ] });
@@ -77,11 +148,12 @@ async function run() {
       const o = await openDrive(env, c.id); browser = o.browser; const page = o.page;
       const mode = await page.$eval(tid('attach-drive-picker'), (e) => e.dataset.pickMode);
       ok(`${env.k} — 방식 ${env.want}`, mode === env.want, mode);
-      if (env.want === 'embedded') { ok(`${env.k} — «새 창에서 고르기» 있음`, !!(await page.$(tid('attach-drive-picker-window')))); await shot(page, 'desk'); return; }
+      if (env.want === 'embedded') { ok(`${env.k} — «새 창에서 고르기» 있음`, !!(await page.$(tid('attach-drive-picker-window')))); await shot(page, 'desk'); await closeCase(env, page); return; }
       if (env.kakao) {
         await page.click(tid('attach-drive-picker')); await b.sleep(600);
         ok(`${env.k} — 바깥 브라우저 안내`, await page.evaluate(() => /사파리나 크롬|Safari or Chrome/.test(document.body.innerText))); return;
       }
+      if (env.app) { await appCase(env, page); return; }
       const { d, pop } = await pressPick(browser, page);
       const url = pop ? pop.url() : '(창 없음)';
       ok(`${env.k} — 구글 로그인 화면에 닿음(오류 아님)`, !!pop && /accounts\.google\.com/.test(url) && !/\/error/.test(url), url.slice(0, 90));

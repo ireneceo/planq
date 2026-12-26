@@ -98,6 +98,8 @@ export interface OpenPickerOptions {
   locale?: string;
   /** 여러 개 고르기. 첨부는 여러 개가 자연스럽다. */
   multiple?: boolean;
+  /** 우리 쪽 닫기 버튼 글자 */
+  closeLabel: string;
 }
 
 /**
@@ -114,6 +116,36 @@ export async function openGoogleDrivePicker(opts: OpenPickerOptions): Promise<Pi
 
   const P = google.picker;
   return new Promise<PickedFile[]>((resolve) => {
+    // ★ 닫는 길은 **우리가** 갖는다 (2026-12-26 Irene «이 화면이 뜨고 닫을 수도 없어») — 구글이 오류 화면을 그리면
+    //   그 안에는 닫기가 없고 취소 신호도 안 온다. 버튼 · 창 바깥 누르기 · Esc · 뒤로 넷 다 같은 finish 로 끝낸다.
+    let picker: any = null;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'picker-escape';
+    btn.dataset.testid = 'drive-picker-close';
+    btn.textContent = opts.closeLabel;
+    const finish = (files: PickedFile[]) => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('popstate', onLeave);
+      document.removeEventListener('click', onOutside, true);
+      btn.remove();
+      try { picker?.setVisible(false); picker?.dispose?.(); } catch { /* 이미 닫힘 */ }
+      document.querySelectorAll('.picker-dialog, .picker-dialog-bg').forEach((el) => el.remove());
+      resolve(files);
+    };
+    const onLeave = () => finish([]);
+    // 맨 앞(capture)에서 받아 여기서 끝낸다 — 아래 깔린 모달까지 같은 Esc 로 닫히지 않게.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault(); e.stopImmediatePropagation(); finish([]);
+    };
+    const onOutside = (e: MouseEvent) => {
+      if ((e.target as Element | null)?.closest?.('.picker-dialog-bg')) { e.stopPropagation(); finish([]); }
+    };
+    // 버튼은 body 에 붙는다 — 아래 모달의 «바깥 누르면 닫기» 가 이 누름을 받지 않게 막는다.
+    ['pointerdown', 'mousedown'].forEach((n) => btn.addEventListener(n, (e) => e.stopPropagation()));
+    btn.addEventListener('click', (e) => { e.stopPropagation(); finish([]); });
+
     // ★ 2026-09-10 (Irene): *"구글드라이브가 팀드라이브에서 가져오기로 되서 **공유드라이브만 열려.
     //   내 드라이브에서는 아무것도 선택 못해?**"*
     //   `setEnableDrives(true)` 를 준 **뷰 하나만** 두면 그 뷰가 공유 드라이브 쪽으로 열려
@@ -139,14 +171,14 @@ export async function openGoogleDrivePicker(opts: OpenPickerOptions): Promise<Pi
       .setCallback((data: any) => {
         if (data[P.Response.ACTION] === P.Action.PICKED) {
           const docs = data[P.Response.DOCUMENTS] || [];
-          resolve(docs.map((d: any) => ({
+          finish(docs.map((d: any) => ({
             id: d[P.Document.ID],
             name: d[P.Document.NAME],
             mimeType: d[P.Document.MIME_TYPE],
             sizeBytes: d.sizeBytes != null ? Number(d.sizeBytes) : null,
           })));
         } else if (data[P.Response.ACTION] === P.Action.CANCEL) {
-          resolve([]);
+          finish([]);
         }
       });
 
@@ -155,6 +187,11 @@ export async function openGoogleDrivePicker(opts: OpenPickerOptions): Promise<Pi
 
     // ★ 쌓임 순서는 index.css 의 `.picker-dialog(-bg)` 규칙이 정한다 — Picker 기본 z(1000·1001)는 앱 모달(1100)보다
     //   낮아 모달 안 첨부에서 뒤에 깔렸다(2026-09-11). 구글이 클래스 이름을 바꾸면 그 규칙도 같이 본다.
-    builder.build().setVisible(true);
+    picker = builder.build();
+    picker.setVisible(true);
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('popstate', onLeave);
+    document.addEventListener('click', onOutside, true);
+    document.body.appendChild(btn);
   });
 }

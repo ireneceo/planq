@@ -223,4 +223,8 @@ Q file(`ProjectGroups`)과 프로젝트>파일(`FolderTree`)은 **같은 행**�
 - **돌아왔다 ≠ 시작한 사람이 받았다** — 시작한 브라우저 쿠키가 있으면 바로, 없으면 고른 화면의 6자리(앱은 planq:// claim)를 시작한 계정이 내야 한다(주소를 남에게 보내 파일을 가져가는 길 차단).
 - 가져오기는 고를 때 로그인한 구글 계정의 토큰으로만 읽는다(연결 토큰으로 안 떨어진다). **연결 계정과 다르면 개인 Drive 와 같게**: 나만 보기(L1)·프로젝트 불가. 넓히는 것은 Irene 결정.
 - 토큰은 프로세스 메모리에만(재시작하면 «다시 골라 주세요»). 완료는 창이 닫혔는지로 보지 않고 서버에 되묻는다.
-- 회귀 `node dev-backend/scripts/check-drive-pick.js`(서버) · `node scripts/e2e/run.js --suite drivepick`(기기 10가지).
+- 회귀 `node dev-backend/scripts/check-drive-pick.js`(서버) · `node scripts/e2e/run.js --suite drivepick`(기기·앱 13가지).
+- **화면 안 창에는 우리 쪽 닫기가 있다**(2026-12-26 Irene «이 화면이 뜨고 닫을 수도 없어») — 구글 오류 화면은 닫기도 취소 신호도 없다. 버튼·Esc·바깥·뒤로 넷이 `utils/googlePicker` 의 같은 `finish` 로 끝난다.
+- **앱 판정이 «남의 앱 안» 판정보다 먼저** — 안드로이드 PlanQ 앱 UA 에도 `; wv)` 가 있다. `usesSystemBrowserAuth()` 를 보고 나서 `detectInAppBrowser()`.
+- **회사 Drive 목록은 PlanQ 사본을 뺀다**(`services/driveImportList`) — `drive.file` 로 보이는 범위는 «구글 계정 × 앱» 이라 같은 계정을 연결한 다른 워크스페이스·개발서버 파일까지 섞였다(559개 중 558개). 부모가 보이는 폴더면 PlanQ 사본. Drive 파일은 건드리지 않는다. ws6 에 올리는 카나리는 올린 파일을 스스로 치운다.
+- **폰·앱 확인 답은 어느 서버의 답인지 기록부터 읽는다** — 앱은 운영만 연다. `drive_picker_token_issued` = 옛 화면 안 창 · `drive_pick_started` = 새 창. «폰 확인 전 배포 금지» 로 두면 앱 사용자는 영영 확인할 수 없다(12-23~26 두 번 헛돌았다).

@@ -213,9 +213,9 @@ async function listDriveFiles(drive, { q, pageSize = 50, pageToken, parentId } =
   if (parentId) clauses.push(`'${parentId}' in parents`);
   const resp = await drive.files.list({
     q: clauses.join(' and '),
-    fields: 'nextPageToken, files(id, name, mimeType, size, modifiedTime, iconLink, webViewLink)',
+    fields: 'nextPageToken, files(id, name, mimeType, size, modifiedTime, iconLink, webViewLink, parents)',
     orderBy: 'modifiedTime desc',
-    pageSize: Math.min(Math.max(parseInt(pageSize, 10) || 50, 1), 100),
+    pageSize: Math.min(Math.max(parseInt(pageSize, 10) || 50, 1), 1000),
     pageToken: pageToken || undefined,
     supportsAllDrives: true,
     includeItemsFromAllDrives: true,
@@ -229,6 +229,7 @@ async function listDriveFiles(drive, { q, pageSize = 50, pageToken, parentId } =
       modified_at: f.modifiedTime,
       icon_link: f.iconLink || null,
       web_view_link: f.webViewLink || null,
+      parents: f.parents || [],
     })),
     next_page_token: resp.data.nextPageToken || null,
   };

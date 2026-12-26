@@ -131,6 +131,14 @@ async function run() {
       }
     } catch (e) { if (pg) await shot(pg, `${label}-error`).catch(() => null); ok(`[${label}] 실행`, false, e.message); } finally { if (browser) await browser.close(); }
   }
+  // 올린 시험 파일은 스스로 치운다 — ws6 은 실제 구글 계정에 연결돼 있어 남기면 회사 Drive 에 쌓인다(2026-12-26).
+  const [mine] = await sequelize.query('SELECT DISTINCT a.file_id id, f.uploader_id u FROM messages m JOIN message_attachments a ON a.message_id=m.id JOIN files f ON f.id=a.file_id WHERE m.content LIKE ? AND f.business_id=? AND f.deleted_at IS NULL', { replacements: [`[확인용]%${STAMP}`, BIZ] });
+  // 채팅으로 올린 것은 «나만 보기» 라 대표도 못 지운다 — 올린 사람으로 지운다
+  const mj = await (await fetch(`${API}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'member1@test.planq.kr', password: 'Test1234!' }) })).json();
+  const mt = mj.data?.token || mj.data?.access_token;
+  let left = 0;
+  for (const f of mine) { const r = await fetch(`${API}/api/files/${BIZ}/${f.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${Number(f.u) === M1 ? mt : tk}`, 'X-Workspace-Id': String(BIZ) } }); if (!r.ok) left += 1; }
+  ok('올린 시험 파일 치움', mine.length > 0 && left === 0, `${mine.length}개 중 못 치움 ${left}`);
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(`방 ${cid} · 고객 방 ${cl?.id}`);
   return results;

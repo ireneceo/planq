@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import OverflowMenu, { type OverflowItem } from '../../components/Common/OverflowMenu';
 import { downloadFromApi } from '../../utils/download';
-import { bulkDownloadZip } from '../../services/files';
+import { bulkDownloadZip, formatBytes } from '../../services/files';
 
 // 메일 상세 머리줄의 첨부 메뉴 — Irene 2026-10-23: *"맨 아래에 있는 파일 첨부 위치로 가는게 힘들어."*
 //   긴 스레드에서 첨부는 각 메시지 본문 맨 아래(MessageAttachments)에만 있다. 여기서는 스레드 전체 첨부를
@@ -13,7 +13,7 @@ import { bulkDownloadZip } from '../../services/files';
 type Att = { id: number; file_id: number | null; file_name: string; file_size: number };
 type Msg = { attachments?: Att[] };
 
-const kb = (n: number) => (n ? ` (${Math.round(n / 1024)} KB)` : '');
+const kb = (n: number) => (n ? ` (${formatBytes(n)})` : '');
 // 메뉴 항목은 한 줄(nowrap)이라 긴 파일명이 폰 폭을 넘는다 — 확장자는 남기고 가운데를 줄인다.
 const shortName = (name: string) => {
   if (name.length <= 40) return name;

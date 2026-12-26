@@ -10,6 +10,7 @@
 //
 // 미리보기 대상 화이트리스트: image/*(라이트박스) + application/pdf(브라우저 내장 뷰어). 그 외는 내려받기.
 //   SVG 는 <img> 컨텍스트로만 렌더된다 — iframe/object 는 스크립트 실행 표면이라 금지.
+import { formatBytes } from '../../services/files';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
@@ -166,7 +167,7 @@ const MessageAttachments: React.FC<Props> = ({ businessId, attachments }) => {
               >
                 <ClipIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></ClipIcon>
                 {a.file_name || (t('attachment.fallback', { defaultValue: '첨부파일' }) as string)}
-                {a.file_size ? ` (${Math.round(a.file_size / 1024)} KB)` : ''}
+                {a.file_size ? ` (${formatBytes(a.file_size)})` : ''}
               </Attachment>
               {canPreview && (
                 <AttachDownloadBtn

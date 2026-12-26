@@ -33,6 +33,8 @@ import { apiFetch } from '../../contexts/AuthContext';
 import { openGoogleDrivePicker, pickerConfigured } from '../../utils/googlePicker';
 import { canUseEmbeddedPicker, useDrivePickWindow } from '../../hooks/useDrivePickWindow';
 import DrivePickWaiting from './DrivePickWaiting';
+import { formatBytes } from '../../services/files';
+import { isTouchPrimary } from '../../utils/device';
 
 interface DriveFile {
   id: string;
@@ -77,6 +79,7 @@ const DriveImportSection: React.FC<Props> = ({
   const [doneIds, setDoneIds] = useState<Set<string>>(new Set());
   const [note, setNote] = useState<string | null>(null);
   const [embedded] = useState(() => canUseEmbeddedPicker() && pickerConfigured());
+  const [touch] = useState(isTouchPrimary);
   const win = useDrivePickWindow();
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -181,6 +184,7 @@ const DriveImportSection: React.FC<Props> = ({
         accessToken: String(j.data.access_token),
         locale: i18n.language,
         multiple: true,
+        closeLabel: t('attach.drive.pickerClose') as string,
       });
       if (picked.length === 0) return;               // 취소 — 조용히 돌아간다
       for (const p of picked) {
@@ -211,7 +215,7 @@ const DriveImportSection: React.FC<Props> = ({
     setNote(null);
     try {
       const got = await win.pick(businessId, scope);   // await 앞에 아무것도 두지 않는다 — 창이 막힌다
-      if (!got) return;                                // 취소
+      if (!got) { if (touch) setNote(t('attach.drive.pickAlt') as string); return; }   // 취소 — 폰은 다른 길을 알려 준다
       let all = true;
       for (const id of got.files) if (!(await importById(id, got.pickId))) { all = false; break; }
       if (all && got.otherAccount && !personal) setNote(t('attach.drive.pickOtherNote', { email: got.accountEmail || '' }) as string);
@@ -223,6 +227,7 @@ const DriveImportSection: React.FC<Props> = ({
         : code === 'pick_popup_blocked' ? 'attach.drive.pickPopupBlocked'
           : code === 'pick_nothing' ? 'attach.drive.pickNothing'
           : code === 'pick_expired' ? 'attach.drive.pickExpired' : 'attach.drive.pickerFailed') as string);
+      if (touch && code !== 'pick_in_app_browser') setNote(t('attach.drive.pickAlt') as string);
     } finally { setPicking(false); }
   };
 
@@ -291,7 +296,7 @@ const DriveImportSection: React.FC<Props> = ({
                           ? (t('attach.drive.importing') as string)
                           : done
                             ? (t('attach.drive.added') as string)
-                            : f.size ? `${Math.round(f.size / 1024)}KB` : ''}
+                            : f.size ? formatBytes(f.size) : ''}
                       </RowMeta>
                     </Row>
                   );
