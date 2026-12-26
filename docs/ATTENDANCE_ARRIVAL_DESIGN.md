@@ -100,3 +100,23 @@
 본인이 «묻기» 를 꺼도 폰의 열쇠는 다음 확인이나 24시간 재발급 때 지워진다(서버는 바로 끊고 알림도 안 보냄) · 키스토어가 잠깐 실패해도 열쇠를 지운다(앱을 열면 다시 받음 — 실기기에서 재부팅 직후 빈도를 볼 것) · 출시 빌드 허용 주소에 dev.planq.kr 포함(실해 없음).
 
 **앱을 낼 때 순서** — ① 이 서버 코드가 운영에 먼저 나간다(없으면 새 앱이 열쇠를 못 받을 뿐, 고장은 없음) ② Codemagic 첫 빌드가 iOS 컴파일을 증명한다 ③ 처리방침 문장 게시 + 스토어 신고 확인 ④ 스토어에 나간 뒤 운영 env `ARRIVAL_BG_RELEASED=1`(안 켜면 관리자 화면이 «위젯을 놓은 아이폰만» 이라고 계속 말한다).
+
+### 9.1 앱 빌드 뒤 확인 (2026-12-26 · [Opus] · 읽기만)
+- 빌드: iOS TestFlight 24 · Android 155, 둘 다 `07e18eafc`(기능 커밋 `19a15efe2` 포함) — iOS 첫 컴파일 성공(결과는 Irene 메모, 이 서버에서 Codemagic 을 직접 보지는 못함).
+- 운영: 확인 문이 떠 있음(열쇠 없이 401 `presence_token_invalid`). **도착 알림을 켠 워크스페이스 0곳 · 확인 열쇠 0 · 도착 알림 0** → 실기기 측정은 아직 못 함. 켜야 시작된다.
+- 스토어: 안드로이드 빌드는 Play 에 저절로 안 올라간다(codemagic.yaml publishing 주석) — aab 를 손으로 올린다. App Store 공개본은 1.0, 1.0.1(빌드 22)은 11-30 «심사 대기 중» 뒤 결과 모름. **빌드 24 도 버전이 1.0.1** — 1.0.1 이 통과돼 버리면 그 번호로 새로 못 내니 1.0.2 로 올려 다시 빌드한다.
+
+**스토어 신고 — 공식 문서 확인**(Play answer/10787469 · Apple app-privacy-details · FGS answer/13392821)
+| 곳 | 문서가 말하는 것 | 권고 |
+|---|---|---|
+| Play 데이터 보안 | «IP 로 위치를 알아내는 데 쓰면 그 위치 종류를 신고» · IP 로 추정한 위치도 대략적/정확한 위치에 포함 | **대략적 위치 = 수집함 · 공유 안 함 · 앱 기능 · 선택** |
+| App Store 개인정보 | 요청 처리 뒤 버리면 신고 안 함, 남기면 신고 | **대략적 위치(Coarse) = 앱 기능 · 사용자와 연결 · 추적 아님** — 출퇴근 기록에 «사무실/외부» 가 남으므로 |
+| Play 포그라운드 서비스 | 실제로 쓰는 서비스 종류만 선언 | 쓰지 않으므로 할 것 없음. 콘솔이 물으면 그때 답 |
+
+문서가 정하지 않는 것: «사무실이다/아니다» 라는 예·아니오 값도 위치인지, Play 에서 대략(3㎢ 이상)인지 정확인지. 권고는 빠뜨리지 않는 쪽을 고른 판단이다.
+근거는 새 앱만이 아니다 — 사무실 확인(12-13 부터)이 이미 결과를 저장한다(운영 2곳 켬 · 사무실 31 / 외부 6건). 지금 신고(«위치 ✕»)와 처리방침에도 빠져 있다.
+
+**처리방침 문장 — §7·§9 초안을 대신함(게시 전 Irene 확인)** 제1조 항목 하나로:
+- ko: «워크스페이스가 사무실 확인을 켠 경우: 출근·퇴근을 기록할 때 접속 IP 를 워크스페이스가 등록한 사무실 주소와 비교하고, 그 결과(사무실/외부)를 출퇴근 기록에 남깁니다. 사무실 도착 알림도 켠 경우에는 출근 전에 앱·위젯이 접속할 때(화면을 켜지 않았을 때 PlanQ 앱이 근무 시간대에 주기적으로 하는 확인 포함) 같은 비교를 해 출근 알림을 보냅니다. 비교한 IP 는 출퇴근 기록에 저장하지 않으며, 새 사무실 주소를 추천하기 위해 되돌릴 수 없는 값으로 바꾼 주소만 따로 14일 보관합니다. GPS 위치와 와이파이 이름은 수집하지 않습니다»
+- en: "If your workspace turns on office check: when you clock in or out, we compare your IP address with the office addresses your workspace registered and keep the result (office/outside) in your attendance record. If office arrival alerts are also on, we make the same comparison before you clock in whenever the app or widget connects — including periodic checks the PlanQ app makes during work hours while you are not using it — to send you a clock-in alert. The IP address is not stored in your attendance record; only a one-way hashed form is kept separately for 14 days to suggest new office addresses. We do not collect GPS location or Wi-Fi names."
+- 같이 고칠 곳: legal.json ko/en 제1조·제10조 변경 이력 · `PrivacyPolicy.tsx` 날짜 · `policyNotices.ts`(첫 배포 + 7일 이상) · common 띠 문구 ko/en.
