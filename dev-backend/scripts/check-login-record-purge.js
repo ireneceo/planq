@@ -3,6 +3,7 @@
 require('dotenv').config({ quiet: true });
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
+const { Op } = require('sequelize');
 if (process.env.NODE_ENV === 'production') { console.error('운영에서는 돌리지 않는다'); process.exit(1); }
 const { sequelize } = require('../config/database');
 const { RefreshToken, User } = require('../models');
@@ -20,10 +21,10 @@ const ok = (name, cond, extra = '') => { if (!cond) fail += 1; console.log(`${co
   const stamp = Date.now();
   const users = [];
   try {
-    for (const k of ['active', 'dormant']) {
+    for (const k of ['active', 'dormant', 'chain']) {
       users.push(await User.create({ name: `purge-${k}`, email: `purge-${k}-${stamp}@test.planq.kr`, password_hash: 'x', status: 'active' }));
     }
-    const [A, D] = users.map((u) => u.id);
+    const [A, D, C] = users.map((u) => u.id);
     const raws = {};
     const mk = async (key, user_id, f) => {
       const raw = jwt.sign({ userId: user_id, n: crypto.randomUUID() }, process.env.JWT_REFRESH_SECRET, { expiresIn: '365d' });
@@ -69,6 +70,20 @@ const ok = (name, cond, extra = '') => { if (!cond) fail += 1; console.log(`${co
     ok('마지막 접속·설치 앱·링크 열기 값 그대로', before === await snap());
     const again = await runLoginRecordPurge({ apply: true, onlyUserIds: [A, D] });
     ok('다시 돌려도 더 안 지움', again.deleted === 0);
+
+    // 묶음(1,000행) 경계 — 2,500행이 한 줄로 이어진 사슬(실제처럼 앞 행이 뒤 행을 가리킴) + 살아 있는 끝 행
+    const N = 2500;
+    await RefreshToken.bulkCreate(Array.from({ length: N }, (_, i) => ({
+      user_id: C, token_hash: `purge-chain-${stamp}-${i}`, client_kind: 'pwa', expires_at: ago(-200),
+      revoked_at: ago(150 - i / 100), revoked_reason: 'rotated', last_used_at: ago(150.01 - i / 100) })));
+    const tail = await mk('tail', C, { client_kind: 'pwa', expires_at: ago(-300), last_used_at: ago(0) });
+    await sequelize.query(`UPDATE refresh_tokens a JOIN (SELECT id, LEAD(id) OVER (ORDER BY id) nx FROM refresh_tokens WHERE user_id = :c) b ON b.id = a.id
+                              SET a.replaced_by_id = b.nx WHERE a.user_id = :c`, { replacements: { c: C } });
+    const linked = await RefreshToken.count({ where: { user_id: C, replaced_by_id: { [Op.ne]: null } } });
+    const big = await runLoginRecordPurge({ apply: true, onlyUserIds: [C] });
+    const rest = await RefreshToken.findAll({ where: { user_id: C }, attributes: ['id'], raw: true });
+    ok('묶음을 넘는 사슬 2,500행을 한 회차에 다 지우고 산 행만 남김', linked === N && big.deleted === N && big.held === 0 && big.failed === 0 && !big.truncated
+      && rest.length === 1 && rest[0].id === tail.id, JSON.stringify(big));
 
     // 갱신 — 진짜 HTTP
     const refresh = async (key, uid) => {

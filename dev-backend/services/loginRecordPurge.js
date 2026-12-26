@@ -38,18 +38,22 @@ async function dropLastUsed(rows) {
   }).map((r) => Number(r.id));
 }
 
-/** 남는 행이 후속으로 가리키는 id 를 뺀다. 빼면 그 행의 후속도 «남는 행이 가리키는» 것이 되므로 더 빠질 게 없을 때까지. */
+/**
+ * 남는 행이 후속으로 가리키는 id 를 뺀다. 빼면 그 행의 후속도 «남는 행이 가리키는» 것이 되므로 더 빠질 게 없을 때까지.
+ *   가리키는 행은 한 번만 읽고 가르기는 여기서 한다 — `IN (1000개) AND id NOT IN (1000개)` 는 실행 계획 세우기만 3.6초였다.
+ */
 async function dropReferenced(ids) {
-  let keep = ids;
-  while (keep.length) {
-    const [refs] = await sequelize.query(
-      'SELECT DISTINCT replaced_by_id AS id FROM refresh_tokens WHERE replaced_by_id IN (:ids) AND id NOT IN (:ids)',
-      { replacements: { ids: keep } });
-    if (!refs.length) break;
-    const held = new Set(refs.map((r) => Number(r.id)));
-    keep = keep.filter((id) => !held.has(id));
+  if (!ids.length) return ids;
+  const [refs] = await sequelize.query(
+    'SELECT id, replaced_by_id FROM refresh_tokens WHERE replaced_by_id IN (:ids)', { replacements: { ids } });
+  const del = new Set(ids);
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const r of refs) {
+      if (!del.has(Number(r.id)) && del.delete(Number(r.replaced_by_id))) changed = true;
+    }
   }
-  return keep;
+  return [...del];
 }
 
 /**
@@ -63,7 +67,7 @@ async function runLoginRecordPurge({
   onlyUserIds = null,
 } = {}) {
   const startedAt = Date.now();
-  const out = { mode: apply ? 'apply' : 'report', lock: 'acquired', days: KEEP_DAYS, candidates: 0, deleted: 0, held: 0, truncated: false, duration_ms: 0 };
+  const out = { mode: apply ? 'apply' : 'report', lock: 'acquired', days: KEEP_DAYS, candidates: 0, deleted: 0, held: 0, failed: 0, truncated: false, duration_ms: 0 };
   // GET_LOCK 은 연결에 묶인다 — 풀에서 다른 연결로 풀면 안 풀린다. 트랜잭션 하나로 같은 연결을 쥔다(지우기는 밖에서 묶음마다 확정).
   return sequelize.transaction(async (lockTx) => {
     const [[lockRow]] = await sequelize.query(`SELECT GET_LOCK('${LOCK_NAME}', 0) AS got`, { transaction: lockTx });
@@ -86,12 +90,13 @@ async function runLoginRecordPurge({
           out.held += ids.length - del.length;
           if (del.length) {
             // FK(NO ACTION)는 행마다 바로 검사한다 — 지울 행끼리의 연결을 먼저 끊어 순서와 무관하게 한다(한 트랜잭션)
+            //   한 묶음이 실패해도(그 사이 새로 연결됨 등) 그 묶음만 건너뛴다 — 다음 회차가 같은 조건으로 다시 집는다
             out.deleted += await sequelize.transaction(async (transaction) => {
               await sequelize.query('UPDATE refresh_tokens SET replaced_by_id = NULL WHERE id IN (:del)', { replacements: { del }, transaction });
               const [res] = await sequelize.query(
                 `DELETE rt FROM refresh_tokens rt WHERE rt.id IN (:del) AND ${ENDED}`, { replacements: { ...repl, del }, transaction });
               return Number(res?.affectedRows ?? 0);
-            });
+            }).catch((e) => { out.failed += del.length; console.warn('[login-record purge] 묶음 실패', e.message); return 0; });
           }
           await new Promise((r) => setTimeout(r, BATCH_PAUSE_MS));
         }
