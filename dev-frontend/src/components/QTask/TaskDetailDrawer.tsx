@@ -2185,9 +2185,9 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   const isAssignee = detailTask.assignee_id === myId;
                   const eHours = Number(detailTask.estimated_hours) || 0;
                   return (<>
-                    <MetaCell>
+                    <MetaCell $full data-testid="task-detail-est">
                       <MetaLabel>{t('detail.meta.est', '예측')}</MetaLabel>
-                      <MetaValueRow>
+                      <MetaValueRow $wrap>
                         <MetaNumInput key={`e-${detailTask.id}-${eHours}-${detailTask.latest_estimation_source||'none'}`}
                           type="number" step="0.5" min="0"
                           $ai={detailTask.latest_estimation_source === 'ai' && eHours > 0}
@@ -2219,7 +2219,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                         )}
                       </MetaValueRow>
                     </MetaCell>
-                    <MetaCell>
+                    <MetaCell $full data-testid="task-detail-act">
                       <MetaLabel>{t('detail.meta.act', '실제')}
                         {/* 자동 누적 안내 — 상시 상자 대신 ⓘ 를 누르면 아래에 펼친다(터치에서도 열린다). */}
                         <MetaInfoBtn type="button" aria-expanded={timeHintOpen}
@@ -3707,7 +3707,7 @@ const MsDiamond = styled.span<{ $on: boolean }>`
 `;
 const MsToggleLbl = styled.span<{ $on?: boolean }>`font-size: 0.75rem; font-weight: 700; color: ${(p) => (p.$on ? '#92400E' : '#94A3B8')};`;
 // 모든 셀 값 영역 height 통일 (28px) — progress range(8px) 와 hour input(28px) 시각 정렬 일치
-const MetaValueRow = styled.div`display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 32px;`;
+const MetaValueRow = styled.div<{ $wrap?: boolean }>`display: flex; ${p => p.$wrap ? 'flex-wrap: wrap;' : ''} align-items: center; gap: 6px; min-width: 0; min-height: 32px;`;
 // 시간 자동 누적 상시 안내 — MetaGrid 아래. caption 톤, 1줄.
 const TimeAutoHint = styled.div`
   display: flex; align-items: center; gap: 6px;
@@ -3743,7 +3743,7 @@ const MetaRecurOptions = styled.div`
   padding-top: 4px; border-top: 1px dashed #E2E8F0;
 `;
 const MetaNumInput = styled.input.attrs({ type: 'number', step: '0.5', min: '0' })<{ $ai?: boolean }>`
-  width: 64px; min-width: 0;
+  width: 64px; flex-shrink: 0;  /* 반 칸(값 ≈122px)에는 표지·단추가 같이 못 들어가 숫자가 18px 로 눌렸다 — 예측·실제는 한 줄 전체($full) */
   height: 28px; padding: 3px 8px;
   font-size: 0.8125rem;
   color: ${p => p.$ai ? '#94A3B8' : '#0F172A'};
