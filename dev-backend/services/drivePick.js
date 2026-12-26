@@ -34,7 +34,12 @@ const cookieName = (id) => `pq_dpick_${id.slice(0, 10)}`;
 
 function sweep() {
   const now = Date.now();
-  for (const [id, s] of sessions) if (now > s.expiresAt) sessions.delete(id);
+  for (const [id, s] of sessions) {
+    if (now <= s.expiresAt) continue;
+    // 구글이 돌려보내지 않은 것도 남긴다 — 안 그러면 «시작만 있고 아무 기록 없음» 이 된다(2026-12-26)
+    if (s.status === 'waiting') console.warn(`[drive/pick] never returned from google biz=${s.businessId} user=${s.userId} app=${s.app}`);
+    sessions.delete(id);
+  }
 }
 setInterval(sweep, 60 * 1000).unref();
 

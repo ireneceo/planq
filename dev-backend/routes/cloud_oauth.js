@@ -45,7 +45,7 @@ router.get('/callback/gdrive', async (req, res) => {
   if (pickId) {
     const out = await drivePick.handleCallback(pickId, req.query, req.cookies);
     // 구글이 무엇을 돌려줬는지 — 이름만(값에는 code·파일 id 가 있다)
-    if (out.result === 'failed') console.warn('[drive/pick] failed:', out.reason, 'keys=', Object.keys(req.query).filter((k) => /^[a-z_]{1,30}$/.test(k)).join(','));
+    if (!['picked', 'pending_claim'].includes(out.result)) console.warn('[drive/pick]', `${out.result}:`, out.reason || '-', 'keys=', Object.keys(req.query).filter((k) => /^[a-z_]{1,30}$/.test(k)).join(','));
     if (out.result === 'picked' || out.result === 'pending_claim') {
       const s = out.session;
       logAudit(req, { action: 'drive_pick_selected', targetType: 'external_connection', userId: s.userId, businessId: s.businessId,
@@ -126,6 +126,7 @@ router.get('/callback/gdrive', async (req, res) => {
     //   → Workspace Files·Conversations·Q Note 가 이름으로 찾아 두 워크스페이스 파일이 한 폴더에 섞였다.
     //   ensureRootFolder 는 표식(planqBusinessId) → 이름(남이 쓰는 루트 제외) → 새로 만들기 + 표식 순이다.
     //   행이 저장돼 있어야 그 안의 token.update 가 먹으므로 먼저 save 한다.
+    record.last_error = null; record.last_error_at = null;   // 재연결 성공 — «다시 연결» 배지 해제(캘린더 콜백과 같다)
     await record.save();
     if (!record.root_folder_id) {
       const biz = await Business.findByPk(parsed.businessId);

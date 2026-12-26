@@ -97,7 +97,7 @@ async function appCase(env, page) {
     if (/\/api\/drive\/import$/.test(u)) { imported.push(JSON.parse(r.postData())); return json({ file_id: 900001 }); }
     return r.continue();
   });
-  const press = async () => { const w = page.waitForResponse((r) => r.url().includes('/pick/start'), { timeout: 15000 }); await page.$eval(tid('attach-drive-picker'), (e) => e.click()); const j = await (await w).json(); await b.sleep(900); return j.data; };
+  const press = async (again = true) => { const w = page.waitForResponse((r) => r.url().includes('/pick/start'), { timeout: 15000 }); await page.$eval(tid('attach-drive-picker'), (e) => e.click()); const res = await w; if (res.status() === 429 && again) { await b.sleep(61000); return press(false); }   /* 1분 10번 한도 — 기기 여럿이 한 계정을 쓴다 */ const j = await res.json(); await b.sleep(900); return j.data; };
   const d1 = await press().catch(() => null);
   ok(`${env.k} — 앱으로 시작(app:true · 카톡 안내 없음)`, !!d1 && sent[0]?.app === true, JSON.stringify(sent[0] || 'start 없음'));
   if (!d1) return;
@@ -137,6 +137,14 @@ async function closeCase(env, page) {
     ok(`${env.k} — ${how}로 닫힘 · 첨부 창은 그대로 · 다시 누를 수 있음`, up && (await n()) === 0 && re, `열림 ${up} 남음 ${await n()} 다시 ${re}`);
     if (!re) return;
   }
+  // 끊긴 연결 — 못 여는 버튼을 두지 않고 «다시 연결» 을 말한다
+  await page.setRequestInterception(true);
+  page.on('request', (r) => (/\/api\/drive\/files/.test(r.url()) ? r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: { connected: false, reason: 'workspace_drive_reconnect', files: [] } }) }) : r.continue()));
+  await page.click(tid('attach-drive-toggle')); await b.sleep(300); await page.click(tid('attach-drive-toggle'));
+  await page.waitForSelector(tid('attach-drive-off'), { timeout: 8000 }).catch(() => null);
+  const txt = await page.$eval(tid('attach-drive-off'), (e) => e.innerText).catch(() => '');
+  ok(`${env.k} — 끊긴 연결은 «다시 연결» 안내 · 버튼 없음`, /다시 연결|Reconnect/.test(txt) && !(await page.$(tid('attach-drive-picker'))), txt);
+  await shot(page, 'desk-broken');
 }
 
 async function run() {

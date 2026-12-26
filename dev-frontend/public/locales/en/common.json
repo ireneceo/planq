@@ -1065,6 +1065,8 @@
       "importing": "Importing...",
       "added": "Added",
       "empty": "The list below shows only files already opened with PlanQ. For anything else in My Drive or a shared drive, use Browse Drive above.",
+      "broken": "The company Drive connection has stopped working. Trying again won't help — an owner needs to click Reconnect in Settings › Files & integrations.",
+      "brokenPersonal": "Your Drive connection has stopped working. Reconnect it in My profile › Integrations.",
       "notConnected": "Company Drive isn't connected. An owner connects it in Settings › Files & integrations.",
       "notConnectedPersonal": "My Drive isn't connected. Connect it in My profile › Integrations.",
       "loadFailed": "Couldn't load your Drive files",

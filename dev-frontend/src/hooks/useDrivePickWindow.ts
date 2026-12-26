@@ -83,7 +83,7 @@ export function useDrivePickWindow() {
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(String(j?.message || 'pick_failed'));
-      if (!j?.data?.connected) throw new Error('drive_not_connected');
+      if (!j?.data?.connected) throw new Error(/_reconnect$/.test(String(j?.data?.reason)) ? 'drive_reconnect' : 'drive_not_connected');
       id = String(j.data.pick_id);
       if (win) win.location.href = String(j.data.url);
       // iOS 로그인 창은 닫힐 때까지 안 돌아온다 — 기다리지 않고 바로 되묻기를 시작한다.

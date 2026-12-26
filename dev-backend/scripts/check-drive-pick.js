@@ -120,6 +120,16 @@ const ok = (name, c, extra = '') => { n += 1; if (!c) bad += 1; console.log(`${c
     const o = await begin(owner); pick._sessions.get(o.id).expiresAt = 1; const po = await back(o.state, { code: 'c', picked_file_ids: F1 }, o.ck); ok('만료 → 연결 처리로 안 새고 만료 화면', po.s === 200 && po.t.includes('시간이 지났습니다'));
     const q = await begin(owner); await call('DELETE', `/api/drive/pick/${q.id}`, owner); ok('그만두기 → 404', (await call('GET', `/api/drive/pick/${q.id}`, owner)).s === 404);
     ok('사람당 3개까지', [...pick._sessions.values()].filter((s) => s.userId === pick._sessions.get(m.id)?.userId).length <= 3);
+    // 구글이 거절한 연결 — «잠시 후 다시» 가 아니라 «다시 연결» 로 말해야 한다(2026-12-26 ws3 실사례)
+    const realAuth = gdrive.getAuthClient; const realRec = gdrive.recordTokenError; let recorded = null;
+    gdrive.recordTokenError = async (_t, e) => { recorded = e.message; };
+    gdrive.getAuthClient = async () => ({ getAccessToken: async () => { throw new Error('invalid_grant'); } });
+    const off = [await call('GET', `/api/drive/files?business_id=${WS}&scope=workspace`, owner), await call('GET', `/api/drive/picker-token?business_id=${WS}&scope=workspace`, owner), await call('POST', '/api/drive/pick/start', owner, { business_id: WS, scope: 'workspace' })];
+    ok('끊긴 연결 → 목록·화면 안 창·새 창 셋 다 «다시 연결»', off.every((r) => r.s === 200 && r.j.data.connected === false && r.j.data.reason === 'workspace_drive_reconnect') && recorded === 'invalid_grant', off.map((r) => r.j));
+    gdrive.getAuthClient = async () => ({ getAccessToken: async () => { throw new Error('ETIMEDOUT'); } });
+    const net = await call('GET', `/api/drive/picker-token?business_id=${WS}&scope=workspace`, owner);   // start 는 1분 10번 한도에 걸린다
+    ok('대조군 — 잠깐의 네트워크 오류는 끊김으로 안 본다', net.s === 502 && !/reconnect/.test(net.t), net);
+    gdrive.getAuthClient = realAuth; gdrive.recordTokenError = realRec;
     // 가져오기 목록 — PlanQ 가 올린 사본은 빼고, 사용자가 골라 연 파일만(services/driveImportList)
     const imp2 = require('../services/driveImportList');
     const DIR = 'application/vnd.google-apps.folder';

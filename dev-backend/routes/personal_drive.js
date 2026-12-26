@@ -35,6 +35,14 @@ async function assertBusinessMember(req, bizId) {
 }
 
 /**
+ * 끊긴 연결인가 — 끊겼으면 그 오류, 아니면 null. 만료된 토큰이면 여기서 새로 받는다(살아 있으면 구글을 안 부른다).
+ * ★ 2026-12-26: 구글이 거절한 연결(invalid_grant)을 «ok» 로 넘겨 화면이 «잠시 후 다시» 라고 했다 — 다시 해도 영영 안 된다.
+ */
+async function connectionDead(auth) {
+  try { await auth.getAccessToken(); return null; } catch (e) { return gdrive.isAuthDead(e) ? e : null; }
+}
+
+/**
  * 요청의 scope 로 Drive 클라이언트를 만든다. 목록과 가져오기가 **같은 함수**를 부른다 —
  * 두 곳이 갈라지면 "목록엔 보이는데 가져오면 없다" 가 된다.
  * @returns {{ ok:true, drive, auth, scope, label } | { ok:false, code, status }}
@@ -52,6 +60,7 @@ async function resolveDrive(req, bizId, scope) {
     });
     if (!conn) return { ok: false, code: 'personal_drive_not_connected', status: 400 };
     const auth = await personalOauth.getAuthedClient(conn);
+    if (await connectionDead(auth)) return { ok: false, code: 'personal_drive_reconnect', status: 400 };
     return {
       ok: true, scope: 'personal', label: conn.account_email || null, auth,
       drive: require('googleapis').google.drive({ version: 'v3', auth }),
@@ -62,6 +71,11 @@ async function resolveDrive(req, bizId, scope) {
   const token = await BusinessCloudToken.findOne({ where: { business_id: bizId, provider: 'gdrive' } });
   if (!token) return { ok: false, code: 'workspace_drive_not_connected', status: 400 };
   const auth = await gdrive.getAuthClient(token);
+  const dead = await connectionDead(auth);
+  if (dead) {
+    await gdrive.recordTokenError(token, dead);   // 설정 화면의 «다시 연결» 배지와 같은 근거
+    return { ok: false, code: 'workspace_drive_reconnect', status: 400 };
+  }
   const drive = require('googleapis').google.drive({ version: 'v3', auth });
   // ★ 루트 폴더를 보장한다 — 저장된 id 가 낡으면 그 아래 전부 404 가 나고
   //   화면에는 "연동이 끊겼다" 로 보인다(2026-09-07 실사례: 폴더는 멀쩡했고 id 만 옛것이었다).
@@ -101,6 +115,8 @@ async function listHandler(req, res, next, forcedScope) {
       return successResponse(res, { connected: true, scope, account_email: r.label, ...out });
     } catch (e) {
       console.error(`[drive/files] ${scope} fetch failed biz=${bizId}`, e.message);
+      // 토큰 기한은 남았는데 사용자가 구글에서 연결을 끊은 경우 — 부를 때에야 안다
+      if (gdrive.isAuthDead(e)) return successResponse(res, { connected: false, scope, reason: `${scope}_drive_reconnect`, files: [], next_page_token: null });
       return errorResponse(res, `drive_fetch_failed: ${e.message}`, 502);
     }
   } catch (err) { next(err); }

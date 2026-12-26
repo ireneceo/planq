@@ -661,6 +661,11 @@ async function recordTokenError(token, err) {
   } catch (_) { /* ignore */ }
 }
 
+/** 구글이 이 연결을 더는 안 받는가 — 다시 연결해야 풀린다. 네트워크·한도 오류는 아니다. */
+function isAuthDead(err) {
+  return /invalid_grant|unauthorized_client|invalid[_ ]credentials|insufficient authentication/i.test(String((err && err.message) || err || ''));
+}
+
 async function clearTokenError(token) {
   try {
     if (token.last_error) await token.update({ last_error: null, last_error_at: null });
@@ -679,6 +684,7 @@ module.exports = {
   canWriteInto,
   recordTokenError,
   clearTokenError,
+  isAuthDead,
   buildAuthUrl,
   parseState,
   exchangeCodeForTokens,

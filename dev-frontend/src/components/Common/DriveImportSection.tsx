@@ -69,6 +69,7 @@ const DriveImportSection: React.FC<Props> = ({
   const [picking, setPicking] = useState(false);
   const [open, setOpen] = useState(!!defaultOpen);
   const [connected, setConnected] = useState<boolean | null>(null);
+  const [broken, setBroken] = useState(false);     // 연결은 있는데 구글이 거절 — «다시 연결» 이 답
   const [files, setFiles] = useState<DriveFile[]>([]);
   const [q, setQ] = useState('');
   // 지금 목록을 만든 검색어 — 하이라이트는 입력 중인 글자가 아니라 이 값으로 칠한다(디바운스 사이 어긋남 방지).
@@ -94,6 +95,7 @@ const DriveImportSection: React.FC<Props> = ({
       if (!r.ok) { setError(t('attach.drive.loadFailed') as string); return; }
       const j = await r.json();
       setConnected(!!j?.data?.connected);
+      setBroken(/_reconnect$/.test(String(j?.data?.reason)));
       setFiles(j?.data?.files || []);
       setShownQ(keyword);
     } catch {
@@ -115,6 +117,8 @@ const DriveImportSection: React.FC<Props> = ({
   const reasonText = useCallback((reason: string) => (
     reason === 'pick_other_account_project'
       ? (t('attach.drive.pickOtherProject') as string)
+      : reason.endsWith('_reconnect')
+        ? (t(personal ? 'attach.drive.brokenPersonal' : 'attach.drive.broken') as string)
       : reason === 'pick_expired'
         ? (t('attach.drive.pickExpired') as string)
       : reason.startsWith('google_export_too_large')
@@ -128,7 +132,7 @@ const DriveImportSection: React.FC<Props> = ({
         : reason.startsWith('storage_quota_exceeded')
           ? (t('attach.drive.quota') as string)
           : (t('attach.drive.importFailed') as string)
-  ), [t]);
+  ), [t, personal]);
 
   /** Drive file id 하나를 PlanQ File 로 들인다. 목록·Picker 가 **같은 함수**를 부른다. */
   const importById = useCallback(async (driveFileId: string, pickId?: string): Promise<boolean> => {
@@ -174,10 +178,8 @@ const DriveImportSection: React.FC<Props> = ({
       if (!r.ok) { setError(t('attach.drive.pickerFailed') as string); return; }
       const j = await r.json().catch(() => ({}));
       if (!j?.data?.connected) {
-        setConnected(false);
-        setError(personal
-          ? (t('attach.drive.notConnectedPersonal') as string)
-          : (t('attach.drive.notConnected') as string));
+        setConnected(false);                          // 까닭은 아래 안내가 말한다
+        setBroken(/_reconnect$/.test(String(j?.data?.reason)));
         return;
       }
       const picked = await openGoogleDrivePicker({
@@ -222,12 +224,12 @@ const DriveImportSection: React.FC<Props> = ({
       if (open) void load(q);
     } catch (e) {
       const code = e instanceof Error ? e.message : '';
-      if (code === 'drive_not_connected') setConnected(false);
+      if (code === 'drive_not_connected' || code === 'drive_reconnect') { setConnected(false); setBroken(code === 'drive_reconnect'); }
       else setError(t(code === 'pick_in_app_browser' ? 'attach.drive.pickInApp'
         : code === 'pick_popup_blocked' ? 'attach.drive.pickPopupBlocked'
           : code === 'pick_nothing' ? 'attach.drive.pickNothing'
           : code === 'pick_expired' ? 'attach.drive.pickExpired' : 'attach.drive.pickerFailed') as string);
-      if (touch && code !== 'pick_in_app_browser') setNote(t('attach.drive.pickAlt') as string);
+      if (touch && !['pick_in_app_browser', 'drive_not_connected', 'drive_reconnect'].includes(code)) setNote(t('attach.drive.pickAlt') as string);
     } finally { setPicking(false); }
   };
 
@@ -251,9 +253,9 @@ const DriveImportSection: React.FC<Props> = ({
       {open && (
         <Panel>
           {connected === false ? (
-            <Hint>{personal
-              ? (t('attach.drive.notConnectedPersonal') as string)
-              : (t('attach.drive.notConnected') as string)}</Hint>
+            <Hint data-testid="attach-drive-off">{t(broken
+              ? (personal ? 'attach.drive.brokenPersonal' : 'attach.drive.broken')
+              : (personal ? 'attach.drive.notConnectedPersonal' : 'attach.drive.notConnected')) as string}</Hint>
           ) : (
             <>
               {/* ★ 목록보다 **위**에 둔다 — 목록에 없는 파일을 찾으러 온 사람이 먼저 만나야 한다.
