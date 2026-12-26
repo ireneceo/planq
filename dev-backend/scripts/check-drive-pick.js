@@ -46,7 +46,8 @@ const ok = (name, c, extra = '') => { n += 1; if (!c) bad += 1; console.log(`${c
   const F1 = `${MARK}_file_one_aaaaa`; const F2 = `${MARK}_file_two_bbbbb`;
 
   let made = null; let prev = null;
-  const rowSnap = async () => JSON.stringify(await BusinessCloudToken.findAll({ where: { provider: 'gdrive' }, raw: true, order: [['id', 'ASC']] }));
+  const rowSnap = async () => JSON.stringify(await BusinessCloudToken.findAll({ where: { provider: 'gdrive' }, raw: true, order: [['id', 'ASC']],
+    attributes: { exclude: ['access_token', 'expires_at', 'updated_at'] } }));   // 구글 토큰이 저절로 갱신되면 이 셋은 바뀌는 것이 맞다
   try {
     prev = await BusinessCloudToken.findOne({ where: { business_id: WS, provider: 'gdrive' } });
     if (prev) { console.log('ws 6 에 진짜 연결이 있다 — 메일만 메모리에서 바꿔 본다'); }
@@ -108,6 +109,13 @@ const ok = (name, c, extra = '') => { n += 1; if (!c) bad += 1; console.log(`${c
     ok('기다림 쿠키도 같이 길다', Number((late.cookie.match(/Max-Age=(\d+)/i) || [])[1]) >= 88 * 60, late.cookie);
     const lc = await begin(member); await back(lc.state, { code: 'c', picked_file_ids: F1 });
     ok('6자리 숫자는 10분 그대로', pick._sessions.get(lc.id).expiresAt - Date.now() <= 10 * 60000);
+    // 자리가 꽉 차면 가장 오래된 «고르는 중» 만 비운다 — 이미 고른 것은 안 버린다
+    const keep = new Map(pick._sessions); pick._sessions.clear();
+    const fill = (i, status) => pick._sessions.set(`x${i}`, { userId: -i - 1, status, expiresAt: Date.now() + 1e6 });
+    fill(0, 'picked'); for (let i = 1; i < 500; i += 1) fill(i, 'waiting');
+    const full = pick.start({ userId: -9999, businessId: WS, scope: 'workspace' });
+    ok('꽉 차면 오래된 «고르는 중» 만 비움', !!full && pick._sessions.has('x0') && !pick._sessions.has('x1') && pick._sessions.has('x2'));
+    pick._sessions.clear(); keep.forEach((v, k) => pick._sessions.set(k, v));
     ok('5번 틀리면 폐기', last.s === 404 && !pick._sessions.has(d.id));
 
     // 앱
