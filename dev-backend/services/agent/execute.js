@@ -46,7 +46,7 @@ function audit(p, tool, args, result) {
     targetId: result?.target_id || p.businessId,
     newValue: {
       // 앱 안 Cue 는 로그인 세션이 근거다(OAuth 동의 없음) — «AI 가 한 일» 필터는 외부·Cue 를 같이 본다
-      acting_for: { instructed_by: p.userId, permission_basis: p.provider === 'cue' ? 'session' : (p.service ? 'service_key' : 'oauth_grant'), provider: p.provider, client_id: p.clientId, grant_id: p.grantId },
+      acting_for: { instructed_by: p.userId, permission_basis: p.serverRun ? 'cue_job' : p.provider === 'cue' ? 'session' : (p.service ? 'service_key' : 'oauth_grant'), provider: p.provider, client_id: p.clientId, grant_id: p.grantId, ...(p.serverRun ? { job_id: p.jobId } : {}) },
       args: maskArgs(args, { lengthOnly: require('../cueAgent/runner').isCueRunner(p) }),
       result: { ok: result?.ok !== false, code: result?.code || null, replayed: !!result?.replayed },
     },
@@ -116,6 +116,8 @@ async function runTool(p0, name, rawArgs, opts = {}) {
   const cueRunner = require('../cueAgent/runner');
   const isRunner = cueRunner.isCueRunner(p);
   if (tool.cueOnly && !(isRunner && require('../cueAgentFlag').isOn(p.businessId))) return envelope(err('NOT_FOUND', 'unknown_tool'));
+  // 서버 실행은 정해진 도구만(serverTools.TOOLSET) — 밖은 «없는 도구»
+  if (p && p.serverRun && !require('../cueAgent/serverTools').TOOLSET.includes(tool.name)) return envelope(err('NOT_FOUND', 'unknown_tool'));
   // Cue 전용 연결은 업로드 길 전부 막음(§3-1 (a)) — 인자 검사보다 먼저(무엇을 보내든 같은 거절)
   if (isRunner && cueRunner.UPLOAD_TOOLS.has(tool.name)) return envelope(err('PERMISSION_DENIED', 'cue_upload_blocked'));
   let args = rawArgs || {};
@@ -124,10 +126,13 @@ async function runTool(p0, name, rawArgs, opts = {}) {
   let execFp = null;
   // 외부 앱만 — 호출마다 대상 워크스페이스(docs/AI_AGENT_MULTI_WORKSPACE_DESIGN.md). Cue 는 workspace_id 를 떼지 않는다 —
   //   도구 입력에 그 칸이 없으므로 아래 .strict() 가 거절한다(Cue 는 로그인 세션의 워크스페이스뿐, Fable 2).
-  const external = !!p && p.provider !== 'cue';
+  //   서버 실행(p.serverRun)은 일감의 워크스페이스 한 곳뿐이라 같은 갈래다.
+  const external = !!p && p.provider !== 'cue' && !p.serverRun;
   let wsLabel = null;
   try {
     if (!cfg.enabledFor(p)) throw err('AUTH_REQUIRED', 'agent_disabled');
+    // 서버 실행 — 읽기 도구도 매번 «이 일감을 아직 쥐고 있고 이 사람이 지금도 쓸 수 있나» 를 본다
+    if (p.serverRun) await cueRunner.serverJobOf(p).catch((e) => { throw e instanceof cueRunner.RunnerDenied ? err('PERMISSION_DENIED', e.code, e.extra) : e; });
     if (external) {
       const { workspace_id: wsArg, ...restArgs } = args;
       // Cue 전용 연결은 워크스페이스 1곳에 묶인다 — 다른 값은 해석하지 않고 거절(§3-1 · T44)
@@ -193,7 +198,8 @@ async function runTool(p0, name, rawArgs, opts = {}) {
       if (!cfg.writeEnabledFor(p)) throw err('PERMISSION_DENIED', 'agent_write_disabled');
       // 앱 안 Cue 의 카드 실행(meter:false)은 한도를 안 본다 — 카드를 낸 턴이 이미 셌고, 한도 끝 턴의 카드가 422 로 막히면 낸 값을 못 쓴다.
       // 서버 열쇠는 한도·사용 기록 밖(FIX-6) — LLM 비용이 없고 Cue 행동이 아니다. 한도가 차서 닫기가 막히면 확인필요에 닫히지 않는 요청이 남는다.
-      if (!(p.provider === 'cue' && p.meter === false) && !service) {
+      // 서버 실행(p.serverRun)도 안 본다 — 회사 «에이전트 사용량(원)» 으로 따로 센다(agentMeter). 기존 Cue 횟수에 막히거나 더해지지 않는다.
+      if (!(p.provider === 'cue' && p.meter === false) && !service && !p.serverRun) {
         const plan = require('../plan');
         const can = await plan.can(p.businessId, 'use_cue', { actions: 1, actionType: 'agent_tool' });   // 무게 0(2026-12-06) — 기록과 같은 표라 한도로 막지 않는다
         if (!can.ok) throw err('QUOTA_EXCEEDED', can.reason || 'quota', { limit: can.limit ?? null, current: can.current ?? null });
@@ -202,6 +208,7 @@ async function runTool(p0, name, rawArgs, opts = {}) {
       // Cue 전용 연결의 쓰기 = 기본 거부(§3-4) — 일감 묶기 · 업로드 차단 · 이미지 거절 · cueFree 아니면 승인 1회 소비(실행 전 원자 UPDATE).
       //   승인을 소비했으면 확인 2단계 토큰 대신 사람이 확인한 것과 같은 길로 넘긴다(기존 2단계 토큰만으로는 통과하지 못한다).
       if (isRunner) {
+        if (p.serverRun && cueRunner.remoteImage(args)) throw err('VALIDATION_ERROR', 'cue_remote_image_rejected', { hint: 'Images from web addresses are not allowed. Write text only.' });
         if (cueRunner.binaryish(args)) throw err('VALIDATION_ERROR', 'cue_binary_rejected', { hint: 'Images and encoded files are not accepted on this connection. Send text only.' });
         if (!tool.cueOnly) {
           try {
@@ -224,7 +231,9 @@ async function runTool(p0, name, rawArgs, opts = {}) {
       //   1차엔 그 값이 없으므로 넣으면 토큰이 영영 안 맞는다(2026-12-10 Fable 차단 2). 그 칸은 핸들러가 직접 비교해 지킨다.
       const fpRest = Array.isArray(tool.confirmFpOmit) && tool.confirmFpOmit.length
         ? Object.fromEntries(Object.entries(rest).filter(([key]) => !tool.confirmFpOmit.includes(key))) : rest;
-      const fp = crypto.createHash('sha256').update(`${p.grantId}|${p.businessId}|${name}|${stableStringify(fpRest)}`).digest('hex');
+      // 같은 요청 판정의 주인 — 연결(grant). 서버 실행은 연결이 없으므로 일감(과 승인 1건)마다 다르게: 다른 일감·다른 승인의 결과를 돌려주지 않는다
+      const owner = p.serverRun ? `cuejob:${p.jobId}:${p.approvalId || 0}` : p.grantId;
+      const fp = crypto.createHash('sha256').update(`${owner}|${p.businessId}|${name}|${stableStringify(fpRest)}`).digest('hex');
       execFp = fp;
 
       // MEDIUM — 확인 2단계(설계 §7, provider 와 무관). 토큰 없이 오면 **실행하지 않고** 미리보기 + 1회용 토큰을 준다.
@@ -245,7 +254,7 @@ async function runTool(p0, name, rawArgs, opts = {}) {
       //   결과를 기억하면 A→B→A 의 마지막 A 가 실행 안 되고 «성공» 으로 돌아온다(2026-11-20 실측, 11-24 Fable 설계).
       //   순차 재호출은 다시 실행된다(같은 값이면 핸들러가 변경 없음으로 끝난다). 동시 두 번은 in_progress 로 막힌다.
       lockOnly = tool.dedupe === 'state' && !k && !ct;
-      idemKey = crypto.createHash('sha256').update(`${p.grantId}|${p.businessId}|${name}|${k || (ct ? `${ct}|${fp}` : stableStringify(rest))}`).digest('hex');
+      idemKey = crypto.createHash('sha256').update(`${owner}|${p.businessId}|${name}|${k || (ct ? `${ct}|${fp}` : stableStringify(rest))}`).digest('hex');
       const fresh = await store.setIfAbsent('agent_idem', idemKey, { status: 'pending', fp }, lockOnly ? LOCK_TTL_MS : IDEM_TTL_MS);
       if (!fresh) {
         const row = await store.get('agent_idem', idemKey);
@@ -297,7 +306,7 @@ async function runTool(p0, name, rawArgs, opts = {}) {
       if (lockOnly) await store.del('agent_idem', idemKey).catch(() => {});
       else await store.update('agent_idem', idemKey, { status: 'done', fp: execFp, result: data, ...target }).catch(() => {});
       // Cue 카드·업무 묶음 실행(p.meter === false, provider cue 한정)은 계량하지 않는다 — 카드를 낸 /help 턴이 1회 계량했다.
-      if (!(p.provider === 'cue' && p.meter === false) && !service) {
+      if (!(p.provider === 'cue' && p.meter === false) && !service && !p.serverRun) {
         const { recordUsage } = require('../cue_orchestrator');
         recordUsage(p.businessId, 'agent_tool', 'gpt-6-luna', 0, 0, { userId: p.userId }).catch((e) => console.warn('[agent usage]', e.message));
       }

@@ -365,7 +365,7 @@ async function sendMailDraft(p, a) {
   // 보낸 초안은 지운다(화면이 보낸 뒤 DELETE /email-drafts 로 하는 일과 같다)
   await require('../../mailDrafts').deleteDraft({ businessId: p.businessId, userId: p.userId, threadId: null }).catch(() => 0);
   // 본인에게 앱 알림(종·푸시 — 메일 없음) — 사람 없이 나갔을 때 알아채는 길(Fable B5)
-  const app = p.provider === 'anthropic' ? 'Claude' : p.provider === 'openai' ? 'ChatGPT' : 'AI app';
+  const app = p.provider === 'anthropic' ? 'Claude' : p.provider === 'openai' ? 'ChatGPT' : p.provider === 'cue_agent' ? 'Cue' : 'AI app';
   const toLine = pl.to.concat(pl.cc).join(', ');
   try {
     const { notify } = require('../../../routes/notifications');

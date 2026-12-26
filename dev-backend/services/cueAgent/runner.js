@@ -60,6 +60,23 @@ function binaryish(v, depth = 0) {
   return false;
 }
 
+// ── 바깥 그림 거절(서버 실행) — 글에 넣은 그림 주소로 내용이 새는 길. 우리 화면 안 주소(«/» 하나로 시작)만 둔다 ──
+const INNER = /^["'<\s]*\/(?![/\\\s&])/;
+function remoteImageText(s) {
+  for (const m of s.matchAll(/<(?:img|image|source|video|audio|iframe|embed|object|input|link)\b[^>]*/gi)) {
+    const refs = [...m[0].matchAll(/\b(?:src|srcset|poster|data|href|background)\s*=\s*([^\s>]+(?:\s*[^\s>=]+)?)/gi)];
+    if (refs.length > 1 || refs.some((r) => !INNER.test(r[1]))) return true;
+  }
+  for (const m of s.matchAll(/!\[[^\]]*\]\s*(\(|\[|:)?([^)\]]*)/g)) if (m[1] === '[' || (m[1] === '(' && !INNER.test(m[2]))) return true;
+  return /url\(\s*(?:["']|&quot;|&#0*3[49];)?\s*(?:https?:|[/\\]{2})/i.test(s) || /\bbackground\s*=\s*["']?\s*(?:https?:|\/\/)/i.test(s) || /@import\b/i.test(s);
+}
+function remoteImage(v, depth = 0) {
+  if (depth > 6 || v == null) return false;
+  if (typeof v === 'string') return remoteImageText(v);
+  if (typeof v === 'object') return Object.values(v).some((x) => remoteImage(x, depth + 1));
+  return false;
+}
+
 // ── ③ 지문 — 도구 + 정규화 인자(+ 메일은 서버가 다시 계산한 초안 버전). grant 는 넣지 않는다(다시 잡은 PC 도 같은 승인). ──
 function stableStringify(v) {
   if (Array.isArray(v)) return `[${v.map(stableStringify).join(',')}]`;
@@ -71,7 +88,7 @@ function normalizedArgs(tool, args) {
   const out = {};
   for (const [k, v] of Object.entries(args || {})) {
     if (DROP_KEYS.includes(k)) continue;
-    if (tool === 'send_mail_reply' && k === 'draft_version') continue;   // 호출 인자의 버전은 믿지 않는다(빠지면 비교를 건너뛰는 지금 동작)
+    if (PIN_ARG[tool] === k) continue;   // 호출 인자의 버전은 믿지 않는다(빠지면 비교를 건너뛰는 지금 동작)
     out[k] = v;
   }
   return out;
@@ -79,17 +96,21 @@ function normalizedArgs(tool, args) {
 // 도구마다 «지금 실제로 나갈 것» 의 서버 계산 값 — 승인 뒤 바뀌면 지문이 달라져 거부된다
 //   arg = 실행 인자로 넣을 값 · extra = 지문에만 더할 값.
 //   메일 draft_version 은 초안 «시각(초)» 을 보므로 같은 초 안에 본문만 바뀌면 같다 → 본문·제목 해시를 지문에 더한다(Fable 2단계 비차단).
+//   받는 사람·첨부도 지문에 넣는다(6단계 — 새 메일은 받는 사람을 스레드로 묶을 수 없다).
+const mailPrint = (pl) => crypto.createHash('sha256').update(JSON.stringify([pl.draft.subject || '', pl.draft.body_html || '', pl.to, pl.cc, pl.draft.attachment_file_ids || []])).digest('hex');
 const PINS = {
   send_mail_reply: async (p, a) => {
-    const { planSend } = require('../agent/tools/mail_send');
-    const pl = await planSend(p, { thread_id: a.thread_id });
-    const body = crypto.createHash('sha256').update(`${pl.draft.subject || ''}\u0000${pl.draft.body_html || ''}`).digest('hex');
-    return { arg: pl.version, extra: body };
+    const pl = await require('../agent/tools/mail_send').planSend(p, { thread_id: a.thread_id });
+    return { arg: pl.version, extra: mailPrint(pl) };
+  },
+  send_mail_draft: async (p) => {
+    const pl = await require('../agent/tools/mail_send').planSendNew(p, {});
+    return { arg: pl.version, extra: mailPrint(pl) };
   },
 };
 // 고정값이 실행 인자로 들어갈 칸 — 승인을 소비할 때 서버가 방금 계산한 값을 넣는다(PC 는 그 값을 받을 길이 없다 · Fable 완료 검증 차단 2).
 //   지문에 같은 값이 들어 있으므로 «승인 때 본 초안 버전 = 지금 버전» 이 아니면 소비부터 안 된다.
-const PIN_ARG = { send_mail_reply: 'draft_version' };
+const PIN_ARG = { send_mail_reply: 'draft_version', send_mail_draft: 'draft_version' };
 async function pinAndPrint(p, toolName, args) {
   const norm = normalizedArgs(toolName, args);
   const got = PINS[toolName] ? await PINS[toolName](p, norm) : null;
@@ -121,6 +142,23 @@ class RunnerDenied extends Error {
 }
 
 /**
+ * 서버 실행의 «일감 1건 묶기» — 기기 대신 실행마다 새로 뽑은 열쇠(해시)로. 읽기 도구도 매번 지난다.
+ *   평소 실행 = 도는 중(running) + 열쇠 일치. 승인 실행(p.approvalId) = 승인 대기 중 + 그 승인이 «승인» 이고 아직 안 쓰임.
+ *   멤버를 끄거나 요금제가 바뀌면 cue_run_denied — 다음 도구에서 바로 멈춘다.
+ */
+async function serverJobOf(p) {
+  const job = await require('../../models/CueAgentJob').findOne({ where: { id: p.jobId, business_id: p.businessId, run_as_user_id: p.userId, exec_place: 'server' } });
+  let held = false;
+  if (job && p.approvalId) {
+    held = job.status === 'waiting_approval' && (await require('../../models/CueAgentApproval').count({ where: { id: p.approvalId, job_id: job.id, decision: 'approved', consumed_at: null } })) === 1;
+  } else if (job) held = job.status === 'running' && !!p.runTokenHash && job.claim_token_hash === p.runTokenHash;
+  if (!held) throw new RunnerDenied(job && job.status === 'stopped' ? 'job_stopped' : 'cue_no_active_job', 403);
+  const a = await require('./agentAccess').canRun(job.business_id, job.run_as_user_id, { keySource: p.approvalId ? null : job.key_source });
+  if (!a.ok) throw new RunnerDenied('cue_run_denied', 403, { reason: a.reason });
+  return job;
+}
+
+/**
  * 일감의 업무에 대한 권한을 다시 본다(호출마다) — 줄었으면 그 순간 failed + 403.
  */
 async function recheckTaskAccess(job) {
@@ -144,9 +182,9 @@ async function recheckTaskAccess(job) {
 async function gateWrite(p, tool, args) {
   if (UPLOAD_TOOLS.has(tool.name)) throw new RunnerDenied('cue_upload_blocked', 403);
   if (binaryish(args)) throw new RunnerDenied('cue_binary_rejected', 400);
-  const device = await deviceOf(p);
-  if (!device) throw new RunnerDenied('cue_no_active_job', 403);
-  let job = await heldJob(device);
+  const device = p.serverRun ? null : await deviceOf(p);
+  if (!device && !p.serverRun) throw new RunnerDenied('cue_no_active_job', 403);
+  let job = p.serverRun ? await serverJobOf(p) : await heldJob(device);
   if (!job) {
     const st = await recentlyStopped(device);
     if (st && st.claimed_at && (!st.finished_at || Date.now() - new Date(st.finished_at).getTime() < 24 * 3600e3)) throw new RunnerDenied('job_stopped', 409, { job_id: Number(st.id) });
@@ -162,9 +200,9 @@ async function gateWrite(p, tool, args) {
   const { sequelize } = require('../../config/database');
   const [, meta] = await sequelize.query(
     `UPDATE cue_agent_approvals SET consumed_at = NOW(), updated_at = NOW()
-      WHERE job_id = ? AND business_id = ? AND consumed_at IS NULL AND decision = 'approved' AND fingerprint = ?
+      WHERE job_id = ? AND business_id = ? AND consumed_at IS NULL AND decision = 'approved' AND fingerprint = ?${p.serverRun ? ' AND id = ?' : ''}
       ORDER BY id ASC LIMIT 1`,
-    { replacements: [job.id, job.business_id, fp] });
+    { replacements: [job.id, job.business_id, fp, ...(p.serverRun ? [p.approvalId || 0] : [])] });
   const n = meta && typeof meta.affectedRows === 'number' ? meta.affectedRows : 0;
   if (n !== 1) throw new RunnerDenied('cue_approval_required', 403, { job_id: Number(job.id), tool: tool.name });
   require('./events').append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'system', actor: 'system', meta: { reason: 'approval_consumed' } }).catch(() => {});
@@ -178,6 +216,6 @@ function touchHeartbeat(jobId) {
 }
 
 module.exports = {
-  CUE_SCOPE, CUE_POLICY, UPLOAD_TOOLS, isCueRunner, isCueFree, binaryish, normalizedArgs, fingerprintOf,
+  CUE_SCOPE, CUE_POLICY, UPLOAD_TOOLS, isCueRunner, isCueFree, binaryish, remoteImage, serverJobOf, normalizedArgs, fingerprintOf,
   deviceOf, heldJob, gateWrite, recheckTaskAccess, touchHeartbeat, RunnerDenied, stableStringify,
 };

@@ -39,7 +39,7 @@ function sideEffects(job, to, opts) {
   const p = { status: to };
   if (ACTIVE.includes(to)) p.active_task_id = job.task_id || null; else p.active_task_id = null;
   // 기기를 붙잡는 것은 claimed·running 뿐 — 질문·승인 대기에서 PC 세션이 끝나도 된다
-  if (to === 'claimed') { p.active_device_id = opts.deviceId; p.device_id = opts.deviceId; p.claimed_at = now; p.heartbeat_at = now; p.claim_token_hash = hashClaimToken(opts.claimToken); }
+  if (to === 'claimed') { p.active_device_id = opts.deviceId; p.device_id = opts.deviceId; p.claimed_at = now; p.heartbeat_at = now; p.not_before = null; p.claim_token_hash = hashClaimToken(opts.claimToken); }
   else if (to !== 'running') { p.active_device_id = null; p.claim_token_hash = null; }
   if (to === 'running') { p.started_at = job.started_at || now; p.heartbeat_at = now; }
   if (TERMINAL.includes(to) || to === 'done') p.finished_at = now;
@@ -55,6 +55,8 @@ function sideEffects(job, to, opts) {
   // 사람이 다시 시킴(다시 하기·결과 보고 다시) — 건당 상한을 새로 센다. 쓴 합계(cost_usd)는 지우지 않는다(6단계)
   if (to === 'queued' && (TERMINAL.includes(job.status) || job.status === 'review')) Object.assign(p, { seg: 0, turns_used: 0, cost_base_usd: job.cost_usd || 0, model_tier: null, fail_code: null, not_before: null });
   if (to === 'claimed' && job.status === 'waiting_device') p.attempt = job.attempt + 1;
+  if (to === 'waiting_device') { if (opts.notBefore) p.not_before = opts.notBefore; if (opts.modelTier) p.model_tier = opts.modelTier; }
+  if (to === 'failed') p.fail_code = opts.failCode || null;
   if (to === 'declined') { p.decline_reason = opts.declineReason; p.decline_alternatives = opts.declineAlternatives; }
   return p;
 }
@@ -63,7 +65,7 @@ function sideEffects(job, to, opts) {
  * 전이 한 번. 성공하면 다시 읽은 행을 돌려준다.
  * @param {CueAgentJob} job  지금 읽은 행(business_id·id 로 다시 묶는다)
  * @param {string} to
- * @param {object} opts { byUserId, reason, deviceId, claimToken, declineReason, declineAlternatives, transaction }
+ * @param {object} opts { byUserId, reason, deviceId, claimToken, declineReason, declineAlternatives, notBefore, modelTier, failCode, transaction }
  */
 async function transition(job, to, opts = {}) {
   const from = FROM[to];
@@ -86,7 +88,15 @@ async function transition(job, to, opts = {}) {
   if (n !== 1) throw new JobStateError('job_state_conflict');
   // 다시 기다리게 된 일감 — 그 사람 PC 연결 프로그램을 깨운다(5단계 STAGE5_DESIGN §2-4).
   //   연결을 끊어서 기다리게 된 것(connection_revoked)은 깨우지 않는다 — 깨워도 연결이 없어 실패만 한다.
-  if ((to === 'queued' || to === 'waiting_device') && opts.reason !== 'connection_revoked') {
+  //   서버 일감은 PC 를 깨우지 않고 실행기에 신호만 — 손을 떠나면 left(진행 중 AI 호출을 끊는다), 다시 기다리면 kick(바로 집는다).
+  if (job.exec_place === 'server') {
+    const tell = () => {
+      const signals = require('./serverSignals');
+      if (!['claimed', 'running'].includes(to)) signals.emit('left', Number(job.id));
+      if (to === 'queued' || to === 'waiting_device') signals.emit('kick');
+    };
+    if (opts.transaction && opts.transaction.afterCommit) opts.transaction.afterCommit(tell); else tell();
+  } else if ((to === 'queued' || to === 'waiting_device') && opts.reason !== 'connection_revoked') {
     const wake = () => require('./launchers').requestSoft({
       businessId: job.business_id, userId: job.run_as_user_id, reason: to === 'queued' ? 'requeue' : 'device_lost',
     });

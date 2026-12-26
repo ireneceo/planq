@@ -20,7 +20,9 @@ const LIMITS = {
   light: { turns: 12, maxTokens: 4000, inputTokens: 60000, costUsd: 0.04 },       // costUsd 잠정
   standard: { turns: 20, maxTokens: 8000, inputTokens: 120000, costUsd: 0.40 },   // costUsd 잠정
   jobTurns: 40, segments: 6, approvals: 5, sameCall: 3, sameToolErrors: 3,
-  segmentMs: 10 * 60 * 1000, requestMs: 120 * 1000, sdkRetries: 2,
+  // 시험용으로만 줄인다(운영은 무시)
+  segmentMs: (process.env.NODE_ENV !== 'production' && Number(process.env.CUE_AGENT_SEGMENT_MS)) || 10 * 60 * 1000,
+  requestMs: 120 * 1000, sdkRetries: 2,
   memberJobsPerDay: 30, attempts: 2,
 };
 

@@ -3,6 +3,7 @@
 //   PC 가 잡은 일감(claimed·running)에서 생존 신호가 끊기면 waiting_device 로 되돌린다(열쇠 새로 · 기기 놓음).
 //   기준: 트리거 (a)(chat — 사람이 대화로 시킴, 긴 생각이 있다) 20분 · (b)(launcher) 5분.
 //   이미 3번 다시 잡았는데 또 끊기면 failed(무한 반복 방지 — attempt 는 PC 가 죽어서 다시 잡은 횟수만 센다).
+//   서버에서 도는 일감(exec_place server)은 serverRunner.sweep 이 따로 본다(90초).
 //   ★ 켜진 워크스페이스(허용 목록)만 본다. 서버는 env CUE_AGENT_ENABLED 가 없으면 이 파일을 싣지도 않는다.
 // cronalive-exempt: 켜진 워크스페이스(허용 목록)의 일감만 고른다 — 지운 워크스페이스의 일감은 삭제 훅(hooks.onWorkspaceDeleted)이 먼저 멈춘다
 'use strict';
@@ -22,7 +23,7 @@ async function run({ now = new Date() } = {}) {
   const events = require('./events');
   const oldest = new Date(now.getTime() - STALE_MS.launcher);
   const jobs = await CueAgentJob.findAll({
-    where: { business_id: { [Op.in]: ids }, status: { [Op.in]: ['claimed', 'running'] }, heartbeat_at: { [Op.lt]: oldest } },
+    where: { exec_place: 'pc', business_id: { [Op.in]: ids }, status: { [Op.in]: ['claimed', 'running'] }, heartbeat_at: { [Op.lt]: oldest } },
     limit: 200,
   });
   let released = 0; let failed = 0;

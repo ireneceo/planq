@@ -14,6 +14,7 @@ const events = require('./events');
 const templates = require('./templates');
 const runner = require('./runner');
 const refFence = require('./refFence');
+const steps = require('./jobSteps');   // 진행·질문·제출·거절·시작의 몸통 — 서버 실행(serverRunner)과 같은 함수
 
 const CueAgentJob = () => require('../../models/CueAgentJob');
 const CueAgentDevice = () => require('../../models/CueAgentDevice');
@@ -22,10 +23,8 @@ const CueAgentJobEvent = () => require('../../models/CueAgentJobEvent');
 
 const APPROVAL_PENDING_MAX = 5;   // 일감 하나에 결정 안 된 승인 요청 상한
 
-function signal(job) {
-  const io = global.__planqIo;
-  if (io) io.to(`user:${job.run_as_user_id}`).emit('cue_agent:job_changed', { id: Number(job.id), business_id: job.business_id });
-}
+const { signal } = steps;
+const channelOf = (p) => ({ kind: 'agent', provider: p.provider, grant_id: p.grantId, client_id: p.clientId });
 
 function stateErr(e) {
   if (e instanceof jobState.JobStateError) {
@@ -42,7 +41,7 @@ async function myDevice(p, { required = true } = {}) {
 }
 
 async function myJob(p, jobId) {
-  const job = await CueAgentJob().findOne({ where: { id: jobId, business_id: p.businessId, run_as_user_id: p.userId } });
+  const job = await CueAgentJob().findOne({ where: { id: jobId, business_id: p.businessId, run_as_user_id: p.userId, exec_place: 'pc' } });
   if (!job) throw err('NOT_FOUND', 'job_not_found');
   return job;
 }
@@ -111,7 +110,7 @@ async function heartbeat(p, a) {
 async function listJobs(p) {
   const device = await myDevice(p, { required: false });
   const rows = await CueAgentJob().findAll({
-    where: { business_id: p.businessId, run_as_user_id: p.userId, status: { [Op.in]: ['queued', 'waiting_device', 'claimed', 'running'] } },
+    where: { business_id: p.businessId, run_as_user_id: p.userId, exec_place: 'pc', status: { [Op.in]: ['queued', 'waiting_device', 'claimed', 'running'] } },
     order: [['id', 'ASC']], limit: 50,
   });
   return {
@@ -183,7 +182,7 @@ async function claimJob(p, a) {
   if (a.job_id) job = await myJob(p, a.job_id);
   else {
     job = await CueAgentJob().findOne({
-      where: { business_id: p.businessId, run_as_user_id: p.userId, status: { [Op.in]: ['queued', 'waiting_device'] } },
+      where: { business_id: p.businessId, run_as_user_id: p.userId, exec_place: 'pc', status: { [Op.in]: ['queued', 'waiting_device'] } },
       order: [['id', 'ASC']],
     });
     if (!job) return { claimed: false, reason: 'queue_empty' };
@@ -195,17 +194,7 @@ async function claimJob(p, a) {
   let claimed;
   try { claimed = await jobState.transition(job, 'claimed', { deviceId: device.id, claimToken: token }); }
   catch (e) { throw stateErr(e); }
-  // 업무 상태 = 진행 중(사람이 «진행» 누른 것과 같은 문 — 이미 진행·검토면 그대로)
-  if (claimed.task_id) {
-    try {
-      const { Task } = require('../../models');
-      const task = await Task.findOne({ where: { id: claimed.task_id, business_id: claimed.business_id } });
-      if (task) {
-        const actor = { kind: 'user', userId: claimed.run_as_user_id, platformRole: null, req: null, channel: { kind: 'agent', provider: p.provider, grant_id: p.grantId, client_id: p.clientId } };
-        await require('../actions/task_actions').startWork(task, actor, { focus: false });
-      }
-    } catch (e) { console.warn('[cueAgent claim startWork]', e.message); }
-  }
+  await steps.startWork(claimed, channelOf(p));
   const lang = await langOf(p.userId);
   const instruction = claimed.instruction || templates.text(claimed.instruction_template, lang);
   signal(claimed);
@@ -230,19 +219,14 @@ async function langOf(userId) {
 // ── cue_report_progress ──
 async function reportProgress(p, a) {
   const { job } = await heldBy(p, a.job_id, a.claim_token);
-  await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'progress', actor: 'cue', text: a.text });
-  signal(job);
+  await steps.progress(job, a.text);
   return { ok_job: Number(job.id), stop: false };
 }
 
 // ── cue_ask_user ── → waiting_user (기기를 놓는다 — PC 세션이 끝나도 된다)
 async function askUser(p, a) {
   const { job } = await heldBy(p, a.job_id, a.claim_token);
-  let next;
-  try { next = await jobState.transition(job, 'waiting_user', {}); } catch (e) { throw stateErr(e); }
-  await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'question', actor: 'cue', text: a.question, meta: a.options && a.options.length ? { options: a.options } : null });
-  signal(next);
-  await require('./notifyPerson').notifyPerson(next, 'question');
+  const next = await steps.ask(job, a).catch((e) => { throw stateErr(e); });
   return { job: jobView(next), note: 'The question was sent to the person. This PC no longer holds the job — when they answer it returns to the queue; claim it again then.' };
 }
 
@@ -285,7 +269,7 @@ async function requestApproval(p, a) {
 // ── cue_check_approval ──
 async function checkApproval(p, a) {
   const row = await CueAgentApproval().findOne({ where: { id: a.approval_id, business_id: p.businessId } });
-  const job = row ? await CueAgentJob().findOne({ where: { id: row.job_id, run_as_user_id: p.userId } }) : null;
+  const job = row ? await CueAgentJob().findOne({ where: { id: row.job_id, run_as_user_id: p.userId, exec_place: 'pc' } }) : null;
   if (!row || !job) throw err('NOT_FOUND', 'approval_not_found');
   return {
     approval_id: Number(row.id), job_id: Number(row.job_id), tool: row.tool,
@@ -296,32 +280,14 @@ async function checkApproval(p, a) {
 // ── cue_submit_result ── → review · 결과는 업무 메모(내부)로도 남긴다(담당자 본문에는 쓰지 않는다 — Q-6 ②)
 async function submitResult(p, a) {
   const { job } = await heldBy(p, a.job_id, a.claim_token);
-  let next;
-  try { next = await jobState.transition(job, 'review', {}); } catch (e) { throw stateErr(e); }
-  const CueJob = CueAgentJob();
-  await CueJob.update({ result_summary: a.summary, result_refs: a.result_refs || null, estimated_hours_saved: a.estimated_hours_saved ?? null }, { where: { id: next.id } });
-  if (next.task_id) {
-    try {
-      const { Task } = require('../../models');
-      const task = await Task.findOne({ where: { id: next.task_id, business_id: next.business_id } });
-      const actor = { kind: 'user', userId: next.run_as_user_id, platformRole: null, req: null, channel: { kind: 'agent', provider: p.provider, grant_id: p.grantId, client_id: p.clientId } };
-      if (task) await require('../actions/task_actions').createComment(actor, task, { content: a.summary, visibility: 'internal' });
-    } catch (e) { console.warn('[cueAgent submit note]', e.message); }
-  }
-  await events.append({ businessId: next.business_id, userId: next.run_as_user_id, jobId: next.id, kind: 'system', actor: 'cue', text: a.summary, meta: { reason: 'result_submitted' } });
-  signal(next);
-  return { job: jobView(await CueJob.findByPk(next.id)) };
+  const next = await steps.submit(job, a, channelOf(p)).catch((e) => { throw stateErr(e); });
+  return { job: jobView(next) };
 }
 
 // ── cue_decline_job ── 이유 + 대안 1개 이상
 async function declineJob(p, a) {
   const { job } = await heldBy(p, a.job_id, a.claim_token);
-  let next;
-  try { next = await jobState.transition(job, 'declined', { declineReason: a.reason, declineAlternatives: a.alternatives }); }
-  catch (e) { throw stateErr(e); }
-  await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'declined', actor: 'cue', text: a.reason, meta: { options: a.alternatives } });
-  signal(next);
-  await require('./notifyPerson').notifyPerson(next, 'declined');
+  const next = await steps.decline(job, a).catch((e) => { throw stateErr(e); });
   return { job: jobView(next) };
 }
 
@@ -333,5 +299,5 @@ async function checkStop(p, a) {
 
 module.exports = {
   registerDevice, heartbeat, listJobs, claimJob, reportProgress, askUser, requestApproval, checkApproval,
-  submitResult, declineJob, checkStop, flagOn: (p) => flag.isOn(p.businessId),
+  submitResult, declineJob, checkStop, readReferences, flagOn: (p) => flag.isOn(p.businessId),
 };

@@ -811,6 +811,8 @@ server.listen(PORT, BIND_HOST, () => {
       .then(() => require('./services/brochure/build').buildAll())
       .catch((e) => console.warn('[brochure] startup failed', e.message));
   }, 15000);
+  // Cue 에이전트 서버 실행 — 켜기 값(CUE_AGENT_SERVER_RUN=1)이 없으면 파일도 싣지 않는다. cron 스위치와 무관(일감 처리라 예약 일이 아니다)
+  if (require('./services/cueAgentFlag').serverRunOn()) require('./services/cueAgent/serverRunner').start();
   console.log(`PlanQ server running on ${BIND_HOST}:${PORT} (${process.env.NODE_ENV})`);
 });
 

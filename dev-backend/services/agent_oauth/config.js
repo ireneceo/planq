@@ -88,8 +88,10 @@ const writeEnabled = () => String(process.env.AGENT_WRITE_ENABLED || '0') === '1
 // 표면별 스위치 한 곳(docs/CUE_REGISTRY_FOLD_DESIGN.md A) — 외부 AI 앱은 AGENT_*, 앱 안 Cue 는 CUE_TOOLS_ENABLED.
 //   외부를 꺼도 Cue 는 살아야 하고, 그 반대도 같다.
 const cueEnabled = () => String(process.env.CUE_TOOLS_ENABLED || '1') !== '0';
-const enabledFor = (p) => (p && p.provider === 'cue' ? cueEnabled() : enabled());
-const writeEnabledFor = (p) => (p && p.provider === 'cue' ? cueEnabled() : writeEnabled());
+// Cue 에이전트 서버 실행(p.serverRun — 서버가 만든 신원만)도 PlanQ 안에서 도는 일이라 같은 갈래다
+const inApp = (p) => !!p && (p.provider === 'cue' || p.serverRun === true);
+const enabledFor = (p) => (inApp(p) ? cueEnabled() : enabled());
+const writeEnabledFor = (p) => (inApp(p) ? cueEnabled() : writeEnabled());
 
 function tokenSecret() {
   const s = process.env.AGENT_TOKEN_SECRET;

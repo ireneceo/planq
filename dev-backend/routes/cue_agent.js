@@ -22,7 +22,6 @@ const events = require('../services/cueAgent/events');
 const templates = require('../services/cueAgent/templates');
 const { logAudit } = require('../services/auditService');
 const { sequelize } = require('../config/database');
-const CueAgentApproval = require('../models/CueAgentApproval');
 const CueAgentDevice = require('../models/CueAgentDevice');
 
 const INSTRUCTION_MAX = 2000;
@@ -152,7 +151,8 @@ router.post('/:businessId/jobs', ...actGate, async (req, res, next) => {
     await logAudit(req, { action: 'agent.cue_job_create', targetType: 'cue_agent_job', targetId: job.id, newValue: { task_id: task.id, template: tpl, candidate_id: candidateId, exec_place: place.execPlace, key_source: place.keySource } });
     emitSignal(req, job);
     // 그 사람 PC 연결 프로그램이 있으면 깨운다(5단계 — 없으면 아무 일 없음)
-    require('../services/cueAgent/launchers').requestSoft({ businessId, userId: req.user.id, reason: 'job' });
+    if (place.execPlace === 'server') require('../services/cueAgent/serverSignals').emit('kick');
+    else require('../services/cueAgent/launchers').requestSoft({ businessId, userId: req.user.id, reason: 'job' });
     return successResponse(res, serializeJob(job), undefined, 201);
   } catch (err) { next(err); }
 });
@@ -310,109 +310,8 @@ router.post('/:businessId/jobs/:jobId/redo', ...actGate, async (req, res, next) 
   } catch (err) { next(err); }
 });
 
-// 승인 카드의 principal — 그 사람의 «지금 살아 있는» Cue 전용 연결로 미리보기를 그린다(실행과 같은 판정 · 같은 몸통
-//   grants.principalFromGrantRow — 끊긴 연결·꺼진 워크스페이스·멤버 이탈이면 null). 일감의 옛 기기를 먼저 본다.
-//   하나도 없으면 null → 카드는 잠긴다(Fable 완료 검증 차단 1 — 미리보기 없이 승인되던 구멍).
-async function runnerPrincipalFor(job) {
-  const grants = require('../services/agent_oauth/grants');
-  const devs = await CueAgentDevice.findAll({ where: { business_id: job.business_id, user_id: job.run_as_user_id, revoked_at: null }, order: [['last_seen_at', 'DESC']], limit: 10 });
-  devs.sort((a, b) => (Number(b.id) === Number(job.device_id)) - (Number(a.id) === Number(job.device_id)));
-  for (const d of devs) {
-    const pr = await grants.principalFromGrantRow(d.grant_id, { uid: job.run_as_user_id, bid: job.business_id }).catch(() => ({ ok: false }));
-    if (pr.ok && require('../services/cueAgent/runner').isCueRunner(pr.principal)) return pr.principal;
-  }
-  return null;
-}
-
-async function loadMyApproval(req, res) {
-  const id = Number(req.params.approvalId);
-  const row = id ? await CueAgentApproval.findOne({ where: { id, business_id: req.businessId } }) : null;
-  const job = row ? await CueAgentJob.findOne({ where: { id: row.job_id, business_id: req.businessId, run_as_user_id: req.user.id } }) : null;
-  if (!row || !job) { errorResponse(res, 'not_found', 404); return {}; }
-  return { row, job };
-}
-
-// 카드 = 실시간 전문(§3-4 5) — 승인 행에는 지문·인자만. 열 때마다 tool.preview 로 «지금 실제로 나갈 것» 을 그리고,
-//   지문이 달라졌으면(초안이 바뀜) 잠근다(stale) — 마스킹된 사본으로 승인하지 않는다.
-async function approvalCard(row, job) {
-  const runner = require('../services/cueAgent/runner');
-  const { byName } = require('../services/agent/registry');
-  const tool = byName.get(row.tool);
-  const args = (row.target_ref && row.target_ref.args) || {};
-  const out = {
-    id: Number(row.id), job_id: Number(row.job_id), task_id: job.task_id, tool: row.tool, arguments: args,
-    decision: row.decision || null, decision_note: row.decision_note || null, decided_at: row.decided_at,
-    consumed: !!row.consumed_at, requested_at: row.requested_at, preview: null, stale: false, preview_error: null,
-    // 화면이 먼저 보는 한 칸(4단계 B6) — 승인과 실제 실행은 다른 시각이다(승인 → 대기 → PC 가 다시 잡아야 나간다)
-    state: !row.decision ? 'pending' : row.decision === 'approved' ? (row.consumed_at ? 'executed' : 'approved_waiting') : row.decision,
-    target: null,
-  };
-  const p = await runnerPrincipalFor(job);
-  // 미리보기를 못 그리면 잠근다 — 본 것 없이 승인할 수 없다
-  if (!tool || !p) { out.preview_error = 'runner_unavailable'; out.stale = true; return out; }
-  // 그 연결이 실행할 수 없는 승인은 잠근다(실행 때 scope 판정과 같은 식 — 쓰기 scope 만 cue_agent:write 가 대신한다)
-  const lacks = (tool.scopes || []).filter((s) => !(s.endsWith(':write') || s === 'mail:send') && !(p.scopes || []).includes(s));
-  if (lacks.length) { out.preview_error = 'runner_scope_missing'; out.missing_scopes = lacks; out.stale = true; return out; }
-  try {
-    out.preview = typeof tool.preview === 'function' ? await tool.preview(p, args) : null;
-    out.stale = (await runner.fingerprintOf(p, row.tool, args)) !== row.fingerprint;
-    // 미리보기가 없는 도구 — 대상을 이름으로(그 순간 다시 읽음). 못 풀면 잠근다(4단계 B6)
-    const at = require('../services/cueAgent/approvalTarget');
-    if (at.NO_PREVIEW_TOOLS.has(row.tool)) {
-      const r = await at.resolve(p, args);
-      out.target = r.items;
-      if (r.unresolved) { out.preview_error = 'target_unresolved'; out.stale = true; }
-    }
-  } catch (e) {
-    console.warn('[cue_agent] approval preview', row.tool, e.message);   // 원문은 로그에만 — 화면에는 고정 코드
-    out.preview_error = 'preview_failed';
-    out.stale = true;
-  }
-  return out;
-}
-
-// ─── GET /:businessId/approvals/:approvalId — 승인 카드 ───
-router.get('/:businessId/approvals/:approvalId', ...gate, async (req, res, next) => {
-  try {
-    const { row, job } = await loadMyApproval(req, res);
-    if (!row) return;
-    return successResponse(res, await approvalCard(row, job));
-  } catch (err) { next(err); }
-});
-
-// ─── POST /:businessId/approvals/:approvalId/decide — approved | revise | rejected (맡긴 사람만 · Q-7) ───
-//   approved·revise → 일감 queued(attempt 불변) · rejected → 일감 stopped(이유 «승인 거절»).
-//   승인은 카드가 지금 그리는 내용과 같을 때만 — 바뀌었으면 409 approval_stale(다시 확인).
-router.post('/:businessId/approvals/:approvalId/decide', ...actGate, async (req, res, next) => {
-  try {
-    const { row, job } = await loadMyApproval(req, res);
-    if (!row) return;
-    const decision = String(req.body?.decision || '');
-    if (!['approved', 'revise', 'rejected'].includes(decision)) return errorResponse(res, 'decision_invalid', 400);
-    const note = req.body?.note == null ? null : String(req.body.note).trim().slice(0, 1000) || null;
-    if (decision === 'revise' && !note) return errorResponse(res, 'note_required', 400);
-    if (row.decision) return errorResponse(res, 'already_decided', 409);
-    if (job.status !== 'waiting_approval') return errorResponse(res, 'job_state_conflict', 409);
-    if (decision === 'approved') {
-      const card = await approvalCard(row, job);
-      if (card.stale || card.preview_error) return errorResponse(res, card.preview_error === 'runner_unavailable' ? 'approval_runner_unavailable' : card.preview_error === 'runner_scope_missing' ? 'approval_runner_scope_missing' : card.preview_error === 'target_unresolved' ? 'approval_target_unresolved' : 'approval_stale', 409);
-    }
-    const [n] = await CueAgentApproval.update(
-      { decision, decision_note: note, decided_by_user_id: req.user.id, decided_at: new Date() },
-      { where: { id: row.id, decision: null } });
-    if (n !== 1) return errorResponse(res, 'already_decided', 409);
-    let next1;
-    try {
-      next1 = decision === 'rejected'
-        ? await jobState.transition(job, 'stopped', { byUserId: req.user.id, reason: 'approval_rejected' })
-        : await jobState.transition(job, 'queued', { byUserId: req.user.id });
-    } catch (e) { return stateError(res, e); }
-    await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'approval_decided', actor: 'user', text: note, meta: { approval_id: Number(row.id), decision } });
-    await logAudit(req, { action: 'agent.cue_approval_decide', targetType: 'cue_agent_approval', targetId: row.id, newValue: { decision, tool: row.tool, job_id: Number(job.id) } });
-    emitSignal(req, next1);
-    return successResponse(res, { approval_id: Number(row.id), decision, job: serializeJob(next1) });
-  } catch (err) { next(err); }
-});
+// 승인 카드·결정 — routes/cue_agent_approvals.js
+require('./cue_agent_approvals')(router, { gate, actGate, serializeJob, emitSignal });
 
 // ─── POST /:businessId/instructions — Cue 방 입력칸(직원이 친 글만 지시가 된다 · 브라우저 로그인만) ───
 //   job_id 를 주면 그 일감(내 것·끝나지 않은 것)에 붙는다. 없으면 방 글로만 남는다(다음 일감 지시는 맡길 때 따로).

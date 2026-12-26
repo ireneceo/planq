@@ -1527,8 +1527,9 @@ function checkAgentSurface() {
     const iRes = run.indexOf('grants.resolveWorkspace(');
     const iScope = run.indexOf('const missing = tool.scopes');
     if (iRes < 0 || iScope < 0 || iRes > iScope) bad.push('services/agent/execute.js: runTool 이 scope 판정 앞에서 grants.resolveWorkspace 를 거치지 않음 — workspace_id 가 검증 없이 쓰이거나 무시된다');
-    if (!/update\(`\$\{p\.grantId\}\|\$\{p\.businessId\}\|\$\{name\}\|\$\{stableStringify\(fpRest\)\}`\)/.test(es)) bad.push('services/agent/execute.js: 확인 토큰 지문(fp)에 해석된 워크스페이스가 없음 — A 의 확인 토큰으로 B 를 실행한다');
-    if (!/update\(`\$\{p\.grantId\}\|\$\{p\.businessId\}\|\$\{name\}\|\$\{k \|\|/.test(es)) bad.push('services/agent/execute.js: 멱등 키에 해석된 워크스페이스가 없음 — B 요청이 A 의 결과를 replay 로 받는다');
+    if (!/const owner = p\.serverRun \? `cuejob:\$\{p\.jobId\}:\$\{p\.approvalId \|\| 0\}` : p\.grantId;/.test(es)) bad.push('services/agent/execute.js: 같은 요청 판정의 주인(owner)이 연결(grantId) 또는 서버 일감+승인이 아님 — 남의 결과를 돌려받는다');
+    if (!/update\(`\$\{owner\}\|\$\{p\.businessId\}\|\$\{name\}\|\$\{stableStringify\(fpRest\)\}`\)/.test(es)) bad.push('services/agent/execute.js: 확인 토큰 지문(fp)에 해석된 워크스페이스가 없음 — A 의 확인 토큰으로 B 를 실행한다');
+    if (!/update\(`\$\{owner\}\|\$\{p\.businessId\}\|\$\{name\}\|\$\{k \|\|/.test(es)) bad.push('services/agent/execute.js: 멱등 키에 해석된 워크스페이스가 없음 — B 요청이 A 의 결과를 replay 로 받는다');
   }
   if (/\bworkspace_id\s*:/.test(read(reg))) bad.push('registry.js: 도구 입력에 workspace_id 선언 — 칸은 외부 앱 표면(mcp/server.js buildAgentServer)만 붙인다(앱 안 Cue 는 거절돼야 한다)');
   const mcpSrv = path.join(ROOT, 'dev-backend/mcp/server.js');
@@ -3598,7 +3599,7 @@ function checkCronAlive() {
     const src = read(fp);
     if (!/\.findAll\(|\.findAndCountAll\(|sequelize\.query\(/.test(src)) continue;
     scanned += 1;
-    if (/require\(['"]\.\/workspaceAlive['"]\)/.test(src)) continue;
+    if (/require\(['"]\.{1,2}\/workspaceAlive['"]\)/.test(src)) continue;   // services/ 아래 폴더(../)도
     const ex = src.match(/\/\/\s*cronalive-exempt:\s*(\S.*)/);
     if (ex) continue;
     bad.push(`services/${n} — 여러 행을 고르는데 지운 워크스페이스를 거르지 않는다. services/workspaceAlive(filterAliveRows·aliveBusinessWhere)를 쓰거나 \`// cronalive-exempt: 이유\``);

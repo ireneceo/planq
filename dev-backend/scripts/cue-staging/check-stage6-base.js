@@ -181,6 +181,8 @@ const KEY = 'sk-ant-test-company-00000000000000001';
   await q("DELETE FROM cue_agent_usage WHERE business_id=6 AND model='test'");
 
   console.log('— 멤버 빼기 · 감사');
+  // 6-2 부터 실행기가 살아 있어 대기 일감을 바로 집는다(가짜 AI 가 없으면 실패로 끝남) — «사람을 기다리는 중» 으로 되돌려 놓고 끈다
+  await q("UPDATE cue_agent_jobs SET status='waiting_user', active_task_id=task_id, fail_code=NULL, stop_reason=NULL, finished_at=NULL WHERE id=?", [J]);
   r = await call(o.tok, 'PUT', `${A}/members/${m1.id}`, { state: 'disabled' });
   const js = (await q('SELECT status, stop_reason FROM cue_agent_jobs WHERE id=?', [J]))[0];
   ok('끄면 기다리던 일이 같은 요청 안에서 멈춤', r.s === 200 && r.d.stopped_jobs === 1 && js.status === 'stopped' && js.stop_reason === 'member_disabled', JSON.stringify([r.d, js]));

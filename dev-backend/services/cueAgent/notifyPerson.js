@@ -10,6 +10,9 @@ const TEXT = {
   question: { ko: '내 AI — 물어볼 것이 있어요', en: 'My AI has a question' },
   approval: { ko: '내 AI — 승인이 필요해요', en: 'My AI needs your approval' },
   declined: { ko: '내 AI — 못 한 일이 있어요', en: 'My AI couldn\u2019t do a task' },
+  review: { ko: 'Cue — 결과를 확인해 주세요', en: 'Cue finished — please check' },
+  limit: { ko: 'Cue — 작업이 멈췄어요', en: 'Cue stopped a job' },
+  failed_server: { ko: 'Cue — 작업을 끝내지 못했어요', en: 'Cue couldn\u2019t finish a job' },
   failed: { ko: '내 AI — 연결이 끊겨 멈췄어요', en: 'My AI stopped (connection lost)' },
 };
 
