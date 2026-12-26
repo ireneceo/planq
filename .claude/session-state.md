@@ -313,8 +313,8 @@
   고침: 이어 켤 때 소리 장치가 안 깨어나면 재시도 없이 바로 [녹음 이어하기] (24.3초 → 5.1초). 확인: 폰 화면 실호출 한국어 번역·누르면 0.8초 재개 · recmulti 0 · 가드 0 · 빌드 0. 확인 못 함: 실제 안드로이드 기기
 
 ### 나중에 — AI 비용: Irene 이 키 3개를 넣으면 · 실제 읽기 확인과 받아쓰기 비교 (방 93718b1a · 2026-12-24 «권고대로»)
-- 끝: 실제 잔액·지출 연동 코드(운영 반영 다음 배포) · 키 넣기 scripts/set-provider-key.sh · Cue 모델 비교 = **gpt-5.1 유지**(terra 는 실제로 더 비쌌음, AI_COST_AUDIT §17) · 신청서 초안 docs/CHATGPT_PLAN_USE_APPLICATION.md
-- Irene 할 일(상황판): Deepgram 키 · OpenAI 관리자 키 · Soniox 키 · 신청서 보내기 · (앞서) 자동 충전 한도 $100
+- 끝: 실제 잔액·지출 연동 코드(운영 반영 다음 배포) · 키 넣기 scripts/set-provider-key.sh · Cue 모델 비교 = **gpt-5.1 유지**(terra 는 실제로 더 비쌌음, AI_COST_AUDIT §17) · ChatGPT 구독 신청서 12-26 보냄(OpenAI 연락 오면 자격·조건 확인 · docs/CHATGPT_PLAN_USE_APPLICATION.md)
+- Irene 할 일(상황판): Deepgram 키 · OpenAI 관리자 키 · Soniox 키 · (앞서) 자동 충전 한도 $100
 - 그때 할 일: Soniox 키 → q-note/scripts/stt_vendor_bench README 순서로 real·real_noise·S3 비교 → §17 에 적고 바꿀지 권고. 바꾸면 처리방침 국외 이전 추가·Q note 받아쓰기 구조라 Fable 설계 1회
 - 다음 할 일: 장부에 저장 요금(1.25배) 넣기 · 2027-04-01 전에 gpt-5.1 대체 다시 비교
 
