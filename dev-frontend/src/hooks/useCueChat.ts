@@ -429,11 +429,14 @@ export function useCueChat(opts: Options) {
   }, [hKind, newThread, setTurns]);
 
   /** 패널: 그 대상의 대화(서버 정본으로 덮는다 · 캐시는 빨리 그리기용) */
+  const subjectRef = useRef(hSubject);
+  subjectRef.current = hSubject;
   const loadSubject = useCallback(async () => {
     if (!hKind || hSurface === 'drawer' || !hSubject) return;
     try {
       const d = await readJson<TurnsResp | null>(`/api/cue/threads/by-subject?surface=${hSurface}&subject_id=${hSubject}`);
-      if (submittingRef.current) return;
+      if (subjectRef.current !== hSubject) return;   // 그 사이 다른 대화방·메일로 옮겼다 — 늦게 온 답을 새 대상에 얹지 않는다
+      if (submittingRef.current) { pendingSignalRef.current = true; return; }   // 받는 중이면 끝난 뒤 다시 읽는다
       if (!d) { if (!turnsRef.current.some((t) => !t.id)) setTurns([]); setHasMore(false); setTasks(null); return; }
       threadIdRef.current = d.thread.id; setThreadId(d.thread.id); setHasMore(!!d.has_more); setTasks(d.tasks || null);
       // 화면에만 있는 턴(오류·저장 실패)은 뒤에 남긴다

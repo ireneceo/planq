@@ -1,7 +1,8 @@
 // canary-cue-tasks — Cue 대화의 업무 목록 카드 (2026-12-26 · P1-A · docs/CUSTOMER_AI_OUTCOME_PLAN.md 6장)
 //   저장된 대화를 DB 에 만들어 연다(AI 호출 0). 재는 것: ① 폰 375×667 첫 화면에 «7개 전부 추가» 가 실제로 눌리는 자리에 있다
 //   ② 줄이 한 줄로 들어간다 · 모자란 목록은 «N개 중 k개» ③ 누르면 그 자리가 «지금 상태» · 맨 위 한 줄 ④ 업무 하나 카드도 접혀 추가 단추가 첫 화면
-//   ⑤ 다른 곳에서 완료하면 새로고침 없이 바뀐다 ⑥ 줄을 누르면 업무가 열린다. 만든 것은 지운다. KEEP=1 이면 마지막 폭 것을 남긴다.
+//   ⑤ 다른 곳에서 완료하면 새로고침 없이 바뀐다 ⑥ 줄을 누르면 업무가 열린다
+//   ⑦ 채팅·메일 오른쪽 패널의 Cue 탭이 대화를 한두 번만 읽는다(끝없이 다시 읽어 429 로 추가까지 막혔던 자리 · 2026-12-26). 만든 것은 지운다. KEEP=1 이면 마지막 폭 것을 남긴다.
 require('./lib/mem-slot');
 const path = require('path');
 const BE = path.join(__dirname, '../../dev-backend');
@@ -42,6 +43,20 @@ async function run() {
     await sleep(1800);
   };
   try {
+    // ⑦ 오른쪽 패널 — 가만히 둔 5초 동안 같은 대화를 다시 읽지 않는다
+    if (!process.env.SKIP_PANEL) {
+      const cp = await M.ConversationParticipant.findOne({ where: { user_id: user.id }, include: [{ model: M.Conversation, required: true, where: { business_id: BIZ, status: 'active' } }], order: [['id', 'DESC']] });
+      const mt = await M.EmailThread.findOne({ where: { business_id: BIZ, status: 'open' }, order: [['id', 'DESC']] });
+      for (const [key, url, tab] of [['채팅', cp && `/talk?conv=${cp.conversation_id}`, 'qtalk-panel-tab-cue'], ['메일', mt && `/mail?thread=${mt.id}`, 'qmail-panel-tab-cue']]) {
+        const ctx = await browser.createBrowserContext(); const page = await ctx.newPage(); await page.setViewport(VPS[2].vp);
+        let n = 0; page.on('request', (r) => { if (r.url().includes('/api/cue/threads/by-subject')) n += 1; });
+        await b.login(page, OWNER); await b.goto(page, url || '/talk'); await b.dismissBlockers(page); await sleep(3500);
+        const tabOn = await page.evaluate((id) => { const e = document.querySelector(`[data-testid="${id}"]`); if (e) e.click(); return !!e; }, tab); await sleep(2500);
+        const first = n; await sleep(5000);
+        push(`${key} 패널 Cue 탭 — 처음 1~3번 읽고 가만히 둔 5초 동안 0번`, tabOn && first >= 1 && first <= 3 && n === first, JSON.stringify({ url, tabOn, first, after: n - first }));
+        await ctx.close();
+      }
+    }
     for (const v of VPS) {
       const stamp = Date.now().toString(36).slice(-4);
       const ctx = await browser.createBrowserContext(); const page = await ctx.newPage(); await page.setViewport(v.vp); page.setDefaultTimeout(30000);

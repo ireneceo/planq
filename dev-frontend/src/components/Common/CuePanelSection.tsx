@@ -10,7 +10,7 @@
 //
 // ★ 딥링크는 **새 탭**으로 연다. 드로어처럼 현재 탭을 덮으면 보던 채팅·메일을 잃는다
 //   (CLAUDE.md 「하던 일 위에 얹히는 진입점은 새 탭」).
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
@@ -77,6 +77,18 @@ export default function CuePanelSection({ surface, subjectId, location, contextP
     return { pathname: location.pathname, search: `?${sp.toString()}` };
   }, [location.pathname, location.search, contextParam?.key, contextParam?.id]);
 
+  // 갱신될 때마다 캐시에 담는다 — 언마운트돼도 살아남는다.
+  //   ★ 반드시 고정된 함수로 — 그릴 때마다 새 함수를 주면 setTurns → loadSubject 가 새로 만들어져 by-subject 를 끝없이 다시 읽는다
+  //     (초당 10회 안팎 → 요청 한도 429 로 «업무 추가» 까지 막혔다 · 2026-12-26 묶음 검증 · 검사 canary-cue-tasks).
+  const onTurnsChange = useCallback((turns: CueTurn[]) => {
+    turnCache.set(cacheKey, turns);
+    while (turnCache.size > MAX_CACHE_KEYS) {
+      const oldest = turnCache.keys().next().value;
+      if (oldest === undefined) break;
+      turnCache.delete(oldest);
+    }
+  }, [cacheKey]);
+
   // 대화 기록 — 그 대화방/메일 스레드마다 이어지는 대화 1개(서버 정본 · 캐시는 빨리 그리기용 · CUE_HISTORY_SYNC_DESIGN D2·§2-3)
   const histSurface = surface === 'qtalk' ? 'talk' : surface === 'qmail' ? 'mail' : null;
   const chat = useCueChat({
@@ -92,15 +104,7 @@ export default function CuePanelSection({ surface, subjectId, location, contextP
           : null
     ),
     onAfterSend: () => { if (taRef.current) taRef.current.style.height = ''; },
-    // 갱신될 때마다 캐시에 담는다 — 언마운트돼도 살아남는다.
-    onTurnsChange: (turns) => {
-      turnCache.set(cacheKey, turns);
-      while (turnCache.size > MAX_CACHE_KEYS) {
-        const oldest = turnCache.keys().next().value;
-        if (oldest === undefined) break;
-        turnCache.delete(oldest);
-      }
-    },
+    onTurnsChange,
   });
   const { setTurns } = chat;
 
