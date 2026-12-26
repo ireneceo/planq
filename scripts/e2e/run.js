@@ -15,6 +15,12 @@ require('./lib/gate-header');
 // 약관·처리방침 개정 공지 띠를 «닫은 상태» 로 — 시행 전 며칠 동안 모든 화면 맨 위를 밀어 위치 검사를 거짓으로 만든다. lib/quiet-banners.js
 require('./lib/quiet-banners');
 
+/** midwidth 의 한 조각 — 조각 번호는 카나리가 도는 순간에 읽는다(MW_PART) */
+const midWidthPart = (part) => {
+  const m = require('./canary-mid-width');
+  return { ...m, run: async (...a) => { const old = process.env.MW_PART; process.env.MW_PART = part; try { return await m.run(...a); } finally { if (old === undefined) delete process.env.MW_PART; else process.env.MW_PART = old; } } };
+};
+
 const SUITES = {
   mobile: () => require('./mobile-keyboard'),
   // 타이핑 **중** 캐럿 가시성 — mobile 스위트는 focus 만 보고 타이핑을 안 해서 이 계열이 통째로 샜다
@@ -281,6 +287,11 @@ const SUITES = {
   recstart: () => require('./canary-rec-start'),   // Q note 녹음 켜기 — 한 번에 켜짐·연타·떠나기·거부·폰 버튼 크기(2026-12-23) · STT 과금 2분
   pressshift: () => require('./canary-press-shift'),   // 누르는 순간 단추가 움직여 첫 클릭이 빗나가지 않는다(2026-12-25)
   midwidth: () => require('./canary-mid-width'),   // 노트북 폭 1024~1440 전 화면 글자·입력칸 눌림(2026-12-25) — MW_PART=1/3 로 나눠 돌릴 수 있다
+  // 위를 넷으로 나눈 것 — 화면 110여 개 × 7폭은 한 번에 20분(밤 검사 상한)을 넘어 매번 «시간초과» 였다(12-25). 밤 검사는 이 넷만 돈다(full-sweep.sh EXCLUDE)
+  midwidth1: () => midWidthPart('1/4'),
+  midwidth2: () => midWidthPart('2/4'),
+  midwidth3: () => midWidthPart('3/4'),
+  midwidth4: () => midWidthPart('4/4'),
   longtext: () => require('./canary-long-text'),   // 긴 이름·이메일·회사명·주소가 고객 카드 밖으로 안 나감 24화면 × 360·390·820·1280 (2026-12-25)
   selectkb: () => require('./canary-select-keyboard'),   // 터치에서 셀렉트를 열어도 키보드가 안 올라온다(2026-12-23)
   recmulti: () => require('./canary-rec-multidevice'),   // Q note 여러 기기 녹음(2026-12-08) — 보는 기기·옮겨 녹음·다시 잇기 · 실제 말소리 wav · STT 과금 몇 분

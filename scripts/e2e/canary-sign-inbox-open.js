@@ -99,6 +99,8 @@ async function run() {
           await page.goto(b.BASE + '/inbox', { waitUntil: 'networkidle2' });
           await b.sleep(3000);
           await b.dismissBlockers(page).catch(() => {});
+          // 고정 3초로는 서버가 느릴 때 뜨기 전 목록을 «없음» 으로 읽었다(12-25 밤) — 그 항목이 뜰 때까지, 없으면 그대로 실패.
+          await page.waitForFunction((t) => [...document.querySelectorAll('[data-testid="todo-card-title"]')].some((e) => e.textContent.includes(t)), { timeout: 15000 }, title).catch(() => null);
           const card = await page.evaluateHandle((t) => [...document.querySelectorAll('[data-testid="todo-card-title"]')].find((e) => e.textContent.includes(t)) || null, title);
           if (!card || !(await card.evaluate((e) => !!e))) {
             P(`${env.name} — 확인필요에 서명 항목이 있다`, false, '목록에서 못 찾았다 — 누르기 판정 불가');

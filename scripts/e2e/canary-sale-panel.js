@@ -84,6 +84,8 @@ async function run() {
     await login(page);
     await goto(page, '/sale');
     await dismissBlockers(page);
+    // 고정 0.8초로는 서버가 느린 밤에 뜨기 전 목록을 «0건» 으로 읽었다(12-25 밤) — 뜰 때까지 기다린다. 정말 0건이면 그대로 실패.
+    await page.waitForSelector('[data-testid^="sale-inbox-row-"]', { timeout: 15000 }).catch(() => null);
     await sleep(800);
 
     // ── 행 확보 (0건이면 판정 불가) ────────────────────────────────

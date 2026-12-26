@@ -63,7 +63,7 @@ async function run() {
       const m0 = await measure(page);
       push(`${name} ① 카드가 보인다`, !!m0.card && m0.card.btns, m0);
       if (!m0.card) { await shot(page, `${vp.width}-nocard`); await ctx.close(); continue; }
-      const opened = await page.evaluate(() => { const x = document.querySelector('[data-testid="task-add-open"]') || [...document.querySelectorAll('button')].find((e) => /업무 추가|Add task|New task/i.test(`${e.textContent} ${e.ariaLabel || ''} ${e.title || ''}`) && e.getBoundingClientRect().height); if (x) x.click(); return !!x; });
+      const opened = await page.evaluate(() => { const x = document.querySelector('[data-testid="task-add-btn"]'); if (x) x.click(); return !!x; });   // 글자로 찾지 않는다 — «Cue 업무 추가» 로 이름이 바뀌자 그 창을 열어 쟀다(12-24·25 밤)
       for (let i = 0; i < 20 && !(await measure(page)).dlg; i++) await b.sleep(400);   // 창 코드는 눌러야 받아 온다 — 1.2초로 모자란 때가 있다(2026-12-22). 안 뜨면 종전대로 실패
       await b.sleep(1200); const m1 = await measure(page); await shot(page, `${vp.width}-add`);
       push(`${name} ② [업무 추가] 창이 안 가린다`, opened && !!m1.dlg && m1.dlg.n > 3 && !m1.card && !m1.byCard.length, m1);

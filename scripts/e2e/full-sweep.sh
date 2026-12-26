@@ -31,7 +31,7 @@ const body=src.slice(src.indexOf('const SUITES = {'), src.indexOf('};', src.inde
 const keys=[...body.matchAll(/^\s+([a-z0-9]+):\s*\(\)\s*=>/gm)].map(m=>m[1]);
 console.log(keys.join(' '));")
 LAST="toggles"           # 플랫폼 설정을 잠깐 뒤집는다 — 맨 뒤
-EXCLUDE=" patrol "       # 순찰은 매일 밤 따로 돈다
+EXCLUDE=" patrol midwidth "       # 순찰은 매일 밤 따로 돈다 · midwidth 는 넷으로 나눈 midwidth1~4 로 돈다(한 번에는 20분을 넘는다)
 SKIP=" ${SWEEP_SKIP//,/ } "
 if [ -n "$SWEEP_ONLY" ]; then LIST=$(echo " ${SWEEP_ONLY//,/ } " | sed 's/ deploygate / /g'); else
   LIST=""
