@@ -176,4 +176,4 @@ function render(ctx, { date, imageSrc }) {
   if (html.includes('{{')) throw new Error('채우지 못한 자리표시가 남았다');
   return html;
 }
-module.exports = { render, PAGES };
+module.exports = { render, PAGES, CSS, esc };   // CSS·esc 는 구축형 소개서(services/enterpriseKit)가 같이 쓴다

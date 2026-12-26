@@ -1,3 +1,6 @@
+- ✅ [Opus] 회사 전용 설치 소개서(10쪽)·파트너 제안서(13쪽) · /enterprise 기능표·기간·질문 9개 ko/en · 바깥 응답 감시·부품 취약점 점검(crontab 2줄) · 빈 DB 첫 측정 (방 3999fe87 · 2026-12-26) · Fable 1차 FAIL 1건 고쳐 PASS · 빌드·가드 0 · 화면 6개 넘침 0 · 운영 반영: 다음 배포 때
+  PDF 는 /enterprise 가 운영에 나간 뒤 보낸다. 큰 개발은 의뢰 뒤(D106 · docs/ENTERPRISE_BUILD_PLAN.md). 다시 만들기 `dev-backend/scripts/build-enterprise-kit.js`
+
 - ✅ [Opus] 즐겨찾기 기본 아이콘 = 사이드바 메뉴와 같은 그림 (방 21a195a1 · 2026-12-26) · [검증 전] navMenuIcon.ts 새 표 한 벌(QuickNav·⌘K) · tabIcon.ts 삭제 · 운영 반영: 다음 배포 때
   메뉴 화면 주소(폴더·탭 붙은 것 포함)는 메뉴 아이콘, 문서·대화·프로젝트 «하나» 는 첫 글자 유지. 검사 `--suite quicknav` ⑨(메뉴 51개 그림 비교 · 옛 빌드에서 빨강 확인) · 빌드·가드 0 · Fable 안 씀(화면)
 

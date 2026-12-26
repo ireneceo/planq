@@ -82,6 +82,14 @@ export const SmallLead = styled.p`
   font-size: 0.8125rem; color: #64748B; line-height: 1.7;
   margin: 0; word-break: keep-all;
 `;
+// 질문·답 목록 — 요금 페이지와 구축형 페이지가 같이 쓴다(2026-12-26 요금 페이지에서 옮김)
+export const FaqList = styled.div`display: flex; flex-direction: column; gap: 12px;`;
+export const FaqItem = styled.div`
+  padding: 24px 28px; background: #FAFBFC;
+  border: 1px solid #E2E8F0; border-radius: 12px;
+`;
+export const FaqQ = styled.div`font-size: 0.9375rem; font-weight: 700; color: #0F172A; margin: 0 0 8px; word-break: keep-all;`;
+export const FaqA = styled.div`font-size: 0.875rem; line-height: 1.7; color: #475569; word-break: keep-all;`;
 export const CtaBand = styled.section`
   padding: 96px 0;
   background: linear-gradient(160deg, #0F172A 0%, #134E4A 100%);

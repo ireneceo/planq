@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
+import { FaqList, FaqItem, FaqQ, FaqA } from '../../components/Landing/landingSections';
 import { useReveal } from '../../hooks/useReveal';
 import { REFERRAL_PUBLIC } from '../../utils/referralPolicy';
 
@@ -321,13 +322,6 @@ const FaqTitle = styled.h2`
   font-size: 2rem; font-weight: 700; color: #0F172A; margin: 0 0 40px; letter-spacing: -0.5px;
   @media (max-width: 768px) { font-size: 1.5rem; }
 `;
-const FaqList = styled.div`display: flex; flex-direction: column; gap: 12px;`;
-const FaqItem = styled.div`
-  padding: 24px 28px; background: #FAFBFC;
-  border: 1px solid #E2E8F0; border-radius: 12px;
-`;
-const FaqQ = styled.div`font-size: 0.9375rem; font-weight: 700; color: #0F172A; margin-bottom: 8px;`;
-const FaqA = styled.div`font-size: 0.875rem; line-height: 1.7; color: #475569; word-break: keep-all;`;
 
 const EnterpriseBand = styled.div`
   margin-top: 40px; padding: 28px 32px; border-radius: 12px; background: #134E4A;

@@ -308,7 +308,8 @@
       "label": "구축형",
       "sections": [
         "enterprisePage"
-      ]
+      ],
+      "faq": "enterprisePage.faq.items"
     },
     {
       "path": "/service/",

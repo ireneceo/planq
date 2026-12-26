@@ -1,0 +1,23 @@
+{
+ "_note": "알고 있는 높음·치명 부품. 부품을 고친 뒤에만 --update-baseline 으로 줄인다",
+ "_date": "2026-12-26",
+ "backend": {
+  "@puppeteer/browsers": "high",
+  "basic-ftp": "high",
+  "chromium-bidi": "high",
+  "domutils": "high",
+  "extract-zip": "high",
+  "get-uri": "high",
+  "html-to-text": "high",
+  "htmlparser2": "high",
+  "mailparser": "high",
+  "pac-proxy-agent": "high",
+  "proxy-agent": "high",
+  "puppeteer": "high",
+  "puppeteer-core": "high",
+  "zod": "high"
+ },
+ "frontend": {
+  "es-toolkit": "high"
+ }
+}

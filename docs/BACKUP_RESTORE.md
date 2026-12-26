@@ -56,3 +56,10 @@ scripts/restore-drill.sh clean ~/backups/drill/d1     # 고객 자료다 — 꼭
 | 날짜 | 결과 |
 |---|---|
 | 2026-12-25 | 통과 — 표 259·행 320,702 같음 · 첨부 4,391 + Q note 7 + Q note DB 내용 일치(무작위 50/50 은 운영 지금 것과) · 메일 계정 1건 풀림 · 열쇠 없이/틀린 열쇠는 실패 · 평문 열쇠 0. 뜨기·보내기 70초, 되살리기 139초(첨부 66 · DB 54). 두 번째 보내기는 바뀐 것만 |
+
+## 바깥 응답 감시 (2026-12-26)
+- 개발서버 crontab 이 1분마다 `scripts/check-planq-uptime.py` 로 planq.kr 첫 화면과 `/api/health` 를 연다(읽기만). 기록 `logs/uptime/YYYY-MM.jsonl`.
+- 3번 이어서 실패하면 상황판 맨 위에 뜨고, 30분 뒤 저절로 사라진다(안 풀리면 20분마다 다시). 인증서가 14일 안에 끝나도 알린다.
+- 월 가동률: `scripts/check-planq-uptime.py --report 2026-12`
+- 개발서버가 꺼져 있으면 감시도 쉰다 — 기록이 빈 시간은 «정상» 이 아니라 «안 잼» 이다.
+- 부품 취약점은 매주 월요일 `scripts/check-deps-audit.js` 가 새로 생긴 것만 알린다(파이썬 Q note 는 안 잰다).

@@ -1860,7 +1860,7 @@
     },
     "notYet": {
       "name": "What we don't have yet",
-      "lead": "Two-factor authentication (2FA), SSO and external certifications such as ISMS are not in place yet. If one of these is a must for you, let us know."
+      "lead": "Two-factor authentication (2FA), SSO and external certifications such as ISMS are not in place yet. For a setup on your own server, two-factor authentication and company sign-in can be added to the build scope. If one of these is a must for you, let us know."
     },
     "docs": {
       "title": "Related documents",
@@ -2712,7 +2712,7 @@
       "internet": {
         "q": "Does the server have internet access?",
         "yes": "AI and meeting transcription can connect to outside AI services.",
-        "no": "We design a separate way to install and update without internet."
+        "no": "We install and update without internet. AI, meeting transcription and phone notifications are turned off."
       }
     },
     "build": {
@@ -2736,7 +2736,7 @@
       },
       "ai": {
         "name": "AI connection",
-        "lead": "Decide whether to use AI, and whether to connect your own account or in-house AI."
+        "lead": "With internet on the server you can use the AI assistant and meeting transcription. We agree on which account to connect when we talk."
       },
       "brand": {
         "name": "Your name and address",
@@ -2749,7 +2749,7 @@
       "device": "Web access on computers and phones",
       "backup": "Backup and recovery procedures",
       "audit": "An audit log of who changed what",
-      "update": "Regular updates and weekday technical support",
+      "update": "Regular updates and technical support (reports taken around the clock)",
       "training": "Administrator training and a guide"
     },
     "steps": {
@@ -2764,7 +2764,7 @@
       },
       "quote": {
         "name": "Quote and schedule",
-        "lead": "You get the cost and timeline for the agreed scope."
+        "lead": "You get a quote with the cost and dates for the agreed scope."
       },
       "build": {
         "name": "Build",
@@ -2804,6 +2804,147 @@
       "placeholder": "Company sign-in, your mail server, security standards, when you want to start, and so on.",
       "submit": "Request a consultation",
       "sideLink": "Ask about your own server →"
+    },
+    "table": {
+      "title": "With and without internet access",
+      "sub": "It is the same product. Without internet on the server, only the features that need an outside service are turned off.",
+      "colFeature": "Feature",
+      "colOnline": "Connected",
+      "colClosed": "Closed network",
+      "onlineHint": "The server can reach the internet",
+      "closedHint": "An internal network with no internet",
+      "state": {
+        "on": "Available",
+        "off": "Turned off",
+        "build": "Added during setup"
+      },
+      "rows": {
+        "work": {
+          "name": "Chat · Tasks · Projects",
+          "note": "Turn requests from chat into tasks with an owner and a due date."
+        },
+        "docs": {
+          "name": "Documents · Files · Calendar",
+          "note": "Quotes, contracts and meeting notes, files by project, a company calendar."
+        },
+        "crm": {
+          "name": "Clients · Quotes · Invoices",
+          "note": "Consultation history, quotes and invoices, kept per client."
+        },
+        "hr": {
+          "name": "Attendance · Leave",
+          "note": "Clock-in records and leave requests with approval."
+        },
+        "mail": {
+          "name": "Your mail server",
+          "note": "On a closed network we connect to your internal mail server."
+        },
+        "inapp": {
+          "name": "In-app notifications",
+          "note": "You are notified right away while PlanQ is open."
+        },
+        "push": {
+          "name": "Phone notifications",
+          "note": "Notifications that arrive while the app is closed need the internet. Your firewall must allow the notification services."
+        },
+        "extmail": {
+          "name": "Mail outside the company",
+          "note": "On a closed network, mail stays inside the company."
+        },
+        "ai": {
+          "name": "Cue AI assistant · Translation · Summaries",
+          "note": "These run on outside AI services. We do not supply a separate AI model."
+        },
+        "stt": {
+          "name": "Meeting transcription",
+          "note": "Meeting memos and documents still work on a closed network."
+        },
+        "google": {
+          "name": "Google Calendar · Drive",
+          "note": "Connected through your own Google account settings."
+        },
+        "sso": {
+          "name": "Company sign-in · Two-step verification",
+          "note": "Connected to your company's account system."
+        },
+        "apps": {
+          "name": "Store apps · Windows and Mac apps",
+          "note": "Web access comes first. App connection is added to the scope."
+        },
+        "update": {
+          "name": "Updates",
+          "note": "Connected: remotely, once a month. Closed network: delivered as a file, once a quarter."
+        }
+      },
+      "foot": "A feature that is turned off either hides its button or tells you why it is unavailable."
+    },
+    "timeline": {
+      "title": "Timeline",
+      "base": {
+        "name": "Connected, standard setup",
+        "value": "Within 8 weeks of signing"
+      },
+      "sso": {
+        "name": "With company sign-in",
+        "value": "Within 10 weeks"
+      },
+      "closed": {
+        "name": "Closed network",
+        "value": "Within 12 weeks"
+      },
+      "app": {
+        "name": "Store app connection",
+        "value": "After installation"
+      },
+      "note": "The clock starts when the contract, your answers to our setup questions and server access are all in place. Store apps take about 4 weeks of work plus Apple and Google review. The confirmed dates go in your quote."
+    },
+    "prepare": {
+      "title": "What you prepare",
+      "server": "A server (a virtual server is fine) and a web address",
+      "person": "One person on your side to check things with us",
+      "values": "The settings needed to connect company sign-in and your mail server",
+      "none": "If you have no server, we help you set one up in a cloud account under your company's name."
+    },
+    "faq": {
+      "title": "Frequently asked questions",
+      "items": {
+        "period": {
+          "q": "How long does it take?",
+          "a": "For a standard setup on a server with internet access, we install it and you start using it within 8 weeks of signing. With company sign-in it is within 10 weeks, and on a closed network within 12. The confirmed dates go in your quote once the scope is set."
+        },
+        "price": {
+          "q": "How is the cost set?",
+          "a": "There are three parts: a one-time setup fee, a yearly licence by number of people, and yearly maintenance as a share of the licence. You get the amounts in a quote once we know your team size and what to include."
+        },
+        "cert": {
+          "q": "Do you hold a security certification?",
+          "a": "PlanQ does not hold an external security certification such as ISMS. Certification is something your company obtains, and we provide the evidence your audit needs: a system diagram, a list of outbound connections, what is encrypted, and backup and recovery procedures with drill records."
+        },
+        "sso": {
+          "q": "Can people sign in with their company account?",
+          "a": "We connect it to your account system during setup. Any account that supports the standard method, such as Microsoft or Google, will work. Two-step verification follows your company account, and we add it separately if you need it."
+        },
+        "closed": {
+          "q": "What is unavailable without internet?",
+          "a": "The Cue AI assistant, translation and summaries, meeting transcription, phone notifications and mail outside the company are turned off. Chat, tasks, documents, calendar, clients, invoices, your internal mail server and in-app notifications all work. We do not supply a separate AI model."
+        },
+        "app": {
+          "q": "Can we use it as a phone app?",
+          "a": "Web access comes first: add it to the home screen from your phone's browser. Connecting the store apps to your server is added to the scope and done after installation, and Apple and Google review time is added."
+        },
+        "support": {
+          "q": "What happens when something breaks?",
+          "a": "We take reports around the clock and answer general questions by the next business day. If your support contract includes 24-hour outage response, a person at the first-line support desk responds within 1 hour of a critical outage report, meaning no one can sign in or data is at risk of damage. That first response confirms we have the report and have started looking for the cause. We do not guarantee a recovery time or an uptime percentage."
+        },
+        "access": {
+          "q": "Can PlanQ staff see our data?",
+          "a": "Only when you allow it. Named people connect with their own accounts and every connection is logged. You can also choose to run it yourself with no access from PlanQ."
+        },
+        "trial": {
+          "q": "Can we try it before signing?",
+          "a": "You can start right away on the standard service at planq.kr. There is no tool yet that moves data from the standard service to your own server as it is, so we agree on what to move when we talk."
+        }
+      }
     }
   }
 }
