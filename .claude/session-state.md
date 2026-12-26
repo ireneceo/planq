@@ -67,7 +67,7 @@
 ### (이전 · 답 받음 12-26) ws 3 Drive 다시 연결 뒤 새 창 고르기 1번 (방 0f7ea25f · 2026-12-26)
 - 답이 오면: business_cloud_tokens ws3 last_error 비었나 · `drive_pick_selected`·`file.ingest` · `[drive/pick]` 로그 확인 → 되면 Fable 검증(마지막 1번) → 배포 막음 r0f7ea25f 풀기 · 새 창이 구글에서 멈췄으면 그 화면 글로 OAuth 설정부터
 
-- ❌ [Opus] 🧪 묶음 검증 8개 커밋 — Drive 첨부만 문제, 나머지 통과 (방 475a428b · 2026-12-26) · 검사 때 HEAD ab7051707 · 코드 변경 0 · Fable 안 씀(노트·Cue 권한은 방 f7b73e55 에서 PASS)
+- ✅ [Opus] 🧪 묶음 검증 8개 커밋 — 문제였던 Drive 첨부 풀림, 닫음 (방 475a428b · 2026-12-26) · 검사 때 HEAD ab7051707 · 코드 변경 0 · Fable 안 씀(노트·Cue 권한은 방 f7b73e55 에서 PASS)
   자동 검사는 모두 0: 빌드 2번 · health 110/110 · 가드 · tenant·toggles · 화면 6종 · 기능 8종 · check-drive-pick 36 · check-cue-scope 22 · check_note_privacy 20 · 맡기기 창 51 · 순찰 7환경(태블릿 빨강 1번 = 순찰 두 벌이 겹친 헛빨강, 혼자 돌려 0)
   **⚠ 방 0f7ea25f 가 읽을 것** — Irene 컴퓨터 시험(12-26 05:18Z·05:40Z) 실패의 단서(개발 기록):
   ① ws 3 의 Drive 연결이 구글에서 거절됨(invalid_grant · 토큰 만료 2026-11-16 뒤 못 되살림) → 목록 502 «불러오지 못했습니다», 화면 안 창 토큰(picker-token)도 실패(05:40:51·52·55). ws 6 은 정상이라 자동 검사가 못 잡았다
@@ -76,7 +76,7 @@
   12-26 09:53Z 이어 봄(Irene «그럼 고쳐»): ①③ 은 0f7ea25f 의 ca1ef5710 이 고침 — ws 3 에서 직접 불러 목록·화면 안 창·새 창 셋 다 «다시 연결»(workspace_drive_reconnect) · ws 6 정상. 이 방 코드 변경 0
   ② 새 창: 구글 문서(desktop-mobile-picker)와 우리 주소 값 일치(drive.file·prompt=consent·trigger_onepick·allow_multiple) — «웹 앱» 종류 클라이언트로 되는지는 문서에 안 적혀 있음. 막히면 여기부터 의심
   ⚠ 위 0f7ea25f 절의 «배포 막음 유지» 는 사실과 다름 — r0f7ea25f 는 Irene 가 12-26 04:30Z 에 풀었다. 지금 막는 것은 이 묶음 검증의 «문제» 뿐
-  다음 할 일: 0f7ea25f 카드(askmy42hlsz) 결과로 고르기가 되면 → 37bd6c4a6 뒤 커밋까지 다시 묶음 검증
+  닫음(12-26 22Z): 실제 고르기 성공(0f7ea25f · Fable PASS) · 뒤 커밋은 방 352f6bb3(→2bc1242b0)·76abea7f(→322cc8875)가 묶음 검증 통과 · 이 방은 Drive 만 다시 잼 — 서버 42/42 단독 2번(화면 검사와 동시에 돌린 1번은 41/42) · 화면 drivepick 0 · health 111/111 · 322cc8875 뒤는 문서·공개 열쇠뿐
 
 - ✅ [Opus] 정기 점검 12/26 00:15 (방 ce408a61 · 2026-12-26) — 개발완료 안 함(같은 폴더 «광고 성과측정» d805b9d6 가 working·pid 있음 · 시작 때는 f5019c00 도) · 개발시작 끝 · Fable 안 씀(검사 스크립트·개발 서버 설정만 — 자체 검증)
   운영 문의: 열린 것 0(완료 477 · 보류 1) → 상황판 0건 올림. 운영 = 9e8274a45(12-26 02:19Z)
