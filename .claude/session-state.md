@@ -1,3 +1,8 @@
+- ✅ [Opus·Fable PASS] 공개 노트 «적은 글» 막기(D101) + Cue 재료 권한 점검·6곳 막기(D102) (방 f7b73e55 · 2026-12-26 · Irene «① 막기») · 운영 반영: 다음 배포 때
+  검사: `q-note/scripts/check_note_privacy.py`(옛 코드 실패 12 → 0) · `dev-backend/scripts/check-cue-scope.js`(옛 15 → 0) · qnotesummary(열람자 3폭)·qnotecueask·qnoteprep·tenant·health·가드 0
+  운영 실측: 공개 노트 L2 1 · 공유 링크 1 — 적은 글 있는 것 0 · Cue 가 메모 있는 고객 방에 답한 적 0
+  남김: 옛 요약 2개(운영 L1) 공개 전 다시 만들기 · 점검 의심 항목은 대기열 «Cue 재료 권한 2차» · 시험 노트 `[확인용]` 2개(q-note 100003669·100003670 — cleanup-check-data 는 노트를 안 치움, 1주 뒤 손으로)
+
 - ✅ [Opus] 🧪 묶음 검증 2개 — 통과 (방 ba2fd207 · 2026-12-25) · 검증 기준 커밋 9c458c3eb · Fable 안 씀(화면만 — 돈·권한·발송 변경 0) · 운영 반영: 다음 배포 때
   찾아 고친 것 1건: 새 프로젝트 창에서 긴 고객 이름이 이메일 칸을 폭 0 으로 눌러 세로 1134px (e8d45a359) · `--suite longtext` 24화면(대조군 LT_CONTROL=1)
   빌드 0 · health·가드 0(앞뒤 두 번) · tenant·toggles 0 · 화면 스위트 41개 중 40개 0 · 순찰 7환경 0
