@@ -1,0 +1,122 @@
+{
+  "version": "1.70.41",
+  "date": "2026-12-26",
+  "_auto": true,
+  "_range": "3234561d..9e8274a4",
+  "summary": {
+    "ko": "Cue 설정·요금 한도·Q note 녹음·요약이 크게 좋아졌어요",
+    "en": "Cue controls, usage limits, and Q note recording/summaries are now much easier to use"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "«Cue 가 알아서 하는 일» 한눈에, 자동 예측 끄기까지",
+        "body": "Cue 설정에 Cue 가 자동으로 하는 일 10가지를 표로 모아 보여줍니다. 여기에서 업무 예측 자동 채우기를 끄고, 값 옆 Cue 예측 표지도 확인할 수 있어 멤버별 안내가 쉬워집니다."
+      },
+      "en": {
+        "title": "See everything Cue does automatically in one settings table",
+        "body": "In Cue settings, you can now see a table of 10 things Cue runs automatically. From this screen you can turn off task prediction autofill and see the “Cue prediction” label next to values, making it easier to explain and manage for each member."
+      }
+    },
+    {
+      "ko": {
+        "title": "멤버별 Cue·녹음 한도와 사용량을 한곳에서 관리",
+        "body": "요금 화면에서 멤버마다 Cue 횟수와 녹음 시간을 월 한도로 정할 수 있고, 0으로 두면 기능을 끌 수 있습니다. 멤버별 Cue·녹음 사용량 화면도 추가되어 누가 얼마나 썼는지 바로 확인하고, 막힌 멤버는 늘려 달라고 요청할 수 있습니다."
+      },
+      "en": {
+        "title": "Set per-member Cue and recording limits and track usage",
+        "body": "On the billing screen you can now set monthly limits for each member’s Cue calls and recording time, and turn features off by setting the limit to 0. A new per-member Cue and recording usage view shows who used how much, and blocked members can request an increase."
+      }
+    },
+    {
+      "ko": {
+        "title": "필요할 때만 Cue·녹음 추가 충전, 자동 갱신 없이",
+        "body": "녹음 5시간·Cue 200회를 필요할 때 한 번만 충전해 쓸 수 있습니다. 쓴 양과 권장 수량을 함께 보여 주고, 자동 갱신이 없어 예산을 계획대로 관리할 수 있습니다."
+      },
+      "en": {
+        "title": "One-time top-ups for Cue and recording with no auto-renewal",
+        "body": "You can now buy one-time top-ups of 5 hours of recording and 200 Cue calls whenever needed. The screen shows your current usage and a recommended amount, and there is no auto-renewal so you can control spending as planned."
+      }
+    },
+    {
+      "ko": {
+        "title": "Cue 단계별 화면 정리 — 먼저 보고, [적용] 때만 저장",
+        "body": "Cue 2·3단계에서 «Cue N회»가 실제 사용 횟수로 보기 쉽게 표시되고, 예측·캔버스·보고서는 먼저 결과를 보여 준 뒤 [적용]을 눌러야만 저장됩니다. «Cue 에게 맡기기» 창도 새로 정리되어 어떤 일을 맡기는지 더 분명해졌습니다."
+      },
+      "en": {
+        "title": "Clearer multi-step Cue flows: preview first, save only on Apply",
+        "body": "In Cue steps 2 and 3, “Cue N times” now shows the actual count more clearly, and predictions, canvas, and reports are only saved when you press Apply after previewing the result. The “Let Cue handle this” dialog has also been reorganized so it’s clearer what you are asking Cue to do."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q note에서 노트 보며 바로 Cue 에게 이어 묻기",
+        "body": "Q note에서 질문 줄의 [Cue] 버튼으로 지금 보고 있는 노트를 Cue가 읽고 바로 이어서 물어볼 수 있습니다. «내 질문» 카드에서도 [Cue 에게 묻기]로 같은 노트를 바탕으로 추가 질문을 이어갈 수 있습니다."
+      },
+      "en": {
+        "title": "Ask Cue follow-up questions directly from your Q note",
+        "body": "In Q note, you can now use the [Cue] button on the question bar to have Cue read the note you are viewing and answer follow-up questions. From “My questions” cards, you can also use “Ask Cue” to continue asking based on the same note content."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q note 요약을 간략요약·총정리로 나눠 보고, AI 로 다듬기",
+        "body": "Q note에서 노트 요약을 간략요약과 총정리 두 가지 방식으로 볼 수 있습니다. 보고 있는 요약을 AI로 수정해 더 다듬고, 마음에 들지 않으면 이전 버전으로 되돌릴 수 있습니다."
+      },
+      "en": {
+        "title": "Two types of Q note summaries plus editable AI refinements",
+        "body": "In Q note, each note can now be summarized in two ways: a brief summary and a full recap. You can refine the current summary with AI to improve the wording, and revert back if you prefer the previous version."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q note 녹음 시작·중지 동작이 더 직관적으로",
+        "body": "Q note 녹음은 한 번 누르면 바로 켜지고, [준비만 해두기]/[녹음 시작] 중에서 고를 수 있습니다. 폰에서는 녹음 화면에서 중지·종료·입력칸이 잘리지 않고, 앱으로 돌아왔을 때 소리 장치가 깨지 않으면 바로 [녹음 이어하기] 안내를 띄워 헛된 대기를 줄였습니다."
+      },
+      "en": {
+        "title": "More intuitive Q note recording start/stop on mobile",
+        "body": "Q note recording now starts immediately with a single tap, with a choice between “Prepare only” and “Start recording.” On phones, the recording screen no longer cuts off the stop/end buttons or input field, and if the audio device does not wake when you return to the app, you’ll see a “Resume recording” prompt instead of waiting through failed retries."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q note 질문·번역·회의 설정 안내를 더 명확하게",
+        "body": "Q note 질문 줄의 두 버튼이 같은 범위(녹취·자료·Q&A)를 보고, 답 모양만 달라집니다. 회의 언어와 번역 언어가 같으면 그 자리에서 번역이 안 나온다고 알려 주고, 번역 실패 시 이유와 함께 표시한 뒤 AI가 돌아오면 빠진 문장을 자동으로 채우며 [다시 번역]으로 복구할 수 있습니다."
+      },
+      "en": {
+        "title": "Clearer Q note question buttons and translation behavior",
+        "body": "In Q note, the two question buttons now look at the same scope (recording, materials, Q&A) and only differ in answer style. If the meeting language and translation language are the same, you are told immediately that no translation will appear, and when translation fails you see the reason, a clear failure mark, and automatic filling of missing sentences once AI is available again, with a “Translate again” option for saved notes."
+      }
+    },
+    {
+      "ko": {
+        "title": "기기마다 내 화면 설정을 따로 기억하는 워크스페이스",
+        "body": "워크스페이스에서 바꾼 화면 설정이 기기마다 따로 저장되어, PC에서 바꿔도 휴대폰 화면은 그대로 유지됩니다. 다른 기기 때문에 뜨던 전환 안내도 더 이상 보이지 않습니다."
+      },
+      "en": {
+        "title": "Workspace view settings are now remembered per device",
+        "body": "Workspace view settings are now stored separately for each device, so changes you make on your computer do not affect how things look on your phone. Device-switch prompts that appeared only because of other devices’ settings no longer show up."
+      }
+    },
+    {
+      "ko": {
+        "title": "그 밖의 개선 — 화면 잘림·다운로드·카드 보기 오류 수정",
+        "body": "긴 이름·주소가 고객 카드나 프로젝트 타임라인에서 잘리거나 가려지던 문제, CSV 내려받기 실패 시 조용히 끝나던 문제를 고쳤습니다. Q task 카드 보기에서 어느 칸에도 안 들어가 사라지던 업무, «지연» 딱지가 제목을 덮던 현상도 함께 수정했습니다."
+      },
+      "en": {
+        "title": "Other improvements: layout fixes, downloads, and task cards",
+        "body": "We fixed issues where long names and addresses were cut off on customer cards or hidden behind project timelines, and where CSV downloads could fail silently. In Q task card view, tasks that disappeared because they were in no column now always belong to at least one column, and the “Delayed” badge no longer covers the task title."
+      }
+    },
+    {
+      "ko": {
+        "title": "보안과 안정성 강화",
+        "body": "데이터를 더 안전하게 지키도록 보안과 안정성을 강화했습니다."
+      },
+      "en": {
+        "title": "Security and stability improvements",
+        "body": "We strengthened security and stability to keep your data safer."
+      }
+    }
+  ]
+}
