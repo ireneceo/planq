@@ -1,3 +1,7 @@
+- ✅ [Opus] 전체 보고 «Cue 요약» 빈 데이터 · 폰 «성공 지표» 넘침 (방 9d207bc0 · 2026-12-27) · [검증 전] 묶음 검증에서 볼 것: `dev-backend/scripts/check-cue-count-gaps.js` · `--suite projecttabs` · 운영 반영: 다음 배포 때
+  요약: 재료를 `reportNarrative.buildNarrativeInput`(전사는 summary + projects[].snap) · 만들 때 최신 재계산(`freshSnapshot`) · 이슈 body 읽음 · ** 뺌 · 빈 재료 422 `report_empty`(AI 안 부름·차감 0). 실제 AI 숫자 = 화면(완료 1·진행 18·이슈 30·지연 92)
+  폰: 성공 지표는 카드 폭 480 이하에서 두 줄 · 글칸 높이 자동 · 메모 [추가] 단추도 화면 안으로(같은 넘침의 나머지 55px). 320~1440 scrollWidth=clientWidth · projecttabs 에 가로 넘침·상세정보 5폭 추가(옛 모양 대조군 546/390 재현) · Fable 안 씀(버그·화면)
+
 - ✅ [Opus] 회사 전용 설치 소개서(10쪽)·파트너 제안서(13쪽) · /enterprise 기능표·기간·질문 9개 ko/en · 바깥 응답 감시·부품 취약점 점검(crontab 2줄) · 빈 DB 첫 측정 (방 3999fe87 · 2026-12-26) · Fable 1차 FAIL 1건 고쳐 PASS · 빌드·가드 0 · 화면 6개 넘침 0 · 운영 반영: 다음 배포 때
   PDF 는 /enterprise 가 운영에 나간 뒤 보낸다. 큰 개발은 의뢰 뒤(D106 · docs/ENTERPRISE_BUILD_PLAN.md). 다시 만들기 `dev-backend/scripts/build-enterprise-kit.js`
 
@@ -13,6 +17,7 @@
 ### 답 기다림: AI 테스트 묶음 5개 — 문제 3개를 고칠 일로 넣을지 (방 9b951627 · 2026-12-27)
   15줄 중 12 통과 · 코드 변경 0 · 사진 상황판 📥
   ① Q note «말할 답»: 자료로 미리 만든 답이 녹취보다 먼저 이김 → 회의 45만인데 60만으로 답(`q-note/services/answer_service.py` 4순위 · 노트 100003057)
+  (②·③ 은 방 9d207bc0 이 고침 — 남은 답은 ① 뿐)
   ② 전체 주간보고 «Cue 요약»: 회사 전체 자료는 `members[]` 안에 있는데 `reportNarrative.js` 가 맨 위 kpi 만 읽음 → «데이터 없음»
   ③ 폰(390) 프로젝트 상세정보 메모 [추가] 단추 389~445px 로 화면 밖(`QProjectDetailPage.tsx` 1399줄 근처)
   답이 오면: «고쳐» 면 대기열에 새 일 3개 / «그대로» 면 닫음
