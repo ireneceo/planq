@@ -284,6 +284,68 @@ workflows:
           success: true
           failure: true
 
+  # ── Cue PC 프로그램 — 맥 (2026-12-26 · docs/cue-agent/STAGE6_DESIGN.md 6-6) ─────────────────────────
+  # PlanQ 데스크탑 앱과 다른 앱(앱 id kr.planq.cue-launcher). 서명·공증 값은 데스크탑과 같은 묶음. 수동 실행만 · 어디에도 게시하지 않는다.
+  cue-launcher-mac-dev:
+    name: PlanQ Cue PC — Mac (개발 dev.planq.kr)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      node: 20
+      xcode: latest   # 앱 아이콘(PlanQ.icon) → Assets.car
+      groups:
+        - planq_desktop_mac
+    scripts:
+      - name: 의존성 설치
+        script: |
+          cd cue-launcher
+          npm ci
+      - name: 단위 시험
+        script: |
+          cd cue-launcher
+          npm test
+      - name: 서명 인증서 검사
+        script: |
+          set -e
+          brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
+          node desktop/scripts/mac-p12-check.js
+      - name: 맥 앱 만들기 (dmg, universal) + 서명·공증 확인
+        script: |
+          cd cue-launcher
+          node scripts/build-mac.js --origin https://dev.planq.kr
+    artifacts:
+      - cue-launcher/dist/dev/*.dmg
+
+  cue-launcher-mac:
+    name: PlanQ Cue PC — Mac (운영 planq.kr)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      node: 20
+      xcode: latest   # 앱 아이콘(PlanQ.icon) → Assets.car
+      groups:
+        - planq_desktop_mac
+    scripts:
+      - name: 의존성 설치
+        script: |
+          cd cue-launcher
+          npm ci
+      - name: 단위 시험
+        script: |
+          cd cue-launcher
+          npm test
+      - name: 서명 인증서 검사
+        script: |
+          set -e
+          brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
+          node desktop/scripts/mac-p12-check.js
+      - name: 맥 앱 만들기 (dmg, universal) + 서명·공증 확인
+        script: |
+          cd cue-launcher
+          node scripts/build-mac.js --origin https://planq.kr
+    artifacts:
+      - cue-launcher/dist/prod/*.dmg
+
   # ── 데스크탑 앱 — 윈도우 Microsoft Store 제출본 MSIX (2026-11-18 · docs/DESKTOP_APP_PHASE2.md §6-2·§7) ────────────
   # MSIX(.appx) 는 윈도우 SDK(makeappx)가 있어야 해 우리 리눅스 서버(wine)로는 못 만든다 → 윈도우 기계에서.
   # 서명은 Store 가 한다(올린 뒤 MS 가 서명해 배달) — 인증서 없음. 자동 업데이트도 Store 몫이라 latest.yml 없음.

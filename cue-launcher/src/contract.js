@@ -37,6 +37,7 @@ function createContract({ api, getToken, fetchImpl = globalThis.fetch, userAgent
       send('GET', `/launcher/wait?state=${state === 'running' ? 'running' : 'idle'}&ack=${Number(ack) || 0}&stop_ack=${Number(stopAck) || 0}`, { signal }),
     ran: (result, durationS) => send('POST', '/launcher/ran', { body: { result, duration_s: durationS } }),
     stop: () => send('POST', '/launcher/stop', { body: {} }),
+    usage: (row) => send('POST', '/launcher/usage', { body: row }),
     unpair: () => send('POST', '/launcher/unpair', { body: {} }),
   };
 }

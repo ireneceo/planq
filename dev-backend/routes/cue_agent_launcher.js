@@ -123,6 +123,16 @@ router.post('/launcher/ran', envGate, launcherAuth, perLauncher('ran', 20), asyn
   } catch (err) { next(err); }
 });
 
+// audit-exempt: 본인 키로 부른 호출의 토큰 수 한 줄 — 장부(cue_agent_usage)가 곧 기록이다
+// deadroute-exempt: PC 프로그램(cue-launcher/src/contract.js usage)이 부른다
+router.post('/launcher/usage', envGate, launcherAuth, perLauncher('usage', 60), async (req, res, next) => {
+  try {
+    const out = await launchers.recordUse(req.launcher, req.body || {});
+    if (!out) return errorResponse(res, 'launcher_usage_invalid', 400);
+    return successResponse(res, out);
+  } catch (err) { next(err); }
+});
+
 // audit-exempt: 감사는 stopAllFor 안에서 멈춘 일감마다 agent.cue_job_stop(by launcher) 로 남는다
 router.post('/launcher/stop', envGate, launcherAuth, perLauncher('stop', 10), async (req, res, next) => {
   try {

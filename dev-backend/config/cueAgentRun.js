@@ -50,7 +50,13 @@ function costOf(model, usage) {
 }
 const toWon = (usd) => usd * KRW_PER_USD * MARKUP;
 
+/** 쉬운 일은 싼 모델 — 규칙으로만 고른다(분류하려고 모델을 부르지 않는다). 서버·PC 실행이 같이 쓴다 */
+function pickTier(job, materialChars) {
+  if (job.instruction) return job.instruction.length <= 300 && materialChars <= 8000 ? 'light' : 'standard';
+  return ['summarize', 'draft_reply'].includes(job.instruction_template) ? 'light' : 'standard';
+}
+
 module.exports = {
-  MODELS, PRICING, LIMITS, KRW_PER_USD, MARKUP, START_RESERVE_WON, JOB_MEDIAN_WON, MEMBER_DAILY_WON,
+  pickTier, MODELS, PRICING, LIMITS, KRW_PER_USD, MARKUP, START_RESERVE_WON, JOB_MEDIAN_WON, MEMBER_DAILY_WON,
   CONSENT_VERSION: 's6-1', platformDaily, costOf, toWon,
 };

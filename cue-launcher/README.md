@@ -1,26 +1,27 @@
-# PlanQ Cue 연결 프로그램 (`cue-launcher/`)
+# PlanQ Cue PC 프로그램 (`cue-launcher/`)
 
-설계 정본: `docs/cue-agent/STAGE5_DESIGN.md` §3. PC 메뉴바에서 PlanQ 의 «시작» 신호만 받아, 이 PC 의 AI 실행 프로그램을
-**Cue 연결 하나만 실린 실행 줄**로 띄운다. PlanQ 자료는 읽지 않는다(일감은 AI 가 Cue 연결로 직접 가져간다).
+설계 정본: `docs/cue-agent/STAGE6_DESIGN.md` §1-2. 맥 메뉴바에서 «시작» 신호를 받아, **고른 폴더의 파일이 필요한 일**을 **본인 API 키**로 처리한다.
+PlanQ 자료만 쓰는 일은 서버가 한다. 우리 회사 키는 이 프로그램에 없고, 중계도 없다.
 
 - 떼어 낼 수 있게 따로 둔다 — `desktop/`·`dev-frontend/` 를 import 하지 않음 · 자기 `package.json` · 앱 id `kr.planq.cue-launcher`.
-  운영 배포(rsync)·가드·데스크탑 빌드가 이 폴더를 건드리지 않는다.
-- 출처는 빌드 때 `origin.json` 으로 고정한다(실행 중 바꾸지 못함). 열쇠는 맥 키체인(`safeStorage`)에만.
+- 출처는 빌드 때 `origin.json` 에 박는다. 짝 열쇠·PlanQ 토큰·본인 API 키는 맥 키체인(`safeStorage`)에만.
+- PlanQ 로 가는 것: 진행 줄·결과 요약·쓴 토큰 수. 파일 내용·폴더 주소·API 키는 가지 않는다(시험이 본다).
 
-## 구조
 | 파일 | 일 |
 |---|---|
-| `src/contract.js` | 서버 계약(짝짓기·기다리기·결과·멈추기·짝 끊기) — Electron 없이 돈다 |
-| `src/runner.js` | 실행 줄 · 최소 버전 검사 · **겹 검사**(init 줄 → 실행 중 도구 이름) · 결과 분류 · 20분 한도 · 중지 SIGTERM→SIGKILL |
-| `src/agent.js` | 기다리기 ↔ 실행 고리(들은 깨움은 바로 ack · 하는 중 온 깨움은 끝난 뒤 한 번 더 · 중지) |
-| `src/findClaude.js` | Finder 실행 PATH 밖의 설치 자리 찾기 |
-| `main.js` | 메뉴바 · 코드 입력 창 · 키체인 · 잠자기 복귀 |
+| `src/contract.js` | 서버 계약(짝짓기·기다리기·결과·멈추기·쓴 양·짝 끊기) |
+| `src/planq.js` | PlanQ 허락(OAuth PKCE)·토큰 갱신·Cue 도구 호출 |
+| `src/engine.js` | 일감 하나 돌리기 — 상한·승인 기다림·중지·결과 분류 |
+| `src/files.js` | 고른 폴더 안에서만 목록·읽기·찾기·쓰기 |
+| `src/anthropic.js` | 본인 키로 부르기(주소 고정)·키 확인 |
+| `src/agent.js` | 기다리기 ↔ 실행 고리 |
+| `src/store.js` · `main.js` | 키체인 보관 · 메뉴바·입력 창·폴더 고르기 |
 
 ## 시험
 ```bash
-node test/run-all.js                                   # 단위 46 — 가짜 실행 프로그램(test/fake-claude.js)
-node test/real-claude-init.js "$(which claude)" <MCP>  # T5-9 — 실제 실행 프로그램 init 까지만(모델 호출 전 끔) · 12
+node cue-launcher/test/run-all.js                                       # 단위(가짜 서버)
+cd dev-backend && node -r dotenv/config scripts/cue-staging/check-stage6-pc.js   # 스테이징 전체 길(허락→파일 일→승인→중지→키 오류)
 ```
 
-## 맥 빌드 (T40 · Irene Mac)
-`npm install && npm run dist:mac` — 서명·공증은 codemagic 별도 워크플로(앱 id 따로). internal 무서명은 Irene 의 Mac 한 대로만.
+## 맥 설치본
+Codemagic `cue-launcher-mac-dev`(개발서버용) · `cue-launcher-mac`(운영용) — 서명·공증이 안 되면 빌드가 실패한다.

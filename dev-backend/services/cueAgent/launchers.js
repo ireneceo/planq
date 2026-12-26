@@ -22,7 +22,7 @@ const ALIVE_MS = 90 * 1000;              // 마지막 기다림이 90초 안이�
 const WAIT_MAX_MS = 50 * 1000;           // 한 번 기다림 최대 50초
 const WAIT_RECHECK_MS = 15 * 1000;       // 기다리는 동안 DB 다시 보기
 const WAIT_GLOBAL_CAP = 2000;
-const RESULTS = ['ok', 'login_required', 'not_installed', 'connection_required', 'workspace_mismatch', 'unsupported_config', 'timeout', 'stopped', 'other'];
+const RESULTS = ['ok', 'login_required', 'not_installed', 'connection_required', 'workspace_mismatch', 'unsupported_config', 'key_required', 'key_error', 'timeout', 'stopped', 'other'];   // login_required·not_installed·unsupported_config 는 옛 프로그램(0.1) 것 — 지난 기록을 읽으려고 남긴다
 const PLATFORMS = ['mac', 'windows', 'linux', 'other'];
 const WAKE_REASONS = ['job', 'requeue', 'device_lost', 'reconnect', 'button'];
 const FAIL_BELL_AT = 3;
@@ -247,7 +247,9 @@ async function wait(row, { state, ack, stopAck }, { onClose } = {}) {
 const RESULT_TEXT = {
   login_required: { ko: 'PC 의 AI 프로그램에 다시 로그인해야 해요', en: 'The AI program on the PC needs you to sign in again' },
   not_installed: { ko: 'PC 에 AI 실행 프로그램이 설치되어 있지 않아요', en: 'The AI program is not installed on the PC' },
-  connection_required: { ko: 'Cue 연결이 필요해요', en: 'The Cue connection is needed' },
+  connection_required: { ko: 'PC 프로그램 메뉴에서 «PlanQ 허락받기» 를 눌러 주세요', en: 'Choose “Allow in PlanQ” in the PC app menu' },
+  key_required: { ko: 'PC 프로그램에 본인 API 키를 넣어 주세요', en: 'Enter your API key in the PC app' },
+  key_error: { ko: 'PC 의 API 키가 거절됐거나 잔액이 없어요', en: 'The API key on the PC was rejected or is out of credit' },
   workspace_mismatch: { ko: '다른 워크스페이스와 연결되어 있어요', en: 'It is connected to a different workspace' },
   unsupported_config: { ko: 'PC 설정 때문에 안전하게 실행할 수 없었어요', en: 'It could not run safely with this PC setup' },
   timeout: { ko: '시간 안에 끝나지 않았어요', en: 'It did not finish in time' },
@@ -259,7 +261,7 @@ async function bellFailing(row, result) {
     const txt = RESULT_TEXT[result] || RESULT_TEXT.other;
     await notify({
       userId: row.user_id, businessId: row.business_id, eventKind: 'task',
-      title: (lang) => (lang === 'en' ? 'The Cue connector on your PC failed 3 times in a row' : 'Cue 연결 프로그램이 연달아 3번 실패했어요'),
+      title: (lang) => (lang === 'en' ? 'The Cue app on your PC failed 3 times in a row' : 'Cue PC 프로그램이 연달아 3번 실패했어요'),
       body: (lang) => txt[lang === 'en' ? 'en' : 'ko'],
       link: '/talk?cue=1', tag: `cue-launcher-fail-${Number(row.id)}`,
       entityType: 'cue_agent_launcher', entityId: Number(row.id),
@@ -295,9 +297,25 @@ async function bindDevice({ publicId, userId, businessId }) {
   return { kind: 'launcher', launcher: row };
 }
 
+// ─── 9) 본인 키로 쓴 양 적기 — 토큰 수만(내용 없음). 회사 사용량에서 빠지지 않는다(charged 0) ───
+//   이 프로그램이 묶인 기기가 지금 잡은 일감이어야 한다. 모델은 우리가 준 것만, 숫자는 한 번 호출로 가능한 만큼만 받는다.
+const cap = (v, max) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(max, Math.floor(n)) : 0; };
+async function recordUse(row, b) {
+  const cfg = require('../../config/cueAgentRun');
+  if (!row.device_id || !Object.values(cfg.MODELS).some((m) => m.id === b.model)) return null;
+  const CueAgentJob = require('../../models/CueAgentJob');
+  const job = await CueAgentJob.findOne({ where: { id: Number(b.job_id) || 0, business_id: row.business_id, run_as_user_id: row.user_id, exec_place: 'pc', active_device_id: row.device_id, status: ['claimed', 'running'] } });
+  if (!job) return null;
+  const u = b.usage && typeof b.usage === 'object' ? b.usage : {};
+  const usage = { input_tokens: cap(u.input_tokens, 1e6), cache_creation_input_tokens: cap(u.cache_creation_input_tokens, 1e6), cache_read_input_tokens: cap(u.cache_read_input_tokens, 1e6), output_tokens: cap(u.output_tokens, 128000) };
+  await require('./agentMeter').record({ job, model: b.model, usage, keySource: 'personal', turn: (Number(job.turns_used) || 0) + 1, requestId: typeof b.request_id === 'string' && /^req_[\w-]{1,70}$/.test(b.request_id) ? b.request_id : null });
+  return { recorded: true };
+}
+
 function looksLikeLauncherToken(t) { return String(t || '').startsWith(TOKEN_PREFIX); }
 
 module.exports = {
+  recordUse,
   TOKEN_PREFIX, PUBLIC_PREFIX, RESULTS, PLATFORMS, WAKE_REASONS, ALIVE_MS,
   normalizeCode, issueCode, exchangeCode, confirm, revoke, mine, fromToken, view, isAlive,
   request, requestSoft, wakeIfPending, requestStop, wait, recordResult, bindDevice, looksLikeLauncherToken,

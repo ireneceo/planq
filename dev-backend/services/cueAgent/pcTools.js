@@ -14,6 +14,7 @@ const events = require('./events');
 const templates = require('./templates');
 const runner = require('./runner');
 const refFence = require('./refFence');
+const cfg = require('../../config/cueAgentRun');
 const steps = require('./jobSteps');   // 진행·질문·제출·거절·시작의 몸통 — 서버 실행(serverRunner)과 같은 함수
 
 const CueAgentJob = () => require('../../models/CueAgentJob');
@@ -198,17 +199,33 @@ async function claimJob(p, a) {
   const lang = await langOf(p.userId);
   const instruction = claimed.instruction || templates.text(claimed.instruction_template, lang);
   signal(claimed);
+  const material = await readReferences(p, claimed, lang);
+  const patch = {};
+  if (refsExternal(claimed)) patch.tainted = true;   // 바깥에서 온 글이 처음부터 실렸다 — 승인 화면이 알린다
+  // 실행 조건(모델·상한·도구 이름)은 서버가 정한다 — 연결 프로그램이 부른 잡기에만(대화로 붙은 연결은 자기 AI 로 돈다)
+  let engine = null;
+  if (p.launcherPublicId) {
+    const tier = claimed.model_tier || cfg.pickTier(claimed, material.items.reduce((n, i) => n + (i.text ? i.text.length : 0), 0));
+    if (!claimed.model_tier) patch.model_tier = tier;
+    const m = cfg.MODELS[tier]; const l = cfg.LIMITS[tier];
+    const left = cfg.LIMITS.jobTurns - (Number(claimed.turns_used) || 0);
+    engine = { model: m.id, effort: m.effort, turns: Math.max(1, Math.min(l.turns, left)), max_tokens: l.maxTokens, input_tokens: l.inputTokens, tools: require('./serverTools').TOOLSET, lang };
+  }
+  if (Object.keys(patch).length) await claimed.update(patch);
   return {
     claimed: true,
+    ...(engine ? { engine } : {}),
     job: jobView(claimed),
     claim_token: token,
     instruction,
     history: await historyOf(claimed),
-    reference_material: await readReferences(p, claimed, lang),
+    reference_material: material,
     permissions_summary: permissionsSummary(p),
     how_to: 'Work only on "instruction". Report progress with cue_report_progress, ask the person with cue_ask_user, ask approval with cue_request_approval before anything that needs it, finish with cue_submit_result, or cue_decline_job with at least one alternative. If a reply says stop, stop at once.',
   };
 }
+
+const refsExternal = (job) => (Array.isArray(job.reference_refs) ? job.reference_refs : []).some((r) => r.author_kind === 'client' || r.source === 'mail_message');
 
 async function langOf(userId) {
   const { User } = require('../../models');
@@ -299,5 +316,5 @@ async function checkStop(p, a) {
 
 module.exports = {
   registerDevice, heartbeat, listJobs, claimJob, reportProgress, askUser, requestApproval, checkApproval,
-  submitResult, declineJob, checkStop, readReferences, flagOn: (p) => flag.isOn(p.businessId),
+  submitResult, declineJob, checkStop, readReferences, refsExternal, flagOn: (p) => flag.isOn(p.businessId),
 };

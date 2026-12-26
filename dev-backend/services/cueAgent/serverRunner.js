@@ -234,7 +234,7 @@ async function segment(ctx) {
   const seg = job.seg + 1;
   if (seg > LIMITS.segments) return stopJob(job, 'limit_job', ctx);
   const first = await firstMessage(ctx);
-  ctx.tier = job.model_tier || pickTier(job, first.materialChars);
+  ctx.tier = job.model_tier || cfg.pickTier(job, first.materialChars);
   await Job.update({ seg, model_tier: ctx.tier, ...(first.tainted ? { tainted: true } : {}) }, { where: { id: job.id } });
   Object.assign(job, { seg, model_tier: ctx.tier });
   if (seg === 1) await steps.startWork(job, tools.CHANNEL);
@@ -354,12 +354,6 @@ async function step(ctx, name, args) {
 }
 
 // ── 첫 메시지·모델 고르기·넘김 ─────────────────────────────
-/** 쉬운 일은 싼 모델 — 규칙으로만 고른다(분류하려고 모델을 부르지 않는다) */
-function pickTier(job, materialChars) {
-  if (job.instruction) return job.instruction.length <= 300 && materialChars <= 8000 ? 'light' : 'standard';
-  return ['summarize', 'draft_reply'].includes(job.instruction_template) ? 'light' : 'standard';
-}
-
 async function firstMessage(ctx) {
   const { job, p } = ctx;
   const { User, Task } = require('../../models');
@@ -373,7 +367,7 @@ async function firstMessage(ctx) {
   const mat = await require('./pcTools').readReferences(p, job, ctx.lang);
   const items = mat.items.map((it) => `[${it.source} ${it.ref_id ?? ''}]\n${it.text || `(${it.unavailable}${it.room_id ? ` · conversation_id ${it.room_id}` : ''})`}`);
   const material = items.join('\n\n');
-  const tainted = refs.some((r) => r.author_kind === 'client' || r.source === 'mail_message');
+  const tainted = require('./pcTools').refsExternal(job);
   const past = await progressSoFar(job, evs);
   const text = [
     `INSTRUCTION\n${job.instruction || require('./templates').text(job.instruction_template, ctx.lang)}`,
@@ -416,4 +410,4 @@ async function progressSoFar(job, evs) {
   return out.join('\n');
 }
 
-module.exports = { start, tick, sweep, active, pickTier, stopReasonOf, SYSTEM };
+module.exports = { start, tick, sweep, active, pickTier: cfg.pickTier, stopReasonOf, SYSTEM };

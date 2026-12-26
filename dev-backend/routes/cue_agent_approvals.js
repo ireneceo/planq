@@ -136,7 +136,7 @@ module.exports = (router, { gate, actGate, serializeJob, emitSignal }) => {
           return errorResponse(res, 'changed_since_request', 409);
         }
         if (card.stale || card.preview_error) return errorResponse(res, LOCK_CODE[card.preview_error] || 'approval_stale', 409);
-        if (server && card.new_recipients.length && req.body?.confirm_new_recipients !== true) return errorResponse(res, 'new_recipient_confirm_required', 409);
+        if (card.new_recipients.length && req.body?.confirm_new_recipients !== true) return errorResponse(res, 'new_recipient_confirm_required', 409);
       }
       if (!(await decide({ decision, decision_note: note, ...(server && decision !== 'approved' ? { pending_args: null } : {}) }))) return errorResponse(res, 'already_decided', 409);
       await record(decision);
