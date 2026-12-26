@@ -119,8 +119,9 @@
       "activeProjects": "활성 프로젝트",
       "newClients": "신규 고객",
       "firstResponse": "첫 응답 시간",
-      "firstResponseSamples": "고객 문의 {{n}}건 기준 (중앙값)",
-      "firstResponseEmpty": "이 기간에 고객 문의가 없었습니다"
+      "firstResponseSamples": "고객 문의 {{n}}건 · 사람이 답하기까지(중앙값)",
+      "firstResponseCueExcluded": "Cue가 먼저 답한 {{c}}건은 뺐습니다",
+      "firstResponseEmpty": "이 기간에 사람이 답한 고객 문의가 없습니다"
     },
     "chart": {
       "trend": {

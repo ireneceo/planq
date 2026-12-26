@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import { useNavigate } from 'react-router-dom';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { fetchTab, type RangePreset, type StatsSegment } from '../../../services/insights';
@@ -11,6 +10,7 @@ import {
   SkeletonGrid, SkeletonCard, ErrorBanner,
   fmtMoney, fmtMoneyAxis, fmtNum, fmtPct, CurrencyBreakdown,
 } from '../components';
+import { fmtDuration } from '../duration';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { downloadRowsAsCsv } from '../../../utils/csv';
 
@@ -24,25 +24,11 @@ interface Data {
     issued: { value: number | null; by_currency?: Record<string, number> };
     active_projects: { value: number | null };
     new_clients: { value: number | null };
-    /** #211 ④ — 고객이 말을 걸고 우리가 답하기까지(중앙값, 분). 표본 없으면 value=null */
-    first_response_minutes?: { value: number | null; samples?: number };
+    /** #211 ④ — 고객이 말을 걸고 사람이 답하기까지(중앙값, 분). 표본 없으면 value=null */
+    first_response_minutes?: { value: number | null; samples?: number; cue_answered?: number };
   };
   trend: { month: string; revenue: number; profit: number }[];
   insights: { severity: string; title: string; value: string; hint?: string; action_label?: string; action_link?: string }[];
-}
-
-/** 분 → 사람이 읽는 시간. 그대로 두면 "64743분" 이 화면에 나온다.
- *  문구는 t() 로 — 시간 단위 표기는 언어마다 다르다(4시간/4 hr). */
-function fmtDuration(min: number | null | undefined, t: TFunction): string {
-  if (min == null) return '—';
-  if (min < 1) return t('duration.under1m');
-  if (min < 60) return t('duration.min', { n: Math.round(min) });
-  if (min < 60 * 24) {
-    const h = Math.floor(min / 60); const m = Math.round(min % 60);
-    return m ? t('duration.hourMin', { h, m }) : t('duration.hour', { h });
-  }
-  const d = Math.floor(min / (60 * 24)); const h = Math.round((min % (60 * 24)) / 60);
-  return h ? t('duration.dayHour', { d, h }) : t('duration.day', { d });
 }
 
 const OverviewTab: React.FC<{ businessId: number; range: RangePreset; segment?: StatsSegment }> = ({ businessId, range, segment = 'client' }) => {
@@ -98,8 +84,10 @@ const OverviewTab: React.FC<{ businessId: number; range: RangePreset; segment?: 
           <KpiValueBig>{fmtDuration(data.kpis.first_response_minutes?.value, t)}</KpiValueBig>
           <KpiHint>
             {data.kpis.first_response_minutes?.samples
-              ? t('overview.kpi.firstResponseSamples', '고객 문의 {{n}}건 기준 (중앙값)', { n: data.kpis.first_response_minutes.samples })
-              : t('overview.kpi.firstResponseEmpty', '이 기간에 고객 문의가 없었습니다')}
+              ? t('overview.kpi.firstResponseSamples', { n: data.kpis.first_response_minutes.samples })
+              : t('overview.kpi.firstResponseEmpty')}
+            {!!data.kpis.first_response_minutes?.cue_answered
+              && ` · ${t('overview.kpi.firstResponseCueExcluded', { c: data.kpis.first_response_minutes.cue_answered })}`}
           </KpiHint>
         </KpiCard>
       </KpiGrid>

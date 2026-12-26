@@ -5,6 +5,7 @@
 
 const { Op, fn, col, literal } = require('sequelize');
 const { Task, TaskEstimation, sequelize } = require('../models');
+const { median, firstResponse } = require('./firstResponse');
 const { getMemberCostMap, computeLaborCost } = require('./memberCost');
 // 인사이트 카드 문구는 **여기서 만들지 않는다** — 코드+원시값만 담고
 // 응답 경계(routes/stats.js · report_generator.js)가 수신자 언어로 해석한다.
@@ -83,8 +84,9 @@ function accuracy(actual, est) {
   return Math.max(0, Math.min(100, (1 - ratio) * 100));
 }
 
-// percentile (sorted array)
+// percentile (sorted array). p 는 0~1 — 50 을 넣으면 조용히 최댓값이 나오던 실수(2026-12-26)를 던져서 막는다. 중앙값은 firstResponse.median.
 function percentile(sorted, p) {
+  if (!(p >= 0 && p <= 1)) throw new RangeError(`percentile: p 는 0~1 (받은 값 ${p})`);
   if (!sorted.length) return null;
   const i = Math.max(0, Math.min(sorted.length - 1, Math.floor(sorted.length * p)));
   return sorted[i];
@@ -141,7 +143,7 @@ function buildTasksTab({ tasks, aiByTask, period, prevAgg }) {
     })
     .sort((a, b) => a - b);
 
-  const p50 = percentile(leadtimes, 0.5);
+  const p50 = median(leadtimes);
   const p90 = percentile(leadtimes, 0.9);
 
   // user_estimate vs actual 행 (완료된 것만)
@@ -372,14 +374,8 @@ function buildTaskInsights({ kpis, scatter, aiTrend, sources }) {
 // 왜 이 지표인가: PlanQ 의 값은 "고객 요청이 실행으로 이어진다" 는 것이다. 그 첫 관문이 응답이고,
 //   응답이 늦으면 뒤의 모든 기능이 의미를 잃는다. 그런데 여태 이 숫자를 아무도 안 봤다.
 //
-// 정의 — 고객 대화방에서 **팀이 아닌 사람**(고객·게스트)의 메시지가 온 뒤
-//   **팀 멤버**의 첫 메시지까지 걸린 시간. 이미 답을 기다리는 중이면 새 고객 메시지로 갱신하지
-//   않는다(연달아 온 세 줄은 한 번의 기다림이다). 팀이 먼저 말한 것은 응답이 아니라 발신이라 센다.
-//
-// ★ 발신자 구분은 `business_members` 소속 여부로 한다. messages 에는 sender_id 만 있고
-//   고객·게스트도 그림자 User 로 들어오므로, "우리 편인가" 를 멤버십으로 판정하는 것이
-//   유일하게 갈라지지 않는 술어다.
-//
+// 정의·계산은 services/firstResponse.js 한 곳(누가 사람 답이고 무엇을 빼는지). 여기는 조회만 한다.
+//   나간 직원도 직원이다 — unscoped 가 아니면 그 사람의 옛 글이 고객 문의로 세어진다.
 // 중앙값을 쓴다 — 평균은 휴가·야간 한 건에 통째로 끌려간다.
 async function computeFirstResponse(businessId, period) {
   const { Conversation, Message, BusinessMember } = require('../models');
@@ -390,13 +386,15 @@ async function computeFirstResponse(businessId, period) {
     where: { business_id: businessId, channel_type: 'customer' },
     attributes: ['id'], raw: true,
   });
-  if (!convs.length) return { median_minutes: null, samples: 0 };
+  const none = { median_minutes: null, samples: 0, cue_answered: 0 };
+  if (!convs.length) return none;
 
-  const members = await BusinessMember.findAll({
-    where: { business_id: businessId }, attributes: ['user_id'], raw: true,
+  const members = await BusinessMember.unscoped().findAll({
+    where: { business_id: businessId, user_id: { [Op.ne]: null } }, attributes: ['user_id', 'role'], raw: true,
   });
-  const teamIds = new Set(members.map((m) => m.user_id).filter(Boolean));
-  if (!teamIds.size) return { median_minutes: null, samples: 0 };
+  const idsOf = (ai) => new Set(members.filter((m) => (m.role === 'ai') === ai).map((m) => m.user_id));
+  const humanIds = idsOf(false);
+  if (!humanIds.size) return none;
 
   const msgs = await Message.findAll({
     where: {
@@ -404,30 +402,11 @@ async function computeFirstResponse(businessId, period) {
       created_at: { [Op.between]: [fromDt, toDt] },
       kind: { [Op.ne]: 'system' },   // 초대 안내줄의 sender(초대한 사람)를 «답한 직원» 으로 세지 않는다
     },
-    attributes: ['conversation_id', 'sender_id', 'created_at'],
-    order: [['conversation_id', 'ASC'], ['created_at', 'ASC']],
+    attributes: ['id', 'conversation_id', 'sender_id', 'created_at', 'kind', 'is_ai', 'is_internal',
+      'ai_mode_used', 'ai_draft_approved', 'ai_draft_approved_by', 'ai_draft_approved_at'],
     raw: true,
   });
-
-  const waiting = new Map();          // conversation_id → 고객이 말을 건 시각
-  const deltas = [];
-  for (const m of msgs) {
-    const isTeam = teamIds.has(m.sender_id);
-    const at = new Date(m.created_at).getTime();
-    if (!isTeam) {
-      // 이미 기다리는 중이면 갱신하지 않는다 — 연달아 온 줄은 한 번의 기다림이다.
-      if (!waiting.has(m.conversation_id)) waiting.set(m.conversation_id, at);
-    } else if (waiting.has(m.conversation_id)) {
-      const started = waiting.get(m.conversation_id);
-      waiting.delete(m.conversation_id);
-      const min = (at - started) / 60000;
-      if (min >= 0) deltas.push(min);
-    }
-    // 팀이 먼저 말한 경우(waiting 없음)는 응답이 아니라 발신 — 세지 않는다.
-  }
-  if (!deltas.length) return { median_minutes: null, samples: 0 };
-  deltas.sort((a, b) => a - b);
-  return { median_minutes: Number(percentile(deltas, 50).toFixed(1)), samples: deltas.length };
+  return firstResponse(msgs, { humanIds, aiIds: idsOf(true), until: toDt.getTime() });
 }
 
 // ─── 매출 원장 — 단일 원천 (2026-10-08 0-G) ───
@@ -628,7 +607,7 @@ async function buildOverviewTab(businessId, period) {
   if (newClients > 0) insights.push(ins('overview_new_clients', { count: num(newClients) }));
   if (insights.length === 0) insights.push(ins('overview_collecting'));
 
-  const firstResponse = await computeFirstResponse(businessId, period);
+  const response = await computeFirstResponse(businessId, period);
 
   return {
     period: { from: period.from, to: period.to, label: period.label },
@@ -643,7 +622,7 @@ async function buildOverviewTab(businessId, period) {
       // #211 ④ — 고객이 말을 걸고 우리가 답하기까지(중앙값, 분). 표본이 없으면 null 이다
       //   ("0분" 과 "잰 적이 없다" 는 다른 상태다 — 화면이 그렇게 구분해 보여야 한다).
       first_response_minutes: {
-        value: firstResponse.median_minutes, prev: null, delta_pct: null, samples: firstResponse.samples,
+        value: response.median_minutes, prev: null, delta_pct: null, samples: response.samples, cue_answered: response.cue_answered,
       },
     },
     trend,
@@ -1376,5 +1355,5 @@ module.exports = {
   aggregateTaskCounts,
   ledgerPayments,
   ledgerRevenueEvents,
-  _internal: { mape, bias, accuracy, percentile },
+  _internal: { mape, bias, accuracy, percentile, computeFirstResponse },
 };

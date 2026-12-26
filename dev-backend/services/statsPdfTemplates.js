@@ -9,6 +9,7 @@
 //   - 표: 업무 표만 상위 200행 + 각주, 나머지는 300행 넘으면 자르고 각주. KPI·퍼널은 자르기 전 전체로(빌더가 이미 계산).
 
 const { escapeHtml: esc, formatMoney } = require('./pdfTemplates');
+const { durationText } = require('./durationText');
 
 const TASKS_ROW_CAP = 200;
 const OTHER_ROW_CAP = 300;
@@ -26,6 +27,7 @@ const T = {
     fetchLimit: (n) => `조회 한도 ${n}건에 닿았습니다 — 기간을 좁히면 빠짐없이 셉니다.`,
     foreign: '외화(홈 통화에 합치지 않음)',
     page: '쪽',
+    firstResponse: { samples: (n) => `고객 문의 ${n}건 · 사람이 답하기까지(중앙값)`, cue: (c) => `Cue가 먼저 답한 ${c}건은 뺐습니다`, empty: '이 기간에 사람이 답한 고객 문의가 없습니다' },
     k: {
       revenue: '매출(수금)', profit: '영업이익(추정)', utilization_pct: '가동률', issued: '발행액', active_projects: '활성 프로젝트',
       new_clients: '신규 고객', first_response_minutes: '첫 응답 중앙값', completed: '완료 업무', created: '생성 업무',
@@ -64,6 +66,7 @@ const T = {
     fetchLimit: (n) => `Hit the ${n}-row query limit — narrow the period to count everything.`,
     foreign: 'Foreign currency (not added to home currency)',
     page: 'Page',
+    firstResponse: { samples: (n) => `Median time to a person's reply · ${n} client ${n === 1 ? 'inquiry' : 'inquiries'}`, cue: (c) => `Excludes ${c} that Cue answered first`, empty: 'No client inquiries answered by a person in this period' },
     k: {
       revenue: 'Revenue (collected)', profit: 'Operating profit (est.)', utilization_pct: 'Utilization', issued: 'Issued', active_projects: 'Active projects',
       new_clients: 'New clients', first_response_minutes: 'Median first response', completed: 'Completed tasks', created: 'Created tasks',
@@ -182,6 +185,12 @@ function foreignNote(byCur, lang, L) {
 }
 const kv = (k) => (k && typeof k === 'object' ? k.value : k);
 
+// 화면 OverviewTab 의 «첫 응답» 설명 줄과 같은 글(insights.json overview.kpi.firstResponse*)
+function firstResponseSub(k, L) {
+  const n = k?.samples || 0; const c = k?.cue_answered || 0;
+  return [n ? L.firstResponse.samples(n) : L.firstResponse.empty, c ? L.firstResponse.cue(c) : ''].filter(Boolean).join(' · ');
+}
+
 // ── 탭별 본문 ──
 function overviewBody(d, L, lang) {
   const cur = d.home_currency; const k = d.kpis || {};
@@ -193,7 +202,7 @@ function overviewBody(d, L, lang) {
     { label: L.k.utilization_pct, value: fmtPct(kv(k.utilization_pct), lang) },
     { label: L.k.active_projects, value: fmtNum(kv(k.active_projects), lang) },
     { label: L.k.new_clients, value: fmtNum(kv(k.new_clients), lang) },
-    { label: L.k.first_response_minutes, value: isNum(kv(k.first_response_minutes)) ? `${fmtNum(kv(k.first_response_minutes), lang, 1)}${L.minutesUnit}` : '—' },
+    { label: L.k.first_response_minutes, value: durationText(kv(k.first_response_minutes), lang), sub: firstResponseSub(k.first_response_minutes, L) },
   ], L)
     + `<h2>${esc(L.chart.trend12)}</h2>${lineChart(d.trend, ['revenue', 'profit'], L)}`
     + notes.map((n) => `<div class="foot">${esc(n)}</div>`).join('');
@@ -425,4 +434,4 @@ function statsPdfHtml({ tab, data, lang, period, segment, business, author, filt
 </body></html>`;
 }
 
-module.exports = { statsPdfHtml, _internal: { TASKS_ROW_CAP, OTHER_ROW_CAP } };
+module.exports = { statsPdfHtml, _internal: { TASKS_ROW_CAP, OTHER_ROW_CAP, firstResponseSub, T } };

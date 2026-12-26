@@ -1255,6 +1255,15 @@ function checkCueOutput() {
 }
 
 // ═══════════════════════════════════════════════
+// 8-e3. firstresponse — 통계 «첫 응답 중앙값» 손 검산 · 화면과 PDF 같은 글자 (2026-12-26 · 최댓값을 중앙값으로 보이던 것)
+// ═══════════════════════════════════════════════
+function checkFirstResponse() {
+  const r = require('child_process').spawnSync(process.execPath, [path.join(ROOT, 'dev-backend/scripts/check-first-response.js')], { cwd: path.join(ROOT, 'dev-backend'), encoding: 'utf8', timeout: 60000 });
+  const bad = r.status === 0 ? [] : String(r.stderr || r.error || '실행 실패').split('\n').filter(Boolean).slice(0, 12);
+  report('firstresponse', '첫 응답 중앙값 — 손 검산 일치 · 화면과 PDF 같은 글자', bad.length === 0, bad);
+}
+
+// ═══════════════════════════════════════════════
 // 8-g2. cuehigh — 앱 안 Cue 전용 고위험 행동(고객 보관·삭제) 의 불변식 (2026-12-07 · docs/CUE_HIGH_ACTIONS_DESIGN.md v2)
 //   ① 외부 AI 표면(services/agent/**·mcp/**)에 이름 0  ② Cue 쓰기 목록(CUE_WRITE)에 섞이지 않는다(다른 Set)
 //   ③ 실행 문에 서명 토큰 검증·1회용·시도 한도·이름 대조·행동 계층 재판정  ④ 자동 실행·음성·묶음 경로에 이름 0
@@ -4844,6 +4853,7 @@ const CATEGORIES = {
   mcpreadonly: checkMcpReadonly,
   agentsurface: checkAgentSurface,
   cuehigh: checkCueHigh,
+  firstresponse: checkFirstResponse,
   godfile: checkGodfile,
   dataclass: checkDataClass,
   plancopy: checkPlanCopyGuard,

@@ -119,8 +119,9 @@
       "activeProjects": "Active projects",
       "newClients": "New clients",
       "firstResponse": "First response time",
-      "firstResponseSamples": "Median across {{n}} client {{n, plural(one: message; other: messages)}}",
-      "firstResponseEmpty": "No client messages in this period"
+      "firstResponseSamples": "Median time to a person's reply · {{n}} client {{n, plural(one: inquiry; other: inquiries)}}",
+      "firstResponseCueExcluded": "Excludes {{c}} that Cue answered first",
+      "firstResponseEmpty": "No client inquiries answered by a person in this period"
     },
     "chart": {
       "trend": {
