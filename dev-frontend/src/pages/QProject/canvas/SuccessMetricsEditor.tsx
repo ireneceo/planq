@@ -69,7 +69,7 @@ export default function SuccessMetricsEditor({ projectId, initial, onSaved, read
         <Empty>{t('canvas.metrics.empty')}</Empty>
       ) : (
         <List>
-          <RowHead>
+          <RowHead data-testid="metric-head">
             <span>{t('canvas.metrics.label')}</span>
             <span>{t('canvas.metrics.current')}</span>
             <span>{t('canvas.metrics.target')}</span>
@@ -77,11 +77,20 @@ export default function SuccessMetricsEditor({ projectId, initial, onSaved, read
             <span />
           </RowHead>
           {rows.map((r, i) => (
-            <Row key={r.id || `new-${i}`}>
-              <In value={r.label} readOnly={readOnly} placeholder={t('canvas.metrics.labelPh') as string} onChange={(e) => patchRow(i, 'label', e.target.value)} />
-              <InS value={r.current} readOnly={readOnly} placeholder={t('canvas.metrics.currentPh') as string} onChange={(e) => patchRow(i, 'current', e.target.value)} />
-              <InS value={r.target} readOnly={readOnly} placeholder={t('canvas.metrics.targetPh') as string} onChange={(e) => patchRow(i, 'target', e.target.value)} />
-              <InS value={r.unit} readOnly={readOnly} placeholder={t('canvas.metrics.unitPh') as string} onChange={(e) => patchRow(i, 'unit', e.target.value)} />
+            <Row data-testid="metric-row" key={r.id || `new-${i}`}>
+              <NameIn value={r.label} readOnly={readOnly} aria-label={t('canvas.metrics.label') as string} placeholder={t('canvas.metrics.labelPh') as string} onChange={(e) => patchRow(i, 'label', e.target.value)} />
+              <Cell>
+                <CellLabel aria-hidden>{t('canvas.metrics.current')}</CellLabel>
+                <InS value={r.current} readOnly={readOnly} aria-label={t('canvas.metrics.current') as string} placeholder={t('canvas.metrics.currentPh') as string} onChange={(e) => patchRow(i, 'current', e.target.value)} />
+              </Cell>
+              <Cell>
+                <CellLabel aria-hidden>{t('canvas.metrics.target')}</CellLabel>
+                <InS value={r.target} readOnly={readOnly} aria-label={t('canvas.metrics.target') as string} placeholder={t('canvas.metrics.targetPh') as string} onChange={(e) => patchRow(i, 'target', e.target.value)} />
+              </Cell>
+              <Cell>
+                <CellLabel aria-hidden>{t('canvas.metrics.unit')}</CellLabel>
+                <InS value={r.unit} readOnly={readOnly} aria-label={t('canvas.metrics.unit') as string} placeholder={t('canvas.metrics.unitPh') as string} onChange={(e) => patchRow(i, 'unit', e.target.value)} />
+              </Cell>
               {!readOnly && <DelBtn type="button" onClick={() => removeRow(i)} title={t('canvas.workstreams.del') as string}><TrashIcon size={14} /></DelBtn>}
             </Row>
           ))}
@@ -92,7 +101,10 @@ export default function SuccessMetricsEditor({ projectId, initial, onSaved, read
   );
 }
 
-const Box = styled.div``;
+// 접히는 기준은 화면이 아니라 이 카드의 폭 — 좁으면 지표명 한 줄 + 현재·목표·단위 한 줄(칸마다 이름표).
+const NARROW = '@container pmetrics (max-width: 480px)';
+const COLS = 'minmax(0,1fr) 80px 80px 64px 28px';
+const Box = styled.div`container:pmetrics / inline-size;`;
 const Head = styled.div`display:flex;align-items:center;gap:8px;font-size:0.875rem;font-weight:700;color:#0F172A;`;
 const HintText = styled.div`font-size:0.75rem;color:#94A3B8;margin:4px 0 12px;`;
 const Status = styled.span`display:inline-flex;width:18px;height:18px;align-items:center;justify-content:center;`;
@@ -100,10 +112,13 @@ const Spinner = styled.span`width:14px;height:14px;border:2px solid #E2E8F0;bord
 const Saved = styled.span`display:inline-flex;width:18px;height:18px;align-items:center;justify-content:center;background:#D1FAE5;color:#065F46;border-radius:50%;`;
 const Err = styled.span`display:inline-flex;width:18px;height:18px;align-items:center;justify-content:center;background:#EF4444;color:#fff;border-radius:50%;font-size:0.75rem;font-weight:700;`;
 const Empty = styled.div`font-size:0.8125rem;color:#94A3B8;padding:12px 0;`;
-const List = styled.div`display:flex;flex-direction:column;gap:6px;`;
-const RowHead = styled.div`display:grid;grid-template-columns:1fr 80px 80px 64px 28px;gap:8px;font-size:0.6875rem;font-weight:600;color:#94A3B8;padding:0 2px;`;
-const Row = styled.div`display:grid;grid-template-columns:1fr 80px 80px 64px 28px;gap:8px;align-items:center;`;
-const In = styled.input`height:36px;border:1px solid #E2E8F0;border-radius:8px;padding:0 10px;font-size:0.8125rem;color:#0F172A;&:focus{outline:none;border-color:#14B8A6;box-shadow:0 0 0 3px rgba(20,184,166,.15);}`;
+const List = styled.div`display:flex;flex-direction:column;gap:6px;${NARROW}{gap:14px;}`;
+const RowHead = styled.div`display:grid;grid-template-columns:${COLS};gap:8px;font-size:0.6875rem;font-weight:600;color:#94A3B8;${NARROW}{display:none;}`;
+const Row = styled.div`display:grid;grid-template-columns:${COLS};gap:8px;align-items:center;${NARROW}{grid-template-columns:repeat(3,minmax(0,1fr)) 28px;gap:6px 8px;}`;
+const Cell = styled.div`min-width:0;`;
+const CellLabel = styled.span`display:none;${NARROW}{display:block;font-size:0.6875rem;font-weight:600;color:#94A3B8;margin-bottom:2px;}`;
+const In = styled.input`width:100%;min-width:0;box-sizing:border-box;height:36px;border:1px solid #E2E8F0;border-radius:8px;padding:0 10px;font-size:0.8125rem;color:#0F172A;&:focus{outline:none;border-color:#14B8A6;box-shadow:0 0 0 3px rgba(20,184,166,.15);}`;
+const NameIn = styled(In)`${NARROW}{grid-column:1 / 4;}`;
 const InS = styled(In)`text-align:center;padding:0 4px;`;
-const DelBtn = styled.button`display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:none;background:transparent;color:#CBD5E1;border-radius:6px;cursor:pointer;&:hover{background:#FEF2F2;color:#EF4444;}`;
+const DelBtn = styled.button`display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:none;background:transparent;color:#CBD5E1;border-radius:6px;cursor:pointer;&:hover{background:#FEF2F2;color:#EF4444;}${NARROW}{grid-column:4;grid-row:1;}`;
 const AddBtn = styled.button`display:inline-flex;align-items:center;gap:6px;margin-top:12px;height:34px;padding:0 12px;border:1px dashed #CBD5E1;background:#fff;border-radius:8px;font-size:0.8125rem;font-weight:600;color:#475569;cursor:pointer;&:hover{border-color:#14B8A6;color:#0F766E;background:#F0FDFA;}`;

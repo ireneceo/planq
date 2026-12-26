@@ -349,7 +349,7 @@ export const AddBtn = styled.button`
   &:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(20,184,166,0.3);}
   &:disabled{background:#E2E8F0;border-color:#E2E8F0;color:#94A3B8;cursor:not-allowed;}
 `;
-export const IssueInput = styled.input`flex:1;padding:6px 10px;border:1px solid #E2E8F0;border-radius:6px;font-size:0.75rem;font-family:inherit;&:focus{outline:none;border-color:#14B8A6;}`;
+export const IssueInput = styled.input`flex:1;min-width:0;padding:6px 10px;border:1px solid #E2E8F0;border-radius:6px;font-size:0.75rem;font-family:inherit;&:focus{outline:none;border-color:#14B8A6;}`;
 export const VisTag = styled.span<{$internal?:boolean}>`padding:1px 6px;border-radius:4px;font-size:0.625rem;font-weight:600;flex-shrink:0;background:${p=>p.$internal?'#F0FDFA':'#F1F5F9'};color:${p=>p.$internal?'#0F766E':'#64748B'};`;
 export const Empty = styled.div`padding:60px;text-align:center;color:#94A3B8;`;
 

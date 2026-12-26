@@ -3,7 +3,7 @@
 import CanvasDraftPreview from './CanvasDraftPreview';
 import { useCueButton } from '../../../hooks/useCueCost';
 import PersonName from '../../../components/Common/PersonName';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import styled, { keyframes } from 'styled-components';
 import CueStar from '../../../components/Common/CueStar';
 import { useTranslation } from 'react-i18next';
@@ -321,6 +321,23 @@ function HeroField({ fieldKey, value, label, hint, ph, save, readOnly, tone, sou
 }) {
   const { t } = useTranslation('qproject');
   const valRef = useRef(value ?? '');
+  const taRef = useRef<HTMLTextAreaElement | null>(null);
+  // 글 길이만큼 칸이 자란다 — 고정 높이면 폰(16px 글자)에서 셋째 줄부터 잘린다.
+  const fit = useCallback(() => {
+    const el = taRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;   // border-box 라 테두리까지
+  }, []);
+  useLayoutEffect(() => {
+    const el = taRef.current;
+    if (!el) return undefined;
+    fit();
+    let w = el.clientWidth;
+    const ro = new ResizeObserver(() => { if (el.clientWidth !== w) { w = el.clientWidth; fit(); } });   // 폭이 바뀔 때만 — 높이에 반응하면 맴돈다
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fit, readOnly]);
   if (readOnly && !(value && value.trim())) return null;
   // ⑤ 자동/수동 인지 — AI가 채운 필드엔 "✨ 자동 생성" 배지(수정하면 백엔드가 manual 로 flip → 배지 사라짐).
   const badge = source === 'ai' ? <AutoGenBadge label={t('canvas.ai.autoBadge', { defaultValue: '자동 생성' }) as string} /> : null;
@@ -336,7 +353,7 @@ function HeroField({ fieldKey, value, label, hint, ph, save, readOnly, tone, sou
     <Field>
       <FieldLabel>{label}{badge}<Hint>{hint}</Hint></FieldLabel>
       <AutoSaveField onSave={() => save(fieldKey, valRef.current)()} type="input">
-        <Textarea defaultValue={value ?? ''} placeholder={ph} onChange={(e) => { valRef.current = e.target.value; }} />
+        <Textarea ref={taRef} data-testid="canvas-text" defaultValue={value ?? ''} placeholder={ph} onChange={(e) => { valRef.current = e.target.value; fit(); }} />
       </AutoSaveField>
     </Field>
   );
@@ -409,7 +426,7 @@ const LayerLabel = styled.div<{ $tone: 'blue' | 'green' | 'orange' }>`
 const Field = styled.div``;
 const FieldLabel = styled.div`font-size:0.8125rem;font-weight:700;color:#0F172A;margin-bottom:6px;`;
 const Hint = styled.span`font-size:0.6875rem;font-weight:500;color:#94A3B8;margin-left:8px;`;
-const Textarea = styled.textarea`width:100%;min-height:72px;resize:vertical;border:1px solid #E2E8F0;border-radius:10px;padding:10px 12px;font-size:0.8125rem;line-height:1.6;color:#334155;font-family:inherit;&:focus{outline:none;border-color:#14B8A6;box-shadow:0 0 0 3px rgba(20,184,166,.15);}&::placeholder{color:#94A3B8;}`;
+const Textarea = styled.textarea`width:100%;min-height:72px;resize:none;overflow:hidden;border:1px solid #E2E8F0;border-radius:10px;padding:10px 12px;font-size:0.8125rem;line-height:1.6;color:#334155;font-family:inherit;&:focus{outline:none;border-color:#14B8A6;box-shadow:0 0 0 3px rgba(20,184,166,.15);}&::placeholder{color:#94A3B8;}`;
 // 빈 칸 안 남기는 2열 — 1개면 풀폭, 2개면 좌우, 좁으면 1열 (Irene: 우측 공간 비우지마)
 const AutoGrid = styled.div`display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;`;
 // 파스텔 hero 카드 — 프레이밍(파랑)/전략(teal) 톤. 두껍고 큰 글자(핵심메시지 스타일). (Irene)

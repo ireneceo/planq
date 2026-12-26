@@ -87,14 +87,14 @@ async function measureTabBody(page, key) {
     const padT = visibleBox ? 0 : parseFloat(rcs?.paddingTop || '0');
     const fr = rr ? { left: rr.left + padL, top: rr.top + padT } : null;
     const first = rootEl;
-    let sc = body.parentElement, outer = 0;
+    let sc = body.parentElement, outer = 0, outerX = 0;
     while (sc && sc !== document.body) {
       const cs = getComputedStyle(sc);
-      if (cs.overflowY === 'auto' || cs.overflowY === 'scroll') { outer = sc.scrollHeight - sc.clientHeight; break; }
+      if (cs.overflowY === 'auto' || cs.overflowY === 'scroll') { outer = sc.scrollHeight - sc.clientHeight; outerX = sc.scrollWidth - sc.clientWidth; break; }
       sc = sc.parentElement;
     }
     return {
-      top: Math.round(r.top), right: Math.round(r.right), outer, bottomGap: Math.round(window.innerHeight - r.bottom),
+      top: Math.round(r.top), right: Math.round(r.right), outer, outerX, bottomGap: Math.round(window.innerHeight - r.bottom),
       // 판정에 쓰는 값은 **내용** 기준. 내용이 없으면 null 로 돌려보내 "판정 불가 = 실패" 가 되게 한다.
       left: fr ? Math.round(fr.left) : null,
       gap: fr ? Math.round(fr.top - br.bottom) : null,
@@ -130,6 +130,10 @@ async function checkTabLayout(page, projId) {
         (L.length > 1 ? ` ← 어긋난 탭: ${JSON.stringify(rows.filter((r) => r.left !== L[0]).map((r) => r.key))}` : '') +
         (G.length > 1 ? ` ← 시작점이 다른 탭: ${JSON.stringify(rows.filter((r) => r.gap !== G[0]).map((r) => r.key))}` : ''));
     }
+    // 가로 — 본문 스크롤 상자가 옆으로 밀리지 않는다(문서 전체 폭은 0 이어도 안쪽 상자가 넘친다 · 2026-12-26 성공 지표 546/390).
+    const wide = got.filter((g) => g.outerX > 1);
+    push(`레이아웃 ${vp.name} — 본문 상자가 옆으로 안 밀린다`, wide.length === 0,
+      wide.length ? `넘친 탭: ${JSON.stringify(wide.map((w) => `${w.key}:${w.outerX}px`))}` : `${got.length}개 탭 모두 0`);
     // 얹는탭은 **자기 상자 안에서** 스크롤한다 — 바깥이 스크롤하면 탭을 옮길 때 위치가 튄다.
     const spill = got.filter((g) => FULL_TABS.has(g.key) && g.outer > 0);
     push(`레이아웃 ${vp.name} 얹는탭 — 바깥이 스크롤하지 않는다`, spill.length === 0,
@@ -172,6 +176,46 @@ async function checkTabLayout(page, projId) {
   }
 }
 
+// ── 상세정보 탭 — 성공 지표 줄·글칸이 잘리지 않는다 (2026-12-26) ──
+//   지표·글이 없으면 거짓 통과한다 → setupFixture 가 비어 있으면 넣고 끝나면 되돌린다.
+async function measureDetails(page) {
+  return page.evaluate(() => {
+    const row = document.querySelector('[data-testid="metric-row"]');
+    const tas = [...document.querySelectorAll('[data-testid="canvas-text"]')];
+    if (!row || !tas.length) return null;
+    row.scrollIntoView({ block: 'center' });
+    let sc = row.parentElement;
+    while (sc && !/auto|scroll/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+    const inputs = [...row.querySelectorAll('input')];
+    const seen = [...inputs, row.querySelector('button')].filter(Boolean).filter((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return r.width >= 24 && r.left >= 0 && r.right <= window.innerWidth && hit && (hit === el || el.contains(hit));
+    }).length;
+    const head = document.querySelector('[data-testid="metric-head"]');
+    const hs = head && getComputedStyle(head).display !== 'none' ? [...head.children].slice(0, 4) : [];
+    return {
+      over: sc ? sc.scrollWidth - sc.clientWidth : -1, seen, nameW: Math.round(inputs[0].getBoundingClientRect().width),
+      headOff: hs.length ? Math.max(...hs.map((h, i) => Math.abs(h.getBoundingClientRect().left - inputs[i].getBoundingClientRect().left))) : 0,
+      cut: tas.filter((t) => t.scrollHeight > t.clientHeight + 1).length, texts: tas.length,
+      longest: Math.max(...tas.map((t) => t.value.length)),
+    };
+  });
+}
+async function checkDetails(page, projId) {
+  for (const w of [320, 390, 768, 1024, 1440]) {
+    await page.setViewport({ width: w, height: 844 });
+    await gotoSPA(page, `/projects/p/${projId}?tab=details`);
+    await page.waitForSelector('[data-testid="metric-row"]', { timeout: 15000 }).catch(() => null);
+    await dismissBlockers(page).catch(() => {});
+    await sleep(700);
+    const m = await measureDetails(page);
+    push(`상세정보 ${w} — 성공 지표 줄·글칸이 안 잘린다`,
+      !!m && m.over === 0 && m.seen === 5 && m.nameW >= 100 && m.headOff <= 2 && m.cut === 0 && m.longest >= 60,
+      m ? JSON.stringify(m) : '지표 줄이나 글칸 0개 — 판정 불가(실패)');
+  }
+}
+
 // ── 픽스처 ─────────────────────────────────────────────
 //   ★ 0건이면 판정 불가 = 실패다. 프로젝트 정보(Q info scope='project')가 비어 있는 워크스페이스에서도
 //     "행이 Q info 와 같은 그리드인가" 를 잴 수 있어야 하므로 **한 건 만들고 끝나면 지운다.**
@@ -197,11 +241,23 @@ async function setupFixture() {
       }),
     })).json();
     out.kbId = kj?.data?.id || null;
+    const cv = (await (await fetch(`${BASE}/api/projects/${out.projId}/canvas`, { headers: H })).json())?.data;
+    if (cv && !(cv.success_metrics || []).length) {
+      await fetch(`${BASE}/api/projects/${out.projId}/success-metrics`, { method: 'PUT', headers: H, body: JSON.stringify({ metrics: [{ label: '카나리 지표', target: '20', current: '5', unit: '%' }] }) });
+      out.undoMetrics = true;
+    }
+    if (cv && String(cv.strategy?.context || '').length < 60) {
+      out.undoContext = { context: cv.strategy?.context ?? null };
+      await fetch(`${BASE}/api/projects/${out.projId}/strategy`, { method: 'PATCH', headers: H, body: JSON.stringify({ context: '카나리 긴 글입니다. 폰에서 네 줄이 넘습니다. '.repeat(5) }) });
+    }
   } catch { /* 실패하면 아래 판정이 0건으로 떨어져 **실패**로 보고된다 */ }
   return out;
 }
 
 async function teardownFixture(fx) {
+  const H = { Authorization: `Bearer ${fx.tok}`, 'Content-Type': 'application/json', 'X-Workspace-Id': String(fx.biz) };
+  if (fx.undoMetrics) await fetch(`${BASE}/api/projects/${fx.projId}/success-metrics`, { method: 'PUT', headers: H, body: '{"metrics":[]}' }).catch(() => null);
+  if (fx.undoContext) await fetch(`${BASE}/api/projects/${fx.projId}/strategy`, { method: 'PATCH', headers: H, body: JSON.stringify(fx.undoContext) }).catch(() => null);
   if (!fx.kbId || !fx.tok) return;
   try {
     await fetch(`${BASE}/api/businesses/${fx.biz}/kb/documents/${fx.kbId}`, {
@@ -402,6 +458,7 @@ async function run() {
     }
     // ⑦ 탭 본문 껍데기 계약 — 12탭 × 3폭. **맨 뒤에 둔다**(뷰포트를 바꾸므로 앞 판정을 오염시키지 않게).
     await checkTabLayout(page, fx.projId);
+    await checkDetails(page, fx.projId);
   } finally { await browser.close(); await teardownFixture(fx); }
   return results;
 }
