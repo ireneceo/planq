@@ -23,6 +23,7 @@
     "permissions": "Permissions",
     "members": "Members",
     "cue": "Cue",
+    "cueAgent": "Cue agent",
     "workFlow": "Work Management",
     "dataExport": "Data Export",
     "attendance": "Attendance",

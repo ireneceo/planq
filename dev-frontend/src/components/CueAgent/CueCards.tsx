@@ -14,12 +14,38 @@ import StandardModal from '../Common/StandardModal';
 import { cueAgentApi, type CueApprovalCard, type CueJobStatus } from '../../services/cueAgent';
 import { cueAgentStore } from '../../hooks/useCueAgentJobs';
 import { isComposingEvent } from '../../utils/imeKey';
-import { useCueT, errorText, ago, ACTIVE_STATUSES } from './common';
+import { useChromeNav } from '../../hooks/useChromeNav';
+import { useCueAgentMe } from '../../hooks/useCueAgentMe';
+import { cueAgentAdminApi } from '../../services/cueAgentAdmin';
+import { useCueT, errorText, ago, ACTIVE_STATUSES, CUE_SETTINGS_PATH, LIMIT_STOPS, RESUMABLE_STOPS } from './common';
 
 export interface JobLike {
   id: number; status: CueJobStatus | string; task_id: number | null;
   alternatives?: string[] | null; decline_reason?: string | null;
-  result_summary?: string | null; appended?: boolean;
+  result_summary?: string | null; appended?: boolean; stop_reason?: string | null;
+}
+
+/** 한도에 닿아 멈춘 일감 — 왜 멈췄는지와 풀리는 길 하나(대표·관리자 = 사용량 화면 · 그 밖 = 더 요청) */
+function LimitNote({ biz, reason, size }: { biz: number; reason: string; size: 'xs' | 'sm' }) {
+  const { t } = useCueT();
+  const nav = useChromeNav();
+  const { me } = useCueAgentMe(biz);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const ask = async () => {
+    if (busy) return;
+    setBusy(true);
+    try { const r = await cueAgentAdminApi.requestLimit(biz); setMsg(t(r.already_today ? 'card.askedToday' : 'card.askedMore')); } catch (e) { setMsg(errorText(t, e)); }
+    setBusy(false);
+  };
+  return (
+    <LimitBox data-testid="cue-limit-note" role="status">
+      <span>{t(reason === 'limit_pool' ? 'card.limitPool' : 'card.limitDaily')}</span>
+      {msg ? <Hint>{msg}</Hint> : !me ? null : me.can_manage
+        ? <ActionButton tone="secondary" size={size} onClick={() => nav(CUE_SETTINGS_PATH)}>{t('card.topUp')}</ActionButton>
+        : <ActionButton tone="secondary" size={size} loading={busy} disabled={busy} data-testid="cue-limit-ask" onClick={() => void ask()}>{t('card.askMore')}</ActionButton>}
+    </LimitBox>
+  );
 }
 
 export function JobActions({ biz, job, compact, onDone }: { biz: number; job: JobLike; compact?: boolean; onDone?: () => void }) {
@@ -60,6 +86,13 @@ export function JobActions({ biz, job, compact, onDone }: { biz: number; job: Jo
               onClick={() => run('dismiss', () => cueAgentApi.dismiss(biz, job.id))}>{t('card.dismiss')}</ActionButton>
           </Row>
         </>
+      )}
+      {job.status === 'stopped' && LIMIT_STOPS.includes(String(job.stop_reason)) && <LimitNote biz={biz} reason={String(job.stop_reason)} size={size} />}
+      {job.status === 'stopped' && RESUMABLE_STOPS.includes(String(job.stop_reason)) && (
+        <Row>
+          <ActionButton tone="secondary" size={size} loading={busy === 'retry'} disabled={!!busy} data-testid={`cue-retry-${job.id}`}
+            onClick={() => run('retry', () => cueAgentApi.retry(biz, job.id))}>{t('card.retry')}</ActionButton>
+        </Row>
       )}
       {job.status === 'failed' && (
         <Row>
@@ -152,7 +185,7 @@ export function QuestionCard({ biz, jobId, text, open }: { biz: number; jobId: n
 }
 
 // 미리보기 안 «AI 에게 주는 안내» 칸은 사람에게 보이지 않는다(영어 지시문) — 값만 보인다
-const HIDDEN_PREVIEW_KEYS = new Set(['warning', 'note', 'hint', 'files_note', 'confirmation_token', 'draft_version', 'url', 'body_html']);
+const HIDDEN_PREVIEW_KEYS = new Set(['first_time_recipients', 'warning', 'note', 'hint', 'files_note', 'confirmation_token', 'draft_version', 'url', 'body_html']);
 
 function previewRows(preview: unknown): Array<{ k: string; v: string }> {
   if (!preview || typeof preview !== 'object') return [];
@@ -186,6 +219,7 @@ export function ApprovalCard({ biz, approvalId }: { biz: number; approvalId: num
   const [err, setErr] = useState<string | null>(null);
   const [ask, setAsk] = useState(false);
   const [revise, setRevise] = useState(false);
+  const [newOk, setNewOk] = useState(false);   // 처음 보내는 주소를 직접 확인했나
   const noteDraft = useDraftText(useDraftKey('cue-approval-note', approvalId, biz));
   const note = noteDraft.text;
   const [tick, setTick] = useState(0);
@@ -199,6 +233,7 @@ export function ApprovalCard({ biz, approvalId }: { biz: number; approvalId: num
   if (!card) return <Card $tone="neutral" aria-busy="true"><CardText>…</CardText></Card>;
   const pending = card.state === 'pending';
   const locked = pending && (card.stale || !!card.preview_error);
+  const fresh = card.new_recipients || [];
   const rows = previewRows(card.preview);
   const dest = destOf(card.preview);
   const visibleToClient = !!(card.preview && typeof card.preview === 'object' && (card.preview as Record<string, unknown>).visible_to_customer);
@@ -207,7 +242,7 @@ export function ApprovalCard({ biz, approvalId }: { biz: number; approvalId: num
     : card.preview_error ? 'other' : 'stale';
   const decide = async (decision: 'approved' | 'revise' | 'rejected', n?: string) => {
     setBusy(decision); setErr(null);
-    try { await cueAgentApi.decide(biz, card.id, decision, n); setAsk(false); setRevise(false); noteDraft.clear(); setTick((x) => x + 1); cueAgentStore.refresh(); }
+    try { await cueAgentApi.decide(biz, card.id, decision, n, decision === 'approved' && fresh.length > 0 && newOk); setAsk(false); setRevise(false); noteDraft.clear(); setTick((x) => x + 1); cueAgentStore.refresh(); }
     catch (e) { setErr(errorText(t, e)); }
     setBusy(null);
   };
@@ -218,13 +253,16 @@ export function ApprovalCard({ biz, approvalId }: { biz: number; approvalId: num
     <Card $tone={pending ? 'warning' : 'neutral'} data-testid={`cue-approval-${card.id}`} data-state={card.state}>
       <CardHead>
         {t('approval.title')} · {toolName}
-        <StateTag $state={card.state}>{t(`approval.state.${card.state}`, { defaultValue: card.state })}</StateTag>
+        <StateTag $state={card.state}>{t(`approval.state.${card.server && card.state === 'rejected' ? 'rejectedServer' : card.state}`, { defaultValue: card.state })}</StateTag>
       </CardHead>
       {card.target && card.target.length > 0 && (
         <Kv><dt>{t('approval.target')}</dt><dd>{card.target.map((x) => x.title).join(', ')}</dd></Kv>
       )}
+      {pending && card.external_content && <ExternalBand role="note" data-testid={`cue-approval-external-${card.id}`}>{t('approval.external')}</ExternalBand>}
       {visibleToClient && <ClientWarn>{t('approval.visibleToClient')}</ClientWarn>}
-      {rows.length > 0 ? (
+      {rows.length === 0 && card.full_text ? (
+        <PreviewBox as="div" aria-label={t('approval.preview')} data-testid={`cue-approval-full-${card.id}`}><FullText>{card.full_text}</FullText></PreviewBox>
+      ) : rows.length > 0 ? (
         <PreviewBox aria-label={t('approval.preview')}>
           {rows.map((r) => (
             <Kv key={r.k}><dt>{fieldName(r.k)}</dt><dd>{r.v}</dd></Kv>
@@ -245,9 +283,15 @@ export function ApprovalCard({ biz, approvalId }: { biz: number; approvalId: num
         {card.decided_at ? ` · ${t('approval.decidedAt', { when: ago(t, card.decided_at) })}` : ''}
       </Meta>
       {locked && <Err role="status">{t('approval.locked')} — {t(`approval.lockReason.${lockKey}`)}</Err>}
+      {pending && !locked && fresh.length > 0 && (
+        <NewTo data-testid={`cue-approval-new-${card.id}`}>
+          <b>{t('approval.newRecipients', { list: fresh.join(', ') })}</b>
+          <label><input type="checkbox" checked={newOk} disabled={!!busy} onChange={(e) => setNewOk(e.target.checked)} />{t('approval.newConfirm')}</label>
+        </NewTo>
+      )}
       {pending && (
         <Row>
-          <ActionButton tone="primary" size="sm" disabled={!!busy || locked} data-testid={`cue-approve-${card.id}`} onClick={() => setAsk(true)}>
+          <ActionButton tone="primary" size="sm" disabled={!!busy || locked || (fresh.length > 0 && !newOk)} data-testid={`cue-approve-${card.id}`} onClick={() => setAsk(true)}>
             {dest ? t('approval.approveTo', { to: dest }) : t('approval.approve')}
           </ActionButton>
           <ActionButton tone="secondary" size="sm" disabled={!!busy} onClick={() => setRevise((v) => !v)}>{t('approval.revise')}</ActionButton>
@@ -266,7 +310,7 @@ export function ApprovalCard({ biz, approvalId }: { biz: number; approvalId: num
         onClose={() => !busy && setAsk(false)}
         onConfirm={() => decide('approved')}
         title={t('approval.confirmTitle')}
-        message={t('approval.confirmBody', { tool: toolName, dest: dest ? t('approval.to', { to: dest }) + (visibleToClient ? ` · ${t('approval.visibleToClient')}` : '') : t('approval.confirmNoDest') })}
+        message={t('approval.confirmBody', { tool: toolName, dest: dest ? t('approval.to', { to: dest }) + (visibleToClient ? ` · ${t('approval.visibleToClient')}` : '') : t(card.server ? 'approval.confirmServer' : 'approval.confirmNoDest') })}
         confirmText={t('approval.approve')}
         variant="warning"
       />
@@ -318,5 +362,14 @@ const Kv = styled.div`
   dt { margin: 0; color: #64748B; } dd { margin: 0; color: #0F172A; white-space: pre-wrap; overflow-wrap: anywhere; }
   @media (max-width: 640px) { grid-template-columns: 1fr; gap: 2px; }
 `;
+const FullText = styled.div`font-size: 0.8125rem; color: #0F172A; white-space: pre-wrap; overflow-wrap: anywhere;`;
+const ExternalBand = styled.div`padding: 8px 10px; border-radius: 8px; background: #FEF3C7; border: 1px solid #FDE68A; font-size: 0.8125rem; line-height: 1.5; color: #92400E;`;
+const NewTo = styled.div`
+  display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid #FECACA; border-radius: 8px; background: #FEF2F2; font-size: 0.8125rem; color: #B91C1C; overflow-wrap: anywhere;
+  label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; color: #0F172A; cursor: pointer; }
+  input { accent-color: #14B8A6; margin: 0; }
+  @media (max-width: 640px) { label { min-height: 44px; } }
+`;
+const LimitBox = styled.div`display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 10px; border: 1px solid #FDE68A; border-radius: 8px; background: #FFFBEB; font-size: 0.8125rem; color: #92400E;`;
 const ClientWarn = styled.div`font-size: 0.75rem; font-weight: 600; color: #9F1239;`;
 const Meta = styled.div`font-size: 0.75rem; color: #94A3B8;`;

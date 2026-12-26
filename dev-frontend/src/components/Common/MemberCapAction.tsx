@@ -3,10 +3,10 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { requestMemberCap, type LimitKind } from '../../services/plan';
+import { requestMemberCap, type MemberCapKind } from '../../services/plan';
 import ActionButton from './ActionButton';
 
-const MemberCapAction: React.FC<{ businessId: number; kind: LimitKind }> = ({ businessId, kind }) => {
+const MemberCapAction: React.FC<{ businessId: number; kind: MemberCapKind }> = ({ businessId, kind }) => {
   const { t } = useTranslation('common');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);

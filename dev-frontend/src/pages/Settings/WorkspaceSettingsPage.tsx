@@ -23,6 +23,8 @@ import BillingSettings from './BillingSettings';
 import EmailSettings from './EmailSettings';
 import EmailAccountSettings from './EmailAccountSettings';
 import DataExportSettings from './DataExportSettings';
+import { useCueAgentEnabled } from '../../hooks/useCueAgentEnabled';
+import { CueAgentSettings, CueAgentSettingsLink } from '../../components/CueAgent/lazy';
 import CueAutomationsSection from './CueAutomationsSection';
 import CueKnowledgeSection, { MyCueMemory } from './CueKnowledgeSection';
 import NotificationSettings from './NotificationSettings';
@@ -83,7 +85,7 @@ import NameCardViewDrawer, { MemberCardButton } from '../../components/NameCard/
 import { formatDay, formatDayTime } from '../../utils/dateFormat';
 import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
-type TabKey = 'payroll' | 'attendance' | 'brand' | 'legal' | 'language' | 'work-env' | 'storage' | 'plan' | 'permissions' | 'members' | 'cue' | 'billing' | 'email' | 'mail-accounts' | 'notifications' | 'work-flow' | 'data-export' | 'activity' | 'signatures' | 'public-page';   // signatures — 서명 관리(owner/admin, 2026-10-23) · activity — 팀원 활동 기록(owner 전용)
+type TabKey = 'payroll' | 'attendance' | 'brand' | 'legal' | 'language' | 'work-env' | 'storage' | 'plan' | 'permissions' | 'members' | 'cue' | 'cue-agent' | 'billing' | 'email' | 'mail-accounts' | 'notifications' | 'work-flow' | 'data-export' | 'activity' | 'signatures' | 'public-page';   // signatures — 서명 관리(owner/admin, 2026-10-23) · activity — 팀원 활동 기록(owner 전용)
 
 // ─────────────────────────────────────────────
 // Styled
@@ -470,6 +472,7 @@ export default function WorkspaceSettingsPage() {
   // /business/members → members 섹션
   // /business/settings, /settings → brand (= 브랜드+법인정보 통합)
   // /business/settings/{language|timezone|storage|plan|cue} → 해당 섹션
+  const cueAgentOn = useCueAgentEnabled();
   const isMembersMode = location.pathname.includes('/business/members');
   const visibleTabs = useMemo<TabKey[]>(() => (
     // ★ 새 탭을 만들면 **이 목록에도 넣어야 한다.** 여기 없으면 URL 이 맞아도
@@ -478,7 +481,8 @@ export default function WorkspaceSettingsPage() {
     // App Store 3.1.3(f) — 앱에서는 «구독 플랜» 섹션을 열지 않는다(직접 주소도 첫 탭으로 떨어진다 · 2026-11-29 Fable 판정 가)
     isMembersMode ? ['members'] : (['brand', 'legal', 'work-env', 'attendance', 'payroll', 'plan', 'public-page', 'permissions', 'billing', 'mail-accounts', 'email', 'storage', 'cue', 'notifications', 'data-export', 'activity', 'signatures'] as TabKey[])
       .filter((k) => k !== 'plan' || canPurchaseInApp())
-  ), [isMembersMode]);
+      .concat(cueAgentOn && !isMembersMode ? ['cue-agent'] : [])   // Cue 에이전트가 켜진 워크스페이스만 — 꺼진 곳은 없는 주소와 같다
+  ), [isMembersMode, cueAgentOn]);
 
   const tabFromUrl = useMemo<TabKey>(() => {
     // params.tab 이 없을 수 있음 — App.tsx 의 specific route (/business/settings/notifications) 는 :tab 추출 X.
@@ -974,6 +978,7 @@ export default function WorkspaceSettingsPage() {
       case 'public-page': return t('tabs.publicPage', '공개 페이지') as string;
       case 'permissions': return t('tabs.permissions') as string;
       case 'cue':         return t('tabs.cue') as string;
+      case 'cue-agent':   return t('tabs.cueAgent') as string;
       case 'billing':     return t('tabs.billing', '청구') as string;
       case 'email':       return t('tabs.email', '자동 발송 메일') as string;
       // 활동 기록 — case 가 없어 «워크스페이스» 로 떨어졌다(2026-12-02 탭 이름 전수 점검). 메뉴 이름과 같은 키
@@ -1019,7 +1024,7 @@ export default function WorkspaceSettingsPage() {
       {error && <ErrorBanner>{error}</ErrorBanner>}
       {/* mail-accounts 탭은 멤버도 개인 메일을 관리할 수 있어 admin 안내 배너 숨김 */}
       {/* 근태 관리·활동 기록은 owner/admin 이 관리한다(서버 isManager) — admin 에게 «관리자만» 배너를 띄우면 거짓이다(#424). */}
-      {!isAdmin && tab !== 'mail-accounts' && tab !== 'cue' && !(isWsAdmin && (tab === 'attendance' || tab === 'activity' || tab === 'signatures' || tab === 'permissions'))
+      {!isAdmin && tab !== 'mail-accounts' && tab !== 'cue' && tab !== 'cue-agent' && !(isWsAdmin && (tab === 'attendance' || tab === 'activity' || tab === 'signatures' || tab === 'permissions'))
         && <InfoBanner>{t('messages.adminRequired')}</InfoBanner>}
 
       {/* 탭 UI 완전 제거 — 사이드바 설정 Secondary 에서 직접 섹션 접근.
@@ -2045,6 +2050,9 @@ export default function WorkspaceSettingsPage() {
         </>
       )}
 
+      {/* Cue 에이전트 — 켜진 워크스페이스에서만(조각은 lazy). 멤버도 연다(자기 사용량·사용 요청) */}
+      {tab === 'cue-agent' && cueAgentOn && !!businessId && <CueAgentSettings businessId={businessId} />}
+      {tab === 'cue' && cueAgentOn && !!businessId && <CueAgentSettingsLink businessId={businessId} />}
       {/* ─── CUE ─── */}
       {/* 운영 #303 — 조회가 실패해도 화면이 사라지지 않는다. 왜 안 보이는지 말하고 다시 시도할 문을 준다. */}
       {tab === 'cue' && isAdmin && !cue && (

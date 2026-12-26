@@ -32,7 +32,7 @@ async function append({ businessId, userId, jobId = null, kind, actor, text = nu
 }
 
 function serialize(ev) {
-  return { id: ev.id, job_id: ev.job_id, seq: Number(ev.seq), kind: ev.kind, actor: ev.actor, text: ev.text, meta: ev.meta, created_at: ev.created_at };
+  return { id: ev.id, job_id: ev.job_id, seq: Number(ev.seq), kind: ev.kind, actor: ev.actor, text: ev.text, meta: ev.meta, created_at: ev.createdAt };
 }
 
 module.exports = { append, serialize };

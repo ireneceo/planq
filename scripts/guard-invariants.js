@@ -2533,12 +2533,15 @@ const CUENAME_ALLOW = [
   /^layout:nav\.(aiUsage|searchAliases)/, /^settings:cue\.(usageLink|sectionDesc)$/, /^common:cueTip\.title$/,
   /^profile:(aiApps|agentConsent|devConnect)\./, /^settings:(aiAgent|serviceKey|wsDeletion|wspage)\./,
   /^qmail:sentVia/, /^qtalk:(chat\.viaAgentGeneric|page\.comingSoon)/, /^qcalendar:defaults\./, /^org:activity\./, /^dashboard:onboarding\.step\.connect_ai_app/,
-  /^cueagent:/, /^dashboard:.*\.cue_declined$/,                                     // «내 AI» (D93 — 에이전트가 켜진 곳에서만 보인다)
+  /^cueagent:/, /^dashboard:.*\.cue_declined$/,                                     // Cue 에이전트 — 전송 고지의 «AI 학습» 등(이름은 Cue 하나 · 아래 OLD_AGENT_NAME 이 따로 막는다)
   /\.consentTitle$/, /^qfile:chatExtract\.privacy$/, /^payroll:statement\.hint$/,   // 자료가 AI 로 나간다는 고지
   /^common:signupSurvey\./, /^profile:qnoteProfile\.bioPlaceholder$/, /^settings:brand\.taglinePlaceholder$/, // 예문
 ];
+// 에이전트의 옛 이름·구독 표현 — 허용 목록보다 먼저 본다(D105). 외부 AI 앱 연결의 «내 AI 앱»·«내 AI 비서» 는 다른 기능이라 뺀다.
+const OLD_AGENT_NAME = /(?<![가-힣])내 AI(?! ?(앱|비서))|(?<![A-Za-z])[Mm]y AI(?! (app|assistant))|Claude ?(로그인|구독)|Claude (login|subscription)|Cue · (내 PC|[Mm]y PC)/;
 function cueNameBad(ns, key, text) {
   const id = `${ns}:${key}`;
+  if (ns !== 'admin' && OLD_AGENT_NAME.test(text)) return `${id} — 에이전트 이름은 «Cue» 하나(«${text.match(OLD_AGENT_NAME)[0]}»)`;
   if (CUENAME_FREE_NS.has(ns)) return null;
   if (/Cue에게|Q ?helper/.test(text)) return `${id} — «${/Q ?helper/.test(text) ? 'Q helper' : 'Cue에게'}» → «Cue»·«Cue 에게»`;
   if (/✨/.test(text)) return `${id} — 글자 ✨ 대신 CueStar`;
@@ -2549,6 +2552,10 @@ function cueNameBad(ns, key, text) {
 }
 function checkCueName() {
   const bad = []; let n = 0;
+  if (!cueNameBad('cueagent', 'x', '내 AI 로 실행') || !cueNameBad('cueagent', 'x', 'Run with my AI') || !cueNameBad('cueagent', 'x', '내 Claude 구독으로') || cueNameBad('common', 'apitoken.x', '내 AI 앱 연결 (개인)')) bad.push('옛 에이전트 이름 대조군이 어긋남 — 검사가 재지 못한다');
+  for (const f of fs.readdirSync(`${ROOT}/dev-backend/services/cueAgent`)) {   // 알림 문구는 서버가 쓴다
+    fs.readFileSync(`${ROOT}/dev-backend/services/cueAgent/${f}`, 'utf8').split('\n').forEach((l, i) => { if (!/^\s*(\/\/|\*)/.test(l) && OLD_AGENT_NAME.test(l)) bad.push(`services/cueAgent/${f}:${i + 1} — 옛 에이전트 이름`); });
+  }
   if (!cueNameBad('qtask', 'x', 'AI 로 만들기') || !cueNameBad('qtask', 'x', 'Cue에게') || cueNameBad('qtask', 'x', 'Cue 요약 · MAIL') || cueNameBad('plan', 'x', 'AI 사용량') || !cueNameBad('qtask', 'x', '전체 일정은 Cue 8회') || !cueNameBad('qtask', 'x', '1 Cue per run') || cueNameBad('plan', 'x', '충전 — Cue 200회')) bad.push('양성 대조 실패 — 판정이 죽어 있다');
   for (const loc of ['ko', 'en']) {
     const dir = `${ROOT}/dev-frontend/public/locales/${loc}`;

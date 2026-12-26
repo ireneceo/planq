@@ -67,14 +67,14 @@ module.exports = function attachView(router, kit) {
         const t = titles.get(Number(j.task_id));
         return {
           task_id: Number(j.task_id), job_id: Number(j.id), status: j.status, bucket: bucketOf(j.status),
-          trigger_type: j.trigger_type, stop_reason: j.stop_reason || null,
+          trigger_type: j.trigger_type, stop_reason: j.stop_reason || null, exec_place: j.exec_place, fail_code: j.fail_code || null,
           decline_reason: j.status === 'declined' ? j.decline_reason : null,
           alternatives: j.status === 'declined' && Array.isArray(j.decline_alternatives) ? j.decline_alternatives : [],
           last_line: lines.get(Number(j.id)) || null,
           task_visible: !!t, task_title: t ? t.title : null,
           result_summary: ['review', 'done'].includes(j.status) ? (j.result_summary || null) : null,
           appended: appended.has(Number(j.id)),
-          updated_at: j.updated_at,
+          updated_at: j.updatedAt,
         };
       });
       return successResponse(res, { items });

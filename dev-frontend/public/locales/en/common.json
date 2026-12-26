@@ -1462,6 +1462,7 @@
     "topup": {
       "title_qnote": "Top up recording time",
       "title_cue": "Top up Cue",
+      "title_agent": "Top up Cue agent usage",
       "loading": "Checking this month's usage…",
       "used": "{{used}} used this month · about {{perDay}} a day",
       "short": "At this pace you'll need about {{short}} more by month end → we suggest {{n}} × {{pack}} ({{amount}}).",

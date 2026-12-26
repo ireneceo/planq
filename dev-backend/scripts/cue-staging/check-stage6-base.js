@@ -95,6 +95,9 @@ const KEY = 'sk-ant-test-company-00000000000000001';
   ok('맡기기 201 — 서버 · 우리 키', r.s === 201 && r.d.exec_place === 'server' && r.d.key_source === 'platform', r.text);
   const J = r.d.id; const jobRow = await require('../../models/CueAgentJob').findByPk(J);
 
+  // 살아 있는 실행기가 이 일감을 집으면 그 몫이 장부에 섞인다 — 사람 기다림으로 세우고, 돌던 한 턴이 끝나길 기다려 비운 뒤 잰다
+  await q("UPDATE cue_agent_jobs SET status='waiting_user' WHERE id=?", [J]); await new Promise((res) => setTimeout(res, 3000));
+  await q("UPDATE cue_agent_jobs SET status='waiting_user', turns_used=0, cost_usd=0, metered_won=0 WHERE id=?", [J]); await q('DELETE FROM cue_agent_usage WHERE job_id=?', [J]);
   console.log('— 장부 검산 5건(손계산)');
   const cases = [
     ['claude-haiku-5-5', { input_tokens: 1000, cache_creation_input_tokens: 2000, cache_read_input_tokens: 3000, output_tokens: 400 }, (1000 * 0.1 + 2000 * 0.125 + 3000 * 0.01 + 400 * 0.5) / 1e6],

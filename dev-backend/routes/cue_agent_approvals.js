@@ -61,7 +61,7 @@ async function approvalCard(row, job) {
     state: stateOf(row),
     target: null,
     // 6단계 — 요청 순간의 전문 · 바깥 글을 읽은 작업인가 · 처음 보내는 주소(확인 칸을 눌러야 승인됨)
-    full_text: row.preview_text || null, external_content: !!job.tainted, new_recipients: [], changed: false,
+    full_text: row.preview_text || null, external_content: !!job.tainted, new_recipients: [], changed: false, server: onServer(job),
     exec_error: row.exec_result && row.exec_result.ok === false ? row.exec_result.code : null,
   };
   if (onServer(job) && row.decision) return out;   // 결정된 서버 승인은 기록이다 — 다시 그릴 «지금 나갈 것» 이 없다

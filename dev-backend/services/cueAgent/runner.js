@@ -61,14 +61,78 @@ function binaryish(v, depth = 0) {
 }
 
 // ── 바깥 그림 거절(서버 실행) — 글에 넣은 그림 주소로 내용이 새는 길. 우리 화면 안 주소(«/» 하나로 시작)만 둔다 ──
-const INNER = /^["'<\s]*\/(?![/\\\s&])/;
-function remoteImageText(s) {
-  for (const m of s.matchAll(/<(?:img|image|source|video|audio|iframe|embed|object|input|link)\b[^>]*/gi)) {
-    const refs = [...m[0].matchAll(/\b(?:src|srcset|poster|data|href|background)\s*=\s*([^\s>]+(?:\s*[^\s>=]+)?)/gi)];
-    if (refs.length > 1 || refs.some((r) => !INNER.test(r[1]))) return true;
+//   ★ 태그 안 속성을 하나씩 브라우저처럼 떼어 **전부** 본다(Fable 6-2 차단 B1 — 옛 정규식은 둘째 속성을 못 봤다).
+//     저절로 불러오는 속성만 막는다: 사람이 눌러야 가는 <a href>·<area href> 는 둔다. 헷갈리면 거절한다(글로 다시 쓰면 된다).
+const LOADS = new Set(['src', 'srcset', 'imagesrcset', 'poster', 'data', 'background', 'lowsrc', 'dynsrc', 'icon', 'xlink:href', 'href']);
+const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", colon: ':', sol: '/', bsol: '\\', excl: '!', lsqb: '[', lbrack: '[', rsqb: ']', rbrack: ']', lpar: '(', rpar: ')', tab: '\t', newline: '\n', equals: '=', period: '.', num: '#' };
+const chr = (n) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ');
+const entities = (s) => s.replace(/&#x([0-9a-f]+);?/gi, (_, h) => chr(parseInt(h, 16))).replace(/&#(\d+);?/g, (_, d) => chr(Number(d))).replace(/&([a-z]+);?/gi, (m, n) => NAMED[n.toLowerCase()] || m);
+function noCssComments(s) {
+  let out = ''; let k = 0;
+  for (;;) { const a = s.indexOf('/*', k); const z = a < 0 ? -1 : s.indexOf('*/', a + 2); if (z < 0) return out + s.slice(k); out += s.slice(k, a); k = z + 2; }
+}
+const cssPlain = (s) => noCssComments(s.replace(/\s+/g, ' ')).replace(/\\([0-9a-f]{1,6})\s?/gi, (_, h) => chr(parseInt(h, 16))).replace(/\\([^\n])/g, '$1');
+// 브라우저는 주소의 탭·줄바꿈을 지우고 앞 빈칸을 뗀다 — 그 뒤에 «/» 하나(다음이 / \ 아님)로 시작하거나 같은 글 안(#)이면 안쪽
+const inner = (v) => { const u = entities(v).replace(/[\t\r\n]/g, '').replace(/^[\u0000-\u0020]+/, ''); return u === '' || u[0] === '#' || (u[0] === '/' && !/^\/[/\\\s]/.test(u)); };
+const innerSet = (v) => entities(v).split(/[\s,]+/).every((x) => !x || /^[\d.]+[wxh]$/i.test(x) || inner(x));
+/** s[i] 바로 뒤(태그 이름 다음)부터 닫는 > 까지 속성 [이름, 값] — 닫히지 않은 따옴표는 글 끝까지 값이다 */
+function attrsFrom(s, i) {
+  const out = []; let k = i;
+  while (k < s.length) {
+    while (k < s.length && /[\s/]/.test(s[k])) k += 1;
+    if (k >= s.length || s[k] === '>') break;
+    const n0 = k; k += 1; while (k < s.length && !/[\s/>=]/.test(s[k])) k += 1;
+    const name = s.slice(n0, k).toLowerCase();
+    let e = k; while (e < s.length && /\s/.test(s[e])) e += 1;
+    if (s[e] !== '=') continue;
+    k = e + 1; while (k < s.length && /\s/.test(s[k])) k += 1;
+    const quote = s[k] === '"' || s[k] === "'" ? s[k] : null;
+    if (quote) { const q1 = s.indexOf(quote, k + 1); const end = q1 < 0 ? s.length : q1; out.push([name, s.slice(k + 1, end)]); k = end + 1; }
+    else { const v0 = k; while (k < s.length && !/[\s>]/.test(s[k])) k += 1; out.push([name, s.slice(v0, k)]); }
   }
-  for (const m of s.matchAll(/!\[[^\]]*\]\s*(\(|\[|:)?([^)\]]*)/g)) if (m[1] === '[' || (m[1] === '(' && !INNER.test(m[2]))) return true;
-  return /url\(\s*(?:["']|&quot;|&#0*3[49];)?\s*(?:https?:|[/\\]{2})/i.test(s) || /\bbackground\s*=\s*["']?\s*(?:https?:|\/\/)/i.test(s) || /@import\b/i.test(s);
+  return { list: out, end: k };
+}
+const SCAN_MAX = 1e6;   // 안 닫힌 태그가 수만 개인 글은 끝까지 재지 않고 거절한다(서버가 멈추지 않게)
+function remoteTag(s) {
+  let cost = 0;
+  for (const m of s.matchAll(/<([a-z][^\s/>]*)/gi)) {
+    const tag = m[1].toLowerCase();
+    if (tag === 'base' || tag === 'meta') return true;   // 안쪽 주소의 뜻을 통째로 바꾸거나(base) 저절로 옮겨 간다(meta refresh)
+    const at = m.index + m[0].length; const { list, end } = attrsFrom(s, at);
+    cost += end - at; if (cost > SCAN_MAX) return true;
+    for (const [name, v] of list) {
+      if (name === 'srcdoc' && v) return true;
+      if (!LOADS.has(name) || ((tag === 'a' || tag === 'area') && name !== 'background')) continue;
+      if (!(/srcset$/.test(name) ? innerSet(v) : inner(v))) return true;
+    }
+  }
+  return false;
+}
+// ![글](주소) · ![글][번호] · ![글] + «[글]: 주소». 대괄호가 겹쳐도(![a [b]](…)) 짝을 맞춰 본다
+function remoteMarkdown(s) {
+  const open = []; let image = false;
+  for (let k = 0; k < s.length; k += 1) {
+    const c = s[k];
+    if (c === '\\') k += 1;
+    else if (c === '[') open.push(s[k - 1] === '!');
+    else if (c === ']' && open.length && open.pop()) {
+      image = true;
+      let e = k + 1; while (e < s.length && /\s/.test(s[e])) e += 1;
+      if (s[e] === '[') return true;
+      if (s[e] === '(') { const z = s.indexOf(')', e); if (!inner(s.slice(e + 1, Math.min(z < 0 ? s.length : z, e + 300)).replace(/^[\s<]+/, ''))) return true; }
+    }
+  }
+  return image && [...s.matchAll(/^[ >]{0,6}\[[^\]\n]*\]:[ \t]*\n?[ \t]*<?(\S*)/gm)].some((m) => !inner(m[1]));
+}
+function remoteCss(s) {
+  const c = cssPlain(s);
+  if (/@import\b/i.test(c)) return true;
+  if (/image-set\(/i.test(c)) return true;
+  return /url\(\s*["']?\s*(?:https?:|[/\\]{2})/i.test(c) || /\bbackground\s*=\s*["']?\s*(?:https?:|\/\/)/i.test(c);
+}
+function remoteImageText(s) {
+  const d = entities(s);   // 이스케이프한 글을 뒤에서 다시 푸는 화면도 있다 — 원문과 푼 글을 둘 다 본다
+  return [s, d].some((x) => remoteTag(x) || remoteMarkdown(x) || remoteCss(x));
 }
 function remoteImage(v, depth = 0) {
   if (depth > 6 || v == null) return false;
@@ -216,6 +280,7 @@ function touchHeartbeat(jobId) {
 }
 
 module.exports = {
+  remoteImageText,
   CUE_SCOPE, CUE_POLICY, UPLOAD_TOOLS, isCueRunner, isCueFree, binaryish, remoteImage, serverJobOf, normalizedArgs, fingerprintOf,
   deviceOf, heldJob, gateWrite, recheckTaskAccess, touchHeartbeat, RunnerDenied, stableStringify,
 };

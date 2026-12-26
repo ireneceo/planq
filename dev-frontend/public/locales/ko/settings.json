@@ -23,6 +23,7 @@
     "permissions": "권한",
     "members": "멤버",
     "cue": "Cue",
+    "cueAgent": "Cue 에이전트",
     "workFlow": "업무 관리",
     "dataExport": "데이터 내보내기",
     "attendance": "근태 관리",

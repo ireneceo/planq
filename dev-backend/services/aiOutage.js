@@ -112,6 +112,9 @@ function reportOk(provider, keyFp, by = 'ok_call', kinds = ['credit', 'auth']) {
     .catch((e) => { console.warn('[aiOutage] 해제 못 함:', e.message); return 0; });
 }
 
+/** 그 제공사의 사건을 키 지문과 상관없이 닫는다 — 부르는 곳이 백엔드 하나뿐인 제공사(anthropic)만. 키를 갈아 끼우면 지문이 달라 reportOk 로는 안 닫힌다. */
+const closeAll = (provider) => Promise.all([...open.entries()].filter(([, v]) => v.provider === provider).map(([k, v]) => resolve(k, v, 'ok_call'))).catch((e) => console.warn('[aiOutage] 해제 못 함:', e.message));
+
 async function resolve(k, inc, by) {
   const done = affected(await q(
     'UPDATE ai_outage_incidents SET open_key = NULL, resolved_at = NOW(), resolved_by = ? WHERE id = ? AND open_key = ?', [by, inc.id, k]));
@@ -125,6 +128,7 @@ async function resolve(k, inc, by) {
 // ─── 알림 ───
 const WHAT = {
   openai: { stopped: 'AI', works: 'Cue 답변 · 요약 · 번역 · 업무 추출 등 AI 기능', still: '녹음 받아쓰기와 AI 가 아닌 기능' },
+  anthropic: { stopped: 'Cue 에이전트', works: 'Cue 에이전트가 우리 키로 하는 일', still: '회사 키로 하는 Cue 에이전트 일과 나머지 기능', label: 'Anthropic', topup: 'https://console.anthropic.com/settings/billing' },
   deepgram: { stopped: '녹음 받아쓰기', works: 'Q note 녹음 · 음성 파일 받아쓰기', still: 'Cue·번역과 나머지 기능' },
 };
 const fmt = (d) => `${new Date(d).toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 16)} (서울)`;
@@ -133,8 +137,8 @@ const minutes = (a, b) => Math.max(1, Math.round((new Date(b) - new Date(a)) / 6
 function describe(row) {
   const { PROVIDER_META } = require('./providerCredit');
   const m = PROVIDER_META[row.provider] || {};
-  const meta = { label: String(m.label || row.provider).split(' (')[0], defaultTopup: m.defaultTopup || null };
   const w = WHAT[row.provider] || WHAT.openai;
+  const meta = { label: String(m.label || w.label || row.provider).split(' (')[0], defaultTopup: m.defaultTopup || w.topup || null };
   const cause = row.kind === 'auth' ? `${meta.label} 키 오류` : row.kind === 'estimate_block' ? `${meta.label} 예상 잔액 0` : `${meta.label} 잔액 0`;
   return { meta, w, cause };
 }
@@ -227,6 +231,6 @@ function init() {
 }
 
 /** Q note 가 스스로 불러 볼 사건 — 키 지문만 준다 */
-const openList = () => [...open.values()].filter((v) => v.kind !== 'estimate_block').map((v) => ({ provider: v.provider, key_fp: v.key_fp }));
+const openList = () => [...open.values()].filter((v) => v.kind !== 'estimate_block' && v.provider !== 'anthropic').map((v) => ({ provider: v.provider, key_fp: v.key_fp }));
 
-module.exports = { classify, reportFail, reportOk, isOpen, openList, tick, init, fingerprint, OPENAI_FP, LEDGER_FP, _open: open, _authStreak: authStreak, _lastTouch: lastTouch };
+module.exports = { classify, reportFail, reportOk, closeAll, syncOpen, isOpen, openList, tick, init, fingerprint, OPENAI_FP, LEDGER_FP, _open: open, _authStreak: authStreak, _lastTouch: lastTouch };

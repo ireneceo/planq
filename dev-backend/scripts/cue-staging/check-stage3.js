@@ -157,6 +157,7 @@ const st = (x, i = 0) => data(x)?.results?.[i]?.status;
   ok('쓰기 권한 멤버 · 내 개인 메일 → created', st(r) === 'created', JSON.stringify(r.c).slice(0, 160));
 
   // ── 채팅 후보 ──
+  await qx('UPDATE conversations SET auto_extract_enabled=1 WHERE id=?', [CLIENT_CONV]);   // 앞서 돈 시험이 꺼 둔 채 끝난다 — 복원 없이 다시 돌려도 같은 출발
   r = await submit(cO.tok, [item('chat', CLIENT_MSG, '[확인용] 자동 추출 방')]);
   ok('자동 추출이 켜진 방 → covered_by_auto', st(r) === 'covered_by_auto', JSON.stringify(r.c).slice(0, 160));
   await qx('UPDATE conversations SET auto_extract_enabled=0 WHERE id=?', [CLIENT_CONV]);

@@ -22,4 +22,6 @@ export const CueSuggestSection = wrap(() => import('./CueSuggestSection'));
 export const CueTaskFilter = wrap(() => import('./CueTaskFilter'));
 export const CueCandidateBar = wrap(() => import('./CueCandidateBar'));
 export const CueProfileLine = wrap(() => import('./CueProfileLine'));
+export const CueAgentSettings = wrap(() => import('./settings/CueAgentSettings'));
+export const CueAgentSettingsLink = wrap(() => import('./settings/SettingsLink'));
 export type CueRoomProps = ComponentProps<typeof CueRoom>;

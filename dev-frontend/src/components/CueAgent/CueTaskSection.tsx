@@ -1,6 +1,6 @@
 /**
- * F8 — 업무 상세 위 접이식 «내 AI 일감». 이 업무의 최신 일감 하나(by-task 한 벌) — 상태·PC·마지막 진행 · 카드 버튼(JobActions) · [내 AI 방에서 보기]
- *   일감이 없으면 아무것도 없다. 새로 맡기는 문은 담당자 칸의 «Cue 에게 맡기기» 창 하나(D93).
+ * F8 — 업무 상세 위 접이식 «Cue 에게 맡긴 일». 이 업무의 최신 일감 하나(by-task 한 벌) — 상태·PC·마지막 진행 · 카드 버튼(JobActions) · [Cue 방에서 보기]
+ *   일감이 없으면 아무것도 없다. 새로 맡기는 문은 담당자 칸의 «Cue 에게 맡기기» 창 하나.
  */
 import { useState } from 'react';
 import styled from 'styled-components';
@@ -25,15 +25,15 @@ export default function CueTaskSection({ taskId }: { taskId: number }) {
     <Box data-testid="task-detail-cue">
       <Head type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span>{t('task.section')}</span>
-        <St>{statusText(t, line.status, line.trigger_type, line.stop_reason)}</St>
+        <St>{statusText(t, line.status, line.trigger_type, line.stop_reason, line.exec_place)}</St>
         <Caret $open={open} aria-hidden>▾</Caret>
       </Head>
       {open && (
         <Body>
-          <Meta>{dev && dev.label ? t('room.device', { label: dev.label }) : t('room.deviceUnknown')}{dev && dev.last_seen_at ? ` · ${t('room.lastSeen', { when: ago(t, dev.last_seen_at) })}` : ''}</Meta>
+          <Meta>{line.exec_place === 'server' ? t('room.serverLine') : <>{dev && dev.label ? t('room.device', { label: dev.label }) : t('room.deviceUnknown')}{dev && dev.last_seen_at ? ` · ${t('room.lastSeen', { when: ago(t, dev.last_seen_at) })}` : ''}</>}</Meta>
           {line.last_line && line.last_line.text && <LastLine><b>{t('card.lastLine')}</b> {line.last_line.text}</LastLine>}
           {line.result_summary && <Result>{line.result_summary}</Result>}
-          <JobActions biz={biz} job={{ id: line.job_id, status: line.status, task_id: line.task_id, alternatives: line.alternatives, decline_reason: line.decline_reason, result_summary: line.result_summary, appended: line.appended }} />
+          <JobActions biz={biz} job={{ id: line.job_id, status: line.status, task_id: line.task_id, alternatives: line.alternatives, decline_reason: line.decline_reason, result_summary: line.result_summary, stop_reason: line.stop_reason, appended: line.appended }} />
           <Row>
             <ActionButton tone="secondary" size="sm" onClick={() => nav(cueRoomJobPath(line.job_id))}>{t('task.openRoom')}</ActionButton>
           </Row>

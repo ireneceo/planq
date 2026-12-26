@@ -86,6 +86,11 @@ async function transition(job, to, opts = {}) {
     throw e;
   }
   if (n !== 1) throw new JobStateError('job_state_conflict');
+  // 서버 일감이 승인 대기를 떠나면 결정 안 된 승인 행을 닫는다 — 남으면 다음 승인 때 옛 인자가 실행될 수 있다(Fable 6-2 비차단 2).
+  if (job.exec_place === 'server' && !['waiting_approval', 'running'].includes(to)) {
+    await require('../../models/CueAgentApproval').update({ decision: 'rejected', decided_at: new Date(), pending_args: null, exec_result: { ok: false, code: 'superseded' } },
+      { where: { job_id: job.id, decision: null }, transaction: opts.transaction });
+  }
   // 다시 기다리게 된 일감 — 그 사람 PC 연결 프로그램을 깨운다(5단계 STAGE5_DESIGN §2-4).
   //   연결을 끊어서 기다리게 된 것(connection_revoked)은 깨우지 않는다 — 깨워도 연결이 없어 실패만 한다.
   //   서버 일감은 PC 를 깨우지 않고 실행기에 신호만 — 손을 떠나면 left(진행 중 AI 호출을 끊는다), 다시 기다리면 kick(바로 집는다).

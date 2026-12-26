@@ -432,7 +432,9 @@ export interface AddonQuote {
 }
 
 // ─── AI 한도 승인 (docs/AI_STOP_NOTICE_DESIGN.md) — 무엇을 보일지는 서버 판정만 본다 ───
-export type LimitKind = 'qnote' | 'cue';
+export type LimitKind = 'qnote' | 'cue' | 'agent';   // agent = Cue 에이전트 사용량(원)
+/** 멤버별 월 한도를 요금제 화면에서 정하는 것 — 에이전트 몫은 설정 › Cue 에이전트에서 따로 정한다 */
+export type MemberCapKind = Exclude<LimitKind, 'agent'>;
 export interface LimitApproval {
   kind: LimitKind; addon_code: string; approvable: boolean; quote: TopupQuote | null; can_request: boolean; resets_at: string;
   blocked_reason: 'exempt' | 'free_plan' | 'trial' | 'topup_unpaid' | 'topup_month_limit' | 'platform_ai_down' | 'not_available' | 'not_manager' | null;
@@ -476,14 +478,14 @@ export const fetchMemberUsage = (businessId: number, last = false) =>
   limitCall<MemberUsage>(`/api/plan/${businessId}/usage/members${last ? '?month=last' : ''}`);
 
 /** 멤버 월 한도 정하기(대표·관리자) — null = 제한 없음 · 0 = 끔 · cue 횟수 / qnote 분 */
-export async function setMemberCap(businessId: number, userId: number, kind: LimitKind, monthlyCap: number | null): Promise<void> {
+export async function setMemberCap(businessId: number, userId: number, kind: MemberCapKind, monthlyCap: number | null): Promise<void> {
   const r = await apiFetch(`/api/plan/${businessId}/member-limits/${userId}`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, monthly_cap: monthlyCap }),
   });
   const j = await r.json().catch(() => ({}));
   if (!j.success) throw new Error(j.message || `HTTP ${r.status}`);
 }
-export const requestMemberCap = (businessId: number, kind: LimitKind) =>
+export const requestMemberCap = (businessId: number, kind: MemberCapKind) =>
   limitCall<{ requested: boolean; already_today: boolean }>(`/api/plan/${businessId}/member-limits/request`, { kind });
 
 // 따로 발행된 애드온 청구(일할·별도) 중 안 낸 것 — /status.pending_addon_payments

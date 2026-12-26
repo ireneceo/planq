@@ -607,6 +607,7 @@ const cases = {
     const meter = require(`${BE}/services/cueAgent/agentMeter`); const cfg = require(`${BE}/config/cueAgentRun`);
     const access = require(`${BE}/services/cueAgent/agentAccess`); const topup = require(`${BE}/services/usageTopup`); const margin = require(`${BE}/services/marginAlert`);
     require(`${BE}/services/usageLimitNotice`).check = async () => null;   // 알림을 쌓지 않는다
+    require(`${BE}/services/addonBilling`).safeSendInstructionEmail = async () => null;   // 매일 도는 점검이 결제 안내 메일을 보내지 않게
     const Setting = require(`${BE}/models/CueAgentSetting`); const Member = require(`${BE}/models/CueAgentMember`); const Job = require(`${BE}/models/CueAgentJob`);
     await Setting.create({ business_id: biz.id, setup_completed_at: new Date(), member_daily_won_default: 1000000 });
     await Member.create({ business_id: biz.id, user_id: userId, state: 'enabled' });

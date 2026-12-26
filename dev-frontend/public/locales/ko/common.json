@@ -1462,6 +1462,7 @@
     "topup": {
       "title_qnote": "녹음 시간 충전",
       "title_cue": "Cue 충전",
+      "title_agent": "Cue 에이전트 사용량 충전",
       "loading": "이번 달 사용량을 보고 있어요…",
       "used": "이번 달 {{used}} 사용 · 하루 평균 {{perDay}}",
       "short": "이 속도면 말일까지 약 {{short}} 더 필요해요 → {{pack}} {{n}}개({{amount}})를 권해요.",

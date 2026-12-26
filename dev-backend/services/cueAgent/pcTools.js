@@ -65,7 +65,7 @@ async function heldBy(p, jobId, claimToken) {
 function jobView(j) {
   return {
     job_id: Number(j.id), task_id: j.task_id, status: j.status, trigger_type: j.trigger_type,
-    attempt: j.attempt, created_at: j.created_at, stop_reason: j.stop_reason || null,
+    attempt: j.attempt, created_at: j.createdAt, stop_reason: j.stop_reason || null,
   };
 }
 
@@ -162,7 +162,7 @@ async function historyOf(job) {
     where: { job_id: job.id, kind: { [Op.in]: ['instruction', 'question', 'answer', 'approval_requested', 'approval_decided', 'resumed', 'stopped', 'declined'] } },
     order: [['id', 'ASC']], limit: 200,
   });
-  return rows.map((e) => ({ kind: e.kind, actor: e.actor, text: e.text, meta: e.meta, at: e.created_at }));
+  return rows.map((e) => ({ kind: e.kind, actor: e.actor, text: e.text, meta: e.meta, at: e.createdAt }));
 }
 
 function permissionsSummary(p) {

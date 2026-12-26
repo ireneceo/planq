@@ -66,8 +66,11 @@ module.exports = function attachAdmin(router, kit) {
       let a = await access.canRun(biz, uid);
       if (a.ok && a.settings.key_mode === 'workspace') a = await access.canRun(biz, uid, { keySource: 'workspace' });   // 맡기기와 같은 답 — 회사 키가 없거나 거절됐으면 «못 씀»
       const consented = !!(await CueAgentConsent.findOne({ where: { business_id: biz, user_id: uid, consent_kind: 'server_run', text_version: cfg.CONSENT_VERSION, revoked_at: null } }));
-      const out = { can_run: a.ok, reason: a.reason, state: a.member ? a.member.state : 'none', setup_done: !!(a.settings && a.settings.setup_completed_at), can_manage: isWorkspaceAdminReq(req), consented, today_left_won: null, pool_left_won: null, approx_jobs: null, key_mode: a.settings ? a.settings.key_mode : 'platform' };
+      const out = { can_run: a.ok, reason: a.reason, state: a.member ? a.member.state : 'none', setup_done: !!(a.settings && a.settings.setup_completed_at), can_manage: isWorkspaceAdminReq(req), consented, consent_version: cfg.CONSENT_VERSION, server_run: require('../services/cueAgentFlag').serverRunOn(), today_left_won: null, pool_left_won: null, approx_jobs: null, key_mode: a.settings ? a.settings.key_mode : 'platform', key_source: null, limit_reason: null };
       if (a.ok) {
+        // 새 일을 맡기면 받아 주나 — 맡기기 문(placement)과 같은 판정. 켜진 사람이어도 한도를 다 썼으면 까닭을 미리 보인다.
+        out.key_source = await meter.pickKeySource(biz, a.settings);
+        out.limit_reason = (await meter.check({ businessId: biz, userId: uid, keySource: out.key_source })).reason;
         const [use, p] = [await meter.memberUse(biz, uid), await meter.pool(biz, a.settings)];
         out.today_left_won = Math.max(0, Math.floor(meter.dailyOf(a.settings, a.member) - use.day));
         out.pool_left_won = a.settings.key_mode === 'workspace' ? null : Math.floor(p.left);
@@ -300,8 +303,8 @@ module.exports = function attachAdmin(router, kit) {
         const seen = new Map();
         for (const l of log) if (l && l.ok && l.target && l.target.kind) seen.set(`${l.target.kind}:${l.target.id}`, l.target);
         items.push({
-          job_id: Number(j.id), at: j.created_at, finished_at: j.finished_at, user: { id: j.requested_by_user_id, name: names.get(Number(j.requested_by_user_id)) || null },
-          task: visible ? { id: Number(t.id), title: t.title } : null, instruction: j.instruction ? String(j.instruction).slice(0, 80) : null, template: j.instruction_template,
+          job_id: Number(j.id), at: j.createdAt, finished_at: j.finished_at, user: { id: j.requested_by_user_id, name: names.get(Number(j.requested_by_user_id)) || null },
+          task: visible ? { id: Number(t.id), title: t.title } : null, instruction: j.instruction && (visible || !j.task_id) ? String(j.instruction).slice(0, 80) : null, template: j.instruction_template,
           materials: [...seen.values()].map((x) => ({ kind: x.kind, id: x.id })), external_content: !!j.tainted,
           exec_place: j.exec_place, key_source: j.key_source, metered_won: Math.round(Number(j.metered_won)), status: j.status, stop_reason: j.stop_reason, fail_code: j.fail_code,
           approvals: approvals.filter((a) => Number(a.job_id) === Number(j.id)).map((a) => ({ tool: a.tool, decision: a.decision, by: names.get(Number(a.decided_by_user_id)) || null, at: a.decided_at, executed: !!(a.executed_at || a.consumed_at) })),

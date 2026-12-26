@@ -1,6 +1,6 @@
 /**
- * F1 — 업무 후보 카드 위 내 AI 줄: «내 AI — <낸 사람>» + 의견 한 줄 · 고객이 쓴 글이면 표시.
- *   맡기는 단추는 여기 없다 — 카드의 «Cue 에게 맡기기» 창 하나가 등록·맡기기를 다 한다(D93 · hooks/useCueHandoff).
+ * F1 — 업무 후보 카드 위 Cue 줄: «Cue — <낸 사람>» + 의견 한 줄 · 고객이 쓴 글이면 표시.
+ *   맡기는 단추는 여기 없다 — 카드의 «Cue 에게 맡기기» 창 하나가 등록·맡기기를 다 한다(hooks/useCueHandoff).
  */
 import styled from 'styled-components';
 import { useCueT } from './common';

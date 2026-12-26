@@ -101,6 +101,9 @@ const submit = (summary = '[확인용] 끝') => ({ tools: [t('cue_submit_result'
     ok('동시에 두 번 승인 → 하나만', two.filter((x) => x.s === 200).length === 1 && two.some((x) => x.s === 409), two.map((x) => x.text).join(' | '));
     r = two.find((x) => x.s === 200);
     ok('승인하면 그 자리에서 실행됨', r.d.executed === true && !r.d.exec_error, r.text);
+    const when = (x) => Number.isFinite(Date.parse(x)) && Math.abs(Date.now() - Date.parse(x)) < 3600000;
+    const [vl, vt, ve, va] = [await call(o.tok, 'GET', `${J}?task_id=${job.task}`), await call(o.tok, 'GET', `/api/cue-agent/6/by-task?task_id=${job.task}`), await call(o.tok, 'GET', `/api/cue-agent/6/inbox?limit=30`), await call(o.tok, 'GET', `${A}/audit?page=1&limit=5`)];
+    ok('화면에 주는 시각이 비지 않음(일감·업무별·대화·기록)', when(vl.d?.[0]?.created_at) && when(vl.d?.[0]?.updated_at) && when(vt.d?.items?.[0]?.updated_at) && (Array.isArray(ve.d) ? ve.d : ve.d?.events || ve.d?.items || []).length > 0 && (Array.isArray(ve.d) ? ve.d : ve.d.events || ve.d.items).every((x) => when(x.created_at)) && when(va.d?.[0]?.at), `${vl.text.slice(0, 200)} | ${vt.text.slice(0, 200)} | ${ve.text.slice(0, 200)} | ${va.text.slice(0, 200)}`);
     ok('방에 글 정확히 1개', Number((await q1("SELECT COUNT(*) n FROM messages WHERE conversation_id = ? AND content LIKE '%Cue 가 올리는 글%'", [chatRoom])).n) === 1);
     j = await until(job.id, ['review', 'failed', 'stopped']);
     const last = fake.calls[fake.calls.length - 1].body.messages[0].content;
@@ -340,6 +343,68 @@ const submit = (summary = '[확인용] 끝') => ({ tools: [t('cue_submit_result'
     job = await give(o, async (b) => { const n = turnOf(b); if (n > 1) ans += `${lastResult(b)}\n`; return n <= names.length ? { tools: [t(names[n - 1], {})] } : submit(); }); j = await until(job.id, ['review', 'failed', 'stopped']);
     ok('목록 밖 도구 6개 전부 «없음»', (ans.match(/Unknown tool/g) || []).length === names.length && j.status === 'review' && unknownOk >= 0, ans);
     await drafts();
+  });
+
+  await suite('images', async () => {   // 원격 그림 거절 표 — Fable 6-2 차단 B1
+    const runner = require('../../services/cueAgent/runner');
+    const bad = ['<img src="/a.png" srcset="http://e.com/x 1x">', '<img src=/a.png srcset=http://e.com/x>', '<video src="/a.mp4" poster="http://e.com/x">', '<img alt="a" src="/a.png" srcset="//e.com/x">', '<img src="/a.png"\nsrcset="http://e.com/x">', '<img src="/a.png"srcset="http://e.com/x">', '<img srcset="http://e.com/x" src="/a.png">',
+      '<base href="http://e.com/"><img src="/x.png">', '<svg><feImage href="http://e.com/x">', '<svg><use href="http://e.com/x">', '<track src="http://e.com/x">', '<p style="background:image-set(\'http://e.com/x\' 1x)">', '<p style="background:u\\rl(http://e.com/x)">', '<p style="background:u/* c */rl(//e.com/x)">',
+      '!&#91;a](http://e.com/x)', '![a](https://e.com/x)', '![a][1]\n[1]: https://e.com/x', '![x]\n\n[x]: http://e.com/a', '![a [b]](http://e.com/x)', '&lt;img src=http://e.com/x&gt;', '<img src="/\t/e.com/x">', '<img title=">" src="http://e.com/x">', '<iframe srcdoc="<img src=//e.com>">', '<meta http-equiv="refresh" content="0;url=http://e.com">'];
+    const good = ['<img src="/files/1.png">', '![x](/files/1.png) 그리고 [링크](https://e.com)', '<a href="https://e.com/x">링크</a>', '견적은 https://e.com/x 에 있어요', 'a < b 이고 c > d', 'R&D 예산 <중요>', '<img src="/a.png" srcset="/a.png 1x, /b.png 2x">', '[1]: https://e.com/a 참고'];
+    ok(`바깥 그림 ${bad.length}가지 모양 모두 거절`, bad.every((x) => runner.remoteImage(x)), bad.filter((x) => !runner.remoteImage(x)).join(' | '));
+    ok(`안쪽 그림·보통 링크 ${good.length}가지는 그대로`, good.every((x) => !runner.remoteImage(x)), good.filter((x) => runner.remoteImage(x)).join(' | '));
+    // 양성 대조 — 고치기 전 정규식이면 이 표에서 놓치는 것이 나와야 표가 일을 한 것
+    const old = (s) => { for (const m of s.matchAll(/<(?:img|image|source|video|audio|iframe|embed|object|input|link)\b[^>]*/gi)) { const refs = [...m[0].matchAll(/\b(?:src|srcset|poster|data|href|background)\s*=\s*([^\s>]+(?:\s*[^\s>=]+)?)/gi)]; if (refs.length > 1 || refs.some((r2) => !/^["'<\s]*\/(?![/\\\s&])/.test(r2[1]))) return true; } return false; };
+    ok('양성 대조: 옛 판정은 둘째 속성을 놓침', bad.slice(0, 5).every((x) => !old(x)) && old(bad[6]));
+    const t0 = Date.now(); for (const x of ['<img src="', '<a ', '![[', '/*', 'url( ', '[']) runner.remoteImage(x.repeat(50000));
+    ok('일부러 꼬은 긴 글도 3초 안', Date.now() - t0 < 3000, Date.now() - t0);
+  });
+
+  await suite('close', async () => {   // 승인 대기를 떠나면 결정 안 된 카드가 닫힌다
+    job = await give(o, async () => ({ tools: [t('post_chat_message', { conversation_id: chatRoom, content: '[확인용] 닫힐 글' })] })); await until(job.id, ['waiting_approval', 'failed']); ap = await apOf(job.id);
+    await call(o.tok, 'POST', `${J}/${job.id}/stop`); const c1 = await apOf(job.id);
+    ok('중지하면 떠 있던 승인도 닫힘', !ap.decision && c1.decision === 'rejected' && !c1.pending_args, JSON.stringify(c1));
+    r = await call(o.tok, 'POST', `${AP}/${ap.id}/decide`, { decision: 'approved' });
+    ok('닫힌 카드를 승인해도 실행 안 됨', r.s === 409 && Number((await q1("SELECT COUNT(*) n FROM messages WHERE conversation_id = ? AND content LIKE '%닫힐 글%'", [chatRoom])).n) === 0, r.text);
+  });
+
+  await suite('hung', async () => {   // 안 돌아오는 도구 — 회수하면 자리도 비워 다시 집힌다(이 프로세스에서 sweep 을 직접 부른다)
+    process.env.CUE_AGENT_ENABLED = '1'; process.env.CUE_AGENT_WORKSPACE_IDS = '6'; process.env.CUE_AGENT_SERVER_RUN = '1';
+    const sr = require('../../services/cueAgent/serverRunner');
+    job = await give(o, async () => submit()); await until(job.id, ['review', 'failed', 'stopped']);
+    const ctrl = new AbortController(); const id = Number(job.id);
+    sr.active.set(id, { ctrl, at: Date.now() });
+    const old = () => q("UPDATE cue_agent_jobs SET status = 'running', attempt = 0, active_task_id = task_id, heartbeat_at = DATE_SUB(NOW(), INTERVAL 5 MINUTE), not_before = NULL WHERE id = ?", [id]);
+    await old(); await sr.sweep(); const mine = sr.active.has(id) && !ctrl.signal.aborted;
+    ok('아직 시간 안이면 건드리지 않음', mine);
+    sr.active.set(id, { ctrl, at: Date.now() - 3600000 }); await old(); await sr.sweep();
+    j = await until(id, ['review', 'failed', 'stopped'], 20000);
+    ok('시간을 넘기면 끊고 자리를 비움 → 다시 집혀 끝까지', !sr.active.has(id) && ctrl.signal.aborted && j.status === 'review' && Number(j.attempt) >= 1, `${j.status} ${j.fail_code} ${j.attempt}`);
+  });
+
+  // 아래 둘은 이름을 줘야만 돈다 — 우리 키가 거절되면 서버가 10분 멈추므로: platkey → 서버 다시 띄우기 → platback
+  if (only.includes('platkey')) await suite('platkey', async () => {
+    await q("DELETE FROM ai_outage_incidents WHERE provider = 'anthropic'");
+    const PLAT = 'sk-ant-test-platform-0000000000000000'; fake.keys.delete(PLAT);
+    job = await give(o, async () => submit()); j = await until(job.id, ['failed', 'review', 'stopped']);
+    let inc = []; for (let i = 0; i < 30 && !inc.length; i += 1) { await sleep(200); inc = await q("SELECT * FROM ai_outage_incidents WHERE provider = 'anthropic'"); }
+    ok('우리 키 거절 → 사건 1건', j.fail_code === 'platform_key_error' && inc.length === 1 && inc[0].kind === 'auth' && !!inc[0].open_key && !JSON.stringify(inc).includes(PLAT), `${j.fail_code} ${JSON.stringify(inc)}`);
+    // 막힌 우리 키 일감이 앞에 110건 — 뒤의 회사 키 일감은 그래도 돈다
+    const cols = (await q("SELECT COLUMN_NAME c, IS_NULLABLE n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cue_agent_jobs'")).map((x) => x.c).filter((c) => !['id', 'status', 'created_at', 'active_task_id', 'finished_at', 'fail_code'].includes(c));
+    await q(`INSERT INTO cue_agent_jobs (${cols.join()}, status, created_at) SELECT ${cols.map((c) => `j.${c}`).join()}, 'queued', DATE_SUB(NOW(), INTERVAL 3 DAY) FROM cue_agent_jobs j JOIN (SELECT id FROM tasks LIMIT 110) n WHERE j.id = ?`, [job.id]);
+    await call(o.tok, 'PUT', `${A}/key`, { api_key: KEY, accept_terms: true }); await setup({ key_mode: 'workspace' });
+    const waiting = Number((await q1("SELECT COUNT(*) n FROM cue_agent_jobs WHERE status = 'queued'")).n);
+    job = await give(o, async () => submit('[확인용] 회사 키')); j = await until(job.id, ['review', 'failed', 'stopped']);
+    ok(`막힌 일 ${waiting}건 뒤의 회사 키 일도 돎`, waiting === 110 && j.status === 'review', `${waiting} ${j.status} ${j.fail_code} ${job.res.text}`);
+    ok('막힌 일은 안 집음', Number((await q1("SELECT COUNT(*) n FROM cue_agent_jobs WHERE status = 'queued'")).n) === 110);
+    await q("DELETE FROM cue_agent_jobs WHERE status = 'queued'"); fake.keys.add(PLAT); await call(o.tok, 'DELETE', `${A}/key`); await setup();
+  });
+  if (only.includes('platback')) await suite('platback', async () => {
+    ok('사건이 아직 열려 있음', Number((await q1("SELECT COUNT(*) n FROM ai_outage_incidents WHERE provider = 'anthropic' AND open_key IS NOT NULL")).n) === 1);
+    job = await give(o, async () => submit('[확인용] 다시 됨')); j = await until(job.id, ['review', 'failed', 'stopped']); await sleep(500);
+    const inc = await q1("SELECT * FROM ai_outage_incidents WHERE provider = 'anthropic'");
+    ok('우리 키가 다시 되면 사건이 닫힘', j.status === 'review' && !inc.open_key && !!inc.resolved_at, `${j.status} ${j.fail_code} ${JSON.stringify(inc)}`);
+    await q("DELETE FROM ai_outage_incidents WHERE provider = 'anthropic'");
   });
 
   // 가짜 서버가 모양이 틀렸다고 거절한 요청 0 (진짜 API 라면 400)

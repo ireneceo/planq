@@ -21,6 +21,7 @@ export interface CueJob {
   decline_reason: string | null; decline_alternatives: string[] | null;
   estimated_hours_saved: number | null; stop_reason: string | null;
   created_at: string; updated_at: string; finished_at: string | null;
+  exec_place?: 'server' | 'pc'; key_source?: string; fail_code?: string | null; metered_won?: number;
   bucket?: CueBucket; last_line?: CueLastLine | null; task_visible?: boolean; task_title?: string | null; appended?: boolean;
 }
 
@@ -28,7 +29,7 @@ export interface CueTaskLine {
   task_id: number; job_id: number; status: CueJobStatus; bucket: CueBucket; trigger_type: string;
   stop_reason: string | null; decline_reason: string | null; alternatives: string[];
   last_line: CueLastLine | null; task_visible: boolean; task_title: string | null; updated_at: string;
-  result_summary: string | null; appended: boolean;
+  result_summary: string | null; appended: boolean; exec_place?: 'server' | 'pc';
 }
 
 export interface CueEvent {
@@ -46,7 +47,9 @@ export interface CueApprovalCard {
   id: number; job_id: number; task_id: number | null; tool: string; arguments: Record<string, unknown>;
   decision: 'approved' | 'revise' | 'rejected' | null; decision_note: string | null; decided_at: string | null;
   consumed: boolean; requested_at: string; preview: unknown; stale: boolean; preview_error: string | null;
-  state: 'pending' | 'approved_waiting' | 'executed' | 'revise' | 'rejected';
+  state: 'pending' | 'approved_waiting' | 'executed' | 'revise' | 'rejected' | 'failed';
+  /** 6단계 — 요청 순간의 전문 · 바깥 글을 읽은 작업 · 처음 보내는 주소 · 서버에서 실행하는 일감인가 */
+  full_text?: string | null; external_content?: boolean; new_recipients?: string[]; server?: boolean;
   target: Array<{ kind: string; id: number; title: string }> | null;
   missing_scopes?: string[];
 }
@@ -80,7 +83,7 @@ export class CueApiError extends Error {
 }
 
 // path 는 앞 «/» 없이 — `<워크스페이스>/<path>` 로 붙인다
-async function req<T>(businessId: number, path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+export async function req<T>(businessId: number, path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const res = await apiFetch(`/api/cue-agent/${businessId}/${path}`, {
     method: init?.method || 'GET',
     headers: init?.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
@@ -97,7 +100,7 @@ export const cueAgentApi = {
   byTask: (b: number, taskId?: number) => req<{ items: CueTaskLine[] }>(b, `by-task${taskId ? `?task_id=${taskId}` : ''}`),
   jobsView: (b: number, bucket?: CueBucket) => req<{ items: CueJob[] }>(b, `jobs-view${bucket ? `?bucket=${bucket}` : ''}`),
   job: (b: number, id: number) => req<CueJob>(b, `jobs/${id}`),
-  create: (b: number, body: { task_id: number; instruction?: string; instruction_template?: CueTemplate; candidate_id?: number }) =>
+  create: (b: number, body: { task_id: number; instruction?: string; instruction_template?: CueTemplate; candidate_id?: number; exec_place?: 'server' | 'pc' }) =>
     req<CueJob>(b, 'jobs', { method: 'POST', body }),
   stop: (b: number, id: number) => req<CueJob>(b, `jobs/${id}/stop`, { method: 'POST', body: {} }),
   retry: (b: number, id: number, alternativeIndex?: number) =>
@@ -108,8 +111,8 @@ export const cueAgentApi = {
   confirmResult: (b: number, id: number) => req<CueJob>(b, `jobs/${id}/confirm`, { method: 'POST', body: {} }),
   redo: (b: number, id: number, text: string) => req<CueJob>(b, `jobs/${id}/redo`, { method: 'POST', body: { text } }),
   approval: (b: number, id: number) => req<CueApprovalCard>(b, `approvals/${id}`),
-  decide: (b: number, id: number, decision: 'approved' | 'revise' | 'rejected', note?: string) =>
-    req<{ approval_id: number; decision: string; job: CueJob }>(b, `approvals/${id}/decide`, { method: 'POST', body: { decision, note } }),
+  decide: (b: number, id: number, decision: 'approved' | 'revise' | 'rejected', note?: string, confirmNew?: boolean) =>
+    req<{ approval_id: number; decision: string; job: CueJob }>(b, `approvals/${id}/decide`, { method: 'POST', body: { decision, note, ...(confirmNew ? { confirm_new_recipients: true } : {}) } }),
   instruct: (b: number, text: string, jobId?: number) => req<CueEvent>(b, 'instructions', { method: 'POST', body: { text, job_id: jobId } }),
   inboxLatest: (b: number, limit = 100, beforeSeq?: number) =>
     req<{ events: CueEvent[]; has_older: boolean }>(b, `inbox?${beforeSeq ? `before_seq=${beforeSeq}` : 'latest=1'}&limit=${limit}`),

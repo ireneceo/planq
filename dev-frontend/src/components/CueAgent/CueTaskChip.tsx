@@ -21,7 +21,7 @@ export default function CueTaskChip({ taskId, variant = 'chip' }: { taskId: numb
   const pop = usePopoverAnchor({ align: 'start' });
   const line = snap.byTask.get(Number(taskId));
   if (!ready || !biz || !line || line.status === 'done') return null;
-  const text = statusText(t, line.status, line.trigger_type, line.stop_reason);
+  const text = statusText(t, line.status, line.trigger_type, line.stop_reason, line.exec_place);
   const warn = line.bucket === 'needs_me' || line.status === 'failed';
   if (variant === 'line') {
     return <Line $warn={warn} data-testid="task-row-cue-line" title={text}>{t('task.line', { status: text })}</Line>;
@@ -36,7 +36,7 @@ export default function CueTaskChip({ taskId, variant = 'chip' }: { taskId: numb
         <Panel ref={pop.panelRef} role="dialog" aria-label={t('task.popTitle')} style={pop.style} onClick={(e) => e.stopPropagation()}>
           <PTitle>{t('task.popTitle')} · {text}</PTitle>
           {line.last_line && line.last_line.text && <PLine>{line.last_line.text}</PLine>}
-          <JobActions biz={biz} compact job={{ id: line.job_id, status: line.status, task_id: line.task_id, alternatives: line.alternatives, decline_reason: line.decline_reason, result_summary: line.result_summary, appended: line.appended }} />
+          <JobActions biz={biz} compact job={{ id: line.job_id, status: line.status, task_id: line.task_id, alternatives: line.alternatives, decline_reason: line.decline_reason, result_summary: line.result_summary, stop_reason: line.stop_reason, appended: line.appended }} />
           <RoomLink type="button" onClick={() => { pop.close(); nav(cueRoomJobPath(line.job_id)); }}>{t('task.openRoom')}</RoomLink>
         </Panel>,
         document.body,

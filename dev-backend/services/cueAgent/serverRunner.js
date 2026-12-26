@@ -19,12 +19,14 @@ const tools = require('./serverTools');
 const approval = require('./serverApproval');
 const refFence = require('./refFence');
 const { clientFor } = require('./agentClient');
+const outage = require('../aiOutage');
 const Job = require('../../models/CueAgentJob');
 
 const { LIMITS, MODELS } = cfg;
 const TICK_MS = 5000; const SWEEP_MS = 30000; const BEAT_MS = 20000;
 const STALE_MS = 90 * 1000;          // 생존 신호가 이만큼 끊기면 다시 집는다(서버가 다시 떴을 때)
 const RETRY_MS = 60 * 1000; const KEY_PAUSE_MS = 10 * 60 * 1000;
+const HUNG_MS = LIMITS.segmentMs + 5 * 60 * 1000;   // 구간 시간을 넘기고도 5분 더 안 끝나면 멈춘 도구로 본다
 const PER_WORKSPACE = 2;
 const maxActive = () => Math.max(1, Number(process.env.CUE_AGENT_SERVER_CONCURRENCY) || 3);
 
@@ -58,6 +60,7 @@ function start() {
   signals.on('left', (id) => { const a = active.get(Number(id)); if (a) a.ctrl.abort(); });
   setInterval(tick, TICK_MS).unref();
   setInterval(sweep, SWEEP_MS).unref();
+  outage.syncOpen().catch((e) => console.warn('[cueAgent server] 열린 사건 못 읽음:', e.message));   // 다시 뜨기 전에 열린 우리 키 사건을 다음 성공이 닫게
   sweep().then(tick);
   console.log('[cueAgent server] 실행기 켜짐');
 }
@@ -72,16 +75,21 @@ async function pickOnce(now = new Date()) {
   const ids = [...flag.workspaceIds()];
   if (!ids.length || active.size >= maxActive()) return;
   const { filterAliveRows } = require('../workspaceAlive');   // 지운 워크스페이스의 일은 집지 않는다
-  const rows = await filterAliveRows(await Job.findAll({
-    where: { exec_place: 'server', status: { [Op.in]: ['queued', 'waiting_device'] }, business_id: { [Op.in]: ids }, not_before: { [Op.or]: [null, { [Op.lte]: now }] } },
-    order: [['id', 'ASC']], limit: 100,
-  }));
-  if (!rows.length) return;
   const busy = await Job.findAll({ where: { exec_place: 'server', status: { [Op.in]: ['claimed', 'running'] } }, attributes: ['id', 'business_id', 'run_as_user_id'] });
   const byBiz = new Map(); const byUser = new Set();
   const take = (b, u) => { byBiz.set(Number(b), (byBiz.get(Number(b)) || 0) + 1); byUser.add(Number(u)); };
   for (const j of busy) take(j.business_id, j.run_as_user_id);
   const braked = Date.now() < platformPausedUntil || (await meter.platformToday(now)) >= cfg.platformDaily().hard;
+  // 지금 못 집는 것(멈춘 우리 키·자리가 찬 회사·일하는 중인 사람)은 처음부터 뺀다 — 앞 100건을 막힌 일이 채워 뒤의 일이 굶지 않게
+  const full = [...byBiz].filter(([, n]) => n >= PER_WORKSPACE).map(([b]) => b); const free = ids.filter((b) => !full.includes(Number(b)));
+  if (!free.length) return;
+  const rows = await filterAliveRows(await Job.findAll({
+    where: {
+      exec_place: 'server', status: { [Op.in]: ['queued', 'waiting_device'] }, business_id: { [Op.in]: free }, not_before: { [Op.or]: [null, { [Op.lte]: now }] },
+      ...(byUser.size ? { run_as_user_id: { [Op.notIn]: [...byUser] } } : {}), ...(braked ? { key_source: { [Op.ne]: 'platform' } } : {}),
+    },
+    order: [['id', 'ASC']], limit: 100,
+  }));
   for (const job of rows) {
     if (active.size >= maxActive()) break;
     if ((byBiz.get(Number(job.business_id)) || 0) >= PER_WORKSPACE || byUser.has(Number(job.run_as_user_id)) || active.has(Number(job.id))) continue;
@@ -95,8 +103,8 @@ async function pickOnce(now = new Date()) {
     } catch (e) { ignoreConflict(e); continue; }
     take(job.business_id, job.run_as_user_id);
     const ctrl = new AbortController();
-    active.set(Number(job.id), { ctrl });
-    run(running, jobState.hashClaimToken(token), ctrl).catch((e) => console.error('[cueAgent server run]', Number(job.id), e.message)).finally(() => { active.delete(Number(job.id)); tick(); });
+    active.set(Number(job.id), { ctrl, at: Date.now() });
+    run(running, jobState.hashClaimToken(token), ctrl).catch((e) => console.error('[cueAgent server run]', Number(job.id), e.message)).finally(() => { if ((active.get(Number(job.id)) || {}).ctrl === ctrl) active.delete(Number(job.id)); tick(); });
   }
 }
 function ignoreConflict(e) { if (!(e instanceof jobState.JobStateError)) throw e; }
@@ -107,7 +115,12 @@ async function sweep() {
     const ids = [...flag.workspaceIds()];
     if (!ids.length) return;
     const lost = await Job.findAll({ where: { exec_place: 'server', status: { [Op.in]: ['claimed', 'running'] }, business_id: { [Op.in]: ids }, heartbeat_at: { [Op.lt]: new Date(Date.now() - STALE_MS) } }, limit: 100 });
-    for (const job of lost) if (!active.has(Number(job.id))) await again1(job, 'server_restart', 0).catch(ignoreConflict);
+    for (const job of lost) {
+      const a = active.get(Number(job.id));
+      if (a && Date.now() - a.at <= HUNG_MS) continue;
+      if (a) { a.ctrl.abort(); active.delete(Number(job.id)); }   // 안 돌아오는 도구 — 자리를 비워야 이 일도 다음 일도 다시 집힌다
+      await again1(job, 'server_restart', 0).catch(ignoreConflict);
+    }
     await approval.recover();
   } catch (e) { console.warn('[cueAgent server sweep]', e.message); }
 }
@@ -158,7 +171,7 @@ async function again1(job, reason, delayMs, modelTier) {
   return next;
 }
 
-async function keyError(ctx) {
+async function keyError(ctx, key, e) {
   const { job } = ctx;
   if (job.key_source === 'workspace') {
     await require('../../models/CueAgentSetting').update({ api_key_status: 'invalid', api_key_checked_at: new Date() }, { where: { business_id: job.business_id } });
@@ -167,14 +180,18 @@ async function keyError(ctx) {
   } else {
     platformPausedUntil = Date.now() + KEY_PAUSE_MS;   // 우리 키가 거절되면 모든 일감이 같은 벽이다 — 줄줄이 실패시키지 않는다
     await failJob(job, 'platform_key_error');
-    await require('../platformNotify').notifyPlatformAdmins({ eventKind: 'payment', link: '/admin/ai-usage', title: '[Cue 에이전트] PlanQ 의 Anthropic 키가 거절됐습니다', body: '우리 키로 하는 일을 10분 동안 멈춥니다. 회사 키로 쓰는 곳은 그대로 돕니다. 키·잔액을 확인해 주세요.' });
+    // 관리자 알림은 다른 AI 와 같은 한 곳(사건 1개 · 최대 6번 · 풀리면 «다시 됩니다»)
+    const credit = !!e && (e.status === 402 || /credit balance/i.test(e.message));
+    await outage.reportFail({ provider: 'anthropic', kind: credit ? 'credit' : 'auth', keyFp: outage.fingerprint(key), source: 'backend', message: e ? `${e.status} ${e.message}` : 'ANTHROPIC_API_KEY 없음', confirmed: true });
   }
 }
 
 // ── 한 구간(집어서 놓을 때까지) ────────────────────────────
 async function run(job, runTokenHash, ctrl) {
   const ctx = { job, ctrl, p: tools.principalOf(job, { runTokenHash }), marker: refFence.newMarker(), text: '', lastText: '', timedOut: false, log: Array.isArray(job.run_log) ? [...job.run_log] : [], lang: 'ko' };
-  const beat = setInterval(() => runner.touchHeartbeat(job.id), BEAT_MS);
+  // 도구가 영영 안 돌아오면 생존 신호도 끊는다 — 신호가 계속 가면 일감이 «하는 중» 에 남아 그 사람의 다음 일을 막는다(회수는 sweep)
+  const until = Date.now() + HUNG_MS;
+  const beat = setInterval(() => { if (Date.now() < until) runner.touchHeartbeat(job.id); }, BEAT_MS);
   const clock = setTimeout(() => { ctx.timedOut = true; ctrl.abort(); }, LIMITS.segmentMs);
   try { await segment(ctx); } catch (e) {
     try { await onError(ctx, e); } catch (e2) { ignoreConflict(e2); }
@@ -186,7 +203,7 @@ async function onError(ctx, e) {
   if (e instanceof Left || e instanceof jobState.JobStateError || ctx.ctrl.signal.aborted) return undefined;
   const { Anthropic } = require('./agentClient');
   if (e instanceof Anthropic.APIError) {
-    if ([401, 402, 403].includes(e.status) || (e.status === 400 && /credit balance/i.test(e.message))) return keyError(ctx);
+    if ([401, 402, 403].includes(e.status) || (e.status === 400 && /credit balance/i.test(e.message))) return keyError(ctx, ctx.key, e);
     if (!e.status || e.status === 408 || e.status === 409 || e.status === 429 || e.status >= 500) return again1(ctx.job, 'upstream', RETRY_MS);
     console.error('[cueAgent server] API 거절', Number(ctx.job.id), e.status, String(e.message).slice(0, 300));
     return failJob(ctx.job, 'request_rejected');
@@ -222,7 +239,8 @@ async function segment(ctx) {
   Object.assign(job, { seg, model_tier: ctx.tier });
   if (seg === 1) await steps.startWork(job, tools.CHANNEL);
   const key = await apiKeyOf(job);
-  if (!key) return keyError(ctx);
+  if (!key) return keyError(ctx, null, null);
+  ctx.key = key;
   const client = clientFor(key);
   const model = MODELS[ctx.tier]; const lim = LIMITS[ctx.tier];
   const system = [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }];
@@ -252,6 +270,7 @@ async function segment(ctx) {
       model: model.id, max_tokens: maxTokens, system, tools: tools.definitions(), messages,
       cache_control: { type: 'ephemeral' }, output_config: { effort: model.effort },
     }, { signal: ctx.ctrl.signal }).withResponse();
+    if (job.key_source === 'platform' && outage.isOpen('anthropic')) outage.closeAll('anthropic');
     await meter.record({ job, model: model.id, usage: res.usage || {}, requestId, seg, turn });   // 무엇보다 먼저 — 뒤에서 멈춰도 쓴 것은 적힌다
     const u = res.usage || {};
     promptTokens = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.output_tokens || 0);

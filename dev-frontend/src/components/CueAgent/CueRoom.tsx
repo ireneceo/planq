@@ -17,9 +17,10 @@ import EmptyState from '../Common/EmptyState';
 import { useCueAgentBusinessId } from '../../hooks/useCueAgentEnabled';
 import { useCueAgentJobs, cueAgentStore } from '../../hooks/useCueAgentJobs';
 import { useCueLaunchers } from '../../hooks/useCueLaunchers';
+import { useCueAgentMe } from '../../hooks/useCueAgentMe';
 import { cueAgentApi, type CueEvent, type CueJob } from '../../services/cueAgent';
 import { enterSends, isComposingEvent } from '../../utils/imeKey';
-import { useCueT, statusText, ago, errorText } from './common';
+import { useCueT, statusText, ago, errorText, won, CUE_SETTINGS_PATH } from './common';
 import { ApprovalCard, QuestionCard, JobActions, Card } from './CueCards';
 import CuePanelDrawer from './CuePanelDrawer';
 
@@ -48,6 +49,9 @@ export default function CueRoom({ onBack }: { onBack?: () => void }) {
   const [sendErr, setSendErr] = useState<string | null>(null);
   const [askStop, setAskStop] = useState(false);
   const launchers = useCueLaunchers(biz);
+  const { me, error: meErr } = useCueAgentMe(biz, snap.tick);
+  const known = !!me || meErr;   // 읽기 전에 «연결된 PC 가 없어요» 라고 단정하지 않는다
+  const server = !!me?.server_run;
   const hasLauncher = (launchers.items || []).some((l) => l.state === 'confirmed');
   const [startBusy, setStartBusy] = useState(false);
   const [startMsg, setStartMsg] = useState<string | null>(null);
@@ -157,7 +161,9 @@ export default function CueRoom({ onBack }: { onBack?: () => void }) {
   if (!ready || !biz) return <Root data-testid="cue-room" aria-busy="true" />;
   const st = snap.status;
   const dev = st?.device || null;
-  const devLine = dev
+  const devLine = !known ? '' : server
+    ? `${t('room.serverLine')}${me?.can_run ? ` · ${t('room.leftToday', { won: won(me.today_left_won) })}` : ''}`
+    : dev
     ? `${dev.label ? t('room.device', { label: dev.label }) : t('room.deviceUnknown')} · ${dev.last_seen_at ? t('room.lastSeen', { when: ago(t, dev.last_seen_at) }) : t('room.neverSeen')}`
     : t('room.noDevice');
   const drawerJob = jobParam ? jobMap.get(jobParam) || null : null;
@@ -220,8 +226,10 @@ export default function CueRoom({ onBack }: { onBack?: () => void }) {
     }
     // 진행·결정·멈춤·다시 시작·사람 쪽 기록 — 한 줄
     const label = e.kind === 'stopped' ? `${t('status.stopped')}${e.meta && e.meta.reason ? ` · ${t(`stop.${String(e.meta.reason)}`, { defaultValue: t('stop.other') })}` : ''}`
+      : e.kind === 'approval_decided' && job?.exec_place === 'server' ? t(`approval.decided.${String((e.meta && e.meta.decision) || 'approved')}`, { defaultValue: '' })
       : e.kind === 'approval_decided' ? t(`approval.state.${String((e.meta && e.meta.decision) || 'pending') === 'approved' ? 'approved_waiting' : String((e.meta && e.meta.decision) || 'pending')}`, { defaultValue: '' })
       : e.kind === 'system' && e.meta && e.meta.reason === 'result_appended' ? t('card.appended')
+      : e.kind === 'system' && e.meta && e.meta.reason ? t(`stop.${String(e.meta.reason)}`, { defaultValue: '' })
       : '';
     return (
       <SysRow key={e.id} {...anchor}>
@@ -240,7 +248,8 @@ export default function CueRoom({ onBack }: { onBack?: () => void }) {
           <DetailMetaLeft><DevText title={startMsg || devLine} data-testid="cue-room-device" role={startMsg ? 'status' : undefined}>{startMsg || devLine}</DevText></DetailMetaLeft>
           <DetailMetaRight>
             <ActionButton tone="secondary" size="sm" data-testid="cue-room-panel" onClick={() => setParam('cuepanel', '1')}>{t('room.panelOpen')}</ActionButton>
-            {hasLauncher && <ActionButton tone="secondary" size="sm" data-testid="cue-room-start-pc" disabled={startBusy} onClick={() => void startPc()}>{t('launcher.startPc')}</ActionButton>}
+            {server && <ActionButton tone="secondary" size="sm" data-testid="cue-room-usage" onClick={() => navigate(CUE_SETTINGS_PATH)}>{t('room.usage')}</ActionButton>}
+            {known && !server && hasLauncher && <ActionButton tone="secondary" size="sm" data-testid="cue-room-start-pc" disabled={startBusy} onClick={() => void startPc()}>{t('launcher.startPc')}</ActionButton>}
             {working > 0 && <ActionButton tone="danger" size="sm" data-testid="cue-room-stopall" onClick={() => setAskStop(true)}>{t('room.stopAll')}</ActionButton>}
           </DetailMetaRight>
         </DetailMetaBar>
@@ -251,13 +260,13 @@ export default function CueRoom({ onBack }: { onBack?: () => void }) {
           ) : !loaded ? (
             <Small aria-busy="true">…</Small>
           ) : !events.length ? (
-            dev ? <EmptyState size="md" title={t('room.empty')} description={t('room.emptyHint')} />
+            server || dev || !known ? <EmptyState size="md" title={t('room.empty')} description={t('room.emptyHint')} />
               : <EmptyState size="md" title={t('room.noDevice')} ctaLabel={t('room.noDeviceLink')} onCta={() => navigate('/profile/integrations')} />
           ) : (
             <>
               {hasOlder && <OlderBtn type="button" onClick={loadOlder} disabled={loadingOlder}>{t('room.older')}</OlderBtn>}
               {events.map((e) => <Fragment key={e.id}>{renderEvent(e)}</Fragment>)}
-              {(st?.waiting_trigger || 0) > 0 && <SysRow><span>{t('room.waitTrigger')}</span></SysRow>}
+              {!server && (st?.waiting_trigger || 0) > 0 && <SysRow><span>{t('room.waitTrigger')}</span></SysRow>}
             </>
           )}
         </Timeline>
@@ -275,7 +284,7 @@ export default function CueRoom({ onBack }: { onBack?: () => void }) {
           <JobRow key={j.id} type="button" $active={jobParam === j.id} data-testid={`cue-job-row-${j.id}`}
             onClick={() => setParam('job', jobParam === j.id ? null : String(j.id))}>
             <JobTitle>{j.task_visible ? j.task_title : t('card.taskGone')}</JobTitle>
-            <JobStatus $need={j.bucket === 'needs_me'}>{statusText(t, j.status, j.trigger_type, j.stop_reason)}</JobStatus>
+            <JobStatus $need={j.bucket === 'needs_me'}>{statusText(t, j.status, j.trigger_type, j.stop_reason, j.exec_place)}</JobStatus>
             {j.last_line && j.last_line.text && <JobLast>{j.last_line.text}</JobLast>}
           </JobRow>
         ))}
@@ -287,7 +296,7 @@ export default function CueRoom({ onBack }: { onBack?: () => void }) {
               <DrawerTitle>{drawerJob.task_visible ? drawerJob.task_title : t('card.taskGone')}</DrawerTitle>
             </DetailDrawer.Header>
             <DetailDrawer.Body>
-              <Field><b>{t('card.job', { id: drawerJob.id })}</b> · {statusText(t, drawerJob.status, drawerJob.trigger_type, drawerJob.stop_reason)}</Field>
+              <Field><b>{t('card.job', { id: drawerJob.id })}</b> · {statusText(t, drawerJob.status, drawerJob.trigger_type, drawerJob.stop_reason, drawerJob.exec_place)}</Field>
               {drawerJob.instruction && <Field $pre>{drawerJob.instruction}</Field>}
               {drawerJob.last_line && drawerJob.last_line.text && <Field><b>{t('card.lastLine')}</b> {drawerJob.last_line.text}</Field>}
               {drawerJob.result_summary && <Field $pre><b>{t('card.result')}</b>{'\n'}{drawerJob.result_summary}</Field>}

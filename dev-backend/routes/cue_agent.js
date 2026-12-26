@@ -60,7 +60,7 @@ function serializeJob(j) {
     exec_place: j.exec_place, key_source: j.key_source, fail_code: j.fail_code, metered_won: Math.round(Number(j.metered_won || 0)),
     stop_reason: j.stop_reason, stop_requested_at: j.stop_requested_at,
     claimed_at: j.claimed_at, heartbeat_at: j.heartbeat_at, started_at: j.started_at, finished_at: j.finished_at,
-    created_at: j.created_at, updated_at: j.updated_at,
+    created_at: j.createdAt, updated_at: j.updatedAt,
   };
 }
 
@@ -369,14 +369,14 @@ router.get('/:businessId/status', ...gate, async (req, res, next) => {
   try {
     const rows = await CueAgentJob.findAll({
       where: { business_id: req.businessId, run_as_user_id: req.user.id, status: { [Op.in]: [...BUCKETS.working, ...BUCKETS.needs_me] } },
-      attributes: ['status', 'trigger_type'],
+      attributes: ['status', 'trigger_type', 'exec_place'],
     });
     const out = { working: 0, needs_me: 0, declined: 0, waiting_trigger: 0, mode: 'cloud', device: null };
     for (const r of rows) {
       out[BUCKETS.working.includes(r.status) ? 'working' : 'needs_me'] += 1;
       if (r.status === 'declined') out.declined += 1;
       // 트리거 (a)(대화로만 시작)에서 아직 아무도 안 잡은 것 — «AI 앱에서 ‘대기열 처리해’ 라고 말하면 시작» 안내(4단계 B7)
-      if ((r.status === 'queued' || r.status === 'waiting_device') && r.trigger_type === 'chat') out.waiting_trigger += 1;
+      if ((r.status === 'queued' || r.status === 'waiting_device') && r.trigger_type === 'chat' && r.exec_place !== 'server') out.waiting_trigger += 1;
     }
     // 기기는 회수 안 된 것 중 마지막으로 연결된 것 — online 판정은 하지 않는다(트리거 a 에선 거의 늘 꺼짐으로 보여 틀린 안내가 된다)
     const d = await CueAgentDevice.findOne({ where: { business_id: req.businessId, user_id: req.user.id, revoked_at: null }, order: [['last_seen_at', 'DESC']] });

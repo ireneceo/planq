@@ -4,7 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { fetchMemberUsage, type LimitKind, type MemberUsage, type MemberUsageLine, type MemberUsageRow } from '../../services/plan';
+import { fetchMemberUsage, type MemberCapKind, type MemberUsage, type MemberUsageLine, type MemberUsageRow } from '../../services/plan';
 import { displayName } from '../../utils/displayName';
 import { formatDay } from '../../utils/dateFormat';
 import { SegmentedBtn, SegmentedToggle } from '../Common/segmentedToggle';
@@ -31,11 +31,11 @@ const UsageBreakdown: React.FC<Props> = ({ businessId, byType, total }) => {
   }, [tab, businessId, last]);
 
   const types = Object.entries(byType || {}).sort((a, b) => b[1] - a[1]);
-  const capText = (kind: LimitKind, m?: MemberUsageRow) => {
+  const capText = (kind: MemberCapKind, m?: MemberUsageRow) => {
     const cap = m && !last ? m.caps[kind] : null;
     return cap === null ? null : <em data-testid={`usage-cap-${kind}-${m?.user_id}`}>{cap === 0 ? t('usage.member.cap.off') : t('usage.member.cap.of', { amount: amountOf(kind, cap) })}</em>;
   };
-  const saved = (uid: number, kind: LimitKind, cap: number | null) => setData((d) => d && { ...d, members: d.members.map((m) => (m.user_id === uid ? { ...m, caps: { ...m.caps, [kind]: cap } } : m)) });
+  const saved = (uid: number, kind: MemberCapKind, cap: number | null) => setData((d) => d && { ...d, members: d.members.map((m) => (m.user_id === uid ? { ...m, caps: { ...m.caps, [kind]: cap } } : m)) });
   const row = (id: number, name: string, x: MemberUsageLine, left = false, m?: MemberUsageRow) => {
     const canSet = !!m?.limitable && data?.scope === 'all' && !last;
     const parts = (data?.groups || []).filter((g) => x.cue.groups[g] > 0);

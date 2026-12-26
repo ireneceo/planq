@@ -1,4 +1,4 @@
-// «Cue 에게 맡기기» 창 하나 — 둘째 선택지 «내 AI 로 실행» (docs/CUE_UNIFY_DESIGN.md 5-3 · 6절 5단계) · 스테이징 DB 에서만 · 외부 발송·AI 호출 없음
+// «Cue 에게 맡기기» 창 하나 — 둘째 선택지 «Cue 에이전트» (docs/CUE_UNIFY_DESIGN.md 5-3 · 6절 5단계) · 스테이징 DB 에서만 · 외부 발송·AI 호출 없음
 //   준비: cue-staging.sh restore → start branch CUE_AGENT_ENABLED=1 CUE_AGENT_WORKSPACE_IDS=6 → node dev-backend/scripts/cue-staging/web.js
 //   사용: DOTENV_CONFIG_PATH=<스테이징>/env.branch node -r dotenv/config scripts/cue-staging/check-handoff-ui.js <flow|member|candidate|widths|off> [사진 폴더] [widths 언어 ko|en]
 //     (갈래마다 제 업무·브라우저를 쓴다. flow·member·candidate·off 는 1분 안쪽)
@@ -86,7 +86,7 @@ const parts = {
     const b = await open(o.email);
     let s = await b.detail(mine);
     ok('PC 없음 — 선택지 둘 · Cue 가 골라져 있음', s?.cue?.on && s?.agent && !s.agent.on, JSON.stringify(s));
-    ok('PC 없음 — 내 AI 흐리게 + 까닭·[연결하기]', s?.agent?.off && s.agent.text.includes('PC 연결이 필요해요') && s.agent.text.includes('연결하기'), s?.agent?.text);
+    ok('PC 없음 — 에이전트 흐리게 + 까닭·[연결하기]', s?.agent?.off && s.agent.text.includes('PC 연결이 필요해요') && s.agent.text.includes('연결하기'), s?.agent?.text);
     ok('Cue 종류 넷 · 대화 없는 답장은 못 고름', s?.kinds.length === 4 && s.kinds.find((k) => k.k === 'draft_reply').off, JSON.stringify(s?.kinds));
     await b.tap(T('cue-handoff-connect'));
     ok('[연결하기] → 연결된 AI 앱', await until(() => b.page.url().includes('/profile/integrations?focus=ai')) && await b.has(T('connected-ai-apps')), b.page.url());
@@ -100,23 +100,23 @@ const parts = {
     const inMenu = await b.has(T('row-cue-delegate'), 4000);
     if (inMenu) { await b.tap(T('row-cue-delegate')); await b.has(T('cue-handoff-dialog')); await sleep(200); s = await b.state(); } else s = null;
     ok('목록 줄 메뉴 → 같은 창 · 둘 다 고를 수 있음', s?.cue && !s.cue.off && s?.agent && !s.agent.off, `메뉴 ${menu} ${JSON.stringify(s)}`);
-    ok('설명 — 담당자 그대로·횟수 안 씀·내 PC 에 연결한 내 AI 앱', /내 PC 에 연결한 내 AI 앱/.test(s?.agent?.text) && /담당자는 그대로 나/.test(s.agent.text) && /Cue 횟수 안 씀/.test(s.agent.text), s?.agent?.text);
+    ok('설명 — 담당자 그대로·승인한 것만·무엇이 줄어드나', /내가 승인한 것만/.test(s?.agent?.text) && /담당자는 그대로 나/.test(s.agent.text) && /내 PC 의 API 키로 처리해요 · PlanQ 사용량 0/.test(s.agent.text), s?.agent?.text);
     await b.tap(`${T('cue-handoff-who-agent')} input`); await sleep(150); s = await b.state();
-    ok('내 AI 를 고르면 종류가 그쪽 것으로', s?.agent.on && !s.cue.on && s.kinds.map((k) => k.k).join() === 'do_task,summarize,draft_reply' && s.kinds[0].on, JSON.stringify(s?.kinds));
+    ok('에이전트를 고르면 종류가 그쪽 것으로', s?.agent.on && !s.cue.on && s.kinds.map((k) => k.k).join() === 'do_task,summarize,draft_reply' && s.kinds[0].on, JSON.stringify(s?.kinds));
     await b.page.type('#cue-handoff-text', '[확인용] 짧게'); await b.tap(T('cue-handoff-submit'));
-    ok('맡김 안내', await b.has(T('cue-handoff-done')) && (await b.text(T('cue-handoff-done'))).includes('내 AI 에게 맡겼어요'), await b.text(T('cue-handoff-done')));
+    ok('맡김 안내', await b.has(T('cue-handoff-done')) && (await b.text(T('cue-handoff-done'))).includes('Cue 에게 맡겼어요'), await b.text(T('cue-handoff-done')));
     const j = await jobOf(mine);
     ok('일감 1 · 틀·지시 그대로 · 담당자 그대로 나', j.t === 'do_task' && j.instruction === '[확인용] 짧게' && Number(j.u) === o.id && Number((await q1('SELECT assignee_id a FROM tasks WHERE id=?', [mine])).a) === o.id, JSON.stringify(j));
     await b.tap(T('cue-handoff-open-room'));
-    ok('[내 AI 방에서 보기] → 그 카드', await until(() => b.page.url().includes(`job=${j.id}`)) && await b.has(T('cue-room')), b.page.url());
+    ok('[Cue 방에서 보기] → 그 카드', await until(() => b.page.url().includes(`job=${j.id}`)) && await b.has(T('cue-room')), b.page.url());
     s = await b.detail(mine);
-    ok('이미 맡긴 업무 — 내 AI 흐리게 + 까닭', s?.agent?.off && s.agent.text.includes('이미 맡긴 일'), s?.agent?.text);
-    ok('상세 «내 AI 일감» 칸 · 단추 하나만 문', (await b.text(T('task-detail-cue'))).includes('내 AI 일감') && !(await b.page.$(T('task-detail-cue-delegate'))), await b.text(T('task-detail-cue')));
+    ok('이미 맡긴 업무 — 에이전트 흐리게 + 까닭', s?.agent?.off && s.agent.text.includes('이미 맡긴 일'), s?.agent?.text);
+    ok('상세 맡긴 일 칸 · 단추 하나만 문', (await b.text(T('task-detail-cue'))).includes('Cue 에게 맡긴 일') && !(await b.page.$(T('task-detail-cue-delegate'))), await b.text(T('task-detail-cue')));
     s = await b.detail(theirs);
-    ok('남의 업무 — 내 AI 흐리게 + 까닭 · Cue 는 됨', s?.agent?.off && s.agent.text.includes('내가 담당인 업무만') && s.cue.on && !s.submitOff, JSON.stringify(s));
+    ok('남의 업무 — 에이전트 흐리게 + 까닭 · Cue 는 됨', s?.agent?.off && s.agent.text.includes('내가 담당인 업무만') && s.cue.on && !s.submitOff, JSON.stringify(s));
     s = await b.detail(toCue); await b.tap(T('cue-handoff-submit'));
     ok('Cue 로 맡기면 담당이 Cue · 일감 0', await until(async () => Number((await q1('SELECT assignee_id a FROM tasks WHERE id=?', [toCue])).a) === await cueIdOf()) && !(await jobOf(toCue)).id, await b.text(T('cue-handoff-error')));
-    ok('화면 오류 0', !b.errs.length, b.errs.join()); ok('대조군 — 켜진 곳은 내 AI 요청 있음', b.cue.length > 0);
+    ok('화면 오류 0', !b.errs.length, b.errs.join()); ok('대조군 — 켜진 곳은 Cue 요청 있음', b.cue.length > 0);
     await b.browser.close();
   },
   async member() {
@@ -125,7 +125,7 @@ const parts = {
     await setDevice(m.id, true);
     const b = await open(m.email);
     let s = await b.detail(t);
-    ok('담당자를 못 바꾸는 멤버 — Cue 흐리게 + 까닭 · 내 AI 가 골라져 있음', s?.cue?.off && s.cue.text.includes('담당자를 바꿀 수 있는 사람') && s.agent?.on && !s.submitOff, JSON.stringify(s));
+    ok('담당자를 못 바꾸는 멤버 — Cue 흐리게 + 까닭 · 에이전트가 골라져 있음', s?.cue?.off && s.cue.text.includes('담당자를 바꿀 수 있는 사람') && s.agent?.on && !s.submitOff, JSON.stringify(s));
     await b.tap(T('cue-handoff-submit')); await b.has(T('cue-handoff-done'));
     const j = await jobOf(t); ok('일감이 그 멤버로', Number(j.u) === m.id && j.t === 'do_task' && j.instruction === null, JSON.stringify(j));
     // 화면을 연 뒤 서버 조건이 바뀌면 — 서버 답을 그대로 옮긴다
@@ -167,11 +167,11 @@ const parts = {
         }).filter(Boolean));
         const body = await b.text(T('cue-handoff-dialog'));
         ok(`${lang} ${w} 창 — 보임·안 넘침`, !!s && !v.length, `${!!s} ${v.join()}`);
-        ok(`${lang} ${w} 문구 언어`, lang === 'ko' ? body.includes('내 AI 로 실행') : body.includes('Run with my AI') && !/[가-힣]/.test(body.replace(/«[^»]*»/g, '')), body.slice(0, 200));
+        ok(`${lang} ${w} 문구 언어`, lang === 'ko' ? body.includes('Cue 에이전트') : body.includes('Cue agent') && !/[가-힣]/.test(body.replace(/«[^»]*»/g, '')), body.slice(0, 200));
         if (SHOTS) await b.page.screenshot({ path: `${SHOTS}/handoff-${lang}-${w}.png` });
         await b.page.goto(`${WEB}/talk?cue=1&cuepanel=1`, { waitUntil: 'domcontentloaded' }); await b.has(T('cue-panel')); await sleep(700);
         const all = await b.text('body');
-        ok(`${lang} ${w} 방·패널 — «내 AI» · 옛 이름 0`, all.includes(lang === 'ko' ? '내 AI 가 하는 일' : 'What my AI does') && !/Cue · (내 PC|My PC)|Cue 작업 중|Cue working|Cue 일감|Cue 방/.test(all), (all.match(/Cue[^\n]{0,20}/g) || []).join(' | '));
+        ok(`${lang} ${w} 방·패널 — 이름 Cue · 옛 이름 0`, all.includes(lang === 'ko' ? 'Cue 에이전트' : 'Cue agent') && !/(^|[^가-힣])내 AI(?! ?(앱|비서))|[Mm]y AI(?! apps)|Cue · (내 PC|My PC)|Cue 작업 중|Cue working/.test(all), (all.match(/Cue[^\n]{0,20}/g) || []).join(' | '));
         if (SHOTS) await b.page.screenshot({ path: `${SHOTS}/room-${lang}-${w}.png` });
       }
       ok(`${lang} 화면 오류 0`, !b.errs.length, b.errs.join());
@@ -179,19 +179,19 @@ const parts = {
     }
   },
   async off() {
-    // 꺼진 워크스페이스(ws7)의 대표 — 창은 Cue 하나, «내 AI» 문구·요청·조각 0 / 고객 — 문 자체가 없다
+    // 꺼진 워크스페이스(ws7)의 대표 — 창은 Cue 하나, «Cue 에이전트» 문구·요청·조각 0 / 고객 — 문 자체가 없다
     await require('./seed-agent')(); const o = await login('owner@test.planq.kr');
     const t = await mkTask(o, '[확인용] hf 꺼진 곳', o.id, 7);
     let b = await open(o.email, { ws: 7 }); let s = await b.detail(t);
     ok('꺼진 곳 — 선택지 Cue 하나', s?.cue?.on && !s.agent, JSON.stringify(s));
     const seen = [];
-    if (/내 AI/.test(await b.text('body'))) seen.push('창');
-    for (const p of ['/tasks', '/talk?cue=1', '/inbox', '/profile/integrations', '/dashboard']) { await b.page.goto(WEB + p, { waitUntil: 'domcontentloaded' }); await sleep(2000); const x = await b.text('body'); if (x.length < 80) seen.push(`${p} 빈 화면`); if (/내 AI(?! ?비서)/.test(x)) seen.push(`${p}: ${x.match(/.{0,15}내 AI.{0,20}/)[0]}`); }
-    ok('꺼진 곳 — «내 AI» 문구 0', !seen.length, seen.join(' / ')); ok('꺼진 곳 — 요청·번역·조각 0', !b.cue.length, b.cue.slice(0, 3).join());
+    if (/Cue 에이전트/.test(await b.text('body'))) seen.push('창');
+    for (const p of ['/tasks', '/talk?cue=1', '/inbox', '/profile/integrations', '/dashboard']) { await b.page.goto(WEB + p, { waitUntil: 'domcontentloaded' }); await sleep(2000); const x = await b.text('body'); if (x.length < 80) seen.push(`${p} 빈 화면`); if (/Cue 에이전트/.test(x)) seen.push(`${p}: ${x.match(/.{0,15}Cue 에이전트.{0,20}/)[0]}`); }
+    ok('꺼진 곳 — «Cue 에이전트» 문구 0', !seen.length, seen.join(' / ')); ok('꺼진 곳 — 요청·번역·조각 0', !b.cue.length, b.cue.slice(0, 3).join());
     await b.browser.close();
     b = await open('client@test.planq.kr'); const c = [];
-    for (const p of ['/tasks', '/talk?cue=1', '/dashboard']) { await b.page.goto(WEB + p, { waitUntil: 'domcontentloaded' }); await sleep(2000); const x = await b.text('body'); if (x.length < 80) c.push(`${p} 빈 화면`); if (/내 AI|에게 맡기기/.test(x) || await b.page.$('[data-testid*="cue-handoff"],[data-testid^="cue-"]')) c.push(p); }
-    ok('고객 — «내 AI»·맡기기 문 0', !c.length, c.join(' / ')); ok('고객 — 요청·번역 0', !b.cue.length, b.cue.slice(0, 3).join());
+    for (const p of ['/tasks', '/talk?cue=1', '/dashboard']) { await b.page.goto(WEB + p, { waitUntil: 'domcontentloaded' }); await sleep(2000); const x = await b.text('body'); if (x.length < 80) c.push(`${p} 빈 화면`); if (/Cue 에이전트|에게 맡기기/.test(x) || await b.page.$('[data-testid*="cue-handoff"],[data-testid^="cue-"]')) c.push(p); }
+    ok('고객 — «Cue 에이전트»·맡기기 문 0', !c.length, c.join(' / ')); ok('고객 — 요청·번역 0', !b.cue.length, b.cue.slice(0, 3).join());
     await b.browser.close();
   },
 };

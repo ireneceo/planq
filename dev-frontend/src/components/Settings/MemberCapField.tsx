@@ -3,11 +3,11 @@ import React, { useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import AutoSaveField from '../Common/AutoSaveField';
-import { setMemberCap, type LimitKind } from '../../services/plan';
+import { setMemberCap, type MemberCapKind } from '../../services/plan';
 
-interface Props { businessId: number; userId: number; kind: LimitKind; cap: number | null; onSaved: (cap: number | null) => void }
+interface Props { businessId: number; userId: number; kind: MemberCapKind; cap: number | null; onSaved: (cap: number | null) => void }
 
-const toText = (kind: LimitKind, cap: number | null) => (cap === null ? '' : String(kind === 'qnote' ? Math.round((cap / 60) * 100) / 100 : cap));
+const toText = (kind: MemberCapKind, cap: number | null) => (cap === null ? '' : String(kind === 'qnote' ? Math.round((cap / 60) * 100) / 100 : cap));
 
 const MemberCapField: React.FC<Props> = ({ businessId, userId, kind, cap, onSaved }) => {
   const { t } = useTranslation('plan');

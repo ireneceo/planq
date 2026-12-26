@@ -55,7 +55,7 @@ function view(l) {
     alive: isAlive(l), running: l.state === 'confirmed' && l.run_state === 'running' && isAlive(l),
     last_seen_at: l.last_wait_at, last_result: l.last_result, last_result_at: l.last_result_at,
     confirm_expires_at: l.state === 'pending' ? l.pair_expires_at : null,
-    confirmed_at: l.confirmed_at, created_at: l.created_at,
+    confirmed_at: l.confirmed_at, created_at: l.createdAt,
   };
 }
 
@@ -247,7 +247,7 @@ async function wait(row, { state, ack, stopAck }, { onClose } = {}) {
 const RESULT_TEXT = {
   login_required: { ko: 'PC 의 AI 프로그램에 다시 로그인해야 해요', en: 'The AI program on the PC needs you to sign in again' },
   not_installed: { ko: 'PC 에 AI 실행 프로그램이 설치되어 있지 않아요', en: 'The AI program is not installed on the PC' },
-  connection_required: { ko: '«내 AI» 연결이 필요해요', en: 'The My AI connection is needed' },
+  connection_required: { ko: 'Cue 연결이 필요해요', en: 'The Cue connection is needed' },
   workspace_mismatch: { ko: '다른 워크스페이스와 연결되어 있어요', en: 'It is connected to a different workspace' },
   unsupported_config: { ko: 'PC 설정 때문에 안전하게 실행할 수 없었어요', en: 'It could not run safely with this PC setup' },
   timeout: { ko: '시간 안에 끝나지 않았어요', en: 'It did not finish in time' },
@@ -259,7 +259,7 @@ async function bellFailing(row, result) {
     const txt = RESULT_TEXT[result] || RESULT_TEXT.other;
     await notify({
       userId: row.user_id, businessId: row.business_id, eventKind: 'task',
-      title: (lang) => (lang === 'en' ? 'The My AI connector on your PC failed 3 times in a row' : '내 AI 연결 프로그램이 연달아 3번 실패했어요'),
+      title: (lang) => (lang === 'en' ? 'The Cue connector on your PC failed 3 times in a row' : 'Cue 연결 프로그램이 연달아 3번 실패했어요'),
       body: (lang) => txt[lang === 'en' ? 'en' : 'ko'],
       link: '/talk?cue=1', tag: `cue-launcher-fail-${Number(row.id)}`,
       entityType: 'cue_agent_launcher', entityId: Number(row.id),

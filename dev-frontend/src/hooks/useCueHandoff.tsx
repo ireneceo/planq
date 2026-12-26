@@ -1,7 +1,7 @@
 // «Cue 에게 맡기기» 를 보일지·창 열기 — 네 입구(목록 ⋮ · 프로젝트 업무 목록 · 업무 상세 · 후보 카드)가 같은 판정을 쓴다.
 //   보임 = 우리 쪽 사람(고객 아님) ∧ 이 워크스페이스에 Cue 가 있음 ∧ 담당자를 바꿀 수 있는 사람(작성자·대표·관리자 = 서버 FIELD_RULES.assignee_id)
 //        ∧ 끝나지 않았고 이미 Cue 담당이 아님.
-//   내 AI(에이전트)가 켜진 워크스페이스면 같은 창에 둘째 선택지가 생기고, 담당자를 못 바꿔도 «내가 담당인 업무» 면 보인다.
+//   Cue 에이전트가 켜진 워크스페이스면 같은 창에 둘째 선택지가 생기고, 담당자를 못 바꿔도 «내가 담당인 업무» 면 보인다.
 import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { fetchMembers } from '../services/memberList';
