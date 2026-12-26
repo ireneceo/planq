@@ -13,7 +13,7 @@
 // 만료/정리:
 //   - expires_at = login 시점 + 7d
 //   - revoked_at NOT NULL OR expires_at < NOW() = invalid
-//   - 주기적 cleanup cron (별도) — 30일 지난 row delete
+//   - 끝난 지 90일 지난 행은 services/loginRecordPurge 가 지운다(사람마다 마지막으로 쓴 행은 남긴다)
 
 const { DataTypes, Model } = require('sequelize');
 const { sequelize } = require('../config/database');
@@ -92,6 +92,8 @@ RefreshToken.init({
     { fields: ['expires_at'] },
     // 2026-11-19 — services/lastActive MAX(last_used_at) GROUP BY user_id 가 사람마다 색인 끝만 읽게(scripts/migrate-refresh-last-used-index.js)
     { name: 'refresh_tokens_user_last_used', fields: ['user_id', 'last_used_at'] },
+    // 2026-12-26 — «살아 있는 <종류> 세션이 있나»(/auth/me 의 desktopOpenLinks · installedApps)(scripts/migrate-refresh-live-index.js)
+    { name: 'refresh_tokens_user_live', fields: ['user_id', 'client_kind', 'revoked_at', 'expires_at'] },
   ],
 });
 

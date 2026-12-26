@@ -143,6 +143,9 @@ function initRetentionCron() {
           'skipped=' + JSON.stringify(r.audit.skipped),
           'null_stamp=' + r.audit.null_stamp);
       } catch (e) { console.warn('[retention] failed', e.message); }
+      // 끝난 로그인 기록(refresh_tokens) 90일 — LOGIN_RECORD_PURGE_APPLY=1 일 때만 지운다(기본 세기만)
+      try { console.log('[login-record purge]', JSON.stringify(await require('./loginRecordPurge').runLoginRecordPurge())); }
+      catch (e) { console.warn('[login-record purge] failed', e.message); }
       schedule();
     }, ms);
   };
