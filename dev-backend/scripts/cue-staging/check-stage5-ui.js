@@ -34,6 +34,7 @@ const touchWait = async (token) => {
   const { browser, page } = await lib.launch();
   const errs = [];
   page.on('pageerror', (e) => errs.push(String(e.message || e).slice(0, 160)));
+  await require('./seed-agent')();
   await lib.login(page, { email: 'owner@test.planq.kr', password: PASSWORD });
   const waitSel = (sel, ms = 15000) => page.waitForSelector(sel, { timeout: ms }).then(() => true).catch(() => false);
   const shown = (sel) => page.evaluate((s) => {

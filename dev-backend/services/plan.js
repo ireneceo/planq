@@ -7,7 +7,7 @@ const {
   Business, BusinessMember, Client, Project, Conversation,
   File, BusinessStorageUsage, CueUsage, QnoteUsage, BusinessPlanHistory,
 } = require('../models');
-const { getPlan, trialCostCaps, TRIAL_PLAN_CODES, TEAM_TRIAL_PLAN_CODES } = require('../config/plans');
+const { AGENT_WON_MONTHLY, AGENT_WON_TRIAL, getPlan, trialCostCaps, TRIAL_PLAN_CODES, TEAM_TRIAL_PLAN_CODES } = require('../config/plans');
 const { activeMemberSeatWhere } = require('./inviteExpiry');
 const { billableClientWhere, prospectWhere } = require('./clientQuota');
 
@@ -149,7 +149,14 @@ async function getEffectiveLimits(businessId) {
   addOrSkip('cue_actions_monthly', 'addon_cue_actions');
   addOrSkip('storage_bytes', 'addon_storage_bytes');
   // 한 번 충전한 몫(녹음·Cue) — 남은 만큼만, 산 달의 다음 달 말일까지(services/usageTopup)
-  const extra = await require('./usageTopup').extraFor(businessId, { qnote: base.qnote_minutes_monthly, cue: base.cue_actions_monthly });
+  //   Cue 에이전트 사용량(원)은 기능이 켜진 워크스페이스에만 생기는 칸이다(꺼진 곳의 응답은 그대로)
+  const agentOn = require('./cueAgentFlag').isOn(businessId);
+  if (agentOn) {
+    const own = AGENT_WON_MONTHLY[plan.code] || 0;
+    base.agent_won_monthly = biz.subscription_status === 'trialing' && !exempt ? Math.min(own, AGENT_WON_TRIAL) : own;
+  }
+  const extra = await require('./usageTopup').extraFor(businessId, { qnote: base.qnote_minutes_monthly, cue: base.cue_actions_monthly, agent: base.agent_won_monthly });
+  if (agentOn && extra.agent) base.agent_won_monthly += extra.agent;
   if (extra.qnote && base.qnote_minutes_monthly !== Infinity) base.qnote_minutes_monthly += extra.qnote;
   if (extra.cue && base.cue_actions_monthly !== Infinity) base.cue_actions_monthly += extra.cue;
   return base;

@@ -9,6 +9,7 @@
     "sync-db": "node sync-database.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@aws-sdk/client-s3": "^3.1067.0",
     "@aws-sdk/s3-request-presigner": "^3.1067.0",
     "@ip-location-db/dbip-country-mmdb": "2.3.2026060120",

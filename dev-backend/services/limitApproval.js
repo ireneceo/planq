@@ -5,9 +5,9 @@
 //   blocked_reason: exempt(면제) · free_plan(무료엔 추가 구매가 없다) · trial(체험 중에는 추가 구매를 받지 않는다 — addonBilling.trialBlocksAddon)
 //                   · topup_unpaid(아직 안 낸 충전이 있다) · topup_month_limit(한 달 4묶음을 다 샀다)
 //                   · platform_ai_down(우리 쪽 문제로 멈춤 — 결제해도 안 되는 것을 팔지 않는다) · not_available
-const { KINDS, usageOf } = require('./usageLimitNotice');
+const { KINDS, usageOf, spent } = require('./usageLimitNotice');
 const NEAR_SECONDS = 900;      // 녹음 15분 남음부터 «임박»
-const PROVIDER = { qnote: 'deepgram', cue: 'openai' };
+const PROVIDER = { qnote: 'deepgram', cue: 'openai', agent: 'anthropic' };
 
 async function state(businessId, kind, quantity = null) {
   const topup = require('./usageTopup');
@@ -27,7 +27,7 @@ async function state(businessId, kind, quantity = null) {
 async function nearLimit(businessId, kind) {
   const u = await usageOf(businessId, kind);
   if (!u) return false;
-  return kind === 'qnote' ? u.limit - u.used <= NEAR_SECONDS : u.used >= u.limit * 0.8;
+  return kind === 'qnote' ? u.limit - u.used <= NEAR_SECONDS : u.used >= u.limit * 0.8 || spent(kind, u);
 }
 
 module.exports = { state, nearLimit, NEAR_SECONDS };

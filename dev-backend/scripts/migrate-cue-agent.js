@@ -1,4 +1,4 @@
-// Cue 에이전트 새 표 10개 — 추가 전용 · 멱등 (docs/cue-agent/CUE_AGENT_DESIGN.md §2-1·§2-5)
+// Cue 에이전트 새 표 13개 — 추가 전용 · 멱등 (docs/cue-agent/CUE_AGENT_DESIGN.md §2-1·§2-5)
 //
 //   ★ 배포 슬롯에서 sync-database **앞**에 돈다 — sync 가 모델로 먼저 만들면 CHECK·FK 삭제 동작이 빠진다
 //     (work_check·daily_brief 와 같은 이유). 표가 이미 있으면 빠진 UNIQUE·인덱스·CHECK·FK 를 채운다.
@@ -18,6 +18,7 @@ const hasTable = (t) => n('SELECT COUNT(*) n FROM information_schema.TABLES WHER
 const hasIndex = (t, i) => n('SELECT COUNT(*) n FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND INDEX_NAME=?', [t, i]);
 const hasCheck = (c) => n('SELECT COUNT(*) n FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND CONSTRAINT_NAME=?', [c]);
 // FK 는 «그 칸이 그 표를 가리키고 삭제 동작이 맞는가» 로 본다(이름은 Sequelize 가 다르게 붙였을 수 있다)
+const hasCol = (t, c) => n('SELECT COUNT(*) n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?', [t, c]);
 const fkRule = async (t, col, ref) => (await one(
   `SELECT rc.DELETE_RULE r FROM information_schema.KEY_COLUMN_USAGE k
      JOIN information_schema.REFERENTIAL_CONSTRAINTS rc
@@ -28,6 +29,7 @@ const TAIL = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
 const JOB_STATUS = "'queued','waiting_device','claimed','running','waiting_user','waiting_approval','review','done','declined','failed','stopped'";
 const EV_KIND = "'instruction','progress','question','answer','approval_requested','approval_decided','declined','stopped','resumed','system'";
 const AI_MODE = "'cloud','protected','local'";
+const KEY_SOURCE = "'platform','workspace','personal'";
 const CONN = "'subscription','api_key','local_model'";
 
 // 순서 = FK 가 가리키는 표가 먼저
@@ -65,7 +67,15 @@ const TABLES = [
       estimated_hours_saved DECIMAL(5,2) NULL,
       stop_requested_at DATETIME NULL, stop_requested_by_user_id INT NULL, stop_reason VARCHAR(40) NULL,
       created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL`,
+    // 6단계(STAGE6_DESIGN §3) — 서버 실행. 이미 있는 표에는 빠진 칸만 더한다
+    cols: [
+      ['exec_place', "ENUM('server','pc') NOT NULL DEFAULT 'pc'"], ['key_source', `ENUM(${KEY_SOURCE}) NULL`], ['model_tier', "ENUM('light','standard') NULL"],
+      ['seg', 'TINYINT NOT NULL DEFAULT 0'], ['turns_used', 'SMALLINT NOT NULL DEFAULT 0'],
+      ['cost_usd', 'DECIMAL(12,6) NOT NULL DEFAULT 0'], ['cost_base_usd', 'DECIMAL(12,6) NOT NULL DEFAULT 0'], ['metered_won', 'DECIMAL(12,2) NOT NULL DEFAULT 0'],
+      ['tainted', 'TINYINT(1) NOT NULL DEFAULT 0'], ['run_log', 'JSON NULL'], ['fail_code', 'VARCHAR(40) NULL'], ['not_before', 'DATETIME NULL'],
+    ],
     indexes: [
+      ['ix_cue_job_server', '', '(exec_place, status, id)'],
       ['uq_cue_job_active_task', 'UNIQUE', '(active_task_id)'],
       ['uq_cue_job_active_device', 'UNIQUE', '(active_device_id)'],
       ['ix_cue_job_runas', '', '(business_id, run_as_user_id, status)'],
@@ -105,6 +115,7 @@ const TABLES = [
       decided_by_user_id INT NULL, decision ENUM('approved','revise','rejected') NULL,
       decision_note VARCHAR(1000) NULL, decided_at DATETIME NULL, consumed_at DATETIME NULL,
       created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL`,
+    cols: [['pending_args', 'JSON NULL'], ['preview_text', 'MEDIUMTEXT NULL'], ['executed_at', 'DATETIME NULL'], ['exec_result', 'JSON NULL']],
     indexes: [['ix_cue_approval_job', '', '(job_id)']],
     fks: [['job_id', 'cue_agent_jobs', 'CASCADE'], ['business_id', 'businesses', 'CASCADE'], ['decided_by_user_id', 'users', 'SET NULL']],
   },
@@ -160,6 +171,43 @@ const TABLES = [
     indexes: [['ix_cue_rule_user', '', '(business_id, user_id)']],
     fks: [['business_id', 'businesses', 'CASCADE'], ['user_id', 'users', 'CASCADE']],
   },
+  {
+    // 6단계(docs/cue-agent/STAGE6_DESIGN.md §3) — 회사 설정 한 줄. 줄이 없거나 setup_completed_at 이 비면 아무도 못 쓴다.
+    name: 'cue_agent_settings',
+    ddl: `business_id INT NOT NULL PRIMARY KEY,
+      setup_completed_at DATETIME NULL, setup_by_user_id INT NULL,
+      key_mode ENUM('platform','workspace') NOT NULL DEFAULT 'platform', on_exhaust ENUM('stop','workspace_key') NOT NULL DEFAULT 'stop',
+      monthly_cap_won INT NULL, member_daily_won_default INT NOT NULL DEFAULT 3000, member_monthly_won_default INT NULL,
+      api_key_enc TEXT NULL, api_key_last4 CHAR(4) NULL, api_key_status ENUM('none','ok','invalid') NOT NULL DEFAULT 'none',
+      api_key_checked_at DATETIME NULL, api_key_set_by_user_id INT NULL,
+      consent_version VARCHAR(20) NULL, consent_by_user_id INT NULL, consent_at DATETIME NULL,
+      created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL`,
+    indexes: [],
+    fks: [['business_id', 'businesses', 'CASCADE'], ['setup_by_user_id', 'users', 'SET NULL'], ['api_key_set_by_user_id', 'users', 'SET NULL'], ['consent_by_user_id', 'users', 'SET NULL']],
+  },
+  {
+    // 쓸 사람 — 줄 없음 = 못 씀
+    name: 'cue_agent_members',
+    ddl: `id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      business_id INT NOT NULL, user_id INT NOT NULL, state ENUM('requested','enabled','disabled') NOT NULL,
+      daily_won INT NULL, monthly_won INT NULL, requested_at DATETIME NULL, request_note VARCHAR(300) NULL,
+      decided_by_user_id INT NULL, decided_at DATETIME NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL`,
+    indexes: [['uq_cue_agent_member', 'UNIQUE', '(business_id, user_id)']],
+    fks: [['business_id', 'businesses', 'CASCADE'], ['user_id', 'users', 'CASCADE'], ['decided_by_user_id', 'users', 'SET NULL']],
+  },
+  {
+    // 장부 — API 호출 1번 = 1줄, 고치지 않는다. 사람·일감이 지워져도 돈 줄은 남는다(SET NULL).
+    name: 'cue_agent_usage',
+    ddl: `id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      business_id INT NOT NULL, job_id BIGINT NULL, user_id INT NULL, year_month_key CHAR(7) NOT NULL, usage_day DATE NOT NULL,
+      key_source ENUM(${KEY_SOURCE}) NOT NULL, model VARCHAR(60) NOT NULL,
+      input_tokens INT NOT NULL DEFAULT 0, cache_write_tokens INT NOT NULL DEFAULT 0, cache_read_tokens INT NOT NULL DEFAULT 0, output_tokens INT NOT NULL DEFAULT 0,
+      cost_usd DECIMAL(12,6) NOT NULL, metered_won DECIMAL(12,2) NOT NULL, charged_won DECIMAL(12,2) NOT NULL,
+      provider_request_id VARCHAR(80) NULL, seg TINYINT NOT NULL DEFAULT 0, turn SMALLINT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL`,
+    indexes: [['ix_cau_pool', '', '(business_id, year_month_key, key_source)'], ['ix_cau_member', '', '(business_id, user_id, usage_day)'],
+      ['ix_cau_job', '', '(job_id)'], ['ix_cau_platform_day', '', '(key_source, created_at)']],
+    fks: [['business_id', 'businesses', 'CASCADE'], ['job_id', 'cue_agent_jobs', 'SET NULL'], ['user_id', 'users', 'SET NULL']],
+  },
 ];
 
 function versionOk(v) {
@@ -179,13 +227,17 @@ async function run() {
   for (const T of TABLES) {
     if (!(await hasTable(T.name))) {
       const parts = [T.ddl,
+        ...(T.cols || []).map(([c, def]) => `${c} ${def}`),
         ...T.indexes.map(([i, u, cols]) => `${u ? 'UNIQUE ' : ''}KEY ${i} ${cols}`),
         ...T.fks.map(([col, ref, rule]) => `CONSTRAINT ${fkName(T.name, col)} FOREIGN KEY (${col}) REFERENCES ${ref}(id) ON DELETE ${rule}`),
         ...(T.checks || []).map(([c, expr]) => `CONSTRAINT ${c} CHECK (${expr})`)];
       await act(T.name, `CREATE TABLE IF NOT EXISTS ${T.name} (\n${parts.join(',\n')}\n) ${TAIL}`);
       continue;
     }
-    // 이미 있음 — 빠진 것만 채운다
+    // 이미 있음 — 빠진 것만 채운다(칸 먼저: 새 인덱스가 새 칸을 가리킨다)
+    for (const [c, def] of (T.cols || [])) {
+      if (!(await hasCol(T.name, c))) await act(`${T.name}.${c}`, `ALTER TABLE ${T.name} ADD COLUMN ${c} ${def}`);
+    }
     for (const [i, u, cols] of T.indexes) {
       if (!(await hasIndex(T.name, i))) await act(`${T.name}.${i}`, `ALTER TABLE ${T.name} ADD ${u ? 'UNIQUE ' : ''}KEY ${i} ${cols}`);
     }
@@ -211,6 +263,7 @@ async function run() {
   const missing = [];
   for (const T of TABLES) {
     if (!(await hasTable(T.name))) { missing.push(T.name); continue; }
+    for (const [c] of (T.cols || [])) if (!(await hasCol(T.name, c))) missing.push(`${T.name}.${c}`);
     for (const [i] of T.indexes) if (!(await hasIndex(T.name, i))) missing.push(`${T.name}.${i}`);
     for (const [col, ref, rule] of T.fks) if ((await fkRule(T.name, col, ref)) !== rule) missing.push(`${T.name}.${col} FK`);
     for (const [c] of (T.checks || [])) if (!(await hasCheck(c))) missing.push(c);

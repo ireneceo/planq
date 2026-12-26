@@ -78,7 +78,7 @@ const cueIdOf = async () => Number((await q1('SELECT cue_user_id c FROM business
 
 const parts = {
   async flow() {
-    const o = await login('owner@test.planq.kr'); const m = await q1("SELECT id FROM users WHERE email='member1@test.planq.kr'");
+    await require('./seed-agent')(); const o = await login('owner@test.planq.kr'); const m = await q1("SELECT id FROM users WHERE email='member1@test.planq.kr'");
     const tag = `hf${Date.now() % 1e6}`;
     const mine = await mkTask(o, `[확인용] ${tag} 내 업무`, o.id); const theirs = await mkTask(o, `[확인용] ${tag} 남의 업무`, m.id); const toCue = await mkTask(o, `[확인용] ${tag} Cue 로`, o.id);
     await call(o.tok, 'PUT', `/api/tasks/by-business/6/${toCue}`, { description: '[확인용] 요약할 내용 한 줄' });
@@ -120,7 +120,7 @@ const parts = {
     await b.browser.close();
   },
   async member() {
-    const o = await login('owner@test.planq.kr'); const m = await login('member1@test.planq.kr');
+    await require('./seed-agent')(); const o = await login('owner@test.planq.kr'); const m = await login('member1@test.planq.kr');
     const t = await mkTask(o, `[확인용] hf 멤버 담당 ${Date.now() % 1e6}`, m.id);
     await setDevice(m.id, true);
     const b = await open(m.email);
@@ -137,7 +137,7 @@ const parts = {
     await b.browser.close();
   },
   async candidate() {
-    const o = await login('owner@test.planq.kr'); await setDevice(o.id, true);
+    await require('./seed-agent')(); const o = await login('owner@test.planq.kr'); await setDevice(o.id, true);
     const b = await open(o.email); const n = async () => Number((await q1('SELECT COUNT(*) n FROM tasks WHERE business_id=6')).n);
     await b.page.goto(`${WEB}/inbox?seg=candidates`, { waitUntil: 'domcontentloaded' });
     ok('후보 카드 [Cue 에게 맡기기] 한 개씩', await b.has(T('candidate-cue-handoff'), 15000) && !(await b.page.$(T('candidate-cue-delegate'))));
@@ -154,7 +154,7 @@ const parts = {
     await b.browser.close();
   },
   async widths() {
-    const o = await login('owner@test.planq.kr'); await setDevice(o.id, true); const t = await mkTask(o, `[확인용] hf 폭 ${Date.now() % 1e6}`, o.id);
+    await require('./seed-agent')(); const o = await login('owner@test.planq.kr'); await setDevice(o.id, true); const t = await mkTask(o, `[확인용] hf 폭 ${Date.now() % 1e6}`, o.id);
     for (const lang of (process.argv[4] ? [process.argv[4]] : ['ko', 'en'])) {
       const b = await open(o.email, { lang });
       for (const w of [390, 768, 1440]) {
@@ -180,7 +180,7 @@ const parts = {
   },
   async off() {
     // 꺼진 워크스페이스(ws7)의 대표 — 창은 Cue 하나, «내 AI» 문구·요청·조각 0 / 고객 — 문 자체가 없다
-    const o = await login('owner@test.planq.kr');
+    await require('./seed-agent')(); const o = await login('owner@test.planq.kr');
     const t = await mkTask(o, '[확인용] hf 꺼진 곳', o.id, 7);
     let b = await open(o.email, { ws: 7 }); let s = await b.detail(t);
     ok('꺼진 곳 — 선택지 Cue 하나', s?.cue?.on && !s.agent, JSON.stringify(s));

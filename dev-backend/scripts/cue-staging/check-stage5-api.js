@@ -76,6 +76,7 @@ const lrow = (id) => q1('SELECT * FROM cue_agent_launchers WHERE id=?', [id]);
   const cfg = require('../../services/agent_oauth/config');
   await qx('DELETE FROM cue_agent_launchers');
 
+  await require('./seed-agent')();
   const o = await login('owner@test.planq.kr');
   const m1 = await login('member1@test.planq.kr');
   const m2 = await login('member2@test.planq.kr');

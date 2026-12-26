@@ -4,7 +4,7 @@
 //  - 대상: 살아 있는 구독(active·past_due·grace)이 있고 결제 면제가 아닌 곳. 무료·체험은 순수입이 0 이라 비율이 없다(체험 캡이 막는다).
 //  - 순수입 = 지금 정기 청구 한 달치(billing.buildRenewalLines — 할인·추가 구매 포함) − 부가세. 연 결제는 ÷12. 카드 수수료는 빼지 않는다.
 //    + 그 달에 산 한 번 충전(결제 완료분).
-//  - 원가 = cue_usage 실비 + 녹음 분 × 단가(config/plans MARGIN_POLICY). 분은 실제 처리한 초(stt_seconds)로 센다 — 한도 차감 초가 아니다.
+//  - 원가 = cue_usage 실비 + Cue 에이전트 장부(cue_agent_usage, 우리 키) + 녹음 분 × 단가(config/plans MARGIN_POLICY). 분은 실제 처리한 초(stt_seconds)로 센다 — 한도 차감 초가 아니다.
 //  - 고객에게는 아무것도 보내지 않고, 아무것도 막지 않는다.
 //  - 단계마다 한 달 한 번: usage_limit_notices(kind 'cost') UNIQUE 를 먼저 쥔 쪽만 보낸다. 못 보냈으면 놓아서 다음 날 다시 보낸다.
 //  - 매일 cron. 1일에는 지난달도 한 번 더 본다(마지막 날 늦게 쓴 몫을 놓치지 않게).
@@ -41,6 +41,9 @@ async function monthlyTopupNetUsd(businessId, ym) {
 async function monthlyCostUsd(businessId, ym) {
   const [[ai]] = await sequelize.query(
     'SELECT COALESCE(SUM(cost_usd),0) usd FROM cue_usage WHERE business_id = ? AND `year_month` = ?', { replacements: [businessId, ym] });
+  // Cue 에이전트(서버 실행) 원가 — 우리 키로 쓴 것만. 회사 키·본인 키는 우리 원가가 아니다
+  const [[agent]] = !require('./cueAgentFlag').envOn() ? [[{ usd: 0 }]] : await sequelize.query(
+    "SELECT COALESCE(SUM(cost_usd),0) usd FROM cue_agent_usage WHERE business_id = ? AND year_month_key = ? AND key_source = 'platform'", { replacements: [businessId, ym] });
   const [y, m] = ym.split('-').map(Number);
   const next = m === 12 ? `${y + 1}-01-01` : `${y}-${pad(m + 1)}-01`;
   const [days] = await sequelize.query(
@@ -49,7 +52,8 @@ async function monthlyCostUsd(businessId, ym) {
   const rateOn = (d) => MARGIN_POLICY.recording_usd_per_min.filter((r) => r.from <= d).pop().usd;
   let recording = 0; let seconds = 0;
   for (const r of days) { recording += (Number(r.s) / 60) * rateOn(r.d); seconds += Number(r.s); }
-  return { ai: Number(ai.usd), recording, total: Number(ai.usd) + recording, minutes: Math.round(seconds / 60) };
+  const aiUsd = Number(ai.usd) + Number(agent.usd);
+  return { ai: aiUsd, recording, total: aiUsd + recording, minutes: Math.round(seconds / 60) };
 }
 
 async function claim(businessId, ym, stage) {

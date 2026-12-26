@@ -58,6 +58,7 @@ function serializeJob(j) {
     result_summary: j.result_summary, result_refs: j.result_refs,
     decline_reason: j.decline_reason, decline_alternatives: j.decline_alternatives,
     estimated_hours_saved: j.estimated_hours_saved == null ? null : Number(j.estimated_hours_saved),
+    exec_place: j.exec_place, key_source: j.key_source, fail_code: j.fail_code, metered_won: Math.round(Number(j.metered_won || 0)),
     stop_reason: j.stop_reason, stop_requested_at: j.stop_requested_at,
     claimed_at: j.claimed_at, heartbeat_at: j.heartbeat_at, started_at: j.started_at, finished_at: j.finished_at,
     created_at: j.created_at, updated_at: j.updated_at,
@@ -108,6 +109,9 @@ router.post('/:businessId/jobs', ...actGate, async (req, res, next) => {
     const biz = await Business.findByPk(businessId, { attributes: ['id', 'cue_user_id'] });
     const denied = require('../services/cueAgent/suggest').delegateError(task, req.user.id, biz);
     if (denied) return errorResponse(res, denied.code, denied.status);
+    // 쓸 수 있는 사람인가 · 어디서 돌고 누구 키로 도나 · 한도가 남았나(6단계 — 판정은 placement 한 곳)
+    const place = await require('../services/cueAgent/placement').forNewJob({ businessId, userId: req.user.id, execPlace: b.exec_place });
+    if (!place.ok) return errorResponse(res, place.reason, place.status);
 
     // 후보에서 맡기기(3단계 §4) — 화면이 먼저 기존 등록 문으로 업무를 만든다. 후보는 연결만 남기고 참고 자료는 업무 + 출처 메시지.
     //   후보 제목·설명은 참고 자료에 넣지 않는다(메일 파생물 · 사람이 등록 때 고친 것을 건너뛴다 — Fable B3-b).
@@ -133,7 +137,7 @@ router.post('/:businessId/jobs', ...actGate, async (req, res, next) => {
         requested_by_user_id: req.user.id, run_as_user_id: req.user.id,
         status: 'queued', trigger_type: 'chat', ai_mode: 'cloud',
         instruction, instruction_template: tpl,
-        reference_refs: refs,
+        reference_refs: refs, exec_place: place.execPlace, key_source: place.keySource,
       }, { transaction: t });
       await events.append({
         businessId, userId: req.user.id, jobId: job.id, kind: 'instruction', actor: 'user',
@@ -145,7 +149,7 @@ router.post('/:businessId/jobs', ...actGate, async (req, res, next) => {
       if (e.name === 'SequelizeUniqueConstraintError') return errorResponse(res, 'job_active_exists', 409);
       throw e;
     }
-    await logAudit(req, { action: 'agent.cue_job_create', targetType: 'cue_agent_job', targetId: job.id, newValue: { task_id: task.id, template: tpl, candidate_id: candidateId } });
+    await logAudit(req, { action: 'agent.cue_job_create', targetType: 'cue_agent_job', targetId: job.id, newValue: { task_id: task.id, template: tpl, candidate_id: candidateId, exec_place: place.execPlace, key_source: place.keySource } });
     emitSignal(req, job);
     // 그 사람 PC 연결 프로그램이 있으면 깨운다(5단계 — 없으면 아무 일 없음)
     require('../services/cueAgent/launchers').requestSoft({ businessId, userId: req.user.id, reason: 'job' });
@@ -221,6 +225,8 @@ router.post('/:businessId/jobs/:jobId/retry', ...actGate, async (req, res, next)
     } else {
       return errorResponse(res, 'task_gone', 409);
     }
+    const again = await require('../services/cueAgent/placement').forResume(job);
+    if (!again.ok) return errorResponse(res, again.reason, again.status);
     let next1;
     try { next1 = await jobState.transition(job, 'queued', { byUserId: req.user.id }); }
     catch (e) { return stateError(res, e); }
@@ -292,6 +298,8 @@ router.post('/:businessId/jobs/:jobId/redo', ...actGate, async (req, res, next) 
     if (!text) return errorResponse(res, 'instruction_required', 400);
     if (text.length > INSTRUCTION_MAX) return errorResponse(res, 'instruction_too_long', 400);
     if (job.status !== 'review') return errorResponse(res, 'job_state_conflict', 409);
+    const again = await require('../services/cueAgent/placement').forResume(job);
+    if (!again.ok) return errorResponse(res, again.reason, again.status);
     let next1;
     try { next1 = await jobState.transition(job, 'queued', { byUserId: req.user.id }); }
     catch (e) { return stateError(res, e); }
@@ -479,6 +487,8 @@ router.get('/:businessId/status', ...gate, async (req, res, next) => {
 });
 
 // 화면용 읽기·한꺼번에 하기(4단계) — 같은 문·직렬화로 붙인다
+// 회사 설정·쓸 사람·사용량·감사(6단계)
+require('./cue_agent_admin')(router, { gate, actGate });
 require('./cue_agent_view')(router, { gate, actGate, BUCKETS, serializeJob, emitSignal });
 
 module.exports = router;

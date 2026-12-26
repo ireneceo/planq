@@ -52,6 +52,8 @@ function sideEffects(job, to, opts) {
     // 사람 retry — 처음부터(attempt·중지 표시 초기화)
     Object.assign(p, { attempt: 0, stop_requested_at: null, stop_requested_by_user_id: null, stop_reason: null, finished_at: null });
   }
+  // 사람이 다시 시킴(다시 하기·결과 보고 다시) — 건당 상한을 새로 센다. 쓴 합계(cost_usd)는 지우지 않는다(6단계)
+  if (to === 'queued' && (TERMINAL.includes(job.status) || job.status === 'review')) Object.assign(p, { seg: 0, turns_used: 0, cost_base_usd: job.cost_usd || 0, model_tier: null, fail_code: null, not_before: null });
   if (to === 'claimed' && job.status === 'waiting_device') p.attempt = job.attempt + 1;
   if (to === 'declined') { p.decline_reason = opts.declineReason; p.decline_alternatives = opts.declineAlternatives; }
   return p;

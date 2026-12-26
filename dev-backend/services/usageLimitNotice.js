@@ -17,20 +17,25 @@ const LINK = '/business/settings/plan';
 const KINDS = {
   qnote: { limitKey: 'qnote_minutes_monthly', reason: 'qnote_quota_exceeded', addonCode: 'qnote_5h' },
   cue: { limitKey: 'cue_actions_monthly', reason: 'cue_quota_exceeded', addonCode: 'cue_200_once' },
+  agent: { limitKey: 'agent_won_monthly', reason: 'agent_pool_exceeded', addonCode: 'agent_10k' },   // Cue 에이전트 — 켜진 워크스페이스만
 };
 const kindOfReason = (reason) => Object.keys(KINDS).find((k) => KINDS[k].reason === reason) || null;
 const affected = (res) => Number(res && (res.affectedRows != null ? res.affectedRows : res)) || 0;
 const yearMonth = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 
-/** 이번 달 { used, limit } — 단위는 녹음=초, Cue=횟수. 한도 없음이면 null. */
+/** 이번 달 { used, limit } — 단위는 녹음=초, Cue=횟수, 에이전트=원. 한도 없음이면 null. */
 async function usageOf(businessId, kind) {
   const planEngine = require('./plan');
   const limit = await planEngine.getLimit(businessId, KINDS[kind].limitKey);
   if (limit == null || limit === Infinity) return null;
+  if (kind === 'agent') return { used: await require('./usageTopup').usedIn(businessId, 'agent', yearMonth()), limit };
   return kind === 'qnote'
     ? { used: await planEngine.getQnoteSecondsThisMonth(businessId), limit: limit * 60 }
     : { used: await planEngine.getCueActionsThisMonth(businessId), limit };
 }
+
+// 에이전트는 «시작 여유» 보다 적게 남으면 이미 새 일을 받지 않는다 — 그때가 «다 씀» 이다(100% 를 기다리면 조용히 막힌다)
+const spent = (kind, u) => kind === 'agent' && u.limit - u.used < require('../config/cueAgentRun').START_RESERVE_WON;
 
 async function claim(businessId, kind, stage, limit, dayKey = '') {
   const [res] = await sequelize.query(
@@ -52,12 +57,13 @@ const COPY = {
   ko: {
     qnote: { name: 'Q note 녹음 시간', obj: '을', stops: '받아쓰기가 멈춥니다', keep: '녹음 중이던 회의는 30분까지 더 이어지고, 메모와 지금까지의 기록, 나머지 기능은 그대로 쓸 수 있어요.' },
     cue: { name: 'Cue 사용량', obj: '을', stops: 'Cue 답변과 자동 처리(요약·추출 등)가 멈춥니다', keep: '업무·대화·문서 등 나머지 기능은 그대로 쓸 수 있어요.' },
+    agent: { name: 'Cue 에이전트 사용량', obj: '을', stops: 'Cue 에이전트가 새 일을 받지 않고, 하던 일은 초안을 남기고 멈춥니다', keep: 'Cue 답변과 업무·대화·문서 등 나머지 기능은 그대로 쓸 수 있어요.' },
     t80: (c) => `이번 달 ${c.name} 80% 를 썼어요`,
     b80: (c, day) => `다 쓰면 ${c.stops}. ${c.keep} ${day}에 다시 채워집니다. 지금 확인해 두면 끊기지 않게 준비할 수 있어요.`,
     t100: (c) => `이번 달 ${c.name}${c.obj} 다 썼어요 — AI 사용이 멈춥니다`,
     b100: (c, day) => `${c.stops}. ${c.keep} ${day}에 다시 채워집니다.`,
     approve: (q) => `\n${q.used} 사용 · ${q.short ? `이 속도면 말일까지 약 ${q.short} 더 필요해요 → ` : ''}${q.pack} ${q.n}개(${q.amount})를 권해요. ${q.until}까지 쓸 수 있고, 다음 달에 자동으로 결제되지 않아요. 수량과 금액은 다음 화면에서 확인한 뒤 결정합니다.`,
-    amountOf: (kind, v) => (kind === 'cue' ? `${v.toLocaleString()}회` : `${v >= 60 ? `${Math.floor(v / 60)}시간` : ''}${v >= 60 && v % 60 ? ' ' : ''}${v % 60 || v < 60 ? `${v % 60}분` : ''}`),
+    amountOf: (kind, v) => (kind === 'agent' ? `${Math.round(v).toLocaleString()}원` : kind === 'cue' ? `${v.toLocaleString()}회` : `${v >= 60 ? `${Math.floor(v / 60)}시간` : ''}${v >= 60 && v % 60 ? ' ' : ''}${v % 60 || v < 60 ? `${v % 60}분` : ''}`),
     pack: (v) => `${v} 묶음`,
     cta: '확인하기',
     tReq: (c, who) => `${who} 님이 ${c.name}${c.obj} 더 쓰게 해 달라고 요청했어요`,
@@ -67,12 +73,13 @@ const COPY = {
   en: {
     qnote: { name: 'Q note recording time', stops: 'Transcription stops', keep: 'A recording already in progress continues for up to 30 more minutes, and notes, existing records and everything else keep working.' },
     cue: { name: 'Cue allowance', stops: 'Cue answers and automatic work (summaries, extraction) stop', keep: 'Tasks, chats, documents and everything else keep working.' },
+    agent: { name: 'Cue agent usage', stops: 'Cue agent jobs stop with their drafts saved, and no new jobs start', keep: 'Cue answers, tasks, chats, documents and everything else keep working.' },
     t80: (c) => `You've used 80% of this month's ${c.name}`,
     b80: (c, day) => `When it runs out, ${c.stops}. ${c.keep} It refills on ${day}. Take a look now to avoid an interruption.`,
     t100: (c) => `This month's ${c.name} is used up — AI use stops`,
     b100: (c, day) => `${c.stops}. ${c.keep} It refills on ${day}.`,
     approve: (q) => `\n${q.used} used so far${q.short ? ` · at this pace you'll need about ${q.short} more` : ''} → we suggest ${q.n} × ${q.pack} (${q.amount}). Valid until ${q.until}. No automatic charge next month. You can review the quantity and amount on the next screen before deciding.`,
-    amountOf: (kind, v) => (kind === 'cue' ? `${v.toLocaleString()} Cue actions` : `${v >= 60 ? `${Math.floor(v / 60)}h` : ''}${v >= 60 && v % 60 ? ' ' : ''}${v % 60 || v < 60 ? `${v % 60}m` : ''}`),
+    amountOf: (kind, v) => (kind === 'agent' ? `$${(v / 1000).toFixed(2)}` : kind === 'cue' ? `${v.toLocaleString()} Cue actions` : `${v >= 60 ? `${Math.floor(v / 60)}h` : ''}${v >= 60 && v % 60 ? ' ' : ''}${v % 60 || v < 60 ? `${v % 60}m` : ''}`),
     pack: (v) => `pack of ${v}`,
     cta: 'Review',
     tReq: (c, who) => `${who} asked for more ${c.name}`,
@@ -132,7 +139,7 @@ async function check(businessId, kind, { blocked = false } = {}) {
     const u = await usageOf(businessId, kind);
     if (!u || !(u.limit > 0)) return null;
     const ratio = u.used / u.limit;
-    const stage = ratio >= 1 || (blocked && ratio >= 0.8) ? '100' : ratio >= 0.8 ? '80' : null;
+    const stage = ratio >= 1 || spent(kind, u) || (blocked && (kind === 'agent' || ratio >= 0.8)) ? '100' : ratio >= 0.8 ? '80' : null;
     if (!stage || !(await alive(businessId))) return null;
     if (!(await claim(businessId, kind, stage, u.limit))) return null;
     await send(businessId, kind, stage);
@@ -176,4 +183,4 @@ async function memberRequest(businessId, userId, kind, { cap, used }) {
   return { sent: true };
 }
 
-module.exports = { KINDS, kindOfReason, usageOf, check, request, memberRequest };
+module.exports = { claim, managers, KINDS, kindOfReason, usageOf, spent, check, request, memberRequest };

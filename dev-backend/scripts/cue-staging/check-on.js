@@ -28,6 +28,7 @@ const newTask = async (u, title, assignee) => (await call(u.tok, 'POST', '/api/t
 (async () => {
   const [[db]] = await sequelize.query('SELECT DATABASE() d');
   if (db.d !== 'planq_cue_staging_db') throw new Error(`DB ${db.d} — 스테이징에서만`);
+  await require('./seed-agent')();
   const o = await login('owner@test.planq.kr');
   const m1 = await login('member1@test.planq.kr');
   const m2 = await login('member2@test.planq.kr');

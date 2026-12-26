@@ -44,6 +44,19 @@ CueAgentJob.init({
   stop_requested_at: { type: DataTypes.DATE, allowNull: true },
   stop_requested_by_user_id: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'users', key: 'id' }, onDelete: 'SET NULL' },
   stop_reason: { type: DataTypes.STRING(40), allowNull: true },
+  // 6단계 — 서버 실행(docs/cue-agent/STAGE6_DESIGN.md §3). exec_place 는 만들 때 정해지고 바뀌지 않는다
+  exec_place: { type: DataTypes.ENUM('server', 'pc'), allowNull: false, defaultValue: 'pc' },
+  key_source: { type: DataTypes.ENUM('platform', 'workspace', 'personal'), allowNull: true },
+  model_tier: { type: DataTypes.ENUM('light', 'standard'), allowNull: true },
+  seg: { type: DataTypes.TINYINT, allowNull: false, defaultValue: 0 },
+  turns_used: { type: DataTypes.SMALLINT, allowNull: false, defaultValue: 0 },
+  cost_usd: { type: DataTypes.DECIMAL(12, 6), allowNull: false, defaultValue: 0 },
+  cost_base_usd: { type: DataTypes.DECIMAL(12, 6), allowNull: false, defaultValue: 0 },   // 사람이 «다시» 를 누른 때의 cost_usd — 건당 상한은 (cost_usd − 이 값)
+  metered_won: { type: DataTypes.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
+  tainted: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  run_log: { type: DataTypes.JSON, allowNull: true },
+  fail_code: { type: DataTypes.STRING(40), allowNull: true },
+  not_before: { type: DataTypes.DATE, allowNull: true },
 }, {
   sequelize, tableName: 'cue_agent_jobs', timestamps: true, underscored: true,
   indexes: [
@@ -51,6 +64,7 @@ CueAgentJob.init({
     { name: 'uq_cue_job_active_device', unique: true, fields: ['active_device_id'] },
     { name: 'ix_cue_job_runas', fields: ['business_id', 'run_as_user_id', 'status'] },
     { name: 'ix_cue_job_task', fields: ['task_id'] },
+    { name: 'ix_cue_job_server', fields: ['exec_place', 'status', 'id'] },
   ],
 });
 

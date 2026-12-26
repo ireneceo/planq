@@ -23,6 +23,11 @@ function isOn(businessId) {
   return Number.isInteger(id) && workspaceIds().has(id);
 }
 
+// 6단계 — 서버에서 실행(Messages API). 켜기 값 CUE_AGENT_SERVER_RUN=1 이 없으면 실행기를 싣지도 않는다(PC 길만).
+function serverRunOn() {
+  return envOn() && process.env.CUE_AGENT_SERVER_RUN === '1';
+}
+
 // 두 프로세스(백엔드·MCP)가 같은 판정을 쓰는지 대조하는 값 — 시작할 때 서로 비교한다(2단계 MCP 에서 사용).
 function fingerprint() {
   return envOn() ? `on:${[...workspaceIds()].sort((a, b) => a - b).join(',')}` : 'off';
@@ -35,4 +40,4 @@ function assertOn(param = 'businessId') {
   return (req, res, next) => (isOn(req.params[param]) ? next() : next('router'));
 }
 
-module.exports = { envOn, workspaceIds, isOn, fingerprint, assertOn };
+module.exports = { envOn, serverRunOn, workspaceIds, isOn, fingerprint, assertOn };

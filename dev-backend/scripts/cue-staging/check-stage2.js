@@ -58,6 +58,7 @@ const data = (x) => x.c?.data ?? x.c;
   const cfg = require('../../services/agent_oauth/config');
   const { AgentGrant } = require('../../models');
 
+  await require('./seed-agent')();
   const o = await login('owner@test.planq.kr');
   const m1 = await login('member1@test.planq.kr');
   const m2 = await login('member2@test.planq.kr');

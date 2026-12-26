@@ -293,6 +293,16 @@ const TOPUPS = {
     available_in: ['starter', 'basic', 'pro'],
   },
 };
+// Cue 에이전트(서버 실행) — 원 단위 회사 사용량 (docs/cue-agent/STAGE6_DESIGN.md §4 · 기본량은 6-5 실측 뒤 확정 = 잠정)
+//   PLANS.limits 에 넣지 않는다 — 기능이 꺼진 워크스페이스의 응답·한도표가 한 글자도 바뀌지 않아야 한다(켜진 곳만 plan.getEffectiveLimits 가 더한다).
+TOPUPS.agent_10k = {
+  code: 'agent_10k', kind: 'agent',
+  name_ko: 'Cue 에이전트 사용량 10,000원 충전', name_en: 'Cue agent usage top-up ($10)',
+  price: { KRW: 10_000, USD: 10 }, units: 10_000,   // 원(장부는 언제나 원)
+  available_in: ['starter', 'basic', 'pro'],
+};
+const AGENT_WON_MONTHLY = { free: 0, starter: 500, basic: 2_000, pro: 4_000, enterprise: 4_000 };
+const AGENT_WON_TRIAL = 500;
 const TOPUP_MAX_PER_MONTH = 4;   // 종류마다 스스로 살 수 있는 묶음 — 더 필요하면 문의(입금 전에 한도가 열리므로)
 function getTopup(code) { return Object.prototype.hasOwnProperty.call(TOPUPS, code) ? TOPUPS[code] : null; }
 
@@ -529,6 +539,8 @@ module.exports = {
   PLANS,
   TOPUPS,
   TOPUP_MAX_PER_MONTH,
+  AGENT_WON_MONTHLY,
+  AGENT_WON_TRIAL,
   getTopup,
   MARGIN_POLICY,
   REFERRAL_POLICY,

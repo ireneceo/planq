@@ -19,6 +19,11 @@ CueAgentApproval.init({
   decision_note: { type: DataTypes.STRING(1000), allowNull: true },
   decided_at: { type: DataTypes.DATE, allowNull: true },
   consumed_at: { type: DataTypes.DATE, allowNull: true },
+  // 6단계 — 서버 실행: 결정되면 pending_args 는 비운다(본문을 오래 두지 않는다)
+  pending_args: { type: DataTypes.JSON, allowNull: true },
+  preview_text: { type: DataTypes.TEXT('medium'), allowNull: true },
+  executed_at: { type: DataTypes.DATE, allowNull: true },
+  exec_result: { type: DataTypes.JSON, allowNull: true },
 }, {
   sequelize, tableName: 'cue_agent_approvals', timestamps: true, underscored: true,
   indexes: [{ name: 'ix_cue_approval_job', fields: ['job_id'] }],

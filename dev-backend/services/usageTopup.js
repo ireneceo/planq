@@ -19,8 +19,9 @@ const monthStart = (ym) => { const [y, m] = ym.split('-').map(Number); return ne
 /** 쓸 수 있는 끝(그 시각 전까지) — 산 달의 다음다음 달 1일 0시 = 다음 달 말일까지 */
 const expiryOf = (now) => new Date(now.getFullYear(), now.getMonth() + 2, 1);
 const lastDayOf = (expiresAt) => new Date(new Date(expiresAt).getTime() - 12 * 3600e3);   // 마지막 날 정오 — 어느 시간대로 보여도 같은 날짜
-const KINDS = ['qnote', 'cue'];
-const LIMIT_KEY = { qnote: 'qnote_minutes_monthly', cue: 'cue_actions_monthly' };
+const KINDS = ['qnote', 'cue', 'agent'];   // agent = Cue 에이전트 사용량(원) — 켜진 워크스페이스에서만
+const LIMIT_KEY = { qnote: 'qnote_minutes_monthly', cue: 'cue_actions_monthly', agent: 'agent_won_monthly' };
+const agentOff = (kind, businessId) => kind === 'agent' && !require('./cueAgentFlag').isOn(businessId);
 const LIVE = "(p.status IN ('pending', 'paid') OR u.keep_after_refund = 1)";
 const topupOfKind = (kind) => Object.values(TOPUPS).find((x) => x.kind === kind) || null;
 function err(code, statusCode = 409) { const e = new Error(code); e.code = code; e.statusCode = statusCode; return e; }
@@ -38,8 +39,13 @@ async function rememberBase(businessId, kind, ym, base, transaction) {
   if (!transaction) snapshots.set(key, base);
 }
 
-/** 그 달 사용량 — 충전 단위로(녹음 = 분, Cue = 횟수) */
+/** 그 달 사용량 — 충전 단위로(녹음 = 분, Cue = 횟수, 에이전트 = 원) */
 async function usedIn(businessId, kind, ym, transaction) {
+  if (kind === 'agent') {   // 회사 키·본인 키로 쓴 것은 charged_won 0 이라 저절로 빠진다
+    const [[a]] = await sequelize.query("SELECT COALESCE(SUM(charged_won), 0) AS v FROM cue_agent_usage WHERE business_id = ? AND year_month_key = ? AND key_source = 'platform'",
+      { replacements: [businessId, ym], transaction });
+    return Number(a.v);
+  }
   const [[r]] = await sequelize.query(kind === 'qnote'
     ? 'SELECT COALESCE(SUM(seconds_used), 0) / 60 AS v FROM qnote_usage WHERE business_id = ? AND `year_month` = ?'
     : 'SELECT COALESCE(SUM(action_count), 0) AS v FROM cue_usage WHERE business_id = ? AND `year_month` = ?',
@@ -98,7 +104,7 @@ async function settledRows(businessId, now = new Date()) {
  *   base = 그 순간의 기본 한도(플랜 + 옛 매달 추가분). 표가 없거나 읽기에 실패하면 0(기본 한도로 돈다).
  */
 async function extraFor(businessId, base, now = new Date()) {
-  const out = { qnote: 0, cue: 0 };
+  const out = { qnote: 0, cue: 0, agent: 0 };
   try {
     const rows = await settledRows(businessId, now);
     for (const r of rows) out[r.kind] += Math.max(0, Number(r.units) - Number(r.used_units));
@@ -125,7 +131,7 @@ async function balance(businessId, kind, now = new Date()) {
   return { remaining: open.reduce((s, r) => s + r.left, 0), last_day: open.length ? lastDayOf(open[0].expires_at) : null };
 }
 /** 설정 화면 «충전» 카드 — 금액을 물을 수 있는지·권장 수량은 limitApproval 이 낸다(판정 한 곳) */
-const catalogFor = (businessId, planCode) => Promise.all(Object.values(TOPUPS).filter((x) => x.available_in.includes(planCode)).map(async (x) => ({
+const catalogFor = (businessId, planCode) => Promise.all(Object.values(TOPUPS).filter((x) => x.available_in.includes(planCode) && !agentOff(x.kind, businessId)).map(async (x) => ({
   code: x.code, kind: x.kind, name_ko: x.name_ko, name_en: x.name_en, price: x.price, units: x.units, ...(await balance(businessId, x.kind)),
 })));
 
@@ -174,7 +180,7 @@ async function oftenBuys(businessId, kind, now) {
 async function blockedReason(businessId, kind, now = new Date(), transaction) {
   const { biz, plan, exempt } = await require('./plan').getBusinessPlan(businessId);
   const pack = topupOfKind(kind);
-  if (!biz || !pack) return 'not_available';
+  if (!biz || !pack || agentOff(kind, businessId)) return 'not_available';
   if (exempt) return 'exempt';
   if (plan.code === 'free') return 'free_plan';
   const { Business } = require('../models');
@@ -218,7 +224,7 @@ async function order({ businessId, kind, quantity, userId, now = new Date() }) {
   const planEngine = require('./plan');
   planEngine.invalidateBusinessCache(businessId);
   const limits = await planEngine.getEffectiveLimits(businessId);
-  const extra = await extraFor(businessId, { qnote: Infinity, cue: Infinity }, now);
+  const extra = await extraFor(businessId, { qnote: Infinity, cue: Infinity, agent: Infinity }, now);
   const base = limits[LIMIT_KEY[kind]] - extra[kind];
 
   const pay = await sequelize.transaction(async (t) => {
@@ -319,4 +325,4 @@ async function remainingOfPayments(paymentIds) {
 /** 보상성 환불 — 돈은 돌려주고 충전분은 남긴다 */
 const keepAfterRefund = (paymentId, transaction) => sequelize.query('UPDATE usage_topups SET keep_after_refund = 1 WHERE payment_id = ?', { replacements: [paymentId], transaction });
 
-module.exports = { KINDS, topupOfKind, getTopup, extraFor, balance, catalogFor, recommend, blockedReason, quote, order, settleMonth, cancelUnpaid, remainingOfPayments, keepAfterRefund, _expiryOf: expiryOf };
+module.exports = { KINDS, usedIn, ymOf, topupOfKind, getTopup, extraFor, balance, catalogFor, recommend, blockedReason, quote, order, settleMonth, cancelUnpaid, remainingOfPayments, keepAfterRefund, _expiryOf: expiryOf };

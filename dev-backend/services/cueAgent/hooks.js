@@ -16,13 +16,14 @@ function auditHookStop(job, reason, byUserId) {
 }
 
 // 사람·워크스페이스 단위로 멈춤 + 그 PC 연결(기기) 끊기 — 멤버 내보내기·워크스페이스 삭제·탈퇴
-async function stopAndRevokeWhere(where, reason, byUserId) {
+//   keepReview: 이미 끝나 «결과 확인» 만 남은 일감은 두고 간다(멤버 끄기 — 만든 결과를 숨기지 않는다)
+async function stopAndRevokeWhere(where, reason, byUserId, { keepReview = false } = {}) {
   const { Op } = require('sequelize');
   const CueAgentJob = require('../../models/CueAgentJob');
   const CueAgentDevice = require('../../models/CueAgentDevice');
   const jobState = require('./jobState');
   const events = require('./events');
-  const jobs = await CueAgentJob.findAll({ where: { ...where, status: { [Op.in]: jobState.ACTIVE } } });
+  const jobs = await CueAgentJob.findAll({ where: { ...where, status: { [Op.in]: keepReview ? jobState.ACTIVE.filter((s) => s !== 'review') : jobState.ACTIVE } } });
   let n = 0;
   for (const job of jobs) {
     try {
@@ -102,7 +103,13 @@ async function onTasksDeleting(taskIds, byUserId) {
 async function onMemberRemoved(businessId, userId, byUserId) {
   if (!flag.envOn()) return 0;
   if (!flag.isOn(businessId)) return 0;
-  try { return await stopAndRevokeWhere({ business_id: businessId, run_as_user_id: userId }, 'member_removed', byUserId); }
+  try {
+    // 다시 초대돼도 저절로 켜져 있지 않게 — 관리자가 새로 켠다(6단계)
+    await require('./agentAccess').disableMember(businessId, userId, { byUserId });
+    const n = await stopAndRevokeWhere({ business_id: businessId, run_as_user_id: userId }, 'member_removed', byUserId);
+    if (n) await require('./agentNotify').memberStopped(businessId, userId, n);
+    return n;
+  }
   catch (e) { console.warn('[cueAgent hook member removed]', e.message); return 0; }
 }
 
@@ -145,4 +152,4 @@ async function onGrantRevoked(grantId) {
   return ids.length;
 }
 
-module.exports = { onGrantRevoked, onAssigneeChanged, onTaskDeleting, onTasksDeleting, shouldSkipServerCue, onMemberRemoved, onWorkspaceDeleted, onUserWithdrawn };
+module.exports = { stopAndRevokeWhere, onGrantRevoked, onAssigneeChanged, onTaskDeleting, onTasksDeleting, shouldSkipServerCue, onMemberRemoved, onWorkspaceDeleted, onUserWithdrawn };

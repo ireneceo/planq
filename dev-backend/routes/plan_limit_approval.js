@@ -18,11 +18,13 @@ function staffOnly(req, res, next) {
   return errorResponse(res, 'members_only', 403);
 }
 const qtyOf = (v) => (/^[1-9]$/.test(String(v ?? '')) ? Number(v) : null);
-const kindOf = (v) => (Object.prototype.hasOwnProperty.call(KINDS, String(v)) ? String(v) : null);
+// 'agent'(Cue 에이전트 사용량)는 켜진 워크스페이스에서만 있는 종류 — 꺼진 곳은 전과 같은 invalid_kind
+const kindOf = (v, req) => (Object.prototype.hasOwnProperty.call(KINDS, String(v))
+  && (String(v) !== 'agent' || require('../services/cueAgentFlag').isOn(req.params.businessId)) ? String(v) : null);
 
 router.get('/:businessId/limit-approval', authenticateToken, checkBusinessAccess, staffOnly, async (req, res, next) => {
   try {
-    const kind = kindOf(req.query.kind);
+    const kind = kindOf(req.query.kind, req);
     if (!kind) return errorResponse(res, 'invalid_kind', 400);
     const businessId = Number(req.params.businessId);
     const st = await limitApproval.state(businessId, kind, qtyOf(req.query.quantity));
@@ -43,7 +45,7 @@ router.get('/:businessId/limit-approval', authenticateToken, checkBusinessAccess
 router.post('/:businessId/limit-approval/approve', authenticateToken, checkBusinessAccess, async (req, res, next) => { // audit-exempt: usageTopup.order 가 usage_topup.order 로 같은 트랜잭션에 남긴다
   try {
     if (!isWorkspaceAdminReq(req)) return errorResponse(res, 'owner_or_admin_only', 403);
-    const kind = kindOf(req.body && req.body.kind);
+    const kind = kindOf(req.body && req.body.kind, req);
     if (!kind) return errorResponse(res, 'invalid_kind', 400);
     const businessId = Number(req.params.businessId);
     const seen = (req.body && req.body.quote) || {};
@@ -66,7 +68,7 @@ router.post('/:businessId/limit-approval/approve', authenticateToken, checkBusin
 router.post('/:businessId/limit-approval/request', authenticateToken, checkBusinessAccess, staffOnly, // audit-exempt: 알림 한 건 — 데이터·한도를 바꾸지 않는다
   ...perUserDaily('limit-request', { perMin: 5, perDay: 20 }), async (req, res, next) => {
     try {
-      const kind = kindOf(req.body && req.body.kind);
+      const kind = kindOf(req.body && req.body.kind, req);
       if (!kind) return errorResponse(res, 'invalid_kind', 400);
       if (isWorkspaceAdminReq(req)) return errorResponse(res, 'approve_directly', 400);
       const businessId = Number(req.params.businessId);
