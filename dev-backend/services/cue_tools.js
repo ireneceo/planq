@@ -279,6 +279,8 @@ async function buildToolSystemContext(businessId, todayIso, askerId = null, { wi
     const job = [m.job_title, m.expertise].filter(Boolean).join(' · ');
     return `- ${dn?.name || dn?.name_localized || m.user?.name || `#${m.user_id}`} (user_id ${m.user_id}${m.role ? `, ${m.role}` : ''}${job ? `, ${job}` : ''})`;
   }).join('\n');
+  // 명단은 직원에게만 — 고객이 물으면 싣지 않는다(2026-12-26 D102 · search_members 와 같은 선)
+  const staffAsker = !askerId || ids.includes(askerId);
   // 질문자 — 없으면 «담당자는 나» 를 로스터의 다른 사람으로 골랐다(2026-10-12 실측: 김오너가 물었는데 김미정 배정).
   const askerDn = askerId ? nameMap.get(askerId) : null;
   const askerBm = askerId ? bms.find((m) => m.user_id === askerId) : null;   // 로스터와 같은 이름 해석(표시명 → 계정명)
@@ -294,7 +296,7 @@ async function buildToolSystemContext(businessId, todayIso, askerId = null, { wi
     const span = (a, b) => `${a}(${names[0]}) ~ ${b}(${names[6]})`;
     weekLine = `[이번 주] ${span(mon, addDaysStr(mon, 6))} · [다음 주] ${span(addDaysStr(mon, 7), addDaysStr(mon, 13))}\n`;
   } catch { /* 날짜 줄은 없어도 동작 */ }
-  return `[오늘] ${dateStr} · [시간대] ${tz}\n${weekLine}${askerLine}[멤버] 담당자·참석자로 지정 가능한 워크스페이스 멤버:\n${roster || '- (없음)'}\n`
+  return `[오늘] ${dateStr} · [시간대] ${tz}\n${weekLine}${askerLine}[멤버] 담당자·참석자로 지정 가능한 워크스페이스 멤버:\n${(staffAsker && roster) || '- (없음)'}\n`
     + (withRules ? toolRulesText() : '');
 }
 

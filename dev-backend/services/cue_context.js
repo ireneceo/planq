@@ -259,13 +259,20 @@ async function getEmailThreadSnapshot(threadId, businessId, { userId = null, sco
 // ── 프로젝트 현황: active stage, 진행 task, 다가오는 일정
 //    ★ 질문자 권한 scope 관통 필수 — Cue 답변은 고객이 있는 대화방으로도 나간다.
 //      scope 없이 business_id 만으로 긁으면 남의 개인(L1) 일정·내부 업무가 고객에게 흘러간다.
-async function getProjectSnapshot(projectId, businessId, scope, audience = 'client_facing') {
+//    ★ 프로젝트 자체도 화면과 같은 문(canAccessProject) — 번호만 알면 못 보는 프로젝트의 설명·단계가 실렸다(2026-12-26 D102).
+//      roomProject=true 는 «그 대화방에 걸린 프로젝트» 라는 뜻(번호가 질문자가 아니라 방에서 왔다) — 질문자가 게스트여도 이름·단계까지는 싣는다.
+async function getProjectSnapshot(projectId, businessId, scope, audience = 'client_facing', { roomProject = false } = {}) {
   if (!projectId) return null;
   const project = await Project.findOne({
     where: { id: projectId, business_id: businessId },
     attributes: ['id', 'name', 'status', 'description'],
   });
   if (!project) return null;
+  const canSee = !!scope && await require('../middleware/access_scope').canAccessProject(scope.userId, { id: project.id, business_id: businessId }, scope);
+  if (!canSee) {
+    if (!roomProject) return null;
+    project.description = null;   // 우리가 적은 설명은 그 프로젝트를 볼 수 있는 사람에게만
+  }
 
   const stages = await ProjectStage.findAll({
     where: { project_id: projectId },
@@ -425,16 +432,27 @@ async function getUserSnapshot(userId, businessId, businessTimezone, scope) {
   return { myTasks, events, todayEvents, inboxTasks, businessTimezone };
 }
 
+// Q sale(고객) 메뉴를 볼 수 있는 직원인가 — 에이전트 도구와 같은 판정 한 벌(platform_admin 은 멤버 행이 없어 따로 통과)
+async function canReadSale(scope, businessId) {
+  if (scope.isPlatformAdmin) return true;
+  try { await require('./agent/menu').assertMenu({ userId: scope.userId, businessId }, 'qsale'); return true; } catch { return false; }
+}
+
 // ── 고객 360° 요약 — 이전 결제·서명·기본 정보
 // opts.includeFinance=false — 외부 표면(구 /mcp get_client_360)용. 청구 합계·내역·서명 수를 **싣지 않는다**
 //   (설계 docs/AI_AGENT_M3_DESIGN.md §3.2·§12-③: 외부 AI 표면의 재무 봉쇄를 한 벌로). Cue 내부 경로는 기본값(true) 그대로.
-async function getClientSnapshot(clientId, businessId, scope, internal = false, { includeFinance = true } = {}) {
+// opts.staffFields — 우리끼리 적은 칸(notes 메모 · summary AI 요약)과 활동 이력. **Q sale 을 볼 수 있는 직원이 내부 화면에서** 물을 때만.
+//   고객 방에 게시되는 답(client_facing)에는 누가 물었든 싣지 않는다 — 2026-12-26 까지 고객 방 답 재료에 메모·요약이 실렸다(D102).
+async function getClientSnapshot(clientId, businessId, scope, internal = false, { includeFinance = true, staffFields = internal } = {}) {
   if (!clientId) return null;
+  // 고객이 묻는 내부 화면(Cue 창)은 주소의 번호를 믿지 않는다 — 자기 고객 번호만(화면 GET /api/clients 와 같은 선)
+  if (internal && !isMemberOrAbove(scope) && !((scope?.clientIds || []).map(Number).includes(Number(clientId)))) return null;
+  const staff = staffFields && isMemberOrAbove(scope) && await canReadSale(scope, businessId);
   const client = await Client.findOne({
     where: { id: clientId, business_id: businessId },
     // KNOWLEDGE_LOOP 축1 — 옛 'memo' 는 존재하지 않는 컬럼 (clients 는 notes) → clientId 있을 때
     // Promise.all 전체가 죽던 실버그 fix. summary(Cue 생성 고객요약) 재사용 루프도 여기서 연결.
-    attributes: ['id', 'display_name', 'biz_name', 'company_name', 'is_business', 'country', 'notes', 'summary'],
+    attributes: ['id', 'display_name', 'biz_name', 'company_name', 'is_business', 'country', ...(staff ? ['notes', 'summary'] : [])],
   });
   if (!client) return null;
 
@@ -463,7 +481,7 @@ async function getClientSnapshot(clientId, businessId, scope, internal = false, 
   //   그런데 `services/clientTimeline.js` 는 **이미 만들어져 있었다** — Cue 에 연결만 안 됐다.
   //   ★ userId 를 넘겨야 메일 격리가 걸린다(그 함수가 accessibleAccountIds 로 내장 처리).
   let timeline = null;
-  if (internal && isMemberOrAbove(scope)) {
+  if (internal && staff) {
     try {
       const { getClientTimeline } = require('./clientTimeline');
       const r = await getClientTimeline(businessId, clientId, { userId: scope.userId, limit: 10 });
@@ -1477,7 +1495,7 @@ async function buildCueContext({ businessId, conversationId, emailThreadId = nul
     ? getEmailThreadSnapshot(emailThreadId, businessId, { userId, scope }).catch(() => null)
     : Promise.resolve(null);
   // 2. 프로젝트 스냅샷 — 질문자 권한 scope 관통 (없으면 fail-closed)
-  const projectP = projectId ? getProjectSnapshot(projectId, businessId, scope, audience).catch(() => null) : Promise.resolve(null);
+  const projectP = projectId ? getProjectSnapshot(projectId, businessId, scope, audience, { roomProject: audience !== 'internal' }).catch(() => null) : Promise.resolve(null);
   // 3. 고객 스냅샷 — 재무는 권한자에게만
   const clientP = clientId ? getClientSnapshot(clientId, businessId, scope, audience === 'internal').catch(() => null) : Promise.resolve(null);
   // 4. 사용자 본인 스냅샷 (도움말 챗 / userId 명시 시)

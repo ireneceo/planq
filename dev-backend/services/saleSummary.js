@@ -35,7 +35,7 @@ async function summaryStatus(businessId, clientId, { userId }) {
   const asOf = client.summary_as_of ? new Date(client.summary_as_of) : null;
   let newItems = 0;
   if (asOf) {
-    const { items } = await getClientTimeline(businessId, clientId, { userId, limit: MAX_ITEMS, channels: ALL_CHANNELS });
+    const { items } = await getClientTimeline(businessId, clientId, { userId, limit: MAX_ITEMS, channels: ALL_CHANNELS, shared: true });
     newItems = items.filter((it) => it.at && new Date(it.at) > asOf).length;
   }
   return {
@@ -169,7 +169,7 @@ async function generateSaleSummary(businessId, clientId, { userId, force = false
   if (usage.over) return { ok: false, skipped: 'usage_limit', status: before };
 
   const since = new Date(Date.now() - WINDOW_DAYS * 86400000);
-  const { items } = await getClientTimeline(businessId, clientId, { userId, limit: MAX_ITEMS, channels: ALL_CHANNELS });
+  const { items } = await getClientTimeline(businessId, clientId, { userId, limit: MAX_ITEMS, channels: ALL_CHANNELS, shared: true });
   const windowed = items.filter((it) => it.at && new Date(it.at) >= since);
   if (!windowed.length) return { ok: false, skipped: 'no_items', status: before };
 
