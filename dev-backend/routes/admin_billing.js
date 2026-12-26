@@ -11,7 +11,7 @@ const { Op } = require('sequelize');
 const { Business, Subscription, Payment, User } = require('../models');
 const { createdAtOf, OWNER_ATTRS, ownerOf, businessSearchOr, workspacesWithoutSubscription, workspaceRow, subscriptionRow } = require('../services/adminSubscriptionView');
 const { paymentOrigins, businessInfo } = require('../services/adminPaymentView');
-const { successResponse, errorResponse } = require('../middleware/errorHandler');
+const { successResponse, errorResponse, parsePagination, paginatedResponse } = require('../middleware/errorHandler');
 const { isExemptNow, exemptBusinessIds, liveBusinessIds } = require('../services/billingExemptView');
 const { paymentBucketWhere, paymentBucketCounts, LIVE_BIZ_WHERE } = require('../services/adminTodo');
 
@@ -23,24 +23,24 @@ const { paymentBucketWhere, paymentBucketCounts, LIVE_BIZ_WHERE } = require('../
 //   query: ?status=active|past_due|grace|demoted|pending|canceled|trialing|all (default 'all')
 //          trialing = 구독 행 없이 체험 중인 워크스페이스(결제 전) · all 에는 구독 행 없는 워크스페이스가 함께 섞인다
 //          ?q= 워크스페이스명·주인 이름·이메일 검색
-//          ?limit=50 ?offset=0
+//          ?limit=50 ?offset=0 · ?id= 그 한 줄만(같은 필터 안에서 — 알림 링크가 가리키는 행이 앞 50건 밖일 때)
 router.get('/subscriptions', async (req, res, next) => {
   try {
     const status = req.query.status || 'all';
     const q = String(req.query.q || '').trim();
-    const limit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 50));
-    const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
+    const { limit, page, offset } = parsePagination(req, { defaultLimit: 50, maxLimit: 200 });
+    const onlyId = req.query.id ? (parseInt(req.query.id, 10) || 0) : null;
 
     if (status === 'trialing') {
-      const list = await workspacesWithoutSubscription({ q, onlyTrialing: true });
-      res.set('X-Total-Count', String(list.length));
-      return successResponse(res, list.slice(offset, offset + limit).map(workspaceRow));
+      const list = onlyId === null ? await workspacesWithoutSubscription({ q, onlyTrialing: true }) : [];
+      return paginatedResponse(res, list.slice(offset, offset + limit).map(workspaceRow), list.length, { limit, page, offset });
     }
 
     const where = {};
     if (status !== 'all') where.status = status;
     // 'replaced' 는 default 에서 숨김 (plan 변경 이력)
     if (status === 'all') where.status = { [Op.ne]: 'replaced' };
+    if (onlyId !== null) where.id = onlyId;
 
     const include = [{
       model: Business,
@@ -63,10 +63,10 @@ router.get('/subscriptions', async (req, res, next) => {
     // 구독 행은 0 부터 offset+limit 개를 받아 합친 뒤 자른다(관리자 화면 규모 — 수백 건).
     const mixed = status === 'all';
     const { rows: subRows, count } = await Subscription.findAndCountAll({
-      where, include, order: [['created_at', 'DESC']],
+      where, include, order: [['created_at', 'DESC'], ['id', 'DESC']],
       limit: mixed ? offset + limit : limit, offset: mixed ? 0 : offset, distinct: true,
     });
-    const extra = mixed ? await workspacesWithoutSubscription({ q }) : [];
+    const extra = mixed && onlyId === null ? await workspacesWithoutSubscription({ q }) : [];
     const merged = mixed
       ? [...subRows.map((s) => ({ t: new Date(createdAtOf(s)).getTime() || 0, s })),
         ...extra.map((b) => ({ t: new Date(createdAtOf(b)).getTime() || 0, b }))]
@@ -88,8 +88,8 @@ router.get('/subscriptions', async (req, res, next) => {
       if (!pendingMap.has(p.subscription_id)) pendingMap.set(p.subscription_id, p);
     }
 
-    res.set('X-Total-Count', String(count + extra.length));
-    return successResponse(res, merged.map((m) => (m.s ? subscriptionRow(m.s, pendingMap.get(m.s.id)) : workspaceRow(m.b))));
+    return paginatedResponse(res, merged.map((m) => (m.s ? subscriptionRow(m.s, pendingMap.get(m.s.id)) : workspaceRow(m.b))),
+      count + extra.length, { limit, page, offset });
   } catch (err) { next(err); }
 });
 
@@ -198,14 +198,14 @@ router.post('/subscriptions/:id/demote', async (req, res, next) => {
 //   query: ?status=pending|paid|failed|refunded|canceled|all (default 'all')
 //          ?method=bank_transfer|card|portone|manual_adjust
 //          ?q= 워크스페이스명
-//          ?limit=50 ?offset=0
+//          ?limit=50 ?offset=0 · ?id= 그 한 줄만(같은 필터 안에서 — 알림 링크가 가리키는 행이 앞 50건 밖일 때)
 router.get('/payments', async (req, res, next) => {
   try {
     const status = req.query.status || 'all';
     const method = req.query.method || 'all';
     const q = String(req.query.q || '').trim();
-    const limit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 50));
-    const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
+    const { limit, page, offset } = parsePagination(req, { defaultLimit: 50, maxLimit: 200 });
+    const onlyId = req.query.id ? (parseInt(req.query.id, 10) || 0) : null;
 
     const where = {};
     if (status !== 'all') where.status = status;
@@ -218,6 +218,7 @@ router.get('/payments', async (req, res, next) => {
       delete where.status;
       Object.assign(where, paymentBucketWhere(bucket));
     }
+    if (onlyId !== null) where.id = onlyId;
 
     // 검색 = 워크스페이스 이름·slug + 주인 이름·이메일(구독 관리와 같은 함수)
     const bizOr = q ? await businessSearchOr(q) : null;
@@ -233,7 +234,7 @@ router.get('/payments', async (req, res, next) => {
     ];
 
     const { rows, count } = await Payment.findAndCountAll({
-      where, include, order: [['created_at', 'DESC']],
+      where, include, order: [['created_at', 'DESC'], ['id', 'DESC']],   // 같은 초에 생긴 행이 쪽 사이에서 겹치거나 빠지지 않게
       limit, offset, distinct: true,
     });
 
@@ -269,8 +270,7 @@ router.get('/payments', async (req, res, next) => {
     const origins = await paymentOrigins(rows);
     const dashUrl = await require('../services/adminPaymentView').stripeDashboardLinker();
 
-    res.set('X-Total-Count', String(count));
-    return successResponse(res, rows.map((p) => ({
+    return paginatedResponse(res, rows.map((p) => ({
       id: p.id,
       business: businessInfo(p.Business),
       origin: origins.get(p.id) || null,
@@ -323,7 +323,7 @@ router.get('/payments', async (req, res, next) => {
       stripe_refund_id: p.stripe_refund_id,
       has_stripe_intent: !!p.stripe_payment_intent,
       stripe_dashboard_url: dashUrl(p, p.Business),
-    })));
+    })), count, { limit, page, offset });
   } catch (err) { next(err); }
 });
 

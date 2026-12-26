@@ -1,12 +1,14 @@
 // 사이클 N+4 — platform_admin 의 Web Push 발송 모니터링
 // 라우트: /admin/push-logs
 // 기능: 7일 통계 카드 4개 + 상태별 필터 + 발송 목록 + endpoint host top
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../../components/Layout/PageShell';
 import { Tabs, Tab, Badge } from '../../components/Common/TabComponents';
 import EmptyState from '../../components/Common/EmptyState';
+import { useAdminPagedList } from '../../hooks/useAdminPagedList';
+import AdminMoreRow from '../../components/Admin/AdminMoreRow';
 import { apiFetch } from '../../contexts/AuthContext';
 
 type Status = 'sent' | 'expired' | 'failed' | 'skipped';
@@ -56,30 +58,14 @@ const truncHost = (h: string | null) => {
 const AdminPushLogsPage = () => {
   const { t } = useTranslation('admin');
   const [stats, setStats] = useState<Stats | null>(null);
-  const [items, setItems] = useState<PushLogRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [activeStatus, setActiveStatus] = useState<StatusFilter>('all');
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [statsRes, listRes] = await Promise.all([
-        apiFetch('/api/admin/push-logs/stats?days=7').then(r => r.json()).catch(() => null),
-        (() => {
-          const sp = new URLSearchParams();
-          if (activeStatus !== 'all') sp.set('status', activeStatus);
-          sp.set('limit', '100');
-          return apiFetch(`/api/admin/push-logs?${sp.toString()}`).then(r => r.json()).catch(() => null);
-        })(),
-      ]);
-      if (statsRes?.success) setStats(statsRes.data);
-      if (listRes?.success) setItems(listRes.data || []);
-    } finally {
-      setLoading(false);
-    }
+  const { items, remaining, loading, loadingMore, loadMore } = useAdminPagedList<PushLogRow>({
+    path: '/api/admin/push-logs', query: activeStatus === 'all' ? '' : `status=${activeStatus}`, pageSize: 100,
+  });
+  useEffect(() => {
+    apiFetch('/api/admin/push-logs/stats?days=7').then((r) => r.json()).then((j) => { if (j?.success) setStats(j.data); }).catch(() => null);
   }, [activeStatus]);
-
-  useEffect(() => { load(); }, [load]);
 
   const counts: Record<string, number> = { all: stats?.total || 0 };
   (stats?.by_status || []).forEach(r => { counts[r.status] = Number(r.count); });
@@ -175,6 +161,7 @@ const AdminPushLogsPage = () => {
           </tbody>
         </Table>
       )}
+      {!loading && <AdminMoreRow remaining={remaining} loading={loadingMore} onMore={() => { void loadMore(); }} testId="admin-push-more" />}
     </PageShell>
   );
 };

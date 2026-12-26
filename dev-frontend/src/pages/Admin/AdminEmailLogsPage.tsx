@@ -1,12 +1,14 @@
 // 사이클 Q-C — platform_admin 의 메일 발송 모니터링
 // 라우트: /admin/email-logs
 // 기능: 상태별 탭 (sent / failed / skipped / all), 템플릿 필터, 재발송
-import { useEffect, useState, useCallback } from 'react';
+import { useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../../components/Layout/PageShell';
 import { Tabs, Tab, Badge } from '../../components/Common/TabComponents';
 import EmptyState from '../../components/Common/EmptyState';
+import { useAdminPagedList } from '../../hooks/useAdminPagedList';
+import AdminMoreRow from '../../components/Admin/AdminMoreRow';
 import { apiFetch } from '../../contexts/AuthContext';
 
 type Status = 'sent' | 'failed' | 'skipped';
@@ -38,34 +40,14 @@ const STATUS_TONE: Record<Status, { bg: string; fg: string }> = {
 
 const AdminEmailLogsPage = () => {
   const { t } = useTranslation('admin');
-  const [items, setItems] = useState<EmailLogRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [activeStatus, setActiveStatus] = useState<StatusFilter>('all');
-  const [counts, setCounts] = useState<Record<string, number>>({ all: 0, sent: 0, failed: 0, skipped: 0 });
   const [retrying, setRetrying] = useState<number | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const sp = new URLSearchParams();
-      if (activeStatus !== 'all') sp.set('status', activeStatus);
-      sp.set('limit', '100');
-      const r = await apiFetch(`/api/admin/email-logs?${sp.toString()}`);
-      const j = await r.json();
-      if (j.success) {
-        setItems(j.data || []);
-        // 별도 카운트 호출 — 간소화: 현재 페이지 응답에서 status 별 집계 (정확도는 limit 안 일부 한정)
-        const list: EmailLogRow[] = j.data || [];
-        const next: Record<string, number> = { all: list.length, sent: 0, failed: 0, skipped: 0 };
-        for (const x of list) next[x.status] = (next[x.status] || 0) + 1;
-        setCounts(next);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [activeStatus]);
-
-  useEffect(() => { load(); }, [load]);
+  const { items, raw, remaining, loading, loadingMore, reload: load, loadMore } = useAdminPagedList<EmailLogRow>({
+    path: '/api/admin/email-logs', query: activeStatus === 'all' ? '' : `status=${activeStatus}`, pageSize: 100,
+  });
+  // 탭 숫자 — 서버가 센 전체 건수(옛 화면은 받은 100건 안에서 세어 늘 100 이하였다)
+  const counts = (raw?.status_counts || {}) as Record<string, number>;
 
   const retry = async (id: number) => {
     setRetrying(id);
@@ -145,6 +127,7 @@ const AdminEmailLogsPage = () => {
           </tbody>
         </Table>
       )}
+      {!loading && <AdminMoreRow remaining={remaining} loading={loadingMore} onMore={() => { void loadMore(); }} testId="admin-email-more" />}
     </PageShell>
   );
 };

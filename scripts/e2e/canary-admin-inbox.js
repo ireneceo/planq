@@ -9,6 +9,7 @@
 //     ③ 사이드바가 보이는 폭에서는 «확인 필요»·«구독 관리» 배지 숫자 = 서버 숫자 (안 보이는 폭은 ⬜ 미측정)
 //     ④ 행을 누르면 구독 관리 «결제대기» 탭이 열리고 그 워크스페이스 행이 있다
 //     ⑤ 음성 대조군: 통보를 지우면 행이 사라지고 숫자가 1 줄어든다
+//     ⑦ 결제 이력·구독 관리 «더 보기» · 가장 오래된 결제도 ?payment= 로 맨 위에 보인다
 //
 //   ★ 기존 계정의 비밀번호는 바꾸지 않는다 — 임시 platform_admin 을 만들고 finally 에서 지운다.
 //   ★ 픽스처(입금 통보)는 원래 값으로 되돌린다.
@@ -189,6 +190,38 @@ async function run() {
         await page.waitForSelector(`[data-testid="${green}"]`, { timeout: 10000 }).catch(() => null);
         const l = await look(green, base);
         push(`${label} 통보 뒤 — 초록 버튼 · 대기 표시 없음`, l.green && !l.waiting && !l.force, JSON.stringify(l));
+      }
+
+      // ⑦ «더 보기» — 앞 50건에서 끊기지 않는다 · 겹친 줄 0 · 누른 뒤 링크로 온 줄로 화면이 되돌아가지 않는다 (2026-12-26)
+      const more = async (attr, btn) => page.evaluate((attr, btn) => {
+        const ids = [...document.querySelectorAll(`[${attr}]`)].map((x) => x.getAttribute(attr));
+        const el = document.querySelector(`[data-testid="${btn}"]`);
+        const n = el ? Number((el.textContent.match(/\d+/) || [0])[0]) : 0;
+        let seen = false;
+        if (el) { el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); seen = r.left >= 0 && r.right <= innerWidth && !!h && el.contains(h); }
+        return { rows: ids.length, dup: ids.length - new Set(ids).size, left: n, seen, first: ids[0], h: document.documentElement.scrollWidth > innerWidth + 1 };
+      }, attr, btn);
+      const [[{ oldest }]] = await sequelize.query("SELECT p.id oldest FROM payments p ORDER BY p.created_at, p.id LIMIT 1");
+      for (const vp of WIDTHS) {
+        await page.setViewport(vp);
+        for (const [label, url, attr, btn] of [
+          ['결제 이력', `/admin/payments?payment=${oldest}`, 'data-payment-id', 'admin-pay-more'],
+          ['구독 관리', '/admin/subscriptions', 'data-sub-id', 'admin-sub-more'],
+        ]) {
+          await b.goto(page, url);
+          await page.waitForSelector(`[${attr}]`, { timeout: 10000 }).catch(() => null);
+          await b.sleep(600);
+          const m1 = await more(attr, btn);
+          if (!m1.left) { push(`${vp.name} · ${label} 더 보기`, m1.rows > 0 && m1.rows <= 50 ? null : false, `한 쪽에 다 들어온다 ${JSON.stringify(m1)}`); continue; }
+          await page.click(`[data-testid="${btn}"]`).catch(() => null);
+          await page.waitForFunction((attr, n) => document.querySelectorAll(`[${attr}]`).length > n, { timeout: 10000 }, attr, m1.rows).catch(() => null);
+          await b.sleep(400);
+          const pinnedInView = await page.evaluate((attr) => { const r = document.querySelector(`[${attr}]`).getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }, attr);
+          const m2 = await more(attr, btn);
+          push(`${vp.name} · ${label} «더 보기» — 줄이 늘고 겹침 0 · 되감김 없음`,
+            m1.seen && !m1.h && !m2.h && m2.rows > m1.rows && m2.dup === 0 && m1.rows + m1.left === m2.rows + m2.left && !pinnedInView
+              && (label !== '결제 이력' || m1.first === String(oldest)), `${JSON.stringify(m1)} → ${JSON.stringify(m2)} · 맨 위로 되감김 ${pinnedInView}`);
+        }
       }
     } finally { await browser.close().catch(() => null); }
   } catch (e) {

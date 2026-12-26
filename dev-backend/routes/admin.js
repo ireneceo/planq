@@ -7,7 +7,7 @@ const { Op } = require('sequelize');
 const { Business, BusinessMember, User, BusinessPlanHistory, PlatformSetting, Subscription, Payment } = require('../models');
 const { USER_SENSITIVE_FIELDS } = require('../utils/userFields');
 const { authenticateToken, requireRole } = require('../middleware/auth');
-const { successResponse, errorResponse } = require('../middleware/errorHandler');
+const { successResponse, errorResponse, parsePagination, paginatedResponse } = require('../middleware/errorHandler');
 const planEngine = require('../services/plan');
 const { PLANS, PLAN_ORDER, toPublicJson } = require('../config/plans');
 
@@ -550,7 +550,7 @@ router.get('/push-logs', async (req, res, next) => {
     const { count, rows } = await PushLog.findAndCountAll({
       where,
       include: [{ model: User, as: 'user', attributes: ['id', 'name', 'email'], required: false }],
-      order: [['created_at', 'DESC']],
+      order: [['created_at', 'DESC'], ['id', 'DESC']],
       limit,
       offset: (page - 1) * limit,
     });
@@ -638,14 +638,16 @@ router.get('/email-logs', async (req, res, next) => {
     const { count, rows } = await EmailLog.findAndCountAll({
       where,
       include: [{ model: User, as: 'initiator', attributes: ['id', 'name'], required: false }],
-      order: [['created_at', 'DESC']],
+      order: [['created_at', 'DESC'], ['id', 'DESC']],
       limit,
       offset: (page - 1) * limit,
     });
+    const byStatus = await EmailLog.count({ group: ['status'] });
     return res.json({
       success: true,
       data: rows.map(r => r.toJSON()),
       pagination: { page, limit, total: count },
+      status_counts: { all: byStatus.reduce((n, x) => n + Number(x.count), 0), ...Object.fromEntries(byStatus.map((x) => [x.status, Number(x.count)])) },
     });
   } catch (err) { next(err); }
 });
@@ -850,20 +852,20 @@ router.get('/users', async (req, res, next) => {
     }
     if (req.query.role) where.platform_role = String(req.query.role);
     if (req.query.status) where.status = String(req.query.status);
-    const limit = Math.min(Number(req.query.limit) || 100, 500);
-    const rows = await User.findAll({
-      where, limit,
+    const { limit, page, offset } = parsePagination(req, { defaultLimit: 100, maxLimit: 500 });
+    const { rows, count } = await User.findAndCountAll({
+      where, limit, offset,
       // ★ 2026-09-08 (Irene: "이메일 인증 안한 고객은 왜 있어?")
       //   미인증 14명 중 8명이 사람이 아니었다 — Cue AI 팀원 7 + 게스트 그림자 1.
       //   이들은 메일박스 자체가 없어서 **영원히 미인증**이다. 화면이 그걸 '고객'으로 보여주면
       //   운영자가 없는 문제를 쫓게 된다. 판정은 새로 만들지 않고 사칭 차단이 쓰는 컬럼을 그대로 내린다.
       attributes: ['id', 'email', 'name', 'username', 'platform_role', 'status', 'email_verified_at', 'created_at', 'last_login_at', 'is_ai', 'is_guest'],
-      order: [['created_at', 'DESC']],
+      order: [['created_at', 'DESC'], ['id', 'DESC']],
     });
     // «최근 접속» = 로그인 ∨ 세션 갱신 중 늦은 쪽 (services/lastActive — last_login_at 만 보면 몇 주 전에 멈춘다)
     const out = rows.map(r => r.toJSON());
     await require('../services/lastActive').attachLastActive(out);
-    return successResponse(res, out);
+    return paginatedResponse(res, out, count, { limit, page, offset });
   } catch (err) { next(err); }
 });
 
@@ -906,7 +908,6 @@ router.get('/audit-logs', async (req, res, next) => {
   try {
     const { AuditLog, User } = require('../models');
     const { Op } = require('sequelize');
-    const { parsePagination, paginatedResponse } = require('../middleware/errorHandler');
     const where = {};
     if (req.query.user_id) where.user_id = Number(req.query.user_id);
     if (req.query.business_id) where.business_id = Number(req.query.business_id);

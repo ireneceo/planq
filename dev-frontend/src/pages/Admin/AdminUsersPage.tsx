@@ -1,12 +1,14 @@
 // platform_admin 사용자 관리 — 검색·사칭·데이터 export
 // 라우트: /admin/users
-import { useEffect, useState, useCallback } from 'react';
+import { useMemo, useState } from 'react';
 import { downloadBlob } from '../../utils/download';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../../components/Layout/PageShell';
 import SearchBox from '../../components/Common/SearchBox';
 import EmptyState from '../../components/Common/EmptyState';
+import { useAdminPagedList } from '../../hooks/useAdminPagedList';
+import AdminMoreRow from '../../components/Admin/AdminMoreRow';
 import HighlightText from '../../components/Common/HighlightText';
 import MatchReason from '../../components/Common/MatchReason';
 import { pickMatch } from '../../utils/searchMatch';
@@ -34,22 +36,10 @@ const AdminUsersPage = () => {
   const { t } = useTranslation('common');
   const tf = useTimeFormat();
   const { user: currentUser } = useAuth();
-  const [rows, setRows] = useState<UserRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const sp = new URLSearchParams();
-      if (search.trim()) sp.set('q', search.trim());
-      const r = await apiFetch(`/api/admin/users?${sp.toString()}`);
-      const j = await r.json();
-      if (j.success) setRows(j.data || []);
-    } finally { setLoading(false); }
-  }, [search]);
-
-  useEffect(() => { void load(); }, [load]);
+  const listQuery = useMemo(() => (search.trim() ? new URLSearchParams({ q: search.trim() }).toString() : ''), [search]);
+  const { items: rows, total, remaining, loading, loadingMore, loadMore } = useAdminPagedList<UserRow>({ path: '/api/admin/users', query: listQuery, pageSize: 100 });
 
   const onImpersonate = async (target: UserRow) => {
     // 클릭 = 의도 명확 + AuditLog 강제 기록이라 별도 confirm 모달 불필요
@@ -84,7 +74,7 @@ const AdminUsersPage = () => {
   return (
     <PageShell
       title={t('adminUsers.title', '사용자 관리') as string}
-      count={rows.length}
+      count={total}
       actions={
         <SearchBox value={search} onChange={setSearch} placeholder={t('adminUsers.searchPh', '이메일·이름 검색') as string} width={240} />
       }
@@ -164,6 +154,7 @@ const AdminUsersPage = () => {
         </Table>
         </TableScroll>
       )}
+      {!loading && <AdminMoreRow remaining={remaining} loading={loadingMore} onMore={() => { void loadMore(); }} testId="admin-users-more" />}
     </PageShell>
   );
 };

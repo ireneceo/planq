@@ -2,7 +2,7 @@
 // 라우트: /admin/subscriptions
 // 기능: 상태별 탭 (전체/active/pending/past_due/grace/demoted) + 검색 + mark-paid + 강제 강등
 
-import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../../components/Layout/PageShell';
@@ -15,6 +15,8 @@ import { pickMatch } from '../../utils/searchMatch';
 import { apiFetch } from '../../contexts/AuthContext';
 import { formatDay } from '../../utils/dateFormat';
 import { useSearchParams } from 'react-router-dom';
+import { useAdminPagedList } from '../../hooks/useAdminPagedList';
+import AdminMoreRow from '../../components/Admin/AdminMoreRow';
 import PendingPaymentAction from '../../components/Admin/PendingPaymentAction';
 import { refreshAdminTodo } from '../../hooks/useAdminInboxCounts';
 
@@ -76,39 +78,12 @@ const STATUS_TABS: SubStatus[] = ['all', 'trialing', 'active', 'pending', 'past_
 
 const AdminSubscriptionsPage = () => {
   const { t, i18n } = useTranslation('admin');
-  const [items, setItems] = useState<SubscriptionRow[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
-  const [loading, setLoading] = useState(true);
   const [activeStatus, setActiveStatus] = useState<SubStatus>('all');
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState<number | string | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'pay' | 'demote'; sub: SubscriptionRow } | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  // 늦게 온 옛 응답이 새 탭 목록을 덮지 않게(결제 이력과 같은 방식) — 첫 «전체» 요청이 주소의 ?status 요청보다 늦게 오면 «결제대기» 에 체험 중이 섞였다
-  const loadSeq = useRef(0);
-  const load = useCallback(async () => {
-    const seq = ++loadSeq.current;
-    setLoading(true);
-    try {
-      const sp = new URLSearchParams();
-      if (activeStatus !== 'all') sp.set('status', activeStatus);
-      if (search.trim()) sp.set('q', search.trim());
-      const r = await apiFetch(`/api/admin/subscriptions?${sp.toString()}`);
-      const j = await r.json();
-      if (seq !== loadSeq.current) return;
-      if (j.success) setItems(j.data || []);
-      const s = await apiFetch('/api/admin/subscriptions/summary');
-      const sj = await s.json();
-      if (seq !== loadSeq.current) return;
-      if (sj.success) setSummary(sj.data);
-    } catch (e) {
-      if (seq !== loadSeq.current) return;
-      setError(t('subs.loadFailed', '목록을 불러오지 못했습니다') as string);
-    } finally { if (seq === loadSeq.current) setLoading(false); }
-  }, [activeStatus, search, t]);
-
-  useEffect(() => { load(); }, [load]);
 
   // ?status=pending — 확인 필요·알림 메일의 «구독 확인» 이 여기로 온다. 초기값으로만 읽으면 keep-alive 탭에서 안 걸린다.
   // ?sub=:id — 입금 통보 알림·확인 필요가 가리키는 그 구독. 통보 없는 체험 체크아웃(결제대기)이 여럿 섞여 있어
@@ -116,6 +91,21 @@ const AdminSubscriptionsPage = () => {
   //   결제 이력의 ?payment= 와 같은 방식 — 그 행으로 스크롤하고 테두리로 표시한다.
   const [params] = useSearchParams();
   const focusId = Number(params.get('sub')) || null;
+  const listQuery = useMemo(() => {
+    const sp = new URLSearchParams();
+    if (activeStatus !== 'all') sp.set('status', activeStatus);
+    if (search.trim()) sp.set('q', search.trim());
+    return sp.toString();
+  }, [activeStatus, search]);
+  const { items, total, remaining, loading, loadingMore, failed, reload, loadMore } = useAdminPagedList<SubscriptionRow>({ path: '/api/admin/subscriptions', query: listQuery, focusId });
+  const loadSummary = useCallback(async () => {
+    try {
+      const sj = await (await apiFetch('/api/admin/subscriptions/summary')).json();
+      if (sj.success) setSummary(sj.data);
+    } catch { /* 숫자만 옛 값 — 목록 실패는 failed 가 말한다 */ }
+  }, []);
+  useEffect(() => { void loadSummary(); }, [loadSummary, listQuery]);
+  const load = useCallback(async () => { await Promise.all([reload(), loadSummary()]); }, [reload, loadSummary]);
   useEffect(() => {
     const st = params.get('status') as SubStatus | null;
     if (st && (STATUS_TABS as string[]).includes(st)) setActiveStatus(st);
@@ -124,7 +114,7 @@ const AdminSubscriptionsPage = () => {
     if (!focusId || loading) return;
     const el = document.querySelector(`[data-sub-id="${focusId}"]`);
     if (el) el.scrollIntoView({ block: 'center' });
-  }, [focusId, loading, items]);
+  }, [focusId, loading]);   // items 는 넣지 않는다 — «더 보기» 마다 이 행으로 되돌아간다
 
   const fmtKRW = (n: number) => new Intl.NumberFormat('ko-KR').format(Math.round(n));
   const fmtDate = (s: string | null) =>
@@ -189,7 +179,7 @@ const AdminSubscriptionsPage = () => {
   return (
     <PageShell
       title={t('subs.title', '구독 관리')}
-      count={items.length}
+      count={total}
       actions={<SearchBox value={search} onChange={setSearch} placeholder={t('subs.searchPh', '워크스페이스·이메일 검색') as string} />}
     >
       <Wrap>
@@ -216,7 +206,7 @@ const AdminSubscriptionsPage = () => {
           })}
         </TabBar>
 
-        {error && <ErrorBox>{error}</ErrorBox>}
+        {(error || failed) && <ErrorBox>{error || t('subs.loadFailed', '목록을 불러오지 못했습니다')}</ErrorBox>}
 
         {loading ? (
           <Skeleton />
@@ -322,6 +312,7 @@ const AdminSubscriptionsPage = () => {
             })}
           </List>
         )}
+        {!loading && <AdminMoreRow remaining={remaining} loading={loadingMore} onMore={() => { void loadMore(); }} testId="admin-sub-more" />}
 
         {confirm && (
           <ConfirmDialog

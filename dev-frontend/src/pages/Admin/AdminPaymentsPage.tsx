@@ -1,7 +1,7 @@
 // 결제 이력 + 환불·조정 — platform_admin 만
 // 라우트: /admin/payments
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../../components/Layout/PageShell';
@@ -14,6 +14,8 @@ import { pickMatch } from '../../utils/searchMatch';
 import { apiFetch } from '../../contexts/AuthContext';
 import { formatDay, formatDayTime } from '../../utils/dateFormat';
 import { useSearchParams } from 'react-router-dom';
+import { useAdminPagedList } from '../../hooks/useAdminPagedList';
+import AdminMoreRow from '../../components/Admin/AdminMoreRow';
 import { refreshAdminTodo } from '../../hooks/useAdminInboxCounts';
 import TrialRefundModal, { type TrialRefundTarget } from '../../components/Admin/TrialRefundModal';
 import PendingPaymentAction from '../../components/Admin/PendingPaymentAction';
@@ -103,9 +105,7 @@ const STATUS_TABS: PayStatus[] = ['all', 'todo', 'refund_request', 'tax', 'paid'
 
 const AdminPaymentsPage = () => {
   const { t, i18n } = useTranslation('admin');
-  const [items, setItems] = useState<PaymentRow[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
-  const [loading, setLoading] = useState(true);
   const [activeStatus, setActiveStatus] = useState<PayStatus>('all');
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -114,36 +114,28 @@ const AdminPaymentsPage = () => {
   const [trialRefund, setTrialRefund] = useState<TrialRefundTarget | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // 늦게 온 옛 응답이 새 탭 목록을 덮지 않게 — 첫 «전체» 요청이 주소의 ?status 요청보다 늦게 오면 대기 탭에 환불 행이 섞였다
-  const loadSeq = useRef(0);
-  const load = useCallback(async () => {
-    const seq = ++loadSeq.current;
-    setLoading(true);
-    try {
-      const sp = new URLSearchParams();
-      if (activeStatus === 'tax') sp.set('tax', 'pending');
-      else if (activeStatus === 'todo') sp.set('todo', '1');
-      else if (activeStatus === 'refund_request') sp.set('refund', 'requested');
-      else if (activeStatus !== 'all') sp.set('status', activeStatus);
-      if (search.trim()) sp.set('q', search.trim());
-      const r = await apiFetch(`/api/admin/payments?${sp.toString()}`);
-      const j = await r.json();
-      if (seq !== loadSeq.current) return;
-      if (j.success) setItems(j.data || []);
-      const s = await apiFetch('/api/admin/payments/summary');
-      const sj = await s.json();
-      if (seq !== loadSeq.current) return;
-      if (sj.success) setSummary(sj.data);
-    } catch (e) {
-      setError(t('payments.loadFailed', '목록을 불러오지 못했습니다') as string);
-    } finally { if (seq === loadSeq.current) setLoading(false); }
-  }, [activeStatus, search, t]);
-
-  useEffect(() => { load(); }, [load]);
-
-  // 확인 필요에서 넘어온 주소 — ?status=pending · ?tax=pending · ?payment=:id(그 행을 표시)
+  // 확인 필요에서 넘어온 주소 — ?status=pending · ?tax=pending · ?payment=:id(그 행을 표시 — 앞 50건 밖이어도 맨 위에)
   const [params] = useSearchParams();
   const focusId = Number(params.get('payment')) || null;
+  const listQuery = useMemo(() => {
+    const sp = new URLSearchParams();
+    if (activeStatus === 'tax') sp.set('tax', 'pending');
+    else if (activeStatus === 'todo') sp.set('todo', '1');
+    else if (activeStatus === 'refund_request') sp.set('refund', 'requested');
+    else if (activeStatus !== 'all') sp.set('status', activeStatus);
+    if (search.trim()) sp.set('q', search.trim());
+    return sp.toString();
+  }, [activeStatus, search]);
+  const { items, total, remaining, loading, loadingMore, failed, reload, loadMore } = useAdminPagedList<PaymentRow>({ path: '/api/admin/payments', query: listQuery, focusId });
+  const loadSummary = useCallback(async () => {
+    try {
+      const sj = await (await apiFetch('/api/admin/payments/summary')).json();
+      if (sj.success) setSummary(sj.data);
+    } catch { /* 숫자만 옛 값 — 목록 실패는 failed 가 말한다 */ }
+  }, []);
+  useEffect(() => { void loadSummary(); }, [loadSummary, listQuery]);
+  const load = useCallback(async () => { await Promise.all([reload(), loadSummary()]); }, [reload, loadSummary]);
+
   useEffect(() => {
     if (params.get('tax') === 'pending') { setActiveStatus('tax'); return; }
     if (params.get('todo') === '1') { setActiveStatus('todo'); return; }
@@ -155,7 +147,7 @@ const AdminPaymentsPage = () => {
     if (!focusId || loading) return;
     const el = document.querySelector(`[data-payment-id="${focusId}"]`);
     if (el) el.scrollIntoView({ block: 'center' });
-  }, [focusId, loading, items]);
+  }, [focusId, loading]);   // items 는 넣지 않는다 — «더 보기» 마다 이 행으로 되돌아간다
   // 알림의 [환불 요청 처리하기] 로 왔으면 그 행의 처리 창을 바로 연다(한 번만) — 행을 찾아 버튼을 또 누르게 하지 않는다.
   const autoOpenedRef = useRef<number | null>(null);
   useEffect(() => {
@@ -298,7 +290,7 @@ const AdminPaymentsPage = () => {
   return (
     <PageShell
       title={t('payments.title', '결제 이력')}
-      count={items.length}
+      count={total}
       actions={<SearchBox value={search} onChange={setSearch} placeholder={t('payments.searchPh', '워크스페이스·주인 이름·이메일') as string} />}
     >
       <Wrap>
@@ -346,7 +338,7 @@ const AdminPaymentsPage = () => {
           })}
         </TabBar>
 
-        {error && <ErrorBox>{error}</ErrorBox>}
+        {(error || failed) && <ErrorBox>{error || t('payments.loadFailed', '목록을 불러오지 못했습니다')}</ErrorBox>}
 
         {loading ? (
           <Skeleton />
@@ -485,6 +477,7 @@ const AdminPaymentsPage = () => {
             })}
           </List>
         )}
+        {!loading && <AdminMoreRow remaining={remaining} loading={loadingMore} onMore={() => { void loadMore(); }} testId="admin-pay-more" />}
 
         <TrialRefundModal target={trialRefund} onClose={() => setTrialRefund(null)}
           onDone={() => { setTrialRefund(null); load(); refreshAdminTodo(); }}
