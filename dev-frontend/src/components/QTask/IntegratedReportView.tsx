@@ -77,7 +77,7 @@ const IntegratedReportView: React.FC<Props> = ({ businessId, canManage, periodTy
   // #85 — 전사 요약도 SCR 초안. 먼저 보여 주고 [적용] 때만 저장한다 — 개인·프로젝트 보고서(ReportUnitView)와 같은 흐름(2026-12-24).
   const [genBusy, setGenBusy] = useState(false);
   const [execKey, setExecKey] = useState(0);
-  const [genErr, setGenErr] = useState<'gen' | 'apply' | null>(null);
+  const [genErr, setGenErr] = useState<'gen' | 'empty' | 'apply' | null>(null);
   const [draft, setDraft] = useState<{ unitId: number; text: string } | null>(null);
   const [applying, setApplying] = useState(false);
   const periodKey = `${businessId}|${periodType}|${periodStart}`;
@@ -94,7 +94,7 @@ const IntegratedReportView: React.FC<Props> = ({ businessId, canManage, periodTy
       const out = await generateReportNarrative(businessId, id, (i18n.language || '').startsWith('en') ? 'en' : 'ko');
       if (periodRef.current !== asked) return;
       if (out?.narrative) setDraft({ unitId: id, text: out.narrative }); else setGenErr('gen');
-    } catch { if (periodRef.current === asked) setGenErr('gen'); } finally { setGenBusy(false); }
+    } catch (e) { if (periodRef.current === asked) setGenErr((e as Error)?.message === 'report_empty' ? 'empty' : 'gen'); } finally { setGenBusy(false); }
   };
   const applyDraft = async () => {
     if (!draft || applying) return;
@@ -177,6 +177,7 @@ const IntegratedReportView: React.FC<Props> = ({ businessId, canManage, periodTy
       </SecRow>
       <ChartCard>
         {genErr === 'gen' && <ExecErr role="alert">{t('weeklyReview.unit.genScrErr', { defaultValue: 'Cue 요약을 만들지 못했습니다. 잠시 후 다시 시도해주세요.' })}</ExecErr>}
+        {genErr === 'empty' && <ExecMuted role="status" data-testid="report-cue-empty">{t('weeklyReview.unit.genScrEmpty')}</ExecMuted>}
         {draft && canManage && !igConfirmed && (
           <CuePreviewBox before={execRef.current} after={draft.text} busy={applying} error={genErr === 'apply' ? t('weeklyReview.unit.applyErr') as string : null}
             onApply={applyDraft} onDiscard={() => setDraft(null)} testId="report-cue-preview" />

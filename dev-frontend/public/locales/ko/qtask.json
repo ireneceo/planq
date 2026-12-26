@@ -1126,6 +1126,7 @@
       "genScrLoading": "Cue 가 쓰는 중…",
       "genScrTitle": "보고 데이터로 상황·문제·해결(SCR) 구조 요약을 자동 작성합니다",
       "genScrErr": "Cue 요약을 만들지 못했습니다. 잠시 후 다시 시도해주세요.",
+      "genScrEmpty": "이 기간에는 요약할 업무가 아직 없어요. Cue 횟수는 쓰지 않았어요.",
       "applyErr": "적용하지 못했습니다. 다시 눌러 주세요."
     },
     "project": {

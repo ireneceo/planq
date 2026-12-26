@@ -36,7 +36,7 @@ const ReportUnitView: React.FC<Props> = ({ businessId, scope, refId, periodType 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [genBusy, setGenBusy] = useState(false);
-  const [genErr, setGenErr] = useState(false);
+  const [genErr, setGenErr] = useState<'gen' | 'empty' | null>(null);
   const [narrativeKey, setNarrativeKey] = useState(0);
   // 조기 확정 되물음 — 아래 partial 주석 참조. 기간을 옮기면 되물음 상태는 버린다.
   const [confirmAsk, setConfirmAsk] = useState(false);
@@ -71,17 +71,17 @@ const ReportUnitView: React.FC<Props> = ({ businessId, scope, refId, periodType 
   const [applying, setApplying] = useState(false);
   const unitRef = useRef<number | null>(null);
   unitRef.current = data?.id ?? null;
-  useEffect(() => { setDraft(null); setGenErr(false); setApplyErr(false); }, [data?.id]);   // 다른 기간·대상의 초안을 여기에 적용하지 않는다
+  useEffect(() => { setDraft(null); setGenErr(null); setApplyErr(false); }, [data?.id]);   // 다른 기간·대상의 초안을 여기에 적용하지 않는다
   const doGenerate = async () => {
     if (!data || genBusy) return;
     const unitId = data.id;
-    setGenBusy(true); setGenErr(false); setApplyErr(false);
+    setGenBusy(true); setGenErr(null); setApplyErr(false);
     try {
       const lang = (i18n.language || '').startsWith('en') ? 'en' : 'ko';
       const out = await generateReportNarrative(businessId, unitId, lang);
       if (unitRef.current !== unitId) return;
-      if (out?.narrative) setDraft({ unitId, text: out.narrative }); else setGenErr(true);
-    } catch { if (unitRef.current === unitId) setGenErr(true); } finally { setGenBusy(false); }
+      if (out?.narrative) setDraft({ unitId, text: out.narrative }); else setGenErr('gen');
+    } catch (e) { if (unitRef.current === unitId) setGenErr((e as Error)?.message === 'report_empty' ? 'empty' : 'gen'); } finally { setGenBusy(false); }
   };
   const applyDraft = async () => {
     if (!data || !draft || draft.unitId !== data.id || applying) return;
@@ -163,7 +163,8 @@ const ReportUnitView: React.FC<Props> = ({ businessId, scope, refId, periodType 
               label={(genBusy ? t('weeklyReview.unit.genScrLoading', { defaultValue: 'Cue 가 쓰는 중…' }) : t('weeklyReview.unit.genScr', { defaultValue: 'Cue 요약' })) as string} /></GenSlot>
           )}
         </SecTitle>
-        {genErr && <GenErr role="alert">{t('weeklyReview.unit.genScrErr', { defaultValue: 'Cue 요약을 만들지 못했습니다. 잠시 후 다시 시도해주세요.' })}</GenErr>}
+        {genErr === 'gen' && <GenErr role="alert">{t('weeklyReview.unit.genScrErr', { defaultValue: 'Cue 요약을 만들지 못했습니다. 잠시 후 다시 시도해주세요.' })}</GenErr>}
+        {genErr === 'empty' && <Muted role="status" data-testid="report-cue-empty">{t('weeklyReview.unit.genScrEmpty')}</Muted>}
         {draft && data.can_edit && !confirmed && (
           <CuePreviewBox before={narrativeRef.current} after={draft.text} busy={applying} error={applyErr ? t('weeklyReview.unit.applyErr') as string : null}
             onApply={applyDraft} onDiscard={() => setDraft(null)} testId="report-cue-preview" />

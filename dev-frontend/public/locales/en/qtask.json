@@ -1112,6 +1112,7 @@
       "genScrLoading": "Cue is writing…",
       "genScrTitle": "Auto-writes a Situation-Complication-Resolution (SCR) summary from the report data",
       "genScrErr": "Couldn't create the Cue summary. Please try again shortly.",
+      "genScrEmpty": "There's nothing to summarize for this period yet. No Cue use was counted.",
       "applyErr": "Could not apply. Please try again."
     },
     "project": {

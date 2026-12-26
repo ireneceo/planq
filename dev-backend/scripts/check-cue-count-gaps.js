@@ -49,6 +49,13 @@ const GOOD = { kb: JSON.stringify([{ title: '환불 규정', body: '7일 안 전
     const unit = await call('GET', `/api/reports/${b.id}/unit?scope=member&ref_id=${owner.id}&period_type=weekly&period_start=${d.toISOString().slice(0, 10)}`);
     ok(unit.s === 200 && unit.d.id, `보고서 열림 (${unit.s} ${unit.m || ''})`);
     const url = `/api/reports/${b.id}/unit/${unit.d && unit.d.id}/generate-narrative`;
+    let calls = 0; let sent = null; const catchAi = (ans) => (body) => { calls += 1; sent = JSON.parse(JSON.parse(body).messages[1].content); return ans; };
+    ai = catchAi(GOOD.report);
+    const z = await call('POST', url, { lang: 'ko' }); const zu = await used(b, 'report_summary');
+    ok(z.s === 422 && z.m === 'report_empty' && calls === 0 && zu.n === 0 && zu.tok === 0, `쓸 것이 없으면 AI 를 안 부름 (${z.s} ${z.m} · 호출 ${calls} · 횟수 ${zu.n} · 토큰 ${zu.tok})`);
+    const proj = await M.Project.create({ business_id: b.id, name: '보고 시험', owner_user_id: owner.id, status: 'active' });
+    const addTask = (title, extra = {}) => M.Task.create({ business_id: b.id, project_id: proj.id, title, status: 'in_progress', assignee_id: owner.id, created_by: owner.id, vlevel: 'L3', ...extra });
+    await addTask('회사 소개서 고치기');
     ai = () => '{}';
     const eb = await call('POST', url, { lang: 'ko' }); const eu = await used(b, 'report_summary');
     ok(eb.s === 502 && eu.n === 0 && eu.tok === 120, `빈 답 → 코멘트를 덮을 글을 주지 않음 (${eb.s}) · 횟수 ${eu.n}`);
@@ -58,16 +65,28 @@ const GOOD = { kb: JSON.stringify([{ title: '환불 규정', body: '7일 안 전
     ok(r.s === 200 && r.d.narrative && !('usage' in r.d), `요약 만들어짐 · 응답에 사용량 정보 없음 (${r.s} ${r.m || ''})`);
     ok(ru.n === 1 && ru.tok === 240, `Cue 1회 · 토큰 ${ru.tok} 기록 (횟수 ${ru.n})`);
 
+    console.log('— 회사 전체 보고서 요약(재료가 projects[].snap 안에 있다)');
+    const wk = { period_type: 'weekly', period_start: d.toISOString().slice(0, 10) };
+    const dr = await call('POST', `/api/reports/${b.id}/integrated/draft`, wk);
+    await addTask('초안 뒤에 생긴 지연 업무', { due_date: '2026-01-05' });
+    await M.ProjectIssue.create({ project_id: proj.id, body: '계약서 회신이 늦다', author_user_id: owner.id });
+    const scr = (await call('GET', `/api/reports/${b.id}/integrated?period_type=weekly&period_start=${wk.period_start}`)).d.summary;
+    ai = catchAi(JSON.stringify({ headline: '**순항**', situation: '진행 2건', complication: '지연 1건', resolution: '확인' }));
+    const wr = await call('POST', `/api/reports/${b.id}/unit/${dr.d.id}/generate-narrative`, { lang: 'ko' });
+    ok(wr.s === 200 && !/\*\*/.test(wr.d.narrative) && wr.d.narrative.startsWith('순항'), `요약에 ** 없음 (${wr.s})`);
+    ok(scr.in_progress === 2 && scr.overdue === 1 && ['completed_in_period', 'in_progress', 'open_issues', 'overdue', 'deliverables'].every((x) => sent.kpi[x] === scr[x]), `AI 에 간 숫자 = 화면 숫자 · 초안 뒤 바뀐 것도 반영 (${JSON.stringify(sent.kpi)})`);
+    ok(sent.in_progress.length === 2 && sent.risks.length === 1 && /계약서 회신/.test(sent.issues[0] || ''), `업무 두 번 안 셈 · 이슈 내용 들어감 (진행 ${sent.in_progress.length} · 지연 ${sent.risks.length} · 이슈 ${sent.issues.length})`);
+
     console.log('— 설정 › Cue 응답');
     const c = await call('GET', `/api/businesses/${b.id}/cue`);
-    ok(c.d.usage.action_count === 2 && !('cost_usd' in c.d.usage) && !('by_type' in c.d.usage), `이번 달 ${c.d.usage.action_count}회 · 원가 없음`);
+    ok(c.d.usage.action_count === 3 && !('cost_usd' in c.d.usage) && !('by_type' in c.d.usage), `이번 달 ${c.d.usage.action_count}회 · 원가 없음`);
 
     console.log('— 한도가 다 찬 워크스페이스');
     await M.CueUsage.create({ business_id: b.id, year_month: ym(), action_type: 'answer', action_count: 999999, token_input: 0, token_output: 0, cost_usd: 0 });
     plan.invalidateBusinessCache(b.id);
     const k2 = await call('POST', `/api/businesses/${b.id}/kb/ai-ingest`, { text }); const r2 = await call('POST', url, { lang: 'ko' });
     ok(k2.s === 422 && r2.s === 422 && /quota_exceeded/.test(String(r2.code)), `둘 다 422 (${k2.code} · ${r2.code})`);
-    ok((await used(b, 'report_summary')).n === 1 && (await used(b, 'kb_ingest')).n === 1, '막힌 요청은 안 셈');
+    ok((await used(b, 'report_summary')).n === 2 && (await used(b, 'kb_ingest')).n === 1, '막힌 요청은 안 셈');
 
     console.log('— 자동 예측 시간');
     ai = async () => { await sleep(1500); return '{"hours": 3, "reason": "x"}'; };

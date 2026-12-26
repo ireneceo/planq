@@ -24,7 +24,7 @@ const { getUserScope, canSeeProject } = require('../middleware/access_scope');
 const { logAudit } = require('../services/auditService');
 const { buildAutoSnapshot } = require('../services/reportUnitSnapshot');
 const { buildIntegratedRollup } = require('../services/integratedRollup');
-const { generateScrNarrative } = require('../services/reportNarrative');
+const { generateScrNarrative, buildNarrativeInput, freshSnapshot } = require('../services/reportNarrative');
 const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = require('express-rate-limit');
 const { Op } = require('sequelize');
@@ -219,6 +219,10 @@ router.post('/:biz/unit/:id/generate-narrative', authenticateToken, narrativeLim
     if (!await isResponsible(uScope, unit.scope, unit.scope_ref_id, businessId, ownerOrAdmin)) return errorResponse(res, 'not_responsible', 403);
     if (unit.status === 'confirmed') return errorResponse(res, 'confirmed_reopen_first', 409);
 
+    // 쓸 것이 없으면 AI 를 부르지 않는다 — 차감도 없다. 한도 안내보다 먼저 답한다.
+    const { data: input, empty } = buildNarrativeInput(await freshSnapshot(unit));
+    if (empty) return errorResponse(res, 'report_empty', 422, 'report_empty');
+
     // 한도·기록 — 다른 요약과 같이 Cue 1회(2026-12-24 Irene «권고대로» · D92). 만든 뒤에만 센다.
     const planEngine = require('../services/plan');
     const planCan = await planEngine.can(businessId, 'use_cue', { actions: 1 });
@@ -227,12 +231,11 @@ router.post('/:biz/unit/:id/generate-narrative', authenticateToken, narrativeLim
       .recordUsage(businessId, 'report_summary', u.model, u.input, u.output, { cachedTokens: u.cached, ...opts })
       .catch((e) => console.warn('[report narrative] 사용량 기록 실패', e.message));
 
-    const snapshot = { ...(unit.auto_snapshot || {}), ...(unit.edited_overrides || {}) };
     const lang = (req.body?.lang === 'en') ? 'en' : 'ko';
     const periodLabel = `${unit.period_type} ${unit.period_start}`;
     let out;
     try {
-      out = await generateScrNarrative({ snapshot, scopeLabel: unit.scope, periodLabel, lang, businessId });
+      out = await generateScrNarrative({ input, scopeLabel: unit.scope, periodLabel, lang, businessId });
     } catch (e) {
       console.error('[report narrative]', e.message);
       if (e.usage) await recordNarrative(e.usage, { count: 0 });   // 빈 답 — 실비만
