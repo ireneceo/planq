@@ -149,7 +149,7 @@ export default function CuePanelSection({ surface, subjectId, location, contextP
             turns={chat.turns}
             mode="workspace"
             businessId={user?.business_id ?? null}
-            onFeedback={chat.sendAnswerFeedback}
+            tasks={chat.tasks} onAsk={(q) => { void chat.submit(q); }} onFeedback={chat.sendAnswerFeedback}
             onCorrect={chat.sendCorrection}
             onActionExecuted={chat.onActionExecuted}
             onActionDismiss={chat.onActionDismiss}

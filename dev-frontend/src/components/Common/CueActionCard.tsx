@@ -2,6 +2,7 @@
 //   서버가 카탈로그 preview 로 만든 card 데이터({fields, targets, changes, notes, items})를 그린다 — 도구별 손그림 없음.
 //   사람이 값을 고친 뒤 [실행] 을 누르면 POST /api/cue/execute-action → 카탈로그 runTool(행동 계층·감사·계량 각 1회).
 //   필드 라벨·도구 이름·안내는 i18n 키(qhelper.field.* / qhelper.tool.* / qhelper.note.*) — 서버는 키만 보낸다.
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import React, { useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -50,6 +51,8 @@ export interface CueActionResult {
   entity_type: string | null;
   entity_id: number | null;
   open_url?: string | null;
+  /** 업무 묶음 — 만든 업무 번호 전부(서버가 적은 값) */
+  task_ids?: number[];
   replayed?: boolean;
   /** #237 — "완료로 추가" 를 요청했지만 완료까지는 못 간 사유 (업무 자체는 생성됨) */
   completed_skipped?: string;
@@ -199,6 +202,14 @@ const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHan
       // 고위험 카드는 카드 종류(되살리기·초대 취소)대로 — summary_key 꼬리가 toolDo 키다
       ? t(`qhelper.toolDo.${card.summary_key.split('.').pop()}`, { defaultValue: t(`qhelper.toolDo.${proposal.tool}`, { defaultValue: t('qhelper.action.doGeneric', '실행') as string }) as string })
       : t(`qhelper.toolDo.${proposal.tool}`, { defaultValue: t('qhelper.action.doGeneric', '실행') as string });
+  // 폰 — 업무 카드는 제목·담당·마감만, 나머지는 «더 보기»(추가 단추가 첫 화면에 들게 · 6-6). 접은 칸에 값이 있으면 몇 칸인지 말한다.
+  const phone = useMediaQuery('(max-width: 640px)');
+  const [moreOpen, setMoreOpen] = useState(false);
+  const allFields = card.fields.filter((f) => !card.changes.some((c) => c.key === f.key));
+  const fold = phone && proposal.tool === 'create_task';
+  const mainFields = fold ? allFields.filter((f) => ['title', 'assignee_user_id', 'due_date'].includes(f.key)) : allFields;
+  const restFields = fold ? allFields.filter((f) => !mainFields.includes(f)) : [];
+  const restFilled = restFields.filter((f) => { const v = params[f.key]; return Array.isArray(v) ? v.length > 0 : !(v === undefined || v === null || v === '' || v === false); }).length;
   const titleField = card.fields.find((f) => f.key === 'title' || f.key === 'name');
   const nameOk = card.confirm_name === undefined || (!!normName(typedName) && normName(typedName) === normName(card.confirm_name));
   const canSubmit = (isMove ? movable.length > 0 : !(titleField && titleField.editable && !String(params[titleField.key] ?? '').trim())) && nameOk;
@@ -449,7 +460,12 @@ const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHan
         </>
       )}
 
-      {card.fields.filter((f) => !card.changes.some((c) => c.key === f.key)).map((f) => renderField(f))}
+      {mainFields.map((f) => renderField(f))}
+      {restFields.length > 0 && (moreOpen
+        ? restFields.map((f) => renderField(f))
+        : <MoreFields type="button" onClick={() => setMoreOpen(true)} data-testid="cue-action-more">
+            {t('qhelper.action.moreFields', '더 보기')}{restFilled > 0 ? ` · ${t('qhelper.action.moreFilled', { n: restFilled, defaultValue: '적힌 칸 {{n}}' })}` : ''}
+          </MoreFields>)}
 
       {notes.map((n) => <Hint key={n}>{n}</Hint>)}
       {error && <ErrLine>! {error}</ErrLine>}
@@ -569,3 +585,7 @@ const Actions = styled.div`display: flex; justify-content: flex-end; flex-wrap: 
 const HandedLine = styled.div`font-size: 0.75rem; color: #0f766e; background: #f0fdfa; border-radius: 6px; padding: 6px 8px; font-weight: 600;`;
 
 export default CueActionCard;
+const MoreFields = styled.button`
+  align-self: flex-start; min-height: 36px; padding: 0 2px; border: none; background: none; cursor: pointer;
+  font-family: inherit; font-size: 0.75rem; font-weight: 600; color: #0F766E;
+`;

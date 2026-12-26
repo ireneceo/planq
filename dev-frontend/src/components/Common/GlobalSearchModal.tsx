@@ -383,7 +383,7 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
                 turns={cue.turns}
                 mode="workspace"
                 businessId={user?.business_id ?? null}
-                onFeedback={cue.sendAnswerFeedback}
+                tasks={cue.tasks} onAsk={(q) => { void cue.submit(q); }} onFeedback={cue.sendAnswerFeedback}
                 onCorrect={cue.sendCorrection}
                 onActionExecuted={cue.onActionExecuted}
                 onActionDismiss={cue.onActionDismiss}

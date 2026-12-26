@@ -856,7 +856,7 @@ const CueHelpDrawer: React.FC<{
                 turns={turns}
                 mode={mode}
                 businessId={user?.business_id ?? null}
-                onFeedback={sendAnswerFeedback}
+                tasks={chat.tasks} onAsk={(q) => { void chat.submit(q); }} onFeedback={sendAnswerFeedback}
                 onCorrect={sendCorrection}
                 onActionExecuted={onActionExecuted}
                 onActionDismiss={onActionDismiss}

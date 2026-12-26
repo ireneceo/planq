@@ -652,7 +652,7 @@ router.post('/ai-create', authenticateToken, aiCreateModeLimiter, async (req, re
 //   cue_tools.executeTool(create_task) 로 **한 건씩** 실행한다 — 담당자 배정 가능·태그·컨펌자(D1)·출처 연결·감사가
 //   Cue 카드 한 장과 똑같다. 클라이언트가 보낸 인자는 실행 문이 레지스트리 zod(.strict)로 다시 검증한다.
 //   부분 실패: 만든 것은 되돌리지 않고 created[]·failed[] 로 행별로 돌려준다. 계량은 묶음을 낸 /help 턴 1회(행 0).
-async function confirmCueBatch(req, res, { business_id, candidates, base_date }) {
+async function confirmCueBatch(req, res, { business_id, candidates, base_date, goal, lang, turn_id, card_idx }) {
   if (process.env.CUE_TOOLS_ENABLED === '0') return errorResponse(res, 'tools_disabled', 403);
   const bm = await BusinessMember.findOne({ where: { user_id: req.user.id, business_id, removed_at: null } });
   if (!bm || ['client', 'ai'].includes(bm.role)) return errorResponse(res, 'forbidden — members only', 403);
@@ -660,32 +660,45 @@ async function confirmCueBatch(req, res, { business_id, candidates, base_date })
   const cueTools = require('../services/cue_tools');
   const base = /^\d{4}-\d{2}-\d{2}$/.test(String(base_date || '')) ? base_date : todayInTz(await getWorkspaceTz(business_id));
   const actor = { kind: 'user', userId: req.user.id, platformRole: req.user.platform_role, req };
-  const created = []; const failed = [];
-  for (const [i, c] of candidates.entries()) {
-    const index = Number.isInteger(c?.idx) ? c.idx : i;
-    const src = c && c.cue_args && typeof c.cue_args === 'object' && !Array.isArray(c.cue_args) ? c.cue_args : {};
-    const args = { ...src };
-    delete args.confirmation_token; delete args.idempotency_key;
-    const title = String(c?.title || '').trim();
-    if (title) args.title = title.slice(0, 300);
-    if (Number(c?.assignee_user_id)) args.assignee_user_id = Number(c.assignee_user_id); else delete args.assignee_user_id;
-    if (Number.isInteger(c?.due_offset_days)) args.due_date = addDaysStr(base, c.due_offset_days); else delete args.due_date;
-    if (src.start_date && Number.isInteger(c?.start_offset_days)) args.start_date = addDaysStr(base, c.start_offset_days);
-    else delete args.start_date;
-    // 예상 시간은 담당자 본인만 정한다(§5.7) — 남에게 넘긴 행은 값을 빼고 만든다(행 전체를 실패시키지 않는다)
-    const est = Number(c?.estimated_hours);
-    if (Number.isFinite(est) && est > 0 && (!args.assignee_user_id || args.assignee_user_id === req.user.id)) args.estimated_hours = est;
-    else delete args.estimated_hours;
-    if (['low', 'normal', 'high', 'urgent'].includes(c?.priority)) args.priority = c.priority; else delete args.priority;
-    if (c?.completed === true) args.completed = true; else delete args.completed;
-    const r = await cueTools.executeTool(actor, business_id, 'create_task', args, { batch: true });
-    if (!r.ok) { failed.push({ index, reason: r.code }); continue; }
-    created.push({
-      idx: index, id: r.data.entity_id, title: args.title, replayed: r.data.replayed || false,
-      ...(r.data.reviewers_failed ? { reviewers_failed: r.data.reviewers_failed } : {}),
-      ...(r.data.completed_skipped ? { completed_skipped: r.data.completed_skipped } : {}),
-    });
+  const TL = require('../services/cueTaskList');
+  const run = async (list) => {
+    const created = []; const failed = [];
+    for (const [i, c] of list.entries()) {
+      const index = Number.isInteger(c?.idx) ? c.idx : i;
+      const src = c && c.cue_args && typeof c.cue_args === 'object' && !Array.isArray(c.cue_args) ? c.cue_args : {};
+      const args = { ...src };
+      delete args.confirmation_token; delete args.idempotency_key;
+      const title = String(c?.title || '').trim();
+      if (title) args.title = title.slice(0, 300);
+      if (Number(c?.assignee_user_id)) args.assignee_user_id = Number(c.assignee_user_id); else delete args.assignee_user_id;
+      if (Number.isInteger(c?.due_offset_days)) args.due_date = addDaysStr(base, c.due_offset_days); else delete args.due_date;
+      if (src.start_date && Number.isInteger(c?.start_offset_days)) args.start_date = addDaysStr(base, c.start_offset_days);
+      else delete args.start_date;
+      // 예상 시간은 담당자 본인만 정한다(§5.7) — 남에게 넘긴 행은 값을 빼고 만든다(행 전체를 실패시키지 않는다)
+      const est = Number(c?.estimated_hours);
+      if (Number.isFinite(est) && est > 0 && (!args.assignee_user_id || args.assignee_user_id === req.user.id)) args.estimated_hours = est;
+      else delete args.estimated_hours;
+      if (['low', 'normal', 'high', 'urgent'].includes(c?.priority)) args.priority = c.priority; else delete args.priority;
+      if (c?.completed === true) args.completed = true; else delete args.completed;
+      // 목표(그룹 밖이면 첫 줄)·완료 기준(끝 머리말)을 업무 설명에 — 담당자에게 보이는 글(P1-A · DB 칸 추가 없음)
+      const text = TL.composeDescription(args.description, { goal: String(goal || '').slice(0, 200), criteria: String(c?.done_criteria || '').slice(0, 1000), lang: lang === 'en' ? 'en' : 'ko', grouped: !!args.workstream_id });
+      if (text) args.description = text; else delete args.description;
+      const r = await cueTools.executeTool(actor, business_id, 'create_task', args, { batch: true });
+      if (!r.ok) { failed.push({ index, reason: r.code }); continue; }
+      created.push({
+        idx: index, id: r.data.entity_id, title: args.title, replayed: r.data.replayed || false,
+        ...(r.data.reviewers_failed ? { reviewers_failed: r.data.reviewers_failed } : {}),
+        ...(r.data.completed_skipped ? { completed_skipped: r.data.completed_skipped } : {}),
+      });
+    }
+    return { created, failed };
+  };
+  // 대화에 저장된 카드면 그 턴을 잠그고 만든 번호를 서버가 전부 적는다(P1-A — 화면이 보낸 번호를 믿지 않는다)
+  if (Number(turn_id) > 0 && Number.isInteger(card_idx) && card_idx >= 0 && !require('../services/cueHistory').isImpersonating(req)) {
+    const out = await TL.confirmCard(req, { turnId: Number(turn_id), cardIdx: card_idx, businessId: business_id, candidates, run });
+    return out.data ? successResponse(res, out.data) : errorResponse(res, out.message, out.http);
   }
+  const { created, failed } = await run(candidates);
   // replayed(같은 행을 두 번 — 이미 만든 것을 돌려줌)는 새로 만든 수에 세지 않는다(Fable 2026-10-12 비차단 1)
   return successResponse(res, { created, failed, count: created.filter((c) => !c.replayed).length });
 }
@@ -710,7 +723,7 @@ router.post('/ai-create/confirm', authenticateToken, async (req, res, next) => {
       return errorResponse(res, `too_many_candidates (max ${MAX_CONFIRM_CANDIDATES})`, 400);
     }
     // 2026-10-12 — Cue 대화의 업무 묶음(task_batch). 행마다 Cue 카드와 같은 실행 문(create_task)을 지난다.
-    if (String(confirmMode || '') === 'cue_batch') return confirmCueBatch(req, res, { business_id, candidates, base_date });
+    if (String(confirmMode || '') === 'cue_batch') return confirmCueBatch(req, res, { business_id, candidates, base_date, goal: req.body.goal, lang: req.body.lang, turn_id: req.body.turn_id, card_idx: req.body.card_idx });
     const isRoutineConfirm = String(confirmMode || '') === 'routine';
     if (isRoutineConfirm && !project_id) return errorResponse(res, 'project_id required for routine mode', 400);
 

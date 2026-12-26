@@ -31,6 +31,10 @@ const { MAX_CONFIRM_CANDIDATES } = require('./aiTaskPlanner');
 //   WRITE_TOOLS 와 **다른 Set** 이다 — 예산 끝 강제 선택(WRITE_ONLY_CHOICE)·음성(buildProposedAction)·업무 묶음·일반 실행 문에 섞이지 않는다.
 //   제안은 /help 대화 루프(converse)만, 실행은 executeTool 의 별도 갈래만.
 const cueHigh = require('./cue_high_actions');
+// 업무 여러 개를 목록 하나로 받기·개수 대조·저장된 초안 + 아직 안 되는 예약 요청(2026-12-26 P1-A). 도구 두 개는 레지스트리 밖 — 제안·답만 만든다.
+const TL = require('./cueTaskList');
+const Count = require('./cueTaskCount');
+const Sched = require('./cueScheduleRequest');
 
 // ── Cue 가 쓸 수 있는 도구(허용목록) ─────────────────────────
 //   쓰기: 업무·일정·문서·프로젝트·메모·상담·Q info·메일 답장 초안. 파일 올리기(upload_file)는 외부 URL 을 받는 문이라 빼둔다.
@@ -77,7 +81,7 @@ function schemaOf(tool) {
   delete js.$schema;
   return { type: 'function', function: { name: tool.name, description: tool.description.slice(0, 1000), parameters: js } };
 }
-const TOOL_SCHEMAS = [...TOOLS.filter((t) => WRITE_TOOLS.has(t.name) || READ_TOOLS.has(t.name)).map(schemaOf), ...cueHigh.TOOL_SCHEMAS];
+const TOOL_SCHEMAS = [...TOOLS.filter((t) => WRITE_TOOLS.has(t.name) || READ_TOOLS.has(t.name)).map(schemaOf), ...cueHigh.TOOL_SCHEMAS, ...TL.SCHEMAS];
 
 // ─────────────────────────────────────────────
 // principal — 로그인 세션이 동의다. scopes 는 «표면»: 묶음 전부 + 메일은 동의 화면과 같은 술어(워크스페이스 스위치 ∧ qmail 메뉴)일 때만.
@@ -213,7 +217,7 @@ async function normalizeCall(businessId, name, raw = {}, ctx = null) {
 // 고정 규칙(질문·사람·날짜와 무관) — /help 는 이것을 첫 system 메시지(캐시되는 앞부분)에 싣고, 아래 함수에는 withRules:false 로 날짜·명단만 받는다.
 //   2026-12-05 실측: 이 글(약 3천 자)이 매번 바뀌는 워크스페이스 현황 뒤에 있어 한 번도 캐시되지 않았다(Fable 설계 ② (a), docs/AI_COST_AUDIT_2026-12-05.md §9).
 //   글자는 한 곳 — 바꾸면 /help 와 음성(routes/voice.js, withRules 기본 true)이 같이 바뀐다.
-function toolRulesText() {
+function toolRulesText({ voice = false } = {}) {   // voice — 말로 한 메모는 목록·예약 도구가 없다(routes/voice.js VOICE_TOOLS)
   return `[도구 사용] 무엇을 고치거나 연결하려면 먼저 찾기 도구(search_*, list_events, get_*)로 대상의 id 를 확인한다. 제목으로 지목한 업무는 담당자와 무관하게 search_tasks 에 assignee:'anyone' 으로 찾는다. `
     // ★ 2026-12-20 Cue 품질 검증 L1-07a — «박개발이 요즘 맡은 업무 전부» 에 박개발이 «요청한» 업무만 늘어놓고 «직접 담당 업무는 없다» 고 단정했다(담당 업무 3건 있음).
     + `«OO가 맡은/담당한/하고 있는 업무» 는 search_tasks 에 assignee:<그 사람 user_id>(role 없이)로 찾는다 — 그 사람이 «요청한» 업무(role:'requester' 는 질문자 본인이 요청한 것)는 맡은 업무가 아니다. 찾기 결과에 없다고 «없다» 고 단정하지 말고 «제가 찾은 범위에서는» 이라고 범위를 밝힌다. `
@@ -222,7 +226,9 @@ function toolRulesText() {
     // ★ 같은 날 L1-11 (Fable decision D6) — «이번 주 내 업무» 범위가 회차마다 달랐다.
     + `«이번 주/다음 주(this/next week) 마감·할 일» 은 위 [이번 주]·[다음 주] 날짜를 search_tasks 의 due_from·due_to 에 그대로 넣어 찾는다. 그 범위 밖의 지난 마감 업무는 이번 주 것으로 말하지 않는다 — 있으면 «그 전에 마감이 지난 업무 N건이 더 있어요» 로 따로 한 줄. `
     + `쓰기 도구는 요청에 쓰기가 여럿이면 각각 부른다(한 답 최대 ${MAX_WRITES}개, 카드마다 사람이 따로 확인해 실행한다) — 카드끼리 같은 것을 두 번 만들지 않는다. `
-    + `업무를 여러 개 만들어 달라고 하면 사용자가 말한 항목마다 create_task 를 **하나씩 전부** 부른다(최대 ${MAX_CONFIRM_CANDIDATES}개 — 이 개수는 위 상한에 세지 않는다). 항목을 합치거나 빼거나 쪼개지 말고 순서·문구를 지킨다 — 화면이 한 목록으로 묶어 사람이 고친 뒤 한 번에 추가한다. `
+    + (voice ? '업무를 여러 개 만들어 달라고 하면 create_task 를 **하나씩 전부** 부른다. '
+      : `업무가 **둘 이상**이거나 «할 일로 나눠 줘·쪼개 줘» 면 글로 늘어놓지 말고 ${TL.LIST_TOOL} 를 한 번 불러 목록 하나로 낸다(위 상한에 세지 않는다) — 누르기 전에는 아무것도 만들어지지 않는다. requested_count 에 부탁받은 개수를 적고 그 수만큼 전부 담는다. «전부·위에 거 다» 는 앞 답의 목록 항목 전부다. `)
+    + `미수금·매출처럼 네가 문맥에서 본 금액은 업무 글에 넣지 않는다(담당자가 재무를 못 보는 사람일 수 있다). `
     + `카드는 서로 독립이어야 한다: 새로 만드는 것에 딸린 설정은 그 도구의 칸으로 한 번에 넣는다(업무의 컨펌자 = create_task reviewer_user_ids · 일정의 참석자·화상회의 = create_event attendee_user_ids·create_meeting · 이미 있는 업무 연결 = create_event task_id). `
     + `이번 답에서 새로 만드는 업무에 일정을 연결해야 하면 업무 카드와 일정 카드(task_id 없이)를 **둘 다** 내고, 답에 «업무 카드를 실행한 뒤 '그 업무에 일정 연결해' 라고 말해 주시면 연결할게요» 를 쓴다 — 다음 턴에 앞 대화의 [실행됨] 줄(#번호)로 update_event task_id 카드를 낸다. `
     + `카드를 낼 때도 답을 비우지 않는다 — 한두 문장으로 카드 몇 장에 무엇이 들어 있고 각각 확인해 실행하면 된다는 것을 말한다. `
@@ -244,7 +250,7 @@ function toolRulesText() {
     // 2026-10-12 실측: «회의록 문서 초안 만들어줘» 에 도구 대신 채팅에 마크다운을 써 주고 «복붙해서 새 문서로» 라고 했다.
     //   할 수 있는 일을 «못 한다/직접 하라» 로 답하지 않게 — 요청 동사 → 도구 지도를 준다.
     + `[할 수 있는 일] «만들어/남겨/등록해/추가해/바꿔/옮겨/연결해» 요청은 글로 대신 써 주거나 «직접 하세요» 라고 하지 말고 맞는 쓰기 도구로 카드를 낸다(내용이 필요하면 도구 인자에 넣는다):\n`
-    + `업무 만들기 create_task · 업무 수정(제목·설명·태그·분류·예상시간) update_task(설명·결과물은 통째로 바뀐다 — «설명에 추가해줘» 면 get_task 의 기존 설명 끝에 새 내용을 이어 붙인 전체를 보낸다) · 마감 reschedule_task · 담당 assign_task · 완료 complete_task · 검토 요청 submit_review · 컨펌자 add_task_reviewers · 참조(알아야 할 사람 — 승인 의무 없음) add_task_watchers 또는 create_task 의 watcher_user_ids · 업무 메모 add_task_note · 업무 프로젝트 옮기기 move_task_to_project · `
+    + `업무 만들기 create_task${voice ? '' : `(여러 개는 ${TL.LIST_TOOL})`} · 업무 수정(제목·설명·태그·분류·예상시간) update_task(설명·결과물은 통째로 바뀐다 — «설명에 추가해줘» 면 get_task 의 기존 설명 끝에 새 내용을 이어 붙인 전체를 보낸다) · 마감 reschedule_task · 담당 assign_task · 완료 complete_task · 검토 요청 submit_review · 컨펌자 add_task_reviewers · 참조(알아야 할 사람 — 승인 의무 없음) add_task_watchers 또는 create_task 의 watcher_user_ids · 업무 메모 add_task_note · 업무 프로젝트 옮기기 move_task_to_project · `
     + `일정 만들기 create_event · 일정 수정 update_event · 여러 일정 옮기기 reschedule_events · 화상회의 추가 add_meeting_to_event · `
     + `문서(회의록·초안·보고서) create_document · 문서에 덧붙이기 append_to_document · 문서 고치기 update_document · 문서 연결 link_documents · 문서 프로젝트 옮기기 move_document_to_project · `
     + `프로젝트 만들기 create_project · 프로젝트 메모 add_project_note · Q note 메모(회의·개인 메모) create_memo · Q info 항목(계정·연락처·가격·규정·체크리스트처럼 다시 꺼내 쓰는 정보) create_knowledge_item · 고객 상담 기록 add_client_interaction · 메일 답장 초안 create_mail_reply_draft · 새 메일 초안 create_mail_draft(둘 다 보내지는 않는다) · `
@@ -256,6 +262,7 @@ function toolRulesText() {
     // 2026-12-23 — 스캔본 메일에서 이름이 비슷한 다른 계약서 내용으로 문서를 만들고, 글자 PDF 도 ①→1. 로 고쳐 썼다(실측)
     + `파일·메일 첨부의 **내용**은 read_file 로 읽은 것만 근거로 한다(메일의 첨부는 «첨부 #번호»). 못 읽었으면(readable:false) 왜 못 읽었는지 말하고, 이름이 비슷한 다른 파일이나 추측으로 대신하지 않는다. `
     + `파일을 **그대로 문서로 옮기거나 서명받게 만드는** 요청(«이 계약서를 서명하게 문서로 만들어줘»)은 convert_file_to_document 만 쓴다(먼저 읽지 않아도 된다) — create_document 본문에 파일 내용을 옮겨 쓰지 않는다. 못 옮긴다고 나오면 이유와 대안을 말하고 카드를 내지 않는다. 서명 요청은 카드를 실행한 뒤 사용자가 [서명 받기] 로 보낸다. 첨부가 여럿이라 어느 것인지 모르면 이름을 들어 묻는다.\n`
+    + (voice ? '' : `[예약] «매주 월요일에 ○○ 보내 줘»·«매일 아침 ○○ 알려 줘» 처럼 **너에게** 때마다 해 달라는 부탁은 아직 안 된다 — ${TL.SCHEDULE_TOOL} 를 부른다(답은 화면이 낸다). 해 주겠다고 하거나 대신 한 번만 하지 않는다.\n`)
     + `못 하는 일(고객 보관·삭제 밖의 삭제·메일 발송·청구/결제·권한·워크스페이스 설정·반복 일정 시리즈 편집)만 «못 한다» 고 말하고 어느 화면에서 하는지 알려 준다.\n`
     + NO_INTERNAL_NAMES_RULE;
 }
@@ -297,7 +304,7 @@ async function buildToolSystemContext(businessId, todayIso, askerId = null, { wi
     weekLine = `[이번 주] ${span(mon, addDaysStr(mon, 6))} · [다음 주] ${span(addDaysStr(mon, 7), addDaysStr(mon, 13))}\n`;
   } catch { /* 날짜 줄은 없어도 동작 */ }
   return `[오늘] ${dateStr} · [시간대] ${tz}\n${weekLine}${askerLine}[멤버] 담당자·참석자로 지정 가능한 워크스페이스 멤버:\n${(staffAsker && roster) || '- (없음)'}\n`
-    + (withRules ? toolRulesText() : '');
+    + (withRules ? toolRulesText({ voice: true }) : '');
 }
 
 // ─────────────────────────────────────────────
@@ -610,11 +617,18 @@ async function buildTaskBatch(p, taskProposals) {
 }
 
 /** 받아 둔 제안 목록 → 화면에 낼 제안. create_task 가 2개 이상이면 한 덩이(맨 앞), 1개면 보통 카드. */
-async function finalizeProposals(p, accepted) {
+async function finalizeProposals(p, accepted, info = {}) {
   const tasks = accepted.filter((x) => x.tool === 'create_task');
-  if (tasks.length < 2) return accepted;
+  if (!tasks.length) return accepted;
   const rest = accepted.filter((x) => x.tool !== 'create_task');
-  return [await buildTaskBatch(p, tasks), ...rest];
+  // 한 개라도 부탁받은 수보다 적으면 목록 카드로 낸다 — 보통 카드에는 «N개 중 k개» 를 말할 자리가 없다
+  if (tasks.length < 2 && !(info.want > tasks.length) && !info.mergeFrom) {
+    const { done_criteria: criteria, due_suggested: _s, ...one } = tasks[0];
+    if (!criteria && !info.goal) return accepted;
+    const description = TL.composeDescription(one.params.description, { goal: info.goal, criteria, lang: info.lang, grouped: !!one.params.workstream_id });
+    return [...rest, { ...one, params: { ...one.params, description }, card: { ...one.card, fields: one.card.fields.map((f) => (f.key === 'description' ? { ...f, value: description } : f)) } }];
+  }
+  return [TL.decorate(await buildTaskBatch(p, tasks), tasks, info), ...rest];
 }
 
 /** /help·음성 — tool_calls 중 첫 쓰기 하나를 제안으로. (음성은 읽기 루프 없이 이것만 쓴다) */
@@ -645,7 +659,7 @@ async function buildProposedAction(businessId, toolCalls, userId = null, platfor
 //   쓰기 도구가 나오면 그 자리에서 멈추고 그 라운드의 쓰기를 **제안**으로 만든다(실행 X, 최대 3장). 거절분은 이유를 모델에 돌려준다.
 // ─────────────────────────────────────────────
 const MAX_ROUNDS = 4; const MAX_READS = 6; const MAX_MS = 12000;
-const WRITE_ONLY_CHOICE = { type: 'allowed_tools', allowed_tools: { mode: 'auto', tools: [...WRITE_TOOLS].map((name) => ({ type: 'function', function: { name } })) } };
+const WRITE_ONLY_CHOICE = { type: 'allowed_tools', allowed_tools: { mode: 'auto', tools: [...WRITE_TOOLS, ...TL.LOCAL_TOOLS].map((name) => ({ type: 'function', function: { name } })) } };
 const RESULT_CHARS = 6000;
 const FILE_RESULT_CHARS = 16000; const MAX_FILE_READS = 2;   // read_file 만 — 핸들러가 12,000자로 맞춘다(중간에서 자르면 울타리 끝이 사라진다)
 const TASK_ONLY_CHOICE = { type: 'allowed_tools', allowed_tools: { mode: 'required', tools: [{ type: 'function', function: { name: 'create_task' } }] } };
@@ -669,7 +683,7 @@ function proposalKey(pr) {
 // onEvent(type, arg) — 흘려 보낼 때만(docs/CUE_STREAMING_DESIGN.md §2): 'delta'(글 조각) · 'reset'(흘린 글 지움) · 'status'('searching').
 //   라운드 판정은 그대로이고 신호만 더한다. isCanceled() 가 참이면 다음 라운드를 시작하지 않는다(지금 라운드는 끝까지 받아 토큰을 센다).
 //   guard(cueOutputGuard) — 도구가 돌려준 실패 코드를 알려 답 글에서 막게 한다.
-async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, isCanceled = null, guard = null }) {
+async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, isCanceled = null, guard = null, draft = null }) {
   const started = Date.now();
   const msgs = [...messages];
   // 사용자가 한 말 — 업무 담당자를 모델 추측이 아니라 이 말로 맞춘다(settleTaskAssignee)
@@ -683,10 +697,29 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
   // 읽은 파일만큼 입력 한도를 늘린다 — llm.capMessages 는 넘치면 뒤에서부터(파일 결과·질문) 말없이 자른다
   let fileChars = 0; const baseMax = llmOpts.maxInputChars || require('./llm').PURPOSES[llmOpts.purpose]?.maxInputChars || 0;
   let nudged = false; let forceTask = false;   // «OO에게 요청해줘» 에 카드 없이 답했을 때 한 번 되돌린다(아래)
+  // ── 업무 목록(P1-A) ── 부탁받은 수는 사용자 말에서 먼저 센다. 말에 없을 때만 모델이 적은 수.
+  const lastText = userTexts[userTexts.length - 1] || '';
+  const prevAnswer = messages.filter((m) => m.role === 'assistant' && typeof m.content === 'string').map((m) => m.content).pop() || '';
+  const lang = require('./cueOutputGuard').langOf(lastText);
+  const saidCount = Count.expectedCount(lastText, prevAnswer);
+  const list = { goal: '', requested: null };   // 마지막 create_task_list 가 준 목표·개수
+  const mergeFrom = draft && Count.isFillRest(lastText) ? draft.batch : null;   // [나머지 담기] — 이미 담긴 줄에 이어 붙인다
+  const tasksIn = () => accepted.filter((x) => x.tool === 'create_task');
+  const want = () => saidCount || list.requested;
+  let recounted = false; let firstTry = null; let forceList = false; let schedNudged = false;
+  // 문맥·찾기 결과의 금액 — 사용자가 말하지 않았으면 업무 글에 넣지 않는다(7장). 붙인·읽은 파일은 사용자가 준 자료라 뺀다.
+  let seenText = messages.filter((m) => m.role === 'system' && typeof m.content === 'string' && m.content.startsWith('[컨텍스트]')).map((m) => m.content).join('\n');
+  const noMoney = (a) => ({ ...a, ...Object.fromEntries(['title', 'description'].filter((k) => a[k]).map((k) => [k, TL.stripSeenMoney(a[k], userTexts.join('\n'), seenText)])) });
+  if (saidCount >= 8) llmOpts = { ...llmOpts, maxTokens: 6000 };   // 긴 목록이 답 상한에서 잘리지 않게(상한일 뿐 — 짧으면 비용 그대로)
+  const superseded = () => (draft && (mergeFrom || tasksIn().length >= 2) ? { supersedes: { turnId: draft.turnId, cardIdx: draft.cardIdx } } : {});
   const done = async (content) => {
-    const out = accepted.length ? await finalizeProposals(p, accepted) : [];
-    return { content: content || '', usage, reads, ...(out.length ? { proposal: out[0], proposals: out } : {}) };
+    const n = tasksIn().length;
+    const out = accepted.length ? await finalizeProposals(p, accepted, { goal: list.goal, want: n ? want() : null, lang, mergeFrom: n ? mergeFrom : null }) : [];
+    const batch = out.find((x) => x.tool === 'task_batch');
+    return { content: content || (batch ? TL.readyLine(batch.candidates.length, lang) : ''), usage, reads, ...(out.length ? { proposal: out[0], proposals: out, ...superseded() } : {}) };
   };
+  // «전부 추가해 줘» — 저장된 목록을 서버가 그대로 올린다(AI 0회)
+  if (TL.canRepost(draft, lastText)) return { ...TL.repost(draft, lang), usage, reads };
   for (let round = 1; round <= MAX_ROUNDS; round += 1) {
     const overBudget = reads.length >= MAX_READS || Date.now() - started > MAX_MS || round === MAX_ROUNDS;
     // 예산이 끝나면 쓰기 도구만 허용한다 — 더 찾지 말고 지금 아는 것으로 답하거나 제안하게.
@@ -701,7 +734,7 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
       onDelta: (t) => { if (searching) return; streamed = true; onEvent('delta', t); },
       onToolStart: (name) => { if (READ_TOOLS.has(name)) toSearching(); },
     } : {};
-    const choice = forceTask ? TASK_ONLY_CHOICE : overBudget ? WRITE_ONLY_CHOICE : null;
+    const choice = forceList ? TL.LIST_ONLY : forceTask ? TASK_ONLY_CHOICE : overBudget ? WRITE_ONLY_CHOICE : null;
     const r = await callLLM({ ...llmOpts, ...(fileChars && baseMax ? { maxInputChars: baseMax + fileChars } : {}), ...streamOpts, messages: msgs, tools: TOOL_SCHEMAS, ...(choice ? { toolChoice: choice } : {}) });
     last = r;
     usage = { input_tokens: usage.input_tokens + (r.input_tokens || 0), cached_tokens: usage.cached_tokens + (r.cached_tokens || 0),
@@ -719,15 +752,42 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
         msgs.push({ role: 'system', content: '[다시] 사용자의 방금 말은 «그 사람을 담당자로 한 업무를 만들어 달라» 는 뜻이다(메시지·메일 발송이 아니다). 되묻지 말고 create_task 를 지금 부른다 — 담당자를 [멤버] 에서 확실히 못 맞추면 assignee_name 에 사용자가 말한 그대로(«대표님» 등), 요청·부탁이면 as_request:true. 답에는 카드에서 담당자를 확인해 실행하면 된다고 한 문장.' });
         continue;
       }
+      // 업무 N개를 부탁했는데 카드 없이 글로 답했다 — 한 번만 되돌려 목록으로 받는다
+      if (!recounted && !accepted.length && round < MAX_ROUNDS && saidCount >= 2 && Count.wantsCreate(lastText) && (Count.mentionsTask(lastText) || draft)) {
+        recounted = true; forceList = true;
+        if (onEvent && streamed) onEvent('reset');
+        msgs.push({ role: 'assistant', content: r.content || '' }, { role: 'system', content: TL.needListNote(saidCount) });
+        continue;
+      }
+      // 때마다 해 달라는 부탁 같은데 예약 도구를 안 불렀다 — 한 번만 되묻는다(판정은 모델)
+      if (!schedNudged && !accepted.length && round < MAX_ROUNDS && Sched.looksLikeSchedule(lastText)) {
+        schedNudged = true;
+        if (onEvent && streamed) onEvent('reset');
+        msgs.push({ role: 'assistant', content: r.content || '' }, { role: 'system', content: `[다시] 방금 말이 «때마다 ○○ 해 달라» 는 부탁이면 ${TL.SCHEDULE_TOOL} 를 지금 부른다. 아니면 방금 답을 그대로 다시 쓴다.` });
+        continue;
+      }
       return await done(r.content);
     }
-    forceTask = false;
+    forceTask = false; const wasForcedList = forceList; forceList = false;
+
+    // 아직 안 되는 예약 요청 — 정해진 답 + 종류만 기록. 같은 말에 다른 부탁(카드)이 있으면 그 카드는 살린다.
+    if (calls.some((c) => c?.function?.name === TL.SCHEDULE_TOOL)) {
+      const kind = (await Sched.record(p.businessId, lastText)).kind;
+      if (onEvent && streamed) onEvent('reset');
+      const others = calls.filter((c) => WRITE_TOOLS.has(c?.function?.name));
+      for (const w of others.slice(0, MAX_WRITES)) {
+        let args = {}; try { args = JSON.parse(w.function.arguments || '{}'); } catch { args = {}; }
+        const pr = await proposeOne(p, w.function.name, w.function.name === 'create_task' ? noMoney(args) : args, { lastText, userText: userTexts.join('\n'), taskCount: others.length });
+        if (pr.proposal) accepted.push(pr.proposal);
+      }
+      return { ...(await done(Sched.replyFor(lang))), schedule_kind: kind };
+    }
 
     // 쓰기 호출이 있으면 그 라운드의 쓰기를 **전부** 제안으로(실행 X). 같은 라운드의 읽기는 버린다.
-    const writes = calls.filter((c) => WRITE_TOOLS.has(c?.function?.name) || isAlias(c?.function?.name) || cueHigh.HIGH_TOOLS.has(c?.function?.name));
+    const writes = calls.filter((c) => WRITE_TOOLS.has(c?.function?.name) || isAlias(c?.function?.name) || cueHigh.HIGH_TOOLS.has(c?.function?.name) || c?.function?.name === TL.LIST_TOOL);
     if (writes.length) {
       const replies = [];
-      let rejected = 0;
+      let rejected = 0; let rowErrors = [];
       // 고위험(고객 보관·삭제)은 한 답에 **한 장만, 혼자서만** — 다른 쓰기와 섞이거나 2장 이상이면 전부 빼고 하나씩 되묻는다(Fable FIX-5)
       const isHigh = (w) => cueHigh.HIGH_TOOLS.has(w?.function?.name);
       const highAlone = writes.length === 1 && isHigh(writes[0]) && !accepted.length;
@@ -736,6 +796,15 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
       const isTask = (w) => w?.function?.name === 'create_task';
       let otherSeen = 0;
       for (const w of writes) {
+        if (w.function.name === TL.LIST_TOOL) {
+          let a = {}; try { a = JSON.parse(w.function.arguments || '{}'); } catch { a = {}; }
+          if (a.use_saved_list && draft && !(a.tasks || []).length && !accepted.length) { if (onEvent && streamed) onEvent('reset'); return { ...TL.repost(draft, lang), usage, reads }; }
+          const got = await TL.readList(p, a, { proposeOne, seenText, ctx: { lastText, userText: userTexts.join('\n') } });
+          for (const x of got.proposals) { const key = proposalKey(x); if (!seen.has(key)) { seen.add(key); accepted.push(x); } }
+          list.goal = got.goal || list.goal; list.requested = got.requested || list.requested; rowErrors = [...rowErrors, ...got.errors];
+          replies.push({ id: w.id, out: { ok: !got.errors.length, listed: got.proposals.length, ...(got.errors.length ? { rejected: got.errors } : { note: 'Shown to the user as one draft list (nothing created yet).' }) } });
+          continue;
+        }
         const task = isTask(w);
         const nTask = accepted.filter((x) => x.tool === 'create_task').length;
         const nOther = accepted.length - nTask;
@@ -755,7 +824,7 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
         if (!task) otherSeen += 1;
         let args = {};
         try { args = JSON.parse(w.function.arguments || '{}'); } catch { args = {}; }
-        const pr = isHigh(w) ? await cueHigh.propose(p, w.function.name, args) : await proposeOne(p, w.function.name, args, {
+        const pr = isHigh(w) ? await cueHigh.propose(p, w.function.name, args) : await proposeOne(p, w.function.name, task ? noMoney(args) : args, {
           lastText: userTexts[userTexts.length - 1] || '', userText: userTexts.join('\n'),
           taskCount: writes.filter(isTask).length,
         });
@@ -768,6 +837,22 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
           replies.push({ id: w.id, out: { ok: false, error: pr.error } });
         }
       }
+      // 부탁받은 개수와 대조 — 다르면 한 번만 다시 받는다. 두 번째가 더 멀면 첫 번째를 쓴다. 그래도 모자라면 카드가 «N개 중 k개» 를 말한다.
+      const n = tasksIn().length; const target = want();
+      if (firstTry && (!target || Math.abs(n - target) > Math.abs(firstTry.tasks.length - target))) {
+        const rest = accepted.filter((x) => x.tool !== 'create_task'); accepted.length = 0; accepted.push(...firstTry.tasks, ...rest); list.goal = firstTry.goal || list.goal;
+      }
+      if (!recounted && round < MAX_ROUNDS && ((target && (n || rowErrors.length) && n !== target) || rowErrors.length)) {
+        recounted = true; forceList = true; firstTry = { tasks: tasksIn(), goal: list.goal };
+        const rest = accepted.filter((x) => x.tool !== 'create_task'); accepted.length = 0; accepted.push(...rest); seen.clear(); rest.forEach((x) => seen.add(proposalKey(x)));
+        if (onEvent && streamed) onEvent('reset');
+        llmOpts = { ...llmOpts, maxTokens: 6000 };
+        msgs.push({ role: 'assistant', content: r.content || null, tool_calls: writes });
+        for (const x of replies) { msgs.push({ role: 'tool', tool_call_id: x.id, content: JSON.stringify(x.out).slice(0, RESULT_CHARS) }); }
+        msgs.push({ role: 'system', content: TL.recountNote(target || n + rowErrors.length, n, rowErrors) });
+        continue;
+      }
+      if (wasForcedList && !rejected) return await done('');   // 되돌린 라운드의 글은 비어 있다 — 센 값으로 한 줄
       // 모두 받아들였으면 끝 — 거절이 있으면 이유를 주고 한 번 더(설명하거나 고쳐서 다시 제안). 받아 둔 카드는 남는다.
       if (!rejected) return await done(r.content);
       if (onEvent) { searching = false; toSearching(); }
@@ -791,7 +876,7 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
       }
       guard?.noteToolResult(out);
       const result = JSON.stringify(out).slice(0, isFile ? FILE_RESULT_CHARS : RESULT_CHARS);
-      if (isFile) fileChars += result.length;
+      if (isFile) fileChars += result.length; else seenText += `\n${result}`;
       msgs.push({ role: 'tool', tool_call_id: c.id, content: result });
     }
   }
@@ -863,10 +948,12 @@ async function executeTool(actor, businessId, name, rawParams, opts = {}) {
 }
 
 module.exports = {
+  buildTaskBatch,
   TOOL_SCHEMAS,
   WRITE_TOOLS,
   READ_TOOLS,
   HIGH_TOOLS: cueHigh.HIGH_TOOLS,
+  LOCAL_TOOLS: TL.LOCAL_TOOLS,
   ALIASES,
   principalOf,
   buildToolSystemContext,

@@ -378,7 +378,9 @@
       "retypeName": "지우려면 고객 이름 «{{name}}» 을 그대로 입력하세요",
       "askSign": "서명 받기",
       "openSource": "원본 열기",
-      "errConvert": "이 파일은 글자 그대로 옮길 수 없어요. 원본을 docx 나 글자가 들어 있는 PDF 로 받아 다시 시도해 주세요."
+      "errConvert": "이 파일은 글자 그대로 옮길 수 없어요. 원본을 docx 나 글자가 들어 있는 PDF 로 받아 다시 시도해 주세요.",
+      "moreFields": "더 보기",
+      "moreFilled": "적힌 칸 {{n}}"
     },
     "backToGuide": "안내로 돌아가기",
     "cueEmptyHint": "현재 워크스페이스의 고객·업무·일정·회의를 기반으로 답변합니다. 다른 워크스페이스 데이터는 보지 않습니다.",
@@ -798,7 +800,15 @@
       "noConnection": "구글 캘린더가 연결돼 있지 않아 PlanQ 에만 저장했어요."
     },
     "codeCopy": "복사",
-    "codeCopied": "복사됨"
+    "codeCopied": "복사됨",
+    "tasks": {
+      "summary": "이 대화에서 만든 업무 {{total}}개 중",
+      "done": "완료 {{n}}",
+      "late": "지연 {{n}}",
+      "canceled": "취소 {{n}}",
+      "hidden": "볼 수 없는 업무 {{n}}건",
+      "more": "{{n}}개 더 보기"
+    }
   },
   "cue": {
     "title": "Cue 도움말",

@@ -13,6 +13,7 @@ import { apiFetch } from '../contexts/AuthContext';
 import { onSocket } from '../services/socket';
 import { mapApiError } from '../utils/apiError';
 import type { CueProposal, CueActionResult } from '../components/Common/CueActionCard';
+import type { CueThreadTasks } from '../components/Common/CueTaskStates';
 import { isNativeApp } from '../services/native';
 
 export interface CueTurn {
@@ -42,6 +43,8 @@ export interface CueTurnAction {
   result?: CueActionResult;                           // 실행 결과 (딥링크용)
   /** 저장된 «안 누른 카드» 가 오래돼 실행할 수 없다(서버 판정 — 화면은 시계를 계산하지 않는다) */
   expired?: boolean;
+  /** 이 카드로 만든 업무 번호 전부 — 서버가 적는다(일부만 추가된 묶음이면 지금까지 만든 것) */
+  created_ids?: number[];
 }
 
 /** 대화 기록 옵션 — 없으면(게스트 등) 종전 동작(화면 메모리만). */
@@ -54,13 +57,13 @@ export interface CueThreadSummary { id: number; title: string; last_turn_at: str
 
 interface ServerTurn {
   id: number; q: string; a: string; sources?: Array<{ slug: string; title: string }>;
-  actions?: Array<{ proposal: CueProposal; status: 'pending' | 'done' | 'dismissed'; result?: CueActionResult; expired?: boolean }>;
+  actions?: Array<{ proposal: CueProposal; status: 'pending' | 'done' | 'dismissed'; result?: CueActionResult; expired?: boolean; created_ids?: number[] }>;
   files?: CueFileRef[]; log_id?: number | null; feedback?: 'helpful' | 'not_helpful' | null; correction?: 'active' | 'pending' | null;
 }
 const fromServer = (t: ServerTurn): CueTurn => ({
   id: t.id, q: t.q, a: t.a, sources: t.sources || [], logId: t.log_id ?? null,
   feedback: t.feedback || undefined, correction: t.correction || undefined,
-  actions: (t.actions || []).length ? (t.actions || []).map((c) => ({ proposal: c.proposal, status: c.status, result: c.result, expired: !!c.expired })) : undefined,
+  actions: (t.actions || []).length ? (t.actions || []).map((c) => ({ proposal: c.proposal, status: c.status, result: c.result, expired: !!c.expired, created_ids: c.created_ids })) : undefined,
   files: (t.files || []).length ? t.files : undefined,
 });
 /** 이어 보기 기준 — 마지막 대화가 이 안이면 열 때 이어서, 넘으면 새 대화(D13) */
@@ -171,6 +174,8 @@ export function useCueChat(opts: Options) {
   const turnsRef = useRef<CueTurn[]>([]);
   // 이어 쓰는 대화 번호(드로어) — submit 클로저가 옛 값을 읽지 않게 ref
   const threadIdRef = useRef<number | null>(null);
+  const pendingSignalRef = useRef(false);   // 흘려받는 중에 온 신호 — 끝난 뒤 처리(흐르는 글을 덮지 않는다)
+  const refreshRef = useRef<(() => Promise<void>) | null>(null);   // 아래에서 만드는 refresh 를 카드 실행 뒤에 부른다
   // 피드백·바로잡음을 저장된 턴에 한 번 기록(실패 무해 — 화면은 이미 바뀌었다)
   const patchTurn = (id: number, body: Record<string, string>) => {
     apiFetch(`/api/cue/turns/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
@@ -229,6 +234,7 @@ export function useCueChat(opts: Options) {
         q: tn.q, a: tn.a,
         actions: (tn.actions || []).filter((x) => x.status === 'done' && x.result && !x.result.replayed).map((x) => ({
           tool: x.result!.tool, entity_type: x.result!.entity_type, entity_id: x.result!.entity_id,
+          ...(x.result!.task_ids?.length ? { entity_ids: x.result!.task_ids } : {}),
           title: String(x.proposal.params?.title ?? x.proposal.params?.name ?? ''),
         })),
         ...(tn.files?.length ? { file_ids: tn.files.map((f) => f.id) } : {}),
@@ -300,6 +306,8 @@ export function useCueChat(opts: Options) {
       const actions: CueTurnAction[] = raw
         .filter((pa): pa is CueProposal => !!pa && typeof pa === 'object' && !!(pa as CueProposal).tool && !!(pa as CueProposal).card)
         .map((proposal) => ({ proposal, status: 'pending' as const }));
+      // 새 업무 목록은 앞 초안을 대신한다(서버가 앞 카드를 닫는다) — 받기가 끝나면 한 번 다시 읽어 맞춘다
+      if (histOn && data?.turn_id && actions.some((x) => x.proposal.tool === 'task_batch')) pendingSignalRef.current = true;
       if (histOn && data?.thread_id && hSurface === 'drawer') { threadIdRef.current = data.thread_id; setThreadId(data.thread_id); }
       setTurns((prev) => prev.map((tn, i) => i === prev.length - 1
         ? {
@@ -357,11 +365,8 @@ export function useCueChat(opts: Options) {
   }, [setTurns]);
   const onActionExecuted = useCallback((turnIdx: number, cardIdx: number, r: CueActionResult) => {
     setAction(turnIdx, cardIdx, { status: 'done', result: r });
-    // 업무 묶음은 execute-action 을 거치지 않는다(다른 문) — 저장된 턴이면 «완료» 만 기록해 다른 기기·나중에도 완료로 보이게
-    const tn = turnsRef.current[turnIdx];
-    if (tn?.id && r.tool === 'task_batch') {
-      apiFetch(`/api/cue/turns/${tn.id}/cards/${cardIdx}/done`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ result: r }) }).catch(() => null);
-    }
+    // 저장된 카드의 «완료»·만든 번호는 서버가 이미 적었다 — 다시 읽어 그 자리를 «지금 상태» 로 바꾼다
+    if (turnsRef.current[turnIdx]?.id && r.entity_type === 'task') void refreshRef.current?.();
   }, [setAction]);
 
   const onActionDismiss = useCallback((turnIdx: number, cardIdx: number) => {
@@ -372,18 +377,19 @@ export function useCueChat(opts: Options) {
 
   // ══ 대화 기록(docs/CUE_HISTORY_SYNC_DESIGN.md §2-1 · §3) ══════════════════════════════
   const [threadId, setThreadId] = useState<number | null>(null);
+  // 이 대화에서 만든 업무의 지금 상태 — 서버가 읽을 때마다 권한을 다시 본 값
+  const [tasks, setTasks] = useState<CueThreadTasks | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [historyError, setHistoryError] = useState(false);
   const [recent, setRecent] = useState<CueThreadSummary[]>([]);
   const submittingRef = useRef(false);
   submittingRef.current = submitting;
-  const pendingSignalRef = useRef(false);   // 흘려받는 중에 온 신호 — 끝난 뒤 처리(흐르는 글을 덮지 않는다)
   const bizRef = useRef(businessId ?? null);
   bizRef.current = businessId ?? null;
 
   const turnsUrl = (id: number, q: string) => `/api/cue/threads/${id}/turns${q}`;
-  type TurnsResp = { thread: { id: number; kind: string; business_id: number | null }; turns: ServerTurn[]; has_more: boolean };
+  type TurnsResp = { thread: { id: number; kind: string; business_id: number | null }; turns: ServerTurn[]; has_more: boolean; tasks?: CueThreadTasks };
   const readJson = async <T,>(url: string): Promise<T | null> => {
     const r = await apiFetch(url);
     if (r.status === 404) return null;
@@ -393,7 +399,7 @@ export function useCueChat(opts: Options) {
   };
 
   const newThread = useCallback(() => {
-    threadIdRef.current = null; setThreadId(null); setHasMore(false);
+    threadIdRef.current = null; setThreadId(null); setHasMore(false); setTasks(null);
     setTurns([]);
   }, [setTurns]);
 
@@ -416,7 +422,7 @@ export function useCueChat(opts: Options) {
       const d = await readJson<TurnsResp>(turnsUrl(id, '?limit=30'));
       // 다른 워크스페이스 대화면 그리지 않는다(워크스페이스 계약 4) — 새 대화로
       if (!d || (d.thread.kind === 'workspace' && Number(d.thread.business_id) !== Number(bizRef.current))) { newThread(); return; }
-      threadIdRef.current = d.thread.id; setThreadId(d.thread.id); setHasMore(!!d.has_more);
+      threadIdRef.current = d.thread.id; setThreadId(d.thread.id); setHasMore(!!d.has_more); setTasks(d.tasks || null);
       setTurns(d.turns.map(fromServer)); setHistoryError(false);
     } catch { setHistoryError(true); }
     finally { setLoadingHistory(false); }
@@ -428,8 +434,8 @@ export function useCueChat(opts: Options) {
     try {
       const d = await readJson<TurnsResp | null>(`/api/cue/threads/by-subject?surface=${hSurface}&subject_id=${hSubject}`);
       if (submittingRef.current) return;
-      if (!d) { if (!turnsRef.current.some((t) => !t.id)) setTurns([]); setHasMore(false); return; }
-      threadIdRef.current = d.thread.id; setThreadId(d.thread.id); setHasMore(!!d.has_more);
+      if (!d) { if (!turnsRef.current.some((t) => !t.id)) setTurns([]); setHasMore(false); setTasks(null); return; }
+      threadIdRef.current = d.thread.id; setThreadId(d.thread.id); setHasMore(!!d.has_more); setTasks(d.tasks || null);
       // 화면에만 있는 턴(오류·저장 실패)은 뒤에 남긴다
       const local = turnsRef.current.filter((t) => !t.id && !t.loading);
       setTurns([...d.turns.map(fromServer), ...local]);
@@ -451,9 +457,22 @@ export function useCueChat(opts: Options) {
       const minId = fetched.length ? fetched[0].id! : Infinity;
       const older = turnsRef.current.filter((t) => t.id && t.id < minId);
       const local = turnsRef.current.filter((t) => !t.id && !t.loading);
-      setTurns([...older, ...fetched, ...local]);
+      setTurns([...older, ...fetched, ...local]); setTasks(d.tasks || null);
     } catch { /* 다음 신호·복귀 때 다시 */ }
   }, [hKind, hSurface, loadSubject, newThread, setTurns]);
+
+  refreshRef.current = refresh;
+
+  // 만든 업무가 바뀌면(다른 사람이 완료 등) 상태를 다시 읽는다 — 업무가 있는 대화만, 한꺼번에 온 신호는 한 번으로
+  const hasTasks = !!tasks;
+  useEffect(() => {
+    if (!hKind || !hasTasks) return undefined;
+    let timer = 0;
+    const bump = () => { window.clearTimeout(timer); timer = window.setTimeout(() => { if (document.visibilityState === 'visible') void refreshRef.current?.(); }, 600); };
+    const offs = [onSocket('task:updated', bump), onSocket('task:deleted', bump)];
+    window.addEventListener('inbox:refresh', bump);
+    return () => { window.clearTimeout(timer); offs.forEach((f) => f()); window.removeEventListener('inbox:refresh', bump); };
+  }, [hKind, hasTasks]);
 
   const loadOlder = useCallback(async () => {
     const id = threadIdRef.current;
@@ -525,6 +544,7 @@ export function useCueChat(opts: Options) {
     setSubmitting,
     submit, sendAnswerFeedback, sendCorrection, onActionExecuted, onActionDismiss,
     // 대화 기록
+    tasks,
     threadId, hasMore, loadingHistory, historyError, recent,
     newThread, openThread, loadOlder, refresh, startDrawer, loadRecent,
   };

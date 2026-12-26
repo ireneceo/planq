@@ -8,6 +8,7 @@ const { authenticateToken } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { requestScope, staleResponse } = require('../middleware/workspaceContext');
 const H = require('../services/cueHistory');
+const TL = require('../services/cueTaskList');
 const { workspaceUsable } = require('../services/cueWorkspaceAccess');
 
 const router = express.Router();
@@ -34,6 +35,20 @@ async function loadReadableThread(req, id) {
   const th = await CueThread.findOne({ where: { id, user_id: req.user.id } });
   if (!th || !(await H.threadReadable(req, th))) return null;
   return th;
+}
+
+/** 대화 응답 한 벌 — tasks = 이 대화에서 만든 업무의 지금 상태(읽을 때마다 권한을 다시 본다 · AI 0회 · P1-A) */
+async function threadPayload(req, th, rows, hasMore) {
+  const now = Date.now();
+  const turns = rows.map((t) => H.serializeTurn(t, now));
+  const tasks = await TL.attachTasks(req, th, turns);
+  return { thread: H.serializeThread(th), turns, has_more: hasMore, ...(tasks ? { tasks } : {}) };
+}
+/** 턴 하나 응답 — 못 보게 된 업무의 제목은 여기서도 지운다 */
+async function oneTurn(req, got) {
+  const turn = H.serializeTurn(got.turn);
+  await TL.attachTasks(req, got.th, [turn]);
+  return turn;
 }
 
 const intParam = (v) => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : null; };
@@ -81,8 +96,7 @@ router.get('/threads/by-subject', ownerOnly, async (req, res, next) => {
     if (!th) return successResponse(res, null);
     const rows = await CueTurn.findAll({ where: { thread_id: th.id, user_id: req.user.id }, order: [['id', 'DESC']], limit: 31 });
     const hasMore = rows.length > 30;
-    const now = Date.now();
-    return successResponse(res, { thread: H.serializeThread(th), turns: rows.slice(0, 30).reverse().map((t) => H.serializeTurn(t, now)), has_more: hasMore });
+    return successResponse(res, await threadPayload(req, th, rows.slice(0, 30).reverse(), hasMore));
   } catch (e) { return next(e); }
 });
 
@@ -107,8 +121,7 @@ router.get('/threads/:id/turns', ownerOnly, async (req, res, next) => {
       hasMore = desc.length > limit;
       rows = desc.slice(0, limit).reverse();
     }
-    const now = Date.now();
-    return successResponse(res, { thread: H.serializeThread(th), turns: rows.map((t) => H.serializeTurn(t, now)), has_more: hasMore });
+    return successResponse(res, await threadPayload(req, th, rows, hasMore));
   } catch (e) { return next(e); }
 });
 
@@ -144,7 +157,7 @@ router.patch('/turns/:id', ownerOnly, async (req, res, next) => {
     if (!Object.keys(patch).length) return errorResponse(res, 'invalid_request', 400);
     await got.turn.update(patch);
     H.emitChanged(req, req.user.id, { kind: got.th.kind, business_id: got.th.business_id || null, thread_id: Number(got.th.id), turn_id: Number(got.turn.id), change: 'feedback' });
-    return successResponse(res, H.serializeTurn(got.turn));
+    return successResponse(res, await oneTurn(req, got));
   } catch (e) { return next(e); }
 });
 
@@ -162,7 +175,7 @@ router.post('/turns/:id/cards/:idx/dismiss', ownerOnly, async (req, res, next) =
     actions[idx] = { ...actions[idx], status: 'dismissed' };
     await got.turn.update({ actions });
     H.emitChanged(req, req.user.id, { kind: got.th.kind, business_id: got.th.business_id || null, thread_id: Number(got.th.id), turn_id: Number(got.turn.id), change: 'card' });
-    return successResponse(res, H.serializeTurn(got.turn));
+    return successResponse(res, await oneTurn(req, got));
   } catch (e) { return next(e); }
 });
 
@@ -180,13 +193,28 @@ router.post('/turns/:id/cards/:idx/done', ownerOnly, async (req, res, next) => {
     const card = actions[idx];
     if (!card) return errorResponse(res, 'not_found', 404);
     if (!card.proposal || card.proposal.tool !== 'task_batch') return errorResponse(res, 'card_mismatch', 400);
-    if (card.status !== 'pending') return successResponse(res, H.serializeTurn(got.turn));
+    if (card.status !== 'pending') return successResponse(res, await oneTurn(req, got));
     const r = (req.body && req.body.result) || {};
     const n = (v) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : null);
     actions[idx] = { ...card, status: 'done', result: { tool: 'task_batch', entity_type: 'task', entity_id: n(r.entity_id), open_url: '/tasks', count: n(r.count) || 0 } };
     await got.turn.update({ actions });
     H.emitChanged(req, req.user.id, { kind: got.th.kind, business_id: got.th.business_id || null, thread_id: Number(got.th.id), turn_id: Number(got.turn.id), change: 'card' });
-    return successResponse(res, H.serializeTurn(got.turn));
+    return successResponse(res, await oneTurn(req, got));
+  } catch (e) { return next(e); }
+});
+
+// PATCH /api/cue/turns/:id/cards/:idx { goal?, rows:[{idx,…}] } — 아직 추가 전인 업무 목록을 고친 그대로 저장(P1-A).
+//   «전부 추가해 줘» 가 고치기 전 목록을 올리지 않게 하고, 다른 기기에서도 고친 목록이 보이게 한다. 아무것도 만들지 않는다.
+// audit-exempt: 본인만 보는 사적 대화 기록의 초안 — 업무 데이터는 안 바뀐다(만들기는 /api/tasks/ai-create/confirm 이 감사)
+router.patch('/turns/:id/cards/:idx', ownerOnly, async (req, res, next) => {
+  try {
+    const id = intParam(req.params.id); const idx = Number(req.params.idx);
+    const got = id && await loadOwnTurn(req, id);
+    if (!got || !Number.isInteger(idx) || idx < 0) return errorResponse(res, 'not_found', 404);
+    const { goal, rows } = req.body || {};
+    const http = await TL.saveEdits(req, { turnId: id, cardIdx: idx, goal, rows });
+    if (http !== 200) return errorResponse(res, http === 409 ? 'card_not_pending' : 'not_found', http);
+    return successResponse(res, { saved: true });
   } catch (e) { return next(e); }
 });
 

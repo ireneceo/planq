@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import PlanQSelect from '../Common/PlanQSelect';
+import SingleDateField from '../Common/SingleDateField';
 import { CalendarIcon, ClockIcon } from '../Common/Icons';
 // 반복 규칙 라벨은 단일 원천에서만 온다 (운영 #347 — 3벌 하드코딩 제거).
 import { formatRRuleLabel } from '../../utils/recurrence';
@@ -104,12 +105,18 @@ interface Props {
   hideRecurrence?: boolean;
   /** 사람이 «2번» 이라고 부를 번호(템플릿에서 고쳐 넣기 — AI 지시와 같은 번호, 1부터). 없으면 안 보인다. */
   number?: number;
+  /** 한 줄로 좁게(Cue 대화 묶음) — 담당·마감은 글자로만 보이고 고치는 칸은 펼친 곳에 있다. 폰에서 추가 단추가 첫 화면에 들게. */
+  compact?: boolean;
+  /** 마감이 사용자가 말한 날짜가 아니라 Cue 의 제안이다 */
+  dueSuggested?: boolean;
+  /** 펼쳤을 때 설명 자리에 대신 그릴 것(«담당자에게 보이는 글») */
+  detailExtra?: React.ReactNode;
 }
 
 // 셀렉트에서 '새로 만들기' 를 나타내는 자리표 — 실제 id 와 섞이지 않게 숫자가 아닌 값을 쓴다.
 const NEW_GROUP = '__new__';
 
-export default function AiCandidateCard({ candidate: c, members, baseDate, onChange, hasProject = false, workstreams = [], onCreateGroup, hideRecurrence = false, number }: Props) {
+export default function AiCandidateCard({ candidate: c, members, baseDate, onChange, hasProject = false, workstreams = [], onCreateGroup, hideRecurrence = false, number, compact = false, dueSuggested = false, detailExtra }: Props) {
   const { t } = useTranslation('qtask');
   // 정기 루틴 선택지 — raw <select> 금지 규칙에 따라 PlanQSelect 로 그린다 (health-check 항목).
   // 운영 #263 — 담당자 이름 해석의 단일 규칙.
@@ -169,12 +176,12 @@ export default function AiCandidateCard({ candidate: c, members, baseDate, onCha
     ? formatRRuleLabel(c.recurrence_rule, ruleAnchorDate, t as unknown as TFunction)
     : (c.recurrence && c.recurrence !== 'none' ? (recurOptions.find(o => o.value === c.recurrence)?.label || '') : ''));
   const dateText = hasDue
-    ? (dur === 0 ? fmtMd(startDateStr) : `${fmtMd(startDateStr)}–${fmtMd(dueDateStr)}`)
+    ? (compact ? fmtMd(dueDateStr) : dur === 0 ? fmtMd(startDateStr) : `${fmtMd(startDateStr)}–${fmtMd(dueDateStr)}`)
     : (c.start_offset_days === null ? t('ai.noDate', '날짜 없음') : t('ai.noDue', '마감 없음'));
 
   return (
     <Card $disabled={!c.selected} data-testid="ai-candidate-row">
-      <CardHeader>
+      <CardHeader $compact={compact}>
         <Checkbox
           type="checkbox"
           checked={c.selected}
@@ -188,14 +195,16 @@ export default function AiCandidateCard({ candidate: c, members, baseDate, onCha
           title={c.description || c.title}
         />
         {c.vague && <VagueBadge title={t('ai.vagueHint', '결과물 명사가 빠진 것 같아요. 예: "디자인" → "메인 시안 작성"') as string}>⚠</VagueBadge>}
-        <RowMeta>
+        <RowMeta $compact={compact}>
           {c.is_milestone && <DetailChip>{t('ai.milestone', '주요')}</DetailChip>}
           {nonDefaultPriority && <PriChip $p={c.priority}>{t(`importance.${c.priority}`, c.priority) as string}</PriChip>}
           {recurLabel && <InfoChip title={c.recurrence_rule || ''}>{recurLabel}</InfoChip>}
           {c.completed && <InfoChip>{t('ai.completedChip', '완료로 추가')}</InfoChip>}
           <RowDate data-testid="ai-row-date">{dateText}</RowDate>
           {c.estimated_hours != null && <RowHours>{c.estimated_hours}h</RowHours>}
-          <AssigneeInline>
+          {dueSuggested && hasDue && <InfoChip data-testid="ai-due-suggested" title={t('ai.dueSuggestedHint', '말씀하신 날짜가 아니라 Cue 가 제안한 날짜예요') as string}>{t('ai.dueSuggested', '제안')}</InfoChip>}
+          {compact && <CompactWho data-testid="ai-row-who">{c.assignee_user_id ? assigneeLabel(c.assignee_user_id) : t('ai.assigneeMeShort', '나')}</CompactWho>}
+          {!compact && <AssigneeInline>
             <PlanQSelect
               size="sm"
               variant="inline"
@@ -216,7 +225,7 @@ export default function AiCandidateCard({ candidate: c, members, baseDate, onCha
               }}
               options={assigneeOptions}
             />
-          </AssigneeInline>
+          </AssigneeInline>}
           <MoreBtn type="button" onClick={() => setDetailOpen(v => !v)} aria-expanded={detailOpen}
             data-testid="ai-row-more"
             aria-label={(detailOpen ? t('ai.detailHide', '상세 접기') : t('ai.detailShow', '상세 설정')) as string}
@@ -235,9 +244,26 @@ export default function AiCandidateCard({ candidate: c, members, baseDate, onCha
         </UnmatchedWarn>
       )}
       {detailOpen && (<>
-      {c.description && <DescLine>{c.description}</DescLine>}
+      {detailExtra ?? (c.description && <DescLine>{c.description}</DescLine>)}
       <CardMetaRow>
-        <MetaItem>
+        {compact && (<>
+          <MetaItem>
+            <MetaLabel>{t('ai.assigneeShort', '담당')}</MetaLabel>
+            <CompactSelect><PlanQSelect size="sm" isClearable placeholder={t('ai.assigneeDefaultMe', '나 (기본)') as string}
+              value={c.assignee_user_id ? { value: String(c.assignee_user_id), label: assigneeLabel(c.assignee_user_id) } : null}
+              onChange={(v) => { const val = (v as { value?: string })?.value; onChange({ assignee_user_id: val ? Number(val) : null }); }}
+              options={assigneeOptions} /></CompactSelect>
+          </MetaItem>
+          <MetaItem>
+            <MetaLabel>{t('ai.dueShort', '마감')}</MetaLabel>
+            <SingleDateField size="sm" value={hasDue ? dueDateStr : ''} onChange={(d) => {
+              const off = d ? Math.round((Date.parse(`${d}T00:00:00Z`) - Date.parse(`${baseDate}T00:00:00Z`)) / 86400000) : null;
+              const st = off == null ? startOff : Math.min(startOff, off);
+              onChange({ due_offset_days: off, start_offset_days: st, duration_days: off == null ? 1 : Math.max(1, off - st) });
+            }} />
+          </MetaItem>
+        </>)}
+        {!compact && <MetaItem>
           <MetaIcon><CalendarIcon size={13} /></MetaIcon>
           {hasDue ? (<>
           <DateRange>{dur === 0 ? fmtMd(startDateStr) : `${fmtMd(startDateStr)} → ${fmtMd(dueDateStr)}`}</DateRange>
@@ -250,7 +276,7 @@ export default function AiCandidateCard({ candidate: c, members, baseDate, onCha
             {t('ai.itemDays', '일')})
           </DurEdit>
           </>) : <DateRange>{c.start_offset_days === null ? t('ai.noDate', '날짜 없음') : t('ai.noDue', '마감 없음')}</DateRange>}
-        </MetaItem>
+        </MetaItem>}
         {c.body && <MetaItem><DetailChip title={String(c.body).replace(/<[^>]*>/g, ' ').slice(0, 200)}>{t('ai.hasBody', '본문 있음')}</DetailChip></MetaItem>}
         <MetaItem>
           <MetaIcon><ClockIcon size={13} /></MetaIcon>
@@ -398,16 +424,20 @@ const Card = styled.div<{ $disabled: boolean }>`
   container-type: inline-size;
 `;
 /* 폰에서는 제목이 한 줄을 다 쓰고 기간·시간·담당자가 아래 줄로 감긴다(제목이 잘려 읽히지 않는 것보다 낫다). */
-const CardHeader = styled.div`
+const CardHeader = styled.div<{ $compact?: boolean }>`
   display: flex; align-items: center; gap: 6px;
+  ${p => p.$compact ? '' : `
   @media (max-width: 640px) { flex-wrap: wrap; row-gap: 2px; }
-  @container (max-width: 480px) { flex-wrap: wrap; row-gap: 2px; }
+  @container (max-width: 480px) { flex-wrap: wrap; row-gap: 2px; }`}
 `;
-const RowMeta = styled.div`
+const CompactWho = styled.span`font-size: 0.75rem; color: #475569; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
+const CompactSelect = styled.div`min-width: 130px;`;
+const RowMeta = styled.div<{ $compact?: boolean }>`
   display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: auto;
+  ${p => p.$compact ? '' : `
   @media (max-width: 640px) { width: 100%; padding-left: 22px; gap: 4px; }
   @container (max-width: 480px) { width: 100%; padding-left: 22px; gap: 4px; }
-  @container (max-width: 300px) { padding-left: 0; flex-wrap: wrap; row-gap: 2px; }
+  @container (max-width: 300px) { padding-left: 0; flex-wrap: wrap; row-gap: 2px; }`}
 `;
 const RowDate = styled.span`
   font-size: 0.75rem; font-weight: 600; color: #334155; white-space: nowrap; font-variant-numeric: tabular-nums;
@@ -439,6 +469,7 @@ const TitleInput = styled.input<{ $vague: boolean }>`
   border: 1px solid transparent;
   border-radius: 4px;
   font-size: 0.875rem; font-weight: 600; color: #0F172A;
+  text-overflow: ellipsis;
   background: transparent;
   ${p => p.$vague && 'background: #FEF3C7; border-color: #FCD34D;'}
   &:focus { outline: none; border-color: #14B8A6; background: #FFFFFF; }

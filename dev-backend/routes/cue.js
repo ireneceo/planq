@@ -13,7 +13,7 @@ const { callLLM, isEnabled } = require('../services/llm');
 
 // #81 Cue 대화형 실행 — 툴 카탈로그·검증·dispatch (services/cue_tools.js).
 //   /help 는 스키마·컨텍스트만 가져가 LLM 에 제안시키고, 실행은 execute-action 에서만.
-const cueTools = require('../services/cue_tools'); const cueFiles = require('../services/cueFiles');
+const cueTools = require('../services/cue_tools'); const cueFiles = require('../services/cueFiles'); const cueTaskList = require('../services/cueTaskList');
 // 킬스위치 — 운영 중 오작동 시 CUE_TOOLS_ENABLED=0 + 재시작으로 즉시 옛 동작(답변만)으로 롤백.
 const CUE_TOOLS_ENABLED = process.env.CUE_TOOLS_ENABLED !== '0';
 
@@ -352,23 +352,24 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
     const sse = cueStream.wantsStream(req) ? cueStream.openCueStream(res, { guard }) : null;
 
     // ★ 고정 지시문 / 매번 바뀌는 컨텍스트를 두 메시지로 — 캐시는 같은 앞부분만 적중하고 도구 목록(≈8.2천 토큰)은 첫 system 뒤에 붙는다(실측 1,408 → 9,728 적중).
+    const taskDraft = CUE_TOOLS_ENABLED && finalMode === 'workspace' && workspaceBizId ? await cueTaskList.loadDraft(req, { businessId: workspaceBizId, panelAllowed }) : null;   // 아직 추가 전인 업무 목록(P1-A)
     const messages = cueFiles.withFileMessages([
       { role: 'system', content: systemPrompt + cueQA.CLASSIFY_INSTRUCTION + (toolRulesInPrefix ? `\n\n${cueTools.toolRulesText()}` : '') },
       ...(ctxBlock ? [{ role: 'system', content: `[컨텍스트]\n${ctxBlock}` }] : []),
       ...require('../services/cueHelpHints').englishAnswerMessages(q),   // 영어 질문 = 영어 답 한 줄 더 (2026-12-20 L1-11)
       ...history.flatMap((h) => [{ role: 'user', content: h.q }, { role: 'assistant', content: historyAnswer(h) }]),
-      { role: 'user', content: q },
+      ...cueTaskList.draftMessages(taskDraft), { role: 'user', content: q },
     ], fileCtx);   // 붙인 파일: 블록은 [컨텍스트] 뒤 별도 몫(Fable B3) · 이미지는 질문 바로 앞 · 질문은 문자열 그대로
 
     // #81 — workspace 모드 + 킬스위치 on 이면 도구를 쓴다. 2026-10-12: 에이전트 카탈로그 위로 접었다(docs/CUE_REGISTRY_FOLD_DESIGN.md) —
     //   읽기는 루프가 실행(상한 라운드 4·읽기 6·12초), 쓰기는 **제안만**(카드). 실행은 execute-action 하나.
     const useTools = CUE_TOOLS_ENABLED && finalMode === 'workspace' && !!workspaceBizId;
     const purpose = finalMode === 'qhelper' ? 'kb_help' : 'kb_answer'; const llmOpts = { ctx: { businessId: workspaceBizId || req.workspaceId }, purpose, temperature: 0.3, fallback: '', cacheKey: `planq-cue-${finalMode}${inApp ? '-app' : ''}`, ...cueFiles.llmOptsFor(fileCtx, purpose) };   // maxTokens 는 덮지 않는다(services/llm.js kb_answer 단일 원천)
-    let content; let fallback; let blocked; let usedModel; let input_tokens; let output_tokens; let cached_tokens = 0; let proposedAction = null; let proposedActions = [];
+    let content; let fallback; let blocked; let usedModel; let input_tokens; let output_tokens; let cached_tokens = 0; let proposedAction = null; let proposedActions = []; let supersedes = null;
     if (useTools) {
-      const conv = await cueTools.converse({ p: await cueTools.principalOf(req.user.id, workspaceBizId, req.user.platform_role), messages, callLLM, llmOpts, guard,
+      const conv = await cueTools.converse({ p: await cueTools.principalOf(req.user.id, workspaceBizId, req.user.platform_role), messages, callLLM, llmOpts, guard, draft: taskDraft,
         ...(sse ? { onEvent: sse.onEvent, isCanceled: sse.gone } : {}) });
-      ({ content = '', fallback = false, blocked } = conv); proposedAction = conv.proposal || null; proposedActions = conv.proposals || (proposedAction ? [proposedAction] : []);
+      ({ content = '', fallback = false, blocked } = conv); supersedes = conv.supersedes || null; proposedAction = conv.proposal || null; proposedActions = conv.proposals || (proposedAction ? [proposedAction] : []);
       ({ model: usedModel, input_tokens, output_tokens, cached_tokens = 0 } = conv.usage || {});
       console.info(`[cue/help usage] rounds=${conv.usage?.rounds || 0} in=${input_tokens || 0} cached=${conv.usage?.cached_tokens || 0} out=${output_tokens || 0} reads=${conv.reads?.length || 0} cards=${proposedActions.length} ${cueFiles.usageLog(fileCtx)} ctx_ms=${ctxMs} round_ms=${(conv.usage?.round_ms || []).join('/')} total_ms=${Date.now() - reqStarted}`);
       if (conv.reads?.length) require('../services/auditService').logAudit(req, { action: 'cue.help_reads', targetType: 'business', targetId: workspaceBizId, businessId: workspaceBizId, newValue: { reads: conv.reads } });
@@ -420,7 +421,7 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
       question: q, cls, lang: String(req.body.lang || 'ko').slice(0, 5), answered: !!answer || !!proposedAction });
     // 응답 칸은 한 벌 — JSON 이면 그대로, 흘려 보내는 중이면 done 이벤트로(화면은 흘린 글을 이 answer 로 덮는다).
     // 대화 기록(본인만 · CUE_HISTORY_SYNC_DESIGN §1-3) — history_on 일 때만 · 떠나 취소된 답은 저장 안 함 · 실패해도 답은 간다(saved:false)
-    const hist = (sse && sse.gone()) ? null : await require('../services/cueHistory').saveTurn(req, { mode: finalMode, businessId: workspaceBizId, panelAllowed, q, answer, sources: wikiSources, proposals: proposedActions, fileIds: fileIds.cur, logId });
+    const hist = (sse && sse.gone()) ? null : await require('../services/cueHistory').saveTurn(req, { mode: finalMode, businessId: workspaceBizId, panelAllowed, q, answer, sources: wikiSources, proposals: proposedActions, fileIds: fileIds.cur, logId, supersedes });
     const payload = {
       answer, mode: finalMode, sources: wikiSources, log_id: logId, ...(hist || {}),
       // proposed_action = 첫 카드(옛 번들 호환) · proposed_actions = 한 답의 카드 전부(최대 3, 서로 독립 — Fable D2)

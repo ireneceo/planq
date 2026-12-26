@@ -31,6 +31,7 @@ const LABELS = {
   create_mail_draft: ['새 메일 초안 만들기', 'Create new mail draft'], convert_file_to_document: ['파일을 문서로 옮기기', 'Turn a file into a document'],
   archive_client: ['고객 보관', 'Archive client'], erase_client: ['고객 삭제', 'Delete client'],
   create_document_draft: ['문서 만들기', 'Create document'], add_task_comment: ['업무 댓글', 'Task comment'],
+  create_task_list: ['업무 여러 개 추가', 'Add several tasks'], note_schedule_request: ['예약 요청', 'Schedule request'],
   // 읽기 — 카드가 없어 화면 번역에는 없다
   search_all: ['전체 찾기', 'Search everything'], search_tasks: ['업무 찾기', 'Find tasks'], get_task: ['업무 열어 보기', 'Open a task'],
   get_task_notes: ['업무 댓글 보기', 'Read task comments'], search_members: ['멤버 찾기', 'Find members'], search_clients: ['고객 찾기', 'Find clients'],
@@ -57,7 +58,7 @@ let known = null;
 function knownNames() {
   if (known) return known;
   const cueTools = require('./cue_tools');
-  const tools = new Set([...require('./agent/registry').TOOLS.map((t) => t.name), ...cueTools.HIGH_TOOLS, ...Object.keys(cueTools.ALIASES)]);
+  const tools = new Set([...require('./agent/registry').TOOLS.map((t) => t.name), ...cueTools.HIGH_TOOLS, ...cueTools.LOCAL_TOOLS, ...Object.keys(cueTools.ALIASES)]);
   const fields = new Set();
   const walk = (o) => {
     if (!o || typeof o !== 'object') return;

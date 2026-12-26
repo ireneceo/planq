@@ -14,8 +14,9 @@ import CueMeetingLink from './CueMeetingLink';
 import CueConvertResult from './CueConvertResult';
 import CueAnswerText from './CueAnswerText';
 import { CueTurnFiles } from './CueAttach';
-import type { CueTurn } from '../../hooks/useCueChat';
+import type { CueTurn, CueTurnAction } from '../../hooks/useCueChat';
 import type { CueActionResult } from './CueActionCard';
+import { CueTasksSummary, CueTaskStateList, type CueThreadTasks } from './CueTaskStates';
 
 interface Props {
   turns: CueTurn[];
@@ -31,16 +32,30 @@ interface Props {
   onOpenSource?: (slug: string) => void;
   /** «틀렸어요» — 워크스페이스 답에 맞는 내용을 보내 지식 카드로(설계 §3 ⑤). 없으면 버튼을 안 그린다 */
   onCorrect?: (turnIdx: number, correct: string, businessId: number) => Promise<{ ok: boolean; message?: string }>;
+  /** 이 대화에서 만든 업무의 지금 상태(서버가 읽을 때마다 권한을 다시 본 값) */
+  tasks?: CueThreadTasks | null;
+  /** 이 대화에 한마디 보내기 — [나머지 담기] */
+  onAsk?: (text: string) => void;
+}
+
+/** 카드가 만든 업무 번호 — 옛 묶음 기록(첫 번호와 개수만)은 아는 번호가 없는 것으로 본다(지어내지 않는다) */
+function madeIds(act: CueTurnAction): number[] {
+  if (act.created_ids?.length) return act.created_ids;
+  const r = act.status === 'done' ? act.result : undefined;
+  if (!r || r.entity_type !== 'task') return [];
+  if (r.task_ids) return r.task_ids;
+  return r.entity_id && (r.tool === 'create_task' || (r.tool === 'task_batch' && r.count === 1)) ? [r.entity_id] : [];
 }
 
 export default function CueTurnList({
-  turns, mode, businessId, onFeedback, onActionExecuted, onActionDismiss, onOpenResult, onOpenSource, onCorrect,
+  turns, mode, businessId, onFeedback, onActionExecuted, onActionDismiss, onOpenResult, onOpenSource, onCorrect, tasks, onAsk,
 }: Props) {
   const { t } = useTranslation('common');
   const { t: tw } = useTranslation('wiki');
 
   return (
     <>
+      {mode === 'workspace' && turns.length > 0 && <CueTasksSummary tasks={tasks} />}
       {turns.map((tn, i) => (
         <TurnRow key={i}>
           <Q>
@@ -64,9 +79,9 @@ export default function CueTurnList({
                 : <CueAnswerText testId="cue-answer" text={tn.a} />}
             {/* #81 — Cue 실행 제안 확인 카드 (workspace 모드) */}
             {/* 한 답에 카드 여러 장(최대 3, 서로 독립) — 카드마다 따로 실행·취소한다(Fable 2026-10-12 D2). 업무 2개 이상은 목록 한 덩이 */}
-            {mode === 'workspace' && !tn.loading && !tn.error && (tn.actions || []).map((act, k) => act.status === 'dismissed' ? null : (
-              <ActionSlot key={k} data-testid="cue-action-slot">
-              {act.status === 'pending' && act.expired ? (
+            {mode === 'workspace' && !tn.loading && !tn.error && (tn.actions || []).map((act, k) => act.status === 'dismissed' && !act.created_ids?.length ? null : (
+              <ActionSlot key={`${tn.id || 'local'}-${k}`} data-testid="cue-action-slot">
+              {act.status === 'dismissed' ? null : act.status === 'pending' && act.expired ? (
                 /* 저장된 오래된 제안 — 실행 대신 한 줄(서버 판정 · docs/CUE_HISTORY_SYNC_DESIGN.md §1-4) */
                 <ActionNote data-testid="cue-card-expired">{tw('history.cardExpired', '오래된 제안이라 실행할 수 없어요. 다시 물어봐 주세요.')}</ActionNote>
               ) : act.status === 'done' && act.result ? (
@@ -130,6 +145,8 @@ export default function CueTurnList({
                 <CueTaskBatch
                   proposal={act.proposal}
                   businessId={businessId}
+                  cardRef={tn.id ? { turnId: tn.id, cardIdx: k } : undefined}
+                  onFillRest={onAsk && i === turns.length - 1 ? onAsk : undefined}
                   onDone={(r) => onActionExecuted(i, k, r)}
                   onDismiss={() => onActionDismiss(i, k)}
                 />
@@ -147,6 +164,10 @@ export default function CueTurnList({
                   }}
                   onDismiss={() => onActionDismiss(i, k)}
                 />
+              )}
+              {/* 이 카드로 만든 업무의 지금 상태 — 줄을 누르면 업무가 열린다 */}
+              {tasks && madeIds(act).length > 0 && (
+                <CueTaskStateList ids={madeIds(act)} tasks={tasks} onOpen={(id) => onOpenResult({ tool: 'create_task', entity_type: 'task', entity_id: id })} />
               )}
               </ActionSlot>
             ))}

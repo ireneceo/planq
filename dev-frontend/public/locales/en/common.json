@@ -378,7 +378,9 @@
       "retypeName": "To delete, type the client name «{{name}}» exactly",
       "askSign": "Get signatures",
       "openSource": "Open original",
-      "errConvert": "This file cannot be copied exactly. Get a docx or a PDF with real text and try again."
+      "errConvert": "This file cannot be copied exactly. Get a docx or a PDF with real text and try again.",
+      "moreFields": "Show more",
+      "moreFilled": "{{n}} filled in"
     },
     "backToGuide": "Back to guide",
     "cueEmptyHint": "Answers based on the current workspace's clients, tasks, schedule, and meetings. Other workspaces' data is not used.",
@@ -798,7 +800,15 @@
       "noConnection": "Google Calendar isn't connected, so it's saved in PlanQ only."
     },
     "codeCopy": "Copy",
-    "codeCopied": "Copied"
+    "codeCopied": "Copied",
+    "tasks": {
+      "summary": "Of {{total}} {{total, plural(one: task; other: tasks)}} created here:",
+      "done": "{{n}} done",
+      "late": "{{n}} late",
+      "canceled": "{{n}} canceled",
+      "hidden": "{{n}} {{n, plural(one: task; other: tasks)}} you can’t view",
+      "more": "Show {{n}} more"
+    }
   },
   "cue": {
     "title": "Cue Help",

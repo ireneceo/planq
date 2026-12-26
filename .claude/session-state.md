@@ -1,3 +1,10 @@
+- ✅ [Opus] Cue P1-A — 부탁한 개수만큼 만들고 진행 상태를 그 대화에 (방 fc0b6d22 · 2026-12-26) · [검증 전] · Fable 안 씀(6장 설계 PASS 그대로 구현) · 운영 반영: 다음 배포 때
+  만든 것: 도구 `create_task_list`·`note_schedule_request`(앱 안 Cue 전용) · 개수 세기 `cueTaskCount` · 목록·상태 `cueTaskList` · 예약 요청 기록 `cueScheduleRequest` · 화면 `CueTaskStates` · DB 구조 변경 없음
+  진짜 AI: 60/60 개수 일치 · 말없이 빠짐 0 · 예약 10/10 · 고친 뒤 다시 20/20 · 107번 부름 $1.00
+  검사: `check-cue-task-list` 61 · `check-cue-output-guard` 14332 · `check-cue-scope` 0 · `--suite cuetasks` 3폭 0 · `--suite cuehistory` 0 · 가드 0 · 빌드 0
+  알게 된 것: 담당자 말 판정(`memberMention.ASSIGN_VERB`)이 «OO가 맡고/맡아» 를 맡기는 말로 안 센다 → 그 줄은 «나» 로 뜬다(전부터). 판정 조건 변경이라 안 고침
+  다음 할 일: 운영에 나가면 P1-C 를 대기열에(문서 5장)
+
 - ✅ [Opus·Fable 정의 설계] 답장 속도 숫자 고치기 — 고객사 AI 성과 P0 (방 a9aef120 · 2026-12-26) · [검증 전] · 운영 반영: 다음 배포 때
   고침: 첫 응답 중앙값이 최댓값이던 것 · 짝수 평균(리드타임 중앙값도) · Cue 자동답·내부 메모 제외 · 승인 초안은 승인 시각 · 나간 직원을 고객으로 세던 것 · 화면=PDF 표기
   검사: `dev-backend/scripts/check-first-response.js` 80건(옛 방식으로 되돌리면 빨강 6) · guard `firstresponse` · API=따로 짠 SQL=PDF(기간 4개) · 가드 0

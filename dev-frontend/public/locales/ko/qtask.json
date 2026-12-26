@@ -1311,7 +1311,15 @@
       "partial": "{{added}}개를 추가했어요. {{failed}}개는 추가하지 못했어요 — 고쳐서 다시 추가해 주세요.",
       "rowFailed": "이 업무는 추가하지 못했어요 — 담당자·날짜를 확인해 주세요",
       "addedSoFar": "{{n}}개는 이미 추가했어요",
-      "addWithReviewers": "{{n}}개 추가 · 컨펌자 {{m}}명에게 알림"
+      "addWithReviewers": "{{n}}개 추가 · 컨펌자 {{m}}명에게 알림",
+      "goal": "목표",
+      "goalPh": "이 업무들로 이루려는 것 한 줄 (비워도 돼요)",
+      "missing": "{{want}}개 중 {{got}}개만 담겼어요.",
+      "fill": "나머지 담기",
+      "fillAsk": "빠진 {{n}}개도 업무 목록에 담아 줘",
+      "visibleTo": "담당자에게 보이는 글",
+      "criteria": "완료 기준 (비워도 돼요)",
+      "addAll": "{{n}}개 전부 추가"
     },
     "title": "Cue 업무 추가",
     "contextProject": "프로젝트 컨텍스트가 자동 주입돼요.",
@@ -1455,7 +1463,12 @@
       "newGroup": "새 그룹",
       "phaseCount": "{{n}}개",
       "shortfall": "프로젝트 일정이 {{got}}개만 만들어졌어요(권장 {{expected}}개 이상) — [다시 만들기] 에 빠진 단계를 적어 주세요."
-    }
+    },
+    "dueSuggested": "제안",
+    "dueSuggestedHint": "말씀하신 날짜가 아니라 Cue 가 제안한 날짜예요",
+    "assigneeMeShort": "나",
+    "assigneeShort": "담당",
+    "dueShort": "마감"
   },
   "bar": {
     "resumeTitle": "이 업무 진행 중",

@@ -150,7 +150,7 @@ async function saveTurn(req, o) {
     const m = meta.find((x) => Number(x && x.id) === Number(id));
     return { id: Number(id), name: String((m && m.name) || `#${id}`).slice(0, 200) };
   });
-  const actions = (o.proposals || []).slice(0, 3).map((p) => ({ proposal: p, status: 'pending' }));
+  const actions = (o.proposals || []).slice(0, 4).map((p) => ({ proposal: p, status: 'pending' }));
   try {
     let created = false;
     const out = await sequelize.transaction(async (t) => {
@@ -184,6 +184,12 @@ async function saveTurn(req, o) {
         files: files.length ? files : null,
         log_id: o.logId || null,
       }, { transaction: t });
+      // 새 목록이 앞 초안을 대신한다 — 두 카드가 같이 살아 있으면 같은 업무를 두 번 만든다(P1-A)
+      if (o.supersedes) {
+        const old = await CueTurn.findOne({ where: { id: o.supersedes.turnId, user_id: userId, thread_id: th.id }, transaction: t, lock: t.LOCK.UPDATE });
+        const acts = old && Array.isArray(old.actions) ? old.actions.map((c) => ({ ...c })) : []; const c = acts[o.supersedes.cardIdx];
+        if (c && c.status === 'pending') { acts[o.supersedes.cardIdx] = { ...c, status: 'dismissed', superseded: true }; await old.update({ actions: acts }, { transaction: t }); }
+      }
       await CueThread.update({ turn_count: sequelize.literal('turn_count + 1'), last_turn_at: new Date() }, { where: { id: th.id }, transaction: t });
       return { thread_id: Number(th.id), turn_id: Number(turn.id), title: th.title };
     });

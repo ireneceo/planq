@@ -1311,7 +1311,15 @@
       "partial": "Added {{added}}. {{failed}} could not be added — fix them and add again.",
       "rowFailed": "This task could not be added — check the assignee and dates",
       "addedSoFar": "{{n}} already added",
-      "addWithReviewers": "Add {{n}} · notify {{m}} {{m, plural(one: reviewer; other: reviewers)}}"
+      "addWithReviewers": "Add {{n}} · notify {{m}} {{m, plural(one: reviewer; other: reviewers)}}",
+      "goal": "Goal",
+      "goalPh": "What these tasks achieve, in one line (optional)",
+      "missing": "Only {{got}} of {{want}} are in this list.",
+      "fill": "Add the rest",
+      "fillAsk": "Add the missing {{n}} tasks to the list",
+      "visibleTo": "What the assignee will see",
+      "criteria": "Done when (optional)",
+      "addAll": "Add all {{n}}"
     },
     "title": "Add tasks with Cue",
     "contextProject": "Project context is auto-injected.",
@@ -1455,7 +1463,12 @@
       "newGroup": "New group",
       "phaseCount": "{{n}}",
       "shortfall": "Only {{got}} {{got, plural(one: task was; other: tasks were)}} planned (recommended {{expected}}+) — tell [Regenerate] which phases are missing."
-    }
+    },
+    "dueSuggested": "Suggested",
+    "dueSuggestedHint": "Suggested by Cue — not a date you gave",
+    "assigneeMeShort": "Me",
+    "assigneeShort": "Assignee",
+    "dueShort": "Due"
   },
   "bar": {
     "resumeTitle": "In progress",

@@ -207,7 +207,7 @@ ${trialSummaryForPrompt()}
 - 코드/API 노출 X
 - 본인을 "Cue" 라 부르지 말 것 — Cue 는 가입자의 워크스페이스 AI 팀원`;
 
-// 화면이 보낸 앞선 대화 — 최근 4턴, 질문 500자·답 1500자로 묶는다(토큰 비용 상한).
+// 화면이 보낸 앞선 대화 — 최근 4턴, 질문 500자·답 1500자(바로 앞 답은 6000자)로 묶는다(토큰 비용 상한).
 function normalizeHistory(raw) {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -215,7 +215,8 @@ function normalizeHistory(raw) {
     .filter((h) => h && h.q.trim() && (h.a.trim() || h.actions.length))
     .slice(-4)
     // file_ids — 그 턴에 붙인 파일(«아까 그 파일»). 숫자만 받고, 본문은 매 턴 services/cueFiles 가 권한을 다시 보고 싣는다.
-    .map((h) => ({ q: h.q.trim().slice(0, 500), a: h.a.trim().slice(0, 1500), actions: h.actions,
+    // 바로 앞 답만 길게(6000자) — «위에 거 전부» 가 가리키는 목록이 1500자에서 잘리면 뒤 항목이 말없이 빠진다(P1-A)
+    .map((h, i, all) => ({ q: h.q.trim().slice(0, 500), a: h.a.trim().slice(0, i === all.length - 1 ? 6000 : 1500), actions: h.actions,
       file_ids: Array.isArray(h.file_ids) ? h.file_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 5) : [] }));
 }
 
@@ -230,13 +231,14 @@ function normalizeActions(raw) {
     const id = Number.isInteger(x.entity_id) && x.entity_id > 0 ? x.entity_id : null;
     if (!tool || !type) return null;
     const title = typeof x.title === 'string' ? x.title.replace(/[\r\n«»]/g, ' ').trim().slice(0, 100) : '';
-    return { tool, entity_type: type, entity_id: id, title };
+    const ids = Array.isArray(x.entity_ids) ? x.entity_ids.filter((n) => Number.isInteger(n) && n > 0).slice(0, 40) : [];   // 업무 묶음 — 만든 번호 전부
+    return { tool, entity_type: type, entity_id: id, title, ...(ids.length > 1 ? { entity_ids: ids } : {}) };
   }).filter(Boolean);
 }
 
 /** 앞 턴의 답 + 실행 결과 줄 — assistant 메시지 하나로. 도구 이름은 사람 말로(모델이 제 말투로 배운다). */
 function historyAnswer(h) {
-  const lines = (h.actions || []).map((x) => `[실행됨] ${toolLabel(x.tool, langOf(h.q))} → ${x.entity_type}${x.entity_id ? ` #${x.entity_id}` : ''}${x.title ? ` «${x.title}»` : ''}`);
+  const lines = (h.actions || []).map((x) => `[실행됨] ${toolLabel(x.tool, langOf(h.q))} → ${x.entity_type}${x.entity_ids ? ` ${x.entity_ids.map((n) => `#${n}`).join(' ')}` : x.entity_id ? ` #${x.entity_id}` : ''}${x.title ? ` «${x.title}»` : ''}`);
   return [cleanText(h.a, h.q), ...lines].filter(Boolean).join('\n');
 }
 

@@ -95,6 +95,15 @@ paths:
 - 흘려 받는 중 온 신호는 끝난 뒤 처리(`pendingSignalRef`) — 받는 중 덮으면 쓰던 답이 사라진다. 보낸 기기 자신은 turn_id 로 건너뛴다.
 - 회귀 `--suite cuehistory` ③(폰 두 대 · 새로고침 없이 ≤10초).
 
+### Cue 업무 목록·지금 상태 (2026-12-26 P1-A · `docs/CUSTOMER_AI_OUTCOME_PLAN.md` 6장)
+- 업무 여러 개는 `create_task_list` 하나로 받고 서버가 «부탁받은 개수»(`cueTaskCount` — 사용자 말에서 먼저 센다)와 대조한다 — 다르면 한 번만 다시, 그래도 모자라면 카드가 «N개 중 k개». 프롬프트 문구를 늘려 막지 않는다. 한 곳 `services/cueTaskList.js`.
+- 이 도구와 `note_schedule_request` 는 앱 안 Cue 전용(레지스트리에 넣지 않는다 — 외부 AI 앱에 없음). 음성은 종전 `create_task` 여러 번.
+- **만든 업무 번호는 서버가 적는다**(`confirmCard` — 턴 행 잠금 · `created_ids`·`result.task_ids`). 화면이 보낸 번호를 믿지 않는다. 옛 묶음 기록은 첫 번호와 개수뿐이라 상태를 지어내지 않는다.
+- 대화를 읽는 새 응답을 만들면 `attachTasks` 를 같이 부른다 — 읽을 때마다 `taskListWhere` 로 다시 거르고, 못 보는 업무는 카드에서도 제목을 지운다.
+- 새 목록이 저장되면 앞 초안은 닫힌다(`superseded`) — 둘 다 살아 있으면 같은 업무를 두 번 만든다.
+- 예약 요청 기록(`cue.schedule_request`)은 종류·날짜만(원문·사람 없음), 같은 회사·종류 하루 1건. 세기 `node dev-backend/scripts/cue-schedule-requests.js`.
+- 회귀 `node dev-backend/scripts/check-cue-task-list.js`(AI 0회) · `--suite cuetasks` · 진짜 AI `node dev-backend/scripts/cue-quality/task-count.js`(60회 ≈ $0.8).
+
 
 ## Cue 넘김 — 직원 전용 표시 (2026-12-16 · Fable 원인 판정 `docs/CUE_SILENCE_CAUSE_2026-12-15.md` 2·3번)
 - Cue 가 답하지 않고 넘긴(handoff) 고객 글 아래 직원에게만 «Cue 가 답하지 않고 넘김 — 사유». 원천 = 감사 `cue.no_reply` 하나 — **Message 행을 만들지 않는다**(안읽음·미리보기·고객 응답 0).
