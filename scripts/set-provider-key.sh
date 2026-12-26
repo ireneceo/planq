@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # 외부 AI 회사 읽기·시험 키 넣기 — 값이 채팅·명령 기록·ps 를 지나지 않게 (2026-12-24 · docs/AI_COST_AUDIT_2026-12-05.md §17)
-#   사용(서버 창에서 직접): bash /opt/planq/scripts/set-provider-key.sh <deepgram|openai|soniox>
+#   사용(서버 창에서 직접): bash /opt/planq/scripts/set-provider-key.sh <deepgram|openai|soniox|anthropic>
 #     deepgram  잔액 읽기 키          → 운영·개발 서버 .env DEEPGRAM_BILLING_KEY
 #     openai    관리자 키(지출 읽기)  → 운영 서버 .env OPENAI_ADMIN_KEY 만(개발에는 두지 않는다)
 #     soniox    받아쓰기 시험 키      → 개발 q-note/.env SONIOX_API_KEY 만
+#     anthropic Cue 에이전트 시험 키  → 개발 .env ANTHROPIC_API_KEY 만(운영에는 두지 않는다 · 서버를 다시 켜지 않는다 — 에이전트가 꺼져 있고 실측 도구가 직접 읽는다)
 #   순서: 안 보이게 묻기 → 회사에 읽기로 확인(틀리면 저장 안 함) → .env 사본 뒤 저장. 다시 돌리면 덮어쓴다.
 set -euo pipefail
 P="${1:-}"; PROD=irene@87.106.78.146; DEVBE=/opt/planq/dev-backend; PRODBE=/opt/planq/backend
-case "$P" in deepgram) K=DEEPGRAM_BILLING_KEY ;; openai) K=OPENAI_ADMIN_KEY ;; soniox) K=SONIOX_API_KEY ;;
-  *) echo "사용: bash $0 <deepgram|openai|soniox>"; exit 2 ;; esac
+case "$P" in deepgram) K=DEEPGRAM_BILLING_KEY ;; openai) K=OPENAI_ADMIN_KEY ;; soniox) K=SONIOX_API_KEY ;; anthropic) K=ANTHROPIC_API_KEY ;;
+  *) echo "사용: bash $0 <deepgram|openai|soniox|anthropic>"; exit 2 ;; esac
 # 어디까지 갔는지 남긴다 — 값은 절대 안 적고 단계·글자 수만(«했어요» 인데 저장이 없을 때 까닭을 보려고 · 2026-12-26)
 STEP=시작; trap 'rc=$?; echo "$(date -u +%FT%TZ) $P rc=$rc 단계=$STEP" >> /opt/planq/logs/set-provider-key.log 2>/dev/null || true' EXIT
 # 작업방 입력칸(!)에는 키를 칠 곳이 없다 — 말없이 끝나 «넣은 줄» 알게 했다(2026-12-26 실사례)
@@ -33,6 +34,7 @@ CHECK='
 const v=require("fs").readFileSync(0,"utf8").trim(); const p=process.argv[1];
 (async()=>{
   if(p==="soniox"){ const r=await fetch("https://api.soniox.com/v1/models",{headers:{Authorization:"Bearer "+v},signal:AbortSignal.timeout(10000)}); if(!r.ok) throw new Error("http_"+r.status); console.log("  확인됨"); return; }
+  if(p==="anthropic"){ const r=await fetch("https://api.anthropic.com/v1/models?limit=100",{headers:{"x-api-key":v,"anthropic-version":"2023-06-01"},signal:AbortSignal.timeout(10000)}); if(!r.ok) throw new Error("http_"+r.status); const ids=((await r.json()).data||[]).map(m=>m.id); const need=["claude-haiku-5-5","claude-sonnet-5-6"].filter(m=>!ids.includes(m)); if(need.length) throw new Error("이 키로는 쓸 수 없는 모델이 있습니다: "+need.join(", ")); console.log("  확인됨 — 쓸 모델 두 개가 열려 있습니다"); return; }
   process.env[p==="openai"?"OPENAI_ADMIN_KEY":"DEEPGRAM_BILLING_KEY"]=v;
   const L=require("/opt/planq/dev-backend/services/providerLive"); const x=await L.getLive(p);
   if(!x) throw new Error(L.lastError(p)||"읽지 못함");
@@ -48,8 +50,9 @@ const st=fs.statSync(f);const b=f+".bak."+new Date().toISOString().replace(/[-:T
 const l=fs.readFileSync(f,"utf8").split("\n").filter(x=>!x.startsWith(k+"="));if(l[l.length-1]==="")l.pop();l.push(k+"="+v,"");
 fs.writeFileSync(f,l.join("\n"));fs.chmodSync(f,st.mode&0o777);console.log("  저장됨");'
 [ "$P" = soniox ] && { echo "▶ 개발 서버에 저장"; printf '%s' "$V" | node -e "$SAVE" /opt/planq/q-note/.env "$K"; }
+[ "$P" = anthropic ] && { echo "▶ 개발 서버에 저장"; printf '%s' "$V" | node -e "$SAVE" $DEVBE/.env "$K"; }
 [ "$P" = deepgram ] && { echo "▶ 개발 서버에 저장"; printf '%s' "$V" | node -e "$SAVE" $DEVBE/.env "$K"; pm2 restart planq-dev-backend --update-env >/dev/null; }
-if [ "$P" != soniox ]; then
+if [ "$P" != soniox ] && [ "$P" != anthropic ]; then
   echo "▶ 운영 서버에 저장"
   printf '%s' "$V" | ssh "$PROD" "node -e '$SAVE' $PRODBE/.env $K"
   # 이 기능이 아직 배포되지 않았으면 다시 켤 필요가 없다 — 배포 때 새 .env 를 읽는다
