@@ -1,6 +1,9 @@
 - ✅ [Opus] 로그인 기록(refresh_tokens) 색인 + 지난 기록 정리 (방 b9695095 · 2026-12-26) · [검증함] Fable PASS(이 방 변경만 — 마커 안 씀) · 예행 뒤 고친 것(b08b40ba4)도 Fable PASS · 운영 반영: 다음 배포 때(색인 + 세기만)
   색인 `refresh_tokens_user_live` — /me(28만 행 계정) 1.2~1.5초 → 0.03초. 정리 `services/loginRecordPurge`(끝난 지 90일 · 사람마다 마지막으로 쓴 행은 남김 · 04:00 UTC) — **기본 세기만**, `LOGIN_RECORD_PURGE_APPLY=1` 일 때만 지움. 검사 `node scripts/check-login-record-purge.js` 8/8(2,500행 사슬 포함)
   개발 DB 정리 끝(Irene «권고대로»): 32,093행 지움 · 9.7초 · 산 세션 31,301·사람별 마지막 접속 1,310명 그대로 · 다시 세면 0
+### (이전 · 12-26 «권고대로» 답 받음 → 대기열에 넣음) AI 테스트 묶음 3개 — 문제 1개 (방 80fae917 · 2026-12-26)
+  업무 상세(컴퓨터) «예측» 줄: «다시 만들기» 단추가 «실제» 글자를 덮고 예측 숫자가 안 보임 · 나머지 확인할 곳 4개 통과 · 코드 변경 0
+
 ### 나중에 — 운영에서 지난 로그인 기록 지우기 켜기 · 다음 배포 2~3일 뒤 (방 b9695095)
   그때: 운영 로그 `[login-record purge]` 확인(후보 약 6.4만 · acquired · truncated false) → 남는 행의 IP·기기 정보 비우기 또는 처리방침에 예외 → 처리방침 4절 ko/en 한 줄 → 새로 고친 것만 Fable 검증 → Irene 승인 → 운영 .env `LOGIN_RECORD_PURGE_APPLY=1` → 켠 뒤 첫 몇 회차 로그의 `failed` 확인(알림 없음)
 
@@ -131,7 +134,7 @@
 
 - 🕓 [Opus] 개발 AI 비용을 운영 «AI 사용량» 한 화면에 (방 a4ba087c · 2026-12-25) · 커밋 04917b5cd + 동시 수신 고침 · [검증함] Fable PASS · 운영 반영: 다음 배포 때
   정본 `docs/AI_COST_UNIFIED_DESIGN.md` §10 · 받는 문 `/api/ai-usage-ingest` · 따로 표 `ai_usage_external_*` · 보내기 `services/aiUsagePush` · 가드 `aiowner` · 검사 `dev-backend/scripts/check-ai-usage-external.js`(44) · `--suite aiusage`(66)
-### 나중에 — 개발↔운영 AI 비용 연결 · 다음 운영 배포가 끝나면 · Irene 가 `bash /opt/planq/scripts/set-ai-usage-link.sh` (방 a4ba087c · 상황판 직접 할 일)
+### 나중에 — 개발↔운영 AI 비용 연결 · 지금 할 수 있음(12-26 운영 배포 1d51560ad 에 들어감 · 12-26 점검: 아직 연결 전) · Irene 가 `bash /opt/planq/scripts/set-ai-usage-link.sh` (방 a4ba087c · 상황판 직접 할 일)
   그때 할 일: 스크립트 출력 «연결됨» 확인 → 운영 외부 표 합계 = 개발 장부(읽기) → 화면 «마지막으로 받은 시각» 확인 → ✅
 
 - ✅ [Opus] AI 테스트 묶음 5개 (방 57b2af34 · 2026-12-25) — 11줄 중 9 통과 · 문제 2개 · 코드 변경 0. Irene «둘 다 고치기» → 대기열 2건:
@@ -140,12 +143,12 @@
 - ✅ AI 테스트 묶음 5개 (방 74e0e7b4 · 2026-12-25) — 13줄 중 12 통과 · 문제 1개(폰 `/admin/followup` 긴 이메일이 카드 밖) → Irene «고치기 · 다른 고객 카드의 긴 이름·회사명·주소도 같이» 로 대기열
   영상 [링크 확인]: 개발서버에 공개된 옛 영상이 없어 막혔던 것 — 시험 영상(#587 공개·#588 교체판)을 만들어 확인 창이 열림을 컴퓨터·폰에서 확인하고 지움(남은 것 0) · #479 는 옛 판이 비공개라 계속 막힘 · 코드 변경 0
 
-- ⏸ [Opus] 구축형 A4 — 운영 백업 구멍 메우기 + 복구 연습 (방 4c1e8697 · 2026-12-25) · 커밋 1335b53fc·04bf6d61b · [검증함] Fable PASS(이 커밋만) · 절차 `docs/BACKUP_RESTORE.md`
-  된 것: 덤프 실패=실패 · 첨부+Q note+설정 잠가 보내기 · 받는 쪽 검사·경고(개발 crontab 하루 네 번 — 이미 돎) · 배포 백업 DB 실패면 멈춤 · 복구 연습 통과(표 259·32만 행·파일 4,399 · 139초). 배포 스크립트 변경은 다음 배포부터 바로 쓰임. 운영 서버는 아직 그대로
+- 🕓 [Opus] 구축형 A4 — 운영 백업 구멍 메우기 + 복구 연습 (방 4c1e8697 · 2026-12-25) · 커밋 1335b53fc·04bf6d61b · [검증함] Fable PASS(이 커밋만) · 절차 `docs/BACKUP_RESTORE.md`
+  된 것: 덤프 실패=실패 · 첨부+Q note+설정 잠가 보내기 · 받는 쪽 검사·경고(개발 crontab 하루 네 번 — 이미 돎) · 배포 백업 DB 실패면 멈춤 · 복구 연습 통과(표 259·32만 행·파일 4,399 · 139초). 배포 스크립트 변경은 다음 배포부터 바로 쓰임. 12-26 Irene «응» → 운영 매일 DB 백업 교체 끝(종료 0 · 도착 확인 · 옛것은 .bak-20261226095454)
   첨부는 배포 백업에서 7일 연속 온전할 때 저절로 빠짐(사람 손 필요 없음)
-### 답 기다림: 백업 열쇠 만들고 운영에 새 백업을 걸지 (방 4c1e8697 · 2026-12-25)
-  무엇: Irene 가 서버 창에서 `/opt/planq/scripts/backup-key.sh` → 열쇠 두 곳 보관 → «했어요»(= 운영에 걸기 승인)
-  답이 오면: `scripts/backup-public.asc` 확인·커밋 → `scripts/install-prod-backup.sh`(보기) → `--apply` → `check-planq-backups.py` 0 → ENTERPRISE_BUILD_PLAN 0장 A4 «끝»·9장 기록. 뒤에 볼 것: logs/check-planq-backups.log 첫 예약 줄
+### 나중에 — 백업 열쇠 · Irene 가 «직접 할 일» 카드를 하면 · 첨부 백업을 운영에 걸기 (방 4c1e8697)
+  그때: `scripts/backup-public.asc` 확인·커밋 → `scripts/install-prod-backup.sh`(보기) → `--apply` → `python3 scripts/check-planq-backups.py` 0 → ENTERPRISE_BUILD_PLAN 0장 A4 «끝»·9장
+  주의: 상황판 «터미널에서 하기» 는 sudo 없는 명령을 방 안(!)으로 안내한다 — 열쇠 명령은 방 안에서 안 돈다(맥 터미널에서)
 
 - ✅ [Opus] 설정 › Cue «Cue 가 알아서 하는 일» — 단계 3/4 (방 26d0fd0e · 2026-12-25) · [검증함] Fable PASS · 운영 반영: 다음 배포 때
   표 `CueAutomationsSection` ← `GET /api/businesses/:id/cue/automations(/rooms)` · 술어 `services/cueAutomations` · B5 끄기 `permissions.cue_auto.estimate`(기본 켜짐) · 멤버에게는 이 표 + 본인 «내 Cue 기억» 만
@@ -235,9 +238,8 @@
 - ⏸ Thinking Studio 0단계 — 답 20개 다 뽑음 · 원가·없는 기능 통과 · Irene 고름 기다림 (방 3905b64d · D96 · 규칙 `docs/thinking-studio/STAGE0_PROTOCOL.md` · 시험 도구 `.claude/thinking-studio-input/stage0/` git 밖)
 - ✅ [Opus·Fable] Thinking Studio 최종 결정 · 연구 · 실측 (방 3905b64d · 2026-12-24) — `docs/thinking-studio/DECISION.md`·`RESEARCH.md` · [Fable] decision(반대 0 · b·c·f 수정) · 코드·DB 변경 0 · 시험 원자료 `.claude/thinking-studio-input/bench-2026-12-24/`(git 밖)
 
-### 답 기다림: Thinking Studio — 재판정 미달, 한 번 더 고칠지 (방 3905b64d · 2026-12-26)
-- 10쌍은 흐름 7 로 통과. 고친 흐름으로 다시 뽑은 3·4·7 은 1승 2패(결함 ② 남음) — `docs/thinking-studio/STAGE0_RESULT.md` 끝 절
-- 답이 «권고대로» 면: 원인 1·2(평가를 안 이름으로 맞춤 · 부탁한 방법 안 필수)를 고치고 연습 3건 확인 → 새 문항 3건으로 두 방식을 뽑아 Fable 재판정 → 통과면 1단계 화면 설계
+### 나중에 — Thinking Studio 마지막 재판정 · 개발서버 AI 하루 한도가 새로 시작되면(12-27 00:00 UTC) · 방 3905b64d 가 이어서
+- 폴더 `.claude/thinking-studio-input/stage0`. ① `node run4.js P2 --out v4`·`P3`(연습) → `python3 show4.py v4 P2 P3` 로 추천이 원인(P2 식빵·바게트 61개/할인, P3 기종 미확인 38건)에 닿는지 확인 ② flow4.js 고정(지문을 STAGE0_PROTOCOL.md 에 적고 커밋) ③ items-new.js 를 seed(제목 `[확인용]`, ws 6) → `run4.js N1 --arm plain,flow --out new`(N2·N3 같이) ④ 가린 글 만들어 Fable 재판정 ⑤ 통과면 1단계 화면 설계, 미달이면 멈춤 — 규칙은 STAGE0_PROTOCOL.md 끝 절
 
 ### (이전) 답 기다림: Thinking Studio 0단계(싼 증명)를 권고대로 시작할지 (방 3905b64d · 2026-12-24)
   정할 것: ① 답 10쌍을 Irene 이 가린 채 고름 ② 5쌍 이하면 화면을 만들지 않음 ③ 한 건 Cue 약 14회, 플랜으로 안 막음 — 셋 다 권고
@@ -374,9 +376,10 @@
   운영 읽기: 마지막 안드로이드 녹음 = 12-23 10:46 UTC(그 뒤 없음). ① 노트 119·122 번역 en·답변 ko 로 뒤바뀌어 저장 → 16907097b 의 단추로 풀림(운영에 없음) ② 10:46 앱 복귀 때 연결 2번·소리 0 — 까닭은 추정(누름 없이 소리 장치가 안 깨어남)
   고침: 이어 켤 때 소리 장치가 안 깨어나면 재시도 없이 바로 [녹음 이어하기] (24.3초 → 5.1초). 확인: 폰 화면 실호출 한국어 번역·누르면 0.8초 재개 · recmulti 0 · 가드 0 · 빌드 0. 확인 못 함: 실제 안드로이드 기기
 
-### 나중에 — AI 비용: Irene 이 키 3개를 넣으면 · 실제 읽기 확인과 받아쓰기 비교 (방 93718b1a · 2026-12-24 «권고대로»)
+### 답 기다림 — AI 비용: Irene 이 남은 키 2개(Soniox·Deepgram)를 넣으면 · 실제 읽기 확인과 받아쓰기 비교 (방 93718b1a · 2026-12-24 «권고대로»)
 - 끝: 실제 잔액·지출 연동 코드(운영 반영 다음 배포) · 키 넣기 scripts/set-provider-key.sh · Cue 모델 비교 = **gpt-5.1 유지**(terra 는 실제로 더 비쌌음, AI_COST_AUDIT §17) · ChatGPT 구독 신청서 12-26 보냄(OpenAI 연락 오면 자격·조건 확인 · docs/CHATGPT_PLAN_USE_APPLICATION.md)
-- Irene 할 일(상황판): Deepgram 키 · OpenAI 관리자 키 · Soniox 키 · (앞서) 자동 충전 한도 $100
+- OpenAI 관리자 키 ✅ 12-26 운영에서 실제 읽기 확인. 상황판은 셋 다 «끝남» 으로 넘겼지만 Soniox·Deepgram 키는 저장 안 돼 있음 → 이 방 act 질문으로 다시 안내
+- Irene 할 일(이 방 질문): Soniox 키 · Deepgram 키 · (앞서) 자동 충전 한도 $100
 - 그때 할 일: Soniox 키 → q-note/scripts/stt_vendor_bench README 순서로 real·real_noise·S3 비교 → §17 에 적고 바꿀지 권고. 바꾸면 처리방침 국외 이전 추가·Q note 받아쓰기 구조라 Fable 설계 1회
 - 다음 할 일: 장부에 저장 요금(1.25배) 넣기 · 2027-04-01 전에 gpt-5.1 대체 다시 비교
 
@@ -463,7 +466,7 @@
   안드로이드 앱: 카메라는 새 앱 빌드부터(매니페스트 queries) — 옛 앱에는 «사진 찍기» 를 숨김(PresenceCheck 유무로 가름). 앱 카드 todomxzh0iy5 의 빌드에 이 커밋이 들어가야 함
   확인 못 함: 실기기 카메라. 안 한 것: 명함·사업자등록증 버튼·Cue 질문칸(안드로이드 앱 카메라) · 문의·피드백 사진 1MB 한도(폰 사진은 거의 넘음)
 
-### 나중에 — 새 앱 버전 올리기(도착 확인) · 다음 운영 배포 뒤 · 그때 할 일 (방 842f77ae · 2026-12-23)
+### 나중에 — 새 앱 버전 올리기(도착 확인) · 운영 배포는 끝남(12-26 점검) · 카드 날짜 12-28 · 그때 할 일 (방 842f77ae · 2026-12-23)
 - Irene: 직접 할 일 카드(Codemagic 두 빌드 → 스토어 제출 때 개인정보 신고 확인)
 - 그 뒤 방: iOS 컴파일·실기기 확인 → 처리방침 문장(설계 §9) → 스토어에 나간 뒤 운영 env `ARRIVAL_BG_RELEASED=1`
 

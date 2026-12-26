@@ -332,6 +332,7 @@ Irene: «고객이 고객구독연결로 팀에 제공하게 하는 방식도 �
 ## 17. 실제 지출 연동 · Cue 모델 비교 · 받아쓰기 비교 (2026-12-24 · 방 93718b1a · [Opus] · Fable 미검증(자체 검증))
 ### 연동
 `services/providerLive.js`(읽기만) · 키 넣기 `scripts/set-provider-key.sh <deepgram|openai|soniox>` · 검사 `dev-backend/scripts/check-provider-live.js`. OpenAI 관리자 키는 운영에만.
+- 2026-12-26 15:09 UTC 운영에 OpenAI 관리자 키 저장·다시 켬 확인. 운영 서버에서 실제 읽기 성공: 이번 달 $58.62(Solutions $57.29 · News Letter $1.33). Deepgram·Soniox 키는 아직 저장된 것 없음(15:10 UTC).
 ### Cue 답 — 지금 모델(gpt-5.1) 유지
 같은 코드·같은 시험 데이터, 비싼 모델을 쓰는 35개(L1·L3·L5·L11·L6-08), 1회(불합격만 3회):
 | | gpt-5.1 | gpt-6.1-terra | gpt-6-luna |
