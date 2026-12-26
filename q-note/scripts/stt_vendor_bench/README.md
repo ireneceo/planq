@@ -13,3 +13,6 @@ $PY score.py $W                      # 표
 ```
 - Deepgram 인자는 제품(`services/deepgram_service.py`)과 같은 값. 합성 회의(S1·S3)는 `../multilang_bench/tts.py` 로 만든 것을 같은 폴더에 둔다.
 - 채점: 띄어쓰기·문장부호를 뺀 글자 오류율. 숫자 표기 차이(«3개»·«세 개»)는 오류로 세므로 두 회사 **차이**로 읽는다.
+
+**회의 대본(S1 한·영 · S2 온라인 두 채널 · S3 두 사람 · S4 네 사람)** 은 제품의 실제 녹음 길과 견준다: `$W/ml` 에 `../multilang_bench/{run,score}.py` 와 소리·대본을 두고
+`run.py S1 '["ko","en"]' prod`(제품 = Deepgram) → `bash soniox_all.sh $W`(Soniox 전부 + 채점, 약 11분 · 동시 연결 10개 한도 안). `402 … balance exhausted` = 충전 필요.

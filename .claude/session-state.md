@@ -1,3 +1,13 @@
+- ✅ [Opus] 정기 점검 12/27 00:15 (방 c808f81f · 2026-12-26 16:15Z) — 개발완료 안 함(같은 폴더에서 cf85627e «Cue 에이전트»·d805b9d6 «광고 성과측정» 이 working·pid 있음) · 개발시작 끝 · 코드 변경 0 · Fable 안 씀
+  운영 문의: 열린 것 0(진행대기·반영중·접수·검토중 모두 0) → 상황판 0건 올림. 운영 = 1d51560ad
+  밤 검사: 가장 최근은 12-25 밤(전체 실패 16+시간초과 1 · 순찰 실패 2) — 전체 17개는 방 ce408a61 이 다시 재서 모두 0. 순찰 2개(폰·컴퓨터 웹 로그인 실패)는 12-26 낮 묶음 순찰 5환경 0(바뀐 화면만). 오늘 밤 것은 18:00Z 에 시작 → 다음 점검이 읽음
+  다음 할 일: 다음 개발완료가 앞선 커밋 8개 푸시 · 버전 파일 3개(1.70.36)는 그대로 둠 · 이어서 대기열 «고객·문의후보 목록 분리»(Fable 설계 먼저 — .claude/plans/qmy4gu534.md)
+
+- 🔧 [Opus] Cue 에이전트(방 cf85627e) — 6-1 Fable PASS · 6-2 커밋 6e0ec8006 · 6-3 커밋 bc610de82(둘 다 Fable 검증 전) · 6-4 화면 코드 작성 중(미커밋) · 가지 feature/cue-agent · main 미합침
+
+- ✅ [Opus] 업무 상세 «예측» 줄 겹침 (방 2d064b26 · 2026-12-26) · 커밋 e42a7a9df · [검증 전] TaskDetailDrawer.tsx 예측·실제 칸을 한 줄 전체로 · 운영 반영: 다음 배포 때
+  실브라우저 1280·1440·1680·834·390 × ko/en 10/10(숫자칸 64px · 겹침 0) · 빌드·가드 0
+  같은 묶음의 «고객·문의후보 목록 분리» 는 손대지 않고 대기열 앞으로 되돌림(Fable 설계 필요 — 계획 .claude/plans/qmy4gu534.md)
 ### ✅ 운영 배포됨 — 12-26 12:40Z Irene 배포 버튼 · (이전) 답 기다림: 묶음 검증(352f6bb3·475a428b) 뒤 PlanQ «배포» 다시 누르기 — Irene «권고대로» (방 24b3424e · 2026-12-26 · [Opus] 읽기 확인만 · 코드 변경 0 · Fable 안 씀)
 - 실행 depmy4eq39b · 커밋 1d51560ad · exit 0 · 757초 · 운영 표식 2026-12-26T12:47:03Z · planq.kr 200 · /api/health 200 · 운영 백업 backups/20261226_124006
 - 475a428b 의 «문제 1개»(Drive 첨부)는 끊긴 연결 안내 ca1ef5710 까지 나감 · 실제 고르기 성공 뒤 고침 7bbd3271c 는 아직
@@ -384,7 +394,9 @@
 ### 답 기다림 — AI 비용: Irene 이 남은 키 2개(Soniox·Deepgram)를 넣으면 · 실제 읽기 확인과 받아쓰기 비교 (방 93718b1a · 2026-12-24 «권고대로»)
 - 끝: 실제 잔액·지출 연동 코드(운영 반영 다음 배포) · 키 넣기 scripts/set-provider-key.sh · Cue 모델 비교 = **gpt-5.1 유지**(terra 는 실제로 더 비쌌음, AI_COST_AUDIT §17) · ChatGPT 구독 신청서 12-26 보냄(OpenAI 연락 오면 자격·조건 확인 · docs/CHATGPT_PLAN_USE_APPLICATION.md)
 - OpenAI 관리자 키 ✅ 12-26 운영에서 실제 읽기 확인. 상황판은 셋 다 «끝남» 으로 넘겼지만 Soniox·Deepgram 키는 저장 안 돼 있음 → 이 방 act 질문으로 다시 안내
-- Irene 할 일(이 방 질문): Soniox 키 · Deepgram 키 · (앞서) 자동 충전 한도 $100
+- 12-26 16:33 UTC «했어요» 뒤 확인: 두 키 여전히 없음(접속 1번 26초). 어디서 멈췄는지는 이제 `logs/set-provider-key.log`(단계·글자 수만)에 남음
+- 12-27: Soniox 키 저장됨·유효. 그러나 API 가 402 «Organization balance exhausted»(잔액 0 · 월 한도와 다름) → 충전 필요. 제품(Deepgram) 기준값은 작업폴더 ml/ 에 잼. 충전되면 `bash q-note/scripts/stt_vendor_bench/soniox_all.sh ~/.claude/jobs/93718b1a/tmp` → §17 · Fable 판정 1회 → 바꿀지 결론
+- Irene 할 일(이 방 질문): Soniox 충전 · Deepgram 키 · (앞서) 자동 충전 한도 $100
 - 그때 할 일: Soniox 키 → q-note/scripts/stt_vendor_bench README 순서로 real·real_noise·S3 비교 → §17 에 적고 바꿀지 권고. 바꾸면 처리방침 국외 이전 추가·Q note 받아쓰기 구조라 Fable 설계 1회
 - 다음 할 일: 장부에 저장 요금(1.25배) 넣기 · 2027-04-01 전에 gpt-5.1 대체 다시 비교
 
