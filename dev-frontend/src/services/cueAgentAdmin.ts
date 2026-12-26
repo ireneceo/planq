@@ -35,7 +35,7 @@ export interface CueUsage {
 export interface CueAuditRow {
   job_id: number; at: string; finished_at: string | null; user: { id: number; name: string | null };
   task: { id: number; title: string } | null; instruction: string | null; template: string | null;
-  materials: Array<{ kind: string; id: number }>; external_content: boolean; exec_place: 'server' | 'pc'; key_source: string;
+  materials: Array<{ kind: string; id: number; name: string | null }>; searched: boolean; external_content: boolean; exec_place: 'server' | 'pc'; key_source: string;
   metered_won: number; status: string; stop_reason: string | null; fail_code: string | null;
   approvals: Array<{ tool: string; decision: string | null; by: string | null; at: string | null; executed: boolean }>;
 }

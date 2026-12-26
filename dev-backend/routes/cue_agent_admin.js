@@ -293,19 +293,26 @@ module.exports = function attachAdmin(router, kit) {
       const ids = rows.map((j) => j.id);
       const approvals = ids.length ? await CueAgentApproval.findAll({ where: { job_id: ids, business_id: biz }, attributes: ['job_id', 'tool', 'decision', 'decided_at', 'decided_by_user_id', 'executed_at', 'consumed_at'], order: [['id', 'ASC']] }) : [];
       const uids = [...new Set([...rows.map((j) => j.requested_by_user_id), ...approvals.map((a) => a.decided_by_user_id)].filter(Boolean))];
+      // 사람은 워크스페이스 표시명으로(없을 때만 계정 이름)
       const names = new Map((await User.findAll({ where: { id: uids }, attributes: ['id', 'name'] })).map((u) => [Number(u.id), u.name]));
+      for (const [id, n] of await require('../services/displayName').getMemberNameMap(biz, uids)) if (n.name) names.set(Number(id), n.name);
       const tasks = new Map((await Task.findAll({ where: { id: rows.map((j) => j.task_id).filter(Boolean), business_id: biz } })).map((t) => [Number(t.id), t]));
+      // 읽은 자료 — 성공한 읽기만, 같은 자료는 한 번. 이름은 지금 «보는 사람» 의 권한으로 읽는다
+      const readOf = new Map(rows.map((j) => {
+        const seen = new Map(); let looked = false;
+        for (const l of Array.isArray(j.run_log) ? j.run_log : []) if (l && l.ok) { if (l.target && l.target.kind) seen.set(`${l.target.kind}:${l.target.id}`, l.target); else if (/^(search|list)_/.test(l.tool || '')) looked = true; }
+        return [Number(j.id), { list: [...seen.values()].slice(0, 30), looked }];
+      }));
+      const titles = await require('../services/cueAgent/materialNames').namesFor({ businessId: biz, userId: req.user.id, platformRole: req.user.platform_role, items: [...readOf.values()].flatMap((r) => r.list) });
       const items = [];
       for (const j of rows) {
         const t = tasks.get(Number(j.task_id));
         const visible = !!t && await canAccessTask(req.user.id, t, req.scope);
-        const log = Array.isArray(j.run_log) ? j.run_log : [];
-        const seen = new Map();
-        for (const l of log) if (l && l.ok && l.target && l.target.kind) seen.set(`${l.target.kind}:${l.target.id}`, l.target);
+        const read = readOf.get(Number(j.id));
         items.push({
           job_id: Number(j.id), at: j.createdAt, finished_at: j.finished_at, user: { id: j.requested_by_user_id, name: names.get(Number(j.requested_by_user_id)) || null },
           task: visible ? { id: Number(t.id), title: t.title } : null, instruction: j.instruction && (visible || !j.task_id) ? String(j.instruction).slice(0, 80) : null, template: j.instruction_template,
-          materials: [...seen.values()].map((x) => ({ kind: x.kind, id: x.id })), external_content: !!j.tainted,
+          materials: read.list.map((x) => ({ kind: x.kind, id: x.id, name: titles.get(`${x.kind}:${x.id}`) || null })), searched: read.looked, external_content: !!j.tainted,
           exec_place: j.exec_place, key_source: j.key_source, metered_won: Math.round(Number(j.metered_won)), status: j.status, stop_reason: j.stop_reason, fail_code: j.fail_code,
           approvals: approvals.filter((a) => Number(a.job_id) === Number(j.id)).map((a) => ({ tool: a.tool, decision: a.decision, by: names.get(Number(a.decided_by_user_id)) || null, at: a.decided_at, executed: !!(a.executed_at || a.consumed_at) })),
         });

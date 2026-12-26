@@ -113,6 +113,7 @@ const parts = {
     ok('키 저장 전 안내 창(누가 청구하나)', !!(await until(async () => (await b.text('[aria-modal="true"]')).includes('귀사에 직접 청구'), 5000))); await b.shot('key-ask'); await b.confirm();
     ok('키 저장 — 끝 4자리만 보임 · 입력칸 비움', await until(async () => (await b.text(T('cue-key-state'))).includes('0001')) && (await b.page.$eval(T('cue-key-input'), (e) => e.value)) === '' && !(await b.page.content()).includes('test-company'), await b.text(T('cue-key-card')));
     await b.tap(T('cue-exhaust-key'));
+    ok('회사 키로 바꾸기는 묻고 나서(누가 청구하나) — 아직 안 바뀜', !!(await until(async () => (await b.text('[aria-modal="true"]')).includes('Anthropic 이 회사에 직접 청구'), 5000)) && (await q1('SELECT on_exhaust x FROM cue_agent_settings WHERE business_id=6')).x === 'stop'); await b.confirm();
     ok('다 쓰면 → 회사 키로', await until(async () => (await q1('SELECT on_exhaust x FROM cue_agent_settings WHERE business_id=6')).x === 'workspace_key'));
     await b.shot('key-ok'); await b.tap(T('cue-key-delete')); await b.confirm();
     ok('키 지우기 → 없음 · 멈추기로 돌아감', await until(async () => (await q1('SELECT api_key_status s FROM cue_agent_settings WHERE business_id=6')).s === 'none') && (await q1('SELECT on_exhaust x, api_key_enc e FROM cue_agent_settings WHERE business_id=6').catch(() => q1('SELECT on_exhaust x FROM cue_agent_settings WHERE business_id=6'))).x === 'stop');
@@ -173,6 +174,7 @@ const parts = {
     const used = Math.round(Number((await q1('SELECT SUM(charged_won) s FROM cue_agent_usage')).s));
     ok(`사용량 = 장부 ₩${used}`, used > 0 && (await b.text(T('cue-usage-pool'))).includes(`₩${used.toLocaleString()} /`), await b.text(T('cue-usage-pool'))); await b.shot('usage');
     await b.tap(T('cue-tab-log')); await b.has(T(`cue-log-${j2}`)); const lg = await b.text(T(`cue-log-${j2}`));
+    ok('기록 — 읽은 자료가 이름으로', /읽은 자료.*(업무|메일|문서|찾아보기만)/.test(lg), lg);
     ok('기록 — 누가·업무·바깥 글·승인자·얼마', /김오너/.test(lg) && /6ui 승인/.test(lg) && /바깥에서 온 글 포함/.test(lg) && /거절/.test(lg) && /PlanQ 사용량 ₩\d/.test(lg) && /김오너 · 20\d\d-\d\d-\d\d \d\d:\d\d ·/.test(lg), lg); await b.shot('log');
     await end(b);
     // 멤버 한도 — 멈춘 카드 + [관리자에게 더 요청]
@@ -185,7 +187,7 @@ const parts = {
     await q("INSERT INTO cue_agent_usage (business_id,job_id,user_id,year_month_key,usage_day,key_source,model,cost_usd,metered_won,charged_won,created_at) SELECT 6,job_id,user_id,year_month_key,usage_day,'platform','test',0.1,400,400,NOW() FROM cue_agent_usage WHERE job_id=? LIMIT 1", [j3]);
     await q("UPDATE cue_agent_jobs SET status='stopped', stop_reason='limit_member', active_slot=NULL WHERE id=?", [j3]).catch(() => q("UPDATE cue_agent_jobs SET status='stopped', stop_reason='limit_member' WHERE id=?", [j3]));
     b = await open(m.email, { w: 390 }); await b.goto(`/talk?cue=1&job=${j3}`); await b.goto(`/tasks?task=${t3}`);
-    ok('한도에 닿은 카드 — 까닭과 [관리자에게 더 요청]', await b.has(T('cue-limit-note')) && /오늘 쓸 수 있는 양을 다 썼어요/.test(await b.text(T('cue-limit-note'))), await b.text(T('task-detail-cue')));
+    ok('한도에 닿은 카드 — 까닭과 [관리자에게 더 요청]', await b.has(T('cue-limit-note')) && /내 사용량 한도에 닿았어요/.test(await b.text(T("cue-limit-note"))), await b.text(T('task-detail-cue')));
     await b.has(T('cue-limit-ask')); await b.shot('limit-390'); await b.tap(T('cue-limit-ask'));
     ok('누르면 «요청을 보냈어요»', await until(async () => /요청을 보냈어요/.test(await b.text(T('cue-limit-note')))), await b.text(T('cue-limit-note')));
     await handoff(b, await mk(m, '[확인용] 6ui 한도 뒤')); ok('한도 뒤 맡기기 창 — 흐리게 + 까닭', /다 썼어요/.test(await b.text(row)) && await b.page.$eval(`${row} input`, (e) => e.disabled), await b.text(row));

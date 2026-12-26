@@ -274,12 +274,23 @@ async function gateWrite(p, tool, args) {
   return { job, approved: true, pinned };
 }
 
+/** PC 연결이 도구를 쓴 뒤 — 읽은 자료(번호만)와 «바깥에서 온 글을 읽음» 을 일감에 남긴다(서버 실행은 serverRunner 가 직접). 실패해도 도구 결과는 그대로. */
+async function noteUse(p, tool, args, data) {
+  const t = require('./serverTools');
+  const device = await deviceOf(p); const job = device && await heldJob(device);
+  if (!job) return;
+  const row = { seg: job.seg || 0, tool, target: t.targetOf(tool, args), ok: true, ...(t.madeOf(data) ? { made: t.madeOf(data) } : {}) };
+  const log = [...(Array.isArray(job.run_log) ? job.run_log : []), row].slice(-60);
+  await job.update({ run_log: log, ...(t.isExternal(tool, data) ? { tainted: true } : {}) });
+}
+
 function touchHeartbeat(jobId) {
   const CueAgentJob = require('../../models/CueAgentJob');
   CueAgentJob.update({ heartbeat_at: new Date() }, { where: { id: jobId } }).catch(() => {});
 }
 
 module.exports = {
+  noteUse,
   remoteImageText,
   CUE_SCOPE, CUE_POLICY, UPLOAD_TOOLS, isCueRunner, isCueFree, binaryish, remoteImage, serverJobOf, normalizedArgs, fingerprintOf,
   deviceOf, heldJob, gateWrite, recheckTaskAccess, touchHeartbeat, RunnerDenied, stableStringify,

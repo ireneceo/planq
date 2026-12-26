@@ -194,6 +194,26 @@ const KEY = 'sk-ant-test-company-00000000000000001';
   r = await call(o.tok, 'GET', `${A}/audit`);
   const it = r.j.data.find((x) => x.job_id === J);
   ok('감사 줄 — 누가·키·얼마·끝난 모습', it && it.user.id === m1.id && it.key_source === 'platform' && it.metered_won > 0 && it.stop_reason === 'member_disabled' && Array.isArray(it.materials), JSON.stringify(it));
+  { // 읽은 자료 이름 = 보는 사람 권한 · 사람 이름 = 워크스페이스 표시명
+    const [bm] = await q('SELECT id, name FROM business_members WHERE business_id=6 AND user_id=?', [m1.id]);
+    await q("UPDATE business_members SET name='표시명-감사시험' WHERE id=?", [bm.id]);
+    const [t1] = await q('SELECT id, title FROM tasks WHERE id = (SELECT task_id FROM cue_agent_jobs WHERE id=?)', [J]);
+    const post = async (title, v) => (await sequelize.query("INSERT INTO posts (business_id, author_id, title, kind, status, visibility, vlevel, created_at, updated_at) SELECT 6, ?, ?, p.kind, p.status, p.visibility, ?, NOW(), NOW() FROM posts p WHERE p.business_id=6 LIMIT 1", { replacements: [m1.id, title, v] }))[0];
+    const open = await post('감사시험 열린 문서', 'L3'); const shut = await post('감사시험 나만 보기 문서', 'L1');
+    const [conv] = await q("SELECT id, title FROM conversations WHERE business_id=7 LIMIT 1");
+    const L = [{ tool: 'get_task', target: { kind: 'task', id: t1.id }, ok: true }, { tool: 'get_document', target: { kind: 'document', id: open }, ok: true }, { tool: 'get_document', target: { kind: 'document', id: open }, ok: true },
+      { tool: 'get_document', target: { kind: 'document', id: shut }, ok: true }, { tool: 'get_document', target: { kind: 'document', id: 1 }, ok: false }, ...(conv ? [{ tool: 'get_chat_messages', target: { kind: 'chat_room', id: conv.id }, ok: true }] : [])];
+    await q('UPDATE cue_agent_jobs SET run_log=? WHERE id=?', [JSON.stringify(L), J]);
+    r = await call(o.tok, 'GET', `${A}/audit`); const x = r.j.data.find((y) => y.job_id === J); const nm = (k, id) => x.materials.find((m) => m.kind === k && Number(m.id) === Number(id));
+    ok('감사 자료: 업무·문서 이름이 실림 · 같은 것 한 번 · 실패한 읽기 빠짐', nm('task', t1.id)?.name === t1.title && nm('document', open)?.name === '감사시험 열린 문서' && x.materials.length === (conv ? 4 : 3), JSON.stringify(x.materials));
+    ok('감사 자료: 남의 «나만 보기» 제목은 응답 어디에도 없음(이름 null)', nm('document', shut)?.name === null && !r.text.includes('나만 보기 문서'), JSON.stringify(x.materials));
+    ok('감사 자료: 다른 워크스페이스 방은 이름 null', !conv || nm('chat_room', conv.id)?.name === null);
+    ok('감사 사람 이름 = 워크스페이스 표시명', x.user.name === '표시명-감사시험', JSON.stringify(x.user));
+    await q("UPDATE cue_agent_jobs SET run_log='[{\"tool\":\"search_mail\",\"target\":null,\"ok\":true}]' WHERE id=?", [J]);
+    r = await call(o.tok, 'GET', `${A}/audit`); const y = r.j.data.find((z) => z.job_id === J);
+    ok('찾아보기만 한 일 → searched', y.materials.length === 0 && y.searched === true, JSON.stringify(y));
+    await q('DELETE FROM posts WHERE id IN (?, ?)', [open, shut]); await q('UPDATE business_members SET name=? WHERE id=?', [bm.name, bm.id]); await q('UPDATE cue_agent_jobs SET run_log=NULL WHERE id=?', [J]);
+  }
   r = await call(o.tok, 'DELETE', `${A}/key`);
   ok('키 삭제 → 암호문 없음 · «다 쓰면» 은 멈춤으로', r.s === 200 && r.d.key.status === 'none' && r.d.on_exhaust === 'stop' && (await q('SELECT api_key_enc e FROM cue_agent_settings WHERE business_id=6'))[0].e === null);
   await call(o.tok, 'PUT', `${A}/members/${m2.id}`, { state: 'enabled', daily_won: null });

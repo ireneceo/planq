@@ -33,6 +33,7 @@ export default function UsageTab({ biz, manager, tick }: { biz: number; manager:
   const p = data.pool;
   const pct = p && p.limit_won > 0 ? Math.min(100, Math.round((p.used_won / p.limit_won) * 100)) : p && p.used_won > 0 ? 100 : 0;
   const total = data.members.reduce((a, m) => a + m.used_won, 0) + data.former_members_won;
+  const people = [...data.members].sort((a, b) => Number(b.state === 'enabled') - Number(a.state === 'enabled') || b.used_won - a.used_won);   // 쓰는 사람 먼저
   const max = Math.max(1, ...data.days.map((d) => d.used_won));
   const isNow = !thisMonth || data.month === thisMonth;
   const cur = data.month;
@@ -52,9 +53,10 @@ export default function UsageTab({ biz, manager, tick }: { biz: number; manager:
             <Big data-testid="cue-usage-pool">{t('set.monthOf', { used: won(p.used_won), limit: won(p.limit_won) })}</Big>
             <Bar role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t('set.monthUsed')}><Fill $pct={pct} /></Bar>
             <Foot>
-              <Hint>{t('set.left', { won: won(p.left_won) })}{p.approx_jobs != null ? ` · ${t('set.approx', { n: p.approx_jobs })}` : ''}{p.cap_won != null ? ` · ${t('set.capLine', { won: won(p.cap_won) })}` : ''}</Hint>
+              <Hint>{t('set.left', { won: won(p.left_won) })}{p.approx_jobs != null ? ` · ${t('set.approx', { n: p.approx_jobs })}` : ''}{p.cap_won != null ? ` · ${t('set.capLine', { won: won(p.cap_won) })}` : ''} · {t('set.refill')}</Hint>
               {manager && canPurchaseInApp() && <ActionButton tone="primary" size="sm" data-testid="cue-usage-topup" onClick={() => { setMsg(null); setTopup(true); }}>{t('set.topUp')}</ActionButton>}
             </Foot>
+            {manager && <Hint>{t('set.included')}</Hint>}
           </>
         ) : (
           <><Big data-testid="cue-usage-total">{won(total)}</Big>{data.key_mode === 'workspace' && <Hint>{t('set.keyMode')}</Hint>}</>
@@ -68,13 +70,14 @@ export default function UsageTab({ biz, manager, tick }: { biz: number; manager:
           <Table data-testid="cue-usage-members">
             <thead><tr><th scope="col">{t('set.colName')}</th><th scope="col">{t('set.colUsed')}</th><th scope="col">{t('set.colJobs')}</th><th scope="col">{t('set.colDaily')}</th><th scope="col">{t('set.colOn')}</th></tr></thead>
             <tbody>
-              {data.members.map((m) => (
+              {people.map((m) => (
                 <tr key={m.user_id}><th scope="row">{m.name}</th><td>{won(m.used_won)}</td><td>{m.jobs}</td><td>{m.state === 'enabled' && m.daily_cap_won != null ? won(m.daily_cap_won) : '—'}</td><td>{t(m.state === 'enabled' ? 'set.on' : 'set.off')}</td></tr>
               ))}
               {data.former_members_won > 0 && <tr><th scope="row">{t('set.former')}</th><td>{won(data.former_members_won)}</td><td>—</td><td>—</td><td>—</td></tr>}
             </tbody>
           </Table>
         </Scroll>
+        {total > (p?.used_won ?? total) && data.key_mode !== 'workspace' && <Hint style={{ marginTop: 8 }}>{t('set.usedNote')}</Hint>}
       </Card>
 
       <Card>

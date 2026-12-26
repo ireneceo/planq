@@ -27,10 +27,17 @@ export default function LogTab({ biz, members }: { biz: number; members: CueSett
     cueAgentAdminApi.audit(biz, page, PAGE, who || undefined).then((r) => { if (!dead) { setRows(r); setFailed(false); } }).catch(() => { if (!dead) setFailed(true); });
     return () => { dead = true; };
   }, [biz, page, who, again]);
+  const [open, setOpen] = useState<Set<number>>(() => new Set());
+  // 읽은 자료 — «종류 — 이름». 셋까지 보이고 나머지는 눌러서 편다. 이름을 볼 수 없으면 그렇게 적는다.
   const read = (r: CueAuditRow) => {
-    const n = new Map<string, number>();
-    for (const m of r.materials) { const k = MATERIAL[m.kind] || 'other'; n.set(k, (n.get(k) || 0) + 1); }
-    return [...n].map(([k, c]) => `${t(`set.mat.${k}`)} ${c}`).join(' · ') || t('set.logNone');
+    if (!r.materials.length) return <> {t(r.searched ? 'set.logSearched' : 'set.logNone')}</>;
+    const all = open.has(r.job_id); const list = all ? r.materials : r.materials.slice(0, 3);
+    return (
+      <>
+        {list.map((m, i) => <span key={`${m.kind}:${m.id}`}>{i ? ' · ' : ' '}{t(`set.mat.${MATERIAL[m.kind] || 'other'}`)} — {m.name || t('set.logNoAccess')}</span>)}
+        {!all && r.materials.length > 3 && <> <More type="button" onClick={() => setOpen((s) => new Set(s).add(r.job_id))}>{t('set.logMore', { n: r.materials.length - 3 })}</More></>}
+      </>
+    );
   };
   const options = [{ value: 0, label: t('set.logAll') as string }, ...members.map((m) => ({ value: m.user_id, label: m.name }))];
   return (
@@ -50,7 +57,7 @@ export default function LogTab({ biz, members }: { biz: number; members: CueSett
                 </Top>
                 <Sub>{r.user.name || '—'} · {formatDateTime(r.at)} · {t(`set.keySrc.${r.key_source}`, { defaultValue: r.key_source })} {won(r.metered_won)}</Sub>
                 {(r.instruction || r.template) && <Sub>{r.instruction || t(`delegate.tpl.${r.template}`, { defaultValue: '' })}</Sub>}
-                <Sub><b>{t('set.logRead')}</b> {read(r)}{r.external_content ? ` · ${t('set.logExternal')}` : ''}</Sub>
+                <Sub><b>{t('set.logRead')}</b>{read(r)}{r.external_content ? ` · ${t('set.logExternal')}` : ''}</Sub>
                 {r.approvals.map((a, i) => (
                   <Sub key={i}><b>{t('set.logApproval')}</b> {t(`tool.${a.tool}`, { defaultValue: t('tool.other') as string })} — {t(`set.dec.${a.decision || 'pending'}`)}{a.by ? ` · ${a.by}` : ''}{a.at ? ` · ${formatDateTime(a.at)}` : ''}{a.decision === 'approved' ? ` · ${t(a.executed ? 'set.logExecuted' : 'set.logNotExecuted')}` : ''}</Sub>
                 ))}
@@ -74,6 +81,7 @@ const List = styled.ul`list-style: none; margin: 0; padding: 0; border-top: 1px 
 const Item = styled.li`padding: 12px 0; border-bottom: 1px solid #F1F5F9; display: flex; flex-direction: column; gap: 4px;`;
 const Top = styled.div`display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;`;
 const TaskBtn = styled.button`min-width: 0; padding: 0; border: none; background: none; text-align: left; font-size: 0.875rem; font-weight: 600; color: #0F172A; overflow-wrap: anywhere; cursor: pointer; &:hover { color: #0F766E; text-decoration: underline; } &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 2px; }`;
+const More = styled.button`padding: 0; border: none; background: none; font: inherit; color: #0F766E; text-decoration: underline; cursor: pointer; &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 2px; }`;
 const Hidden = styled.span`font-size: 0.875rem; color: #64748B;`;
 const Status = styled.span`flex-shrink: 0; max-width: 45%; font-size: 0.75rem; font-weight: 600; color: #475569; text-align: right;`;
 const Sub = styled.div`font-size: 0.75rem; line-height: 1.5; color: #64748B; overflow-wrap: anywhere; b { font-weight: 600; color: #334155; margin-right: 2px; }`;

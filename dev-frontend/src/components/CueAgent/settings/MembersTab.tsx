@@ -9,11 +9,12 @@ import { useCueT, errorText, won } from '../common';
 import { Card, Err, Field, H, Hint, Label, Row, Rows, Tag, Who } from './shell';
 import WonField from './WonField';
 import KeyCard from './KeyCard';
-import ExhaustChoice from './ExhaustChoice';
+import ExhaustChoice, { exhaustId, type ExhaustValue } from './ExhaustChoice';
 
 export default function MembersTab({ biz, data, focusUserId, onReload }: { biz: number; data: CueSettings; focusUserId: number | null; onReload: () => Promise<void> }) {
   const { t } = useCueT();
   const [off, setOff] = useState<CueSettingMember | null>(null);
+  const [ex, setEx] = useState<ExhaustValue | null>(null);   // 회사 키로 돈이 나가기 시작하는 전환 — 묻고 바꾼다
   const [err, setErr] = useState<string | null>(null);
   const focusRef = useRef<HTMLLIElement>(null);
   useEffect(() => { if (focusUserId) focusRef.current?.scrollIntoView({ block: 'center' }); }, [focusUserId]);
@@ -60,12 +61,14 @@ export default function MembersTab({ biz, data, focusUserId, onReload }: { biz: 
         <Field style={{ marginTop: 12 }}><Label htmlFor="cue-daily">{t('set.daily')}</Label><WonField id="cue-daily" value={data.member_daily_won_default} nullable={false} testId="cue-daily" onSave={(v) => patch({ member_daily_won_default: v as number })} /></Field>
         <Field><Label htmlFor="cue-cap">{t('set.cap')}</Label><WonField id="cue-cap" value={data.monthly_cap_won} testId="cue-cap" onSave={(v) => patch({ monthly_cap_won: v })} /><Hint>{t('set.capHint')}</Hint></Field>
         <Label as="div" style={{ marginBottom: 8 }}>{t('set.w3')}</Label>
-        <ExhaustChoice value={data} keyOk={data.key.status === 'ok'} onPick={(v) => void pickExhaust(v)} />
+        <ExhaustChoice value={data} keyOk={data.key.status === 'ok'} onPick={(v) => { if (exhaustId(v) === 'stop') void pickExhaust(v); else setEx(v); }} />
         {err && <Err role="alert">{err}</Err>}
         <KeyWrap><KeyCard biz={biz} state={data.key} canEdit={data.can_edit_key} onChanged={onReload} /></KeyWrap>
       </Card>
       <ConfirmDialog isOpen={!!off} onClose={() => setOff(null)} onConfirm={() => void turnOff()} variant="danger"
         title={t('set.offTitle', { name: off?.name || '' })} message={t('set.offBody')} confirmText={t('set.offOk')} />
+      <ConfirmDialog isOpen={!!ex} onClose={() => setEx(null)} onConfirm={() => { const v = ex; setEx(null); if (v) void pickExhaust(v); }}
+        title={t('set.exAskTitle')} message={t(ex && exhaustId(ex) === 'only' ? 'set.exAskOnly' : 'set.exAskKey')} confirmText={t('set.exAskOk')} />
     </>
   );
 }

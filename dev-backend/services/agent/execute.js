@@ -208,7 +208,7 @@ async function runTool(p0, name, rawArgs, opts = {}) {
       // Cue 전용 연결의 쓰기 = 기본 거부(§3-4) — 일감 묶기 · 업로드 차단 · 이미지 거절 · cueFree 아니면 승인 1회 소비(실행 전 원자 UPDATE).
       //   승인을 소비했으면 확인 2단계 토큰 대신 사람이 확인한 것과 같은 길로 넘긴다(기존 2단계 토큰만으로는 통과하지 못한다).
       if (isRunner) {
-        if (p.serverRun && cueRunner.remoteImage(args)) throw err('VALIDATION_ERROR', 'cue_remote_image_rejected', { hint: 'Images from web addresses are not allowed. Write text only.' });
+        if ((p.serverRun || p.launcherPublicId) && cueRunner.remoteImage(args)) throw err('VALIDATION_ERROR', 'cue_remote_image_rejected', { hint: 'Images from web addresses are not allowed. Write text only.' });
         if (cueRunner.binaryish(args)) throw err('VALIDATION_ERROR', 'cue_binary_rejected', { hint: 'Images and encoded files are not accepted on this connection. Send text only.' });
         if (!tool.cueOnly) {
           try {
@@ -312,6 +312,7 @@ async function runTool(p0, name, rawArgs, opts = {}) {
       }
     }
     if (!quiet) audit(p, name, args, { ok: true, ...target });
+    if (isRunner && !tool.cueOnly && !p.serverRun) await cueRunner.noteUse(p, name, args, data).catch((e) => console.warn('[cue note]', e.message));
     // 외부 앱 응답에는 실제로 일한 워크스페이스를 싣는다(요청 ④) — 도구가 이미 workspace 를 실었으면(get_context) 덮지 않는다
     if (external) wsLabel = await grants.workspaceLabel(p.businessId).catch(() => null);
     // 외부 앱에 주는 화면 주소에는 이 연결의 워크스페이스(?ws=)를 싣는다 — 다른 워크스페이스를 보던 브라우저에서도 그 화면이 열리게(./linkWorkspace)
