@@ -114,7 +114,8 @@
   검사기 6개 고침(4a432b85f·8b298a569 — 푸시 안 함, 다음 개발완료): collapsed·mailfwd·docscollapse·consultlinks·taskquicksearch·phonefooter → 0(collapsed 는 12-24 밤 0 + 대조군 빨강).
   남김: 12-24 전체 검사는 아직 도는 중 · recmulti·mobilesweep 은 방 5e434503 이 봄 · 개발 ws5 에 health-check 찌꺼기 문서 2개(18150·18151).
 
-- ⏸ [Opus] 🧪 묶음 검증 5개 — 반쯤 함 (방 5e434503 · 2026-12-25) · HEAD 3f3186b58 · 코드 변경 0 · 아직 «통과» 판정 아님
+- ✅ (끝 — 방 f7b73e55 가 같은 5건을 이어받아 통과 · 기준 986757bb2) [Opus] 🧪 묶음 검증 5개 (방 5e434503 · 2026-12-25) · 코드 변경 0
+  키 넣기 스크립트 가짜 키 시험: 12-26 02:44Z 상황판이 «실행 봄 · 오류 없이 끝남» 으로 넘김(출력은 못 봄) → 읽기 확인: 두 .env 는 12-21 그대로 · 키 칸 0 · 사본 0 · 개발 백엔드 다시 켜짐 없음 = 저장 안 됨. 운영은 직접 안 봄(스크립트 순서상 개발 저장이 먼저라 거기까지 못 감)
   된 것(전부 0): 빌드(error TS 0) · health-check 110/110 · 가드 100/101 rc 0 · e2e tenant·toggles·talkcare·qnotecueask·cueerr·fab · check-cue-count-gaps·margin-alert·usage-topup·provider-live·project-plan-cue
   구독 관리: 폰 pending 8번 섞임 0·탭 전환·검색 통과 · 컴퓨터 pending 8번 섞임 0(탭 전환·검색은 시간 제한에 잘려 못 잼)
 ### (이전) 답 기다림: 키 넣기 스크립트의 «틀린 키는 저장 안 함» 시험을 실제로 돌릴지 (방 5e434503 · 2026-12-25)
