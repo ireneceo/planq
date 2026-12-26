@@ -63,7 +63,8 @@ module.exports = function attachAdmin(router, kit) {
   router.get('/:businessId/agent/me', ...gate, async (req, res, next) => {
     try {
       const biz = req.businessId; const uid = req.user.id;
-      const a = await access.canRun(biz, uid);
+      let a = await access.canRun(biz, uid);
+      if (a.ok && a.settings.key_mode === 'workspace') a = await access.canRun(biz, uid, { keySource: 'workspace' });   // 맡기기와 같은 답 — 회사 키가 없거나 거절됐으면 «못 씀»
       const consented = !!(await CueAgentConsent.findOne({ where: { business_id: biz, user_id: uid, consent_kind: 'server_run', text_version: cfg.CONSENT_VERSION, revoked_at: null } }));
       const out = { can_run: a.ok, reason: a.reason, state: a.member ? a.member.state : 'none', setup_done: !!(a.settings && a.settings.setup_completed_at), can_manage: isWorkspaceAdminReq(req), consented, today_left_won: null, pool_left_won: null, approx_jobs: null, key_mode: a.settings ? a.settings.key_mode : 'platform' };
       if (a.ok) {
@@ -109,7 +110,9 @@ module.exports = function attachAdmin(router, kit) {
       if (!a.ok) return errorResponse(res, a.reason, 409);
       const c = await meter.check({ businessId: biz, userId: uid, keySource: await meter.pickKeySource(biz, a.settings) });
       if (c.ok) return errorResponse(res, 'not_near_limit', 409);
+      // 충전·한도 올리기로 풀리는 것만 요청한다 — 키 문제·우리 쪽 정지선은 사유만 알린다(D83: 우리 사정으로 막힌 화면에 구매를 권하지 않는다)
       const mine = c.reason.startsWith('agent_member_') || c.reason === 'agent_company_cap';
+      if (!mine && c.reason !== 'agent_pool_exceeded') return errorResponse(res, c.reason, 409);
       const r = mine ? await agentNotify.limitRequest(biz, uid)
         : await require('../services/usageLimitNotice').request(biz, 'agent', await agentNotify.nameOf(biz, uid));
       return successResponse(res, { requested: true, kind: mine ? 'member' : 'pool', already_today: !r.sent });
@@ -130,11 +133,9 @@ module.exports = function attachAdmin(router, kit) {
     } catch (err) { next(err); }
   });
 
-  // 회사 키를 쓰겠다고 고를 수 있나 — 키가 살아 있어야
+  // 회사 키를 쓰겠다고 고를 수 있나 — 키가 살아 있어야(이번에 고른 값만 본다 — 키와 무관한 설정은 막지 않는다)
   function assertKeyChoice(s, next1) {
-    const mode = next1.key_mode !== undefined ? next1.key_mode : (s ? s.key_mode : 'platform');
-    const ex = next1.on_exhaust !== undefined ? next1.on_exhaust : (s ? s.on_exhaust : 'stop');
-    if ((mode === 'workspace' || ex === 'workspace_key') && !(s && s.api_key_status === 'ok')) throw bad('agent_key_required');
+    if ((next1.key_mode === 'workspace' || next1.on_exhaust === 'workspace_key') && !(s && s.api_key_status === 'ok')) throw bad('agent_key_required');
   }
   const settingInput = (b) => defined({
     key_mode: oneOf(b.key_mode, ['platform', 'workspace'], 'key_mode_invalid'), on_exhaust: oneOf(b.on_exhaust, ['stop', 'workspace_key'], 'on_exhaust_invalid'),
@@ -152,14 +153,17 @@ module.exports = function attachAdmin(router, kit) {
       for (const m of b.members) {
         const uid = Number(m && m.user_id);
         if (!staff.has(uid)) throw bad('member_invalid');
+        if (picked.has(uid)) throw bad('member_duplicate');
         picked.set(uid, { daily_won: won(m.daily_won) ?? null, monthly_won: won(m.monthly_won) ?? null });
       }
       const input = settingInput(b);
       const prev = await access.settingsOf(biz);
       assertKeyChoice(prev, input);
       const now = new Date();
+      // 두 번 눌림·두 관리자 동시 저장 — 설정 줄을 먼저 만들고 그 줄을 잠가 한 줄로 세운다(없는 줄에 잠금이 겹치면 교착)
+      await Setting.bulkCreate([{ business_id: biz }], { ignoreDuplicates: true });
       const dropped = await sequelize.transaction(async (t) => {
-        await Setting.findOrCreate({ where: { business_id: biz }, defaults: { business_id: biz }, transaction: t });
+        await Setting.findByPk(biz, { transaction: t, lock: t.LOCK.UPDATE });
         await Setting.update({ ...input, setup_completed_at: (prev && prev.setup_completed_at) || now, setup_by_user_id: (prev && prev.setup_by_user_id) || req.user.id, consent_version: cfg.CONSENT_VERSION, consent_by_user_id: req.user.id, consent_at: now },
           { where: { business_id: biz }, transaction: t });
         const before = await Member.findAll({ where: { business_id: biz }, transaction: t, lock: t.LOCK.UPDATE });

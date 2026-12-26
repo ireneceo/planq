@@ -366,6 +366,8 @@ const data = (x) => x.c?.data ?? x.c;
     ok('새 Cue 연결로 카드가 다시 그려짐', r.s === 200 && r.j.data.stale === false && !!r.j.data.preview, JSON.stringify(r.j.data).slice(0, 200));
   }
 
+  // 내보낸 member2 를 되돌린다 — 다음 시험(4단계)이 members_only 로 죽지 않게
+  await sequelize.query('UPDATE business_members SET removed_at = NULL WHERE id = ?', { replacements: [mem.id] });
   console.log(`\n${pass} 통과 · ${fail} 실패`);
   await sequelize.close();
   process.exit(fail ? 1 : 0);

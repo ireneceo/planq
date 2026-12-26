@@ -27,10 +27,11 @@ const KEY = 'sk-ant-test-company-00000000000000001';
   if ((await q('SELECT DATABASE() d'))[0].d !== 'planq_cue_staging_db') throw new Error('스테이징에서만');
   const fake = await require('../fake-anthropic').start(3019);
   const meter = require('../../services/cueAgent/agentMeter');
+  await require('./seed-agent')();   // 앞 시험이 남긴 것 치우기 — 설정·쓸 사람은 바로 아래에서 비운다
   for (const t of ['cue_agent_usage', 'cue_agent_members', 'cue_agent_settings', 'cue_agent_jobs', 'cue_agent_consents']) await q(`DELETE FROM ${t}`);
   await q("DELETE FROM usage_limit_notices WHERE kind = 'agent'"); await q("DELETE FROM usage_topups WHERE kind = 'agent'"); await q("DELETE FROM usage_topup_months WHERE kind = 'agent'");
   await q("UPDATE payments SET status = 'canceled' WHERE business_id = 6 AND kind = 'topup' AND status = 'pending'");
-  const [bz] = await q('SELECT plan, subscription_status s, billing_exempt e FROM businesses WHERE id = 6');
+  const [bz] = await q('SELECT plan, subscription_status s, billing_exempt e, plan_expires_at x FROM businesses WHERE id = 6');
   await q("UPDATE businesses SET plan = 'basic', subscription_status = 'active', plan_expires_at = DATE_ADD(NOW(), INTERVAL 60 DAY), billing_exempt = 0 WHERE id = 6");
   const [o, m1, m2, cl] = [await login('owner@test.planq.kr'), await login('member1@test.planq.kr'), await login('member2@test.planq.kr'), await login('client@test.planq.kr')];
   if (bz.plan !== 'basic' || bz.s !== 'active' || Number(bz.e)) await new Promise((r) => { setTimeout(r, 31000); });   // 바뀌었을 때만 서버의 요금제 캐시(30초)를 기다린다
@@ -193,7 +194,29 @@ const KEY = 'sk-ant-test-company-00000000000000001';
   await call(o.tok, 'PUT', `${A}/members/${m2.id}`, { state: 'enabled', daily_won: null });
   await q("UPDATE businesses SET plan='free' WHERE id=6"); require('../../services/plan').invalidateBusinessCache(6);
   ok('무료 요금제 → 못 씀', (await chk(m2.id)).reason === 'agent_plan_unsupported');
-  await q("UPDATE businesses SET plan='basic' WHERE id=6");
+  await q("UPDATE businesses SET plan='basic' WHERE id=6"); require('../../services/plan').invalidateBusinessCache(6);
+
+  console.log('— 막힌 까닭별 요청(충전으로 안 풀리면 충전을 권하지 않음) · 동시 저장');
+  const asks = async () => Number((await q("SELECT COUNT(*) n FROM notifications WHERE link LIKE '%approve=agent_10k%'"))[0].n);
+  const k0 = await asks();
+  await q("UPDATE cue_agent_settings SET key_mode='workspace' WHERE business_id=6");
+  r = await call(m2.tok, 'POST', `${A}/limit-request`, {});
+  ok('회사 키 없음 → 409 agent_key_invalid · 충전 요청 안 감', r.s === 409 && r.c === 'agent_key_invalid' && (await asks()) === k0, r.text);
+  r = await call(m2.tok, 'GET', `${A}/me`);
+  ok('me 도 같은 답(못 씀 · agent_key_invalid)', r.d.can_run === false && r.d.reason === 'agent_key_invalid', r.text);
+  r = await call(o.tok, 'PATCH', `${A}/settings`, { monthly_cap_won: 5000 });
+  ok('키가 없어도 무관한 설정은 바뀜', r.s === 200 && r.d.monthly_cap_won === 5000, r.text);
+  await q("UPDATE cue_agent_settings SET key_mode='platform', monthly_cap_won=NULL WHERE business_id=6");
+  await q("INSERT INTO cue_agent_usage (business_id,job_id,user_id,year_month_key,usage_day,key_source,model,cost_usd,metered_won,charged_won,created_at) SELECT 6,?,?,?,CURDATE(),'platform','test',6,0,0,NOW()", [J, m1.id, meter.ymOf(new Date())]);
+  r = await call(m2.tok, 'POST', `${A}/limit-request`, {});
+  ok('우리 쪽 정지선 → 409 agent_platform_brake · 충전 요청 안 감', r.s === 409 && r.c === 'agent_platform_brake' && (await asks()) === k0, r.text);
+  await q("DELETE FROM cue_agent_usage WHERE business_id=6 AND model='test'");
+  ok('같은 사람 두 번 → 400', (await put({ members: [{ user_id: m1.id }, { user_id: m1.id, daily_won: 5 }] })).c === 'member_duplicate');
+  await q('DELETE FROM cue_agent_members WHERE business_id=6'); await q('DELETE FROM cue_agent_settings WHERE business_id=6');
+  const five = await Promise.all([1, 2, 3, 4, 5].map(() => put({})));
+  ok('마법사 동시 저장 5번 → 전부 200 · 멤버 2명', five.every((x) => x.s === 200) && Number((await q("SELECT COUNT(*) n FROM cue_agent_members WHERE business_id=6 AND state='enabled'"))[0].n) === 2, five.map((x) => x.s).join());
+
+  await q('UPDATE businesses SET plan=?, subscription_status=?, billing_exempt=?, plan_expires_at=? WHERE id=6', [bz.plan, bz.s, bz.e, bz.x]);   // 원래 요금제로 — 다음 시험이 한도에 걸리지 않게
   await fake.stop();
   console.log(`\n${fail ? '✗' : '✓'} ${pass} 통과 · ${fail} 실패`);
   await sequelize.close(); process.exit(fail ? 1 : 0);
