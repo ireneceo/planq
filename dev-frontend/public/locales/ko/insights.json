@@ -25,7 +25,7 @@
   "kpi": {
     "completed": "완료 업무",
     "created": "생성 업무",
-    "leadtime50": "평균 리드타임 (p50)",
+    "leadtime50": "리드타임 중앙값 (p50)",
     "leadtime90": "리드타임 p90",
     "bias": "편차 (Bias)",
     "biasUnder": "과소추정 경향",

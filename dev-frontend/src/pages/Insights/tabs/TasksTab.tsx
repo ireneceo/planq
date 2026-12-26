@@ -109,7 +109,7 @@ const TasksTab: React.FC<{ businessId: number; range: RangePreset; onFilterChang
           )}
         </KpiCard>
         <KpiCard>
-          <KpiLabel>{t('kpi.leadtime50', '평균 리드타임 (p50)')}</KpiLabel>
+          <KpiLabel>{t('kpi.leadtime50', '리드타임 중앙값 (p50)')}</KpiLabel>
           <KpiValueBig>{fmtNum(data.kpis.leadtime_p50_days.value, t('unit.days', '일') as string)}</KpiValueBig>
         </KpiCard>
         <KpiCard>

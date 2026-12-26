@@ -28,6 +28,9 @@ else {
 }
 if (/percentile\([^()]*,\s*0?\.50?\s*\)/.test(STATS)) bad.push('stats.js: 중앙값을 percentile(…, 0.5) 로 낸다 — 짝수 표본이 틀린다, median() 을 쓴다');
 eq('리드타임 중앙값이 median 을 쓴다', /const p50 = median\(leadtimes\)/.test(STATS), true);
+eq('만든 시각은 createdOf 로만 읽는다(인스턴스의 .created_at 은 늘 undefined — 생성 0·리드타임 «—»)', STATS.split('const createdOf').map((x, i) => (i ? x.slice(x.indexOf(';')) : x)).join('').match(/\b[a-z]\.created_at\b/g), null);
+const createdOf = new Function(`${(STATS.match(/const createdOf = [^\n]+/) || ['const createdOf = () => 0;'])[0]} return createdOf;`)();
+eq('createdOf — raw 행 · 인스턴스 · 칸을 고른 인스턴스 · 없음', [createdOf({ created_at: 1 }), createdOf({ createdAt: 2 }), createdOf({ get: (k) => (k === 'created_at' ? 3 : undefined) }), createdOf({})], [1, 2, 3, null]);
 eq('첫 응답이 firstResponse 를 쓴다', /return firstResponse\(msgs, \{/.test(STATS), true);
 eq('나간 직원까지 조회한다', /BusinessMember\.unscoped\(\)\.findAll\(\{\s*where: \{ business_id: businessId, user_id/.test(STATS), true);
 

@@ -84,6 +84,10 @@ function accuracy(actual, est) {
   return Math.max(0, Math.min(100, (1 - ratio) * 100));
 }
 
+// 만든 시각 — 모델 인스턴스에는 `created_at` 접근자가 없다(underscored — 이름은 createdAt, attributes 로 부르면 get 으로만). 곧바로 `.created_at` 을 읽으면
+//   늘 undefined 라 생성 수 0·리드타임 «—» 였다(2026-12-26 묶음 검증). raw 행과 인스턴스 둘 다 여기로 읽는다.
+const createdOf = (row) => row.created_at ?? row.createdAt ?? (typeof row.get === 'function' ? row.get('created_at') : null) ?? null;
+
 // percentile (sorted array). p 는 0~1 — 50 을 넣으면 조용히 최댓값이 나오던 실수(2026-12-26)를 던져서 막는다. 중앙값은 firstResponse.median.
 function percentile(sorted, p) {
   if (!(p >= 0 && p <= 1)) throw new RangeError(`percentile: p 는 0~1 (받은 값 ${p})`);
@@ -128,7 +132,7 @@ function buildTasksTab({ tasks, aiByTask, period, prevAgg }) {
       && d <= new Date(period.to + 'T23:59:59').getTime();
   };
   const completed = tasks.filter((t) => t.status === 'completed' && inPeriod(t.completed_at));
-  const all = tasks.filter((t) => inPeriod(t.created_at));
+  const all = tasks.filter((t) => inPeriod(createdOf(t)));
 
   // ── KPI ────────────────────────────────────
   const completedCount = completed.length;
@@ -137,7 +141,7 @@ function buildTasksTab({ tasks, aiByTask, period, prevAgg }) {
   // 리드타임 (완료된 task 만)
   const leadtimes = completed
     .map((t) => {
-      const c = new Date(t.created_at).getTime();
+      const c = new Date(createdOf(t)).getTime();
       const d = new Date(t.completed_at).getTime();
       return Math.max(0, (d - c) / 86400000);
     })
@@ -266,7 +270,7 @@ function buildTasksTab({ tasks, aiByTask, period, prevAgg }) {
     const ue = Number(t.estimated_hours) || null;
     const ah = Number(t.actual_hours) || null;
     const ai = aiByTask[t.id] != null ? aiByTask[t.id] : null;
-    const c = new Date(t.created_at).getTime();
+    const c = new Date(createdOf(t)).getTime();
     const d = t.completed_at ? new Date(t.completed_at).getTime() : null;
     const lead = d ? Number(((d - c) / 86400000).toFixed(1)) : null;
     const acc = accuracy(ah, ue);
@@ -1058,8 +1062,8 @@ async function buildTeamTab(businessId, period, segment = 'client') {
 
     // 평균 리드타임
     const leads = memberTasks
-      .filter((t) => t.completed_at && t.created_at)
-      .map((t) => (new Date(t.completed_at) - new Date(t.created_at)) / 86400000);
+      .filter((t) => t.completed_at && createdOf(t))
+      .map((t) => (new Date(t.completed_at) - new Date(createdOf(t))) / 86400000);
     const avgLead = leads.length ? leads.reduce((a, b) => a + b, 0) / leads.length : null;
 
     // 카테고리별 강점/약점 — drawer 에 표시
@@ -1077,8 +1081,8 @@ async function buildTeamTab(businessId, period, segment = 'client') {
         if (acc != null) b.accs.push(acc);
         b.biasRows.push({ actual: ah, est: eh });
       }
-      if (t.completed_at && t.created_at) {
-        b.leads.push((new Date(t.completed_at) - new Date(t.created_at)) / 86400000);
+      if (t.completed_at && createdOf(t)) {
+        b.leads.push((new Date(t.completed_at) - new Date(createdOf(t))) / 86400000);
       }
     }
     const categories = [...catMap.entries()]
@@ -1328,7 +1332,7 @@ async function buildReportsTab(businessId) {
       title: r.title,
       period_from: r.period_start,
       period_to: r.period_end,
-      created_at: r.created_at,
+      created_at: createdOf(r),
       // 인증 사용자 다운로드 endpoint (frontend 가 토큰 헤더 + blob 처리)
       pdf_url: r.status === 'ready' ? `/api/stats/${businessId}/reports/${r.id}/pdf` : null,
       // 공유 링크 (인증 불필요) — 프론트가 절대 URL 로 변환
