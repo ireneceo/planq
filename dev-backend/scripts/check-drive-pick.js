@@ -1,0 +1,138 @@
+// Drive «새 창에서 고르기» 회귀 — 개발 DB · 라우터를 이 프로세스에 직접 올린다(구글 두 걸음만 가짜).
+//   node scripts/check-drive-pick.js      (로그인은 떠 있는 dev 서버 3003)
+require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
+if (process.env.NODE_ENV === 'production') { console.error('개발 전용'); process.exit(2); }
+const { Readable } = require('stream');
+const express = require('express');
+const { BusinessCloudToken, File, Project } = require('../models');
+const gdrive = require('../services/gdrive');
+const pick = require('../services/drivePick');
+const WS = 6; const CONN = 'company-drive@example.test'; const MARK = `pick${Date.now()}`;
+let bad = 0; let n = 0;
+const ok = (name, c, extra = '') => { n += 1; if (!c) bad += 1; console.log(`${c ? '✅' : '❌'} ${name}${c ? '' : `  ${JSON.stringify(extra)}`}`); };
+
+(async () => {
+  const login = async (email) => {
+    const r = await fetch('http://127.0.0.1:3003/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: process.env.TEST_PASSWORD || 'Test1234!' }) });
+    const j = await r.json(); if (!j?.data) throw new Error(`로그인 실패 ${email} ${r.status} ${j.message}`);
+    return j.data.token || j.data.accessToken || j.data.access_token;
+  };
+  const owner = await login('owner@test.planq.kr'); const member = await login('member1@test.planq.kr'); const client = await login('client@test.planq.kr');
+
+  // 구글을 부르지 않는다
+  gdrive.ensureRootFolder = async () => {};
+  let nextAccount = CONN; let nextScope = 'https://www.googleapis.com/auth/drive.file'; let exchanges = 0;
+  pick.io.exchange = async () => { exchanges += 1; return { tokens: { access_token: 'fake-access', scope: nextScope }, accountEmail: nextAccount }; };
+  const realDrive = pick.driveForImport;
+  pick.driveForImport = (...a) => {
+    const r = realDrive(...a);
+    if (r.ok) r.drive = { files: { get: async (q) => (q.alt === 'media' ? { data: Readable.from([Buffer.from(`${MARK}-${q.fileId}`)]) }
+      : { data: { id: q.fileId, name: `[확인용] ${MARK}.txt`, mimeType: 'text/plain', size: '40' } }) } };
+    return r;
+  };
+  const app = express(); app.use(express.json()); app.use(require('cookie-parser')());
+  app.use('/api', require('../routes/personal_drive')); app.use('/api/cloud', require('../routes/cloud_oauth'));
+  const srv = app.listen(0); const base = `http://127.0.0.1:${srv.address().port}`;
+  const call = async (m, p, tok, body, h = {}) => {
+    const r = await fetch(base + p, { method: m, headers: { ...(tok ? { Authorization: `Bearer ${tok}` } : {}), 'Content-Type': 'application/json', 'accept-language': 'ko', ...h }, body: body ? JSON.stringify(body) : undefined });
+    const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* html */ }
+    return { s: r.status, j, t, cookie: r.headers.get('set-cookie') || '' };
+  };
+  const begin = async (tok, extra = {}) => {
+    const r = await call('POST', '/api/drive/pick/start', tok, { business_id: WS, scope: 'workspace', ...extra });
+    return { ...r, id: r.j?.data?.pick_id, state: r.j?.data?.url && new URL(r.j.data.url).searchParams.get('state'), ck: r.cookie.split(';')[0] };
+  };
+  const back = (state, q = {}, ck) => call('GET', `/api/cloud/callback/gdrive?${new URLSearchParams({ state, ...q })}`, null, null, ck ? { cookie: ck } : {});
+  const F1 = `${MARK}_file_one_aaaaa`; const F2 = `${MARK}_file_two_bbbbb`;
+
+  let made = null; let prev = null;
+  const rowSnap = async () => JSON.stringify(await BusinessCloudToken.findAll({ where: { provider: 'gdrive' }, raw: true, order: [['id', 'ASC']] }));
+  try {
+    prev = await BusinessCloudToken.findOne({ where: { business_id: WS, provider: 'gdrive' } });
+    if (prev) { console.log('ws 6 에 진짜 연결이 있다 — 메일만 메모리에서 바꿔 본다'); }
+    else made = await BusinessCloudToken.create({ business_id: WS, provider: 'gdrive', access_token: 'x', refresh_token: 'y', account_email: CONN, scope: nextScope, connected_by: 1, connected_at: new Date(), root_folder_id: 'r' });
+    const connEmail = prev ? prev.account_email : CONN; nextAccount = connEmail;
+    const before = await rowSnap();
+
+    ok('고객은 시작 못 함(403)', (await begin(client)).s === 403);
+    ok('로그인 없이 401', (await call('POST', '/api/drive/pick/start', null, { business_id: WS })).s === 401);
+    const a = await begin(owner);
+    const u = new URL(a.j.data.url);
+    ok('구글 주소 — onepick·동의·drive.file 하나', u.searchParams.get('trigger_onepick') === 'true' && u.searchParams.get('prompt') === 'consent' && u.searchParams.get('scope') === 'https://www.googleapis.com/auth/drive.file' && !u.searchParams.has('include_granted_scopes'));
+    ok('쿠키 — HttpOnly·Lax·콜백 경로', /HttpOnly/i.test(a.cookie) && /SameSite=Lax/i.test(a.cookie) && a.cookie.includes('Path=/api/cloud/callback/gdrive'), a.cookie);
+    ok('연결용 state 판정은 고르기 state 를 거절', gdrive.parseState(a.state) === null);
+    ok('고르기 판정은 연결용 state 를 거절', pick.parseState(new URL(gdrive.buildAuthUrl(WS, 1)).searchParams.get('state')) === null);
+    ok('위조 state 거절', pick.parseState(`${a.state.slice(0, -2)}xx`) === null);
+    ok('남은 상태를 못 본다(404)', (await call('GET', `/api/drive/pick/${a.id}`, member)).s === 404);
+    const p1 = await back(a.state, { code: 'c', picked_file_ids: `${F1},${F2},bad id!` }, a.ck);
+    ok('착지 화면 200 · code·토큰 없음', p1.s === 200 && !p1.t.includes('fake-access') && p1.t.includes('골랐습니다'), p1.s);
+    const v = await call('GET', `/api/drive/pick/${a.id}`, owner);
+    ok('같은 브라우저 = 바로 picked · 파일 2개 · 토큰 안 나감', v.j.data.status === 'picked' && v.j.data.files.length === 2 && !v.t.includes('fake-access') && v.j.data.other_account === false, v.j);
+    const e0 = exchanges; await back(a.state, { code: 'c2', picked_file_ids: F1 }, a.ck);
+    ok('같은 주소 두 번째는 안 먹음', exchanges === e0);
+
+    const imp = (tok, id, file, extra = {}) => call('POST', '/api/drive/import', tok, { business_id: WS, scope: 'workspace', file_id: file, pick_id: id, ...extra });
+    const i1 = await imp(owner, a.id, F1);
+    const f1 = i1.j?.data?.file_id && await File.findByPk(i1.j.data.file_id);
+    ok('가져오기 → 파일 행 · 연결 계정이면 L3', i1.s === 200 && f1 && f1.vlevel === 'L3' && f1.external_id === F1, i1.j);
+    ok('안 고른 파일은 403', (await imp(owner, a.id, 'not_selected_file_id')).s === 403);
+    ok('남의 고르기로 가져오기 410', (await imp(member, a.id, F1)).s === 410);
+    ok('다른 scope 로 410(연결 토큰으로 안 떨어짐)', (await imp(owner, a.id, F1, { scope: 'personal' })).s === 410);
+
+    // 다른 구글 계정
+    nextAccount = 'someone-else@example.test';
+    const b = await begin(member); await back(b.state, { code: 'c', picked_file_ids: F2 }, b.ck);
+    ok('다른 계정 표시', (await call('GET', `/api/drive/pick/${b.id}`, member)).j.data.other_account === true);
+    const proj = await Project.findOne({ where: { business_id: WS } });
+    const ip = await imp(member, b.id, F2, { project_id: proj.id });
+    ok('다른 계정 → 프로젝트 거절', ip.s === 400 && ip.j.message === 'pick_other_account_project', ip.j);
+    const i2 = await imp(member, b.id, F2); const f2 = i2.j?.data?.file_id && await File.findByPk(i2.j.data.file_id);
+    ok('다른 계정 → 나만 보기(L1)', f2 && f2.vlevel === 'L1', i2.j);
+    nextAccount = connEmail;
+
+    // 주소를 남에게 보냈을 때 — 쿠키 없는 브라우저
+    const c = await begin(owner); const pc = await back(c.state, { code: 'c', picked_file_ids: F1 });
+    const code = (pc.t.match(/class="code">(\d{3}) (\d{3})/) || []).slice(1).join('');
+    const vc = await call('GET', `/api/drive/pick/${c.id}`, owner);
+    ok('쿠키 없는 브라우저 = 숫자 대기 · 파일·숫자 안 보임', vc.j.data.status === 'pending_claim' && !vc.j.data.files.length && code.length === 6 && !vc.t.includes(code), vc.j);
+    ok('대기 중 가져오기 410', (await imp(owner, c.id, F1)).s === 410);
+    ok('틀린 숫자 400', (await call('POST', `/api/drive/pick/${c.id}/claim`, owner, { code: code === '000000' ? '111111' : '000000' })).s === 400);
+    ok('남이 맞는 숫자 404', (await call('POST', `/api/drive/pick/${c.id}/claim`, member, { code })).s === 404);
+    ok('본인 맞는 숫자 → picked', (await call('POST', `/api/drive/pick/${c.id}/claim`, owner, { code })).j?.data?.status === 'picked');
+    const d = await begin(owner); await back(d.state, { code: 'c', picked_file_ids: F1 });
+    let last; for (let i = 0; i < 5; i += 1) last = await call('POST', `/api/drive/pick/${d.id}/claim`, owner, { code: 'x' });
+    ok('5번 틀리면 폐기', last.s === 404 && !pick._sessions.has(d.id));
+
+    // 앱
+    const g = await begin(owner, { app: true });
+    const pg = await call('GET', `/api/cloud/callback/gdrive?${new URLSearchParams({ state: g.state, code: 'c', picked_file_ids: F1 })}`, null, null, { 'user-agent': 'iPhone' });
+    const link = (pg.t.match(/data-return-url="([^"]+)"/) || [])[1]?.replace(/&amp;/g, '&');
+    const lu = link && new URL(link);
+    ok('앱 → planq:// kind=drivepick', lu?.searchParams.get('kind') === 'drivepick' && lu.searchParams.get('pick') === g.id, link);
+    ok('앱 안내에 «로그인이 끝납니다» 없음', !pg.t.includes('로그인이 끝납니다'));
+    ok('앱 claim → picked', (await call('POST', `/api/drive/pick/${g.id}/claim`, owner, { claim: lu.searchParams.get('claim') })).j?.data?.status === 'picked');
+
+    // 취소·없음·권한 빠짐·만료·그만두기
+    const st = async (id) => (await call('GET', `/api/drive/pick/${id}`, owner)).j?.data?.status;
+    const h = await begin(owner); await back(h.state, { error: 'access_denied' }, h.ck); ok('취소', await st(h.id) === 'canceled');
+    const k = await begin(owner); await back(k.state, { code: 'c' }, k.ck); ok('고른 것 없음 = failed', await st(k.id) === 'failed');
+    nextScope = 'openid'; const m = await begin(owner); await back(m.state, { code: 'c', picked_file_ids: F1 }, m.ck); ok('Drive 권한 체크 안 함 = failed', await st(m.id) === 'failed'); nextScope = 'https://www.googleapis.com/auth/drive.file';
+    const o = await begin(owner); pick._sessions.get(o.id).expiresAt = 1; const po = await back(o.state, { code: 'c', picked_file_ids: F1 }, o.ck); ok('만료 → 연결 처리로 안 새고 만료 화면', po.s === 200 && po.t.includes('시간이 지났습니다'));
+    const q = await begin(owner); await call('DELETE', `/api/drive/pick/${q.id}`, owner); ok('그만두기 → 404', (await call('GET', `/api/drive/pick/${q.id}`, owner)).s === 404);
+    ok('사람당 3개까지', [...pick._sessions.values()].filter((s) => s.userId === pick._sessions.get(m.id)?.userId).length <= 3);
+    ok('연결 행은 한 글자도 안 바뀜', before === await rowSnap());
+  } catch (e) { bad += 1; console.error(e); } finally {
+    const files = await File.findAll({ where: { business_id: WS, external_id: [F1, F2] } });
+    // 본문 색인이 뒤에서 돈다 — 끝나길 잠깐 기다렸다가 색인 행부터 지운다(FK)
+    await new Promise((r) => { setTimeout(r, 3000); });
+    const { KbDocument, KbChunk } = require('../models');
+    const docs = files.length ? await KbDocument.unscoped().findAll({ paranoid: false, where: { source_file_id: files.map((f) => f.id) }, attributes: ['id'] }) : [];
+    if (docs.length) {
+      if (KbChunk) await KbChunk.destroy({ where: { kb_document_id: docs.map((x) => x.id) } });
+      await KbDocument.destroy({ force: true, where: { id: docs.map((x) => x.id) } });
+    }
+    if (made) { await made.destroy(); made = null; }
+    for (const f of files) { try { require('fs').unlinkSync(f.file_path); } catch { /* 없음 */ } await f.destroy({ force: true }); }
+    srv.close(); console.log(`\n${n - bad}/${n} 통과`); process.exit(bad ? 1 : 0);
+  }
+})();
