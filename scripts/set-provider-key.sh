@@ -9,6 +9,8 @@ set -euo pipefail
 P="${1:-}"; PROD=irene@87.106.78.146; DEVBE=/opt/planq/dev-backend; PRODBE=/opt/planq/backend
 case "$P" in deepgram) K=DEEPGRAM_BILLING_KEY ;; openai) K=OPENAI_ADMIN_KEY ;; soniox) K=SONIOX_API_KEY ;;
   *) echo "사용: bash $0 <deepgram|openai|soniox>"; exit 2 ;; esac
+# 작업방 입력칸(!)에는 키를 칠 곳이 없다 — 말없이 끝나 «넣은 줄» 알게 했다(2026-12-26 실사례)
+[ -t 0 ] || { echo "✗ 저장 안 됨 — 여기(작업방 입력칸)서는 키를 넣을 수 없습니다. 서버에 접속한 일반 터미널 창에서 실행해 주세요: bash $0 $P"; exit 1; }
 read -r -s -p "▶ $P 키를 붙여 넣고 Enter (화면에 안 보입니다): " V; echo
 [ -n "$V" ] || { echo "✗ 빈 값입니다. 다시 실행해 주세요."; exit 1; }
 [[ "$V" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "✗ 키가 아닌 글자(빈칸 등)가 섞였습니다. 다시 복사해 주세요."; exit 1; }
