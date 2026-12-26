@@ -43,10 +43,8 @@
 - ✅ [Opus] AI 테스트 묶음 5개 (방 d9060a75 · 2026-12-25) — 11줄 중 9 통과 · 문제 3개 · 코드 변경 0. Irene 답 → 대기열 2건:
   ① Cue 가 내부 도구 이름·오류 원문을 내보내는 길 전체 막기 ② 1024~1440 폭 글자 눌림 전 화면 — **방 cecdc01f ② 를 이미 포함한다. cecdc01f 가 이어서 돌 때 ② 를 또 넣지 않는다** ③ 초안 속도는 그대로 둠(확인만)
 
-- ⏸ [Opus] «AI 를 Cue 하나로» 단계 4/4 — «내 AI» 문구·맡기기 창 하나 (방 fa79a7b2 · 2026-12-25) · 브랜치 `feature/cue-agent` c51ee046e + 골든 고침 · main 에는 아직 없음 · [검증함] Fable 안 씀(정해진 설계 구현)
-  창 = `CueHandoffDialog`, 켜진 곳에서만 `CueAgent/CueHandoffWithAgent` 가 «내 AI 로 실행» 줄 추가 · 정본 `docs/CUE_UNIFY_DESIGN.md` 6절 «5단계 한 것»(브랜치) · 시험 `cue-staging/check-handoff-ui.js`+`web.js`
-### 답 기다림: «내 AI» 를 꺼진 채 main 에 합칠지 (방 fa79a7b2 · 2026-12-25)
-  답이 오면: main 최신을 브랜치에 합침 → main 에 합침 → 빌드 → `pm2 restart planq-dev-backend` → 가드 → ✅ (운영 켜기는 Anthropic 답 뒤 Irene)
+- ✅ [Opus] «AI 를 Cue 하나로» 단계 4/4 — «내 AI» 문구·맡기기 창 하나 (방 fa79a7b2 · 2026-12-26) · main 합침 1f9fc1042(Irene «권고대로» · 꺼진 채) · [검증함] · Fable 안 씀(정해진 설계 구현) · 운영 반영: 다음 배포 때
+  창 = `CueHandoffDialog`, 켜진 곳에서만 `CueAgent/CueHandoffWithAgent` 가 «내 AI 로 실행» 줄 추가 · 정본 `docs/CUE_UNIFY_DESIGN.md` 6절 «5단계 한 것» · 시험 `cue-staging/check-handoff-ui.js`+`web.js` · 켜기는 Anthropic 답 뒤 Irene
 ### 나중에 — Cue 하나로 6단계 Thinking Studio · 0단계 답 10쌍 뒤(D96) · 메뉴·이어가기 단추·좌측 Cue 줄 빼기 (방 fa79a7b2)
 
 - ✅ [Opus] 공개 페이지 이동 때 맨 위에서 시작 (방 c5bb5720 · 2026-12-25) · [검증 전] Fable 안 씀(화면) · 운영 반영: 다음 배포 때
