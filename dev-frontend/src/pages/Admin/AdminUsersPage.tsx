@@ -94,6 +94,7 @@ const AdminUsersPage = () => {
       ) : rows.length === 0 ? (
         <EmptyState icon={<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>} title={t('adminUsers.empty', '사용자가 없습니다') as string} />
       ) : (
+        <TableScroll>
         <Table>
           <thead>
             <tr>
@@ -121,10 +122,10 @@ const AdminUsersPage = () => {
               return (
               <Row key={u.id}>
                 <Td><EmailText><HighlightText text={u.email} query={search} /></EmailText></Td>
-                <Td>
+                <NameTd>
                   {u.name ? <HighlightText text={u.name} query={search} /> : '—'}
                   {hit && !hit.shown && <MatchReason field={hit.field} snippet={hit.snippet} query={search} />}
-                </Td>
+                </NameTd>
                 <Td>
                   <RoleTag $admin={u.platform_role === 'platform_admin'}>
                     {u.platform_role === 'platform_admin' ? t('adminUsers.roleAdmin', '관리자') : t('adminUsers.roleUser', '사용자')}
@@ -161,6 +162,7 @@ const AdminUsersPage = () => {
             })}
           </tbody>
         </Table>
+        </TableScroll>
       )}
     </PageShell>
   );
@@ -169,11 +171,14 @@ const AdminUsersPage = () => {
 export default AdminUsersPage;
 
 const Loading = styled.div`padding: 40px; text-align: center; color: #64748B;`;
-const Table = styled.table`width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.8125rem;`;
+// 좁은 폭에서는 표를 눌러 담지 않고 옆으로 민다 — 긴 이메일이 화면 밖으로 나가 볼 길이 없었다(2026-12-25)
+const TableScroll = styled.div`overflow-x: auto;`;
+const Table = styled.table`width: 100%; min-width: 760px; border-collapse: collapse; margin-top: 12px; font-size: 0.8125rem;`;
 const Th = styled.th`padding: 10px 12px; text-align: left; background: #F8FAFC; border-bottom: 1px solid #E2E8F0; font-weight: 700; font-size: 0.6875rem; color: #64748B; text-transform: uppercase; letter-spacing: 0.4px;`;
 const Row = styled.tr`&:hover { background: #F8FAFC; }`;
-const Td = styled.td`padding: 10px 12px; border-bottom: 1px solid #F1F5F9; color: #334155; vertical-align: middle;`;
-const EmailText = styled.span`font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem;`;
+const Td = styled.td`padding: 10px 12px; border-bottom: 1px solid #F1F5F9; color: #334155; vertical-align: middle; white-space: nowrap;`;
+const NameTd = styled(Td)`min-width: 96px; white-space: normal; overflow-wrap: anywhere;`;
+const EmailText = styled.span`display: inline-block; min-width: 180px; max-width: 320px; white-space: normal; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem;`;
 const RoleTag = styled.span<{ $admin: boolean }>`
   display: inline-block; padding: 2px 8px;
   background: ${p => p.$admin ? '#FFF1F2' : '#F0FDFA'};

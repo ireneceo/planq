@@ -140,7 +140,7 @@ export default function PaymentsTab() {
                   )}
                 </Cell>
                 <Cell>
-                  <ClientName>{client?.display_name || client?.biz_name || client?.company_name || '—'}</ClientName>
+                  <ClientName title={client?.display_name || client?.biz_name || client?.company_name || undefined}>{client?.display_name || client?.biz_name || client?.company_name || '—'}</ClientName>
                   <ClientTitle>{r.invoice.title}</ClientTitle>
                 </Cell>
                 <Cell style={{ width: 130 }}>
@@ -267,7 +267,7 @@ const SingleChip = styled.span`
   font-size: 0.6875rem; font-weight: 600; color: #475569;
   background: #F1F5F9; padding: 2px 8px; border-radius: 999px;
 `;
-const ClientName = styled.div`font-size: 0.8125rem; font-weight: 600; color: #0F172A;`;
+const ClientName = styled.div`white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.8125rem; font-weight: 600; color: #0F172A;`;
 const ClientTitle = styled.div`font-size: 0.6875rem; color: #64748B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;`;
 const DueDate = styled.div`font-size: 0.75rem; color: #475569; font-variant-numeric: tabular-nums;`;
 const Overdue = styled.span`font-size: 0.625rem; font-weight: 700; color: #991B1B; align-self: flex-start;`;

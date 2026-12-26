@@ -71,7 +71,7 @@ const NewProjectClientsField: React.FC<Props> = ({ businessId, open, clients, on
       <Label>{t('modal.clientContacts', '고객 참여자')}</Label>
       <ClientList>
         {clients.map((c, i) => (
-          <ClientRow key={c.client_id ? `c${c.client_id}` : `n${i}`}>
+          <ClientRow data-testid="newproject-client-row" key={c.client_id ? `c${c.client_id}` : `n${i}`}>
             <LetterAvatar name={c.name} size={24} />
             <ClientName>{c.name}</ClientName>
             <ClientEmail>{c.email}</ClientEmail>
@@ -147,6 +147,9 @@ const ClientRow = styled.div`
 `;
 
 const ClientName = styled.div`
+  min-width: 0;
+  max-width: 45%;  /* 긴 이름이 줄을 다 먹으면 이메일이 폭 0 으로 세로로 쌓였다(2026-12-25) */
+  overflow-wrap: anywhere;
   font-size: 0.8125rem;
   color: #0F172A;
   font-weight: 500;
@@ -154,6 +157,8 @@ const ClientName = styled.div`
 
 const ClientEmail = styled.div`
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 0.6875rem;
   color: #64748B;
 `;

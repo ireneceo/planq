@@ -188,7 +188,7 @@ const TimelineRow = styled.div<{ $task?: boolean }>`
   ${(p) => p.$task && 'background: #FBFCFD;'}
   @media (max-width: 768px) { grid-template-columns: 120px 1fr; gap: 8px; }
 `;
-const TimelineRowLabel = styled.div`display: flex; align-items: center; gap: 4px; font-size: 0.8125rem; color: #0F172A;`;
+const TimelineRowLabel = styled.div`min-width: 0; display: flex; align-items: center; gap: 4px; font-size: 0.8125rem; color: #0F172A;`;
 const ExpandBtn = styled.button`
   flex: 0 0 auto;
   width: 20px; height: 20px;
@@ -199,7 +199,7 @@ const ExpandBtn = styled.button`
 `;
 const ExpandSpacer = styled.span`flex: 0 0 auto; width: 20px; height: 20px; display: inline-block;`;
 const ProjectNameBtn = styled.button`
-  flex: 1 1 auto;
+  flex: 1 1 auto; min-width: 0;
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
   padding: 4px 8px;
   background: transparent;
@@ -217,7 +217,7 @@ const ProjectNameBtn = styled.button`
   &:focus-visible { outline: none; background: #F0FDFA; box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.25); }
 `;
 const TaskNameLabel = styled.div`
-  flex: 1 1 auto;
+  flex: 1 1 auto; min-width: 0;
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
   padding: 2px 8px;
   border-left: 3px solid transparent;

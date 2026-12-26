@@ -23,6 +23,7 @@ const { Business, BusinessMember, User, Project, Client, TaskTag } = require('..
 // #458 — 결과를 Cue 와 같게: 같은 툴 카탈로그·멤버 로스터·제안 해석·확인 카드(CueActionCard)·실행 문(/api/cue/execute-action).
 //   음성 전용 분류기를 따로 키우면 Cue 와 결과가 갈라진다(Irene: "Cue랑 결과를 같게 가져올 수 없어?").
 const cueTools = require('../services/cue_tools');
+const { cleanText } = require('../services/cueOutputGuard');   // 메모 제목·설명은 화면에 그대로 뜬다
 const { recordUsage } = require('../services/cue_orchestrator');
 // Cue 와 같은 킬스위치 — 꺼져 있으면 실행 문(execute-action)도 403 이므로 옛 분류(의도 → 폼 착지)로 떨어진다.
 const CUE_TOOLS_ENABLED = process.env.CUE_TOOLS_ENABLED !== '0';
@@ -255,8 +256,8 @@ ${ctx}`;
     const m = String(r.content || '').match(/\{[\s\S]*\}/);
     const j = m ? JSON.parse(m[0]) : null;
     if (j && ['memo', 'mail'].includes(j.kind)) kind = j.kind;
-    if (j?.title) title = String(j.title).slice(0, 200);
-    if (j?.detail) detail = String(j.detail).slice(0, 1000);
+    if (j?.title) title = cleanText(String(j.title), text).slice(0, 200);
+    if (j?.detail) detail = cleanText(String(j.detail), text).slice(0, 1000);
   } catch { /* 메모로 */ }
   return {
     intent: { kind, title, detail, assignee_name: null, assignee_user_id: null, assignee_display_name: null, when: null, when_start: null, when_all_day: false, confidence: 0.6 },

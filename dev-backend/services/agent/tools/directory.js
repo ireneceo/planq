@@ -352,6 +352,9 @@ async function listClientInteractions(p, a) {
 async function searchMembers(p, a) {
   const { BusinessMember, User } = require('../../../models');
   const { getMemberNameMap } = require('../../displayName');
+  // 멤버 명단·이메일은 직원만 — 화면 GET /businesses/:id/members 와 같은 선. 고객이 Cue 창에서 명단을 얻었다(2026-12-26 D102)
+  const { getMemberMenuLevels } = require('../../../middleware/menu_permission');
+  if (!(await getMemberMenuLevels(p.businessId, p.userId))) throw err('PERMISSION_DENIED', 'members_only');
   const rows = await BusinessMember.findAll({
     where: { business_id: p.businessId, removed_at: null, role: ['owner', 'admin', 'member'] },
     include: [{ model: User, as: 'user', attributes: ['id', 'name', 'email', 'is_ai'], required: true }],

@@ -211,7 +211,9 @@ export function ApprovalCard({ biz, approvalId }: { biz: number; approvalId: num
     catch (e) { setErr(errorText(t, e)); }
     setBusy(null);
   };
-  const toolName = t(`tool.${card.tool}`, { defaultValue: card.tool });
+  const toolName = t(`tool.${card.tool}`, { defaultValue: t('tool.other') as string });
+  // 번역이 없어도 도구·칸의 내부 이름은 보이지 않는다
+  const fieldName = (k: string) => t(`approval.field.${k}`, { defaultValue: t(`common:qhelper.field.${k}`, { defaultValue: t('approval.field.other') as string }) as string }) as string;
   return (
     <Card $tone={pending ? 'warning' : 'neutral'} data-testid={`cue-approval-${card.id}`} data-state={card.state}>
       <CardHead>
@@ -225,7 +227,7 @@ export function ApprovalCard({ biz, approvalId }: { biz: number; approvalId: num
       {rows.length > 0 ? (
         <PreviewBox aria-label={t('approval.preview')}>
           {rows.map((r) => (
-            <Kv key={r.k}><dt>{t(`approval.field.${r.k}`, { defaultValue: r.k })}</dt><dd>{r.v}</dd></Kv>
+            <Kv key={r.k}><dt>{fieldName(r.k)}</dt><dd>{r.v}</dd></Kv>
           ))}
         </PreviewBox>
       ) : (
@@ -233,7 +235,7 @@ export function ApprovalCard({ biz, approvalId }: { biz: number; approvalId: num
           <Hint>{t('approval.argsNote')}</Hint>
           <PreviewBox aria-label={t('approval.args')}>
             {Object.entries(card.arguments || {}).map(([k, v]) => (
-              <Kv key={k}><dt>{t(`approval.field.${k}`, { defaultValue: k })}</dt><dd>{typeof v === 'string' ? v : JSON.stringify(v)}</dd></Kv>
+              <Kv key={k}><dt>{fieldName(k)}</dt><dd>{typeof v === 'string' ? v : JSON.stringify(v)}</dd></Kv>
             ))}
           </PreviewBox>
         </>

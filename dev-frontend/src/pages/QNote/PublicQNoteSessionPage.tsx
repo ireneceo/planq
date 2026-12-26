@@ -45,7 +45,6 @@ interface PublicSession {
     created_at: string;
     shared_at: string | null;
     participants: Array<{ name: string; role?: string | null }>;
-    brief: string | null;
     input_type: string | null;
     body: string | null;
   };
@@ -139,13 +138,6 @@ const PublicQNoteSessionPage: React.FC = () => {
           </ParticipantsRow>
         )}
 
-        {session.brief && (
-          <Section>
-            <SectionTitle>{t('public.brief', '회의 안내')}</SectionTitle>
-            <SectionBody $pre>{session.brief}</SectionBody>
-          </Section>
-        )}
-
         {summary && (keyPoints.length > 0 || summary.full_summary) && (
           <Section>
             {/* 간략요약(있으면) → 총정리 — 30초에 결론부터 (2026-12-24) */}
@@ -199,10 +191,6 @@ export default PublicQNoteSessionPage;
 const ParticipantRole = styled.span`margin-left: 6px; color: #64748B; font-weight: 400;`;
 const Section = styled.section`margin-top: 28px; padding-top: 16px; border-top: 1px solid #E2E8F0;`;
 const SectionTitle = styled.h2<{ $gap?: boolean }>`font-size: 0.875rem; font-weight: 700; color: #0F172A; margin: ${(p) => (p.$gap ? '20px' : '0')} 0 10px 0;`;
-const SectionBody = styled.div<{ $pre?: boolean }>`
-  font-size: 0.8125rem; color: #334155; line-height: 1.7;
-  ${(p) => (p.$pre ? 'white-space: pre-wrap; overflow-wrap: anywhere;' : '')}
-`;
 // 글 메모 본문 — 게스트 문서 열람(GuestDocsTab DocBody)과 같은 글 규격 · 표는 공용 조각
 const MemoBody = styled.div`
   font-size: 0.875rem; line-height: 1.7; color: #0F172A; overflow-wrap: anywhere;

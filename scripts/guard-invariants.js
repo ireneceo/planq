@@ -1213,6 +1213,46 @@ function checkCueTools() {
   report('cuetools', 'Cue 대화형 실행 — 카탈로그 어댑터 · /help 쓰기 0 · 확인 면제 cue 한정 · 재무 봉쇄', bad.length === 0, bad);
 }
 
+// 8-e2. cueoutput — Cue 답에 내부 이름(도구·칸·오류 코드)이 새지 않는다 (2026-12-25)
+//   Irene: «그 이름 하나만 지우지 말고 … 내보내는 경로 전체를 막을 것». 거르는 곳은 services/cueOutputGuard 하나.
+//   ① 답이 나가는 자리마다 거른다 ② callLLM 에 도구를 싣는 파일은 허용 목록뿐(새 길 = 빨강 → 거르기를 붙이고 목록에 더한다) ③ 순수 함수 검사
+function checkCueOutput() {
+  const bad = [];
+  const src = (f) => { const full = path.join(ROOT, f); if (!fs.existsSync(full)) { bad.push(`${f} 없음`); return ''; } return stripComments(read(full)); };
+  const need = (f, re, why) => { if (!re.test(src(f))) bad.push(`${f}: ${why}`); };
+  need(CUE_ROUTE, /openCueStream\(res,\s*\{\s*guard\s*\}\)/, '흘려 보내기에 거르기가 없다');
+  need(CUE_ROUTE, /answer = guard\.clean\(cls\.answer\)/, '/help 최종 답을 거르지 않는다(저장·done 보다 먼저)');
+  need(CUE_ROUTE, /answer = cleanText\(cls\.answer/, '/help-public 답을 거르지 않는다');
+  if (/answer = cls\.answer/.test(src(CUE_ROUTE))) bad.push(`${CUE_ROUTE}: 거르지 않은 cls.answer 를 답으로 쓴다`);
+  need(CUE_ROUTE, /converse\(\{[^\n]*\bguard\b/, 'converse 에 guard 를 넘기지 않는다 — 도구가 준 오류 코드가 샌다');
+  need('dev-backend/services/cueStream.js', /type === 'delta'\) names\.push\(/, '모델 조각이 거르기를 지나지 않는다');
+  need('dev-backend/services/cueHistory.js', /a: cleanText\(t\.a/, '저장된 지난 답을 거르지 않는다');
+  need('dev-backend/services/cuePrompts.js', /\[실행됨\] \$\{toolLabel\(/, '지난 카드 줄에 도구 이름을 그대로 싣는다');
+  need('dev-backend/routes/voice.js', /title = cleanText\(/, '음성 메모 제목을 거르지 않는다');
+  if (((src(CUE_TOOLS).match(/guard\?\.noteToolResult\(/g)) || []).length !== 2) bad.push(`${CUE_TOOLS}: 도구 결과 두 자리(쓰기 거절·읽기)에서 noteToolResult 를 부르지 않는다`);
+  if (/preview_error = e\.message/.test(src('dev-backend/routes/cue_agent.js'))) bad.push('dev-backend/routes/cue_agent.js: 오류 원문을 응답에 싣는다');
+  // 도구를 싣는 LLM 호출 — 모델이 도구 이름을 보는 길
+  const ALLOW = new Set(['dev-backend/services/cue_tools.js', 'dev-backend/routes/voice.js', 'dev-backend/services/llm.js']);
+  for (const dir of ['dev-backend/services', 'dev-backend/routes']) {
+    for (const full of walk(path.join(ROOT, dir), ['.js'])) {
+      const f = path.relative(ROOT, full);
+      const s = stripComments(read(full));
+      if (!ALLOW.has(f) && /\bcallLLM\s*\(/.test(s) && /\btools\s*:|TOOL_SCHEMAS|toolRulesText|buildToolSystemContext/.test(s) && f !== CUE_ROUTE) bad.push(`${f}: 도구를 싣는 새 LLM 길 — services/cueOutputGuard 로 답을 거르고 이 목록에 더한다`);
+    }
+  }
+  // 화면이 도구·칸의 내부 이름을 대신 보이지 않는다
+  for (const f of ['dev-frontend/src/components/Common/CueActionCard.tsx', 'dev-frontend/src/components/CueAgent/CueCards.tsx', 'dev-frontend/src/components/Common/CueTurnList.tsx']) {
+    if (/defaultValue:\s*(proposal\.tool|card\.tool|act\.result\.tool|[fc]\.key|k|r\.k)\s*\}/.test(src(f))) bad.push(`${f}: 번역이 없으면 내부 이름을 그대로 보인다`);
+  }
+  if (/setCueRerunError\([^\n]*(j\.message|'network_error'|'unknown_error')/.test(src('dev-frontend/src/components/QTask/TaskDetailDrawer.tsx'))) bad.push('TaskDetailDrawer.tsx: Cue 다시 맡기기 오류에 영문 코드를 보인다');
+  const chk = path.join(ROOT, 'dev-backend/scripts/check-cue-output-guard.js');
+  if (!fs.existsSync(chk)) bad.push('dev-backend/scripts/check-cue-output-guard.js 없음');
+  else {
+    const r = require('child_process').spawnSync(process.execPath, [chk], { cwd: path.join(ROOT, 'dev-backend'), encoding: 'utf8', timeout: 60000 });
+    if (r.status !== 0) bad.push(...String(r.stderr || r.error || '실행 실패').split('\n').filter(Boolean).slice(0, 8));
+  }
+  report('cueoutput', 'Cue 답에 내부 도구 이름·오류 코드가 새지 않음 — 거르는 곳 하나 · 새 길 감지', bad.length === 0, bad);
+}
 
 // ═══════════════════════════════════════════════
 // 8-g2. cuehigh — 앱 안 Cue 전용 고위험 행동(고객 보관·삭제) 의 불변식 (2026-12-07 · docs/CUE_HIGH_ACTIONS_DESIGN.md v2)
@@ -4800,6 +4840,7 @@ const CATEGORIES = {
   actionlayer: checkActionLayer,
   createlayer: checkCreateLayer,
   cuetools: checkCueTools,
+  cueoutput: checkCueOutput,
   mcpreadonly: checkMcpReadonly,
   agentsurface: checkAgentSurface,
   cuehigh: checkCueHigh,

@@ -111,6 +111,7 @@
     "confirmBody": "«{{tool}}» 을(를) 승인합니다. {{dest}}",
     "confirmNoDest": "PC 가 다시 잡으면 실행돼요.",
     "field": {
+      "other": "항목",
       "from": "보내는 사람",
       "to": "받는 사람",
       "cc": "참조",
@@ -140,7 +141,8 @@
     }
   },
   "tool": {
-    "other": "{{tool}}",
+    "convert_file_to_document": "파일을 문서로 옮기기",
+    "other": "PlanQ 작업",
     "create_mail_reply_draft": "메일 답장 초안 저장",
     "create_mail_draft": "새 메일 초안 저장",
     "create_memo": "메모 만들기",

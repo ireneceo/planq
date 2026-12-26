@@ -563,11 +563,12 @@ const Input = styled.input<{ $w?: string }>`
   &:disabled{background:#f8fafc;color:#94a3b8;}
   @media (max-width:640px){ height:40px; }
 `;
-const SvcList = styled.div`display:flex;flex-direction:column;gap:6px;`;
+/* 줄바꿈은 화면 폭이 아니라 **이 목록의 폭**으로 — 설정 메뉴·미리 보기 옆이라 1280 화면에서도 320px 뿐이다 */
+const SvcList = styled.div`display:flex;flex-direction:column;gap:6px;container:svclist / inline-size;`;
 const SvcRow = styled.div<{ $drag?: boolean }>`
   display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #E2E8F0;border-radius:10px;background:#fff;
   opacity:${p => (p.$drag ? 0.5 : 1)};
-  @media (max-width:640px){ flex-wrap:wrap; }
+  @container svclist (max-width:460px){ flex-wrap:wrap; }
 `;
 const Grip = styled.span`flex-shrink:0;color:#CBD5E1;cursor:grab;font-size:1rem;user-select:none;
   @media (max-width:640px){ display:none; }`;
@@ -577,7 +578,7 @@ const SvcText = styled.div`flex:1;min-width:0;display:flex;flex-direction:column
 const SvcName = styled.span`font-size:0.8125rem;font-weight:700;color:#0F172A;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;`;
 const SvcSub = styled.span`font-size:0.75rem;color:#0D9488;font-weight:600;`;
 const RowBtns = styled.div`display:flex;align-items:center;gap:4px;flex-shrink:0;
-  @media (max-width:640px){ width:100%;justify-content:flex-end; }`;
+  @container svclist (max-width:460px){ width:100%;justify-content:flex-end; }`;
 const SmallBtn = styled.button<{ $primary?: boolean; $danger?: boolean }>`
   flex-shrink:0;height:36px;padding:0 12px;border-radius:8px;cursor:pointer;white-space:nowrap;
   font-size:0.8125rem;font-weight:600;

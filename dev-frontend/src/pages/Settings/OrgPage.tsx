@@ -366,17 +366,24 @@ const TeamX = styled.button`
 const TeamAdd = styled.div`display: flex; gap: 6px; ${AddInput} { flex: 1; padding: 6px 10px; font-size: 0.75rem; }`;
 const SectionTitle = styled.h2`font-size: 0.9375rem; font-weight: 700; color: #0f172a; margin: 8px 0 4px;`;
 const SectionHint = styled.p`font-size: 0.75rem; color: #64748b; margin: 0 0 14px;`;
-const AssignTable = styled.div`border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; background: #fff;`;
+const AssignTable = styled.div`border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; background: #fff; container: orgassign / inline-size;`;
 const AssignHead = styled.div`
   display: grid; grid-template-columns: 1.4fr 1.2fr 1.2fr 1.2fr; gap: 12px; padding: 10px 16px;
   background: #f8fafc; border-bottom: 1px solid #e2e8f0;
   span { font-size: 0.6875rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.4px; }
   @media (max-width: 768px) { grid-template-columns: 1fr; gap: 4px; span { display: none; } }
+  /* 설정 메뉴 옆이라 표가 좁으면(1100px 이하 화면) 이름을 윗줄로 — 부서 칸 글자가 26px 로 눌렸다(2026-12-25) */
+  @media (min-width: 769px) {
+    @container orgassign (max-width: 640px) { grid-template-columns: repeat(3, minmax(0, 1fr)); > :first-child { display: none; } }
+  }
 `;
 const AssignRow = styled.div`
   display: grid; grid-template-columns: 1.4fr 1.2fr 1.2fr 1.2fr; gap: 12px; align-items: center; padding: 10px 16px;
   border-bottom: 1px solid #f1f5f9; &:last-child { border-bottom: none; }
   @media (max-width: 768px) { grid-template-columns: 1fr; gap: 8px; padding: 12px 16px; }
+  @media (min-width: 769px) {
+    @container orgassign (max-width: 640px) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; > :first-child { grid-column: 1 / -1; } }
+  }
 `;
 const MemberName = styled.div`font-size: 0.8125rem; font-weight: 600; color: #0f172a; display: flex; align-items: center; gap: 6px;`;
 const SavedBadge = styled.span`
@@ -386,6 +393,7 @@ const SavedBadge = styled.span`
   @keyframes fadeBadge { 0% { opacity: 0; } 12% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
 `;
 const JobInput = styled.input`
+  min-width: 0; width: 100%; box-sizing: border-box;
   padding: 7px 10px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 0.8125rem; color: #0f172a; font-family: inherit;
   &:focus { outline: none; border-color: #14b8a6; box-shadow: 0 0 0 3px rgba(20,184,166,0.12); }
 `;

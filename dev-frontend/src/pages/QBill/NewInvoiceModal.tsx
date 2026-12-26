@@ -1424,14 +1424,14 @@ const SectionGrid = styled.div`
   @media (max-width: 720px) { grid-template-columns: 1fr; }
 `;
 const FromCard = styled.div`display: flex; flex-direction: column; gap: 4px;`;
-const FromName = styled.div`font-size: 0.875rem; font-weight: 700; color: #0F172A; margin-bottom: 4px;`;
+const FromName = styled.div`overflow-wrap: anywhere; font-size: 0.875rem; font-weight: 700; color: #0F172A; margin-bottom: 4px;`;
 const FromMeta = styled.div`display: flex; flex-direction: column; gap: 4px;`;
 const FromMetaRow = styled.div`display: flex; gap: 6px; font-size: 0.75rem;`;
 const FromKey = styled.span`color: #94A3B8; min-width: 60px; flex-shrink: 0;`;
-const FromVal = styled.span`color: #334155; flex: 1; min-width: 0;`;
+const FromVal = styled.span`overflow-wrap: anywhere; color: #334155; flex: 1; min-width: 0;`;
 const FromHint = styled.div`font-size: 0.6875rem; color: #94A3B8; margin-top: 4px;`;
 const ToCard = styled.div`display: flex; flex-direction: column; gap: 6px; margin-top: 4px;`;
-const ToName = styled.div`font-size: 0.875rem; font-weight: 700; color: #0F172A; margin-bottom: 4px;`;
+const ToName = styled.div`overflow-wrap: anywhere; font-size: 0.875rem; font-weight: 700; color: #0F172A; margin-bottom: 4px;`;
 const FieldHole = styled.span`color: #DC2626; font-size: 0.6875rem; font-weight: 500;`;
 const NoBizMsg = styled.div`
   font-size: 0.75rem; color: #64748B;
@@ -1501,7 +1501,7 @@ const BankAuto = styled.div`
   background: #F8FAFC; border-radius: 8px;
 `;
 const BankAutoTitle = styled.div`font-size: 0.8125rem; font-weight: 700; color: #0F172A; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;`;
-const BankAutoSub = styled.div`font-size: 0.6875rem; color: #64748B;`;
+const BankAutoSub = styled.div`overflow-wrap: anywhere; font-size: 0.6875rem; color: #64748B;`;
 const OwnerOnlyNote = styled.div`
   background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 12px;
   font-size: 0.75rem; color: #475569; line-height: 1.5;
@@ -1579,7 +1579,7 @@ const DeliverIcon = styled.div<{ $color: string }>`
 `;
 const DeliverBody = styled.div`flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px;`;
 const DeliverTitle = styled.div`font-size: 0.8125rem; font-weight: 600; color: #0F172A;`;
-const DeliverTarget = styled.div`font-size: 0.75rem; color: #64748B;`;
+const DeliverTarget = styled.div`overflow-wrap: anywhere; font-size: 0.75rem; color: #64748B;`;
 const NoChannelHint = styled.span`color: #92400E;`;
 const NoChannelLink = styled.span`color: #0F766E; font-weight: 600; cursor: pointer; &:hover { text-decoration: underline; }`;
 const PdfToggle = styled.label`

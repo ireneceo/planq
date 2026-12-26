@@ -127,3 +127,8 @@ paths:
 - **「같은 서버에서 왔나」를 접속 IP 로만 보지 않는다** — nginx 도 127.0.0.1 에서 프록시한다. q-note 는 `X-Real-IP`/`X-Forwarded-For` 가 있으면 바깥으로 본다(`main.py _internal_gate`), Node 는 `trust proxy` 로 본 `req.ip`(`utils/internalAuth`).
 
 - **워크스페이스 공개 표면은 한 직렬화·한 술어** (2026-11-20) — 밖으로 나가는 모양은 `services/workspacePage.publicView`/`publicPageView`/`directoryCard`(화이트리스트 — 가린 항목은 API·HTML·JSON-LD 어디에도 없다), «공개인가» 는 `isPubliclyListed`. 꺼짐·대기·내림·자격 없음·없는 주소는 **같은 404 본문**(열거 방지). 무인증 라우트 `routes/public_workspace.js` · 신고는 PlanQ 로만(`contact_inquiries kind='report'`, 랜딩 문의 폼은 report 를 못 쓴다).
+
+**Cue 재료 = 그 사람이 화면에서 볼 수 있는 것 (2026-12-26 · D102):** 재료를 모으는 함수가 `id + business_id` 만 보면 샌다(6곳이 그랬다 — 고객 방 답에 우리 메모, 고객이 `?client=N` 으로 남의 고객, 못 보는 프로젝트 설명, 남의 개인 메모, 못 여는 방의 글, 고객에게 멤버 명단).
+- 주소·인자로 온 번호는 화면과 같은 문으로 다시 본다: 프로젝트 `canAccessProject` · 고객 = 자기 번호 또는 Q sale 메뉴 · 대화 `conversationListWhere`. 방에서 온 번호(고객 방 답)는 이름·단계까지만.
+- 답이 어디에 붙는지로 재료를 가른다 — 고객 방(`client_facing`)에는 우리끼리 적은 칸을 누가 물었든 싣지 않는다. 결과를 여럿이 보는 글로 저장하면 `getClientTimeline({ shared: true })`.
+- 회귀 `node dev-backend/scripts/check-cue-scope.js`(AI 호출 0).

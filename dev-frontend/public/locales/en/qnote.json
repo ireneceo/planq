@@ -761,6 +761,7 @@
       "title": "Share externally by link"
     },
     "hint": "Choose who can see these meeting notes.",
+    "scopeNote": "Others will see the transcript, summary, memo text and participants. The meeting brief, reference text, files and saved answers stay visible only to you.",
     "L1": {
       "desc": "Only you can see these meeting notes.",
       "title": "Only me"

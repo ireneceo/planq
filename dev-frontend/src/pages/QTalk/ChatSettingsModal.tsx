@@ -498,7 +498,7 @@ const MemberRow = styled.div`
   display:flex;justify-content:space-between;align-items:center;
   padding:8px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;
 `;
-const MemberInfo = styled.div`display:flex;flex-direction:column;gap:2px;`;
+const MemberInfo = styled.div`display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere;`;
 const MemberName = styled.div`font-size:0.8125rem;font-weight:600;color:#0F172A;display:flex;align-items:center;gap:6px;`;
 const MemberEmail = styled.div`font-size:0.6875rem;color:#64748B;`;
 const AdminViewNote = styled.div`
@@ -508,6 +508,7 @@ const AdminViewNote = styled.div`
 `;
 const Empty = styled.div`text-align:center;padding:14px;color:#94A3B8;font-size:0.75rem;`;
 const RoleTag = styled.span<{ $kind: 'client' | 'ai' }>`
+  flex-shrink:0;white-space:nowrap;
   font-size:0.625rem;font-weight:700;padding:1px 7px;border-radius:999px;
   ${p => p.$kind === 'client'
     ? 'background:#F0FDFA;color:#0F766E;'
@@ -518,9 +519,11 @@ const PendingNote = styled.div`
   font-size:0.6875rem;color:#64748B;line-height:1.6;
 `;
 const PendingList = styled.div`
-  display:flex;flex-direction:column;gap:2px;margin-top:6px;font-weight:600;color:#475569;
+  display:flex;flex-direction:column;gap:2px;margin-top:6px;font-weight:600;color:#475569;overflow-wrap:anywhere;
 `;
-const InviteRow = styled.div`display:flex;gap:6px;align-items:flex-start;`;
+/* 셀렉트가 줄을 채운다 — 내용 폭이면 고른 이름 길이에 따라 [초대] 가 움직인다 */
+const InviteRow = styled.div`display:flex;gap:6px;align-items:flex-start;
+  & > :first-child{flex:1 1 auto;min-width:0;}`;
 const PrimaryBtn = styled.button`
   height:36px;padding:0 14px;background:#14B8A6;color:#fff;border:none;
   border-radius:8px;font-size:0.8125rem;font-weight:600;cursor:pointer;

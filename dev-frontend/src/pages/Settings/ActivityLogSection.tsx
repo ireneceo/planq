@@ -194,7 +194,7 @@ const Check = styled.label`
   display: inline-flex; align-items: center; gap: 6px;
   font-size: 0.75rem; color: #475569; cursor: pointer;
 `;
-const List = styled.div`display: flex; flex-direction: column;`;
+const List = styled.div`display: flex; flex-direction: column; container: actlist / inline-size;`;
 const Row = styled.div<{ $danger?: boolean }>`
   display: grid;
   grid-template-columns: 150px 120px 1fr 120px;
@@ -202,9 +202,15 @@ const Row = styled.div<{ $danger?: boolean }>`
   padding: 8px 10px; border-bottom: 1px solid #F1F5F9;
   font-size: 0.8125rem;
   background: ${p => (p.$danger ? '#FEF2F2' : 'transparent')};
+  /* 노트북 폭 — 설정 메뉴 옆이라 목록이 480px 안팎이다. 고정 칸 390px 이 다 먹어 «무엇» 이 51px 로 눌렸다(2026-12-25) */
+  @container actlist (max-width: 600px) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 140px); gap: 2px 10px;
+    > :nth-child(2n) { text-align: right; }
+  }
   /* 폰 — 격자를 풀어 두 줄로. 고정 px 격자는 좁은 화면에서 반드시 넘친다. */
   @media (max-width: 640px) {
     grid-template-columns: 1fr; gap: 2px; padding: 10px 8px;
+    > :nth-child(2n) { text-align: left; }
   }
 `;
 const When = styled.div`color: #94A3B8; white-space: nowrap;`;

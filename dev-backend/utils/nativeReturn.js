@@ -110,6 +110,7 @@ const TEXT = {
  * @param {object} opts
  *   title       화면 제목 (흐름마다 다르다 — 로그인/연결 확인/연동 완료)
  *   pairCode    6자리 (로그인 흐름에서만). 있으면 접힌 코드 블록을 그린다
+ *   codeStep    코드 위 안내 {ko,en} — 로그인이 아닌 흐름(Drive 고르기)이 바꿔 쓴다
  *   webUrl      앱 없이 **이 브라우저에서** 끝내는 URL (web-return). Android intent 의 fallback 으로도 쓴다
  *   altUrl/altLabel  코드 없는 흐름의 다른 길 (연결 확인 페이지 등)
  *   userAgent   플랫폼 판정용. 없으면 res.req 에서 읽는다
@@ -178,7 +179,7 @@ function sendNativeReturn(res, params = {}, opts = {}) {
 ${altUrl ? `<a class="s" id="alt" href="${altUrl}">${altLabel}</a>` : ''}
 ${pairCode || web ? `<details id="more">
 <summary>${T.more}</summary>
-${pairCode ? `<p class="step">① ${T.step1}</p>
+${pairCode ? `<p class="step">① ${esc(L(opts.codeStep, T.step1))}</p>
 <div class="codebox"><div class="code">${pairCode.slice(0, 3)} ${pairCode.slice(3)}</div>
 <p class="hint">${T.codeHint}</p></div>` : ''}
 ${web ? `<p class="step">${pairCode ? '② ' : ''}${T.step2}</p>

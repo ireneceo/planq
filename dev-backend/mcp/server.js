@@ -128,7 +128,7 @@ function buildServer(principal) {
     async ({ client_id }) => {
       auditTool(principal, 'get_client_360', { client_id });
       // 외부 표면 재무 봉쇄(설계 docs/AI_AGENT_M3_DESIGN.md §3.2·§12-③) — /agent/mcp 와 같은 정책. 금액·청구 내역 없음.
-      const r = await ctx.getClientSnapshot(client_id, businessId, scope, false, { includeFinance: false });
+      const r = await ctx.getClientSnapshot(client_id, businessId, scope, false, { includeFinance: false, staffFields: true });
       return asText(r);
     });
 

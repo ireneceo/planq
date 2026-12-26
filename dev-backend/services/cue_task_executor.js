@@ -304,7 +304,7 @@ async function executeForTaskInner(taskId, opts = {}) {
       action: 'cue.task_failed', value: { error: err.message.slice(0, 500) },
     });
     await stall('execution_failed', ctx.principalId);
-    return { ok: false, reason: 'execution_failed', error: err.message };
+    return { ok: false, reason: 'execution_failed' };
   }
 
   if (!result.ok) {

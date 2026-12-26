@@ -37,7 +37,26 @@ const ALL_CHANNELS = [...CHANNELS, ...SALE_CHANNELS];
 //   전체 타임라인 페이지에는 **걸지 않는다** — 거기서 균형을 잡으면 "메일 10건 연속" 이라는
 //   사실 자체가 왜곡되고, 커서(next_before)도 건너뛴 항목 때문에 거짓이 된다. 그래서 balanced 는
 //   첫 페이지 요약에서만 켜고 커서를 내보내지 않는다.
-async function getClientTimeline(businessId, clientId, { userId, limit = 40, before = null, channels = null, balanced = false } = {}) {
+// ★ 화면·Cue·AI 요약이 모두 이 함수를 쓴다 — 여기서 거른 것이 그대로 권한이다(2026-12-26 D102):
+//   · 대화는 **내가 열 수 있는 방**만(conversationListWhere), 프로젝트 메모는 보이는 프로젝트 것만
+//   · 개인 메모(personal)는 쓴 사람에게만
+//   · shared=true — 결과가 여러 사람이 보는 글(고객 AI 요약)이 될 때. 만든 사람 혼자 보는 것(내 개인 메모·내 개인 메일함·나만 보기 업무)도 뺀다.
+async function getClientTimeline(businessId, clientId, { userId, limit = 40, before = null, channels = null, balanced = false, shared = false } = {}) {
+  const AS = require('../middleware/access_scope');
+  const scope = userId ? await AS.getUserScope(userId, businessId) : null;
+  const convVis = (userId ? await AS.conversationListWhere(userId, businessId, scope) : null) || { id: -1 };
+  const notPersonal = { visibility: { [Op.ne]: 'personal' } };
+  const noteVis = (authorCol) => (shared || !userId ? notPersonal : { [Op.or]: [notPersonal, { [authorCol]: userId }] });
+  const mailAccounts = async () => {
+    const ids = await accessibleAccountIds(businessId, userId);
+    if (!shared || !ids.length) return ids;
+    const { EmailAccount } = require('../models');
+    return (await EmailAccount.findAll({ where: { id: { [Op.in]: ids }, owner_user_id: null }, attributes: ['id'] })).map((a) => a.id);
+  };
+  const taskVis = async () => {
+    const vis = userId ? await AS.taskListWhere(userId, businessId, scope) : null;
+    return [vis || { id: -1 }, ...(shared ? [{ [Op.or]: [{ vlevel: null }, { vlevel: { [Op.ne]: 'L1' } }] }] : [])];
+  };
   const want = Array.isArray(channels) && channels.length
     ? channels.filter((c) => ALL_CHANNELS.includes(c))
     : CHANNELS;
@@ -48,7 +67,7 @@ async function getClientTimeline(businessId, clientId, { userId, limit = 40, bef
   // 1) 채팅 — conversations.client_id = X 의 messages
   if (want.includes('chat')) {
     const convs = await Conversation.findAll({
-      where: { business_id: businessId, client_id: clientId },
+      where: { [Op.and]: [{ business_id: businessId, client_id: clientId }, convVis] },
       attributes: ['id', 'title'],
     });
     const convMap = new Map(convs.map((c) => [c.id, c.title]));
@@ -84,7 +103,7 @@ async function getClientTimeline(businessId, clientId, { userId, limit = 40, bef
 
   // 2) 메일 — email_threads.client_id = X (접근 가능 계정만) 의 email_messages
   if (want.includes('email')) {
-    const acctIds = await accessibleAccountIds(businessId, userId);
+    const acctIds = await mailAccounts();
     if (acctIds.length) {
       const threads = await EmailThread.findAll({
         // 스팸 스레드는 고객 이력이 아니다(사용자가 스팸 표시한 것 포함 — Fable 2026-10-07)
@@ -115,8 +134,7 @@ async function getClientTimeline(businessId, clientId, { userId, limit = 40, bef
   // 3) 업무 — tasks.client_id = X
   if (want.includes('task')) {
     // 볼 수 있는 업무만(공개 범위 — 읽기 판정 한 곳 taskListWhere). 보는 사람을 모르면 싣지 않는다.
-    const vis = userId ? await require('../middleware/access_scope').taskListWhere(userId, businessId) : null;
-    const where = { business_id: businessId, client_id: clientId, [Op.and]: [vis || { id: -1 }] };
+    const where = { business_id: businessId, client_id: clientId, [Op.and]: await taskVis() };
     if (beforeDate) where.createdAt = { [Op.lt]: beforeDate };
     const tasks = await Task.findAll({
       where, order: [['createdAt', 'DESC']], limit: perSource,
@@ -188,10 +206,10 @@ async function getClientTimeline(businessId, clientId, { userId, limit = 40, bef
     //   그 채널을 부르는 순간 죽는다**(2026-09-12 qualifiedIds 와 같은 사고).
     const { ProjectNote, TaskComment, ProjectClient, Project } = require('../models');
     const [convIds, threadIds, projIds, taskIds] = await Promise.all([
-      Conversation.findAll({ where: { business_id: businessId, client_id: clientId }, attributes: ['id'] })
+      Conversation.findAll({ where: { [Op.and]: [{ business_id: businessId, client_id: clientId }, convVis] }, attributes: ['id'] })
         .then((r) => r.map((x) => x.id)),
       // ★ 2026-11-27 P5 — 메일 메모도 **볼 수 있는 메일함·비스팸** 스레드 것만(메일 칸과 같은 축). 남의 개인 메일 메모가 샜다.
-      accessibleAccountIds(businessId, userId).then((acct) => EmailThread.findAll({
+      mailAccounts().then((acct) => EmailThread.findAll({
         where: { business_id: businessId, client_id: clientId, status: { [Op.ne]: 'spam' }, account_id: { [Op.in]: acct.length ? acct : [0] } },
         attributes: ['id'],
       })).then((r) => r.map((x) => x.id)),
@@ -201,11 +219,10 @@ async function getClientTimeline(businessId, clientId, { userId, limit = 40, bef
         where: { client_id: clientId },
         attributes: ['project_id'],
         include: [{ model: Project, attributes: ['id'], where: { business_id: businessId }, required: true }],
-      }).then((r) => r.map((x) => x.project_id)),
+      }).then((r) => r.map((x) => x.project_id).filter((id) => AS.canSeeProject(scope, id))),
       // 업무 메모도 볼 수 있는 업무의 것만(위 업무 칸과 같은 판정)
       (async () => {
-        const vis = userId ? await require('../middleware/access_scope').taskListWhere(userId, businessId) : null;
-        const r = await Task.findAll({ where: { business_id: businessId, client_id: clientId, [Op.and]: [vis || { id: -1 }] }, attributes: ['id'] });
+        const r = await Task.findAll({ where: { business_id: businessId, client_id: clientId, [Op.and]: await taskVis() }, attributes: ['id'] });
         return r.map((x) => x.id);
       })(),
     ]);
@@ -215,7 +232,7 @@ async function getClientTimeline(businessId, clientId, { userId, limit = 40, bef
     if (threadIds.length) noteOr.push({ email_thread_id: { [Op.in]: threadIds } });
     if (projIds.length) noteOr.push({ project_id: { [Op.in]: projIds } });
     if (noteOr.length) {
-      const where = { [Op.or]: noteOr };
+      const where = { [Op.and]: [{ [Op.or]: noteOr }, noteVis('author_user_id')] };
       if (beforeDate) where.createdAt = { [Op.lt]: beforeDate };
       const notes = await ProjectNote.findAll({
         where, order: [['createdAt', 'DESC']], limit: perSource,
@@ -237,7 +254,7 @@ async function getClientTimeline(businessId, clientId, { userId, limit = 40, bef
     }
 
     if (taskIds.length) {
-      const where = { task_id: { [Op.in]: taskIds }, kind: null };
+      const where = { task_id: { [Op.in]: taskIds }, kind: null, [Op.and]: [noteVis('user_id')] };
       if (beforeDate) where.createdAt = { [Op.lt]: beforeDate };
       const cs = await TaskComment.findAll({
         where, order: [['createdAt', 'DESC']], limit: perSource,

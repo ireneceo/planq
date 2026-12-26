@@ -43,15 +43,16 @@ export const Row = styled.div<{ $clickable?: boolean }>`
 `;
 /** $wrap = 이어지는 업무 안내(context_line) — 누가·어떤 업무·언제를 자르지 않게 제목 아래 줄에 다 보인다(확인 필요 목록과 같은 뜻 · 2026-12-22) */
 export const RowMain = styled.div<{ $wrap?: boolean }>`flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px;
-  @media (max-width: 640px) { flex-direction: column; align-items: stretch; gap: 2px; }
-  ${(p) => p.$wrap && 'flex-direction: column; align-items: stretch; gap: 2px;'}
+  flex-wrap: wrap; row-gap: 2px;  /* 제목 옆에 설명이 96px 도 안 남으면 아랫줄로 — 옛 값은 14px 까지 눌렸다(2026-12-25) */
+  @media (max-width: 640px) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px; }
+  ${(p) => p.$wrap && 'flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px;'}
 `;
 export const RowTitle = styled.span`
   ${listRowTitleCss} color: #0F172A; min-width: 0; flex: 0 1 auto;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 `;
 export const RowMeta = styled.span<{ $wrap?: boolean }>`
-  font-size: 0.6875rem; color: #64748B; min-width: 0; flex: 1 1 0;
+  font-size: 0.6875rem; color: #64748B; min-width: 0; flex: 1 1 96px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   /* 폰은 세로로 쌓인다 — flex-basis 0 이면 높이가 0 이 되어 글이 아예 안 보인다(2026-12-22 실측 0px) */
   @media (max-width: 640px) { flex: 0 0 auto; }

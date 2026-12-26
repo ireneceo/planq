@@ -226,6 +226,7 @@ export const List = styled.div`
   border: 1px solid #E2E8F0;
   border-radius: 10px;
   overflow: hidden;
+  container: kblist / inline-size;
 `;
 
 // 행 컬럼 — Q file 동일 토큰 구조: title 가변 / custom 가변 / category 100px / status 70px / action 36px
@@ -262,6 +263,14 @@ export const Row = styled.div<{ $active: boolean; $selectMode?: boolean }>`
     grid-template-columns: 1fr auto;
     grid-auto-rows: auto;
   }
+  /* 노트북 폭 — 분류 칸 옆이라 목록이 700px 이 안 된다. 다섯 칸을 다 세우면 분류·날짜가 29px 로 눌려 한 글자씩 섰다(2026-12-25).
+     제목·상태·지우기는 첫 줄에, 항목과 분류·날짜는 그 아래 줄에 */
+  @media (min-width: 901px) {
+    @container kblist (max-width: 760px) {
+      grid-template-columns: ${p => (p.$selectMode ? '36px ' : '')}minmax(0, 1fr) auto 36px;
+      grid-auto-flow: row dense;
+    }
+  }
 `;
 
 // 좌측: 제목
@@ -273,6 +282,7 @@ export const ColCustomArea = styled.div`
   align-items: center;
   min-width: 0; overflow: hidden;  /* #187 — 넘친 커스텀 값이 옆 컬럼 위로 흐르지 않게 */
   @media (max-width: 900px) { grid-column: 1 / -1; }
+  @media (min-width: 901px) { @container kblist (max-width: 760px) { grid-column: 1 / -1; order: 2; &:empty { display: none; } } }
 `;
 
 // 우측: 카테고리 chip(여러개 가능) + 메타 (스코프·날짜)
@@ -281,6 +291,7 @@ export const ColMeta = styled.div`
   flex-wrap: wrap; justify-content: flex-end;
   font-size: 0.6875rem; color: #94A3B8;
   @media (max-width: 900px) { display: none; }
+  @media (min-width: 901px) { @container kblist (max-width: 760px) { grid-column: 1 / -1; order: 1; justify-content: flex-start; } }
 `;
 
 export const CategoryChip = styled.span`
@@ -289,6 +300,7 @@ export const CategoryChip = styled.span`
   background: #F0FDFA; color: #0F766E;
   border-radius: 999px;
   font-size: 0.6875rem; font-weight: 600;
+  white-space: nowrap;
 `;
 
 export const MetaText = styled.span`

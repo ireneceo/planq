@@ -11,6 +11,7 @@
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
 const { workspaceUsable } = require('./cueWorkspaceAccess');
+const { cleanText } = require('./cueOutputGuard');
 
 const SURFACES = new Set(['drawer', 'talk', 'mail']);
 const CARD_TTL_MS = 24 * 3600 * 1000;      // 저장된 «안 누른 카드» 는 24시간까지(D5)
@@ -52,7 +53,7 @@ function serializeTurn(t, now = Date.now()) {
   return {
     id: Number(t.id),
     q: t.q,
-    a: t.a,
+    a: cleanText(t.a, t.q),   // 막기 전에 저장된 답의 내부 이름도 보이지 않게(행은 고치지 않는다)
     sources: Array.isArray(t.sources) ? t.sources : [],
     actions: actions.map((c) => ({ ...c, expired: cardExpired(t, c, now) })),
     files: Array.isArray(t.files) ? t.files : [],

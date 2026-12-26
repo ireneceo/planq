@@ -577,10 +577,10 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
                         <ClientLink clientId={c.id} name={name}
                           onOpen={(id) => setPanelClientId((prev) => (prev === id ? null : id))} />
                         {c.kind && c.kind !== 'customer' && <PartnerKindBadge kind={c.kind} />}
-                        {c.company_name && c.display_name && <CompanySub>{c.company_name}</CompanySub>}
+                        {c.company_name && c.display_name && <CompanySub title={c.company_name}>{c.company_name}</CompanySub>}
                       </NameCell>
                     </Td>
-                    <Td><Dim>{c.email || '—'}</Dim></Td>
+                    <Td><EmailLine title={c.email || undefined}>{c.email || '—'}</EmailLine></Td>
                     <Td><AccessBadge $kind={c.access_kind} title={t(`access.${c.access_kind}_hint`) as string}>{t(`access.${c.access_kind}`) as string}</AccessBadge></Td>
                     <Td><StageBadge $stage={c.sales_stage} title={t(`stage.${c.sales_stage}_hint`) as string}>{t(`stage.${c.sales_stage}`) as string}</StageBadge></Td>
                     <Td><OneLine>{c.assigned_member?.name ? <PersonName userId={c.assigned_member.id} name={c.assigned_member.name} testId="sale-assignee-name" /> : '—'}</OneLine></Td>
@@ -721,11 +721,12 @@ const Tr = styled.tr`
   &:last-child td { border-bottom: none; }
 `;
 const Td = styled.td`padding: 10px 12px; font-size: 0.8125rem; color: #0F172A; vertical-align: middle;`;
-const NameCell = styled.div`display: flex; flex-direction: column; gap: 2px; min-width: 0;
+const NameCell = styled.div`display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; max-width: 260px;
   strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`;
-const CompanySub = styled.span`font-size: 0.75rem; color: #94A3B8;`;
+const CompanySub = styled.span`max-width: 100%; font-size: 0.75rem; color: #94A3B8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;`;
 const Dim = styled.span`font-size: 0.75rem; color: #64748B;`;
 const OneLine = styled(Dim)`display: block; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;`;
+const EmailLine = styled(OneLine)`max-width: 240px;`;
 /* 배지는 컨트롤이 아니다 — 높이를 고정하지 않고 padding 으로 키운다(글자 배율을 따라가야 한다) */
 const AccessBadge = styled.span<{ $kind: AccessKind }>`
   display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; line-height: 1.3;

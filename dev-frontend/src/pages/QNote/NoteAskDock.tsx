@@ -202,13 +202,22 @@ const NoteAskDock: React.FC<Props> = ({ sessionId, title, isOwner, inProgress, l
 
 export default NoteAskDock;
 
+/* 남은 높이에 맞춰 줄어든다 — 펼친 질문 목록만 줄고(안에서 스크롤) 입력줄·제목줄은 줄지 않는다.
+   옛 flex-shrink: 0 은 폰에서 화면을 넘겨 [중지]·[종료] 나 입력칸을 잘랐다(2026-12-25) */
 const Dock = styled.div`
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-height: 0;
+  container: qnask / inline-size;
+  & > * { flex-shrink: 0; }
 `;
 
 const Panel = styled.div`
+  && { flex: 0 1 auto; }
+  min-height: 38px;
+  display: flex;
+  flex-direction: column;
   margin: 0 32px 8px;
   @media (max-width: 1024px) { margin: 0 16px 8px; }
   @media (min-width: 1025px) { margin-right: var(--pq-fab-clearance, 88px); }  /* 아래 질문 줄과 같은 오른쪽 끝 */
@@ -221,6 +230,7 @@ const Panel = styled.div`
 
 const PanelHead = styled.button`
   width: 100%;
+  flex-shrink: 0;
   min-height: 36px;
   display: flex;
   align-items: center;
@@ -249,6 +259,8 @@ const Chevron = styled.span<{ $open: boolean }>`
 `;
 
 const PanelBody = styled.div`
+  flex: 0 1 auto;
+  min-height: 0;
   max-height: 40vh;
   @media (max-width: 640px) { max-height: 45vh; }
   overflow-y: auto;

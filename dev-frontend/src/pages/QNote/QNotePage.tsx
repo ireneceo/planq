@@ -535,12 +535,12 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
 
   // #283 — 좁은 화면의 master-detail 전환: 세션 선택 → 본문(리스트 접기) / 선택 해제 → 리스트 복귀.
   //   Q Mail 의 setActive/clearSelection(#204) 과 같은 규칙. 데스크탑은 두 패널이 나란히라 건드리지 않는다.
-  //   ★ 녹음 중에는 자동 전개를 보류한다 — 녹음 화면 위로 리스트가 덮이면 안 된다.
+  //   녹음 중에도 같다 — «뒤로» 면 목록이 나온다(녹음은 계속, 머리줄 알약). 옛 보류 때문에 주소만 /notes 가 되고
+  //   녹음 화면이 남아 뒤로 화살표도 목록도 없었다(2026-12-25). 새 녹음은 시작 전에 /notes/:id 로 옮기므로 덮이지 않는다.
   useEffect(() => {
     if (!viewportNarrow) return;
-    if (!urlSessionId && phase === 'recording') return;
     setSidebarCollapsed(!!urlSessionId);
-  }, [urlSessionId, viewportNarrow, phase]);
+  }, [urlSessionId, viewportNarrow]);
 
   // ── 준비 상태 (phase='prepared' 일 때 폴링) ──
   type Readiness = {
@@ -912,6 +912,8 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
   const handleSessionClick = (sessionId: number) => {
     // 사이클 N+17 — text 메모도 우측 detail panel 로 (popup 아님). composing 모드 해제.
     setComposingMemo(false);
+    // 좁은 화면에서 «뒤로» 로 목록에 나온 뒤 그 노트를 다시 누름 = 돌아가기(해제가 아니다 — 녹음 중단을 묻지 않는다)
+    if (activeSession?.id === sessionId && viewportNarrow && !urlSessionId) { goNote(`/notes/${sessionId}`); return; }
     if (activeSession?.id === sessionId) {
       // ★ 토글 해제도 녹음을 끊는 행위다 — 여태 stop 없이 화면만 비워 좀비 녹음이 남았다.
       guardRecording(() => {
@@ -3469,6 +3471,8 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                     {t('page.reviewBar.share', '공유')}
                   </ReviewPrimaryBtn>
                 )}
+                {/* 설정·질문 답은 만든 사람만 — 서버도 남에게는 비워 보낸다(q-note services/note_privacy) */}
+                {isNoteOwner && (<>
                 {/* 설정 보기 — IconBtn (가끔 쓰는 액션) */}
                 <IconBtn type="button" onClick={() => setSettingsViewOpen(true)} title={t('page.reviewBar.settings', '설정 보기') as string} aria-label={t('page.reviewBar.settings', '설정 보기') as string}>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -3478,6 +3482,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                   <IconCount>{(activeSession.detected_questions || []).length}</IconCount>
                 </QuestionChip>
+                </>)}
                 {/* PDF·워드·인쇄 — 문서 상세 ⋯ 와 같은 세 항목 (2026-12-08). 읽을 수 있는 사람이면 누구나(보는 화면을 파일로) */}
                 <NoteExportMenu getInput={buildExportInput} businessId={businessId} />
                 {!windowMode && <OpenNoteWindowButton sessionId={activeSession.id} as={IconBtn} />}
@@ -4432,6 +4437,9 @@ const MainHeader = styled(PanelHeaderBar)`
   height: auto;
   min-height: 60px;
   align-items: center;
+  /* 제목 칸이 260px 도 안 남으면 단추 묶음을 아랫줄로 — 1152 화면에서 제목이 21px 로 눌려 19줄로 섰다(2026-12-25) */
+  flex-wrap: wrap;
+  row-gap: 8px;
   /* ★ 폰에서만 2행 — **이 화면만의 예외이고, 되돌리지 말 것.**
      Irene 2026-08-25: "제목 제대로 나오고 버튼 나오려면 2행이어야 하겠는데."
      이 화면은 드릴다운이라 옆에 나란히 설 패널이 없다 = 60px 정렬 계약을 지킬 상대가 없다.
@@ -4440,6 +4448,7 @@ const MainHeader = styled(PanelHeaderBar)`
      로 눌려 "모눈스터…" 만 남았다(Fable F3). 공용 규격을 상속하되 이 한 줄만 덮는다. */
   @media (max-width: 640px) {
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
     height: auto;
     min-height: 0;
@@ -4458,7 +4467,7 @@ const MainHeader = styled(PanelHeaderBar)`
 `;
 
 // 헤더 밴드 + 접기 손잡이를 함께 감싸는 자리. 손잡이는 absolute 라 레이아웃을 먹지 않는다.
-const HeaderBand = styled.div`position: relative;`;
+const HeaderBand = styled.div`position: relative; container: qnhead / inline-size;`;
 
 // 노트 상세 밴드2 — 규격은 공용 DetailMetaBar (좌우 패널 밑줄이 같은 y 에서 이어진다).
 const NoteMetaBand = styled(DetailMetaBar)`
@@ -4498,6 +4507,7 @@ const PrepToggleBtn = styled.button<{ $on: boolean }>`
   white-space: nowrap;
   cursor: pointer;
   @media (max-width: 1024px) { display: none; }
+  @container qnhead (max-width: 719px) { display: none; }  /* 옆 패널이 안 서는 폭 — PrepLiveLayout SIDE_MIN 과 같은 값 */
 `;
 // N+88 — 공유 Primary 버튼 (Q docs PrimaryBtn 패턴 통일)
 const ReviewPrimaryBtn = styled.button`
@@ -4534,7 +4544,7 @@ const HeaderLeft = styled.div`
   gap: 10px;
   flex-wrap: nowrap;
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 1 1 260px;
   /* ★ 2026-09-07 — 'overflow: hidden' 을 걷었다. 제목이 두 줄로 자라는데 이 칸이
      자르고 있으면 둘째 줄이 안 보인다(= 제목이 여전히 "다 안 나온다"). */
 `;
@@ -4544,6 +4554,7 @@ const HeaderRight = styled.div`
   gap: 8px;
   align-items: center;
   flex-shrink: 0;
+  margin-left: auto;
 `;
 
 const SessionTitle = styled.h2`
@@ -4937,8 +4948,9 @@ const TaskQuickAddHint = styled.div`
 
 const Transcript = styled.div`
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 24px 32px 120px;
+  padding: 0 32px;  /* 위아래는 TranscriptBody */
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -4955,6 +4967,7 @@ const ReviewScroll = styled.div`
 const ReviewTranscript = styled(Transcript)`
   flex: none;
   overflow: visible;
+  padding: 24px 32px 120px;  /* 끝난 노트는 TranscriptBody 를 안 쓴다 */
 `;
 
 const EmptyTranscript = styled.div`
@@ -5092,6 +5105,7 @@ const QuestionCard = styled.div<{ $heard?: boolean }>`
   border-left: 4px solid ${(p) => (p.$heard ? '#94a3b8' : '#f43f5e')};
   border-radius: 10px;
   padding: 12px 16px;
+  container: qcard / inline-size;
   box-shadow: ${(p) => (p.$heard ? 'none' : '0 1px 3px rgba(244, 63, 94, 0.06)')};
 `;
 
@@ -5117,8 +5131,9 @@ const QuestionTopRow = styled.div`
   align-items: center;
   gap: 10px;
   min-width: 0;
-  /* 폰: 배지·버튼 줄 위, 질문 글은 아래 한 줄 전체 — 배지가 생겨 글이 한 낱말 폭으로 접히던 것(2026-12-08 «내 역할») */
-  @media (max-width: 640px) {
+  /* 좁은 카드: 배지·버튼 줄 위, 질문 글은 아래 한 줄 전체 — 배지가 생겨 글이 한 낱말 폭으로 접히던 것(2026-12-08 «내 역할»).
+     화면 폭이 아니라 **카드 폭**으로 정한다 — 컴퓨터도 준비 칸을 열면 카드가 330px 뿐이라 한 글자씩 섰다(2026-12-25) */
+  @container qcard (max-width: 620px) {
     flex-wrap: wrap;
     row-gap: 6px;
     & > [data-q-text], & > input { order: 3; flex-basis: 100%; }

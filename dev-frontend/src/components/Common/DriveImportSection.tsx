@@ -31,6 +31,8 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
 import { openGoogleDrivePicker, pickerConfigured } from '../../utils/googlePicker';
+import { canUseEmbeddedPicker, useDrivePickWindow } from '../../hooks/useDrivePickWindow';
+import DrivePickWaiting from './DrivePickWaiting';
 
 interface DriveFile {
   id: string;
@@ -73,6 +75,9 @@ const DriveImportSection: React.FC<Props> = ({
   const [importingId, setImportingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [doneIds, setDoneIds] = useState<Set<string>>(new Set());
+  const [note, setNote] = useState<string | null>(null);
+  const [embedded] = useState(() => canUseEmbeddedPicker() && pickerConfigured());
+  const win = useDrivePickWindow();
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async (keyword: string) => {
@@ -105,7 +110,11 @@ const DriveImportSection: React.FC<Props> = ({
   // 실패 이유를 사용자의 말로 — 목록과 Picker **두 경로가 같은 문구**를 쓴다.
   //   (여기가 갈라지면 같은 실패에 다른 안내가 뜬다.)
   const reasonText = useCallback((reason: string) => (
-    reason.startsWith('google_export_too_large')
+    reason === 'pick_other_account_project'
+      ? (t('attach.drive.pickOtherProject') as string)
+      : reason === 'pick_expired'
+        ? (t('attach.drive.pickExpired') as string)
+      : reason.startsWith('google_export_too_large')
       ? (t('attach.drive.exportTooLarge') as string)
       : reason.startsWith('google_shortcut_unreachable')
         ? (t('attach.drive.shortcutUnreachable') as string)
@@ -119,12 +128,13 @@ const DriveImportSection: React.FC<Props> = ({
   ), [t]);
 
   /** Drive file id 하나를 PlanQ File 로 들인다. 목록·Picker 가 **같은 함수**를 부른다. */
-  const importById = useCallback(async (driveFileId: string): Promise<boolean> => {
+  const importById = useCallback(async (driveFileId: string, pickId?: string): Promise<boolean> => {
     const r = await apiFetch('/api/drive/import', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         business_id: businessId, file_id: driveFileId, scope,
+        pick_id: pickId,      // 새 창에서 고른 것 — 그때 로그인한 구글 계정으로 읽는다
         // 개인 Drive 에서 온 것은 프로젝트로 못 넣는다(서버도 같은 술어로 막는다).
         project_id: personal ? undefined : (projectId || undefined),
         folder_id: folderId || undefined,
@@ -193,6 +203,29 @@ const DriveImportSection: React.FC<Props> = ({
     } finally { setPicking(false); }
   };
 
+  // ─── 새 창에서 고르기 — 폰·앱·사파리(화면 안 창은 «Google 계정에 액세스할 수 없습니다» 로 막힌다) ───
+  const openInWindow = async () => {
+    if (picking || disabled || !businessId) return;
+    setPicking(true);
+    setError(null);
+    setNote(null);
+    try {
+      const got = await win.pick(businessId, scope);   // await 앞에 아무것도 두지 않는다 — 창이 막힌다
+      if (!got) return;                                // 취소
+      let all = true;
+      for (const id of got.files) if (!(await importById(id, got.pickId))) { all = false; break; }
+      if (all && got.otherAccount && !personal) setNote(t('attach.drive.pickOtherNote', { email: got.accountEmail || '' }) as string);
+      if (open) void load(q);
+    } catch (e) {
+      const code = e instanceof Error ? e.message : '';
+      if (code === 'drive_not_connected') setConnected(false);
+      else setError(t(code === 'pick_in_app_browser' ? 'attach.drive.pickInApp'
+        : code === 'pick_popup_blocked' ? 'attach.drive.pickPopupBlocked'
+          : code === 'pick_nothing' ? 'attach.drive.pickNothing'
+          : code === 'pick_expired' ? 'attach.drive.pickExpired' : 'attach.drive.pickerFailed') as string);
+    } finally { setPicking(false); }
+  };
+
   return (
     <Wrap>
       <Toggle type="button" onClick={() => setOpen(v => !v)} aria-expanded={open}
@@ -219,17 +252,23 @@ const DriveImportSection: React.FC<Props> = ({
           ) : (
             <>
               {/* ★ 목록보다 **위**에 둔다 — 목록에 없는 파일을 찾으러 온 사람이 먼저 만나야 한다.
-                  키가 없으면 버튼을 숨기지 않고 이유를 말한다(숨기면 "왜 없지" 가 된다). */}
-              {pickerConfigured() ? (
-                <PickerBtn type="button" onClick={openPicker}
-                  data-testid="attach-drive-picker" disabled={disabled || picking}>
+                  화면 안 창 키가 없는 서버도 새 창 방식은 된다(키가 필요 없다). */}
+              {win.phase === 'idle' && (
+                <PickerBtn type="button" onClick={embedded ? openPicker : openInWindow}
+                  data-testid="attach-drive-picker" data-pick-mode={embedded ? 'embedded' : 'window'} disabled={disabled || picking}>
                   {picking
                     ? (t('attach.drive.pickerOpening') as string)
                     : (t('attach.drive.pickerOpen') as string)}
                 </PickerBtn>
-              ) : (
-                <Hint>{t('attach.drive.pickerUnavailable') as string}</Hint>
               )}
+              {/* 컴퓨터 크롬이라도 쿠키를 막아 둔 곳(시크릿·회사 정책)에서는 화면 안 창이 같은 문구로 막힌다 — 빠져나갈 길. */}
+              {embedded && win.phase === 'idle' && (
+                <WindowLink type="button" onClick={openInWindow} disabled={disabled || picking} data-testid="attach-drive-picker-window">
+                  {t('attach.drive.pickInWindow') as string}
+                </WindowLink>
+              )}
+              <DrivePickWaiting phase={win.phase} onCode={win.submitCode} onCancel={win.cancel} />
+              {note && <Hint role="status">{note}</Hint>}
               <SearchInput
                 value={q}
                 onChange={e => setQ(e.target.value)}
@@ -293,6 +332,11 @@ const PickerBtn = styled.button`
   &:hover:not(:disabled){border-color:#94A3B8;background:#F1F5F9;}
   &:disabled{opacity:0.6;cursor:default;}
   @media (hover: none), (max-width: 640px) { min-height: 40px; }
+`;
+const WindowLink = styled.button`
+  display:block;margin:0 0 8px;padding:2px;border:0;background:none;cursor:pointer;text-align:left;
+  font-size:0.75rem;color:#0F766E;text-decoration:underline;text-underline-offset:2px;
+  &:disabled{opacity:0.6;cursor:default;}
 `;
 const SearchInput = styled.input`
   width:100%;padding:7px 10px;border:1px solid #E2E8F0;border-radius:6px;

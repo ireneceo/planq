@@ -113,9 +113,11 @@ const SectionHeaderRow = styled.div`
   display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 12px;
   /* 폰 — [역할 관리][+ 멤버 초대] 가 옆에 서면 섹션 설명이 31px 폭으로 한 글자씩 세로가 됐다(2026-10-22). 버튼은 아래로 */
   @media (max-width: 640px) { flex-direction: column; gap: 10px; }
+  /* 노트북(1025~)도 설정 메뉴 옆이라 같다 — 설명 자리가 240px 이 안 되면 버튼을 아랫줄로 */
+  @media (min-width: 641px) { flex-wrap: wrap; row-gap: 10px; & > :first-child { flex: 1 1 240px; min-width: 0; } }
 `;
-const MemberHeaderActions = styled.div`display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end;
-  @media (max-width: 640px) { justify-content: flex-start; }`;
+const MemberHeaderActions = styled.div`display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: auto; flex-wrap: wrap; justify-content: flex-end;
+  @media (max-width: 640px) { justify-content: flex-start; margin-left: 0; }`;
 const SectionDesc = styled.p`
   font-size: 0.8125rem;
   color: #64748b;

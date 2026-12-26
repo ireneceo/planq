@@ -618,28 +618,30 @@ const Row = styled.div<{ $active: boolean }>`
   transition: border-color 0.15s, background 0.15s;
   &:hover { border-color: #14B8A6; }
 `;
-const RowHeader = styled.div`display: flex; align-items: center; gap: 8px;`;
-const FromName = styled.div`font-size: 0.875rem; font-weight: 700; color: #0F172A;`;
+const RowHeader = styled.div`display: flex; align-items: center; gap: 8px;
+  @media (max-width: 640px) { flex-wrap: wrap; }`;
+const FromName = styled.div`font-size: 0.875rem; font-weight: 700; color: #0F172A; min-width: 0; overflow-wrap: anywhere;`;
 const KindTag = styled.span`
+  flex-shrink: 0; white-space: nowrap;
   font-size: 0.6875rem; font-weight: 600; color: #0F766E;
   padding: 2px 8px; background: #F0FDFA; border: 1px solid #99F6E4; border-radius: 999px;
 `;
 const Spacer = styled.div`flex: 1;`;
-const CreatedAt = styled.span`font-size: 0.75rem; color: #94A3B8;`;
-const FromInfo = styled.div`font-size: 0.75rem; color: #64748B; margin-top: 4px;`;
+const CreatedAt = styled.span`flex-shrink: 0; white-space: nowrap; font-size: 0.75rem; color: #94A3B8;`;
+const FromInfo = styled.div`font-size: 0.75rem; color: #64748B; margin-top: 4px; overflow-wrap: anywhere;`;
 const SourceTag = styled.span`color: #94A3B8; margin-left: 4px;`;
-const Preview = styled.div`font-size: 0.8125rem; color: #334155; margin-top: 8px; line-height: 1.55;`;
+const Preview = styled.div`font-size: 0.8125rem; color: #334155; margin-top: 8px; line-height: 1.55; overflow-wrap: anywhere;`;
 
 const DetailTitle = styled.div`display: flex; align-items: center; gap: 8px; font-size: 0.875rem; font-weight: 700; color: #0F172A;`;
-const DetailFromName = styled.span`font-weight: 700;`;
+const DetailFromName = styled.span`font-weight: 700; min-width: 0; overflow-wrap: anywhere;`;
 const DSection = styled.section`margin-bottom: 18px;`;
 const DLabel = styled.div`font-size: 0.6875rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px;`;
 const DLabelInline = styled.span`font-size: 0.6875rem; font-weight: 600; color: #94A3B8;`;
-const DValue = styled.div`font-size: 0.8125rem; color: #0F172A; line-height: 1.6; margin-bottom: 4px; a { color: #0D9488; }`;
+const DValue = styled.div`font-size: 0.8125rem; color: #0F172A; line-height: 1.6; margin-bottom: 4px; overflow-wrap: anywhere; a { color: #0D9488; }`;
 const DMessage = styled.div`
   font-size: 0.8125rem; color: #0F172A; line-height: 1.7;
   background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;
-  padding: 12px 14px; white-space: pre-wrap;
+  padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere;
 `;
 const ReplyTextarea = styled.textarea`
   width: 100%; box-sizing: border-box;
@@ -658,6 +660,7 @@ const TzTag = styled.span`
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 `;
 const ReplyTag = styled.span`
+  flex-shrink: 0; white-space: nowrap;
   font-size: 0.6875rem; font-weight: 600; color: #475569;
   padding: 2px 8px; background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 999px;
 `;
@@ -681,7 +684,7 @@ const SendNote = styled.div<{ $tone: 'ok' | 'err' }>`
 const ReplyList = styled.div`display: flex; flex-direction: column; gap: 8px;`;
 const ReplyItem = styled.div`border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 12px; background: #FFFFFF;`;
 const ReplyHead = styled.div`display: flex; align-items: center; gap: 8px; flex-wrap: wrap;`;
-const ReplyMeta = styled.div`font-size: 0.6875rem; color: #64748B; margin-top: 2px;`;
+const ReplyMeta = styled.div`font-size: 0.6875rem; color: #64748B; margin-top: 2px; overflow-wrap: anywhere;`;
 const ReplyBody = styled.div<{ $clamp: boolean }>`
   margin-top: 6px; font-size: 0.8125rem; color: #0F172A; line-height: 1.6; white-space: pre-wrap; word-break: break-word;
   ${p => p.$clamp ? 'display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;' : ''}

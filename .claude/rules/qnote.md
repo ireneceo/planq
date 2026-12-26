@@ -36,6 +36,7 @@ paths:
 - 간략 가드: 총정리에 없는 숫자, 총정리에 없는 «결정»·«할 일» 절이 남으면 **저장하지 않는다**(`brief_guard` · 1회 재작성 뒤). 총정리는 살린다.
 - [AI로 수정] = 보고 있는 쪽을 고친다(옛 [재요약] 폐기). 총정리를 고치면 간략도 새로 만들고, 못 만들면 «낡음» — 판정 `brief_fresh` 한 곳, 낡은 간략은 고치지 못하고(400 `brief_stale` — 다시 만들기가 먼저) 생성자에게만(열람자·공유 링크·내려받기·Q sale 에는 안 나감). 수정에는 95% 채우기 가드를 걸지 않는다(«빼 줘» 가 먹어야 한다) — 대신 빠진 수치 개수·확인 안 된 수치를 알린다.
 - 쓰기는 전부 `write_state`(`summary_rev` 비교-후-쓰기 → 늦은 쪽 409 `summary_changed`) + 직전 스냅샷 1건(`summary_prev`, 되돌리기 1단계). `summary_prev` 는 어떤 응답에도 싣지 않는다.
+- **공개해도 만든 사람만 보는 것 (2026-12-26 · D101)** — 판정 `q-note/services/note_privacy` 한 곳: 응답은 `strip_for_viewer`(상세·목록·Cue 검색), 열람자도 읽는 글(요약·Cue 초안)을 만드는 AI 재료는 `shareable_context`(적은 글 제외 — 칸만 지우면 요약에 녹아 나간다). 노트에 준비용 칸을 새로 만들면 `OWNER_ONLY_FIELDS` 에 넣는다. 적은 글은 **찾기 조건에서도** 내 노트만(걸리는 것 자체가 누출). 회귀 `q-note/scripts/check_note_privacy.py`(가짜 AI·무료).
 - `/api/llm/summary`·`/brief`·`/revise`·`/undo` 는 **생성자만**, AI 를 부르기 전에 403. 세션 응답은 `_deserialize_session(row, viewer_id)` — viewer_id 를 안 넘기면 열람자 모양(닫힌 쪽)이다.
 - 회귀: `q-note/scripts/check_note_summary.py --part rules`(가짜 AI·무료) · `--part quality`(진짜 AI) · `--suite qnotesummary`(3폭 · 열람자 · 공유 링크).
 **AI 추가 요청 (2026-11-20 · Irene «요약할 때 AI로 가공해서 … 메일에 답변 작성하는 것처럼. 기본 요약기능 두고, 추가로 ai 추가요청»):** 기본 요약(`SUMMARY_SYSTEM`)은 그대로, 그 아래 `components/QNote/NoteAiRequest` 한 벌(음성 노트 요약 칸·메모 요약 패널 공용 — 입력 바는 메일 `MailAiBar`). 결과 1건을 `sessions.ai_request_text/result/at` 에 남긴다 — 결과가 있으면 다음 요청은 «지금 결과를 고쳐 줘»(current_result 동봉), [새로 요청] = `POST /api/llm/custom/clear`.

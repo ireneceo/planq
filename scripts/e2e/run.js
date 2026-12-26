@@ -274,10 +274,14 @@ const SUITES = {
   qnotesummary: () => require('./canary-qnote-summary'),   // Q note 간략요약/총정리 · AI로 수정 · 되돌리기 · 열람자 · 공유 링크(2026-12-24) · 진짜 AI 1회
   qnotefollow: () => require('./canary-qnote-follow'),   // Q note 녹음 중 맨 끝 따라가기·«맨 아래로» 단추(2026-12-24) · 대조군 포함 · STT 과금 2~3분
   qnotenoteask: () => require('./canary-qnote-noteask'),  // Q note «노트에게 묻기»(2026-12-08) — 기본 모드 3조합·묻기 묶음·근거 칩→블록·새로고침 3폭 · 실제 말소리 wav + 묻기 LLM 3회
+  qnotefit: () => require('./canary-qnote-fit'),   // 폰 녹음 화면 넘침 0(띠×질문×녹음) · 녹음 중 «뒤로» = 목록·녹음 유지(2026-12-25) · 가짜 마이크 1분
   recleave: () => require('./canary-rec-leave'),   // Q note 녹음 중 이탈 보호(2026-11-19) — 가짜 마이크 실제 녹음 · STT 과금 몇 분
   statsaxis: () => require('./canary-stats-axis'),   // 통계 그래프 세로축 금액 잘림(2026-12-23)
   recsettings: () => require('./canary-rec-settings'),   // Q note 녹음 중 설정 변경이 녹음에 먹는가(2026-12-23) · STT 과금 1분
   recstart: () => require('./canary-rec-start'),   // Q note 녹음 켜기 — 한 번에 켜짐·연타·떠나기·거부·폰 버튼 크기(2026-12-23) · STT 과금 2분
+  pressshift: () => require('./canary-press-shift'),   // 누르는 순간 단추가 움직여 첫 클릭이 빗나가지 않는다(2026-12-25)
+  midwidth: () => require('./canary-mid-width'),   // 노트북 폭 1024~1440 전 화면 글자·입력칸 눌림(2026-12-25) — MW_PART=1/3 로 나눠 돌릴 수 있다
+  longtext: () => require('./canary-long-text'),   // 긴 이름·이메일·회사명·주소가 고객 카드 밖으로 안 나감 24화면 × 360·390·820·1280 (2026-12-25)
   selectkb: () => require('./canary-select-keyboard'),   // 터치에서 셀렉트를 열어도 키보드가 안 올라온다(2026-12-23)
   recmulti: () => require('./canary-rec-multidevice'),   // Q note 여러 기기 녹음(2026-12-08) — 보는 기기·옮겨 녹음·다시 잇기 · 실제 말소리 wav · STT 과금 몇 분
   recindicator: () => require('./canary-rec-indicator'),   // Q note «녹음 중» 상시 표시(탭바·메뉴) + 노트 새 창·옮겨 녹음(2026-12-11) · 실제 말소리 wav · STT 과금 1~2분
@@ -444,6 +448,7 @@ const SUITES = {
   chatattachentity: () => require('./canary-chat-attach-entity'),   // 채팅 «+» 업무·일정 첨부(이미 있는 것을 골라 카드로) · 옛 «추가» 없음 · 데스크탑 카드 0→1 (2026-12-09)
   chatattachremove: () => require('./canary-chat-attach-remove'),   // 채팅 첨부 하나씩·모두 삭제(3폭 · 남의 창 실시간 · 남의 글 × 없음) + 새 대화 참여자 1명 이상(운영 «탁부장님 1:1» 2026-12-14)
   chatphotopick: () => require('./canary-chat-photo-pick'),   // 채팅 «+» 사진 찍기·고르기 바로 열림(폰·태블릿) · 고객 파일 바로 · 데스크탑 종전 시트 (2026-12-23)
+  drivepick: () => require('./canary-drive-pick'),   // 첨부 «Drive 에서 찾아보기» — 기기별 여는 방식(폰·사파리·앱은 새 창) · 취소·숫자·완료 반영 (2026-12-23)
   chatmeeting: () => require('./canary-chat-meeting'),   // 채팅 «+» 화상 미팅 — 연결 없음/둘 다(계정 라디오)/고객 방 안내 · 카드 «참여하기» 3폭 (2026-12-14)
   wslastpath: () => require('./canary-ws-last-path'),   // 워크스페이스를 바꾸면 그 워크스페이스에서 마지막에 보던 화면으로 (2026-11-26)
   // Q sale 2차 신고 15건의 화면 계약 — 필터줄·헤더 배치·행 액션·메모판. 폰·태블릿·데스크탑 3폭.

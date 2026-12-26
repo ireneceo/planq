@@ -390,7 +390,7 @@ const NotifyLine = styled.span`
   color: #0F766E !important; font-weight: 600;
 `;
 const RowLeft = styled.div`flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0;`;
-const BizName = styled.div`font-size: 0.875rem; font-weight: 700; color: #0F172A;`;
+const BizName = styled.div`overflow-wrap: anywhere; font-size: 0.875rem; font-weight: 700; color: #0F172A;`;
 const OwnerLine = styled.div`font-size: 0.75rem; color: #475569; overflow-wrap: anywhere;`;
 const RowMeta = styled.div`display: flex; gap: 6px; flex-wrap: wrap; align-items: center;`;
 const PlanBadge = styled.span`

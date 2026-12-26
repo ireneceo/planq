@@ -164,6 +164,7 @@ export const Th = styled.th<{ $num?: boolean }>`
   text-align: ${(p) => (p.$num ? 'right' : 'left')};
   padding: 10px 14px; background: #F8FAFC;
   font-size: 0.6875rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.3px;
+  white-space: nowrap;  /* 좁으면 표가 옆으로 굴러간다(TableWrap) — 머리글이 한 글자씩 서지 않게 */
 `;
 export const Td = styled.td<{ $num?: boolean }>`
   padding: 12px 14px; color: #0F172A;

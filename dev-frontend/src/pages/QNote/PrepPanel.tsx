@@ -443,8 +443,8 @@ const KindToggle = styled(SegmentedToggle)`
   }
 `;
 const Input = styled.input`
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 120px;
+  min-width: 120px;  /* 알약·[넣기] 옆에 자리가 없으면 아랫줄로 — 0 이면 16px 로 눌렸다(2026-12-25) */
   border: none;
   outline: none;
   font-size: 0.875rem;

@@ -85,6 +85,7 @@ import {
   type Workstream,
 } from '../../services/projectCanvas';
 import { isEnterAction } from '../../utils/imeKey';
+import { afterPress } from '../../utils/afterPress';
 import ImportanceChip from '../../components/QTask/ImportanceChip';
 import BatonChip from '../../components/QTask/baton/BatonChip';
 import { DesktopOnly, PhoneStatus, PhoneMeta, fmtDueShort } from '../../components/QTask/phoneRow';
@@ -565,7 +566,7 @@ const ProjectTaskList: React.FC<Props> = ({
                 if (isEnterAction(e) && newBelowTitle.trim()) submitBelow(task);
                 if (e.key === 'Escape') { setAddingBelowId(null); setNewBelowTitle(''); }
               }}
-              onBlur={() => { if (!newBelowTitle.trim()) setAddingBelowId(null); }}
+              onBlur={() => { if (!newBelowTitle.trim()) afterPress(() => setAddingBelowId(cur => (cur === task.id ? null : cur))); }}
             />
           </InlineAddRow>
         )}
@@ -673,7 +674,7 @@ const ProjectTaskList: React.FC<Props> = ({
           if (isEnterAction(e)) submitNewGroup(atTop);
           if (e.key === 'Escape') { setNewGroupTitle(''); if (atTop) onAddGroupTopClose?.(); else setAddingGroup(false); }
         }}
-        onBlur={() => { if (!newGroupTitle.trim()) { if (atTop) onAddGroupTopClose?.(); else setAddingGroup(false); } }} />
+        onBlur={() => { if (!newGroupTitle.trim()) afterPress(() => { if (atTop) onAddGroupTopClose?.(); else setAddingGroup(false); }); }} />
     </AddGroupRow>
   );
   const addGroupBottom = addingGroup && !addGroupTop ? newGroupInput(false) : (
@@ -744,7 +745,7 @@ const ProjectTaskList: React.FC<Props> = ({
                         placeholder={t('list.group.addTaskPh', '업무 제목 입력 (Enter 추가 / Esc 취소)') as string}
                         onChange={e => setNewGroupTaskTitle(e.target.value)}
                         onKeyDown={e => { if (isEnterAction(e)) submitGroupTask(g.id); if (e.key === 'Escape') { setAddingInGroup(null); setNewGroupTaskTitle(''); } }}
-                        onBlur={() => { if (!newGroupTaskTitle.trim()) setAddingInGroup(null); }} />
+                        onBlur={() => { if (!newGroupTaskTitle.trim()) afterPress(() => setAddingInGroup(cur => (cur === g.id ? null : cur))); }} />
                       <AddTaskInGroupGo type="button" disabled={submittingGroupTask || !newGroupTaskTitle.trim()} onClick={() => submitGroupTask(g.id)}>
                         {t('list.group.addTaskGo', '추가')}
                       </AddTaskInGroupGo>

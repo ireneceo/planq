@@ -220,7 +220,7 @@ const Name = styled.h1<{ $compact: boolean }>`
   margin: 0; font-size: ${(p) => (p.$compact ? '1rem' : '1.5rem')}; font-weight: 700; color: #0F172A;
   letter-spacing: -0.3px; line-height: 1.25; overflow-wrap: anywhere;
 `;
-const NameEn = styled.div`font-size: 0.8125rem; color: #64748B;`;
+const NameEn = styled.div`overflow-wrap: anywhere; font-size: 0.8125rem; color: #64748B;`;
 const Role = styled.div<{ $compact: boolean }>`
   font-size: ${(p) => (p.$compact ? '0.8125rem' : '0.9375rem')}; color: #334155; overflow-wrap: anywhere;
 `;
@@ -247,9 +247,11 @@ const BrandLogo = styled.img`width: 24px; aspect-ratio: 1; object-fit: contain; 
 const BrandTag = styled.div`font-size: 0.8125rem; color: #64748B; line-height: 1.4; overflow-wrap: anywhere;`;
 const BrandChips = styled.div`display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px;`;
 const BrandChip = styled.span`
+  max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere;
   font-size: 0.75rem; font-weight: 600; color: #475569; background: #F1F5F9; border-radius: 999px; padding: 2px 8px;
 `;
 const BrandChipLink = styled.a`
+  max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere;
   font-size: 0.75rem; font-weight: 600; color: #0F766E; background: #F0FDFA; border: 1px solid #CCFBF1;
   border-radius: 999px; padding: 4px 10px; text-decoration: none;
   &:hover { background: #CCFBF1; }

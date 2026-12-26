@@ -111,6 +111,7 @@
     "confirmBody": "Approving “{{tool}}”. {{dest}}",
     "confirmNoDest": "It runs when the PC picks it up.",
     "field": {
+      "other": "Item",
       "from": "From",
       "to": "To",
       "cc": "Cc",
@@ -140,7 +141,8 @@
     }
   },
   "tool": {
-    "other": "{{tool}}",
+    "convert_file_to_document": "Turn a file into a document",
+    "other": "PlanQ action",
     "create_mail_reply_draft": "Save a reply draft",
     "create_mail_draft": "Save a new mail draft",
     "create_memo": "Create a memo",
