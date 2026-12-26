@@ -130,15 +130,16 @@ async function run() {
       try {
         await (who === '만든 사람' ? login(page, OWNER) : login(page, READER));
         for (const vp of VPS) {
-          await page.setViewport(vp); await open(page, sid);
+          // 노트를 정말 받았나(200) — 브라우저의 resource 목록은 250개에서 멈춰, 첫 화면 파일이 많으면 노트 응답이 빠져 헛빨강이 났다(2026-12-26)
+          let net = false; const onRes = (r) => { if (r.status() === 200 && new RegExp(`/sessions/${sid}(\\?|$)`).test(r.url())) net = true; }; page.on('response', onRes);
+          await page.setViewport(vp); await open(page, sid); page.off('response', onRes);
           let v = await page.evaluate(priv);
           if (who === '만든 사람') {
             await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /설정 보기|View settings/.test(b.getAttribute('aria-label') || ''))?.click()); await sleep(400);
             v = { ...v, leak: await page.evaluate(() => ['ZQ적은글', 'ZQ붙인글'].every((x) => document.body.innerText.includes(x))) };
             push(`${vp.name}/g 만든 사람 — 설정·질문 단추 · 설정 창에 적은 글`, v.settings && v.questions && v.leak, v);
           } else {
-            const net = await page.evaluate(() => performance.getEntriesByType('resource').some((r) => r.name.includes('/sessions/')));
-            push(`${vp.name}/g 열람자 — 단추도 적은 글도 없음`, net && !v.settings && !v.questions && !v.leak, v);
+            push(`${vp.name}/g 열람자 — 단추도 적은 글도 없음`, net && !v.settings && !v.questions && !v.leak, { ...v, net });
           }
         }
       } finally { await browser.close().catch(() => {}); }
