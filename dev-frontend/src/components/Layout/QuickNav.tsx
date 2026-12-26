@@ -19,14 +19,15 @@ import ChromeLink from '../Tab/ChromeLink';
 import { useActiveTab } from '../../hooks/useTabStore';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
 import { tabStore, kindOfPath } from '../../stores/tabStore';
-import { iconForTab } from '../Tab/tabIcon';
+import { iconForMenu, iconForPath } from './navMenuIcon';
+import { menuKeyForPath } from '../../config/navMenus';
 import { tabLabel } from '../Tab/tabLabel';
 import { useFloatingPanel } from '../Common/popoverAnchor';
 import { mediaTablet } from '../../theme/breakpoints';
 import type { NavMenuEntry } from '../../config/navMenus';
 import { useNavFavorites } from '../../hooks/useNavFavorites';
 import {
-  NAV_FAV_COLORS, NAV_FAV_MAX, NAV_FAV_ROW, cleanFavLabel, cleanFavPath, defaultFavColor, favInitial, newFavId,
+  NAV_FAV_COLORS, NAV_FAV_MAX, NAV_FAV_ROW, cleanFavLabel, cleanFavPath, defaultFavColor, favInitial, isItemPath, newFavId,
   type NavFavItem,
 } from '../../config/navFavorites';
 import QuickNavEditDialog, { type MenuIconChoice } from './QuickNavEditDialog';
@@ -100,7 +101,7 @@ export default function QuickNav({ menus, collapsed, onNavigate }: Props) {
   const menuByKey = useMemo(() => new Map(menus.map((m) => [m.key, m])), [menus]);
   const menuLabel = useCallback((m: NavMenuEntry) => t(m.labelKey, { defaultValue: m.key }) as string, [t]);
   const menuGlyph = useCallback((m: NavMenuEntry, size = 16) => {
-    const Ic = iconForTab(kindOfPath(m.to), m.to);
+    const Ic = iconForMenu(m.key);
     return <Ic size={size} />;
   }, []);
 
@@ -122,6 +123,8 @@ export default function QuickNav({ menus, collapsed, onNavigate }: Props) {
     let bg: string | null = it.color ? NAV_FAV_COLORS[it.color] : null;
     if (ic && 'emoji' in ic) glyph = <Emoji>{ic.emoji}</Emoji>;
     else if (ic && 'menu' in ic && menuByKey.get(ic.menu)) glyph = menuGlyph(menuByKey.get(ic.menu)!);
+    // 메뉴 화면(보기 상태가 붙은 주소 포함)이면 사이드바와 같은 아이콘 — 첫 글자는 문서·대화 같은 항목 하나일 때만
+    else if (href && !isItemPath(href) && menuKeyForPath(href)) { const Ic = iconForPath(href); glyph = <Ic size={16} />; }
     else { glyph = <Initial>{favInitial(label)}</Initial>; bg = bg || NAV_FAV_COLORS[defaultFavColor(label)]; }
     return { item: it, href, label, glyph, bg, active: !!href && pathMatches(here, href) };
   }), [items, menuByKey, menuLabel, menuGlyph, here]);
@@ -242,7 +245,7 @@ export default function QuickNav({ menus, collapsed, onNavigate }: Props) {
     const out: MenuIconChoice[] = [];
     for (const m of menus) {
       if (m.section !== 'main' && m.section !== 'features' && m.section !== 'personal' && m.section !== 'manage') continue;
-      const Ic = iconForTab(kindOfPath(m.to), m.to);   // 같은 그림은 한 번만
+      const Ic = iconForMenu(m.key);   // 같은 그림은 한 번만
       if (seen.has(Ic)) continue;
       seen.add(Ic);
       out.push({ key: m.key, label: menuLabel(m), icon: menuGlyph(m, 18) });
@@ -350,7 +353,7 @@ export default function QuickNav({ menus, collapsed, onNavigate }: Props) {
               <List data-testid="quicknav-recent">
                 {recent.map((v, i) => {
                   const pinned = items.some((x) => (x.type === 'path' && x.path === v.path)) || menus.some((m) => m.to === v.path && items.some((x) => x.type === 'menu' && x.key === m.key));
-                  const Ic = iconForTab(v.kind as never, v.path);
+                  const Ic = iconForPath(v.path);
                   const day = dayBucket(v.at);
                   const prevDay = i > 0 ? dayBucket(recent[i - 1].at) : null;
                   return (

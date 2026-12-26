@@ -982,7 +982,7 @@ Q sale 상세 좌측 최상단(§5.3) · Q mail·Q Talk 우측 패널 고객 섹
 | 계약·가드 | Q sale 이 할 것 |
 |---|---|
 | **워크스페이스 단일 정본** | `routes/sale.js` 목록·집계는 URL 에 `:biz` 를 넣고 `checkBusinessAccess`. 범위 인자 없는 라우트를 만들지 않는다(만들면 `requestScope`+`staleResponse`). `active_business_id` 읽기 금지(`wsscope`). `/sale/:clientId` 상세는 API 가 URL 에 워크스페이스를 넣으므로 **404 → `findOtherWorkspaceOf('client', id)`**(`entity_workspace.js` KINDS 에 client 이미 있음) → `DetailFallback status="other_workspace"`. `--suite detailopen` 의 다른 워크스페이스 케이스에 `/sale/:id` 행 |
-| **탭 범위** | `TabKind 'sale'` = `tabStore` PREFIX_KIND + `TabStrip` NAV_KEY + `tabIcon` KIND_ICON(둘 다 `Record<TabKind>` — 빠지면 빌드 실패). 고객별 복수 탭 허용(`identityOfPath` 에 projectDetail 선례). 메뉴는 `visibleNavMenus({scope})` 경유 |
+| **탭 범위** | `TabKind 'sale'` = `tabStore` PREFIX_KIND + `tabLabel` NAV_KEY(`Record<TabKind>` — 빠지면 빌드 실패) · 아이콘은 `Layout/navMenuIcon`(메뉴 key 표). 고객별 복수 탭 허용(`identityOfPath` 에 projectDetail 선례). 메뉴는 `visibleNavMenus({scope})` 경유 |
 | **메뉴 이름 하드 가드** | navMenus features 에 넣으면 `services/cueMenus.js CUE_MENUS` 에 navKey `qsale`(`menuname`), `layout.json` ko/en `nav.qsale`(`navmenu`) |
 | **알림** | `notifyTitle.js` FEATURES/ACTIONS 에 sale ko/en + `titleSpec` 사용(푸시·메일 제목 번역). 모든 notify 에 `businessId`(빠지면 플랫폼 공지로 취급 — `notificationScope`). 링크 `/sale/:id` 는 App.tsx 라우트 대장에 먼저(`spalink`) |
 | **입력 초안·자동저장** | 상담 기록 메모·종결 사유·요약 직접 수정은 `draftKinds.ts` 등록(`draft`) 또는 `// draft-exempt:`. 즉시 저장 입력은 AutoSaveField + clientId 로 대상이 바뀌는 칸은 `key`(`autosave`·`autosavekey`). debounce 편집기는 `useLeaveSave` |

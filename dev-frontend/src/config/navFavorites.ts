@@ -94,6 +94,20 @@ export function favInitial(label: string): string {
   return /[a-z]/.test(first) ? first.toUpperCase() : first;
 }
 
+// 주소에 붙는 «항목 하나» 쿼리 — 나머지(folder·tab·view·segment·project 필터…)는 같은 메뉴 화면의 보기 상태다
+const ITEM_QUERY = ['thread', 'conv', 'task', 'post', 'doc', 'file', 'event', 'invoice', 'item', 'entry', 'person', 'user', 'member', 'card', 'leave'];
+const ID_SEGMENT_RE = /^(\d+|[0-9a-f-]{16,})$/i;
+
+/** 문서·대화·프로젝트 «하나» 를 연 주소인가. 아니면 메뉴 화면 — 메뉴와 같은 아이콘을 그린다(2026-12-26 Irene). */
+export function isItemPath(path: string): boolean {
+  const [p, q = ''] = (path || '').split('?');
+  if (p.split('/').some((seg) => ID_SEGMENT_RE.test(seg))) return true;
+  const sp = new URLSearchParams(q);
+  if (ITEM_QUERY.some((k) => !!sp.get(k))) return true;
+  // Q talk 의 project 는 거르기가 아니라 그 프로젝트 대화방을 연다
+  return p.startsWith('/talk') && !!sp.get('project');
+}
+
 export function newFavId(): string {
   return `f_${Math.random().toString(36).slice(2, 10)}`;
 }

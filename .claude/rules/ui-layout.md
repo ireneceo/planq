@@ -246,6 +246,7 @@ const handleSelect = (id) => {
 - 주소형은 허용 목록 첫 마디만 · token/code/state/key/sig 쿼리는 지운다(서버·화면 같은 규칙). **즐겨찾기는 권한이 아니다** — 메뉴형은 지금 보이는 메뉴(visibleNavMenus)일 때만 열린다.
 - 밖에서 넣는 문(우클릭 «즐겨찾기에 고정»·[☆])은 `utils/quickNavSignal.sendQuickNav` 신호만 — 저장은 QuickNav 한 곳.
 - 숫자 배지를 달지 않는다(배지 계약을 두 곳으로 늘리지 않는다) · 폰 길게 누름 없음(펼침 ✎) · 서랍에서 누르면 서랍 닫힘 · 단축키 ⌥1~6 만(e.code · 입력칸·조합 중 무시).
+- **기본 아이콘 — 메뉴 화면은 사이드바와 같은 그림, 첫 글자는 문서·대화·프로젝트 «하나» 일 때만**(2026-12-26 Irene). 메뉴 → 아이콘 짝은 `components/Layout/navMenuIcon.ts` 한 곳(최근 연 것·⌘K 도 같이 읽는다), «하나» 판정은 `config/navFavorites.isItemPath`. 메뉴를 더하거나 아이콘을 바꾸면 이 표도 — 검사 ⑨.
 - 회귀 `node scripts/e2e/run.js --suite quicknav`(6폭 · QN_CONTROL=1 대조군).
 
 ## 줄바꿈은 화면 폭이 아니라 «그 칸의 폭» 으로 정한다 (2026-12-25 · 방 f5019c00)

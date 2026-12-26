@@ -250,6 +250,26 @@ const EXTRA_PAGE_LABELS: Array<[string, string]> = [
   ['/', 'nav.dashboard'],
 ];
 
+/** 경로 판정 한 벌 — 탭 이름(navLabelKeyForPath)과 메뉴 아이콘(menuKeyForPath)이 같이 쓴다. 가장 잘 맞는 항목 하나. */
+function bestPathMatch<T>(path: string, entries: Array<[string, T]>): T | null {
+  const [rawPath, rawQuery = ''] = (path || '').split('?');
+  const p = rawPath.replace(/\/+$/, '') || '/';
+  const here = new URLSearchParams(rawQuery);
+  // ★ 메뉴 주소에 붙은 쿼리(`?scope=personal`)도 판정에 쓴다 (2026-12-02, Irene «내 메일 계정을 가면 탭에 회사메일함이라고 나와»).
+  //   여태 쿼리를 버리고 경로만 견줘서 «내 메일 계정»(…/mail-accounts?scope=personal)과 «회사 메일함»(…/mail-accounts)이
+  //   같은 길이로 비겼고, 표에서 먼저 나온 «회사 메일함» 이 이겼다(«내 데이터» → «워크스페이스 백업» 도 같은 모양).
+  //   쿼리가 붙은 메뉴는 그 값이 다 맞을 때만 후보가 되고, 맞으면 같은 경로의 쿼리 없는 메뉴보다 앞선다.
+  let best: { len: number; q: number; value: T } | null = null;
+  for (const [to, value] of entries) {
+    const [base, q = ''] = to.split('?');
+    if (!(p === base || p.startsWith(`${base}/`))) continue;
+    const want = [...new URLSearchParams(q)];
+    if (want.some(([k, v]) => here.get(k) !== v)) continue;
+    if (!best || base.length > best.len || (base.length === best.len && want.length > best.q)) best = { len: base.length, q: want.length, value };
+  }
+  return best ? best.value : null;
+}
+
 /**
  * **모든** 경로 → 탭 이름 i18n 키. 관리자·워크스페이스 메뉴 표와 위 보충표를 한 번에 읽는다.
  *
@@ -260,26 +280,29 @@ const EXTRA_PAGE_LABELS: Array<[string, string]> = [
  * 접두어가 가장 긴 항목을 고른다.
  */
 export function navLabelKeyForPath(path: string): string | null {
-  const [rawPath, rawQuery = ''] = (path || '').split('?');
-  const p = rawPath.replace(/\/+$/, '') || '/';
-  const here = new URLSearchParams(rawQuery);
-  // ★ 메뉴 주소에 붙은 쿼리(`?scope=personal`)도 판정에 쓴다 (2026-12-02, Irene «내 메일 계정을 가면 탭에 회사메일함이라고 나와»).
-  //   여태 쿼리를 버리고 경로만 견줘서 «내 메일 계정»(…/mail-accounts?scope=personal)과 «회사 메일함»(…/mail-accounts)이
-  //   같은 길이로 비겼고, 표에서 먼저 나온 «회사 메일함» 이 이겼다(«내 데이터» → «워크스페이스 백업» 도 같은 모양).
-  //   쿼리가 붙은 메뉴는 그 값이 다 맞을 때만 후보가 되고, 맞으면 같은 경로의 쿼리 없는 메뉴보다 앞선다.
-  let best: { len: number; q: number; labelKey: string } | null = null;
-  const consider = (to: string, labelKey: string) => {
-    const [base, q = ''] = to.split('?');
-    if (!(p === base || p.startsWith(`${base}/`))) return;
-    const want = new URLSearchParams(q);
-    let qn = 0;
-    for (const [k, v] of want) { if (here.get(k) !== v) return; qn += 1; }
-    if (!best || base.length > best.len || (base.length === best.len && qn > best.q)) best = { len: base.length, q: qn, labelKey };
-  };
-  for (const m of ADMIN_MENUS) consider(m.to, m.labelKey);
-  for (const m of WORKSPACE_MENUS) consider(m.to, m.labelKey);
-  for (const [to, labelKey] of EXTRA_PAGE_LABELS) consider(to, labelKey);
-  return best ? (best as { labelKey: string }).labelKey : null;
+  return bestPathMatch(path, [
+    ...ADMIN_MENUS.map((m): [string, string] => [m.to, m.labelKey]),
+    ...WORKSPACE_MENUS.map((m): [string, string] => [m.to, m.labelKey]),
+    ...EXTRA_PAGE_LABELS,
+  ]);
+}
+
+/** 사이드바에서 다른 메뉴에 속하는 주소(옛 주소·메뉴 한 칸을 같이 쓰는 화면) → 그 메뉴 key */
+const MENU_ALIASES: Array<[string, string]> = [
+  ['/todo', 'inbox'],
+  ['/knowledge', 'info'],
+  ['/billing', 'bill'],
+  ['/records', 'docs'],
+  ['/signatures/sent', 'received-signatures'],
+  ['/me/payslips', 'payroll'],
+  ['/stats', 'stats-overview'],
+  ['/settings', 'ws-settings'],
+  ['/notifications', 'me-notifications'],
+];
+
+/** 경로 → 그 화면이 속한 워크스페이스 메뉴의 key(쿼리까지 봐서 «회사 메일함»/«내 메일 계정» 을 가른다). 메뉴 밖이면 null */
+export function menuKeyForPath(path: string): string | null {
+  return bestPathMatch(path, [...WORKSPACE_MENUS.map((m): [string, string] => [m.to, m.key]), ...MENU_ALIASES]);
 }
 
 export function adminLabelKeyForPath(path: string): string | null {

@@ -69,7 +69,7 @@ import {
   IconPlug, IconIdCard, IconSliders, IconInbox, IconBusinesses, IconStatsTime,
   IconInfo, IconVault, IconSignature, IconAttendance, IconPayroll, IconFeedback,
   IconStatsProfit, IconStatsTeam, IconStatsFinance, IconStatsReports, IconStatsOverview, IconChevronLeft,
-  IconChevronRight, IconLogout, IconClose,
+  IconChevronRight, IconLogout, IconClose, IconPayrollSettings, IconActivity, IconSignatureManage, IconPublicPage,
 } from './navIcons';
 import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
@@ -1937,7 +1937,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                           to="/business/settings/attendance"
                           $active={location.pathname.includes('/business/settings/attendance')}
                         >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                          <IconAttendance />
                           {t('nav.attendanceAdmin', '근태 관리')}
                         </AccordionItem>
                       )}
@@ -1948,7 +1948,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                           data-testid="nav-payroll-settings"
                           $active={location.pathname.includes('/business/settings/payroll')}
                         >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
+                          <IconPayrollSettings />
                           {t('nav.payrollSettings', '급여 설정')}
                         </AccordionItem>
                       )}
@@ -1960,13 +1960,13 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                           data-testid="nav-activity-log"
                           $active={location.pathname.includes('/business/settings/activity')}
                         >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><polyline points="7 14 11 10 15 13 21 7"/></svg>
+                          <IconActivity />
                           {t('nav.activityLog', { defaultValue: '활동 기록' })}
                         </AccordionItem>
                       )}
                       {/* 서명 관리 — 워크스페이스의 서명·확인 요청 전체(요청자·상태). owner/admin(2026-10-23) */}
                       {show('/business/settings/signatures') && (<AccordionItem to="/business/settings/signatures" data-testid="nav-signature-manage"
-                        $active={location.pathname.includes('/business/settings/signatures')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>{t('nav.signatureManage', { defaultValue: '서명 관리' })}</AccordionItem>)}
+                        $active={location.pathname.includes('/business/settings/signatures')}><IconSignatureManage />{t('nav.signatureManage', { defaultValue: '서명 관리' })}</AccordionItem>)}
                       {show('/business/settings/work-env') && (
                         <AccordionItem
                           to="/business/settings/work-env"
@@ -1977,7 +1977,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                       )}
 
                       {show('/business/settings/public-page') && (<AccordionItem to="/business/settings/public-page" data-testid="nav-public-page"
-                        $active={location.pathname.includes('/business/settings/public-page')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>{t('nav.publicPage', { defaultValue: '공개 페이지' })}</AccordionItem>)}
+                        $active={location.pathname.includes('/business/settings/public-page')}><IconPublicPage />{t('nav.publicPage', { defaultValue: '공개 페이지' })}</AccordionItem>)}
                       {show('/business/settings/permissions') && (
                         <AccordionItem
                           to="/business/settings/permissions"
@@ -2365,7 +2365,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                 to="/business/settings/attendance"
                 $active={location.pathname.includes('/business/settings/attendance')}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                <IconAttendance />
                 {t('nav.attendanceAdmin', '근태 관리')}
               </SecondaryNavItem>
             )}
@@ -2375,7 +2375,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                 to="/business/settings/payroll"
                 $active={location.pathname.includes('/business/settings/payroll')}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
+                <IconPayrollSettings />
                 {t('nav.payrollSettings', '급여 설정')}
               </SecondaryNavItem>
             )}
@@ -2384,12 +2384,12 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                 to="/business/settings/activity"
                 $active={location.pathname.includes('/business/settings/activity')}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><polyline points="7 14 11 10 15 13 21 7"/></svg>
+                <IconActivity />
                 {t('nav.activityLog', { defaultValue: '활동 기록' })}
               </SecondaryNavItem>
             )}
             {show('/business/settings/signatures') && (<SecondaryNavItem $collapsed={secondaryCollapsed} to="/business/settings/signatures"
-              $active={location.pathname.includes('/business/settings/signatures')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>{t('nav.signatureManage', { defaultValue: '서명 관리' })}</SecondaryNavItem>)}
+              $active={location.pathname.includes('/business/settings/signatures')}><IconSignatureManage />{t('nav.signatureManage', { defaultValue: '서명 관리' })}</SecondaryNavItem>)}
             {show('/business/settings/work-env') && (
               <SecondaryNavItem $collapsed={secondaryCollapsed}
                 to="/business/settings/work-env"
@@ -2401,7 +2401,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
 
             {/* 권한 — 투명성 원칙상 member 도 조회 가능. 편집은 owner 만 (탭 내부에서 disabled 처리) */}
             {show('/business/settings/public-page') && (<SecondaryNavItem $collapsed={secondaryCollapsed} to="/business/settings/public-page"
-              $active={location.pathname.includes('/business/settings/public-page')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>{t('nav.publicPage', { defaultValue: '공개 페이지' })}</SecondaryNavItem>)}
+              $active={location.pathname.includes('/business/settings/public-page')}><IconPublicPage />{t('nav.publicPage', { defaultValue: '공개 페이지' })}</SecondaryNavItem>)}
             {show('/business/settings/permissions') && (
               <SecondaryNavItem $collapsed={secondaryCollapsed}
                 to="/business/settings/permissions"

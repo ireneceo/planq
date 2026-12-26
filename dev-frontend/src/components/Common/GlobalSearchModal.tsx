@@ -17,10 +17,10 @@ import { askCue } from '../../utils/cueAsk';
 import { useCueChat, cueActionDeepLink } from '../../hooks/useCueChat';
 import CueTurnList from './CueTurnList';
 import { useChromeLocation } from '../../hooks/useChromeNav';
-import { tabStore, kindOfPath } from '../../stores/tabStore';
+import { tabStore } from '../../stores/tabStore';
 import { listRecent } from '../../stores/recentVisits';
 import { cleanFavPath } from '../../config/navFavorites';
-import { iconForTab } from '../Tab/tabIcon';
+import { iconForPath } from '../Layout/navMenuIcon';
 import HighlightText from './HighlightText';
 import MatchReason from './MatchReason';
 import type { SearchMatchInfo } from '../../utils/searchMatch';
@@ -280,15 +280,15 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
   const visits = useMemo(() => (open && wsScope ? listRecent(user?.id, businessId).slice(0, 5) : []),
     [open, wsScope, user?.id, businessId]);
   const favRows = useMemo(() => {
-    if (!wsScope) return [] as Array<{ id: string; to: string; label: string; kind: string }>;
-    const out: Array<{ id: string; to: string; label: string; kind: string }> = [];
+    if (!wsScope) return [] as Array<{ id: string; to: string; label: string }>;
+    const out: Array<{ id: string; to: string; label: string }> = [];
     for (const it of user?.nav_favorites?.items || []) {
       if (it.type === 'menu') {
         const m = menus.find((x) => x.key === it.key);
-        if (m) out.push({ id: it.id, to: m.to, label: it.label || menuLabel(m), kind: kindOfPath(m.to) });
+        if (m) out.push({ id: it.id, to: m.to, label: it.label || menuLabel(m) });
       } else {
         const to = cleanFavPath(it.path);
-        if (to) out.push({ id: it.id, to, label: it.label || to, kind: kindOfPath(to) });
+        if (to) out.push({ id: it.id, to, label: it.label || to });
       }
     }
     return out;
@@ -330,7 +330,7 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
           )}
     </>
   );
-  const pageIcon = (kind: string, to: string) => { const Ic = iconForTab(kind as never, to); return <Ic size={14} />; };
+  const pageIcon = (to: string) => { const Ic = iconForPath(to); return <Ic size={14} />; };
 
   const node = (
     <Backdrop onClick={onClose}>
@@ -411,7 +411,7 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
                   <GroupTitle>{tNav('nav.recent.title', '최근 연 것') as string}</GroupTitle>
                   {visits.map((v) => (
                     <Hit key={`visit-${v.path}`} type="button" onClick={() => goto(v.path)}>
-                      <PageIcon aria-hidden="true">{pageIcon(v.kind, v.path)}</PageIcon>
+                      <PageIcon aria-hidden="true">{pageIcon(v.path)}</PageIcon>
                       <HitMain><HitTitle>{v.label || v.path}</HitTitle></HitMain>
                     </Hit>
                   ))}
@@ -422,7 +422,7 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
                   <GroupTitle>{tNav('nav.fav.title', '즐겨찾기') as string}</GroupTitle>
                   {favRows.map((f) => (
                     <Hit key={`fav-${f.id}`} type="button" onClick={() => goto(f.to)}>
-                      <PageIcon aria-hidden="true">{pageIcon(f.kind, f.to)}</PageIcon>
+                      <PageIcon aria-hidden="true">{pageIcon(f.to)}</PageIcon>
                       <HitMain><HitTitle>{f.label}</HitTitle></HitMain>
                     </Hit>
                   ))}

@@ -7,6 +7,7 @@
 //     ③ 줄 두 번째(Q task) 누름 → /tasks 로 이동 · 서랍이면 서랍이 닫힘
 //     ④ (1440) 펼침 → «이 화면 즐겨찾기» → 서버 값에 추가 · 바꾸기 창 열림 · ⌥2 → 두 번째로 이동 · 접힌 사이드바 세로 줄 보임
 //     ⑤ 사이드바 소스에 react-router 훅 0(크롬 계약)
+//     ⑨ (1440) 메뉴 아이콘 = 사이드바와 같은 그림(보이는 메뉴 전부) · 메뉴 화면 주소 = 메뉴 아이콘 · 문서·대화·프로젝트 하나 = 첫 글자
 //   대조군: QN_CONTROL=1 — 줄 높이를 0 으로 숨기는 CSS. ②의 «보인다» 가 뒤집혀야 믿는다.
 require('./lib/mem-slot'); // 메모리 자리표(planq-chrome) — 맨 위
 const fs = require('fs');
@@ -43,6 +44,46 @@ function vis() {
   window.__pqVis = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return false;
     if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return false;
     const h = document.elementFromPoint(Math.min(innerWidth - 1, r.left + r.width / 2), Math.min(innerHeight - 1, r.top + r.height / 2)); return !!h && el.contains(h); };
+}
+
+// ⑨ 그림 견주기 — 사이드바 링크의 svg 안쪽과 «메뉴에서 고르기»·즐겨찾기 줄의 svg 안쪽
+const ICON_FAVS = [
+  // [주소, 기대하는 메뉴 key | null(첫 글자)]
+  ['/mail?folder=all&account=0', 'mail'], ['/docs?project=1', 'docs'], ['/projects', 'project'], ['/bills?tab=invoices', 'bill'],
+  ['/tasks/workspace', 'task'], ['/signatures/sent', 'received-signatures'], ['/business/settings/mail-accounts?scope=personal', 'me-mail-accounts'],
+  ['/mail?thread=1', null], ['/docs?post=1', null], ['/projects/p/1', null], ['/notes/1', null], ['/talk?conv=1', null],
+];
+async function iconParity(page, tk, push) {
+  const menuSrc = fs.readFileSync(path.join(__dirname, '../../dev-frontend/src/config/navMenus.ts'), 'utf8').split('export const ADMIN_MENUS')[0];
+  const toByKey = Object.fromEntries([...menuSrc.matchAll(/\{ key: '([^']+)', to: '([^']+)'/g)].map((m) => [m[1], m[2]]));
+  const items = ICON_FAVS.map(([p], i) => ({ id: `f_ic${i}`, type: 'path', path: p, kind: null, label: `가${i}`, icon: null, color: null }));
+  const put = await api(tk, 'PUT', `/api/businesses/${WS}/me/nav-favorites`, { nav_favorites: { v: 1, items } });
+  if (!put?.success) { push('⑨ 1440 주소형 저장', false, JSON.stringify(put)); return; }
+  const side = {};
+  for (const p of ['/dashboard', '/stats/overview', '/business/settings', '/profile']) {
+    await load(page, p, false);
+    const got = (await page.evaluate(() => { const o = {};
+      for (const a of document.querySelectorAll('aside a[href], nav a[href]')) { if (a.closest('[data-testid="quicknav-row"]')) continue; const s = a.querySelector('svg'); if (s) (o[a.getAttribute('href')] ||= []).push(s.innerHTML); }
+      return o; }));
+    for (const [k, v] of Object.entries(got)) (side[k] ||= []).push(...v);   // 덮지 않고 합친다 — 묶음 머리(톱니)와 하위 줄이 같은 주소다
+  }
+  await page.click('[data-testid="quicknav-more"]'); await sleep(600);
+  const favs = await page.evaluate(() => [...document.querySelectorAll('[data-testid^="quicknav-list-"]')].map((r) => { const d = r.querySelector('a > span'); const s = d?.querySelector('svg');
+    return { svg: s ? s.innerHTML : null, text: (d?.textContent || '').trim(), bg: d ? getComputedStyle(d).backgroundColor : null, vis: window.__pqVis(d) }; }));
+  await api(tk, 'PUT', `/api/businesses/${WS}/me/nav-favorites`, { nav_favorites: { v: 1, items: items.slice(0, 1) } });
+  await load(page, '/dashboard', false);
+  await page.click('[data-testid="quicknav-more"]'); await sleep(500);
+  await page.click('[data-testid="quicknav-pick-menu"]'); await sleep(500);
+  const picks = await page.evaluate(() => [...document.querySelectorAll('[data-testid^="quicknav-pick-"]')].filter((b) => b.dataset.testid !== 'quicknav-pick-menu')
+    .map((b) => ({ key: b.dataset.testid.replace('quicknav-pick-', ''), svg: b.querySelector('svg')?.innerHTML || null })));
+  const unmeasured = picks.filter((p) => !side[toByKey[p.key]]).map((p) => p.key);
+  // 같은 주소가 «묶음 머리(톱니·꺾은선)» 와 «하위 줄» 두 곳에 있으면 하위 줄까지 포함해 하나와 같으면 된다
+  const diff = picks.filter((p) => side[toByKey[p.key]] && !side[toByKey[p.key]].includes(p.svg)).map((p) => p.key);
+  push('⑨ 1440 메뉴 아이콘 = 사이드바 그림 (보이는 메뉴 전부)', picks.length >= 30 && !diff.length && !unmeasured.length, `${picks.length}개 · 다름 ${JSON.stringify(diff)} · 미측정 ${JSON.stringify(unmeasured)}`);
+  const bad = ICON_FAVS.map(([p, key], i) => { const f = favs[i]; if (!f || !f.vis) return `${p}: 안 보임`;
+    if (key) return f.svg && side[toByKey[key]]?.includes(f.svg) && !f.text && f.bg === 'rgba(0, 0, 0, 0)' ? null : `${p}: ${f.text || '다른 그림'} ${f.bg}`;
+    return !f.svg && f.text === '가' ? null : `${p}: 첫 글자가 아님`; }).filter(Boolean);
+  push('⑨ 1440 메뉴 화면 주소 = 메뉴 아이콘 · 항목 하나 = 첫 글자', favs.length === ICON_FAVS.length && !bad.length, bad.length ? JSON.stringify(bad) : `${favs.length}개`);
 }
 
 function searchRow() {
@@ -90,7 +131,7 @@ async function run() {
   let browser = null;
   try {
     browser = await require('/opt/planq/dev-backend/node_modules/puppeteer').launch({ headless: 'new', args: ['--no-sandbox', '--disable-setuid-sandbox', HOVER], protocolTimeout: 300000 });
-    for (const [w, h, touch] of SIZES) {
+    for (const [w, h, touch] of SIZES.filter(([x]) => !process.env.QN_WIDTH || x === Number(process.env.QN_WIDTH))) {   // QN_WIDTH=1440 — 한 폭만 빨리
       const tag = `${w}×${h}`;
       // ① 0개
       await api(tk, 'PUT', `/api/businesses/${WS}/me/nav-favorites`, { nav_favorites: null });
@@ -129,6 +170,8 @@ async function run() {
       push(`③ ${tag} 누름 → /tasks${touch ? ' · 서랍 닫힘' : ''}`, after.path === '/tasks' && (!touch || after.navRight <= 0), JSON.stringify(after));
 
       if (w === 1440 && !CONTROL) {
+        await iconParity(page, tk, push);
+        await api(tk, 'PUT', `/api/businesses/${WS}/me/nav-favorites`, { nav_favorites: { v: 1, items: SEVEN } });
         // ④ 펼침 → 이 화면 즐겨찾기 (/tasks 는 메뉴형으로 이미 있음 → /calendar 로 옮겨서)
         await load(page, '/notes', false);
         await page.click('[data-testid="quicknav-more"]');
