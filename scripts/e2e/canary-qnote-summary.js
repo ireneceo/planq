@@ -29,7 +29,7 @@ function sql(ops) {
 }
 
 function seed(uid, { brief = true, text = false, token = null } = {}) {
-  const [[sid]] = sql([["INSERT INTO sessions (business_id,user_id,title,status,input_type,visibility,meeting_languages,summary_full,summary_key_points,summary_brief,summary_rev,summary_brief_rev,share_token,body) VALUES (6,?,?,'completed',?,?,'[\"ko\"]',?,?,?,1,?,?,?)",
+  const [[sid]] = sql([["INSERT INTO sessions (business_id,user_id,title,status,input_type,visibility,meeting_languages,summary_full,summary_key_points,summary_brief,summary_rev,summary_brief_rev,share_token,body,brief,pasted_context) VALUES (6,?,?,'completed',?,?,'[\"ko\"]',?,?,?,1,?,?,?,'ZQ적은글','ZQ붙인글')",
     [uid, '카나리 요약 두 방식', text ? 'text' : 'voice', token ? 'L4' : 'L3', FULL, '["견적 1,200만 원"]', brief ? BRIEF : null, brief ? 1 : null, token,
       text ? JSON.stringify({ type: 'doc', content: LINES.map((l) => ({ type: 'paragraph', content: [{ type: 'text', text: l }] })) }) : null]]]);
   if (!text) sql(LINES.map((l, i) => ['INSERT INTO utterances (session_id,original_text,start_time,end_time,is_final) VALUES (?,?,?,?,1)', [sid, l, i * 5, i * 5 + 4]]));
@@ -122,6 +122,28 @@ async function run() {
       } finally { await browser.close().catch(() => {}); }
     }
 
+    // g 만든 사람만 보는 것(D101) — 만든 사람에게는 설정·질문 단추와 적은 글, 열람자에게는 단추도 글도 없다(3폭)
+    const priv = () => { const vis = (re) => [...document.querySelectorAll('button')].some((b) => re.test(b.getAttribute('aria-label') || '') && b.getClientRects().length);
+      return { settings: vis(/설정 보기|View settings/), questions: vis(/질문 보기|질문 목록|questions/i), leak: document.body.innerText.includes('ZQ') }; };
+    for (const who of ['만든 사람', '열람자']) {
+      const { browser, page } = await launch();
+      try {
+        await (who === '만든 사람' ? login(page, OWNER) : login(page, READER));
+        for (const vp of VPS) {
+          await page.setViewport(vp); await open(page, sid);
+          let v = await page.evaluate(priv);
+          if (who === '만든 사람') {
+            await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /설정 보기|View settings/.test(b.getAttribute('aria-label') || ''))?.click()); await sleep(400);
+            v = { ...v, leak: await page.evaluate(() => ['ZQ적은글', 'ZQ붙인글'].every((x) => document.body.innerText.includes(x))) };
+            push(`${vp.name}/g 만든 사람 — 설정·질문 단추 · 설정 창에 적은 글`, v.settings && v.questions && v.leak, v);
+          } else {
+            const net = await page.evaluate(() => performance.getEntriesByType('resource').some((r) => r.name.includes('/sessions/')));
+            push(`${vp.name}/g 열람자 — 단추도 적은 글도 없음`, net && !v.settings && !v.questions && !v.leak, v);
+          }
+        }
+      } finally { await browser.close().catch(() => {}); }
+    }
+
     const { browser, page } = await launch();
     try {
       await page.setViewport(VPS[2]);
@@ -133,8 +155,9 @@ async function run() {
       const anon = await (await browser.createBrowserContext()).newPage(); await anon.setViewport(VPS[0]);
       await anon.goto(`${BASE}/public/qnote-sessions/${token}`, { waitUntil: 'networkidle2' }); await sleep(800);
       const p = await anon.evaluate(() => { const b = document.querySelector('[data-testid="public-qnote-brief"]'); const t = document.querySelector('table');
-        return { brief: b ? b.innerText : '', order: !!b && !!t && b.getBoundingClientRect().top < t.getBoundingClientRect().top, over: document.documentElement.scrollWidth - window.innerWidth, raw: document.body.innerText.includes(' | ') }; });
+        return { brief: b ? b.innerText : '', order: !!b && !!t && b.getBoundingClientRect().top < t.getBoundingClientRect().top, over: document.documentElement.scrollWidth - window.innerWidth, raw: document.body.innerText.includes(' | '), leak: document.body.innerText.includes('ZQ') }; });
       push('f 공유 링크 — 간략요약이 위 · 표 · 안 넘침', p.brief.includes('확정했다') && p.order && p.over <= 1 && !p.raw, p);
+      push('g 공유 링크 — 적은 글 없음', !p.leak, p.leak);
       await anon.screenshot({ path: `${SHOT}/qnsum-public.png`, fullPage: true });
     } finally { await browser.close().catch(() => {}); }
   } catch (e) { push('실행', false, String((e && e.stack) || e)); } finally {

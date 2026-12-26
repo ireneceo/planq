@@ -114,6 +114,7 @@ const QNoteShareModal: React.FC<Props> = ({ open, sessionId, currentVisibility, 
 
         <Body>
           <Hint>{t('share.hint', '누가 이 회의록을 볼 수 있는지 선택하세요.')}</Hint>
+          <Hint data-testid="qnote-share-scope">{t('share.scopeNote', '공개하면 녹취·요약·메모 본문·참석자가 보입니다. 회의 안내·참고 글·자료·등록한 답은 만든 사람만 봅니다.')}</Hint>
 
           <Options role="radiogroup">
             {levels.map((lv) => (

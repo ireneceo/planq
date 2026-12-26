@@ -3471,6 +3471,8 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                     {t('page.reviewBar.share', '공유')}
                   </ReviewPrimaryBtn>
                 )}
+                {/* 설정·질문 답은 만든 사람만 — 서버도 남에게는 비워 보낸다(q-note services/note_privacy) */}
+                {isNoteOwner && (<>
                 {/* 설정 보기 — IconBtn (가끔 쓰는 액션) */}
                 <IconBtn type="button" onClick={() => setSettingsViewOpen(true)} title={t('page.reviewBar.settings', '설정 보기') as string} aria-label={t('page.reviewBar.settings', '설정 보기') as string}>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -3480,6 +3482,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                   <IconCount>{(activeSession.detected_questions || []).length}</IconCount>
                 </QuestionChip>
+                </>)}
                 {/* PDF·워드·인쇄 — 문서 상세 ⋯ 와 같은 세 항목 (2026-12-08). 읽을 수 있는 사람이면 누구나(보는 화면을 파일로) */}
                 <NoteExportMenu getInput={buildExportInput} businessId={businessId} />
                 {!windowMode && <OpenNoteWindowButton sessionId={activeSession.id} as={IconBtn} />}

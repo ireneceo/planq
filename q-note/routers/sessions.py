@@ -25,6 +25,7 @@ from services.answer_service import find_answer, translate_answer_text
 from services.llm_service import generate_vocabulary_list
 from services import note_summary as _ns
 from services import note_read as _nr
+from services import note_privacy as _np
 from services.billing_client import check_membership, _node_base
 from services.rate_limit import rate_limit
 from services import ai_usage
@@ -156,6 +157,10 @@ async def internal_search_my_sessions(
   params: list = [business_id, user_id]
   for f in FIELDS:
     for t in terms:
+      if f in _np.OWNER_ONLY_FIELDS:   # 적은 글·어휘는 내 노트에서만 찾는다(남의 노트가 걸리는 것 자체가 누출)
+        clauses.append(f'(user_id = ? AND LOWER(IFNULL({f}, \'\')) LIKE ?)')
+        params += [user_id, f'%{t}%']
+        continue
       clauses.append(f'LOWER(IFNULL({f}, \'\')) LIKE ?')
       params.append(f'%{t}%')
 
@@ -190,6 +195,8 @@ async def internal_search_my_sessions(
 
     out = []
     for r in rows:
+      if not _np.is_owner(r, user_id):
+        _np.strip_for_viewer(r)
       # 발췌는 **요약 우선**이다 — 전사 원문은 길고 잡음이 많아 프롬프트 예산을 그냥 태운다.
       text = ''
       for key in ('summary_full', 'summary_key_points', 'body', 'brief'):
@@ -730,6 +737,8 @@ def _deserialize_session(row: aiosqlite.Row, viewer_id: Optional[int] = None) ->
   _ns.shape_for_viewer(data)   # 요약 — 읽는 사람 기준(되돌리기 재료·낡은 간략 없음). 생성자면 아래에서 더한다
   if viewer_id is not None and row['user_id'] == viewer_id:
     _ns.add_owner_view(data, row)
+  if not _np.is_owner(row, viewer_id):
+    _np.strip_for_viewer(data)   # 적은 글·어휘·답변 설정은 만든 사람만(services/note_privacy)
   return data
 
 
@@ -1596,9 +1605,10 @@ async def list_sessions(
     # LIKE 와일드카드 이스케이프 — 사용자가 %  를 치면 전부 매치되면 안 된다
     needle = q.strip().replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
     conds.append("(LOWER(IFNULL(title,'')) LIKE LOWER(?) ESCAPE '\\' "
-                 "OR LOWER(IFNULL(brief,'')) LIKE LOWER(?) ESCAPE '\\' "
+                 # 적은 글은 내 노트에서만 찾는다 — 남의 노트가 걸리면 그 글에 그 낱말이 있다는 것이 샌다
+                 "OR (user_id = ? AND LOWER(IFNULL(brief,'')) LIKE LOWER(?) ESCAPE '\\') "
                  "OR LOWER(IFNULL(body,'')) LIKE LOWER(?) ESCAPE '\\')")
-    params.extend([f'%{needle}%', f'%{needle}%', f'%{needle}%'])
+    params.extend([f'%{needle}%', uid, f'%{needle}%', f'%{needle}%'])
 
   where_sql = ' AND '.join(conds)
 
@@ -1769,6 +1779,7 @@ async def get_session(
     if row['user_id'] != user['user_id']:
       data.pop('share_token', None)
       data.pop('event_id', None)   # 미팅 준비 일정 연결은 생성자 것
+      _np.strip_for_viewer(data)   # 붙인 자료 이름·AI 답까지 — 목록이 다 붙은 뒤에 한 번 더
     return success(data)
 
 
@@ -2631,7 +2642,7 @@ async def list_qa_pairs(
   """Q&A 목록 조회. source 필터 가능 (custom|generated|priority)."""
   async with db_connect() as db:
     db.row_factory = aiosqlite.Row
-    await _load_session_or_403(db, session_id, user['user_id'], user.get('business_id'), access='read')
+    await _load_session_or_403(db, session_id, user['user_id'], user.get('business_id'))
 
     query = 'SELECT * FROM qa_pairs WHERE session_id = ?'
     params: list = [session_id]
@@ -3379,7 +3390,7 @@ async def get_cached_answer(
   """
   async with db_connect() as db:
     db.row_factory = aiosqlite.Row
-    await _load_session_or_403(db, session_id, user['user_id'], user.get('business_id'), access='read')
+    await _load_session_or_403(db, session_id, user['user_id'], user.get('business_id'))
 
     cursor = await db.execute(
       'SELECT * FROM detected_questions WHERE session_id = ? AND utterance_id = ? AND answer_text IS NOT NULL',
@@ -3405,7 +3416,7 @@ async def get_cached_answer(
 async def get_public_session_by_token(token: str):
   """share_token 으로 세션 read-only 조회 (외부 공유 미리보기).
 
-  반환: 회의 메타 + utterances + summary + 질문/답변. recorder_lock / pasted_context 같은 운영 필드는 제외.
+  반환: 회의 메타 + utterances + summary. 적은 글(brief·pasted_context)·녹음 잠금은 싣지 않는다(services/note_privacy).
   """
   async with db_connect() as db:
     db.row_factory = aiosqlite.Row
@@ -3481,7 +3492,6 @@ async def get_public_session_by_token(token: str):
       'created_at': row['created_at'],
       'shared_at': row['shared_at'],
       'participants': json.loads(row['participants']) if row['participants'] else [],
-      'brief': row['brief'],
       'input_type': row['input_type'] if 'input_type' in row.keys() else 'voice',
       'body': row['body'] if 'body' in row.keys() else None,
     }

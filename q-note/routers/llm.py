@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 
 from services import note_summary as ns
 from services import ai_usage
+from services.note_privacy import shareable_context
 from services.ai_usage import AIBudgetBlocked
 from services.llm_service import translate_and_detect_question, generate_summary, generate_custom_request, resolve_summary_language
 
@@ -164,7 +165,7 @@ async def summary(body: SummaryRequest, user: dict = Depends(get_current_user)):
     raise HTTPException(status_code=400, detail='empty_transcript')
   meeting_context = await _load_meeting_context(body.session_id, uid)
   try:
-    result = await generate_summary(body.transcript, meeting_context=meeting_context, instruction=body.instruction,
+    result = await generate_summary(body.transcript, meeting_context=shareable_context(meeting_context), instruction=body.instruction,
                                     language=_language_of(row, body.ui_language))
   except json.JSONDecodeError:
     raise HTTPException(status_code=422, detail='ai_empty')
@@ -223,7 +224,7 @@ async def summary_revise(body: SummaryReviseRequest, user: dict = Depends(get_cu
   try:
     data, unverified, dropped = await ns.revise_summary(
       body.transcript, {'key_points': points, 'full': row['summary_full']}, instruction,
-      meeting_context, _language_of(row, body.ui_language))
+      shareable_context(meeting_context), _language_of(row, body.ui_language))
   except Exception as e:  # noqa: BLE001
     raise _llm_http(e)
   brief, brief_error = await _derive_brief(data['key_points'], data['full_summary'])
@@ -269,7 +270,7 @@ async def custom_request(body: CustomRequestBody, user: dict = Depends(get_curre
   try:
     text = await generate_custom_request(
       body.transcript, instruction,
-      current_result=body.current_result, summary=body.summary, meeting_context=meeting_context,
+      current_result=body.current_result, summary=body.summary, meeting_context=shareable_context(meeting_context),
     )
   except Exception as e:
     logger.warning(f'custom_request failed: {e}')
