@@ -122,7 +122,7 @@ export default function SummaryCard({ businessId, clientId, onFilterRefs, refFil
             );
           })}
           <Row>
-            <MiniBtn type="button" onClick={() => { setDraft(status.summary || ''); setEditing(true); }}>
+            <MiniBtn type="button" onClick={() => { setDraft(status.edit_text || ''); setEditing(true); }}>
               {t('summary.edit') as string}
             </MiniBtn>
             {refFilterActive && <MiniBtn type="button" onClick={onClearFilter}>{t('summary.clearFilter') as string}</MiniBtn>}
@@ -132,7 +132,7 @@ export default function SummaryCard({ businessId, clientId, onFilterRefs, refFil
         <>
           <Plain>{status.summary}</Plain>
           <Row>
-            <MiniBtn type="button" onClick={() => { setDraft(status.summary || ''); setEditing(true); }}>{t('summary.edit') as string}</MiniBtn>
+            <MiniBtn type="button" onClick={() => { setDraft(status.edit_text || ''); setEditing(true); }}>{t('summary.edit') as string}</MiniBtn>
             {status.manual && <MiniBtn type="button" disabled={busy} onClick={() => refresh(true)} {...cue.tip}>{t('summary.regenerate') as string}{cue.suffix}</MiniBtn>}
           </Row>
         </>

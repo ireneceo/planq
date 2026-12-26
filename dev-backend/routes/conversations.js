@@ -1042,7 +1042,7 @@ router.get('/:businessId/:id', authenticateToken, attachWorkspaceScope(), async 
     const conversation = await Conversation.findOne({
       where: { id: req.params.id, business_id: req.params.businessId },
       include: [
-        { model: Client, attributes: ['id', 'display_name', 'company_name', 'summary', 'summary_updated_at', 'assigned_member_id'] },
+        { model: Client, attributes: ['id', 'display_name', 'company_name', 'assigned_member_id'] },
         { model: ConversationParticipant, as: 'participants', include: [{ model: User, attributes: ['id', 'name', 'email', 'avatar_url', 'is_ai'] }] },
         {
           model: Message,

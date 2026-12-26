@@ -15,9 +15,7 @@ async function canReadFile(p, scope, file) {
   const AS = require('../../../middleware/access_scope');
   if (!scope || !AS.isMemberOrAbove(scope) || !file || file.deleted_at || Number(file.business_id) !== Number(p.businessId)) return false;
   if (!(await AS.canAccessFileByLevel(p.userId, file, scope))) return false;
-  const MF = require('../../mailAttachmentFiles');
-  if (!(await MF.mailThreadOfFiles(p.businessId, [file.id])).has(Number(file.id))) return true;
-  return MF.mailFilesAllowed(p.businessId, { id: p.userId, platform_role: p.platformRole }, false);
+  return require('../../mailAttachmentFiles').mailGateOk(p.businessId, { id: p.userId, platform_role: p.platformRole }, file.id);
 }
 async function loadFile(p, id) {
   const { File } = require('../../../models');

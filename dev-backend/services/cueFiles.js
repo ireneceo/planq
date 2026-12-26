@@ -61,7 +61,8 @@ async function buildCueFileContext({ businessId, userId, scope, currentIds, hist
   const readableDocs = [];
   for (const id of ids) {
     const f = byId.get(id);
-    const ok = f && await canAccessFileByLevel(userId, f, scope);
+    const ok = f && await canAccessFileByLevel(userId, f, scope)
+      && await require('./mailAttachmentFiles').mailGateOk(businessId, { id: userId, platform_role: scope.isPlatformAdmin ? 'platform_admin' : null }, f.id);   // 메일 첨부면 Q mail 메뉴도(D102)
     if (!ok) { lines.push(`#${id} — 열 수 없는 파일(없거나 볼 권한이 없음). 내용을 추측하지 말고 열 수 없었다고 말한다.`); continue; }
     readable += 1;
     readableDocs.push(f);

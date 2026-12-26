@@ -283,7 +283,7 @@
     "empty": "A summary appears once there are touchpoints",
     "unavailable": "Cue is temporarily unavailable",
     "usageLimit": "You have no Cue actions left to use this month",
-    "noItems": "No touchpoints to summarize yet",
+    "noItems": "Nothing to summarize yet — add a consultation record and a summary will be created",
     "section": {
       "situation": "Situation",
       "needs": "Needs & terms",

@@ -1105,7 +1105,7 @@ async function aiEstimateInBackground(taskId, businessId, projectId, actorUserId
   const { callAiEstimate, AI_MODEL } = require('../../routes/task_estimations');
   const task = await Task.findByPk(taskId, { attributes: ['id', 'title', 'description'] });
   if (!task) return;
-  const ai = await callAiEstimate(task.title, task.description || '', businessId);
+  const ai = await callAiEstimate(task.title, task.description || '', businessId, actorUserId);
   if (!ai || !ai.hours) return;
   // 아직 비어 있을 때만 채운다 — AI 가 답하는 몇 초 사이 사람이 적은 값을 덮지 않는다(2026-12-24).
   //   검사와 쓰기를 한 문장으로: 따로 읽고 쓰면 그 틈에 또 덮는다. 그 사이 삭제된 업무도 0행이라 여기서 끝난다.

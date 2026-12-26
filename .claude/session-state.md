@@ -1,3 +1,9 @@
+- ✅ [Opus·Fable 설계·검증 PASS] Cue 재료 권한 2차 (방 0140b867 · 2026-12-26) · 결정 D104 · 운영 반영: 다음 배포 때
+  막은 것: 숨긴 메뉴 자료(Cue·고객 타임라인·청구) · 고객 AI 요약 두 판 · 팀 주간보고 · 예상 시간 예시 · 답장 초안 재료 · 못 여는 방 업무 추출 · 남의 노트 후보 제목 · 숨은 프로젝트 메모·보고서·이름 · 메일 첨부를 AI 재료로 · 고객 이력의 옛 요약 원문. ⑧ 은 이미 막혀 있었음
+  검사: `check-cue-scope` · `check-cue-scope-menus`(새) · `check-sale-summary-scope`(새) 모두 0
+  운영 뒤 선택: 옛 AI 요약 비우기 `node scripts/clear-legacy-sale-summary.js`(세기만 · `--apply` 는 Irene 지시 뒤) — 안 돌려도 새지 않음
+  다음 할 일(남긴 틈): 메일 첨부 파일 번호 내려받기·붙이기 문에 Q mail 메뉴 · AI 브리프 공개 범위 · 고객 상세의 숨은 프로젝트 이름 · execResearch 가 `c.content` 를 읽어 재료가 «undefined»(hybridSearch 는 `snippet`)
+
 - ✅ [Opus] Cue P1-A — 부탁한 개수만큼 만들고 진행 상태를 그 대화에 (방 fc0b6d22 · 2026-12-26) · [검증 전] · Fable 안 씀(6장 설계 PASS 그대로 구현) · 운영 반영: 다음 배포 때
   만든 것: 도구 `create_task_list`·`note_schedule_request`(앱 안 Cue 전용) · 개수 세기 `cueTaskCount` · 목록·상태 `cueTaskList` · 예약 요청 기록 `cueScheduleRequest` · 화면 `CueTaskStates` · DB 구조 변경 없음
   진짜 AI: 60/60 개수 일치 · 말없이 빠짐 0 · 예약 10/10 · 고친 뒤 다시 20/20 · 107번 부름 $1.00

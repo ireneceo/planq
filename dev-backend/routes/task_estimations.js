@@ -27,13 +27,17 @@ async function assertMembership(userId, businessId) {
 
 // 워크스페이스 패턴 few-shot — 같은 workspace 의 최근 사용자 확정 추정을 prompt 에 포함.
 // 사이클 N+20 — 워크스페이스별 업무 패턴 정확도 향상 (옷가게 vs 개발사 vs 컨설팅 — 같은 단어라도 추정 다름).
-async function loadWorkspacePatterns(businessId, limit = 12) {
-  if (!businessId) return [];
+//   ★ 사례에는 업무 **제목**이 실린다 — 추정을 부른 사람이 볼 수 있는 업무 것만(taskListWhere · 2026-12-26 D102).
+//     남의 «나만 보기»·숨은 프로젝트 제목이 프롬프트에 들어가 «근거» 한 줄로 되돌아올 수 있었다. 부른 사람을 모르면 사례를 싣지 않는다.
+async function loadWorkspacePatterns(businessId, userId, limit = 12) {
+  if (!businessId || !userId) return [];
   try {
     const { Op } = require('sequelize');
+    const vis = await require('../middleware/access_scope').taskListWhere(userId, businessId);
+    if (!vis) return [];
     const rows = await TaskEstimation.findAll({
       where: { business_id: businessId, source: 'user', value: { [Op.gt]: 0 } },
-      include: [{ model: Task, attributes: ['title'], required: true }],
+      include: [{ model: Task, attributes: ['title'], where: vis, required: true }],
       order: [['created_at', 'DESC']],
       limit,
     });
@@ -45,7 +49,7 @@ async function loadWorkspacePatterns(businessId, limit = 12) {
 }
 
 // AI 추천 — 제목 + 설명 기반. 0.25 단위 반올림. businessId 주면 워크스페이스 패턴 few-shot 사용.
-async function callAiEstimate(title, description, businessId = null) {
+async function callAiEstimate(title, description, businessId = null, userId = null) {
   if (!isEnabled()) return null;
   let sys = `너는 PlanQ Cue, 업무 시간 추정 전문가야.
 업무 제목·설명을 보고 평균적으로 몇 시간이 걸릴지 추정한다.
@@ -58,7 +62,7 @@ async function callAiEstimate(title, description, businessId = null) {
 
 응답은 JSON 한 줄: {"hours": <number>, "reason": "<짧은 한 줄 근거>"}
 다른 텍스트 X.`;
-  const patterns = await loadWorkspacePatterns(businessId);
+  const patterns = await loadWorkspacePatterns(businessId, userId);
   if (patterns.length >= 3) {
     sys += `\n\n이 워크스페이스의 최근 사용자 확정 추정 사례 (참고):\n` +
       patterns.map(p => `- "${p.title.slice(0, 60)}" → ${p.hours}h`).join('\n') +
@@ -105,7 +109,7 @@ router.post('/estimate-preview', authenticateToken, ...aiEstimateLimiter, async 
     // 비용폭탄 C2 — 클라이언트 business_id 무검증 시 타 워크스페이스 최근 task 제목이 few-shot 프롬프트로
     //   유출(cross-tenant). 멤버 검증 통과한 경우만 패턴 학습 활성, 아니면 null(추정은 하되 few-shot 없음).
     const effectiveBiz = business_id && await assertMembership(req.user.id, Number(business_id)) ? Number(business_id) : null;
-    const ai = await callAiEstimate(String(title).trim().slice(0, 300), String(description || ''), effectiveBiz);
+    const ai = await callAiEstimate(String(title).trim().slice(0, 300), String(description || ''), effectiveBiz, req.user.id);
     if (!ai) return errorResponse(res, 'ai_unavailable', 503);
     return successResponse(res, { value: ai.hours, reason: ai.reason, model: AI_MODEL });
   } catch (e) { next(e); }
@@ -134,7 +138,7 @@ router.post('/:taskId/estimate/ai', authenticateToken, ...aiEstimateLimiter, asy
       return successResponse(res, { value: Number(recent.value), model: recent.model, cached: true });
     }
 
-    const ai = await callAiEstimate(task.title || '', task.description || '', task.business_id);
+    const ai = await callAiEstimate(task.title || '', task.description || '', task.business_id, req.user.id);
     if (!ai) return errorResponse(res, 'ai_unavailable', 503);
     // ★ 저장하지 않는다(2026-12-24 · CUE_UNIFY_DESIGN 5-4) — 화면이 «Cue 예측 N시간 [적용]» 으로 먼저 보인다.
     //   여기서 이력(source 'ai')을 남기면 적용하지 않아도 사람이 적은 값에 «Cue 예측» 표지가 붙었다.
@@ -164,4 +168,5 @@ async function recordUserEstimate(taskId, value, userId) {
 module.exports = router;
 module.exports.recordUserEstimate = recordUserEstimate;
 module.exports.callAiEstimate = callAiEstimate;
+module.exports.loadWorkspacePatterns = loadWorkspacePatterns;
 module.exports.AI_MODEL = AI_MODEL;

@@ -15,9 +15,11 @@
 //   4) 결과 task.body 저장 + 컨펌 라운드 시작 (status='reviewing') — taskTransition 경유
 //   5) 실패 시 status 유지 + audit 로그
 
-const { Task, Business, Message, Conversation, User, AuditLog } = require('../models');
+const { Op } = require('sequelize');
+const { Task, Business, Conversation, User, AuditLog } = require('../models');
 const { writeAudit } = require('./auditService');
 const { getUserScope, canAccessConversation, canAccessTask, kbDocumentsListWhereByLevel } = require('../middleware/access_scope');
+const { menuReader, kbMenuWhere } = require('./cueMenuGate');
 const { submitForReview } = require('./taskTransition');
 // 진행하지 못하고 끝날 때 맡긴 쪽에 알린다 — 호출부 다섯 곳이 아니라 여기 한 곳(2026-12-20 · docs/CUE_TASK_STALL_NOTICE_DESIGN.md)
 const { reportStall } = require('./cueTaskNotice');
@@ -161,14 +163,13 @@ async function execDraftReply(task, ctx, opts = {}) {
   const allowed = await canAccessConversation(ctx.principalId, conv, ctx.scope).catch(() => false);
   if (!allowed) return { ok: false, reason: 'principal_cannot_access_conversation' };
 
-  const messages = await Message.findAll({
-    where: { conversation_id: conv.id, kind: { [require('sequelize').Op.ne]: 'system' } },   // 초대 안내줄은 대화 문맥이 아니다
-    order: [['created_at', 'DESC']],
-    limit: 5,
-    attributes: ['content', 'is_ai', 'created_at'],
-  });
+  // 고객이 실제로 본 글만(삭제·내부 메모·승인 전 초안·안내줄 제외 · 비밀값은 꼬리표) — 답장 초안은 고객에게 나갈 글이다.
+  //   Cue 문맥과 같은 함수 한 벌을 쓴다(2026-12-26 D102). 화자도 직원·고객·Cue 로 갈라 적는다.
+  const messages = await require('./cue_context').getConversationHistory(conv.id, 5, task.business_id);
   if (messages.length === 0) return { ok: false, reason: 'no_messages' };
-  const conversation = messages.reverse().map(m => `${m.is_ai ? 'Cue' : '고객'}: ${m.content}`).join('\n');
+  const WHO = { cue: 'Cue', staff: '우리 직원', customer: '고객' };
+  const { maskSecrets } = require('./secretMask');
+  const conversation = maskSecrets(messages.map((m) => `${WHO[m.speaker_role] || '고객'}: ${m.content}`).join('\n')).text;
 
   const r = await llm(
     '너는 친절한 고객 응대 담당자. 정확하고 전문적이며 짧고 명확한 답장 초안. 한국어. 3~5문장.',
@@ -194,7 +195,7 @@ async function execResearch(task, ctx, opts = {}) {
   //   (여태 워크스페이스 전체를 긁어, 참여하지 않은 프로젝트의 KB 까지 답변 재료로 들어갔다)
   const results = await hybridSearch(task.business_id, task.title, {
     limit: 5,
-    docWhere: kbDocumentsListWhereByLevel(ctx.scope),
+    docWhere: { [Op.and]: [kbDocumentsListWhereByLevel(ctx.scope), ...kbMenuWhere(await menuReader(ctx.scope, task.business_id))] },
   }).catch(() => null);
   let context = '';
   if (results?.kb_chunks?.length) {
@@ -398,4 +399,4 @@ async function executeForTaskInner(taskId, opts = {}) {
   return { ok: true, task_id: task.id, status: 'reviewing', acting_for: ctx.principalId };
 }
 
-module.exports = { hasSummaryMaterial, executeForTask };
+module.exports = { hasSummaryMaterial, executeForTask, execDraftReply };

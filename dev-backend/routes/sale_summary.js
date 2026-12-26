@@ -18,7 +18,7 @@ const summaryLimit = perUserDaily('sale-summary', {
 router.get('/:businessId/clients/:clientId/summary', ...readChain, async (req, res, next) => {
   try {
     const businessId = Number(req.params.businessId);
-    const status = await summaryStatus(businessId, Number(req.params.clientId), { userId: req.user.id });
+    const status = await summaryStatus(businessId, Number(req.params.clientId), { userId: req.user.id, platformRole: req.user.platform_role });
     if (!status) return errorResponse(res, 'Client not found', 404);
     return successResponse(res, status);
   } catch (err) { next(err); }
@@ -33,10 +33,10 @@ router.post('/:businessId/clients/:clientId/summary/refresh', ...writeChain, ...
     if (!client) return errorResponse(res, 'Client not found', 404);
 
     const force = req.body?.force === true;
-    const out = await generateSaleSummary(businessId, clientId, { userId: req.user.id, force, origin: 'manual' });
+    const out = await generateSaleSummary(businessId, clientId, { userId: req.user.id, platformRole: req.user.platform_role, force, origin: 'manual' });
     if (!out.ok) {
       // 실패도 **상태로** 돌려준다 — 화면이 "왜 안 됐는지" 를 말할 수 있어야 한다(조용한 무반응 금지)
-      const status = out.status || await summaryStatus(businessId, clientId, { userId: req.user.id });
+      const status = out.status || await summaryStatus(businessId, clientId, { userId: req.user.id, platformRole: req.user.platform_role });
       if (out.skipped === 'usage_limit') return res.status(429).json({ success: false, message: 'cue_usage_limit_exceeded', data: status });
       if (out.skipped === 'ai_unavailable') return res.status(503).json({ success: false, message: 'ai_unavailable', data: status });
       return successResponse(res, { ...status, skipped: out.skipped });
@@ -53,7 +53,7 @@ router.patch('/:businessId/clients/:clientId/summary', ...writeChain, async (req
     const clientId = Number(req.params.clientId);
     const text = String(req.body?.summary ?? '').trim();
     if (!text) return errorResponse(res, 'summary_required', 400);
-    const status = await setManualSummary(businessId, clientId, { userId: req.user.id, text });
+    const status = await setManualSummary(businessId, clientId, { userId: req.user.id, platformRole: req.user.platform_role, text });
     if (!status) return errorResponse(res, 'Client not found', 404);
     broadcast(req, businessId, 'client:updated', { id: clientId, business_id: businessId });
     return successResponse(res, status);

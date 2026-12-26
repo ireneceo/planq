@@ -612,6 +612,9 @@ function projectNoteVisibleWhere(userId) {
 async function searchProjectNotes(ctx, M, { limit, filters } = {}) {
   const { ProjectNote } = require('../models');
   const conds = [projectNoteVisibleWhere(ctx.userId), { body: M.like }];
+  // 메모 목록 화면(GET /api/projects/:id/notes)과 같은 선 — 안 보이는 프로젝트의 메모는 검색에도 없다(D102)
+  const visP = require('../middleware/access_scope').projectScopeWhere(ctx.scope, 'project_id');
+  if (visP) conds.push(visP);
   if (filters) {
     if (filters.projectId) conds.push({ project_id: filters.projectId });
     if (filters.clientId) {

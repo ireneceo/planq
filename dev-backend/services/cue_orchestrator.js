@@ -13,7 +13,6 @@ const { Op } = require('sequelize');
 const Business = require('../models/Business');
 const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
-const Client = require('../models/Client');
 const CueUsage = require('../models/CueUsage');
 const { createAuditLog } = require('../middleware/audit');
 const kbService = require('./kb_service');
@@ -447,70 +446,6 @@ async function respondToMessage({ message, conversation, business, client }) {
   };
 }
 
-// ─── 고객 요약 생성 ───
-async function generateClientSummary(clientId) {
-  const client = await Client.findByPk(clientId);
-  if (!client) throw new Error('Client not found');
-
-  const business = await Business.findByPk(client.business_id);
-  if (!business || business.cue_paused) return null;
-
-  const usage = await checkUsageLimit(business.id);
-  if (usage.over) return null;
-
-  // 최근 40개 메시지 로드
-  const conversations = await Conversation.findAll({
-    where: { client_id: clientId, business_id: client.business_id }
-  });
-  const convIds = conversations.map(c => c.id);
-  if (!convIds.length) return null;
-
-  const messages = await Message.findAll({
-    where: {
-      conversation_id: convIds,
-      is_deleted: false,
-      is_internal: false
-    },
-    order: [['created_at', 'DESC']],
-    limit: 40
-  });
-  if (!messages.length) return null;
-
-  // ★ #407 — 여기도 채팅 원문이 외부 LLM 으로 나간다. 같은 함수로 가린다(두 벌 금지).
-  const { maskSecrets, maskNotice } = require('./secretMask');
-  let maskedCount = 0;
-  const historyText = messages.reverse()
-    .map(m => {
-      const r = maskSecrets(m.content || '');
-      maskedCount += r.masked;
-      return `${m.is_ai ? 'Cue' : 'User'}: ${r.text}`;
-    })
-    .join('\n')
-    .slice(0, 6000) + maskNotice(maskedCount);
-
-  const result = await callLLM(MODEL_MINI, [
-    {
-      role: 'system',
-      content: `You summarize a customer conversation in 3-5 short bullets. Format:
-• Main interest: ...
-• Pending issue: ...
-• Next action: ...
-Respond in ${business.default_language === 'en' ? 'English' : 'Korean'}.`
-    },
-    { role: 'user', content: historyText }
-  ], { temperature: 0.2, maxTokens: 300, businessId: business.id });
-
-  await recordUsage(business.id, 'summary', MODEL_MINI, result.input_tokens, result.output_tokens);
-
-  await client.update({
-    summary: result.content,
-    summary_updated_at: new Date(),
-    summary_manual: false
-  });
-
-  return result.content;
-}
-
 // ─── 문서 초안 생성 (Q docs D-3) ───
 // 사용자 prompt + 고객·워크스페이스 컨텍스트 → AI 가 HTML 본문 생성.
 // gpt-4o-mini 사용. CueUsage 'docs_generate' 카운터 증가.
@@ -826,7 +761,6 @@ async function summarizeThread(businessId, { subject, threadText, language = 'ko
 
 module.exports = {
   respondToMessage,
-  generateClientSummary,
   generateDocumentDraft,
   generateEmailReplyDraft,
   looksLikeEcho,

@@ -1006,7 +1006,7 @@ async function seed() {
   };
   await clients.haneul.update({
     summary: Object.values(hSummary).flat().map((r) => r.text).join('\n'),
-    summary_json: hSummary, summary_as_of: new Date(), summary_updated_at: new Date(),
+    summary_json: { ...hSummary, v: 2, wide: null }, summary_as_of: new Date(), summary_updated_at: new Date(),
     summary_item_count: 12, summary_manual: false,
   });
   console.log(`상담 기록 ${interactionSpecs.length}건 · 영업 단계 ${stagePlan.length}곳`);

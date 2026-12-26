@@ -856,8 +856,10 @@ async function extractNoteTaskCandidates({ text, title, qnoteSessionId, userId, 
   //   [다시 추출] 을 누르면 모델이 **같은 일을 다른 문장으로** 내놓아 비슷한 후보가 쌓였다
   //   (실측: 목록 1 → 2). 사후 필터가 아니라 **애초에 다시 내놓지 않게** 하는 쪽이 맞다.
   //   아래 제목 대조(dedup)는 그래도 남긴다 — 모델이 지시를 어겨도 걸리는 두 번째 그물이다.
+  // 노트 후보는 뽑은 사람·주인의 것(services/candidateAccess) — 세션 번호만 보면 남의 후보 제목이 프롬프트에 실렸다(D102)
+  const mineCand = { business_id: businessId, qnote_session_id: qnoteSessionId, [Op.or]: [{ extracted_by_user_id: userId || 0 }, { owner_user_id: userId || 0 }] };
   const knownC = await TaskCandidate.findAll({
-    where: { qnote_session_id: qnoteSessionId, status: { [Op.in]: ['pending', 'registered', 'merged', 'rejected'] } },
+    where: { ...mineCand, status: { [Op.in]: ['pending', 'registered', 'merged', 'rejected'] } },
     attributes: ['title'], order: [['id', 'DESC']], limit: 30,
   });
   const knownTitles = knownC.map((c) => (c.title || '').trim()).filter(Boolean);
@@ -882,7 +884,7 @@ async function extractNoteTaskCandidates({ text, title, qnoteSessionId, userId, 
   //   ★ 2026-09-19 — 여태 **resolved 된 것만** 봤다. 그래서 [다시 추출] 을 누르면 **아직 처리도
   //     안 한 대기 후보와 같은 제목이 또 쌓였다.** 사용자에게는 같은 업무가 두 번 세 번 보인다.
   //     pending 도 함께 막는다 — «이미 목록에 있는 것» 은 다시 만들 이유가 없다.
-  const resolvedC = await TaskCandidate.findAll({ where: { qnote_session_id: qnoteSessionId, status: { [Op.in]: ['pending', 'registered', 'merged', 'rejected'] } }, attributes: ['title'] });
+  const resolvedC = await TaskCandidate.findAll({ where: { ...mineCand, status: { [Op.in]: ['pending', 'registered', 'merged', 'rejected'] } }, attributes: ['title'] });
   const blockedTitles = new Set(resolvedC.map((c) => (c.title || '').trim().toLowerCase()));
   extracted = extracted.filter((t) => !blockedTitles.has(String(t.title || '').trim().toLowerCase()));
   if (extracted.length === 0) return { candidates: [], reason: 'all_duplicates' };

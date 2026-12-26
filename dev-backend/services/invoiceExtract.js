@@ -289,7 +289,7 @@ async function buildInvoiceDraft({ businessId, user, body }) {
   // 첨부 파일 — 읽기 술어 · 글을 뽑을 수 있는 형식만(이미지는 범위 밖, §7-12)
   for (const id of fileIds) {
     const f = await File.findOne({ where: { id, business_id: businessId, deleted_at: null } });
-    if (!f || !(await canUserSeeFile(user.id, user.platform_role, f))) { skipped.push({ kind: 'file', id, reason: 'unavailable' }); continue; }
+    if (!f || !(await canUserSeeFile(user.id, user.platform_role, f)) || !(await require('./mailAttachmentFiles').mailGateOk(businessId, user, f.id))) { skipped.push({ kind: 'file', id, reason: 'unavailable' }); continue; }
     if (!extractability(f).ok) { skipped.push({ kind: 'file', id, name: f.file_name, reason: 'unsupported' }); continue; }
     const t = await extractFileText(f, { maxChars: PER_SOURCE });
     if (!t.trim()) { skipped.push({ kind: 'file', id, name: f.file_name, reason: 'unsupported' }); continue; }

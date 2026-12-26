@@ -105,7 +105,7 @@ export default function CueTaskBatch({ proposal, businessId, onDone, onDismiss, 
   const got = proposal.candidates.length + (proposal.created_count || 0);
   const missing = want > got ? want - got : 0;
 
-  const confirm = async () => {
+  const confirmBatch = async () => {
     if (!businessId || selected.length === 0 || submitting) return;
     setSubmitting(true);
     setError(null);
@@ -190,7 +190,7 @@ export default function CueTaskBatch({ proposal, businessId, onDone, onDismiss, 
       )}
       {error && <ErrorMsg role="alert">{error}</ErrorMsg>}
       <StickyActions>
-        <ModalActionButton variant="ai" onClick={() => void confirm()} disabled={!businessId || selected.length === 0 || submitting} data-testid="cue-task-batch-add">
+        <ModalActionButton variant="ai" onClick={() => void confirmBatch()} disabled={!businessId || selected.length === 0 || submitting} data-testid="cue-task-batch-add">
           {submitting
             ? t('ai.confirming', '추가 중...')
             : reviewerCount > 0

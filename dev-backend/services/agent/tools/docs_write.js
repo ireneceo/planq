@@ -152,7 +152,8 @@ async function projectName(p, id) {
   if (!id) return null;
   const { Project } = require('../../../models');
   const pr = await Project.findOne({ where: { id, business_id: p.businessId }, attributes: ['id', 'name'] });
-  if (!pr) throw err('NOT_FOUND', 'project_not_found');
+  // 안 보이는 프로젝트는 없는 것과 같다 — 미리보기가 이름을 알려 줬다(실행은 userCanSeeProject 로 막혀 있었다, D102)
+  if (!pr || !(await require('../../../middleware/access_scope').userCanSeeProject(p.userId, p.businessId, pr.id, p.platformRole))) throw err('NOT_FOUND', 'project_not_found');
   return { project_id: pr.id, name: pr.name };
 }
 async function previewMove(p, a) {

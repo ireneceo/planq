@@ -261,6 +261,16 @@ async function taskExtras(p, t, scope) {
     attributes: ['id', 'context', 'original_name', 'file_size', 'mime_type', 'post_id', 'created_at'],
     order: [['id', 'ASC']], limit: 50,
   });
+  // 문서 첨부는 지금 그 문서를 볼 수 있을 때만 — 첨부 목록 화면(routes/task_attachments)과 같은 선(D102)
+  const postIds = [...new Set(atts.map((x) => x.post_id).filter(Boolean))];
+  const readable = new Set();
+  if (postIds.length) {
+    const { Post } = require('../../../models');
+    const { canReadPost } = require('../../postAccess');
+    const me = { id: p.userId, platform_role: p.platformRole };
+    for (const post of await Post.findAll({ where: { id: postIds, business_id: p.businessId } })) if (await canReadPost(me, post)) readable.add(post.id);
+  }
+  const shown = atts.filter((x) => !x.post_id || readable.has(x.post_id));
   const links = await TaskLink.findAll({ where: { [Op.or]: [{ task_a_id: t.id }, { task_b_id: t.id }] }, attributes: ['task_a_id', 'task_b_id', 'link_type'], limit: 50 });
   const otherIds = links.map((l) => (l.task_a_id === t.id ? l.task_b_id : l.task_a_id));
   let related = [];
@@ -276,7 +286,7 @@ async function taskExtras(p, t, scope) {
   if (t.email_thread_id) source = { kind: 'mail', thread_id: t.email_thread_id, message_id: t.source_email_message_id || null, url: `${cfg.APP_URL}/mail?thread=${t.email_thread_id}` };
   else if (t.conversation_id) source = { kind: 'chat', conversation_id: t.conversation_id, url: `${cfg.APP_URL}/talk?conv=${t.conversation_id}` };
   return {
-    attachments: atts.map((x) => ({ attachment_id: x.id, context: x.context, name: x.original_name || null, size_bytes: x.file_size ?? null, mime_type: x.mime_type || null, post_id: x.post_id || null })),
+    attachments: shown.map((x) => ({ attachment_id: x.id, context: x.context, name: x.original_name || null, size_bytes: x.file_size ?? null, mime_type: x.mime_type || null, post_id: x.post_id || null })),
     related_tasks: related,
     source,
   };

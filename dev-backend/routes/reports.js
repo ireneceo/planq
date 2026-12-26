@@ -20,7 +20,7 @@ const crypto = require('crypto');
 const { Report, ReportShare, ReportUnit, Project, Department, Business } = require('../models');
 const { errorResponse, successResponse } = require('../middleware/errorHandler');
 const { authenticateToken } = require('../middleware/auth');
-const { getUserScope } = require('../middleware/access_scope');
+const { getUserScope, canSeeProject } = require('../middleware/access_scope');
 const { logAudit } = require('../services/auditService');
 const { buildAutoSnapshot } = require('../services/reportUnitSnapshot');
 const { buildIntegratedRollup } = require('../services/integratedRollup');
@@ -165,8 +165,9 @@ router.get('/:biz/unit', authenticateToken, async (req, res, next) => {
     const responsible = await isResponsible(uScope, scope, refId, businessId, ownerOrAdmin);
 
     // 개인 보고서 프라이버시 — 본인/owner/admin 만 조회. 다른 멤버 직접 API 조회 차단.
-    // (project 보고서는 팀 공유물이라 멤버 누구나 열람 가능)
+    // project 보고서는 그 프로젝트가 보이는 멤버 누구나 — 안 보이는 프로젝트(참여 멤버만)는 상세 화면과 같이 닫힌다(D102)
     if (scope === 'member' && !responsible) return errorResponse(res, 'forbidden', 403);
+    if (scope === 'project' && !responsible && !canSeeProject(uScope, refId)) return errorResponse(res, 'forbidden', 403);
 
     // 대상 유효성 먼저 — 미존재/타 워크스페이스는 row 생성 없이 404
     const snap = await buildAutoSnapshot(businessId, scope, refId, periodType, periodStart);

@@ -27,6 +27,8 @@ const CHANNELS = ['chat', 'email', 'task', 'invoice'];
 //   그러면 운영 ALTER 0건이고, 메일 메모가 프로젝트 메모 목록을 오염시키지도 않는다.
 const SALE_CHANNELS = ['interaction', 'stage', 'guest', 'note'];
 const ALL_CHANNELS = [...CHANNELS, ...SALE_CHANNELS];
+// Q sale 을 보는 직원이면 누구나 같은 것을 보는 칸 — 팀 전체가 읽는 요약의 재료는 이것뿐이다(services/saleSummary · D104)
+const TEAM_CHANNELS = ['interaction', 'stage', 'guest'];
 
 // 한 고객의 통합 타임라인. before(ISO) 이전 항목만 (페이지네이션). 채널별로 limit*2 가져와 merge 후 limit cut.
 //
@@ -39,22 +41,26 @@ const ALL_CHANNELS = [...CHANNELS, ...SALE_CHANNELS];
 //   첫 페이지 요약에서만 켜고 커서를 내보내지 않는다.
 // ★ 화면·Cue·AI 요약이 모두 이 함수를 쓴다 — 여기서 거른 것이 그대로 권한이다(2026-12-26 D102):
 //   · 대화는 **내가 열 수 있는 방**만(conversationListWhere), 프로젝트 메모는 보이는 프로젝트 것만
+//   · 메뉴가 숨겨진 영역(Q talk·Q mail·Q task·Q bill)은 싣지 않는다(services/cueMenuGate)
 //   · 개인 메모(personal)는 쓴 사람에게만
 //   · shared=true — 결과가 여러 사람이 보는 글(고객 AI 요약)이 될 때. 만든 사람 혼자 보는 것(내 개인 메모·내 개인 메일함·나만 보기 업무)도 뺀다.
-async function getClientTimeline(businessId, clientId, { userId, limit = 40, before = null, channels = null, balanced = false, shared = false } = {}) {
+async function getClientTimeline(businessId, clientId, { userId, limit = 40, before = null, channels = null, balanced = false, shared = false, platformRole = null } = {}) {
   const AS = require('../middleware/access_scope');
-  const scope = userId ? await AS.getUserScope(userId, businessId) : null;
-  const convVis = (userId ? await AS.conversationListWhere(userId, businessId, scope) : null) || { id: -1 };
+  // platformRole 을 넘겨야 멤버가 아닌 플랫폼 관리자가 범위를 얻는다 — 안 넘기면 대화·메모가 0건으로 보였다
+  const scope = userId ? await AS.getUserScope(userId, businessId, platformRole) : null;
+  const can = await require('./cueMenuGate').menuReader(scope, businessId);
+  const convVis = (userId && can('qtalk') ? await AS.conversationListWhere(userId, businessId, scope) : null) || { id: -1 };
   const notPersonal = { visibility: { [Op.ne]: 'personal' } };
   const noteVis = (authorCol) => (shared || !userId ? notPersonal : { [Op.or]: [notPersonal, { [authorCol]: userId }] });
   const mailAccounts = async () => {
+    if (!can('qmail')) return [];
     const ids = await accessibleAccountIds(businessId, userId);
     if (!shared || !ids.length) return ids;
     const { EmailAccount } = require('../models');
     return (await EmailAccount.findAll({ where: { id: { [Op.in]: ids }, owner_user_id: null }, attributes: ['id'] })).map((a) => a.id);
   };
   const taskVis = async () => {
-    const vis = userId ? await AS.taskListWhere(userId, businessId, scope) : null;
+    const vis = userId && can('qtask') ? await AS.taskListWhere(userId, businessId, scope) : null;
     return [vis || { id: -1 }, ...(shared ? [{ [Op.or]: [{ vlevel: null }, { vlevel: { [Op.ne]: 'L1' } }] }] : [])];
   };
   const want = Array.isArray(channels) && channels.length
@@ -150,8 +156,10 @@ async function getClientTimeline(businessId, clientId, { userId, limit = 40, bef
   }
 
   // 4) 청구 — invoices.client_id = X
-  if (want.includes('invoice')) {
-    const where = { business_id: businessId, client_id: clientId };
+  //    청구서 화면(routes/invoices.js — Q bill 메뉴 읽기 + invoiceListWhere)과 같은 문. 메뉴가 숨겨진 멤버에게 제목·금액이 보였다.
+  const invVis = want.includes('invoice') && userId && can('qbill') ? await AS.invoiceListWhere(userId, businessId, scope) : null;
+  if (invVis) {
+    const where = { client_id: clientId, [Op.and]: [invVis] };
     if (beforeDate) where.createdAt = { [Op.lt]: beforeDate };
     const invs = await Invoice.findAll({
       where, order: [['createdAt', 'DESC']], limit: perSource,
@@ -219,7 +227,7 @@ async function getClientTimeline(businessId, clientId, { userId, limit = 40, bef
         where: { client_id: clientId },
         attributes: ['project_id'],
         include: [{ model: Project, attributes: ['id'], where: { business_id: businessId }, required: true }],
-      }).then((r) => r.map((x) => x.project_id).filter((id) => AS.canSeeProject(scope, id))),
+      }).then((r) => (can('qtask') ? r.map((x) => x.project_id).filter((id) => AS.canSeeProject(scope, id)) : [])),   // 프로젝트 메모는 Q task 메뉴(searchGates 와 같은 키)
       // 업무 메모도 볼 수 있는 업무의 것만(위 업무 칸과 같은 판정)
       (async () => {
         const r = await Task.findAll({ where: { business_id: businessId, client_id: clientId, [Op.and]: await taskVis() }, attributes: ['id'] });
@@ -254,7 +262,7 @@ async function getClientTimeline(businessId, clientId, { userId, limit = 40, bef
     }
 
     if (taskIds.length) {
-      const where = { task_id: { [Op.in]: taskIds }, kind: null, [Op.and]: [noteVis('user_id')] };
+      const where = { task_id: { [Op.in]: taskIds }, kind: 'user', [Op.and]: [noteVis('user_id')] };
       if (beforeDate) where.createdAt = { [Op.lt]: beforeDate };
       const cs = await TaskComment.findAll({
         where, order: [['createdAt', 'DESC']], limit: perSource,
@@ -369,8 +377,8 @@ function balancedPick(items, limit) {
 }
 
 // 채널별 카운트 + 각 채널 최근 1건 — 메일/채팅 우측 패널 "이 고객" 요약용 (cross-channel)
-async function getClientChannelSummary(businessId, clientId, { userId } = {}) {
-  const { items } = await getClientTimeline(businessId, clientId, { userId, limit: 60 });
+async function getClientChannelSummary(businessId, clientId, { userId, platformRole = null } = {}) {
+  const { items } = await getClientTimeline(businessId, clientId, { userId, limit: 60, platformRole });
   const counts = { chat: 0, email: 0, task: 0, invoice: 0 };
   const latest = {};
   for (const it of items) {
@@ -380,4 +388,4 @@ async function getClientChannelSummary(businessId, clientId, { userId } = {}) {
   return { counts, latest };
 }
 
-module.exports = { getClientTimeline, getClientChannelSummary, accessibleAccountIds, CHANNELS, ALL_CHANNELS };
+module.exports = { getClientTimeline, getClientChannelSummary, accessibleAccountIds, CHANNELS, ALL_CHANNELS, TEAM_CHANNELS };

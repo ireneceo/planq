@@ -131,4 +131,6 @@ paths:
 **Cue 재료 = 그 사람이 화면에서 볼 수 있는 것 (2026-12-26 · D102):** 재료를 모으는 함수가 `id + business_id` 만 보면 샌다(6곳이 그랬다 — 고객 방 답에 우리 메모, 고객이 `?client=N` 으로 남의 고객, 못 보는 프로젝트 설명, 남의 개인 메모, 못 여는 방의 글, 고객에게 멤버 명단).
 - 주소·인자로 온 번호는 화면과 같은 문으로 다시 본다: 프로젝트 `canAccessProject` · 고객 = 자기 번호 또는 Q sale 메뉴 · 대화 `conversationListWhere`. 방에서 온 번호(고객 방 답)는 이름·단계까지만.
 - 답이 어디에 붙는지로 재료를 가른다 — 고객 방(`client_facing`)에는 우리끼리 적은 칸을 누가 물었든 싣지 않는다. 결과를 여럿이 보는 글로 저장하면 `getClientTimeline({ shared: true })`.
-- 회귀 `node dev-backend/scripts/check-cue-scope.js`(AI 호출 0).
+- **메뉴를 숨긴 멤버에게는 Cue·고객 타임라인도 그 메뉴 자료를 싣지 않는다** — `services/cueMenuGate.menuReader` 한 곳(통합 검색과 같은 원천). 재료를 모으는 새 칸을 만들면 그 화면의 메뉴 키로 같이 막는다. 예외: «내 현황» 의 본인 담당·요청받은 업무(확인 필요 화면이 메뉴와 무관하게 보여 준다) · 보고 있는 프로젝트의 진행 중 업무(프로젝트 화면 업무 탭이 메뉴를 보지 않는다 — 그 탭에 메뉴를 걸면 `getProjectSnapshot` 도 같이). 메일 첨부를 번호로 받아 AI 에 넣는 문은 파일 판정 + `mailAttachmentFiles.mailGateOk`.
+- **고객 AI 요약은 두 판이다(D104)** — `clients.summary`·`summary_json` 을 직접 읽지 않는다. 읽는 문은 `saleSummary.summaryFor`(내보내기는 `teamText`) 하나. 고객 행 응답·감사에도 싣지 않는다.
+- 회귀 `node dev-backend/scripts/check-cue-scope.js` · `check-cue-scope-menus.js` · `check-sale-summary-scope.js`(셋 다 AI 호출 0).

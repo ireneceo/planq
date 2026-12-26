@@ -798,7 +798,7 @@ router.post('/brief', authenticateToken, async (req, res, next) => {
     // 원본은 **부른 사람이 볼 수 있는 것만** — 남의 «나만 보기» 파일·문서 본문이 LLM 요약을 거쳐
     //   팀 문서로 저장될 수 있었다(2026-09-27 점검). 파일·문서 각자의 읽기 술어를 쓴다.
     for (const f of (fileIds.length ? await File.findAll({ where: { id: fileIds, business_id: Number(business_id), deleted_at: null } }) : [])) {
-      if (!(await require('../middleware/imageViewer').canUserSeeFile(req.user.id, req.user.platform_role, f))) return errorResponse(res, 'file_not_found', 404);
+      if (!(await require('../middleware/imageViewer').canUserSeeFile(req.user.id, req.user.platform_role, f)) || !(await require('../services/mailAttachmentFiles').mailGateOk(Number(business_id), req.user, f.id))) return errorResponse(res, 'file_not_found', 404);
     }
     for (const sp of (postIds.length ? await Post.findAll({ where: { id: postIds, business_id: Number(business_id) } }) : [])) {
       if (!(await canReadPost(req.user, sp))) return errorResponse(res, 'post_not_found', 404);

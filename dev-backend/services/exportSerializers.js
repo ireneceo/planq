@@ -224,12 +224,13 @@ async function exportClients(ctx) {
   const tC = ctx.table('clients/clients', headers);
   const tI = ctx.table('clients/client_interactions', ['id', 'client_id', 'project_id', 'kind', 'direction', 'occurred_at', 'duration_seconds',
     'title', 'body', 'summary', 'created_by', 'created_at']);
-  for await (const rows of chunks(m.Client, { business_id: ctx.businessId }, CLIENT_COLS)) {
+  for await (const rows of chunks(m.Client, { business_id: ctx.businessId }, [...CLIENT_COLS, 'summary_json', 'summary_manual'])) {
     for (const r of rows) {
       const o = {};
       CLIENT_COLS.forEach((c, i) => { o[headers[i]] = r[c]; });
       o.assigned_member = ctx.who(r.assigned_member_id);
       o.notes = ctx.text(r.notes);
+      o.summary = require('./saleSummary').teamText(r);   // 모두가 볼 수 있는 판만(D104)
       await tC.write(o);
     }
   }

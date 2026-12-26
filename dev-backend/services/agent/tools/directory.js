@@ -109,7 +109,7 @@ async function getClient(p, a) {
   const { mailThreadCount } = require('./mail');
   return {
     client: clientItem(c),
-    summary: c.summary || null,
+    summary: (await require('../../saleSummary').summaryFor(c, p.userId, scope))?.text || null,   // 이 사람이 볼 수 있는 판(D104)
     contacts: {
       invite_email: c.invite_email || null,
       billing_contact_email: c.billing_contact_email || null,

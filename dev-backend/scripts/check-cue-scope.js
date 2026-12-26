@@ -27,7 +27,7 @@ const has = (x) => { const s = typeof x === 'string' ? x : JSON.stringify(x || '
   try {
     const [owner, member, client] = await Promise.all(['owner', 'member1', 'client'].map(u));
     const [so, sm, sc] = await Promise.all([owner, member, client].map((id) => AS.getUserScope(id, BIZ)));
-    const other = await mk('Client', { business_id: BIZ, display_name: '[시험] 남의 고객', status: 'active', notes: MARK.memo, summary: MARK.summary });
+    const other = await mk('Client', { business_id: BIZ, display_name: '[시험] 남의 고객', status: 'active', notes: MARK.memo, summary: MARK.summary, summary_manual: true });
     const own = await M.Client.findByPk(sc.clientIds[0]);
     const hid = await mk('Project', { business_id: BIZ, name: '[시험] 숨은 프로젝트', description: MARK.desc, owner_user_id: owner, visibility: 'members', kind: 'client' });
     await mk('ProjectMember', { project_id: hid.id, user_id: owner });
@@ -83,9 +83,9 @@ const has = (x) => { const s = typeof x === 'string' ? x : JSON.stringify(x || '
     ok('④ 대조 — 팀 메모는 보인다', h.includes('inote'), h.join());
     ok('④ 못 보는 프로젝트의 메모 0', !h.includes('hidden'), h.join());
     ok('⑤ 못 여는 대화방의 글 0', !h.includes('chat'), h.join());
-    // 업무 댓글(tc)은 전부터 타임라인에 안 실린다(조건 kind:null — 컬럼은 NOT NULL). 실리게 고치면 여기 대조에 'tc' 를 넣는다.
+    // 업무 댓글(tc)은 2026-12-26 부터 실린다(옛 조건 kind:null 은 한 건도 안 맞았다 — 컬럼은 NOT NULL)
     h = await tl(owner);
-    ok('④⑤ 대조 — 대표(쓴 사람)는 셋 다 보인다', ['pnote', 'chat', 'hidden'].every((k) => h.includes(k)), h.join());
+    ok('④⑤ 대조 — 대표(쓴 사람)는 넷 다 보인다', ['pnote', 'chat', 'hidden', 'tc'].every((k) => h.includes(k)), h.join());
     h = await tl(owner, { shared: true });
     ok('④ 여럿이 보는 AI 요약 재료 — 내 개인 메모도 0 · 대화는 있음', !h.includes('pnote') && !h.includes('tc') && h.includes('chat'), h.join());
     // ⑥ 멤버 명단

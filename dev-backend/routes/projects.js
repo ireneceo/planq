@@ -3031,7 +3031,7 @@ router.post('/conversations/:convId/task-candidates/extract', authenticateToken,
     if (conv.project_id) {
       const { role, error } = await loadProjectOrForbidden(conv.project_id, req.user.id);
       if (error) return errorResponse(res, error.message, error.code);
-      if (role === 'client') return errorResponse(res, 'forbidden', 403);
+      if (role === 'client' || !(await require('../middleware/access_scope').canAccessConversation(req.user.id, conv))) return errorResponse(res, 'forbidden', 403); // 프로젝트가 보여도 그 방을 못 여는 멤버는 뽑지 못한다(D102)
     } else {
       const { error } = await loadStandaloneConvOrForbidden(conversationId, req.user.id);
       if (error) return errorResponse(res, error.message, error.code);

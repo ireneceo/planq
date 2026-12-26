@@ -59,7 +59,7 @@ router.get('/:businessId/:clientId/timeline', authenticateToken, checkBusinessAc
     const { getClientTimeline } = require('../services/clientTimeline');
     const limit = Math.min(Math.max(Number(req.query.limit) || 40, 1), 100);
     const channels = req.query.channels ? String(req.query.channels).split(',').map((s) => s.trim()).filter(Boolean) : null;
-    const out = await getClientTimeline(businessId, clientId, { userId: req.user.id, limit, before: req.query.before || null, channels });
+    const out = await getClientTimeline(businessId, clientId, { userId: req.user.id, platformRole: req.user.platform_role, limit, before: req.query.before || null, channels });
     return successResponse(res, out);
   } catch (error) { next(error); }
 });
@@ -73,7 +73,7 @@ router.get('/:businessId/:clientId/channel-summary', authenticateToken, checkBus
     const client = await Client.findOne({ where: { id: clientId, business_id: businessId }, attributes: ['id'] });
     if (!client) return errorResponse(res, 'Client not found', 404);
     const { getClientChannelSummary } = require('../services/clientTimeline');
-    const out = await getClientChannelSummary(businessId, clientId, { userId: req.user.id });
+    const out = await getClientChannelSummary(businessId, clientId, { userId: req.user.id, platformRole: req.user.platform_role });
     return successResponse(res, out);
   } catch (error) { next(error); }
 });
@@ -275,6 +275,8 @@ router.get('/:businessId/:id/history', authenticateToken, checkBusinessAccess, r
     });
     // 바꾼 사람 이름 = 워크스페이스 표시명(2026-12-03 — 고객 변경 이력이 계정 실명을 보였다)
     const out = rows.map((r) => r.toJSON());
+    // 요약을 다시 만든 기록은 «언제·누가» 만 — 옛 기록의 원문에는 만든 사람만 보던 대화가 섞여 있다(D104)
+    for (const r of out) if (['client.summary_regenerate', 'client.summary_cleared'].includes(r.action)) { r.old_value = null; r.new_value = r.new_value?.origin ? { origin: r.new_value.origin } : null; }
     await require('../services/displayName').applyMemberDisplayName(out, Number(req.params.businessId), ['User']);
     successResponse(res, out);
   } catch (error) { next(error); }

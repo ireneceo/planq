@@ -15,7 +15,8 @@ function broadcastClient(req, client, event = 'client:updated') {
 }
 
 
-const CLIENT_SECRET_FIELDS = ['invite_token'];
+// 요약 칸도 싣지 않는다 — 사람마다 볼 수 있는 판이 다르다. 읽는 문은 GET /api/sale/:biz/clients/:id/summary 하나(services/saleSummary · D104)
+const CLIENT_SECRET_FIELDS = ['invite_token', 'summary', 'summary_json'];
 function stripClientSecrets(json) {
   if (!json || typeof json !== 'object') return json;
   for (const k of CLIENT_SECRET_FIELDS) delete json[k];

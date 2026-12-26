@@ -283,7 +283,7 @@
     "empty": "접점이 쌓이면 요약이 만들어집니다",
     "unavailable": "Cue 를 잠시 사용할 수 없어요",
     "usageLimit": "이번 달에 쓸 수 있는 Cue 가 남아 있지 않아요",
-    "noItems": "요약할 접점이 아직 없어요",
+    "noItems": "요약할 기록이 아직 없습니다 — 상담 기록을 남기면 요약이 만들어집니다",
     "section": {
       "situation": "상황",
       "needs": "요구·조건",

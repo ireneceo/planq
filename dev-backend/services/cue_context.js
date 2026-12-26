@@ -49,6 +49,8 @@ const { taskListWhere, invoiceListWhere, calendarListWhere, isMemberOrAbove } = 
 //   ★ 메뉴 이름은 타이핑하지 않고 M(services/cueMenus.js) 에서 꺼낸다 —
 //     이름이 바뀌면 여기도 자동으로 따라가고, 가드(--category=menuname)가 화면 라벨과 대조한다.
 const { M } = require('./cueMenus');
+const { menuReader, kbMenuWhere } = require('./cueMenuGate');
+const { notMailAttachmentLiteral } = require('./mailAttachmentFiles');
 // 상태값은 사람 말로 바꿔 싣는다 — raw ENUM 이 고객 답변에까지 나갔다(2026-09-03).
 const { label } = require('./cueLabels');
 const COVERED_DOMAINS = [
@@ -331,6 +333,8 @@ async function getProjectSnapshot(projectId, businessId, scope, audience = 'clie
 //   ★ 실패를 "없음" 으로 보고하지 않는다 — 이번 사고(없는 것과 못 본 것의 혼동)의 동형 재발 방지.
 async function getPersonalScheduleSnapshot({ userId, businessId, businessTimezone, scope, internal, hints }) {
   if (!internal || !userId || !hints?.schedule) return null;
+  const can = await menuReader(scope, businessId);
+  if (!can('qcalendar')) return null;
   const out = { personal: { status: 'none_connected', events: [] }, dueTasks: [] };
 
   // ── 개인 구글 캘린더 (읽기 전용 overlay 와 같은 소스) ──
@@ -359,7 +363,7 @@ async function getPersonalScheduleSnapshot({ userId, businessId, businessTimezon
 
   // ── 업무 마감일 (화면의 세 번째 겹) — 이미 통과된 가시성 술어 재사용 ──
   try {
-    const base = await taskListWhere(userId, businessId, scope);
+    const base = can('qtask') ? await taskListWhere(userId, businessId, scope) : null;
     if (base) {
       const now = new Date();
       out.dueTasks = await Task.findAll({
@@ -398,7 +402,8 @@ async function getUserSnapshot(userId, businessId, businessTimezone, scope) {
   const weekAhead = new Date(now.getTime() + 7 * 86400 * 1000);
   // 다가오는 일정 — "본인 참석 일정" 이라는 주석과 달리 여태 워크스페이스 전체를 필터 없이 긁어
   // 남의 개인(L1) 일정까지 프롬프트에 들어갔다. 캘린더 가시성 규칙 통과분만.
-  const calBase = await calendarListWhere(userId, businessId, scope);
+  const can = await menuReader(scope, businessId);
+  const calBase = can('qcalendar') ? await calendarListWhere(userId, businessId, scope) : null;
   const events = calBase ? await CalendarEvent.findAll({
     where: { [Op.and]: [calBase, { start_at: { [Op.between]: [now, weekAhead] } }] },
     attributes: ['id', 'title', 'start_at', 'location'],
@@ -432,11 +437,8 @@ async function getUserSnapshot(userId, businessId, businessTimezone, scope) {
   return { myTasks, events, todayEvents, inboxTasks, businessTimezone };
 }
 
-// Q sale(고객) 메뉴를 볼 수 있는 직원인가 — 에이전트 도구와 같은 판정 한 벌(platform_admin 은 멤버 행이 없어 따로 통과)
-async function canReadSale(scope, businessId) {
-  if (scope.isPlatformAdmin) return true;
-  try { await require('./agent/menu').assertMenu({ userId: scope.userId, businessId }, 'qsale'); return true; } catch { return false; }
-}
+// Q sale(고객) 메뉴를 볼 수 있는 직원인가
+const canReadSale = async (scope, businessId) => (await menuReader(scope, businessId))('qsale');
 
 // ── 고객 360° 요약 — 이전 결제·서명·기본 정보
 // opts.includeFinance=false — 외부 표면(구 /mcp get_client_360)용. 청구 합계·내역·서명 수를 **싣지 않는다**
@@ -447,14 +449,22 @@ async function getClientSnapshot(clientId, businessId, scope, internal = false, 
   if (!clientId) return null;
   // 고객이 묻는 내부 화면(Cue 창)은 주소의 번호를 믿지 않는다 — 자기 고객 번호만(화면 GET /api/clients 와 같은 선)
   if (internal && !isMemberOrAbove(scope) && !((scope?.clientIds || []).map(Number).includes(Number(clientId)))) return null;
-  const staff = staffFields && isMemberOrAbove(scope) && await canReadSale(scope, businessId);
+  // 직원도 Q sale 이 숨겨졌으면 이름까지 0 — 고객 화면이 403 인데 주소에 번호만 넣으면 Cue 가 이름을 말해 줬다(Fable 게이트 차단 1).
+  //   메일에 연결된 고객 번호로 와도 같다(보낸 사람·제목은 메일 스냅샷이 따로 싣는다). 고객 방 답(internal·staffFields 둘 다 아님)은 그 방의 고객이라 그대로.
+  const seesSale = isMemberOrAbove(scope) && await canReadSale(scope, businessId);
+  if ((internal || staffFields) && isMemberOrAbove(scope) && !seesSale) return null;
+  const staff = staffFields && seesSale;
   const client = await Client.findOne({
     where: { id: clientId, business_id: businessId },
     // KNOWLEDGE_LOOP 축1 — 옛 'memo' 는 존재하지 않는 컬럼 (clients 는 notes) → clientId 있을 때
     // Promise.all 전체가 죽던 실버그 fix. summary(Cue 생성 고객요약) 재사용 루프도 여기서 연결.
-    attributes: ['id', 'display_name', 'biz_name', 'company_name', 'is_business', 'country', ...(staff ? ['notes', 'summary'] : [])],
+    attributes: ['id', 'display_name', 'biz_name', 'company_name', 'is_business', 'country', ...(staff ? ['notes', ...require('./saleSummary').SUMMARY_ATTRS] : [])],
   });
   if (!client) return null;
+  // 요약은 묻는 사람이 볼 수 있는 판만(D104) — 원본 칸(summary_*)은 밖으로 내지 않는다
+  const summary = staff ? (await require('./saleSummary').summaryFor(client, scope.userId, scope))?.text || null : null;
+  const plain = Object.fromEntries(Object.entries(client.toJSON()).filter(([k]) => !k.startsWith('summary')));
+  if (staff) plain.summary = summary;
 
   // 재무(청구) 는 볼 권한이 있는 사람에게만. 여태 scope 무관하게 프롬프트에 들어갔다.
   //   - 워크스페이스 재무 권한자(owner/admin/platform_admin) → 그 고객 청구 내역
@@ -484,12 +494,12 @@ async function getClientSnapshot(clientId, businessId, scope, internal = false, 
   if (internal && staff) {
     try {
       const { getClientTimeline } = require('./clientTimeline');
-      const r = await getClientTimeline(businessId, clientId, { userId: scope.userId, limit: 10 });
+      const r = await getClientTimeline(businessId, clientId, { userId: scope.userId, limit: 10, platformRole: scope.isPlatformAdmin ? 'platform_admin' : null });
       timeline = (r?.items || []).slice(0, 10);
     } catch (e) { void e; }
   }
-  if (!includeFinance) return { client, timeline };
-  return { client, recentInvoices, totalSent, totalPaid, totalSigs: recentSigs, timeline };
+  if (!includeFinance) return { client: plain, timeline };
+  return { client: plain, recentInvoices, totalSent, totalPaid, totalSigs: recentSigs, timeline };
 }
 
 // ── #61 — 질문 기반 워크스페이스 전방위 검색 (질문자 권한 범위 내)
@@ -617,6 +627,7 @@ async function getWorkspaceMatches({ businessId, scope, query, audience = 'clien
   // 대화방**으로 나가는 경로가 있어(cue_orchestrator), 스태프가 마지막 발화자면 스태프 권한
   // 컨텍스트가 그대로 고객행 답변 재료가 된다. 실제 가시성 = min(질문자 권한, 수신자 범위).
   const internal = audience === 'internal';
+  const can = await menuReader(scope, businessId);   // 메뉴가 숨겨진 영역은 재료로도 없다(D102)
 
   const out = { tasks: [], projects: [], clients: [], invoices: [] };
   // ★ «최근 목록 폴백» 은 **관문 뒤**에 온다 (2026-09-20, Fable 지적으로 순서를 바로잡음).
@@ -628,7 +639,7 @@ async function getWorkspaceMatches({ businessId, scope, query, audience = 'clien
 
   // 업무 — 권한 scope 그대로 (member 이상=전체 / client=본인 관여분)
   try {
-    const base = await taskListWhere(scope.userId, businessId, scope);
+    const base = can('qtask') ? await taskListWhere(scope.userId, businessId, scope) : null;
     if (base) {
       // SQL 은 **후보 생성기** — 넉넉히(40) 뽑고 관련성 관문이 추린다(아래 rankByRelevance).
       //   여기서 limit 6 + 최근순으로 자르면 «한 단어만 걸린 최근 업무» 가 올라온다(신고 원인).
@@ -661,7 +672,7 @@ async function getWorkspaceMatches({ businessId, scope, query, audience = 'clien
 
   // 고객 — staff 만 (client 는 타 고객 검색 불가) + 내부 화면일 때만
   //   (고객행 답변에 다른 고객 이름이 섞이면 그대로 고객 명단 유출)
-  if (isStaff && internal) {
+  if (isStaff && internal && can('qsale')) {
     try {
       out.clients = await Client.findAll({
         where: { business_id: businessId, ...likeAny(['display_name', 'company_name', 'biz_name'], terms) },
@@ -705,6 +716,7 @@ const NOTE_SNIPPET_CHARS = 700;
   //   ★ 본문은 절대 싣지 않는다(제목만). 외부 유입 텍스트를 프롬프트에 넣을수록
   //     프롬프트 주입 표면이 제곱으로 커진다.
   if (isStaff && internal) {
+    const mailFilesOk = can('qmail');   // 메일 첨부 보관분은 메일을 읽을 수 있는 사람만(services/mailAttachmentFiles 와 같은 축)
     const hints = detectDomainHints(query);
     const { Post, File: FileModel, EmailThread } = require('../models');
     const { postListWhereByLevel, fileListWhereByLevel } = require('../middleware/access_scope');
@@ -713,7 +725,7 @@ const NOTE_SNIPPET_CHARS = 700;
     //   (Irene: "워크스페이스에 최적화된 모든 걸 아는 직원이어야지").
     //   비용이 드는 것은 **최근 목록 폴백** 쪽이다 — 그건 질문이 그 영역을 가리킬 때만 싣는다.
     //   이름이 실제로 맞은 것은 어휘와 무관하게 관련 있는 자료다.
-    try {
+    if (can('qdocs')) try {
       const base = { [Op.and]: [postListWhereByLevel(scope), { status: { [Op.ne]: 'draft' } }] };
       const hit = await Post.findAll({
         where: { [Op.and]: [base, likeAny(['title'], terms)] },
@@ -728,10 +740,10 @@ const NOTE_SNIPPET_CHARS = 700;
         });
       }
     } catch (e) { void e; }
-    {
+    if (can('qfile')) {
       try {
         // ★ deleted_at: null 필수 — 이 술어는 soft-delete 를 모른다. 빼면 지운 파일이 답변에 부활한다.
-        const base = { [Op.and]: [fileListWhereByLevel(scope), { deleted_at: null }] };
+        const base = { [Op.and]: [fileListWhereByLevel(scope), { deleted_at: null }, ...(mailFilesOk ? [] : [notMailAttachmentLiteral('File')])] };
         // #227 — 본문을 뽑으려면 경로·형식·해시가 필요하다. 목록만 쓸 때도 부담 없는 컬럼들이다.
         const FILE_ATTRS = ['id', 'file_name', 'file_size', 'created_at', 'file_path', 'mime_type', 'storage_provider', 'content_hash'];
         const hit = await FileModel.findAll({
@@ -767,7 +779,7 @@ const NOTE_SNIPPET_CHARS = 700;
         }
       } catch (e) { void e; }
     }
-    {
+    if (can('qmail')) {
       try {
         const { accessibleAccountIds } = require('./mailIdentity');
         const acctIds = await accessibleAccountIds(businessId, scope.userId);
@@ -799,7 +811,7 @@ const NOTE_SNIPPET_CHARS = 700;
   //     ③ `userId` — 누구의 노트인지 특정됐는가 (q-note 가 이 값으로 본인 것만 준다)
   //   ★ owner·admin 이어도 **남의 노트는 오지 않는다.** 격리는 q-note 쪽 `user_id` 조건이
   //     집행하고, 여기서는 그 값을 만들어 주기만 한다(술어를 베끼지 않는다).
-  if (personalScope === 'self' && internal && userId) {
+  if (personalScope === 'self' && internal && userId && can('qnote')) {
     try {
       const { searchMyNotes } = require('./qnoteContext');
       out.notes = await searchMyNotes({ businessId, userId, query, limit: NOTE_MAX, snippetChars: NOTE_SNIPPET_CHARS });
@@ -874,6 +886,7 @@ async function getWorkspaceOverview({ businessId, scope, businessTimezone, audie
   const isClient = !!scope.isClient;
   if (!isStaff && !isClient) return null;
   const internal = audience === 'internal';
+  const can = await menuReader(scope, businessId);
   const today = todayStr(businessTimezone);
   const ov = { identity: null, projects: [], taskCounts: {}, taskTotal: 0, overdue: 0, urgentTasks: [], clients: null, finance: null };
 
@@ -902,7 +915,7 @@ async function getWorkspaceOverview({ businessId, scope, businessTimezone, audie
 
   // 업무 — 권한 스코프(taskListWhere). 상태별 집계 + 지연 + 임박 활성업무
   try {
-    const base0 = await taskListWhere(scope.userId, businessId, scope);
+    const base0 = can('qtask') ? await taskListWhere(scope.userId, businessId, scope) : null;
     // 고객 대화방 답변이면 집계·임박 업무도 고객에게 열린 집합으로(건수도 보이는 것만 — §1.3 B)
     const base = base0 && !internal ? { [Op.and]: [base0, require('../middleware/access_scope').taskRelationOpenWhere()] } : base0;
     if (base) {
@@ -924,7 +937,7 @@ async function getWorkspaceOverview({ businessId, scope, businessTimezone, audie
   // 고객 현황 — #291. 여태 이 블록이 없어서 "고객이 몇 명이야?" 에 근거가 0이었고
   //   (질문에 고객 **이름**이 들어갔을 때만 검색으로 잡혔다) Cue 가 "고객 정보 없음" 이라 답했다.
   //   스태프 + 내부 화면에서만 — 고객행 답변에 명단이 실리면 그대로 고객 정보 유출.
-  if (isStaff && internal) {
+  if (isStaff && internal && can('qsale')) {
     try {
       const { count, rows } = await Client.findAndCountAll({
         where: { business_id: businessId },
@@ -946,16 +959,16 @@ async function getWorkspaceOverview({ businessId, scope, businessTimezone, audie
       const { Post, File: FileModel, EmailThread } = require('../models');
       const { postListWhereByLevel, fileListWhereByLevel } = require('../middleware/access_scope');
       const [docs, files] = await Promise.all([
-        Post.count({ where: { [Op.and]: [postListWhereByLevel(scope), { status: { [Op.ne]: 'draft' } }] } }).catch(() => null),
+        !can('qdocs') ? null : Post.count({ where: { [Op.and]: [postListWhereByLevel(scope), { status: { [Op.ne]: 'draft' } }] } }).catch(() => null),
         // ★ fileListWhereByLevel 은 soft-delete 를 모른다 — `deleted_at: null` 을 따로 걸지 않으면
         //   삭제한 파일까지 세어 사용자에게 없는 숫자를 말하게 된다(Fable 지적).
-        FileModel.count({ where: { [Op.and]: [fileListWhereByLevel(scope), { deleted_at: null }] } }).catch(() => null),
+        !can('qfile') ? null : FileModel.count({ where: { [Op.and]: [fileListWhereByLevel(scope), { deleted_at: null }, ...(can('qmail') ? [] : [notMailAttachmentLiteral('File')])] } }).catch(() => null),
       ]);
       let mail = null;
       try {
         // 메일 격리는 mailIdentity 단일 원천 — 공용 계정 + 본인 개인 계정만. 남의 메일함은 구조적으로 배제.
         const { accessibleAccountIds } = require('./mailIdentity');
-        const acctIds = await accessibleAccountIds(businessId, scope.userId);
+        const acctIds = can('qmail') ? await accessibleAccountIds(businessId, scope.userId) : [];
         if (acctIds && acctIds.length) {
           const [open, reply] = await Promise.all([
             EmailThread.count({ where: { business_id: businessId, account_id: { [Op.in]: acctIds }, status: 'open' } }),
@@ -1084,6 +1097,8 @@ async function getWeeklyReportSnapshot({ businessId, scope }) {
   if (!scope || scope.isClient) return null;
   const isMemberish = !!(scope.isMember || scope.isOwner || scope.isAdmin || scope.isPlatformAdmin);
   if (!isMemberish) return null;
+  // 화면(routes/weekly_reviews.js assertWorkspaceWeeklyTeam)과 같은 문 — 멤버는 «팀 주간보고» 권한을 받은 사람만(기본 없음)
+  if (!(await menuReader(scope, businessId))('weekly_team')) return null;
   try {
     const { BusinessWeeklyReport } = require('../models');
     const r = await BusinessWeeklyReport.findOne({
@@ -1489,9 +1504,10 @@ function composeMarkdown({ history, project, client, kb, userSnap, matches, over
 async function buildCueContext({ businessId, conversationId, emailThreadId = null, projectId, clientId, userId, query, businessTimezone, scope, audience = 'client_facing', personalScope = 'none', business = null, readTools = false, skipFileTextIds = null }) {
   // 개별 스냅샷 실패가 컨텍스트 전체를 죽이면 안 됨 (memo 컬럼 실사고 재발 방지) — 모두 개별 .catch
   // 1. 대화 히스토리
+  const can = await menuReader(scope, businessId);
   const historyP = getConversationHistory(conversationId, HISTORY_TURN_LIMIT, businessId).catch(() => []);
   // 1-b. 메일 스레드 스냅샷 (#227) — 내부 화면에서만. 외부 유입 텍스트라 audience 를 가린다.
-  const threadP = (emailThreadId && audience === 'internal')
+  const threadP = (emailThreadId && audience === 'internal' && can('qmail'))
     ? getEmailThreadSnapshot(emailThreadId, businessId, { userId, scope }).catch(() => null)
     : Promise.resolve(null);
   // 2. 프로젝트 스냅샷 — 질문자 권한 scope 관통 (없으면 fail-closed)
@@ -1514,7 +1530,7 @@ async function buildCueContext({ businessId, conversationId, emailThreadId = nul
   const internalAsker = !!(scope && (scope.isMember || scope.isOwner || scope.isAdmin || scope.isPlatformAdmin));
   const accessScope = require('../middleware/access_scope');
   const kbDocWhere = internalAsker
-    ? accessScope.kbDocumentsListWhereByLevel(scope)
+    ? { [Op.and]: [accessScope.kbDocumentsListWhereByLevel(scope), ...kbMenuWhere(can)] }
     // 질문자 고객의 연결 ∩ 이 대화방의 고객(방에 고객이 정해져 있으면 그 고객 자료만). 질문자를 모르면 0건.
     : accessScope.kbClientReadableWhere(businessId, ((scope && scope.clientIds) || [])
       .filter((id) => !clientId || Number(id) === Number(clientId)));
@@ -1549,8 +1565,10 @@ async function buildCueContext({ businessId, conversationId, emailThreadId = nul
   // 9. 근태·휴가 / 주간 보고서 (2026-09-08) — 커버리지에 '못 봄' 으로 남아 있던 두 영역.
   //    Irene: "cue가 워크스페이스 정보를 탄탄하게 소통해줘야 해."
   //    둘 다 내부 사람에게만 싣는다(고객 대화방 경로에서는 null 로 떨어진다).
-  const hrP = getHrSnapshot({ businessId, userId, scope, businessTimezone }).catch(() => null);
-  const weeklyP = getWeeklyReportSnapshot({ businessId, scope }).catch(() => null);
+  //    고객 방에 게시되는 답이면 직원이 물었어도 싣지 않는다(2026-12-26 — 여태 audience 를 안 봤다).
+  const own = audience === 'internal';
+  const hrP = own ? getHrSnapshot({ businessId, userId, scope, businessTimezone }).catch(() => null) : Promise.resolve(null);
+  const weeklyP = own ? getWeeklyReportSnapshot({ businessId, scope }).catch(() => null) : Promise.resolve(null);
 
   const [history, project, client, userSnap, kb, matches, overview, knowledgeBlock, sched, thread, hr, weekly, personalBlock] = await Promise.all([historyP, projectP, clientP, userP, kbP, matchesP, overviewP, knowledgeP, schedP, threadP, hrP, weeklyP, personalP]);
   let markdown = composeMarkdown({ history, project, client, kb, userSnap, matches, overview, businessTimezone, sched, thread, hr, weekly, viewingConversation: !!conversationId && audience === 'internal' });
@@ -1630,6 +1648,15 @@ async function buildCueContext({ businessId, conversationId, emailThreadId = nul
         : '개인 일정(구글 캘린더) — 연동 없음';
     }
   }
+  // 메뉴가 숨겨진 영역 — «조회함» 에 두면 «업무가 없습니다» 라고 거짓말을 한다. 권한이 없어 못 본다고 말하게 한다(D102)
+  for (const [key, menu] of [[`업무(${M.task})`, 'qtask'], [`워크스페이스 일정(${M.calendar})`, 'qcalendar'], ['고객 명단', 'qsale'], ['고객 활동 이력', 'qsale'], [`청구(${M.qbill})`, 'qbill'],
+    [`정보 DB(${M.qinfo}`, 'qinfo'], [`문서(${M.docs})`, 'qdocs'], [`파일(${M.file})`, 'qfile'], [`메일(${M.qmail})`, 'qmail'], [`회의록(${M.note})`, 'qnote']]) {
+    if (!internalAsker || can(menu)) continue;
+    for (const list of [covered, uncovered]) {
+      const i = list.findIndex((x) => x.startsWith(key));
+      if (i >= 0) { list.splice(i, 1); uncovered.push(`권한 없음: ${key.startsWith('정보 DB') ? '정보 DB' : key} — 이 분에게 이 메뉴가 숨겨져 있어 볼 수 없다`); break; }
+    }
+  }
   // 커버리지 선언을 **맨 앞**에 — 뒤에 붙이면 긴 컨텍스트에 묻힌다.
   markdown = `${coverageBlock(covered, uncovered, { readTools: !!readTools && audience === 'internal' })}\n\n${markdown}`;
   return { markdown, kb, history, project, client, userSnap, matches, overview };
@@ -1640,7 +1667,7 @@ async function buildCueContext({ businessId, conversationId, emailThreadId = nul
 //      재포장하는 쪽이 인자를 안 넘기면 스태프 전용 정보(고객 명단·재무)는 자동으로 빠진다.
 module.exports = {
   getHrSnapshot, getWeeklyReportSnapshot,
-  buildCueContext,
+  buildCueContext, getConversationHistory,
   getWorkspaceOverview, getWorkspaceMatches, getClientSnapshot, getProjectSnapshot,
   COVERED_DOMAINS, UNCOVERED_DOMAINS, coverageBlock,
   // ★ 가드(guard-invariants --category=statuslabel)가 **실제 결과물**을 스캔하려고 쓴다.

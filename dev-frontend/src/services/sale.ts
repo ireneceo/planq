@@ -341,6 +341,8 @@ export interface SummaryStatus {
   has_summary: boolean;
   summary: string | null;
   summary_json: SummaryJson | null;
+  /** 직접 수정 칸의 처음 글 — 모두가 보는 판만. 내가 보는 요약에 다른 사람이 못 보는 내용이 있으면 다르다 */
+  edit_text: string | null;
   as_of: string | null;
   updated_at: string | null;
   manual: boolean;

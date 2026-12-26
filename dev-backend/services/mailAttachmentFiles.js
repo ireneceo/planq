@@ -69,6 +69,12 @@ async function mailFilesAllowed(businessId, user, isClient) {
   return require('../middleware/menu_permission').menuAllows(businessId, user, 'qmail', 'read');
 }
 
+/** 이 파일을 AI 재료로 읽혀도 되나 — 메일 첨부 보관분이면 Q mail 메뉴도 있어야 한다(파일 읽기 판정과 **함께** 쓴다, D102). */
+async function mailGateOk(businessId, user, fileId) {
+  if (!(await mailThreadOfFiles(businessId, [fileId])).has(Number(fileId))) return true;
+  return mailFilesAllowed(businessId, user, false);
+}
+
 /** 첨부 파일 id → 그 메일 스레드 id (검색 결과를 누르면 원 메일로 간다). 파일 하나가 여러 메일에 걸리면 가장 최근 것. */
 async function mailThreadOfFiles(businessId, fileIds) {
   const ids = (fileIds || []).map(Number).filter(Boolean);
@@ -88,5 +94,5 @@ async function mailThreadOfFiles(businessId, fileIds) {
 module.exports = {
   mailAttachmentFileIds, excludeMailAttachmentsWhere,
   mailAttachmentLiteral, notMailAttachmentLiteral, notMailNoiseLiteral, isMailNoise, MAIL_NOISE_MAX_BYTES,
-  mailFilesAllowed, mailThreadOfFiles,
+  mailFilesAllowed, mailGateOk, mailThreadOfFiles,
 };
