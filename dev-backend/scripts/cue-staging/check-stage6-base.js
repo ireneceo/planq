@@ -211,7 +211,7 @@ const KEY = 'sk-ant-test-company-00000000000000001';
     ok('감사 사람 이름 = 워크스페이스 표시명', x.user.name === '표시명-감사시험', JSON.stringify(x.user));
     await q("UPDATE cue_agent_jobs SET run_log='[{\"tool\":\"search_mail\",\"target\":null,\"ok\":true}]' WHERE id=?", [J]);
     r = await call(o.tok, 'GET', `${A}/audit`); const y = r.j.data.find((z) => z.job_id === J);
-    ok('찾아보기만 한 일 → searched', y.materials.length === 0 && y.searched === true, JSON.stringify(y));
+    ok('찾아보기만 한 일 → searched', y.materials.every((m) => m.kind === 'task') && y.searched === true, JSON.stringify(y));
     await q('DELETE FROM posts WHERE id IN (?, ?)', [open, shut]); await q('UPDATE business_members SET name=? WHERE id=?', [bm.name, bm.id]); await q('UPDATE cue_agent_jobs SET run_log=NULL WHERE id=?', [J]);
   }
   r = await call(o.tok, 'DELETE', `${A}/key`);

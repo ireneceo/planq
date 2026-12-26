@@ -70,6 +70,7 @@ const B = '/api/cue-agent/6';
   ok('싼 모델로 고름 · 본인 키', fake.calls[0].body.model === 'claude-haiku-5-5' && fake.calls[0].key === KEY && row.model_tier === 'light');
   const us = await q('SELECT * FROM cue_agent_usage WHERE job_id = ?', [j.id]);
   ok('쓴 양 3줄 · personal · 차감 0', us.length === 3 && us.every((u) => u.key_source === 'personal' && Number(u.charged_won) === 0 && Number(u.metered_won) > 0), JSON.stringify(us.length));
+  ok('부른 횟수가 일감에 쌓임(전체 상한)', Number(row.turns_used) === 3 && us.map((u) => Number(u.turn_no ?? u.turn)).sort().join() === '1,2,3', JSON.stringify([row.turns_used, us.map((u) => u.turn_no ?? u.turn)]));
   const ug = await call(o.tok, 'GET', `${B}/agent/usage`); ok('회사 사용량은 그대로 0', ug.d.pool.used_won === 0 && ug.d.members.every((m) => m.used_won === 0), ug.text.slice(0, 200));
   ok('PlanQ 로 간 요청에 파일 내용·폴더 주소·API 키 없음', !sent.join('\n').includes('비밀파일내용') && !sent.join('\n').includes(tmp) && !sent.join('\n').includes('sk-ant'));
   const dump = JSON.stringify([await q('SELECT * FROM cue_agent_job_events WHERE job_id = ?', [j.id]), row]); ok('PlanQ DB 에도 파일 내용 없음', !dump.includes('비밀파일내용'));

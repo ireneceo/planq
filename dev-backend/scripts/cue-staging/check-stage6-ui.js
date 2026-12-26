@@ -174,7 +174,7 @@ const parts = {
     const used = Math.round(Number((await q1('SELECT SUM(charged_won) s FROM cue_agent_usage')).s));
     ok(`사용량 = 장부 ₩${used}`, used > 0 && (await b.text(T('cue-usage-pool'))).includes(`₩${used.toLocaleString()} /`), await b.text(T('cue-usage-pool'))); await b.shot('usage');
     await b.tap(T('cue-tab-log')); await b.has(T(`cue-log-${j2}`)); const lg = await b.text(T(`cue-log-${j2}`));
-    ok('기록 — 읽은 자료가 이름으로', /읽은 자료.*(업무|메일|문서|찾아보기만)/.test(lg), lg);
+    ok('기록 — 읽은 자료가 종류·이름으로', /읽은 자료\s*업무 — \[확인용\] 6ui 승인/.test(lg), lg);
     ok('기록 — 누가·업무·바깥 글·승인자·얼마', /김오너/.test(lg) && /6ui 승인/.test(lg) && /바깥에서 온 글 포함/.test(lg) && /거절/.test(lg) && /PlanQ 사용량 ₩\d/.test(lg) && /김오너 · 20\d\d-\d\d-\d\d \d\d:\d\d ·/.test(lg), lg); await b.shot('log');
     await end(b);
     // 멤버 한도 — 멈춘 카드 + [관리자에게 더 요청]

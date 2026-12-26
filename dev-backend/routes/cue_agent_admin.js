@@ -300,6 +300,8 @@ module.exports = function attachAdmin(router, kit) {
       // 읽은 자료 — 성공한 읽기만, 같은 자료는 한 번. 이름은 지금 «보는 사람» 의 권한으로 읽는다
       const readOf = new Map(rows.map((j) => {
         const seen = new Map(); let looked = false;
+        // 시작할 때 이미 건네진 자료(맡긴 업무 · 그 일이 나온 메일) — 도구로 읽은 것이 아니라 run_log 에 없다. 채팅은 도구로 읽을 때만 남는다
+        if (j.started_at || j.claimed_at) for (const r of Array.isArray(j.reference_refs) ? j.reference_refs : []) if (r && r.ref_id && ['task', 'mail_message'].includes(r.source)) seen.set(`${r.source}:${Number(r.ref_id)}`, { kind: r.source, id: Number(r.ref_id) });
         for (const l of Array.isArray(j.run_log) ? j.run_log : []) if (l && l.ok) { if (l.target && l.target.kind) seen.set(`${l.target.kind}:${l.target.id}`, l.target); else if (/^(search|list)_/.test(l.tool || '')) looked = true; }
         return [Number(j.id), { list: [...seen.values()].slice(0, 30), looked }];
       }));

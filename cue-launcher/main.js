@@ -122,7 +122,7 @@ function openEntry(kind) {
   if (win) win.close();
   winKind = kind;
   const w = new BrowserWindow({
-    width: 400, height: kind === 'key' ? 270 : 230, resizable: false, minimizable: false, maximizable: false, title: T().title,
+    width: 400, height: 270, resizable: false, minimizable: false, maximizable: false, title: T().title,
     webPreferences: { preload: path.join(__dirname, 'src/entryPreload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win = w;
