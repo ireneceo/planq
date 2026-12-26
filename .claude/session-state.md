@@ -1,8 +1,8 @@
-- ✅ [Opus] 로그인 기록(refresh_tokens) 색인 + 지난 기록 정리 (방 b9695095 · 2026-12-26) · [검증함] Fable PASS(이 방 변경만 — 마커 안 씀) · 예행 뒤 고친 것(연결 찾기 속도·실패한 묶음만 건너뛰기)은 Fable 미검증(자체 검증) · 운영 반영: 다음 배포 때(색인 + 세기만)
+- ✅ [Opus] 로그인 기록(refresh_tokens) 색인 + 지난 기록 정리 (방 b9695095 · 2026-12-26) · [검증함] Fable PASS(이 방 변경만 — 마커 안 씀) · 예행 뒤 고친 것(b08b40ba4)도 Fable PASS · 운영 반영: 다음 배포 때(색인 + 세기만)
   색인 `refresh_tokens_user_live` — /me(28만 행 계정) 1.2~1.5초 → 0.03초. 정리 `services/loginRecordPurge`(끝난 지 90일 · 사람마다 마지막으로 쓴 행은 남김 · 04:00 UTC) — **기본 세기만**, `LOGIN_RECORD_PURGE_APPLY=1` 일 때만 지움. 검사 `node scripts/check-login-record-purge.js` 8/8(2,500행 사슬 포함)
   개발 DB 정리 끝(Irene «권고대로»): 32,093행 지움 · 9.7초 · 산 세션 31,301·사람별 마지막 접속 1,310명 그대로 · 다시 세면 0
 ### 나중에 — 운영에서 지난 로그인 기록 지우기 켜기 · 다음 배포 2~3일 뒤 (방 b9695095)
-  그때: 운영 로그 `[login-record purge]` 확인(후보 약 6.4만 · acquired · truncated false) → 남는 행의 IP·기기 정보 비우기 또는 처리방침에 예외 → 처리방침 4절 ko/en 한 줄 → Fable 검증(예행 뒤 고친 것 포함) → Irene 승인 → 운영 .env `LOGIN_RECORD_PURGE_APPLY=1`
+  그때: 운영 로그 `[login-record purge]` 확인(후보 약 6.4만 · acquired · truncated false) → 남는 행의 IP·기기 정보 비우기 또는 처리방침에 예외 → 처리방침 4절 ko/en 한 줄 → 새로 고친 것만 Fable 검증 → Irene 승인 → 운영 .env `LOGIN_RECORD_PURGE_APPLY=1` → 켠 뒤 첫 몇 회차 로그의 `failed` 확인(알림 없음)
 
 - ✅ [Opus] Drive 첨부 — 실제 고르기 성공 · 번호 대신 이름 · 3시간 기다림 (방 0f7ea25f · 2026-12-26) · 커밋 7bbd3271c · [검증함] Fable PASS(002e8ea95·1ef468c5e·ca1ef5710·7bbd3271c 만 — 마커 안 씀: 앞에 다른 방 미검증 커밋이 있음)
   실제 구글(컴퓨터 크롬 · ws 3): 12:05:44Z 시작 → 12:06:03 고름 → 12:06:06 들어옴
