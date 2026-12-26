@@ -23,6 +23,11 @@ async function namesFor({ businessId, userId, platformRole, items }) {
   if (by.has('client')) await each('client', A.isWorkspaceAdmin(scope) ? await M.Client.findAll({ where: where('client'), attributes: ['id', 'display_name', 'company_name'] }) : [], () => true, (r) => r.display_name || r.company_name);
   if (by.has('document')) { const { canReadPost } = require('../postAccess'); await each('document', await M.Post.findAll({ where: where('document') }), (r) => canReadPost({ id: userId, platform_role: platformRole }, r), (r) => r.title); }
   if (by.has('knowledge')) await each('knowledge', await M.KbDocument.findAll({ where: where('knowledge') }), (r) => A.canAccessKbDocumentByLevel(userId, r, scope), (r) => r.title);
+  if (by.has('file')) await each('file', await M.File.findAll({ where: { ...where('file'), deleted_at: null } }), (r) => A.canAccessFileByLevel(userId, r, scope), (r) => r.file_name);
+  if (by.has('event')) {
+    const may = await A.calendarListWhere(userId, businessId, scope);
+    if (may) await each('event', await M.CalendarEvent.findAll({ where: { [Op.and]: [may, where('event')] }, attributes: ['id', 'title'] }), () => true, (r) => r.title);
+  }
   // platformroom-exempt: 세지 않는다 — 이미 읽은 번호의 이름을 canAccessConversation 으로 거른다
   if (by.has('chat_room')) await each('chat_room', await M.Conversation.findAll({ where: where('chat_room') }), (r) => A.canAccessConversation(userId, r, scope), (r) => r.title);
   if (by.has('mail_thread') || by.has('mail_message')) {

@@ -49,6 +49,10 @@ const KEY = 'sk-ant-test-personal-0000000000000001';
   ok('폴더를 안 골랐으면 전부 거절', !files.run(null, 'fs_list', {}).ok);
   ok('고를 수 있는 폴더: 업무 폴더만(홈 전체·그 위·Library·숨은 폴더 안 됨)', files.folderOk(root, home) && ![home, tmp, '/', path.join(home, 'Library/x'), path.join(root, '.git'), path.join(tmp, 'no')].some((d) => files.folderOk(d, home)));
 
+  ok('시스템 폴더·홈 밖 폴더는 못 고름', !['/etc', '/tmp', '/usr', '/var'].some((d) => fs.existsSync(d) && files.folderOk(d, home)));
+  { const f = path.join(home, '바뀔폴더'); fs.mkdirSync(f); const real = fs.realpathSync(f); const was = files.folderOk(real, home, { pinned: true }); fs.rmdirSync(f); fs.symlinkSync(root, f);
+    ok('고른 뒤 그 자리가 링크로 바뀌면 쓰지 않음', was && !files.folderOk(real, home, { pinned: true })); fs.unlinkSync(f); }
+
   // ── 비밀 칸 · 키 ──
   const store = createStore({ dir: path.join(tmp, 'data'), seal: (s) => Buffer.from(s).map((b) => b ^ 0x5a), unseal: (b) => Buffer.from(b.map((x) => x ^ 0x5a)).toString() });
   store.set('key', KEY); const raw = fs.readFileSync(path.join(tmp, 'data/key.sec'));

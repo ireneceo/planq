@@ -68,7 +68,10 @@ async function runOnce({ apiKey, makeClient, planq, folder, store, report, devic
       const c = await planq.call('cue_claim_job', {}, o);
       if (c.ok === false) { log(`claim ${codeOf(c)}`); return end('other'); }
       if (!c.claimed) return end('ok');
-      if (!c.engine) return end('other');
+      if (!c.engine) {   // 실행 조건을 못 받았다(서버와 버전이 다름) — 붙잡은 채 두지 않고 까닭을 달아 놓는다
+        await planq.call('cue_ask_user', { job_id: c.job.job_id, claim_token: c.claim_token, question: TEXT.old[langOf(c)] }, o).catch(() => {});
+        return end('other');
+      }
       await job({ c, client, planq, folder, store, report, listed, ctrl, beatMs, log });
     }
     return end('ok');
@@ -101,6 +104,7 @@ async function job({ c, client, planq, folder, store, report, listed, ctrl, beat
 }
 const langOf = (c) => (c.engine && c.engine.lang === 'en' ? 'en' : 'ko');
 const TEXT = {
+  old: { ko: 'PC 프로그램과 PlanQ 의 버전이 맞지 않아 시작하지 못했어요. PC 프로그램을 새로 설치한 뒤 답을 남기면 이어서 할게요.', en: 'The PC app and PlanQ versions do not match, so I could not start. Install the latest PC app, then reply here and I will continue.' },
   key: { ko: 'PC 의 API 키로 처리하지 못했어요(키가 거절됐거나 잔액이 없어요). PC 메뉴의 «API 키 넣기» 를 확인한 뒤 답을 남기면 이어서 할게요.', en: 'The API key on this PC did not work (rejected or out of credit). Check “Enter API key” in the PC menu, then reply here and I will continue.' },
   failed: { ko: 'AI 서비스에 잠시 문제가 있어 멈췄어요. 답을 남기면 이어서 할게요.', en: 'The AI service had a problem, so I stopped. Reply here and I will continue.' },
   limit: { ko: '정해진 양 안에서 끝내지 못했어요. 여기까지 한 내용이에요:\n\n', en: 'I could not finish within the limit. This is what I have so far:\n\n' },

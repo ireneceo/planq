@@ -108,11 +108,16 @@ function write(root, { path: rel, content }) {
   return no('Too many files with that name.');
 }
 
-/** 고를 수 있는 폴더인가 — 디스크 전체·내 홈 전체·그 위, 숨은 폴더·프로그램 자료 폴더는 받지 않는다(업무 폴더 하나만 고르게) */
-function folderOk(dir, home) {
+/**
+ * 고를 수 있는 폴더인가 — 내 홈 안의 폴더 또는 꽂은 디스크 안의 폴더만. 홈 전체·숨은 폴더·프로그램 자료 폴더·시스템 폴더는 안 된다.
+ * pinned: 고를 때 적어 둔 실제 주소 그대로인지까지 본다 — 나중에 그 자리가 링크로 바뀌었으면 쓰지 않는다.
+ */
+function folderOk(dir, home, { pinned = false } = {}) {
   let real; let h;
   try { real = fs.realpathSync(dir); h = fs.realpathSync(home); if (!fs.statSync(real).isDirectory()) return false; } catch { return false; }
-  if (h === real || h.startsWith(real.endsWith(path.sep) ? real : real + path.sep)) return false;
+  if (pinned && real !== dir) return false;
+  const disk = /^\/Volumes\/[^/]+\/./.test(real) && !h.startsWith(`${real}/`);
+  if (!real.startsWith(h + path.sep) && !disk) return false;
   return !real.split(path.sep).some((x) => x.startsWith('.')) && !real.startsWith(path.join(h, 'Library'));
 }
 

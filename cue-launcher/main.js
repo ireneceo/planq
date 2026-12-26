@@ -36,7 +36,7 @@ let tray = null; let agent = null; let win = null; let winKind = null; let local
 const platform = process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'windows' : 'linux';
 const contract = createContract({ api: ORIGIN.api, getToken: async () => store.get('launcher'), userAgent: `PlanQCue/${app.getVersion()}` });
 const planq = createPlanq({ origin: ORIGIN, store, publicId: () => readPrefs().public_id });
-const folderNow = () => { const f = readPrefs().folder; return f && folderOk(f, os.homedir()) ? f : null; };
+const folderNow = () => { const f = readPrefs().folder; return f && folderOk(f, os.homedir(), { pinned: true }) ? f : null; };
 
 async function runJob({ stopSignal }) {
   const out = await engine.runOnce({
@@ -115,14 +115,14 @@ async function pickFolder() {
   const r = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'], message: t.folderNote });
   if (r.canceled || !r.filePaths[0]) return;
   if (!folderOk(r.filePaths[0], os.homedir())) { dialog.showMessageBox({ type: 'warning', message: t.folderBad, buttons: [t.ok] }); return; }
-  const p = readPrefs(); p.folder = r.filePaths[0]; writePrefs(p); refreshMenu();
+  const p = readPrefs(); p.folder = fs.realpathSync(r.filePaths[0]); writePrefs(p); refreshMenu();
 }
 
 function openEntry(kind) {
   if (win) win.close();
   winKind = kind;
   const w = new BrowserWindow({
-    width: 400, height: 270, resizable: false, minimizable: false, maximizable: false, title: T().title,
+    width: 400, height: 290, resizable: false, minimizable: false, maximizable: false, title: T().title,
     webPreferences: { preload: path.join(__dirname, 'src/entryPreload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win = w;

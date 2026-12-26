@@ -208,6 +208,13 @@ const KEY = 'sk-ant-test-company-00000000000000001';
     ok('감사 자료: 업무·문서 이름이 실림 · 같은 것 한 번 · 실패한 읽기 빠짐', nm('task', t1.id)?.name === t1.title && nm('document', open)?.name === '감사시험 열린 문서' && x.materials.length === (conv ? 4 : 3), JSON.stringify(x.materials));
     ok('감사 자료: 남의 «나만 보기» 제목은 응답 어디에도 없음(이름 null)', nm('document', shut)?.name === null && !r.text.includes('나만 보기 문서'), JSON.stringify(x.materials));
     ok('감사 자료: 다른 워크스페이스 방은 이름 null', !conv || nm('chat_room', conv.id)?.name === null);
+    { const fl = async (v) => (await sequelize.query("INSERT INTO files (business_id, uploader_id, file_name, file_path, file_size, vlevel, created_at, updated_at) VALUES (6, ?, ?, '/x', 1, ?, NOW(), NOW())", { replacements: [m1.id, `감사시험-${v}.txt`, v] }))[0];
+      const ev = async (v) => (await sequelize.query("INSERT INTO calendar_events (business_id, title, start_at, end_at, created_by, vlevel, visibility, created_at, updated_at) VALUES (6, ?, NOW(), NOW(), ?, ?, 'business', NOW(), NOW())", { replacements: [`감사시험일정-${v}`, m1.id, v] }))[0];
+      const f3 = await fl('L3'); const f1 = await fl('L1'); const e3 = await ev('L3'); const e1 = await ev('L1');
+      await q('UPDATE cue_agent_jobs SET run_log=? WHERE id=?', [JSON.stringify([['file', f3], ['file', f1], ['event', e3], ['event', e1]].map(([kind, id]) => ({ tool: 'x', target: { kind, id }, ok: true }))), J]);
+      const w = (await call(o.tok, 'GET', `${A}/audit`)); const z = w.j.data.find((k) => k.job_id === J).materials; const g = (k, id) => z.find((m) => m.kind === k && Number(m.id) === Number(id))?.name;
+      ok('감사 자료: 파일·일정도 이름 · 남의 «나만 보기» 는 null', g('file', f3) === '감사시험-L3.txt' && g('event', e3) === '감사시험일정-L3' && g('file', f1) === null && g('event', e1) === null, JSON.stringify(z));
+      await q('DELETE FROM files WHERE id IN (?, ?)', [f3, f1]); await q('DELETE FROM calendar_events WHERE id IN (?, ?)', [e3, e1]); }
     ok('감사 사람 이름 = 워크스페이스 표시명', x.user.name === '표시명-감사시험', JSON.stringify(x.user));
     await q("UPDATE cue_agent_jobs SET run_log='[{\"tool\":\"search_mail\",\"target\":null,\"ok\":true}]' WHERE id=?", [J]);
     r = await call(o.tok, 'GET', `${A}/audit`); const y = r.j.data.find((z) => z.job_id === J);

@@ -201,7 +201,8 @@ async function claimJob(p, a) {
   signal(claimed);
   const material = await readReferences(p, claimed, lang);
   const patch = {};
-  if (refsExternal(claimed)) patch.tainted = true;   // 바깥에서 온 글이 처음부터 실렸다 — 승인 화면이 알린다
+  // 바깥에서 온 글이 섞였을 수 있다 — 승인 화면이 알린다. PC 프로그램은 폴더 파일(받은 첨부 등)을 읽는데 서버는 그 내용을 모르므로 처음부터 켠다
+  if (p.launcherPublicId || refsExternal(claimed)) patch.tainted = true;
   // 실행 조건(모델·상한·도구 이름)은 서버가 정한다 — 연결 프로그램이 부른 잡기에만(대화로 붙은 연결은 자기 AI 로 돈다)
   let engine = null;
   if (p.launcherPublicId) {
