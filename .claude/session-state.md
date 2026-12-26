@@ -78,9 +78,9 @@
   /개발완료 기록: DEVELOPMENT_PLAN 2026-12-25 절 · 배포 게이트 110/110 · tenant 0 · 도움말 검사 0 · 다뤄진 운영 피드백 없음
   다음 할 일: 묶음 검증(이 커밋 포함) · 답 기다림 4건(a4998617·57b2af34·74e0e7b4·4c1e8697) · Cue 품질 결함 3건
 
-- ⏸ [Opus · Fable PASS 반영] 고객사 AI 성과 계획 (방 a4998617 · 2026-12-26) — Irene «권고대로» · 정본 `docs/CUSTOMER_AI_OUTCOME_PLAN.md` · D99·D100 · 대기열 P0 `my3sicsy` → P1-A `my3sidrc`
-### 답 기다림: 이미 있는 «5분 자가진단» 의 문항을 새 10문항으로 바꿀지 (방 a4998617 · 2026-12-26)
-  Irene «이걸 왜 하는 거야? 언제 왜 어떤 방식으로 ui ux» → 기존 `/service/diagnosis`(12문항)를 빠뜨린 것을 바로잡음 · 답이 오면: «바꿔» → P1-A 뒤 순서로 대기열 / «그만» → 문서 4장을 «안 함» 으로, 기존 12문항 그대로
+- ✅ [Opus · Fable PASS 반영] 고객사 AI 성과 계획 (방 a4998617 · 2026-12-26) — Irene «권고대로» · 정본 `docs/CUSTOMER_AI_OUTCOME_PLAN.md` · D99·D100 · 대기열 P0 `my431cqa`(옛 my3sicsy 는 안 고쳐진 채 빠져 다시 넣음) → P1-A `my3sidrc`
+### 나중에 — 자가진단 12문항 → 새 10문항(P1-C) · P1-A(`my3sidrc`)가 운영에 나가면 (방 a4998617 · Irene 12-26 승인, D103)
+  그때 할 일: 대기열에 P1-C 넣기 → 최종 문안(ko/en·결과 문구)을 Irene 에게 보여 주고 확인 → `/service/diagnosis` 문항·결과·메일·통계 바꿈 · 옛 응답은 지우지 않고 판 구분해 보관 · 정본 문서 4장·5장
 ### 나중에 — 고객사 AI 성과 계획 뒷단계 · 조건이 차면 · 문서 5장 (방 a4998617)
   P1-B·P2: P1-A 완료 뒤 · N1 정기 보고: 예약 요청 5건 또는 고객 2곳 · N2 팀 지식: 5명 이상 회사 1곳이 매주 3명 이상 Cue 사용 · N3 견적→청구: P2 뒤 고객 1곳이 끝까지 사용 · N4 말로 Cue 에게 맡기기: 품질 재시험 통과 + my2rycfk · N5 내 AI: Anthropic 답 + Irene
 
@@ -190,9 +190,9 @@
 - ⏸ Thinking Studio 0단계 — 답 20개 다 뽑음 · 원가·없는 기능 통과 · Irene 고름 기다림 (방 3905b64d · D96 · 규칙 `docs/thinking-studio/STAGE0_PROTOCOL.md` · 시험 도구 `.claude/thinking-studio-input/stage0/` git 밖)
 - ✅ [Opus·Fable] Thinking Studio 최종 결정 · 연구 · 실측 (방 3905b64d · 2026-12-24) — `docs/thinking-studio/DECISION.md`·`RESEARCH.md` · [Fable] decision(반대 0 · b·c·f 수정) · 코드·DB 변경 0 · 시험 원자료 `.claude/thinking-studio-input/bench-2026-12-24/`(git 밖)
 
-### 답 기다림: Thinking Studio 0단계 — 가린 10쌍 고르기 (방 3905b64d · 2026-12-25)
-- 무엇: 상황판 이 방 카드의 «📥 답고르기_10쌍.html» 을 열어 10쌍을 고르고 «결과 복사» 글을 답으로 붙인다. 왜: 업무설계는 Irene 만 채점할 수 있다(D96 ①)
-- 답이 오면: `.claude/thinking-studio-input/stage0/key.json` 의 pairs(번호 → [가, 나])와 맞춰 flow 를 고른 수를 센다. 7 이상 = 1단계 Fable 설계 · 6 = 흐름 한 번 고쳐 다시 · 5 이하 = 화면 안 만듦(D96 ②). `docs/thinking-studio/STAGE0_RESULT.md` 채우고 커밋. 고르기 전에는 어느 쪽인지 말하지 않는다
+### 답 기다림: Thinking Studio — 재판정 미달, 한 번 더 고칠지 (방 3905b64d · 2026-12-26)
+- 10쌍은 흐름 7 로 통과. 고친 흐름으로 다시 뽑은 3·4·7 은 1승 2패(결함 ② 남음) — `docs/thinking-studio/STAGE0_RESULT.md` 끝 절
+- 답이 «권고대로» 면: 원인 1·2(평가를 안 이름으로 맞춤 · 부탁한 방법 안 필수)를 고치고 연습 3건 확인 → 새 문항 3건으로 두 방식을 뽑아 Fable 재판정 → 통과면 1단계 화면 설계
 
 ### (이전) 답 기다림: Thinking Studio 0단계(싼 증명)를 권고대로 시작할지 (방 3905b64d · 2026-12-24)
   정할 것: ① 답 10쌍을 Irene 이 가린 채 고름 ② 5쌍 이하면 화면을 만들지 않음 ③ 한 건 Cue 약 14회, 플랜으로 안 막음 — 셋 다 권고
