@@ -23,6 +23,13 @@ async function openaiSums(from, day, month) {
     { replacements: { day, month } });
   return { today: micro(r.today), month: micro(r.month) };
 }
+// Cue 에이전트(서버 실행) — Anthropic 이라 위 OpenAI 대조에 섞지 않고 따로 한 줄. 회사 키 몫은 우리 돈이 아니라 넣지 않는다. 이 서버 장부만.
+async function agentSums(day, month) {
+  const [[r]] = await sequelize.query(
+    "SELECT SUM(CASE WHEN created_at >= :day THEN cost_usd ELSE 0 END) today, SUM(cost_usd) month FROM cue_agent_usage WHERE key_source = 'platform' AND created_at >= :month",
+    { replacements: { day: new Date(`${day}T00:00:00Z`), month: new Date(`${month}T00:00:00Z`) } });
+  return { today: micro(r.today), month: micro(r.month) };
+}
 const each = (f) => { const o = { today: f('today'), month: f('month') }; return o.today === null && o.month === null ? null : o; };
 const out = (o) => o && { today: o.today === null ? null : o.today / 1e6, month: o.month === null ? null : o.month / 1e6 };
 
@@ -36,7 +43,9 @@ router.get('/overview', async (req, res, next) => {
     // providerCredit.status 를 거친다 — providerLive 캐시를 크레딧 카드와 같이 쓴다
     const st = await require('../services/providerCredit').status('openai');
     const real = st.live ? { today: micro(st.today_usd), month: micro(st.month_usd) } : null;
+    const agent = require('../services/cueAgentFlag').serverRunOn() ? { cue_agent: out(await agentSums(day, month)) } : {};
     return successResponse(res, {
+      ...agent,
       server: prodServer ? 'production' : 'development', day, month_since: month,
       production: out(prod), development: out(dev), total: out(total), openai: out(real),
       diff: out(each((k) => (real && total ? real[k] - total[k] : null))),

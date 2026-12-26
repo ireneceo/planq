@@ -11,7 +11,7 @@
 //   · 플랫폼 관리자 알림은 막는다(픽스처가 알림 행을 쌓지 않게). dev 메일 발송은 서버 설정으로 꺼져 있다.
 'use strict';
 
-const BE = '/opt/planq/dev-backend';
+const BE = process.env.HM_BACKEND_DIR || '/opt/planq/dev-backend';   // 작업 폴더(worktree) 시험은 그 폴더를 가리킨다
 process.chdir(BE);
 require(`${BE}/node_modules/dotenv`).config({ path: `${BE}/.env`, quiet: true });
 require('./health-fetch'); // 127.0.0.1 고정·재시도·429 기다림 — health-check 와 한 벌
@@ -598,6 +598,40 @@ const cases = {
     const rc3 = g3.data.data.receipt;
     assert(rc3.profile_source !== 'history' && !(rc3.profile && rc3.profile.biz_name === '제출상호'), `다른 워크스페이스가 제출본을 받았다: ${rc3.profile_source}`);
     return '제출 전후 clients 행 동일 · receipt_profile 저장 · 같은 고객 다음 청구서 = 제출본(history) · 다른 워크스페이스 같은 이름 고객은 안 받음';
+  },
+
+  // ─── money: Cue 에이전트 사용량(원) — 계산·풀·회사 키·원가 합 (docs/cue-agent/STAGE6_DESIGN.md §4) ───
+  async agent() {
+    const biz = await makeBiz({ plan: 'basic' });
+    process.env.CUE_AGENT_ENABLED = '1'; process.env.CUE_AGENT_WORKSPACE_IDS = String(biz.id); process.env.CUE_AGENT_SERVER_RUN = '1';   // 이 프로세스에서만
+    const meter = require(`${BE}/services/cueAgent/agentMeter`); const cfg = require(`${BE}/config/cueAgentRun`);
+    const access = require(`${BE}/services/cueAgent/agentAccess`); const topup = require(`${BE}/services/usageTopup`); const margin = require(`${BE}/services/marginAlert`);
+    require(`${BE}/services/usageLimitNotice`).check = async () => null;   // 알림을 쌓지 않는다
+    const Setting = require(`${BE}/models/CueAgentSetting`); const Member = require(`${BE}/models/CueAgentMember`); const Job = require(`${BE}/models/CueAgentJob`);
+    await Setting.create({ business_id: biz.id, setup_completed_at: new Date(), member_daily_won_default: 1000000 });
+    await Member.create({ business_id: biz.id, user_id: userId, state: 'enabled' });
+    const task = await M.Task.create({ business_id: biz.id, title: '[hm] agent', created_by: userId, assignee_id: userId });
+    const job = await Job.create({ business_id: biz.id, task_id: task.id, requested_by_user_id: userId, run_as_user_id: userId, status: 'review', instruction: 'x', exec_place: 'server', key_source: 'platform', ai_mode: 'cloud', trigger_type: 'chat' });
+    const model = cfg.MODELS.standard.id; const usage = { input_tokens: 10000, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 2000 };
+    // 손 계산 — Sonnet 입력 $2 · 출력 $10 / 100만 토큰: 0.02 + 0.02 = $0.04 → × 1,500 × 2.75 = 165원
+    const rec = (keySource) => meter.record({ job, model, usage, keySource });
+    const a = await rec('platform');
+    assert(Math.abs(a.costUsd - 0.04) < 1e-9 && a.meteredWon === 165 && a.chargedWon === 165, `계산 ${JSON.stringify(a)}`);
+    const ym = meter.ymOf(new Date()); const cost0 = (await margin.monthlyCostUsd(biz.id, ym)).total;
+    const b = await rec('workspace');
+    assert(b.meteredWon === 165 && b.chargedWon === 0, `회사 키 차감 ${JSON.stringify(b)}`);
+    assert(await topup.usedIn(biz.id, 'agent', ym) === 165, '회사 키 몫이 풀에서 빠졌다');
+    assert((await margin.monthlyCostUsd(biz.id, ym)).total === cost0 && cost0 >= 0.04, '회사 키 원가가 우리 원가에 섞였다');
+    const settings = await access.settingsOf(biz.id);
+    const chk = (ks) => meter.check({ businessId: biz.id, userId, keySource: ks });
+    assert((await chk('platform')).ok, `한도 안인데 막힘 ${(await chk('platform')).reason}`);
+    const base = (await meter.pool(biz.id, settings)).limit;
+    await sequelize.query('UPDATE cue_agent_usage SET charged_won = ? WHERE business_id = ? AND key_source = ?', { replacements: [base, biz.id, 'platform'] });
+    assert((await chk('platform')).reason === 'agent_pool_exceeded', '다 썼는데 안 막힘');
+    await topup.order({ businessId: biz.id, kind: 'agent', quantity: 1, userId });
+    const after = (await meter.pool(biz.id, settings)).limit;
+    assert(after === base + 10000 && (await chk('platform')).ok, `충전 뒤 한도 ${base} → ${after}`);
+    return `$0.04 = 165원 · 회사 키 차감 0·원가 합 제외 · ${base}원 소진 → 막힘(양성) → 1만원 충전 → 열림`;
   },
 
   // ─── secrets-4: 공개 청구서 응답에 출처 문서 토큰이 없다 (B-④) ───

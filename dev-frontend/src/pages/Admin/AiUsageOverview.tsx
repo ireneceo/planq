@@ -13,6 +13,7 @@ interface Overview {
   server: 'production' | 'development'; day: string; month_since: string;
   production: Pair; development: Pair; total: Pair; openai: Pair; diff: Pair;
   dev_sync: { last_received_at: string | null; pending_dates: number } | null;
+  cue_agent?: Pair;   // Cue 에이전트(서버 실행)를 켠 서버에서만 온다
   openai_connected: boolean; openai_projects: Array<{ name: string | null; usd: number }>;
 }
 interface DevRow { date: string; source: string; purpose: string; test: string | null; model: string; calls: number; cost_usd: number }
@@ -78,6 +79,9 @@ export default function AiUsageOverview() {
         <Row key={`${p.name}-${i}`} $cols={O_COLS}><Sub2 title={p.name || undefined}>{p.name || t('aiUsage.openai.noProject')}</Sub2><Num>{money(p.usd)}</Num></Row>
       ))}
       <Row $cols={COLS} data-testid="aiu-ov-diff"><Who><Label>{t('aiUsage.ov.diff')}</Label><Wrap>{t('aiUsage.ov.diffHint')}</Wrap></Who>{cells(ov.diff, unknown)}</Row>
+      {ov.cue_agent && (
+        <Row $cols={COLS} data-testid="aiu-ov-cue-agent"><Who><Label>{t('aiUsage.ov.cueAgent')}</Label><Wrap>{t('aiUsage.ov.cueAgentHint')}</Wrap></Who>{cells(ov.cue_agent, unknown)}</Row>
+      )}
       <Foot $warn={stale || !!ov.dev_sync?.pending_dates} data-testid="aiu-ov-sync">
         {ov.server === 'development' ? t('aiUsage.ov.devServer')
           : !at ? t('aiUsage.ov.neverReceived')

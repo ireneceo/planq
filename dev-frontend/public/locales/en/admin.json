@@ -1319,6 +1319,8 @@
       "openaiHint": "Today can look low because OpenAI reports with a delay. Below: this month by project.",
       "diff": "Difference",
       "diffHint": "Outside PlanQ (VOCA Bank etc.) or unknown",
+      "cueAgent": "Cue agent (server runs)",
+      "cueAgentHint": "Spent on our Anthropic key on this server · not in the total above",
       "unknown": "Unknown",
       "open": "See by date and purpose",
       "close": "Close",

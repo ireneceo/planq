@@ -1319,6 +1319,8 @@
       "openaiHint": "오늘 금액은 OpenAI 집계가 늦어 적게 보일 수 있어요. 아래는 이번 달 프로젝트별이에요.",
       "diff": "차이",
       "diffHint": "PlanQ 밖(VOCA Bank 등) 또는 모름",
+      "cueAgent": "Cue 에이전트 (서버 실행)",
+      "cueAgentHint": "이 서버에서 우리 Anthropic 키로 쓴 금액 · 위 합계에 안 들어 있어요",
       "unknown": "모름",
       "open": "날짜·용도별로 보기",
       "close": "접기",
