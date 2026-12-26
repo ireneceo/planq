@@ -1,7 +1,11 @@
 {
  "reviewedThrough": "1.70.40",
  "landingReviewedThrough": "1.70.40",
- "landingOk": {},
+ "landingOk": {
+  "1.70.41#6": "소개 문장 «끝나면 요약» 은 그대로 맞음 — 보는 방식·다듬기는 화면 안 조작",
+  "1.70.41#7": "녹음 버튼 조작 개선 — 소개 문장에 조작법이 없음",
+  "1.70.41#8": "안내 문구 개선 — 소개 문장(번역·근거로 답 준비)은 그대로 맞음"
+ },
  "ok": {},
  "knownLabels": [
   "en:agency-workflow:could you make the logo a little bigger",

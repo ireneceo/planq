@@ -1162,8 +1162,8 @@ const ARTICLES = [
     body: [
       s('Q File 에서 파일을 끌어다 놓거나 업로드합니다.', 'Drag and drop or upload files in Q File.'),
       s('공유가 필요하면 공유 링크를 만들어 전달합니다.', 'Create a share link when you need to send a file.'),
-      s('구글 드라이브에 있는 파일은 첨부 창에서 바로 골라 가져올 수 있습니다. 가져온 파일은 PlanQ 파일이 되어 팀원도 열 수 있습니다(내 드라이브는 내 프로필 › 외부 연동에서 먼저 연결).',
-        'Files in Google Drive can be picked straight from the attach window. Once imported they become PlanQ files your teammates can open (connect your own Drive first in My profile › Integrations).'),
+      s('구글 드라이브에 있는 파일은 첨부 창의 [회사 Drive 에서 가져오기] › [Drive 에서 찾아보기] 에서 여러 개를 한 번에 골라 가져올 수 있습니다. 폰에서는 구글 창이 새로 열리고, 고른 뒤 PlanQ 로 돌아오면 파일이 붙어 있습니다. 가져온 파일은 PlanQ 파일이 되어 팀원도 열 수 있습니다(회사 Drive 는 오너가 설정 › 파일·외부 연동에서 먼저 연결).',
+        'Files in Google Drive can be picked from the attach window: open [Import from Company Drive] and click [Browse Drive] to choose several at once. On a phone a Google window opens; pick your files, come back to PlanQ and they are attached. Imported files become PlanQ files your teammates can open (an owner connects the company Drive first in Settings › Files & integrations).'),
       note('같은 파일을 다시 올리면 자동으로 중복 제거되어 저장 공간을 절약합니다.',
         'Re-uploading the same file is automatically de-duplicated to save storage.'),
     ] },

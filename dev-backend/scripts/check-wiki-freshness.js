@@ -80,7 +80,16 @@ function loadSeed(src) {
 }
 const seedCache = new Map();
 function seedAt(commit) {
-  if (!seedCache.has(commit)) seedCache.set(commit, new Map(loadSeed(git('show', `${commit}:dev-backend/seed-wiki-content.js`)).map((a) => [a.slug, print(a)])));
+  if (!seedCache.has(commit)) {
+    // 그때 판이 불러올 수 없는 옛 형식이면(DB 에 쓰는 판) 그 뒤 처음으로 불러올 수 있는 판과 견준다 — 그 사이 고친 글은 «안 고침» 으로 더 잡힌다(닫힌 쪽)
+    const later = git('log', '--reverse', '--format=%H', `${commit}..HEAD`, '--', 'dev-backend/seed-wiki-content.js').trim().split('\n').filter(Boolean);
+    let got = null; let err = null;
+    for (const c of [commit, ...later]) {
+      try { got = loadSeed(git('show', `${c}:dev-backend/seed-wiki-content.js`)); break; } catch (e) { err = err || e; if (!/옛 시드 판/.test(e.message)) throw e; }
+    }
+    if (!got) throw err;
+    seedCache.set(commit, new Map(got.map((a) => [a.slug, print(a)])));
+  }
   return seedCache.get(commit);
 }
 
