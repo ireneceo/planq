@@ -14,7 +14,8 @@ import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import ChromeLink from '../../components/Tab/ChromeLink';
 import { onSocket } from '../../services/socket';
 import { listRowTitleCss } from '../../theme/tokens';
-import { fetchSupportRooms, type SupportRoomRow } from '../../services/admin';
+import AdminMoreRow from '../../components/Admin/AdminMoreRow';
+import { fetchSupportRooms, SUPPORT_PAGE, type SupportRoomRow } from '../../services/admin';
 import { useSupportRoom, SupportThread, SupportComposer } from './AdminSupportThread';
 
 export default function AdminSupportPage() {
@@ -25,15 +26,27 @@ export default function AdminSupportPage() {
   const activeUser = params.get('user') ? Number(params.get('user')) : null;
 
   const [rows, setRows] = useState<SupportRoomRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [shown, setShown] = useState(SUPPORT_PAGE);   // «더 보기» 로 펼친 만큼(실시간 갱신에도 유지)
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
   const { room, roomError, reload: loadRoom } = useSupportRoom(activeId, activeUser);
 
+  const seqRef = useRef(0);
   const loadList = useCallback(async () => {
-    try { setRows((await fetchSupportRooms()).rows); setError(false); }
-    catch { setError(true); }
-    finally { setLoading(false); }
-  }, []);
+    const seq = ++seqRef.current;
+    try {
+      const first = await fetchSupportRooms();
+      const byRoom = new Map(first.rows.map((r) => [r.conversation_id, r]));
+      for (let off = SUPPORT_PAGE; off < shown && off < first.total; off += SUPPORT_PAGE) {
+        (await fetchSupportRooms(off)).rows.forEach((r) => { if (!byRoom.has(r.conversation_id)) byRoom.set(r.conversation_id, r); });
+      }
+      if (seq !== seqRef.current) return;   // 늦게 온 옛 응답이 펼친 목록을 줄이지 않게
+      setRows([...byRoom.values()]); setTotal(first.total); setError(false);
+    } catch { if (seq === seqRef.current) setError(true); }
+    finally { if (seq === seqRef.current) { setLoading(false); setLoadingMore(false); } }
+  }, [shown]);
   useEffect(() => { void loadList(); }, [loadList]);
 
   // 실시간 — 번호 신호만 오므로 서버 값으로 덮는다(250ms 묶기). 열린 방이면 그 방도.
@@ -67,7 +80,7 @@ export default function AdminSupportPage() {
     [name, role ? t(`support.role.${role}`, role) : null].filter(Boolean).join(' · ');
 
   return (
-    <PageShell title={t('support.title', '안내방')} count={rows.length}>
+    <PageShell title={t('support.title', '안내방')} count={total}>
       <Desc>{t('support.desc', '사람마다 하나인 «PlanQ 안내» 방입니다(그 사람과 PlanQ 팀만 봄). Cue 가 먼저 답하고, PlanQ 팀이 이어서 답할 수 있습니다.')}</Desc>
       {loading && <Dim>{t('support.loading', '불러오는 중…')}</Dim>}
       {error && <ErrorText>{t('support.loadFailed', '목록을 불러오지 못했어요')}</ErrorText>}
@@ -90,6 +103,7 @@ export default function AdminSupportPage() {
           </Row>
         ))}
       </List>
+      {!loading && <AdminMoreRow remaining={shown >= total ? 0 : total - rows.length} loading={loadingMore} onMore={() => { setLoadingMore(true); setShown((n) => n + SUPPORT_PAGE); }} testId="admin-support-more" />}
 
       <DetailDrawer open={activeId != null} onClose={close} ariaLabel={t('support.title', '안내방') as string}>
         <DetailDrawer.Header onClose={close}>

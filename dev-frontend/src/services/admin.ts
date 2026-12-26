@@ -134,8 +134,9 @@ export interface SupportRoomDetail {
   /** 보내면 알림이 가는 사람 수(안내방 참여자) */
   participants?: number;
 }
-export async function fetchSupportRooms(): Promise<{ rows: SupportRoomRow[]; total: number }> {
-  const r = await apiFetch('/api/admin/support/rooms?limit=200');
+export const SUPPORT_PAGE = 200;   // 서버 한 번 상한
+export async function fetchSupportRooms(offset = 0): Promise<{ rows: SupportRoomRow[]; total: number }> {
+  const r = await apiFetch(`/api/admin/support/rooms?limit=${SUPPORT_PAGE}&offset=${offset}`);
   const j = await r.json();
   if (!j.success) throw new Error(j.message || 'support rooms failed');
   return { rows: j.data, total: j.pagination?.total ?? j.data.length };

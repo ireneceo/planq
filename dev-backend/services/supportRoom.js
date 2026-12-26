@@ -489,10 +489,10 @@ async function listRoomsForAdmin({ limit = 50, offset = 0 } = {}) {
       JOIN conversations c ON c.id = sr.conversation_id
       JOIN users u ON u.id = sr.user_id
       LEFT JOIN business_members bm ON bm.business_id = sr.business_id AND bm.user_id = sr.user_id
-     ORDER BY (sr.human_requested_at IS NULL), unread = 0, c.last_message_at DESC
+     ORDER BY (sr.human_requested_at IS NULL), unread = 0, c.last_message_at DESC, sr.conversation_id DESC
      LIMIT :lim OFFSET :off`, { replacements: { lim, off }, type: sequelize.QueryTypes.SELECT });
   const [[{ total }]] = await sequelize.query(
-    'SELECT COUNT(*) total FROM support_rooms sr JOIN businesses b ON b.id = sr.business_id AND b.deleted_at IS NULL WHERE sr.user_id IS NOT NULL');
+    'SELECT COUNT(*) total FROM support_rooms sr JOIN businesses b ON b.id = sr.business_id AND b.deleted_at IS NULL JOIN conversations c ON c.id = sr.conversation_id JOIN users u ON u.id = sr.user_id');
   return {
     rows: rows.map((r) => ({
       business_id: r.business_id, user_id: r.user_id, conversation_id: r.conversation_id,
