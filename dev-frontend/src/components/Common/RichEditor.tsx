@@ -15,6 +15,8 @@ import TaskItem from '@tiptap/extension-task-item';
 // (문서 에디터 PostEditor 에는 있었다 — 같은 앱인데 화면마다 되고 안 됐다.)
 import { PqTable } from '../Docs/pqTable';
 import { pqTableCss } from '../../styles/pqTableCss';
+import { richTextCss } from '../../styles/richTextCss';
+import { checklistEditorCss } from '../Docs/editorChecklist';
 import { TableRow } from '@tiptap/extension-table-row';
 import { PqTableCell, PqTableHeader } from '../Docs/editorTableCellFill';
 import { handleMarkdownPaste } from '../../utils/markdownPaste';
@@ -380,6 +382,8 @@ export default function RichEditor({
               onMouseDown={(e) => { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 1 }).run(); }}>H1</ToolBtn>
             <ToolBtn type="button" $active={editor.isActive('heading', { level: 2 })} title={t('editor.heading2', { defaultValue: '제목 2' }) as string}
               onMouseDown={(e) => { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 2 }).run(); }}>H2</ToolBtn>
+            <ToolBtn type="button" $active={editor.isActive('heading', { level: 3 })} title={t('editor.heading3', { defaultValue: '제목 3' }) as string}
+              onMouseDown={(e) => { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 3 }).run(); }}>H3</ToolBtn>
           </TGroup>
           <TSep />
           <TGroup>
@@ -556,33 +560,16 @@ const LinkInput = styled.input`
 const EditorShell = styled.div<{ $mh: number; $ro?: boolean }>`
   border:1px solid #E2E8F0;border-radius:10px;background:#FFF;display:flex;flex-direction:column;
   & .pq-editor-body{
-    outline:none;padding:14px 16px;min-height:${p => p.$mh}px;font-size:0.875rem;line-height:1.65;color:#0F172A;
-    overflow-wrap:anywhere;word-break:break-word;
+    outline:none;padding:14px 16px;min-height:${p => p.$mh}px;
+    /* 제목·줄간격·문단 간격·할 일 칸 — 문서 편집기와 같은 한 벌(styles/richTextCss). 여기에 다시 적지 않는다 */
+    ${richTextCss}${checklistEditorCss}
   }
-  & .pq-editor-body > * + *{margin-top:8px;}
-  & .pq-editor-body p{margin:0;}
   & .pq-editor-body p.is-editor-empty:first-child::before{content:attr(data-placeholder);color:#94A3B8;float:left;height:0;pointer-events:none;}
-  & .pq-editor-body h1{font-size:1.5rem;font-weight:700;margin:16px 0 4px;line-height:1.2;}
-  & .pq-editor-body h2{font-size:1.1875rem;font-weight:700;margin:12px 0 4px;line-height:1.3;}
-  & .pq-editor-body h3{font-size:1rem;font-weight:700;margin:10px 0 4px;line-height:1.4;}
-  & .pq-editor-body ul,& .pq-editor-body ol{padding-left:22px;}
-  & .pq-editor-body ul[data-type="taskList"]{padding-left:4px;list-style:none;}
-  & .pq-editor-body ul[data-type="taskList"] li{display:flex;align-items:flex-start;gap:6px;}
-  & .pq-editor-body ul[data-type="taskList"] li > label{margin-top:3px;}
-  & .pq-editor-body ul[data-type="taskList"] li > label input{accent-color:#14B8A6;}
-  & .pq-editor-body ul[data-type="taskList"] li > div{flex:1;}
-  & .pq-editor-body ul[data-type="taskList"] li[data-checked="true"] > div{color:#94A3B8;text-decoration:line-through;}
-  & .pq-editor-body blockquote{border-left:3px solid #14B8A6;padding:4px 12px;color:#475569;background:#F0FDFA;border-radius:4px;}
-  & .pq-editor-body code{background:#F1F5F9;padding:1px 4px;border-radius:3px;font-family:monospace;font-size:0.75rem;}
-  & .pq-editor-body pre{background:#0F172A;color:#E2E8F0;padding:12px 14px;border-radius:8px;overflow-x:auto;font-family:monospace;font-size:0.75rem;line-height:1.5;}
-  & .pq-editor-body pre code{background:transparent;color:inherit;padding:0;}
-  & .pq-editor-body hr{border:none;border-top:1px solid #E2E8F0;margin:14px 0;}
   & .pq-editor-body img{max-width:100%;border-radius:8px;display:block;margin:4px 0;}
   /* #378 — 끌어서 크기 조절 손잡이. Q docs 와 **같은 규칙**을 쓴다(단일 원천).
      읽기전용에서는 끄지 않으면 선택 아웃라인만 그려진다 — 못 끄는 손잡이는 거짓말이다.
      PostEditor 의 $editable 게이트와 같은 자리 (주석에 백틱을 쓰면 이 템플릿이 거기서 끊긴다). */
   & .pq-editor-body{ ${p => resizableImageCss(!p.$ro)} }
-  & .pq-editor-body a{color:#0D9488;text-decoration:underline;text-decoration-color:#99F6E4;text-underline-offset:3px;}
   /* 표 (#151) — 문서 편집기와 같은 조각 한 벌(styles/pqTableCss, 2026-11-04). 넓은 표는 래퍼 안 가로 스크롤 */
   & .pq-editor-body { ${pqTableCss} }
   & .pq-editor-body ::selection{background:#CCFBF1;}

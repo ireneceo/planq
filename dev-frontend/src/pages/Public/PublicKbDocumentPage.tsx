@@ -8,9 +8,10 @@ import { useTranslation } from 'react-i18next';
 import { getAccessToken } from '../../contexts/AuthContext';
 import SharePasswordPrompt from './SharePasswordPrompt';
 import ExpiredShareLink from '../../components/Common/ExpiredShareLink';
-import { sanitizeRichText } from '../../utils/sanitizeHtml';
+import { richHtmlForView } from '../../utils/sanitizeHtml';
 // 링크를 열어 둔 채 원본이 바뀌면 보이는 것도 바뀐다(공개 페이지 공통 계약)
 import { usePublicRevalidate } from '../../hooks/usePublicRevalidate';
+import { richTextViewCss } from '../../styles/richTextCss';
 
 interface KbPreview {
   // 서버가 조립한 PDF 주소 — 비밀번호 걸린 문서는 서명이 붙어 온다
@@ -33,7 +34,7 @@ interface KbPreview {
 // KB body 는 HTML 문자열. 옛 plain text 도 안 깨지게 <p> wrap.
 // 공개 페이지 — 사용자 작성 HTML 은 반드시 정화 후 렌더 (여태 원문 그대로 넣어 script/onerror 가 실행 가능했다)
 function toHtml(v: string): string {
-  return sanitizeRichText(v);
+  return richHtmlForView(v);
 }
 
 const PublicKbDocumentPage = () => {
@@ -171,23 +172,7 @@ const CustomLink = styled.a`
   overflow-wrap: anywhere; word-break: break-word;
   &:hover { color: #0F766E; }
 `;
-const Body = styled.div`
-  font-size: 0.875rem; color: #334155; line-height: 1.7;
-  overflow-wrap: anywhere; word-break: break-word;
-  & p { margin: 0 0 10px; }
-  & p:last-child { margin-bottom: 0; }
-  /* Enter 로 만든 빈 줄(<p></p>)은 높이가 0 이라 접혀 보였다 — 한 줄 자리를 지킨다(편집기와 같은 모양) */
-  & p:empty::before { content: '\\00a0'; }
-  & ul, & ol { padding-left: 22px; margin: 8px 0; }
-  & h1 { font-size: 1.375rem; font-weight: 700; margin: 16px 0 6px; }
-  & h2 { font-size: 1.125rem; font-weight: 700; margin: 14px 0 6px; }
-  & h3 { font-size: 0.9375rem; font-weight: 700; margin: 12px 0 4px; }
-  & img { max-width: 100%; height: auto; border-radius: 8px; margin: 8px 0; }
-  & a { color: #0D9488; text-decoration: underline; overflow-wrap: anywhere; }
-  & table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 0.8125rem; }
-  & td, & th { border: 1px solid #E2E8F0; padding: 8px 10px; }
-  & blockquote { border-left: 3px solid #14B8A6; padding: 4px 12px; background: #F0FDFA; border-radius: 0 6px 6px 0; color: #475569; }
-`;
+const Body = styled.div`${richTextViewCss}`;
 const CustomSection = styled.div`
   margin-top: 24px; padding-top: 20px; border-top: 1px solid #E2E8F0;
   display: flex; flex-direction: column; gap: 12px;

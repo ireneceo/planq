@@ -73,4 +73,45 @@ function inlineMailTableStyles(html) {
   return out;
 }
 
-module.exports = { inlineMailTableStyles, TABLE_STYLE, TH_STYLE, TD_STYLE };
+// ─── 글 서식 (2026-12-27) ───
+//   메일에는 앱 CSS 가 없어 받는 쪽 메일앱 기본값으로 그려졌다 — 문단 사이가 쓰던 화면보다 벌어지고,
+//   엔터를 두 번 쳐 띄운 빈 줄(<p></p>)은 높이가 0 이라 **사라졌다**. 쓰는 칸과 같은 값을 인라인으로 싣는다
+//   (화면 정본 dev-frontend/src/styles/richTextCss.ts · 숫자를 바꾸면 같이 바꾼다).
+//   ★ **사용자가 우리 편집기로 쓴 글(본문·서명)에만** 부른다. 전달 원문·인용문에는 부르지 않는다 — 남의 디자인이다.
+//   ★ 글자색은 넣지 않는다 — 받는 쪽 어두운 화면에서 안 보이게 된다. 이미 있는 style 은 언제나 이긴다(mergeStyle).
+const TEXT_MARK = 'data-planq-text';
+const TEXT_WRAP_STYLE = 'font-size:14px;line-height:1.65;';
+const BLOCK_STYLE = {
+  p: 'margin:0 0 0.75em;',
+  ul: 'margin:0 0 0.75em;padding-left:1.4em;',
+  ol: 'margin:0 0 0.75em;padding-left:1.4em;',
+  li: 'margin:0 0 0.2em;',
+  h1: 'font-size:2em;font-weight:700;line-height:1.25;margin:0.9em 0 0.25em;',
+  h2: 'font-size:1.5em;font-weight:700;line-height:1.3;margin:0.9em 0 0.33em;',
+  h3: 'font-size:1.25em;font-weight:700;line-height:1.35;margin:0.8em 0 0.4em;',
+  blockquote: 'margin:0 0 0.75em;padding:4px 12px;border-left:3px solid #14B8A6;',
+};
+
+/** @param {{wrap?: boolean}} opts wrap=false — 글자 크기를 바깥이 정하는 곳(서명) */
+function inlineMailTextStyles(html, { wrap = true } = {}) {
+  const src = String(html || '');
+  if (!src.trim() || src.includes(TEXT_MARK) || /<(html|body)\b/i.test(src)) return src;
+  let tight = 0;      // li·td·th 안 — 문단 여백 0
+  let first = true;   // 첫 블록이 제목이면 위 여백 0
+  const out = src
+    .replace(/<p\b([^>]*)>\s*<\/p>/gi, '<p$1><br></p>')
+    .replace(/<(\/?)(p|h[1-3]|ul|ol|li|td|th|blockquote)\b[^>]*>/gi, (tag, close, name) => {
+      const n = name.toLowerCase();
+      const cell = n === 'li' || n === 'td' || n === 'th';
+      if (close) { if (cell) tight = Math.max(0, tight - 1); return tag; }
+      let style = BLOCK_STYLE[n] || '';
+      if (tight > 0 && (n === 'p' || n === 'ul' || n === 'ol')) style = style.replace('margin:0 0 0.75em;', 'margin:0;');
+      if (first && /^h/.test(n)) style = style.replace(/margin:[\d.]+em/, 'margin:0');
+      first = false;
+      if (cell) tight += 1;
+      return style ? mergeStyle(tag, style) : tag;
+    });
+  return wrap ? `<div ${TEXT_MARK}="1" style="${TEXT_WRAP_STYLE}">${out}</div>` : out;
+}
+
+module.exports = { inlineMailTextStyles, inlineMailTableStyles, TABLE_STYLE, TH_STYLE, TD_STYLE };

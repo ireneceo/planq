@@ -13,11 +13,12 @@ import { getAccessToken } from '../../contexts/AuthContext';
 import SharePasswordPrompt from './SharePasswordPrompt';
 import PublicPageShell, { PublicCenter, PublicWorkspaceLabel } from '../../components/Layout/PublicPageShell';
 import ExpiredShareLink from '../../components/Common/ExpiredShareLink';
-import { sanitizeRichText } from '../../utils/sanitizeHtml';
+import { richHtmlForView } from '../../utils/sanitizeHtml';
 import { formatPublicDate } from '../../utils/dateFormat';
 // 링크를 열어 둔 채 원본이 바뀌면 보이는 것도 바뀐다(공개 페이지 공통 계약)
 import { usePublicRevalidate } from '../../hooks/usePublicRevalidate';
 import PublicAttachmentList from '../../components/Common/PublicAttachmentList';
+import { richTextViewCss } from '../../styles/richTextCss';
 
 // #99b — 공개 페이지 날짜는 보는 사람 로케일로. (여태 '2026-07-11' 원본 문자열이 그대로 노출)
 //   ★ 2026-09-10 — 여기 지역 선언으로 두었더니 게스트 화면이 이 수리를 못 받았다.
@@ -141,14 +142,14 @@ const PublicTaskPage = () => {
         {hasRichContent(task.description) && (
           <Section>
             <SectionLabel>{t('public.task.description', { defaultValue: '설명' }) as string}</SectionLabel>
-            <DescBox dangerouslySetInnerHTML={{ __html: sanitizeRichText(task.description) }} />
+            <DescBox dangerouslySetInnerHTML={{ __html: richHtmlForView(task.description) }} />
           </Section>
         )}
 
         {hasRichContent(task.body) && (
           <Section data-testid="public-task-deliverable">
             <SectionLabel>{t('public.task.deliverable', { defaultValue: '결과물' }) as string}</SectionLabel>
-            <DescBox dangerouslySetInnerHTML={{ __html: sanitizeRichText(task.body || '') }} />
+            <DescBox dangerouslySetInnerHTML={{ __html: richHtmlForView(task.body || '') }} />
           </Section>
         )}
         {(task.prev_versions_count || 0) > 0 && (
@@ -228,11 +229,8 @@ const StatusPill = styled.span`display: inline-flex; padding: 3px 10px; font-siz
 const MetaItem = styled.span`font-size: 0.75rem; color: #64748B;`;
 const Section = styled.section`margin: 16px 0;`;
 const SectionLabel = styled.div`font-size: 0.6875rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;`;
-const DescBox = styled.div`font-size: 0.8125rem; color: #334155; line-height: 1.6; padding: 12px 14px; background: #F8FAFC; border-radius: 8px;
-  p { margin: 0 0 8px; } p:last-child { margin-bottom: 0; }
-  ul, ol { margin: 0 0 8px; padding-left: 20px; }
-  img { max-width: 100%; height: auto; border-radius: 6px; }
-  a { color: #0F766E; text-decoration: underline; }
+const DescBox = styled.div`padding: 12px 14px; background: #F8FAFC; border-radius: 8px;
+  ${richTextViewCss}
 `;
 const Grid = styled.div`display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0;
   @media (max-width: 480px) { grid-template-columns: 1fr; }`;

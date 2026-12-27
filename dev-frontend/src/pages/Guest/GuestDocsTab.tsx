@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import { postContentToSafeHtml } from '../../utils/postContentHtml';
 import { withImageCtxJson } from '../../utils/imageCtx';
-import { postContentTableCss } from '../../styles/postContentView';
+import { richTextViewCss } from '../../styles/richTextCss';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
@@ -213,10 +213,5 @@ export const CloseBtn = styled.button`
 `;
 export const DocBody = styled.div`
   flex:1;min-height:0;overflow-y:auto;padding:16px 20px calc(20px + env(safe-area-inset-bottom));
-  font-size:0.875rem;line-height:1.7;color:#0f172a;
-  img{max-width:100%;height:auto;}
-  /* 표 규격은 공용 조각 한 벌 — 각자 쓰면 갈라진다(2026-09-13) */
-  ${postContentTableCss}
-  h1,h2,h3{margin:14px 0 6px;}
-  ul,ol{padding-left:20px;}
+  ${richTextViewCss}
 `;

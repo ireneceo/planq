@@ -7,7 +7,7 @@
 //   - 진짜 1줄 리스트 + 우측 DetailDrawer
 //   - 카운트 0 카테고리 자동 숨김
 import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
-import { sanitizeRichText } from '../../utils/sanitizeHtml';
+import { richHtmlForView } from '../../utils/sanitizeHtml';
 import { saveLocalFile } from '../../services/downloadManager';
 import { useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
@@ -69,6 +69,7 @@ import { isEnterAction } from '../../utils/imeKey';
 import { formatDay, formatDayTime } from '../../utils/dateFormat';
 import { CtaPlus, phoneIconOnly } from '../../components/Common/headerCta';
 import { pickableMembers } from '../../utils/pickableMembers';
+import { richTextViewCss } from '../../styles/richTextCss';
 
 // N+64 — 옛 ENUM 6 (i18n cat.{key} 라벨 보유, fallback 표시용). 자유 카테고리는 string 그대로.
 const CATEGORIES: KbCategory[] = [...LEGACY_KB_CATEGORIES];
@@ -2080,7 +2081,7 @@ const DrawerBodyEdit: React.FC<{
     const isHtml = /<[a-z][\s\S]*>/i.test(v);
     // ★ 공개 KB 페이지 2곳은 정화를 태우는데 **워크스페이스 내부 화면만 빠져 있었다**
     //   (2026-09-02 보안감사). 같은 데이터를 그리면 같은 정화를 태운다.
-    const html = sanitizeRichText(isHtml ? v : `<p>${v.replace(/\n/g, '<br/>')}</p>`);
+    const html = richHtmlForView(isHtml ? v : `<p>${v.replace(/\n/g, '<br/>')}</p>`);
     return <><BodyClickable onClick={onBodyClick} dangerouslySetInnerHTML={{ __html: html }} />{lightbox}</>;
   }
   return (
@@ -2102,19 +2103,10 @@ const DrawerBodyEdit: React.FC<{
 };
 
 const BodyClickable = styled.div`
-  font-size: 0.8125rem; color: #334155; line-height: 1.6;
-  word-break: break-word; overflow-wrap: anywhere;
-  padding: 10px 12px; background: #F8FAFC; border-radius: 6px;
-  cursor: text;
+  padding: 10px 12px; background: #F8FAFC; border-radius: 6px; cursor: text;
   &:hover { background: #F0FDFA; }
-  & p { margin: 0 0 8px; }
-  & img { cursor: zoom-in; max-width: 100%; height: auto; border-radius: 6px; }
-  & p:last-child { margin-bottom: 0; }
-  /* Enter 로 만든 빈 줄(<p></p>)은 높이가 0 이라 접혀 보였다 — 한 줄 자리를 지킨다(편집기와 같은 모양) */
-  & p:empty::before { content: '\\00a0'; }
-  & ul, & ol { padding-left: 20px; margin: 6px 0; }
-  & img { max-width: 100%; height: auto; }
-  & a { overflow-wrap: anywhere; }
+  ${richTextViewCss}
+  & img { cursor: zoom-in; border-radius: 6px; }
 `;
 const BodyEditWrap = styled.div`
   border: 1px solid #14B8A6; border-radius: 8px;

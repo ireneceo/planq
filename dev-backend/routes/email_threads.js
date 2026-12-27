@@ -23,7 +23,7 @@ const { successResponse, errorResponse, parsePagination, paginatedResponse } = r
 const { stripEmbeddedImages, extractEmbeddedImage, restoreEmbeddedImages } = require('../services/emailInlineData');
 const { applyMemberDisplayName, getMemberNameMap } = require('../services/displayName');
 const { sendMail, deliveryFromSendResult } = require('../services/emailSend');
-const { inlineMailTableStyles } = require('../services/emailHtmlInline');
+const { inlineMailTableStyles, inlineMailTextStyles } = require('../services/emailHtmlInline');
 const { buildQuote, buildForwardHeader, isolateForwardedHtml } = require('../services/emailQuote');
 // 폴더 정의·정렬은 services/mailFolders 가 단일 원천 (리스트 라우트 + 벌크 처리 공용)
 const { folderWhere, searchFolderWhere, folderOf, sentOrder, sentViaWhere, normalizeSentVia, receivedOrder, receivedAtAttribute, BULK_FOLDERS } = require('../services/mailFolders');
@@ -1305,7 +1305,7 @@ router.post('/:businessId/email-threads/:id/forward',
       if (attDenied) return errorResponse(res, 'attachment_not_allowed', 403, 'attachment_not_allowed');
       const subj = String(subject || '').trim() || `Fwd: ${srcMsg.subject || ''}`;
       // 상세 응답이 base64 이미지를 `cid:planq-embed-N` 자리표시자로 바꿔 내려주므로 원본에서 되채운다.
-      let composedHtml = String(body_html || '');
+      let composedHtml = inlineMailTextStyles(body_html);   // 내가 쓴 글만 — 원문은 아래에서 손대지 않고 붙는다
       if (includeOriginal) {
         // 인용 머리말은 답장과 같은 관문(buildForwardHeader) — ko/en + Asia/Seoul.
         //   옛 조립부는 toISOString() 이라 **UTC 로 9시간 어긋났고** 문구도 영어 고정이었다.

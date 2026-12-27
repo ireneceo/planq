@@ -129,7 +129,13 @@ export function buildMailSrcDoc(
   //   ★ 완성 문서(뉴스레터 템플릿)에는 절대 적용하지 않는다 — 발신자 디자인을 덮으면 레이아웃이 깨진다.
   const fragStyle = isFragment
     ? "<style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans KR',sans-serif;"
-      + 'font-size:0.875rem;line-height:1.6;color:#0F172A;padding:2px 14px 12px 0;}</style>'
+      + 'font-size:0.875rem;line-height:1.65;color:#0F172A;padding:2px 14px 12px 0;}'
+      // 글 서식은 쓰는 칸과 같은 값(styles/richTextCss). :where 라 보낸 사람이 적은 서식(인라인·클래스)이 언제나 이긴다.
+      + ':where(p,ul,ol){margin:0 0 0.75em;}:where(ul,ol){padding-left:1.4em;}:where(li>p,td>p,th>p,li>ul,li>ol){margin:0;}'
+      + ':where(h1,h2,h3){font-weight:700;line-height:1.3;}'
+      + ':where(h1){font-size:2em;margin:0.9em 0 0.25em;}:where(h2){font-size:1.5em;margin:0.9em 0 0.33em;}:where(h3){font-size:1.25em;margin:0.8em 0 0.4em;}'
+      + ':where(body)>:where(h1,h2,h3):first-child{margin-top:0;}'
+      + "p:empty::before{content:'\\00a0';}</style>"
     : '';
   const hasDoc = /<body[\s>]/i.test(safe);
   if (hasDoc) {

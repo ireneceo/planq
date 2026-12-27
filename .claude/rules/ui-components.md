@@ -114,3 +114,14 @@ paths:
 
 ---
 
+---
+
+## 글 본문 서식은 한 벌이다 — `styles/richTextCss` (2026-12-27 박제)
+
+> Irene: *"메일 보내기 받기 여러 작성폼에서 문서 다른 에디터 다 글의 제목표시 줄간격 등이 통일된 상태에 가독성있게 되어 있어야 하는데 제대로 정돈되어 있지 않은 곳이 너무 많아."*
+
+- **기준**: 본문 0.875rem · 줄간격 1.65 · 문단 사이 0.75em · 제목 2 / 1.5 / 1.25em · 제목은 아래 글에 더 붙는다. 문서 편집기에서 정해 둔 값(10-29 · 11-04)을 전체로 넓혔다.
+- 편집기(PostEditor·RichEditor)는 `richTextCss`, 저장된 글 보기 화면은 `richTextViewCss` + `richHtmlForView()`(정화 + 표 스크롤 상자), 서명본은 `signedBodyCss`. 화면은 상자 여백·배경만 적는다.
+- 조각은 **글 블록의 바로 위 부모**에 붙인다(간격이 `> * + *`).
+- 짝(숫자를 바꾸면 넷을 같이): 화면 `styles/richTextCss.ts` · 받은 메일 `QMail/mailSrcDoc.ts` · 보내는 메일 `services/emailHtmlInline.inlineMailTextStyles` · PDF `utils/richTextCss.js`. 가드 `--category=richtext`.
+- 보내는 메일에는 **우리 편집기로 쓴 글과 서명에만** 인라인을 입힌다 — 전달 원문·인용문·완성 문서(뉴스레터)는 손대지 않는다. 글자색은 싣지 않는다(받는 쪽 어두운 화면).

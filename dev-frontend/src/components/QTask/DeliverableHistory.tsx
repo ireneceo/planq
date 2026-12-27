@@ -14,8 +14,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
-import { sanitizeRichText } from '../../utils/sanitizeHtml';
+import { richHtmlForView } from '../../utils/sanitizeHtml';
 import { formatDayTime } from '../../utils/dateFormat';
+import { richTextViewCss } from '../../styles/richTextCss';
 
 type Outcome = 'approved' | 'revision' | 'pending';
 
@@ -174,7 +175,7 @@ const DeliverableHistory: React.FC<Props> = ({ taskId, canRestore, onRestored, o
                     ? <Muted>{t('deliv.noSnapshot', '이 회차는 결과물 박제 기능이 생기기 전이라 본문이 없습니다.')}</Muted>
                     : bodyCache[v.id] === undefined
                       ? <Muted>{t('deliv.loading', '불러오는 중…')}</Muted>
-                      : <Rendered dangerouslySetInnerHTML={{ __html: sanitizeRichText(bodyCache[v.id]) }} />}
+                      : <Rendered dangerouslySetInnerHTML={{ __html: richHtmlForView(bodyCache[v.id]) }} />}
                   {/* 쓰기 상태일 때만 낸다. 읽기 상태(컨펌 중·완료)에서는 서버가 막고(body_locked),
                       무엇보다 닫힌 결과물이 조용히 바뀌는 문이 되어선 안 된다. */}
                   {canRestore && v.has_body && (
@@ -252,10 +253,8 @@ const Preview = styled.div`
   background:#fff;border:1px solid #E2E8F0;border-radius:8px;
 `;
 const Rendered = styled.div`
-  font-size:0.84375rem;line-height:1.65;color:#0F172A;max-height:40vh;overflow-y:auto;
-  img{max-width:100%;height:auto;}
-  table{width:100%;border-collapse:collapse;}
-  td,th{border:1px solid #E2E8F0;padding:4px 6px;}
+  max-height:40vh;overflow-y:auto;
+  ${richTextViewCss}
 `;
 const RestoreBtn = styled.button`
   align-self:flex-start;height:2.25rem;padding:0 14px;

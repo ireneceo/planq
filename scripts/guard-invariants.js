@@ -3752,6 +3752,31 @@ function checkMenuDefault() {
 }
 
 // ═══════════════════════════════════════════════
+// richtext — 글 본문 서식(제목 크기·간격)은 styles/richTextCss 한 벌 (2026-12-27 Irene «글의 제목표시 줄간격 등이 통일된 상태»)
+//   화면마다 h1·p 를 따로 적어 같은 글이 열두 모양이었다. 화면·메일·PDF 의 숫자가 갈라지는 것도 여기서 막는다.
+// ═══════════════════════════════════════════════
+function checkRichText() {
+  const bad = [];
+  const OWN = /(styles\/richTextCss\.ts|QMail\/mailSrcDoc\.ts|QMail\/openMailWindow\.ts|Docs\/docFocusStyles\.ts)$/;
+  const RULE = /(^|[\s;}`&])h1\s*(,\s*&?\s*h[2-4]\s*)*\{[^}]*(font-size|margin)/;
+  for (const f of walk(path.join(ROOT, 'dev-frontend', 'src'), ['.ts', '.tsx'])) {
+    const r = path.relative(ROOT, f);
+    if (OWN.test(r)) continue;
+    fs.readFileSync(f, 'utf-8').split('\n').forEach((ln, i) => {
+      if (RULE.test(ln)) bad.push(`${r}:${i + 1}  ${ln.trim().slice(0, 100)} — styles/richTextCss 의 조각을 붙인다`);
+    });
+  }
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf-8');
+  for (const p of ['dev-frontend/src/styles/richTextCss.ts', 'dev-frontend/src/pages/QMail/mailSrcDoc.ts', 'dev-backend/services/emailHtmlInline.js', 'dev-backend/utils/richTextCss.js']) {
+    const t = read(p);
+    for (const [name, re] of [['제목1 2em', /h1.{0,12}font-size: ?2em/], ['제목2 1.5em', /h2.{0,12}font-size: ?1\.5em/], ['제목3 1.25em', /h3.{0,18}font-size: ?1\.25em/], ['줄간격 1.65', /line-height: ?1\.65/], ['문단 0.75em', /0\.75em/]]) {
+      if (!re.test(t)) bad.push(`${p}: ${name} 이 없다 — 네 곳의 숫자를 같이 바꾼다`);
+    }
+  }
+  report('richtext', '글 본문 서식은 한 벌(styles/richTextCss) — 화면별 제목 규칙 0 · 화면/메일/PDF 숫자 일치', bad.length === 0, bad);
+}
+
+// ═══════════════════════════════════════════════
 // mailviewers — 메일함 «볼 수 있나» 는 services/mailViewers 한 곳 (2026-12-19 · 설계 docs/MAIL_VIEWER_LIST_DESIGN.md §7 A1)
 //   «공용 ∪ 내 개인» 술어를 손으로 다시 쓰면 «고른 사람만» 메일함이 그 길로 명단 밖에 열린다(옛 손 복사 7곳).
 // ═══════════════════════════════════════════════
@@ -4845,6 +4870,7 @@ const CATEGORIES = {
   mailread: checkMailRead,
   platformrole: checkPlatformRole,
   mailviewers: checkMailViewers,
+  richtext: checkRichText,
   leavetypes: checkLeaveTypes,
   navmenu: checkNavMenu,
   i18n: checkI18n,

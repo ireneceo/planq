@@ -6,9 +6,10 @@ import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PublicPageShell, { PublicCenter, PublicWorkspaceLabel, PublicTitle, PublicMeta, PublicBtn } from '../../components/Layout/PublicPageShell';
 import ExpiredShareLink from '../../components/Common/ExpiredShareLink';
-import { sanitizeRichText } from '../../utils/sanitizeHtml';
+import { richHtmlForView } from '../../utils/sanitizeHtml';
 // 링크를 열어 둔 채 원본이 바뀌면 보이는 것도 바뀐다(공개 페이지 공통 계약)
 import { usePublicRevalidate } from '../../hooks/usePublicRevalidate';
+import { richTextViewCss } from '../../styles/richTextCss';
 
 interface BundleDoc {
   id: number;
@@ -30,7 +31,7 @@ interface BundleData {
 
 // 공개 페이지 — 사용자 작성 HTML 은 반드시 정화 후 렌더 (여태 원문 그대로 넣어 script/onerror 가 실행 가능했다)
 function toHtml(v: string): string {
-  return sanitizeRichText(v);
+  return richHtmlForView(v);
 }
 function toSnippet(v: string | null): string {
   if (!v) return '';
@@ -162,23 +163,7 @@ const BackInline = styled.button`
   font-size: 0.8125rem; font-weight: 600; color: #0F766E;
   &:hover { text-decoration: underline; }
 `;
-const Body = styled.div`
-  font-size: 0.875rem; color: #334155; line-height: 1.7;
-  overflow-wrap: anywhere; word-break: break-word;
-  & p { margin: 0 0 10px; }
-  & p:last-child { margin-bottom: 0; }
-  /* Enter 로 만든 빈 줄(<p></p>)이 접히지 않게 — 단건 공유 페이지·상세와 같게 */
-  & p:empty::before { content: '\\00a0'; }
-  & ul, & ol { padding-left: 22px; margin: 8px 0; }
-  & h1 { font-size: 1.375rem; font-weight: 700; margin: 16px 0 6px; }
-  & h2 { font-size: 1.125rem; font-weight: 700; margin: 14px 0 6px; }
-  & h3 { font-size: 0.9375rem; font-weight: 700; margin: 12px 0 4px; }
-  & img { max-width: 100%; height: auto; border-radius: 8px; margin: 8px 0; }
-  & a { color: #0D9488; text-decoration: underline; overflow-wrap: anywhere; }
-  & table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 0.8125rem; }
-  & td, & th { border: 1px solid #E2E8F0; padding: 8px 10px; }
-  & blockquote { border-left: 3px solid #14B8A6; padding: 4px 12px; background: #F0FDFA; border-radius: 0 6px 6px 0; color: #475569; }
-`;
+const Body = styled.div`${richTextViewCss}`;
 const Hint = styled.div`font-size: 0.8125rem; color: #94A3B8; padding: 12px 0;`;
 const ErrorTitle = styled.div`font-size: 1.125rem; font-weight: 700; color: #0F172A; margin-bottom: 8px;`;
 const List = styled.div`display: flex; flex-direction: column; gap: 8px;`;

@@ -881,7 +881,7 @@ export const MessageBodyText = styled.div`
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   font-family: -apple-system, sans-serif;
-  line-height: 1.6;
+  line-height: 1.65;
 `;
 export const Attachments = styled.div`
   padding: 10px 0 2px;

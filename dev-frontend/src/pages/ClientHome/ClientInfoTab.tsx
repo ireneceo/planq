@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
+import { richTextViewCss } from '../../styles/richTextCss';
 import { apiFetch } from '../../contexts/AuthContext';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
@@ -16,7 +17,7 @@ import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { onSocket } from '../../services/socket';
-import { sanitizeRichText } from '../../utils/sanitizeHtml';
+import { richHtmlForView } from '../../utils/sanitizeHtml';
 import { formatPublicDate } from '../../utils/dateFormat';
 import SearchBox from '../../components/Common/SearchBox';
 import { FilterBar, FilterSearchSlot } from '../../components/Common/filterBar';
@@ -161,7 +162,7 @@ export default function ClientInfoTab({ apiBase }: Props) {
                   )}
                   {doc.body && doc.body.trim() && (
                     // 정화를 지난 HTML 만 넣는다(utils/sanitizeHtml) — 링크는 새 탭·noopener 로 바꾼다
-                    <div dangerouslySetInnerHTML={{ __html: withSafeLinks(sanitizeRichText(doc.body)) }} />
+                    <KbText dangerouslySetInnerHTML={{ __html: withSafeLinks(richHtmlForView(doc.body)) }} />
                   )}
                 </DocBody>
               )}
@@ -185,6 +186,8 @@ function withSafeLinks(html: string) {
   return html.replace(/<a\s/gi, '<a target="_blank" rel="noopener noreferrer" ');
 }
 
+// 글 본문 — 간격은 글 블록 바로 위 부모에서 준다(styles/richTextCss)
+const KbText = styled.div`${richTextViewCss}`;
 const Fields = styled.dl`
   display:grid;grid-template-columns:minmax(88px, max-content) 1fr;gap:8px 14px;margin:0 0 16px;
   padding:12px 14px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;

@@ -31,8 +31,8 @@ function renderDocHtml(d) {
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">`
     + `<meta name="viewport" content="width=device-width, initial-scale=1">`
     + `<title>${title}</title>`
-    + `<style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:820px;margin:40px auto;padding:0 20px;color:#0F172A;line-height:1.7}h1{font-size:24px;border-bottom:1px solid #E2E8F0;padding-bottom:12px}img{max-width:100%}</style>`
-    + `</head><body><h1>${title}</h1>${body}</body></html>`;
+    + `<style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:820px;margin:40px auto;padding:0 20px;color:#0F172A;font-size:14px;line-height:1.65}.pq-title{font-size:24px;border-bottom:1px solid #E2E8F0;padding-bottom:12px}img{max-width:100%}${require('../utils/richTextCss').richTextCss('.pq-body')}</style>`
+    + `</head><body><h1 class="pq-title">${title}</h1><div class="pq-body">${body}</div></body></html>`;
 }
 
 // 안전한 파일명 + 동명 충돌 접미사

@@ -559,6 +559,16 @@ const TranslatedText = styled.div`
 글자를 span 으로 감싸고 그 span 에 `min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis` 를 건다.
 잘릴 수 있는 제목에는 `title` 로 전체 글자를 같이 둔다.
 
+### 글 본문 서식 — 한 벌 (2026-12-27)
+
+사용자가 쓴 글(문서·업무 설명·메일·지식·공개 화면)은 `styles/richTextCss` 조각만 붙인다. 화면에서 `h1`·`p` 크기나 간격을 다시 적지 않는다.
+
+| 본문 | 줄간격 | 문단 사이 | 제목 1 / 2 / 3 |
+|---|---|---|---|
+| 0.875rem | 1.65 | 0.75em | 2 / 1.5 / 1.25em |
+
+메일·PDF 의 짝 파일과 붙이는 자리는 `.claude/rules/ui-components.md` «글 본문 서식은 한 벌이다».
+
 ## 2. 페이지 레이아웃 (필수 — 2026-04-17 표준화)
 
 **모든 신규 페이지는 아래 2가지 레이아웃 중 하나만 사용한다. 페이지 루트에 직접 styled `<Page>`/`<Header>` 선언 금지.**

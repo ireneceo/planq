@@ -11,7 +11,7 @@ import { usePublicRevalidate } from '../../hooks/usePublicRevalidate';
 // 요약 모양은 노트 화면과 같은 껍데기(2026-12-11 «공유하면 요약이 엉망» — 줄바꿈·요점 점 두 개)
 import { SummaryPoints, SummaryFull, SummaryText, toSummaryPoints } from '../../components/QNote/summaryView';
 import { postContentToSafeHtml } from '../../utils/postContentHtml';
-import { postContentTableCss } from '../../styles/postContentView';
+import { richTextViewCss } from '../../styles/richTextCss';
 
 interface Speaker {
   id: number;
@@ -192,29 +192,7 @@ const ParticipantRole = styled.span`margin-left: 6px; color: #64748B; font-weigh
 const Section = styled.section`margin-top: 28px; padding-top: 16px; border-top: 1px solid #E2E8F0;`;
 const SectionTitle = styled.h2<{ $gap?: boolean }>`font-size: 0.875rem; font-weight: 700; color: #0F172A; margin: ${(p) => (p.$gap ? '20px' : '0')} 0 10px 0;`;
 // 글 메모 본문 — 게스트 문서 열람(GuestDocsTab DocBody)과 같은 글 규격 · 표는 공용 조각
-const MemoBody = styled.div`
-  font-size: 0.875rem; line-height: 1.7; color: #0F172A; overflow-wrap: anywhere;
-  img { max-width: 100%; height: auto; }
-  ${postContentTableCss}
-  h1, h2, h3 { margin: 14px 0 6px; color: #0F172A; }
-  h1 { font-size: 1.125rem; } h2 { font-size: 1rem; } h3 { font-size: 0.9375rem; }
-  h1:first-child, h2:first-child, h3:first-child, p:first-child { margin-top: 0; }
-  p { margin: 0 0 8px; }
-  ul, ol { padding-left: 20px; margin: 0 0 8px; }
-  blockquote { margin: 8px 0; padding-left: 12px; border-left: 3px solid #E2E8F0; color: #475569; }
-  /* 할 일 목록 — 편집기(editorChecklist)의 동그라미 모양을 체크 칸 없이 그린다(정화기가 input 을 지운다) */
-  ul[data-type="taskList"] { list-style: none; padding-left: 2px; }
-  ul[data-type="taskList"] li { display: flex; align-items: flex-start; gap: 8px; margin: 2px 0; }
-  ul[data-type="taskList"] li::before {
-    content: ''; flex-shrink: 0; width: 16px; aspect-ratio: 1 / 1; margin-top: 4px; box-sizing: border-box;
-    border-radius: 50%; border: 1.5px solid #94A3B8; background: #fff;
-  }
-  ul[data-type="taskList"] li[data-checked="true"]::before { background: #14B8A6; border-color: #14B8A6; }
-  ul[data-type="taskList"] li > label { display: none; }
-  ul[data-type="taskList"] li > div { flex: 1; min-width: 0; }
-  ul[data-type="taskList"] li > div > p { margin: 0; }
-  ul[data-type="taskList"] li[data-checked="true"] > div { color: #94A3B8; text-decoration: line-through; }
-`;
+const MemoBody = styled.div`${richTextViewCss}`;
 // 노트 화면 요약 칸(QNotePage SummarySection)과 같은 연회색 바탕
 const SummaryBox = styled.div`
   padding: 16px 20px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px;

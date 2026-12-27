@@ -206,9 +206,10 @@ function appendSignature(html, account, aliasSignatureHtml = null, workspaceSign
     lang: opts.lang || 'ko',
   });
   if (!sig) return html;
+  const { inlineMailTextStyles } = require('./emailHtmlInline');
   const body = String(html || '');
   if (body.includes(SIGNATURE_MARK)) return body;   // 이미 들어 있음 (초안에서 편집한 경우)
-  return `${body}<br><div ${SIGNATURE_MARK}="1" style="margin-top:16px;color:#334155;font-size:13px;">${sig}</div>`;
+  return `${body}<br><div ${SIGNATURE_MARK}="1" style="margin-top:16px;color:#334155;font-size:13px;line-height:1.65;">${inlineMailTextStyles(sig, { wrap: false })}</div>`;
 }
 
 // 이 발송에 **실제로** 붙을 발신자·서명을 계산한다 (#262).

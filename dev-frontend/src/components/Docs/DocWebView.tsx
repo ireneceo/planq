@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import StandardModal from '../Common/StandardModal';
 import type { OverflowItem } from '../Common/OverflowMenu';
 import { postContentToSafeHtml } from '../../utils/postContentHtml';
-import { postContentTableCss } from '../../styles/postContentView';
+import { richTextViewCss } from '../../styles/richTextCss';
 import { hasPageBlocks } from './pageBlockApi';
 
 /** 문서 ⋯ 메뉴 한 줄 + 판. 페이지 블록이 없는 문서면 메뉴 줄도 없다. */
@@ -42,14 +42,5 @@ export function useDocWebView(contentJson: unknown, title: string | undefined): 
 
 const Page = styled.div`
   width: 100%; max-width: 1040px; margin: 0 auto; padding: 8px 0 32px;
-  color: #0F172A; font-size: 1rem; line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere;
-  & .pq-web-body > :first-child { margin-top: 0; }
-  & h1 { font-size: 2rem; line-height: 1.3; margin: 24px 0 12px; }
-  & h2 { font-size: 1.5rem; line-height: 1.35; margin: 20px 0 10px; }
-  & h3 { font-size: 1.2rem; margin: 16px 0 8px; }
-  & p { margin: 8px 0; }
-  & img { max-width: 100%; height: auto; border-radius: 8px; }
-  & a { color: #0F766E; }
-  & blockquote { margin: 12px 0; padding: 4px 14px; border-left: 3px solid #CBD5E1; color: #475569; }
-  ${postContentTableCss}
+  & .pq-web-body { ${richTextViewCss} font-size: 1rem; word-break: keep-all; }
 `;

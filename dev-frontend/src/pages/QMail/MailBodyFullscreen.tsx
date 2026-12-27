@@ -161,6 +161,6 @@ const Body = styled.div`
 const Frame = styled.iframe` width: 100%; height: 100%; border: none; display: block; background: #fff; `;
 const PlainText = styled.pre<{ $zoom: number }>`
   margin: 0; padding: 0;   /* 여백은 Body 가 담당 — 여기에도 주면 이중이 된다 */
-  font: inherit; font-size: ${(p) => 0.875 * p.$zoom}rem; line-height: 1.7; color: #0F172A;
+  font: inherit; font-size: ${(p) => 0.875 * p.$zoom}rem; line-height: 1.65; color: #0F172A;
   white-space: pre-wrap; word-break: break-word;
 `;

@@ -6,6 +6,7 @@ import PanelHeader, { DetailMetaBar, DetailMetaLeft, DetailMetaRight, backButton
 import { FolderRow as AtRow } from './assetTabLayout';
 import { phoneIconOnly } from '../Common/headerCta';
 import { docFocusSurface, docComposeSurface } from './docFocusStyles';
+import { signedBodyCss } from '../../styles/richTextCss';
 
 // ─── styled ─── (Q Note 패턴 — Sidebar + Content 2컬럼 + PanelHeader)
 export const PrintOnlyTitle = styled.h1`
@@ -774,12 +775,7 @@ export const SignedBody = styled.div`
   /* 편집기 보기(PostEditor borderless Body)와 **같은 여백** — 서명 요청이 생겨 서명본으로 바뀌는 순간
      좌우 여백이 사라져 글이 선에 붙었다(2026-10-05 K-DINE 계약서, Irene). 값은 PostEditor 의 12px 24px. */
   padding: 12px 24px;
-  font-size: 0.9375rem; line-height: 1.75; color: #1E293B;
-  h1, h2, h3 { margin: 1.2em 0 0.5em; line-height: 1.35; }
-  p { margin: 0 0 0.75em; }
-  table { border-collapse: collapse; width: 100%; }
-  th, td { border: 1px solid #E2E8F0; padding: 6px 8px; }
-  img { max-width: 100%; }
+  ${signedBodyCss}
   .pq-sig { border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px 12px; margin: 12px 0; min-height: 64px; }
   .pq-sig-cap { font-size: 0.6875rem; font-weight: 700; color: #64748B; margin-bottom: 4px; }
   .pq-sig-empty { color: #94A3B8; font-size: 0.75rem; border-bottom: 1px dashed #CBD5E1; padding-bottom: 14px; }

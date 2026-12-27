@@ -4,9 +4,7 @@
 // ★ 2026-10-08 (0-C C-6) — 이 화면의 공개 서명(이름만 넣으면 서명되던 문)은 없앴다. OTP·이메일 검증이 없는
 //   무인증 쓰기 표면이었다. 서명이 필요하면 Q docs 서명 요청(/sign/:token)으로 받는다.
 import React, { useEffect, useState, useCallback } from 'react';
-import { sanitizeRichText } from '../../utils/sanitizeHtml';
-import { wrapTables } from '../../utils/postContentHtml';
-import { pqTableCss } from '../../styles/pqTableCss';
+import { richHtmlForView } from '../../utils/sanitizeHtml';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
@@ -14,6 +12,7 @@ import { PublicToolbar, PublicBtn } from '../../components/Layout/PublicPageShel
 import ExpiredShareLink from '../../components/Common/ExpiredShareLink';
 // 링크를 열어 둔 채 원본이 바뀌면 보이는 것도 바뀐다(공개 페이지 공통 계약)
 import { usePublicRevalidate } from '../../hooks/usePublicRevalidate';
+import { richTextViewCss } from '../../styles/richTextCss';
 
 interface PublicDoc {
   id: number; title: string; status: string; kind: string;
@@ -79,7 +78,7 @@ const PublicDocPage: React.FC = () => {
         {/* ★ 무인증 공개 페이지다 — 원문을 그대로 넣으면 저장형 XSS 가 로그인 없는 방문자에게 실행된다.
             (2026-09-02 보안감사 실측: 주입한 onerror 가 verbatim 으로 응답에 실렸다.)
             같은 계열 공개 페이지(PublicKbDocumentPage·PublicTaskPage)는 이미 이 함수를 태운다. */}
-        <DocBody dangerouslySetInnerHTML={{ __html: wrapTables(sanitizeRichText(doc.body_html)) }} />
+        <DocBody dangerouslySetInnerHTML={{ __html: richHtmlForView(doc.body_html) }} />
 
         {alreadySigned && (
           <SignBlock $accept={accepted}>
@@ -110,20 +109,13 @@ const Page = styled.div`
 const DocFrame = styled.article`
   max-width: 820px; margin: 32px auto; background: #FFF; border: 1px solid #E2E8F0;
   border-radius: 12px; padding: 48px 56px; box-shadow: 0 4px 12px rgba(0,0,0,0.04);
-  font-size: 0.875rem; line-height: 1.7; color: #0F172A;
-  h1 { font-size: 1.5rem; margin: 0 0 16px 0; }
-  h2 { font-size: 1.0625rem; margin: 28px 0 10px 0; color: #0F172A; }
-  p { margin: 0 0 12px 0; }
-  ul, ol { padding-left: 24px; margin: 0 0 12px 0; }
-  /* 표 — 문서 편집기·보기와 같은 조각 한 벌(styles/pqTableCss, 2026-11-04). 넓은 표는 래퍼 안 가로 스크롤 */
-  ${pqTableCss}
   @media print {
     border: none; box-shadow: none; padding: 0; margin: 0; max-width: 100%;
   }
   @media (max-width: 640px) { padding: 24px 20px; margin: 16px; }
 `;
 const DocTitle = styled.h1`font-size:1.5rem;font-weight:700;color:#0F172A;margin:0 0 20px 0;`;
-const DocBody = styled.div``;
+const DocBody = styled.div`${richTextViewCss}`;
 const SignBlock = styled.div<{ $accept?: boolean }>`
   margin-top: 32px; padding: 16px 20px; border-radius: 12px;
   background: ${p => p.$accept ? '#F0FDFA' : '#FEF2F2'};

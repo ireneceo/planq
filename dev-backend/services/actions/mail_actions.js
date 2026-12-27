@@ -12,7 +12,7 @@ const path = require('path');
 const { Op } = require('sequelize');
 const { EmailThread, EmailMessage, EmailAttachment, EmailAccount, File } = require('../../models');
 const { sendMail, deliveryFromSendResult } = require('../emailSend');
-const { inlineMailTableStyles } = require('../emailHtmlInline');
+const { inlineMailTableStyles, inlineMailTextStyles } = require('../emailHtmlInline');
 const { buildQuote } = require('../emailQuote');
 const { accessibleAccountIds, receivedAddressesOf } = require('../mailIdentity');
 const { mergeParticipants, selfEmailsForAccount } = require('../emailAddress');
@@ -130,7 +130,7 @@ async function sendReply(actor, opts = {}) {
 
   // 표 인라인 — 저장본과 발송본 **양쪽**에 같은 값을 쓴다(보낸메일함도 같이 고쳐진다).
   //   우리 에디터가 만든 표(pq-table)만 손댄다 — 전달된 남의 표는 건드리지 않는다.
-  const bodyHtmlOut = inlineMailTableStyles(body_html);
+  const bodyHtmlOut = inlineMailTableStyles(inlineMailTextStyles(body_html));
 
   // 답장 인용 — 받은 메일을 붙여 수신자가 무슨 메일에 대한 답인지 알게 한다.
   //   **보내는 편지에만** 붙는다(저장본은 인용 없이 기록 — 스레드 화면은 이미 맥락을 보여준다).
@@ -319,7 +319,7 @@ async function sendCompose(actor, opts = {}) {
   const { atts, files, denied: attDenied } = await resolveAttachments(attachment_file_ids, businessId, actor);
   if (attDenied) return fail('attachment_not_allowed', 403, 'attachment_not_allowed');
   const subj = String(subject || '').trim() || '(제목 없음)';
-  const bodyHtmlOut2 = inlineMailTableStyles(body_html);
+  const bodyHtmlOut2 = inlineMailTableStyles(inlineMailTextStyles(body_html));
 
   let sendResult;
   try {

@@ -2,7 +2,6 @@
 import React, { useEffect, useState } from 'react';
 import { withW } from '../../../utils/imageWidth';
 import styled from 'styled-components';
-import { postContentTableCss } from '../../../styles/postContentView';
 import { useTranslation } from 'react-i18next';
 import { useImageLightbox } from '../../../components/Common/ImageLightbox';
 import { extOf, isImage, isVideo, isAudio, requestMediaUrl, isGoogleShortcut, fetchShortcutUrl, fetchShortcutFrom, shortcutEndpointOf, formatBytes, type ProjectFile } from '../../../services/files';
@@ -12,6 +11,7 @@ import { marked } from 'marked';
 import { listZip, type ZipEntry } from '../../../utils/zipList';
 import DOMPurify from 'dompurify';
 import StandardModal from '../../../components/Common/StandardModal';
+import { richTextViewCss } from '../../../styles/richTextCss';
 
 // 이미지 리사이즈 파라미터 — DocsTab 과 같은 규칙(원본 URL 에 ?w= 를 덧붙인다).
 
@@ -582,14 +582,7 @@ const PreviewCode = styled.pre<{ $full?: boolean }>`
 const PreviewDoc = styled.div<{ $full?: boolean }>`
   padding:16px;max-height:${(p) => (p.$full ? 'none' : '420px')};overflow:auto;
   background:#fff;border:1px solid #E2E8F0;border-radius:10px;
-  font-size:0.875rem;line-height:1.7;color:#0F172A;
-  h1,h2,h3{margin:1em 0 .5em;font-weight:700;}
-  p{margin:.6em 0;} ul,ol{padding-left:1.4em;margin:.6em 0;}
-  code{background:#F1F5F9;padding:1px 4px;border-radius:4px;font-size:.9em;}
-  pre{background:#F8FAFC;padding:12px;border-radius:8px;overflow:auto;}
-  img{max-width:100%;}
-  /* 표 규격은 공용 조각 한 벌 (2026-09-13) */
-  ${postContentTableCss}
+  ${richTextViewCss}
 `;
 const PreviewTableWrap = styled.div<{ $full?: boolean }>`
   max-height:${(p) => (p.$full ? 'none' : '420px')};overflow:auto;background:#fff;border:1px solid #E2E8F0;border-radius:10px;

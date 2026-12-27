@@ -4,6 +4,7 @@
 // 걸렸다. 로직과 스타일 중 **스타일만** 떼는 게 가장 안전한 절단면이다 — 렌더 흐름을 건드리지 않는다.
 // 새 스타일은 여기에 추가한다.
 import styled from 'styled-components';
+import { signedBodyCss } from '../../styles/richTextCss';
 
 export const Page = styled.div`
   min-height: 100vh; background: #F8FAFC; color: #0F172A;
@@ -106,12 +107,7 @@ export const DocBody = styled.div<{ $mySlot?: number | null; $mySlotHint?: strin
   ` : '')}
 `;
 export const SignedHtml = styled.div`
-  font-size: 0.9375rem; line-height: 1.75; color: #1E293B;
-  h1, h2, h3 { margin: 1.2em 0 0.5em; line-height: 1.35; }
-  p { margin: 0 0 0.75em; }
-  table { border-collapse: collapse; width: 100%; }
-  th, td { border: 1px solid #E2E8F0; padding: 6px 8px; }
-  img { max-width: 100%; }
+  ${signedBodyCss}
 `;
 
 // 별첨 (2026-08-27) — 서명 대상에 포함된 파일 목록. 기존 카드 톤(NoteBox·DocBody)과 같은 결.

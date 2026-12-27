@@ -1,7 +1,7 @@
 // 설문 응답 양식 — 공개 응답 화면(/public/survey/:token)과 관리 화면 «응답 화면 보기» 미리보기가 **같은 양식**을 쓴다.
 //   미리보기가 실제 화면과 갈라지지 않게 한 벌로 둔다(설계 docs/SURVEY_V2_DESIGN.md §8.2·§8.5).
 // ★ 검증 정본은 서버(services/survey.validateAnswers). 여기 검사는 빨리 알려 주기 위한 것뿐이다.
-// ★ 설명은 서버가 문서 본문으로 만든 HTML — 공개 문서와 같은 정제 함수(sanitizeRichText)로만 그린다.
+// ★ 설명은 서버가 문서 본문으로 만든 HTML — 공개 문서와 같은 정제 함수(richHtmlForView)로만 그린다.
 import { useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -9,9 +9,10 @@ import SingleDateField from '../../Common/SingleDateField';
 import PlanQSelect, { type PlanQSelectOption } from '../../Common/PlanQSelect';
 import { PublicTitle, PublicBtn } from '../../Layout/PublicPageShell';
 import { formatPublicDate } from '../../../utils/dateFormat';
-import { sanitizeRichText } from '../../../utils/sanitizeHtml';
+import { richHtmlForView } from '../../../utils/sanitizeHtml';
 import { RatingInput, ScaleInput, YesNoInput } from './answerInputs';
 import type { SurveyQuestion, SurveyQuestionnaire } from '../../../services/qtable';
+import { richTextViewCss } from '../../../styles/richTextCss';
 
 type Answers = Record<string, unknown>;
 const TIMES: PlanQSelectOption[] = (() => {
@@ -125,7 +126,7 @@ const SurveyForm: React.FC<Props> = ({ survey: s, preview, onSubmit }) => {
       <PublicTitle>{s.title}</PublicTitle>
       {s.hello_name && <Hello>{t('survey.public.hello', { defaultValue: '{{name}}님,', name: s.hello_name }) as string}</Hello>}
       {s.description_html
-        ? <Desc data-testid="survey-description" dangerouslySetInnerHTML={{ __html: sanitizeRichText(s.description_html) }} />
+        ? <Desc data-testid="survey-description" dangerouslySetInnerHTML={{ __html: richHtmlForView(s.description_html) }} />
         : (s.intro && <Intro>{s.intro}</Intro>)}
       {s.closes_at && <Meta>{t('survey.public.closesAt', { defaultValue: '마감 {{date}}', date: formatPublicDate(s.closes_at) }) as string}</Meta>}
       {s.questions.map((q, i) => (
@@ -158,9 +159,9 @@ const PreviewBadge = styled.div`align-self: flex-start; font-size: 0.75rem; font
 const Hello = styled.div`margin: -8px 0 -10px; font-size: 0.9375rem; color: #0F172A; font-weight: 600;`;
 const Intro = styled.p`margin: -6px 0 0; font-size: 0.9375rem; color: #475569; line-height: 1.65; white-space: pre-wrap;`;
 const Desc = styled.div`
-  margin: -6px 0 0; font-size: 0.9375rem; color: #475569; line-height: 1.65; word-break: break-word;
-  p { margin: 0 0 8px; } img { max-width: 100%; height: auto; } a { color: #0F766E; }
-  ul, ol { padding-left: 20px; margin: 0 0 8px; }
+  margin: -6px 0 0;
+  ${richTextViewCss}
+  font-size: 0.9375rem;   /* 설문 글 크기에 맞춤 — 제목 비율은 공용 */
 `;
 const Meta = styled.div`font-size: 0.8125rem; color: #64748B;`;
 const Q = styled.div<{ $miss: boolean }>`

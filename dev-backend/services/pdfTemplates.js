@@ -76,18 +76,12 @@ const BASE_CSS = `
   .installments { margin-top: 12px; }
   .installments th, .installments td { padding: 8px; border-bottom: 1px solid #F1F5F9; font-size: 11px; }
   .footer-note { margin-top: 24px; font-size: 10px; color: #94A3B8; line-height: 1.6; padding-top: 12px; border-top: 1px solid #E2E8F0; }
-  .body-content { font-size: 12px; line-height: 1.75; color: #334155; }
-  .body-content h1, .body-content h2, .body-content h3 { color: #0F172A; margin-top: 16px; }
-  .body-content h1 { font-size: 19px; }
-  .body-content h2 { font-size: 15px; color: #0F172A; text-transform: none; letter-spacing: -0.2px; }
-  .body-content h3 { font-size: 13px; font-weight: 700; margin-top: 14px; }
-  .body-content p { margin: 6px 0; }
+  .body-content { font-size: 12px; }
+  /* 제목·줄간격·문단 간격 — 화면과 같은 한 벌 */
+  ${require('../utils/richTextCss').richTextCss('.body-content')}
   .body-content table { margin: 10px 0; border: 1px solid #E2E8F0; }
   .body-content table th, .body-content table td { padding: 6px 10px; border: 1px solid #E2E8F0; }
   .body-content table th { background: #F8FAFC; font-weight: 700; }
-  .body-content ul, .body-content ol { margin: 6px 0; padding-left: 22px; }
-  .body-content li { margin: 3px 0; }
-  .body-content li > p { margin: 0; }
   .body-content img { max-width: 100%; height: auto; margin: 10px 0; border-radius: 6px; }
   .body-content blockquote { margin: 10px 0; padding: 4px 0 4px 14px; border-left: 3px solid #CBD5E1; color: #475569; }
   .body-content hr { border: 0; border-top: 1px solid #E2E8F0; margin: 16px 0; }

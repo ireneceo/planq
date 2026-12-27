@@ -16,6 +16,7 @@ import { ResizableImage } from './ResizableImage';
 import { resizableImageCss } from './resizableImageStyles';
 import { PqTable } from './pqTable';
 import { pqTableCss } from '../../styles/pqTableCss';
+import { richTextCss } from '../../styles/richTextCss';
 import { TableRow } from '@tiptap/extension-table-row';
 import { PqTableCell, PqTableHeader } from './editorTableCellFill';   // 칸·열·행 채우기 색(2026-10-12)
 import TableBubbleMenu from './TableBubbleMenu';
@@ -671,30 +672,9 @@ const Body = styled.div<{ $editable?: boolean; $borderless?: boolean; $compact?:
   & table .column-resize-handle:hover { opacity: 1; }
 
   .ProseMirror {
-    outline: none; font-size: 0.875rem; line-height: 1.65; color: #0F172A;
-    /* 제목 크기 = 마크다운 표준 비율(본문 대비 h1 2배 · h2 1.5배 · h3 1.25배) — 2026-11-04 Irene
-       «#가 Markdown 에서 가장 큰 제목인데 문서 편집 화면에서 왜 h2 로 나와?»
-       옛 값 h1 1.375rem(22px) 은 본문 14px 의 1.57배 = 표준 h2 크기라 «#» 이 h2 처럼 보였다.
-       em 이라 본문 크기(.ProseMirror font-size)를 바꿔도 비율이 따라간다. */
-    h1 { font-size: 2em; font-weight: 700; color: #0F172A; margin-top: 0.9em; line-height: 1.25; letter-spacing: -0.3px; }
-    h2 { font-size: 1.5em; font-weight: 700; color: #0F172A; margin-top: 0.9em; line-height: 1.3; letter-spacing: -0.2px; }
-    h3 { font-size: 1.25em; font-weight: 700; color: #1E293B; margin-top: 0.8em; line-height: 1.35; }
-    p { color: #334155; margin: 0; }
-    ul, ol { padding-left: 1.4em; margin: 0; }
-    li { margin: 0; }
-    li + li { margin-top: 0.2em; }
-    li > p { margin: 0; }
-    /* 엔터(새 문단) 간격 — 위 p·ul·ol 의 margin:0 과 우선순위가 같아 **뒤에** 둔다.
-       앞에 두면 margin:0 이 이겨 문단 사이가 0px 였다(2026-10-29 실측, Irene «엔터값 다음은 더 넓어야»).
-       0.75em ≈ 10.5px > 한 문단 안 줄 사이 ≈ 9px — 공개 보기(PublicPostPage)와 같은 값. 제목은 자기 margin-top 을 쓴다. */
-    > * + *, > * + p, > * + ul, > * + ol { margin-top: 0.75em; }
-    ul li::marker { color: #94A3B8; }
-    ol li::marker { color: #94A3B8; font-weight: 600; }
-    blockquote { border-left: 3px solid #14B8A6; padding: 4px 12px; background: #F0FDFA; color: #334155; border-radius: 0 6px 6px 0; }
-    code { background: #F1F5F9; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; font-family: 'SFMono-Regular', Menlo, Consolas, monospace; color: #BE185D; }
-    /* CodeBlockLowlight node view 가 자체 스타일 가짐 — 옛 pre/code 스타일은 fallback. */
-    pre { background: #1E293B; color: #E2E8F0; padding: 12px 14px; border-radius: 8px; font-size: 0.75rem; overflow-x: auto; }
-    pre code { background: transparent; color: inherit; padding: 0; font-family: 'SFMono-Regular', Menlo, Consolas, monospace; }
+    outline: none;
+    /* 제목·줄간격·문단 간격 — 글 서식 한 벌(styles/richTextCss). 여기에 다시 적지 않는다 */
+    ${richTextCss}
 
     /* 사이클 N+16 — highlight.js (atom-one-dark 톤) syntax 색상.
        lowlight 가 hljs-* 클래스 입혀줌 → 노션 수준 syntax highlighting. */
@@ -710,7 +690,6 @@ const Body = styled.div<{ $editable?: boolean; $borderless?: boolean; $compact?:
     .hljs-tag, .hljs-selector-class, .hljs-selector-id { color: #F07178; }
     .hljs-emphasis { font-style: italic; }
     .hljs-strong { font-weight: 700; }
-    a { color: #0D9488; text-decoration: underline; }
     img.editor-image { max-width: 100%; height: auto; border-radius: 8px; margin: 12px 0; display: block; }
     /* 사이클 N+22: read-only 에서는 selectednode outline 노출 X — 외부 공유 페이지에서 이미지 클릭 시 teal outline 위/아래
        잔상이 "녹색선" 으로 보이던 회귀 차단. 편집 모드만 outline 표시. */

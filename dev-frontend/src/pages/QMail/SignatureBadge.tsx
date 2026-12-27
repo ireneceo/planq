@@ -10,6 +10,7 @@ import { apiFetch } from '../../contexts/AuthContext';
 import { sanitizeMailHtml } from '../../utils/sanitizeHtml';
 import RichEditor from '../../components/Common/RichEditor';
 import { useDraftKey, useDraftText } from '../../hooks/useDraftText';
+import { richTextViewCss } from '../../styles/richTextCss';
 
 export type SignatureSource = 'alias' | 'account' | 'workspace' | 'none' | 'disabled';
 
@@ -236,10 +237,10 @@ const LinkBtn = styled.button`
 const Off = styled.span`font-size: 0.6875rem; font-weight: 600; color: #D97706;`;
 const Preview = styled.div`
   margin-top: 6px; padding: 8px 10px;
-  border: 1px dashed #E2E8F0; border-radius: 8px;
-  background: #F8FAFC; color: #334155; font-size: 0.75rem;
+  border: 1px dashed #E2E8F0; border-radius: 8px; background: #F8FAFC;
   max-height: 160px; overflow-y: auto;
-  img { max-width: 100%; }
+  ${richTextViewCss}
+  font-size: 0.8125rem;   /* 실제로 붙는 서명 크기(emailSend 13px) */
 `;
 
 // 서명 언어 표시 — 기본으로 떨어졌을 때는 주의색으로 «없어서 대신 붙었다» 를 드러낸다.
