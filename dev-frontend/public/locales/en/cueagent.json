@@ -369,7 +369,7 @@
     "day": "{{n}}d ago"
   },
   "launcher": {
-    "title": "Start from a button on your PC",
+    "title": "PC app",
     "lead": "Keep the PlanQ Cue connector running and your PC starts by itself when you hand off work that needs its files. It only receives a “start” signal.",
     "pairOpen": "Start from a button on this PC",
     "addAnother": "Connect another PC",

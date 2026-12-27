@@ -18,6 +18,7 @@ import Wizard from './Wizard';
 import MembersTab from './MembersTab';
 import UsageTab from './UsageTab';
 import LogTab from './LogTab';
+import CueLauncherSection from '../CueLauncherSection';
 
 const TABS = ['usage', 'members', 'log'] as const;
 type Tab = typeof TABS[number];
@@ -70,6 +71,8 @@ export default function CueAgentSettings({ businessId }: { businessId: number })
         </SegmentedToggle>
       )}
       {tab === 'usage' && <UsageTab biz={businessId} manager={manager} tick={snap.tick} />}
+      {/* PC 프로그램이 «설정 › Cue 에이전트 › PC 프로그램» 에서 코드를 받으라고 안내한다 — 이 자리를 없애려면 cue-launcher 문구도 같이 */}
+      {tab === 'usage' && me.can_run && <Card><CueLauncherSection biz={businessId} /></Card>}
       {tab === 'members' && data && <MembersTab biz={businessId} data={data} focusUserId={Number(sp.get('member')) || null} onReload={async () => { await Promise.all([load(), reload()]); }} />}
       {tab === 'log' && data && <LogTab biz={businessId} members={data.members} />}
     </div>

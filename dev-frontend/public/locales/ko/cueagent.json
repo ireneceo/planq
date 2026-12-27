@@ -369,7 +369,7 @@
     "day": "{{n}}일 전"
   },
   "launcher": {
-    "title": "PC 에서 버튼으로 시작하기",
+    "title": "PC 프로그램",
     "lead": "PC 에 PlanQ Cue 연결 프로그램을 켜 두면, PC 파일이 필요한 일을 맡길 때 PC 가 저절로 시작해요. 프로그램은 «시작» 신호만 받아요.",
     "pairOpen": "이 PC 에서 버튼으로 시작하기",
     "addAnother": "다른 PC 연결하기",

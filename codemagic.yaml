@@ -309,7 +309,7 @@ workflows:
           set -e
           brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
           node desktop/scripts/mac-p12-check.js
-      - name: 맥 앱 만들기 (dmg, universal) + 서명·공증 확인
+      - name: 맥 앱 만들기 (dmg, 애플 칩·인텔 따로) + 서명·공증 확인
         script: |
           cd cue-launcher
           node scripts/build-mac.js --origin https://dev.planq.kr

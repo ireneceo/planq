@@ -22,6 +22,8 @@ const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 const out = path.join(ROOT, 'dist', dev ? 'dev' : 'prod');
 const name = dev ? 'PlanQ Cue Dev' : 'PlanQ Cue';
 const config = { ...pkg.build, appId: `${pkg.build.appId}${dev ? '.dev' : ''}`, productName: name, forceCodeSigning: true, directories: { output: out }, artifactName: `PlanQ-Cue-${dev ? 'dev-' : ''}\${version}-\${arch}.\${ext}` };
+// 개발용은 맥 종류별로 나눈다 — 합본(236MB)은 상황판 파일 전달 한도(200MB)를 넘는다. 운영용은 고를 것 없게 합본 하나
+if (dev) config.mac = { ...config.mac, target: [{ target: 'dmg', arch: ['arm64', 'x64'] }] };
 fs.mkdirSync(out, { recursive: true });
 const cfgFile = path.join(out, 'builder.json');
 fs.writeFileSync(cfgFile, JSON.stringify(config));

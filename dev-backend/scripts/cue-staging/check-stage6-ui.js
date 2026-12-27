@@ -132,6 +132,7 @@ const parts = {
     ok('멤버가 쓸 사람 주소를 쳐도 안내만', await b.has(T('cue-ask-access')) && !(await b.page.$(T('cue-members'))));
     await call(o.tok, 'PUT', `${A}/members/${m.id}`, { state: 'enabled' }); await b.goto(`${SET}?tab=log`);
     ok('켜진 멤버 — 자기 사용량만(기록·쓸 사람 탭 없음)', await b.has(T('cue-usage')) && !(await b.page.$(T('cue-tab-log'))) && !(await b.page.$(T('cue-usage-topup'))) && (await b.page.$$(`${T('cue-usage-members')} tbody tr`)).length === 1, await b.text(T('cue-usage-members')));
+    ok('설정에 «PC 프로그램» 칸 — PC 프로그램이 안내하는 자리', /PC 프로그램/.test(await b.text(T('cue-launcher-section'))) && !!(await b.page.$(T('cue-launcher-pair-open'))));
     await b.shot('usage-member'); await end(b);
   },
   async work() {   // 맡기기(첫 동의) → 결과 → 승인(처음 보내는 주소) → 한도 → 사용량·기록

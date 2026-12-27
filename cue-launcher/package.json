@@ -17,6 +17,10 @@
       "origin.json",
       "src/**/*"
     ],
+    "electronLanguages": [
+      "ko",
+      "en"
+    ],
     "mac": {
       "category": "public.app-category.productivity",
       "target": [

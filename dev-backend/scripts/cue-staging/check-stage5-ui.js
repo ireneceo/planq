@@ -135,7 +135,7 @@ const touchWait = async (token) => {
   await sleep(1500);
   const en = await text('[data-testid="cue-launcher-section"]');
   const enUi = en.replace(/\[확인용\][^\n]*/g, '');   // 줄 이름은 시험 데이터(사람이 붙인 이름) — 화면 문구만 잰다
-  ok('영어 화면 — 연결 칸 영어 · 화면 문구에 한글 0', /Start from a button/.test(en) && !/[가-힣]/.test(enUi), (enUi.match(/[^\n]*[가-힣][^\n]*/g) || []).join(' | '));
+  ok('영어 화면 — 연결 칸 영어 · 화면 문구에 한글 0', /PC app/.test(en) && !/[가-힣]/.test(enUi), (enUi.match(/[^\n]*[가-힣][^\n]*/g) || []).join(' | '));
   await sequelize.query('UPDATE users SET language=? WHERE id=?', { replacements: [lang0, own.id] });
   await page.evaluate(() => localStorage.setItem('i18nextLng', 'ko'));
   await page.goto(`${WEB}/talk?cue=1&cuepanel=1`, { waitUntil: 'domcontentloaded' });
