@@ -208,25 +208,16 @@ export interface SaleInboxCounts {
   /** 후보 — 자동 유입 기준(관계)에 안 걸린 메일. 버리지 않고 여기 모아 사람이 올린다 (2026-09-16) */
   /** 등록된 진행 중 상담 수 */
   client?: number;
-  /** #449 — 수동 모드에서 자동 기준에만 드는 메일 수(Q mail 「문의 후보」). 자동 모드면 0 */
-  auto_candidates?: number;
-  /** #449 — 메일 유입 모드 */
-  intake_mode?: 'manual' | 'auto';
 }
 
-/** #449 — Q sales 메일 유입 모드 저장(owner). 읽기는 customer-entry GET 의 `sales_intake`. */
+/** Q sales 메일 유입 기준. 읽기는 customer-entry GET 의 `sales_intake`(옛 수동/자동 `mail` 은 2026-12-26 부터 쓰지 않는다). */
 export interface SalesIntake {
-  mail: 'manual' | 'auto';
   /** 끈 자동 기준(replied·personal) — 2026-10-15 */
   off: string[];
   /** 사람이 등록한 «늘 상담 / 상담 아님» 주소·도메인 */
   domains: { always: string[]; never: string[] };
 }
 export interface SaleCriterion { id: string; lockable?: boolean; list?: 'always' | 'never' }
-export const saveSalesIntake = (businessId: number, mail: 'manual' | 'auto') =>
-  apiFetch(`/api/businesses/${businessId}/sales-intake`, {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mail }),
-  }).then(j<{ sales_intake: SalesIntake }>);
 /** 기준 끄기·주소 목록 부분 저장(owner) — 보낸 칸만 바뀐다. */
 export const patchSalesIntake = (businessId: number, patch: Partial<Pick<SalesIntake, 'off' | 'domains'>>) =>
   apiFetch(`/api/businesses/${businessId}/sales-intake`, {
@@ -260,6 +251,17 @@ export async function listSaleInbox(
     items: (j.data?.items || []) as SaleInboxItem[],
     counts: (j.data?.counts || { total: 0, needs_reply: 0, guest_link: 0, email: 0, chat: 0 }) as SaleInboxCounts,
   };
+}
+
+// ── 문의 후보 — 메일에서 온 «고객으로 예상되는 사람»(2026-12-26 · 서버 services/saleCandidates) ──
+export interface CandidateCounts { recent: number; old: number }
+/** limit 0 = 숫자만. counts 는 검색과 무관한 전체 사람 수(탭 숫자의 유일한 원천). */
+export async function listSaleCandidates(businessId: number, params: { q?: string; old?: boolean; limit?: number } = {}):
+Promise<{ items: SaleInboxItem[]; counts: CandidateCounts; has_more: boolean }> {
+  const sp = new URLSearchParams({ limit: String(params.limit ?? 100) });
+  if (params.q) sp.set('q', params.q);
+  if (params.old) sp.set('old', 'true');
+  return jx(await apiFetch(`/api/sale/${businessId}/candidates?${sp.toString()}`));
 }
 
 export interface ListParams {
@@ -418,9 +420,10 @@ export const extractInquiry = (businessId: number, text: string) =>
   }).then(j<InquiryExtract>);
 
 /** [문의 아님] — 사람이 메일 분류를 정정한다. 상담에서 내려가고 Q mail 판정도 같이 고쳐진다. */
-export const dismissInboxItem = (businessId: number, kind: 'email_thread' | 'conversation', id: number) =>
+//   opts.from='candidate' — 문의 후보에서 뺄 때. 기록만 남고 Q mail 분류는 그대로다(2026-12-26).
+export const dismissInboxItem = (businessId: number, kind: 'email_thread' | 'conversation', id: number, opts: { from?: 'candidate' } = {}) =>
   apiFetch(`/api/sale/${businessId}/inbox/dismiss`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id, ...opts }),
   }).then(j<{ id: number; triage: string }>);
 
 /** [상담으로 보내기] — 기계가 놓친 것을 사람이 올린다 (2026-09-16).
@@ -449,9 +452,10 @@ export const promoteErrorKey = (e: unknown): string => {
 };
 
 /** 보관함에서 되돌리기 — [문의 아님]은 사람의 판단이고 사람은 틀린다. 되돌릴 길이 없으면 삭제나 마찬가지다. */
-export const restoreInboxItem = (businessId: number, kind: 'email_thread', id: number) =>
+//   opts.to='candidate' — 후보에서 뺀 직후 «되돌리기». 상담이 아니라 후보로 돌아간다.
+export const restoreInboxItem = (businessId: number, kind: 'email_thread', id: number, opts: { to?: 'candidate' } = {}) =>
   apiFetch(`/api/sale/${businessId}/inbox/restore`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id, ...opts }),
   }).then(j<{ id: number; triage: string }>);
 
 /** 보관함에서 **영구히 빼기** — 다시는 상담·보관함에 나타나지 않는다.

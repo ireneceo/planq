@@ -11,7 +11,8 @@
 //   그 대화에 링크가 붙고, 서버는 그 링크로 등록할 수 있다(2026-09-12 Irene: "채팅할 때 고객이 이메일 넣으면?").
 //   링크가 없는 순수 대화방(`ref.kind === 'conversation'`)에만 버튼을 숨긴다.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { InboxWhyTag, IntakeNoteLine, LostAskModal, ThreadCountTag, XIcon, previewDirection } from './SaleInboxBits';   // #449·#450 이유 칩 · 수동 모드 안내
+import { InboxEmpty, InboxWhyTag, LostAskModal, ThreadCountTag, XIcon, previewDirection } from './SaleInboxBits';   // #450 이유 칩 · 빈 화면
+import { ErrorBar, Center, List, RowWrap, Row, RowMain, RowBody, RowTop, Who, ReplyTag, HandledTag, At, Title, Preview, RowActions, DirMark } from './saleRowStyles';
 import styled from 'styled-components';
 import { useInboxItemActions } from './useInboxItemActions';
 import { useTranslation } from 'react-i18next';
@@ -65,13 +66,16 @@ interface Props {
   onCounts?: (c: SaleInboxCounts) => void;
   /** 고객으로 등록이 끝나면 고객 탭 숫자가 바뀐다 — 부모가 다시 읽는다 */
   onRegistered?: () => void;
+  /** 문의 후보 수 — 상담이 비었을 때 «후보 N명» 안내 */
+  candidateCount?: number;
+  onOpenCandidates?: () => void;
 }
 
 const SOURCES: Array<SaleInboxSource | ''> = ['', 'guest_link', 'email', 'chat'];
 
 const SaleInboxList: React.FC<Props> = ({
   businessId, q, refreshKey = 0, onRegistered,
-  stage = '', access = '', assignee = '', replyOnly = false, hideClosed = true, onCounts,
+  stage = '', access = '', assignee = '', replyOnly = false, hideClosed = true, onCounts, candidateCount = 0, onOpenCandidates,
 }) => {
   const { t } = useTranslation('qsale');
   const navigate = useChromeNav();
@@ -221,7 +225,7 @@ const SaleInboxList: React.FC<Props> = ({
 
   // 행 액션(되돌리기·보관·영구삭제)은 한 벌로 묶여 있다 — useInboxItemActions.
   //   ★ `promoteItem`(상담으로 보내기)은 여기서 안 쓴다 — 그 문은 **Q mail** 에 있다
-  //     (메일 목록 우클릭 · 상세 ⋯). 후보 칸을 뺐으므로 이 화면에는 올릴 대상이 없다.
+  //     (메일 목록 우클릭 · 상세 ⋯). 그리고 «문의 후보» 탭(InquiryCandidateList)에 있다 — 상담 탭에는 올릴 대상이 없다.
   //     훅에는 남겨 두되 **쓰는 곳이 없다** — Q mail·채팅은 `services/sale.ts promoteInboxItem` 을 직접 부른다.
   const { restoreItem, ensureClient, applyStage, lostAsk, setLostAsk } = useInboxItemActions({
     businessId, busyId, setBusyId, setActionError,
@@ -293,7 +297,6 @@ const SaleInboxList: React.FC<Props> = ({
       {/* ★ 기준은 화면이 **짧게** 알려준다 — 왜 여기 없는지 모르면 사용자는 고장으로 읽는다
           (memory feedback_rules_must_be_explained_briefly). */}
       <Hint>{t('inbox.hint') as string}</Hint>
-      <IntakeNoteLine businessId={businessId} counts={counts} onOpenMail={() => navigate('/mail?folder=all&inquiry=1')} onOpenSettings={() => navigate('/business/settings/permissions?focus=sales-intake')} />
 
       {actionError && <ErrorBar role="alert">{actionError}</ErrorBar>}
       {bulk.bulkBar}
@@ -303,10 +306,7 @@ const SaleInboxList: React.FC<Props> = ({
       ) : error ? (
         <Center>{t('error.loadFailed') as string}</Center>
       ) : rows.length === 0 ? (
-        <EmptyBox>
-          <EmptyTitle>{t('inbox.empty.title') as string}</EmptyTitle>
-          <EmptyDesc>{t('inbox.empty.body') as string}</EmptyDesc>
-        </EmptyBox>
+        <InboxEmpty candidates={!source && !q && !stage && !access && !assignee && !replyOnly ? candidateCount : 0} onOpenCandidates={onOpenCandidates} />
       ) : (
         <List>
           {rows.map((it) => {
@@ -656,79 +656,15 @@ const OutIcon = styled.span.attrs({
 })`
   display: inline-flex; align-items: center; margin-right: 4px; flex-shrink: 0;
 `;
-const ErrorBar = styled.div`
-  margin-bottom: 8px; padding: 8px 12px; border-radius: 8px;
-  background: #FEF2F2; color: #B91C1C; font-size: 0.8125rem;
-`;
-const Center = styled.div`padding: 48px 0; text-align: center; color: #94A3B8; font-size: 0.8125rem;`;
-const EmptyBox = styled.div`padding: 56px 20px; text-align: center;`;
-const EmptyTitle = styled.div`font-size: 0.9375rem; font-weight: 700; color: #0F172A;`;
-const EmptyDesc = styled.div`margin-top: 6px; font-size: 0.8125rem; color: #64748B;`;
 
-const List = styled.div`display: flex; flex-direction: column; gap: 8px;`;
-/* 행 한 벌 = 카드 + (메모보기 손잡이) + (메모판). 메모가 열려도 **카드는 그대로**이고
-   메모판이 카드 아래에 좌우 풀폭으로 붙는다(Irene 2026-09-14). */
-const RowWrap = styled.div`display: flex; flex-direction: column;`;
-const Row = styled.div`
-  display: flex; align-items: flex-start; gap: 12px;
-  padding: 12px 14px; border: 1px solid #E2E8F0; border-radius: 10px; background: #FFFFFF;
-  &:hover { border-color: #CBD5E1; }
-  /* 폰 — 세로로 쌓을 때 본문이 카드 폭에 맞춰져야 한다(stretch). flex-start 면 내용 길이만큼 늘어나
-     시각·미리보기가 카드 밖으로 나갔다(#445). */
-  @media (max-width: 640px) { flex-direction: column; align-items: stretch; gap: 8px; }
-`;
-const RowMain = styled.button<{ $sel?: boolean }>`
-  display: flex; align-items: flex-start; gap: 12px; flex: 1; min-width: 0;
-  background: none; border: none; padding: 0; text-align: left; cursor: pointer; font-family: inherit;
-  /* 선택된 행 — 우측 패널이 무엇을 보여주는지 목록에서 알 수 있게 */
-  ${(p) => (p.$sel ? 'outline: 2px solid #99F6E4; outline-offset: 4px; border-radius: 6px;' : '')}
-`;
-const RowBody = styled.div`flex: 1; min-width: 0;`;
-const RowTop = styled.div`display: flex; align-items: center; gap: 6px; flex-wrap: wrap;`;
 const SourceTag = styled.span<{ $s: string }>`
   font-size: 0.6875rem; font-weight: 700; padding: 1px 7px; border-radius: 999px;
   color: ${(p) => (p.$s === 'guest_link' ? '#92400E' : p.$s === 'email' ? '#0F766E' : '#3730A3')};
   background: ${(p) => (p.$s === 'guest_link' ? '#FEF3C7' : p.$s === 'email' ? '#F0FDFA' : '#EEF2FF')};
 `;
-const Who = styled.span`font-size: 0.8125rem; font-weight: 700; color: #0F172A;`;
-const ReplyTag = styled.span`
-  font-size: 0.6875rem; font-weight: 700; padding: 1px 7px; border-radius: 999px;
-  color: #BE123C; background: #FFF1F2;
-`;
-/** 확인완료 — «답할 차례»(ReplyTag, 붉은 톤)와 **반대 뜻**이라 조용한 회색으로 둔다.
- *  같은 줄에 둘이 함께 뜨는 일은 없다(확인완료면 needs_reply 가 false 다). */
-const HandledTag = styled.span`
-  font-size: 0.6875rem; font-weight: 700; padding: 1px 7px; border-radius: 999px;
-  color: #64748B; background: #F1F5F9;
-`;
-const At = styled.span`margin-left: auto; font-size: 0.6875rem; color: #94A3B8; white-space: nowrap;`;
-const Title = styled.div`
-  margin-top: 2px; font-size: 0.8125rem; color: #334155;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-`;
-// $lead — 제목이 없는 항목(전화·채팅)에서는 **내용이 대표 줄**이다. 제목 자리를 대신하므로 같은 위계로.
-// $muted — 제목도 내용도 없을 때의 "내용 없음". 빈 줄로 두면 무엇이 없는 건지 알 수 없다.
-const Preview = styled.div<{ $lead?: boolean; $muted?: boolean }>`
-  margin-top: ${(p) => (p.$lead ? '0' : '2px')};
-  font-size: ${(p) => (p.$lead ? '0.8125rem' : '0.75rem')};
-  color: ${(p) => (p.$muted ? '#CBD5E1' : p.$lead ? '#334155' : '#94A3B8')};
-  font-style: ${(p) => (p.$muted ? 'italic' : 'normal')};
-  line-height: 1.5;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-`;
 const StageTag = styled.span`
   font-size: 0.6875rem; font-weight: 700; padding: 1px 7px; border-radius: 999px;
   color: #0F766E; background: #F0FDFA;
-`;
-/* ★ 2026-09-14 (Irene: *"모든 버튼은 우측정렬 하되 열이 제한되게 해서 해당 열이 되면
-   엔터값들어가게 반응형 정리해줘."*)
-   여태 **폰에서만** 감겼다(≤640). 그 사이 폭에서는 버튼이 줄어들지도 감기지도 않아
-   행이 옆으로 밀렸다. 이제 어느 폭에서나 **오른쪽에 붙고, 넘치면 다음 줄로 내려간다.** */
-const RowActions = styled.div`
-  display: flex; align-items: center; gap: 6px;
-  justify-content: flex-end; flex-wrap: wrap;
-  margin-left: auto; min-width: 0;
-  @media (max-width: 640px) { width: 100%; }
 `;
 /* 단계 칸 — 행마다 **같은 자리·같은 폭**이라 위아래로 열이 맞는다.
    ★ 2026-09-14 실측: 처음엔 이 칸을 RowActions **안**에 넣었는데, 액션 묶음이 `margin-left:auto`
@@ -789,10 +725,4 @@ const MemoCount = styled.span<{ $on: boolean; $ch: number }>`
 const MemoPane = styled.div`
   width: 100%; margin: 4px 0 2px; padding: 12px 14px; box-sizing: border-box;
   background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px;
-`;
-// 미리보기 앞 «보냄/받음» — 히스토리 메일 배지와 같은 색(받은 파랑 · 보낸 청록)
-const DirMark = styled.span<{ $out: boolean }>`
-  display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 4px;
-  font-size: 0.6875rem; font-weight: 700; line-height: 1.5;
-  background: ${(p) => (p.$out ? '#F0FDFA' : '#EFF6FF')}; color: ${(p) => (p.$out ? '#0F766E' : '#1D4ED8')};
 `;

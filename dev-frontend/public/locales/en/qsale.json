@@ -249,7 +249,8 @@
     "count": "{{count}}",
     "tabInbox": "Consultations",
     "tabClients": "Clients",
-    "filters": "Filters"
+    "filters": "Filters",
+    "tabCandidates": "Possible leads"
   },
   "detail": {
     "profile": "Profile",
@@ -382,7 +383,9 @@
     "noSubject": "(No subject)",
     "empty": {
       "title": "No inquiries yet",
-      "body": "Guest link conversations and emails or chats not linked to a client appear here."
+      "body": "Guest link conversations and emails or chats not linked to a client appear here.",
+      "titleWithCandidates": "No consultations in progress",
+      "bodyWithCandidates": "{{n}} possible {{n, plural(one: lead; other: leads)}} from email."
     },
     "noBody": "No content",
     "stageAll": "All stages",
@@ -397,15 +400,11 @@
     },
     "whyHint": {
       "promoted": "Sent here with [Send to Consultations] from mail or chat",
-      "replied_theirs": "You replied, so it's their turn in mail. It stays in Consultations until registered or removed",
+      "replied_theirs": "You've replied to them, and it's their turn in mail",
       "replied_needs": "You've replied before and it's your turn again",
-      "personal": "Came in automatically because it was sent from a personal address",
+      "personal": "Picked up because it was sent from a personal address",
       "webform": "Came in through a web form (a send-only address). The contact details are in the message"
     },
-    "switchedManual": "Auto intake is off. {{n}} {{n, plural(one: email; other: emails)}} matching the auto rule {{n, plural(one: is; other: are)}} tagged \"Possible lead\" in Q mail. To turn it on, go to Settings › Permissions › Consultation intake.",
-    "openIntakeSettings": "Change in settings",
-    "openInMail": "Open in Q mail",
-    "dismissNote": "Dismiss",
     "removeFromSales": "Remove from Consultations",
     "demoteTitle": "Remove this chat from Consultations?",
     "demoteBody": "It only leaves the Consultations list. The chat stays in Q talk and you can send it again with [Send to Consultations].",
@@ -562,5 +561,37 @@
       "public_page": "Public page",
       "entry_link": "Customer link"
     }
+  },
+  "candidate": {
+    "open": "Review possible leads",
+    "hint": "People from email who may be clients (you've replied to them, or they wrote from a personal address). Only what you confirm becomes a consultation or client.",
+    "more": "More",
+    "notes": "{{n}} {{n, plural(one: note; other: notes)}}",
+    "promote": "Send to Consultations",
+    "dismissHint": "Removes it from Possible leads. The email stays in Q mail.",
+    "undo": "Undo",
+    "seeInbox": "View in Consultations",
+    "seeClient": "View client",
+    "undoFail": "Some emails couldn't be restored — someone else may have handled them in the meantime",
+    "partialFail": "{{ok}} of {{total}} done, {{failed}} failed — the failed ones are still in the list",
+    "done": {
+      "dismiss": "Removed {{who}} from Possible leads. The email stays in Q mail.",
+      "dismissMany": "Removed {{n}} people from Possible leads. The emails stay in Q mail.",
+      "promote": "Sent {{who}} to Consultations.",
+      "promoteMany": "Sent {{n}} people to Consultations.",
+      "registered": "Registered {{who}} as a client."
+    },
+    "empty": {
+      "title": "No possible leads to review",
+      "body": "Emails from people you replied to or from personal addresses are collected here.",
+      "searchTitle": "No possible leads match your search",
+      "searchBody": "Searches name, company, email and subject."
+    },
+    "loadMore": "Show more",
+    "oldShow": "Show {{n}} older (over 90 days)",
+    "oldHide": "Hide {{n}} older",
+    "bulkPromoteTitle": "Send {{n}} {{n, plural(one: person; other: people)}} to Consultations?",
+    "bulkPromoteBody": "They will appear in Consultations. The emails stay in Q mail.",
+    "bulkDismissTitle": "Remove {{n}} {{n, plural(one: person; other: people)}} from Possible leads?"
   }
 }

@@ -261,7 +261,8 @@ const SUITES = {
   phonefooter: () => require('./canary-phone-footer'),   // 폰 전면 패널·팝업 버튼 줄 고정 안 함 — 3화면 × 4폭 · 키보드 흉내 · 아래 틈 픽셀
   eventmaterials: () => require('./canary-event-materials'),   // #411 일정 미팅자료 — 3폭·추가·떼기·«알릴까요» · 안 누르면 0건
   holidaycap: () => require('./canary-holiday-capacity'),   // #424 근무일·휴일 — Q task 가용시간 3폭·서버 일치·실시간
-  saleintake: () => require('./canary-sale-intake'),   // #449·#450 상담 유입 모드 — 설정·이유 칩·문의 후보·폰 문 3폭
+  salecandidates: () => require('./canary-sale-candidates'),   // 문의 후보 탭 — 3폭 단추 보임·처리·되돌리기·오래된 메일·빈 화면(2026-12-26 D107)
+  saleintake: () => require('./canary-sale-intake'),   // #449·#450 상담 유입 — 설정 카드·상담에 안 섞임·메일 표시·폰 문 3폭
   // 공유 받기 (#434 ①) — SW 캐시를 채워 같은 입구로: 파일→프로젝트 폴더(새 폴더) · 채팅→대화방 · 문서. 만든 것 정리.
   sharereceive: () => require('./canary-share-receive'),
   // Q task 헤더 «전체 업무에서 찾기» (#430) — 3폭 버튼 가시성 · 끝난/남의 업무 검색 · 눌러서 상세 · 빈 상태 대조

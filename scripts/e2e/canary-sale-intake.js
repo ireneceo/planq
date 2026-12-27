@@ -1,12 +1,11 @@
 // canary-sale-intake — Q sales 상담 유입 모드 (#449·#450, 2026-10-02) · 설계 docs/SALES_INTAKE_DESIGN.md §6.4 P2
 //
 //   재는 것 (폰 390 · 태블릿 834 · 데스크탑 1440):
-//     설정 › 권한 «상담 유입» 카드가 보이고, [자동] 을 누르면 PUT 이 **정확히 1건** 나가며 서버 값이 auto 가 된다
-//     Q sales 상담 — 베타 안내 줄이 **보인다** · (수동) 자동 기준 안내 줄 숫자 = 서버 counts.auto_candidates
-//                   · (자동) 메일 행에 이유 칩(「답장함 · …」/「개인 주소」)이 보인다
+//     설정 › 권한 «상담 유입» 카드가 보이고 옛 수동/자동 단추는 없다(2026-12-26 D107 — 모드 폐지)
+//     Q sales 상담 — 베타 안내 줄이 **보인다** · 저장값이 auto 여도 상담 응답에 자동 기준 메일이 없다
+//     (문의 후보 탭 자체는 canary-sale-candidates)
 //     Q mail ?inquiry=1 — 「문의 후보만」 막대가 보이고 행마다 「문의 후보」 표시
 //     폰 메일 상세 ⋯ 메뉴의 [상담으로 보내기] 가 보인다(폰의 문 — D7 · 2026-11-27 툴바 → ⋯)
-//   대조군: 칩 판정은 자동 모드에서만 기대한다(수동이면 칩 대신 안내 줄) — 두 모드 판정이 뒤집혀야 의미가 있다.
 //   ★ 설정은 원래 값으로 되돌린다.
 const b = require('./lib/browser');
 const jwt = require('/opt/planq/dev-backend/node_modules/jsonwebtoken');
@@ -51,7 +50,14 @@ async function run() {
   const [bz] = await sql('SELECT permissions FROM businesses WHERE id=?', [biz]);
   const permBefore = bz.permissions;
   const setMode = (m) => fetch(`${API}/api/businesses/${biz}/sales-intake`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok(owner.id) }, body: JSON.stringify({ mail: m }) });
-  const counts = async () => (await (await fetch(`${API}/api/sale/${biz}/inbox?hide_closed=false`, { headers: { Authorization: 'Bearer ' + tok(owner.id) } })).json()).data.counts;
+const autoCount = async () => {
+    const r = await (await fetch(`${API}/api/sale/${biz}/inbox?limit=300`, { headers: { Authorization: 'Bearer ' + tok(owner.id) } })).json();
+    const mail = r.data.items.filter((i) => i.ref.kind === 'email_thread');
+    const { classifyMailThreads } = require('/opt/planq/dev-backend/services/saleInbox');
+    const { autoIds } = await classifyMailThreads(biz, { userId: owner.id });
+    const auto = new Set(autoIds);
+    return { mail: mail.length, leaked: mail.filter((i) => (i.meta.thread_ids || [i.ref.id]).some((x) => auto.has(x))).length, auto_candidates: autoIds.length };
+  };
   let browser = null;
   try {
     browser = (await b.launch()).browser;
@@ -62,22 +68,14 @@ async function run() {
         await page.setViewport(v.vp);
         if (v.touch) await page.setUserAgent(UA);
         await b.login(page);
-        // ① 설정 카드 — 수동에서 시작해 [자동] 클릭 → PUT 1건
-        await setMode('manual');
+        // ① 설정 카드 — 설명과 기준은 보이고 모드 단추는 없다
+        await setMode('auto');
         await b.goto(page, '/business/settings/permissions');
         await b.dismissBlockers(page);
-        await sleep(1500);
-        const card = await visibleSoon(page, '[data-testid="sales-intake-card"]');
-        push(`${v.key} · 설정 «상담 유입» 카드가 보인다`, card.ok, JSON.stringify(card));
-        let puts = 0;
-        const onReq = (r) => { if (r.method() === 'PUT' && r.url().includes('/sales-intake')) puts += 1; };
-        page.on('request', onReq);
-        await page.evaluate(() => document.querySelector('[data-testid="sales-intake-auto"]')?.click());
-        await sleep(1500);
-        page.off('request', onReq);
-        const c1 = await counts();
-        push(`${v.key} · [자동] 클릭 → PUT 정확히 1건 · 서버 auto`, puts === 1 && c1.intake_mode === 'auto', `PUT ${puts} · ${c1.intake_mode}`);
-        // ② Q sales (자동) — 베타 안내 + 이유 칩
+        const card = await visibleSoon(page, '[data-testid="sales-intake-explain"]');
+        const noMode = await page.evaluate(() => !document.querySelector('[data-testid="sales-intake-auto"],[data-testid="sales-intake-manual"]'));
+        push(`${v.key} · 설정 «상담 유입» 설명이 보이고 수동/자동 단추는 없다`, card.ok && noMode, JSON.stringify({ card, noMode }));
+        // ② Q sales — 베타 안내 + 자동 기준 메일이 상담에 없다(저장값 auto)
         await b.goto(page, '/sale');
         await b.dismissBlockers(page);
         await sleep(2000);
@@ -91,18 +89,8 @@ async function run() {
           }).length);
           push('데스크탑 1440 · 「베타」 칩이 사이드바·탭에 보인다(2곳 이상)', chips >= 2, `보이는 칩 ${chips}`);
         }
-        const why = await visible(page, '[data-testid^="sale-inbox-why-"]');
-        push(`${v.key} · (자동) 메일 행 이유 칩이 보인다`, c1.email > 0 ? why.ok : true, c1.email > 0 ? JSON.stringify(why) : '상담 메일 0 — 대상 없음', c1.email > 0 ? {} : { unmeasured: true });
-        const noteAuto = await page.evaluate(() => !!document.querySelector('[data-testid="sale-inbox-intake-note"]'));
-        push(`${v.key} · (자동) 수동 안내 줄은 없다(대조군)`, !noteAuto, String(noteAuto));
-        // ③ 수동으로 돌리고 안내 줄 숫자 = 서버
-        await setMode('manual');
-        await page.evaluate(() => { try { localStorage.removeItem(Object.keys(localStorage).find((k) => k.startsWith('pq:sale-intake-note:')) || '_'); } catch { /* */ } });
-        await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500); await b.dismissBlockers(page);
-        const c2 = await counts();
-        const note = await (c2.auto_candidates > 0 ? visibleSoon : visible)(page, '[data-testid="sale-inbox-intake-note"]');
-        const num = note.ok ? Number((note.text.match(/\d+/) || [])[0]) : null;
-        push(`${v.key} · (수동) 안내 줄이 보이고 숫자 = 서버 auto_candidates(${c2.auto_candidates})`, c2.auto_candidates > 0 ? (note.ok && num === c2.auto_candidates) : !note.ok, JSON.stringify(note));
+        const c2 = await autoCount();
+        push(`${v.key} · 저장값이 auto 여도 상담 메일은 전부 사람이 올린 것·늘 상담 주소`, c2.leaked === 0, JSON.stringify(c2));
         // ④ Q mail 문의 후보 필터
         await b.goto(page, '/mail?folder=all&inquiry=1');
         await b.dismissBlockers(page); await sleep(2500);
@@ -134,4 +122,4 @@ async function run() {
   return results;
 }
 
-module.exports = { name: 'Q sales 상담 유입 (#449·#450) — 설정·이유 칩·안내 줄·문의 후보·폰 문 3폭', run };
+module.exports = { name: 'Q sales 상담 유입 (#449·#450) — 설정·상담에 안 섞임·메일 표시·폰 문 3폭', run };

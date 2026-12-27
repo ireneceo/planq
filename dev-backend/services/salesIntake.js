@@ -4,9 +4,9 @@
 //   애플 지원 티켓·학교 통지·수도요금처럼 «우리가 고객인» 스레드도 우리가 답했으니 관계로 들어왔다.
 //   그 구분은 본문의 뜻이라 기계 기준을 좁혀도 못 거른다. 그래서 모드를 준다.
 //
-//   manual — 사람이 [상담으로 보내기] 한 메일만 상담에 들어온다. 자동 기준에 드는 메일은 Q mail 에 「문의 후보」.
-//   auto   — 종전 기준(올렸다 · 우리가 답했다 · 개인 주소).
-//   채팅·게스트 링크는 모드와 무관하다 — 우리 창구로 들어온 사람은 구조상 잠재 고객이다.
+// ★ 2026-12-26 (D107) — **모드를 없앴다.** 자동 기준에 드는 메일은 언제나 «문의 후보» 탭(services/saleCandidates)이고 상담엔
+//   확인한 것만 들어온다. `mail` 값은 저장만 하고 읽지 않는다(값 보존).
+//   채팅·게스트 링크는 이 기준과 무관하다 — 우리 창구로 들어온 사람은 구조상 잠재 고객이다.
 //
 // 2026-10-15 — 기준 공개·끄기·추가(Irene: *"이건 이메일도 그렇고 Q sales 리스트도 그렇게 하자"*).
 //   off      — 끈 자동 기준(replied·personal 만 끌 수 있다)
@@ -66,8 +66,4 @@ async function intakeSettings(businessId) {
   return intakeOf(biz);
 }
 
-async function mailIntakeMode(businessId) {
-  return (await intakeSettings(businessId)).mail;
-}
-
-module.exports = { MODES, DEFAULT_MODE, TOGGLEABLE, SALE_CATALOG, LIST_MAX, normEntry, normalizeIntake, intakeOf, intakeSettings, mailIntakeMode };
+module.exports = { MODES, DEFAULT_MODE, TOGGLEABLE, SALE_CATALOG, LIST_MAX, normEntry, normalizeIntake, intakeOf, intakeSettings };

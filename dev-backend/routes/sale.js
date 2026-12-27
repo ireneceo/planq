@@ -112,6 +112,21 @@ router.get('/:businessId/inbox', ...readChain, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// ─── 문의 후보 — 메일에서 온 «고객으로 예상되는 사람» (2026-12-26 · services/saleCandidates) ───
+// ?q= ?old=true(90일 넘은 사람만) ?limit(0 = 숫자만)
+router.get('/:businessId/candidates', ...readChain, async (req, res, next) => {
+  try {
+    const lim = Number(req.query.limit ?? 100);
+    const out = await require('../services/saleCandidates').listCandidates(Number(req.params.businessId), {
+      userId: req.user.id,
+      q: trimOrNull(req.query.q, 100),
+      old: String(req.query.old || '') === 'true',
+      limit: Number.isFinite(lim) ? Math.min(Math.max(Math.trunc(lim), 0), 1000) : 100,
+    });
+    return successResponse(res, out);
+  } catch (err) { next(err); }
+});
+
 // ─── 요약 (단계 칩 · 한도 두 줄) ───────────────────────────────────
 router.get('/:businessId/summary', ...readChain, async (req, res, next) => {
   try {

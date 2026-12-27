@@ -1,9 +1,11 @@
-// SaleInboxBits — Q sales 상담 목록의 **이유 칩**과 **수동 모드 안내 줄** (#449·#450)
-//   SaleInboxList 가 800줄을 넘지 않게 뺐다(god-file 래칫). 목록 한 곳에서만 쓴다.
-import React, { useState } from 'react';
+// SaleInboxBits — Q sales 상담 목록·문의 후보의 작은 조각(이유 칩 #450 · 묶인 메일 수 · 빈 화면)
+//   SaleInboxList 가 800줄을 넘지 않게 뺐다(god-file 래칫). 상담·문의 후보 두 목록이 쓴다.
+import React from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import type { SaleInboxItem, SaleInboxCounts, LostReason } from '../../services/sale';
+import type { SaleInboxItem, LostReason } from '../../services/sale';
+import ActionButton from '../Common/ActionButton';
+import { EmptyBox, EmptyTitle, EmptyDesc } from './saleRowStyles';
 import LostReasonModal from './LostReasonModal';
 
 /** #450 — 이 행이 **왜** 상담에 있는가. 서버가 실은 판정(verdict)과 메일 폴더(mail_folder)만 읽는다
@@ -22,23 +24,6 @@ const WhyTag = styled.span`
   flex-shrink: 0; padding: 1px 6px; border-radius: 4px;
   background: #F1F5F9; color: #475569; font-size: 0.6875rem; font-weight: 600; cursor: default;
 `;
-const IntakeNote = styled.div`
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  margin: 0 0 10px; padding: 8px 10px; border-radius: 8px;
-  background: #F0FDFA; border: 1px solid #CCFBF1; color: #115E59; font-size: 0.8125rem; line-height: 1.4;
-  & > span { flex: 1 1 220px; min-width: 0; }
-`;
-const IntakeNoteLink = styled.button`
-  border: none; background: none; padding: 4px 0; color: #0F766E; font-weight: 600; font-size: 0.8125rem; cursor: pointer;
-  &:hover { text-decoration: underline; }
-`;
-const IntakeNoteX = styled.button`
-  width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
-  border: none; background: none; border-radius: 6px; color: #64748B; cursor: pointer;
-  &:hover { background: #CCFBF1; }
-  &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 1px; }
-`;
-
 /** 행 칩 — 이 행이 **왜** 상담에 있는가(메일함 «내 차례» 축과 상담 «관계» 축의 차이를 말한다). */
 /** 미리보기 앞 «받음/보냄» — 메일 행은 meta.direction · 등록 고객 행은 그 고객 최신 메일(meta.mail.direction, 2026-11-27) */
 export function previewDirection(it: SaleInboxItem): 'inbound' | 'outbound' | null {
@@ -66,30 +51,25 @@ export const ThreadCountTag: React.FC<{ it: SaleInboxItem }> = ({ it }) => {
   return <WhyTag data-testid={`sale-inbox-threads-${it.id}`}>{t('inbox.threadCount', { n }) as string}</WhyTag>;
 };
 
-/** 수동 모드인데 자동 기준에 드는 메일이 있으면 «어디서 보는지» 를 한 줄로(닫으면 이 기기에서 안 띄운다).
- *  이 줄이 없으면 모드가 바뀐 순간 목록이 줄어든 것이 «사라졌다» 로 읽힌다. 브라우저 저장은 편의일 뿐이다. */
-export const IntakeNoteLine: React.FC<{ businessId: number; counts: SaleInboxCounts; onOpenMail: () => void; onOpenSettings: () => void }> = ({ businessId, counts, onOpenMail, onOpenSettings }) => {
+/** 상담이 비었을 때 — 메일에서 온 문의 후보가 있으면 그 탭으로 가는 길을 준다(2026-12-26 · 자동 유입을 없애 상담이 빌 수 있다) */
+export const InboxEmpty: React.FC<{ candidates: number; onOpenCandidates?: () => void }> = ({ candidates, onOpenCandidates }) => {
   const { t } = useTranslation('qsale');
-  const key = `pq:sale-intake-note:${businessId}`;
-  const [hidden, setHidden] = useState<boolean>(() => {
-    try { return window.localStorage.getItem(key) === '1'; } catch { return false; }
-  });
-  if (hidden || counts.intake_mode !== 'manual' || !(counts.auto_candidates && counts.auto_candidates > 0)) return null;
-  const hide = () => {
-    setHidden(true);
-    try { window.localStorage.setItem(key, '1'); } catch { /* 저장 못 해도 이번 화면에서는 닫힌다 */ }
-  };
+  const has = candidates > 0 && !!onOpenCandidates;
   return (
-    <IntakeNote data-testid="sale-inbox-intake-note" role="status">
-      <span>{t('inbox.switchedManual', { n: counts.auto_candidates }) as string}</span>
-      <IntakeNoteLink type="button" onClick={onOpenMail}>{t('inbox.openInMail') as string}</IntakeNoteLink>
-      <IntakeNoteLink type="button" data-testid="sale-inbox-intake-settings" onClick={onOpenSettings}>{t('inbox.openIntakeSettings') as string}</IntakeNoteLink>
-      <IntakeNoteX type="button" aria-label={t('inbox.dismissNote') as string} title={t('inbox.dismissNote') as string} onClick={hide}>
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
-      </IntakeNoteX>
-    </IntakeNote>
+    <EmptyBox>
+      <EmptyTitle>{t(has ? 'inbox.empty.titleWithCandidates' : 'inbox.empty.title') as string}</EmptyTitle>
+      <EmptyDesc>{(has ? t('inbox.empty.bodyWithCandidates', { n: candidates }) : t('inbox.empty.body')) as string}</EmptyDesc>
+      {has && (
+        <EmptyCta>
+          <ActionButton tone="secondary" size="sm" data-testid="sale-inbox-open-candidates" onClick={onOpenCandidates}>
+            {t('candidate.open') as string}
+          </ActionButton>
+        </EmptyCta>
+      )}
+    </EmptyBox>
   );
 };
+const EmptyCta = styled.div`margin-top: 14px; display: flex; justify-content: center;`;
 
 /** 목록에서 «불발» 을 고르면 사유를 받는다 — 상세·우측 패널과 **같은** LostReasonModal(2026-10-08 0-J).
  *  서버는 사유 없는 불발을 400(lost_reason_required)으로 막으므로, 옛 목록 칩은 언제나 «저장 실패» 였다. */

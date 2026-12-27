@@ -33,6 +33,8 @@ import CardPhotoButton from '../../components/Clients/CardPhotoButton';
 import { downloadRowsAsCsv } from '../../utils/csv';
 // ★ 2026-09-12 Irene: "상세(채팅, 메일, 전화, 등등) > 고객 이렇게 들어가야지 · 상담리스트, 고객리스트 2가지 다 보여줘도 좋고"
 //   입구를 상담(고객 미등록 문의)으로 바꾸고 고객 목록은 옆 탭으로 둔다. 목록·액션은 SaleInboxList 한 곳.
+import InquiryCandidateList from '../../components/QSale/InquiryCandidateList';
+import { useCandidateCounts } from '../../components/QSale/useCandidateCounts';
 import SaleInboxList from '../../components/QSale/SaleInboxList';
 import SaleCueBar from '../../components/QSale/SaleCueBar';
 import AddInquiryModal from '../../components/QSale/AddInquiryModal';
@@ -71,7 +73,7 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
 
   const [q, setQ] = useState('');
   // 입구는 상담(고객 미등록 문의)이다 — 고객 목록은 옆 탭. Irene 2026-09-12
-  const [tab, setTab] = useState<'inbox' | 'clients'>(embedded ? 'clients' : 'inbox');
+  const [tab, setTab] = useState<'inbox' | 'clients' | 'candidates'>(embedded ? 'clients' : 'inbox');
   const [stage, setStage] = useState<string>('');
   const [access, setAccess] = useState<string>('');
   const [assignee, setAssignee] = useState<string>('');
@@ -84,6 +86,8 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
     try { return localStorage.getItem('planq.sale.filtersOpen') === '1'; } catch { return false; }
   });
   const [inboxCounts, setInboxCounts] = useState<{ needs_reply: number } | null>(null);
+  // 문의 후보 수 — 원천은 GET candidates 하나. 후보 탭을 보는 동안은 그 목록이 받은 숫자를 그대로 쓴다
+  const [candCounts, setCandCounts] = useCandidateCounts(businessId, !embedded && tab !== 'candidates');
   const [addOpen, setAddOpen] = useState(false);
   // 고객 탭 [+ 고객 추가](초대 / 직접 관리) — 2026-10-16 설정 > 고객 을 Q sale 로 합치며 옮겼다.
   //   관리 행위라 대표·플랫폼 관리자에게만(옛 설정 화면과 같은 선). 멤버는 고객 탭에서도 [응대 추가] 를 본다.
@@ -138,7 +142,7 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
     if (embedded) return;   // 설정에 얹힌 고객 목록 — ?tab= 은 설정 화면의 것이다
     if (!urlQ && !urlTab) return;
     if (urlQ) setQ(urlQ);
-    setTab(urlTab === 'clients' ? 'clients' : 'inbox');
+    setTab(urlTab === 'clients' || urlTab === 'candidates' ? urlTab : 'inbox');
   }, [urlQ, urlTab, embedded]);
 
   // `?new=1&email=&name=` — 메일 «고객으로 저장»·옛 설정 > 고객 주소가 보낸다. 고객 탭에서 고객 추가를 **채워서** 연다.
@@ -289,7 +293,7 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
               ★ 2026-09-14 2차 → 3차로 **한 번 더 바뀌었다.** 2차에는 검색까지 머리줄로 올렸는데
                 Irene 이 되돌렸다(*"검색창 왜 위에 있어? 필터들 맨 앞에 둬."*).
                 지금 자리 — 머리줄: [상담|고객] [+ 고객응대 내역 추가] / 필터줄: [검색] [단계] [접근] … */}
-          {!embedded && <SegmentedToggle role="tablist">
+          {!embedded && <SaleTabs role="tablist">
             <SegmentedBtn type="button" role="tab" aria-selected={tab === 'inbox'} data-testid="sale-tab-inbox"
               $active={tab === 'inbox'} onClick={() => setTab('inbox')}>
               {t('list.tabInbox') as string}
@@ -298,7 +302,11 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
               $active={tab === 'clients'} onClick={() => setTab('clients')}>
               {t('list.tabClients') as string}
             </SegmentedBtn>
-          </SegmentedToggle>}
+            <SegmentedBtn type="button" role="tab" aria-selected={tab === 'candidates'} data-testid="sale-tab-candidates"
+              $active={tab === 'candidates'} onClick={() => setTab('candidates')}>
+              {t('list.tabCandidates') as string}{candCounts && candCounts.recent > 0 ? <TabCount>{candCounts.recent}</TabCount> : null}
+            </SegmentedBtn>
+          </SaleTabs>}
           {/* 우리 페이지 — 고객에게 줄 링크를 Q sale 에서 바로(docs/WORKSPACE_PUBLIC_PAGE_DESIGN.md §7 ② ⓑ) */}
           {!embedded && businessId && (
             <PageLinkBtn type="button" data-testid="sale-wspage-link" onClick={() => setPageLinkOpen(true)}
@@ -405,7 +413,8 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
             placeholder={t('list.searchPlaceholder') as string}
             ariaLabel={t('list.searchPlaceholder') as string} />
         </FilterSearchSlot>
-        <FilterMoreToggle testId="sale-filter-toggle" open={filtersOpen}
+        {/* 문의 후보에는 단계·접근·담당이 아직 없다 — 검색만 남긴다 */}
+        {tab !== 'candidates' && <><FilterMoreToggle testId="sale-filter-toggle" open={filtersOpen}
           onToggle={() => setFiltersOpen((v) => { const n = !v; try { localStorage.setItem('planq.sale.filtersOpen', n ? '1' : '0'); } catch { /* private mode */ } return n; })}
           activeCount={(stage ? 1 : 0) + (access ? 1 : 0) + (assignee ? 1 : 0) + (tab === 'clients' && statusAxis ? 1 : 0) + (tab === 'inbox' && replyOnly ? 1 : 0) + (tab === 'inbox' && !hideClosed ? 1 : 0)}
           label={t('list.filters', { defaultValue: '필터' }) as string} />
@@ -454,7 +463,7 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
             </CheckFilter>
           </>
         )}
-        </FilterCollapsible>
+        </FilterCollapsible></>}
       </FilterBar>
 
       {tab === 'inbox' ? (
@@ -467,8 +476,13 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
             replyOnly={replyOnly} hideClosed={hideClosed}
             onCounts={setInboxCounts}
             onRegistered={() => { setInboxRefresh((n) => n + 1); load({ silent: true, page: 1 }); }}
-            />
+            candidateCount={candCounts?.recent ?? 0} onOpenCandidates={() => setTab('candidates')} />
           </>
+        ) : null
+      ) : tab === 'candidates' ? (
+        businessId ? (
+          <InquiryCandidateList businessId={businessId} q={q} onCounts={setCandCounts}
+            onRegistered={() => load({ silent: true, page: 1 })} onOpenInbox={() => setTab('inbox')} />
         ) : null
       ) : (
       <>
@@ -748,6 +762,9 @@ const StageBadge = styled.span<{ $stage: SaleStage }>`
   background: ${(p) => STAGE_STYLE[p.$stage].bg}; color: ${(p) => STAGE_STYLE[p.$stage].fg};
 `;
 const FootRow = styled.div`display: flex; align-items: center; justify-content: space-between; padding: 12px 4px;`;
+/* 탭이 셋이 되면서 폰에서 머리줄 [+] 가 화면 밖으로 밀렸다 — 폰에서만 탭 안쪽 여백을 줄인다(360 까지 한 줄) */
+const SaleTabs = styled(SegmentedToggle)`@media (max-width: 640px) { gap: 2px; & > button { padding-left: 7px; padding-right: 7px; } } @media (max-width: 380px) { & > button { padding-left: 4px; padding-right: 4px; } }`;
+const TabCount = styled.b`margin-left: 5px; font-weight: 600; color: #64748B; font-variant-numeric: tabular-nums;`;
 const Center = styled.div`display: flex; align-items: center; justify-content: center; padding: 60px 24px; font-size: 0.8125rem; color: #94A3B8;`;
 const EmptyBox = styled.div`display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 56px 24px; background: #fff; border: 1px solid #E2E8F0; border-radius: 12px;`;
 const EmptyTitle = styled.div`font-size: 0.9375rem; font-weight: 700; color: #334155;`;
@@ -762,6 +779,7 @@ const ProceedBtn = styled.button`
   height: 32px;
   display: inline-flex; align-items: center; gap: 4px;
   padding: 0 12px;
+  @media (max-width: 380px) { padding: 0 8px; }
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
   border-radius: 8px;

@@ -105,6 +105,16 @@ function judgmentChanged(req, businessId, threadId, isInquiry) {
   broadcast(req, businessId, 'mail:updated', { business_id: businessId, thread_id: threadId, is_inquiry: isInquiry });
 }
 
+// 이 스레드에 대한 사람의 **최신 판단**(mail.triage_correct 의 new_value). 없으면 {}.
+async function lastJudgment(businessId, threadId) {
+  const { AuditLog } = require('../models');
+  const last = await AuditLog.findOne({
+    where: { business_id: businessId, action: 'mail.triage_correct', target_type: 'email_thread', target_id: threadId },
+    order: [['created_at', 'DESC'], ['id', 'DESC']], attributes: ['new_value'],
+  });
+  return (last && last.new_value) || {};
+}
+
 router.post('/:businessId/inbox/dismiss', ...writeChain, async (req, res, next) => {
   try {
     const businessId = Number(req.params.businessId);
@@ -134,14 +144,23 @@ router.post('/:businessId/inbox/dismiss', ...writeChain, async (req, res, next) 
     if (!thread) return errorResponse(res, 'thread_not_found', 404);
 
     const before = thread.triage;
-    await thread.update({ triage: 'automated', reply_needed: false });
+    // ★ 2026-12-26 (Fable 설계 A) — **문의 후보**에서 뺄 때는 메일을 건드리지 않는다. 후보는 우리가 답장한 실제 사람들
+    //   (거래처·협력사)이라, 여기서 triage 를 바꾸면 그 메일이 Q mail «광고·알림» 으로 가고 답변 필요가 꺼진다.
+    //   판단의 기록만 남기면 분류(classifyMailThreads)가 후보에서 빼고 휴지통에 보인다.
+    const fromCandidate = String(req.body?.from || '') === 'candidate';
+    // 그 사이 누가 상담에 올린 메일이면 후보가 아니다 — «올림» 판단을 조용히 덮지 않는다.
+    if (fromCandidate && ['sale_inbox_promote', 'sale_inbox_restore'].includes((await lastJudgment(businessId, thread.id)).origin)) {
+      return errorResponse(res, 'not_candidate', 409);
+    }
+    if (!fromCandidate) await thread.update({ triage: 'automated', reply_needed: false });
     await writeAudit({
       userId: req.user.id, businessId, action: 'mail.triage_correct',
       targetType: 'email_thread', targetId: thread.id,
-      oldValue: { triage: before }, newValue: { triage: 'automated', origin: 'sale_inbox_dismiss' },
+      oldValue: { triage: before },
+      newValue: { triage: thread.triage, origin: 'sale_inbox_dismiss', ...(fromCandidate ? { scope: 'candidate' } : {}) },
     });
     judgmentChanged(req, businessId, thread.id, false);
-    return successResponse(res, { id: thread.id, triage: 'automated' }, 'dismissed');
+    return successResponse(res, { id: thread.id, triage: thread.triage }, 'dismissed');
   } catch (err) { next(err); }
 });
 
@@ -170,11 +189,15 @@ router.post('/:businessId/inbox/purge', ...writeChain, async (req, res, next) =>
     if (!thread) return errorResponse(res, 'thread_not_found', 404);
 
     const before = thread.triage;
-    await thread.update({ triage: 'automated', reply_needed: false });
+    // ★ 문의 후보에서 뺀 줄은 메일을 건드리지 않은 채 휴지통에 있다 — 여기서도 그대로 둔다(Fable 검증 B1 · 2026-12-27).
+    //   안 그러면 거래처 메일이 휴지통 ✕ 한 번에 Q mail «광고·알림» 으로 간다.
+    const fromCandidate = (await lastJudgment(businessId, thread.id)).scope === 'candidate';
+    if (!fromCandidate) await thread.update({ triage: 'automated', reply_needed: false });
     await writeAudit({
       userId: req.user.id, businessId, action: 'mail.triage_correct',
       targetType: 'email_thread', targetId: thread.id,
-      oldValue: { triage: before }, newValue: { triage: 'automated', origin: 'sale_inbox_purge' },
+      oldValue: { triage: before },
+      newValue: { triage: thread.triage, origin: 'sale_inbox_purge', ...(fromCandidate ? { scope: 'candidate' } : {}) },
     });
     judgmentChanged(req, businessId, thread.id, false);
     return successResponse(res, { id: thread.id }, 'purged');
@@ -201,6 +224,19 @@ router.post('/:businessId/inbox/restore', ...writeChain, async (req, res, next) 
     if (!thread) return errorResponse(res, 'thread_not_found', 404);
 
     const before = thread.triage;
+    // 후보에서 뺀 직후의 «되돌리기» — 상담으로 올리는 것이 아니라 **판단을 없던 것으로** 한다(후보로 돌아간다).
+    //   방금 그 판단(후보에서 뺌)이 최신일 때만 — 그 사이 다른 사람이 내린 판단을 덮지 않는다.
+    if (String(req.body?.to || '') === 'candidate') {
+      const v = await lastJudgment(businessId, thread.id);
+      if (v.origin !== 'sale_inbox_dismiss' || v.scope !== 'candidate') return errorResponse(res, 'not_dismissed_candidate', 409);
+      await writeAudit({
+        userId: req.user.id, businessId, action: 'mail.triage_correct',
+        targetType: 'email_thread', targetId: thread.id,
+        oldValue: { triage: before }, newValue: { triage: before, origin: 'sale_inbox_reset' },
+      });
+      judgmentChanged(req, businessId, thread.id, false);
+      return successResponse(res, { id: thread.id, triage: before }, 'reset');
+    }
     await thread.update({ triage: 'human' });
     await writeAudit({
       userId: req.user.id, businessId, action: 'mail.triage_correct',

@@ -1,3 +1,7 @@
+- ✅ [Opus] Q sales «문의 후보» 탭 — 메일은 확인한 것만 상담·고객 (방 f561ba90 · 2026-12-27 · D107) · [검증함] 서버 검사 22/22(`dev-backend/scripts/check-sale-candidates.js`) · `--suite salecandidates` 4폭 실패 0 · saleintake·salecriteria 실패 0 · 빌드·가드 0 · 운영 반영: 다음 배포 때
+  원인: 운영 ws1 만 자동 유입이 켜져 답장한 상대·개인 주소 메일이 상담에 섞임 → 모드 폐지, `autoIds` = 문의 후보 탭 · 90일 넘으면 접음. 정본 `docs/SALES_INTAKE_DESIGN.md` §10
+  Fable: 설계 1 + 검증 1(FAIL 차단 1건 — 후보에서 뺀 메일을 휴지통에서 영구히 빼면 광고·알림으로 감) → 고침 · 통과 조건 5개 자체 확인(재판정은 안 받음). 배포 안내에 «상담에서 없어진 게 아니라 문의 후보로 옮겨짐» 한 줄. 재판정: 운영 4주 뒤 후보에서 나온 등록·보내기 0 이면 탭을 내린다
+
 - ✅ [Opus] 전체 보고 «Cue 요약» 빈 데이터 · 폰 «성공 지표» 넘침 (방 9d207bc0 · 2026-12-27) · [검증 전] 묶음 검증에서 볼 것: `dev-backend/scripts/check-cue-count-gaps.js` · `--suite projecttabs` · 운영 반영: 다음 배포 때
   요약: 재료를 `reportNarrative.buildNarrativeInput`(전사는 summary + projects[].snap) · 만들 때 최신 재계산(`freshSnapshot`) · 이슈 body 읽음 · ** 뺌 · 빈 재료 422 `report_empty`(AI 안 부름·차감 0). 실제 AI 숫자 = 화면(완료 1·진행 18·이슈 30·지연 92)
   폰: 성공 지표는 카드 폭 480 이하에서 두 줄 · 글칸 높이 자동 · 메모 [추가] 단추도 화면 안으로(같은 넘침의 나머지 55px). 320~1440 scrollWidth=clientWidth · projecttabs 에 가로 넘침·상세정보 5폭 추가(옛 모양 대조군 546/390 재현) · Fable 안 씀(버그·화면)

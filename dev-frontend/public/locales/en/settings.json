@@ -1206,15 +1206,11 @@
     "ownerOnly": "Only the workspace owner can change this.",
     "mail": {
       "label": "Email into Q sales consultations",
-      "manualShort": "Manual",
-      "autoShort": "Auto",
-      "manual": "Manual — only what you send with [Send to Consultations] from mail or chat.",
-      "auto": "Auto — also emails from people you replied to or personal addresses.",
-      "hint": "In manual mode, emails matching the auto rule are tagged \"Possible lead\" in Q mail. Chat and guest inquiries come in regardless."
+      "explain": "Email never enters Consultations automatically. Mail that meets the criteria below is collected under Q sales › Possible leads; only what you confirm becomes a consultation or client. Chat and guest inquiries come in directly."
     },
     "criteria": {
-      "title": "What comes in as a consultation",
-      "hint": "Checked from top to bottom for person-sent mail in Q mail that isn't linked to a client yet. In manual mode only “sent by you” and “always a consultation” count; mail that meets the other automatic criteria is shown as an “inquiry candidate”.",
+      "title": "What comes in as a consultation or possible lead",
+      "hint": "Checked from top to bottom for person-sent mail in Q mail that isn't linked to a client yet. “Sent by a person” and “Always a consultation” go straight to Consultations; mail that meets the other criteria is collected under “Possible leads”.",
       "vsMail": "The consultation list answers a different question from the mail folders — mail folders ask “is it my turn now?”, consultations ask “is this a sales relationship?”. That's why a mail you replied to leaves the mail folder but stays in consultations.",
       "promoted": {
         "title": "Sent with [Send to Consultations] by a person",
@@ -1222,7 +1218,7 @@
       },
       "domain_always": {
         "title": "Always a consultation — addresses/domains you added",
-        "desc": "Person-sent mail from these addresses or domains always comes in, whatever the mode. Whole free-mail domains such as gmail.com can't be added (a single address can)."
+        "desc": "Person-sent mail from these addresses or domains goes straight to Consultations without stopping at Possible leads. Whole free-mail domains such as gmail.com can't be added (a single address can)."
       },
       "replied": {
         "title": "Threads we replied to",

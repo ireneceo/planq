@@ -249,7 +249,8 @@
     "count": "{{count}}명",
     "tabInbox": "상담",
     "tabClients": "고객",
-    "filters": "필터"
+    "filters": "필터",
+    "tabCandidates": "문의 후보"
   },
   "detail": {
     "profile": "프로필",
@@ -382,7 +383,9 @@
     "noSubject": "(제목 없음)",
     "empty": {
       "title": "아직 들어온 문의가 없습니다",
-      "body": "게스트 링크로 온 대화, 고객에 연결되지 않은 메일·채팅이 여기 모입니다."
+      "body": "게스트 링크로 온 대화, 고객에 연결되지 않은 메일·채팅이 여기 모입니다.",
+      "titleWithCandidates": "진행 중인 상담이 없습니다",
+      "bodyWithCandidates": "메일에서 온 문의 후보 {{n}}명이 있습니다."
     },
     "noBody": "내용 없음",
     "stageAll": "단계 전체",
@@ -397,15 +400,11 @@
     },
     "whyHint": {
       "promoted": "메일·채팅에서 [상담으로 보내기]로 올린 건입니다",
-      "replied_theirs": "답장해서 메일함에서는 상대 차례입니다. 고객으로 등록하거나 치우기 전까지 상담에 남습니다",
+      "replied_theirs": "우리가 답장한 상대입니다. 메일함에서는 상대 차례예요",
       "replied_needs": "답장한 적이 있고 지금 다시 답할 차례입니다",
-      "personal": "개인 주소에서 온 메일이라 자동으로 들어왔습니다",
+      "personal": "개인 주소에서 온 메일이라 후보로 잡혔습니다",
       "webform": "웹폼(발송 전용 주소)으로 들어온 문의입니다. 연락처는 본문에 있습니다"
     },
-    "switchedManual": "자동 유입이 꺼져 있습니다. 자동 기준에 드는 메일 {{n}}건은 Q mail 에서 「문의 후보」로 볼 수 있습니다. 자동으로 바꾸려면 설정 › 권한 › 상담 유입에서 바꿉니다.",
-    "openIntakeSettings": "설정에서 바꾸기",
-    "openInMail": "Q mail 에서 보기",
-    "dismissNote": "안내 닫기",
     "removeFromSales": "상담에서 빼기",
     "demoteTitle": "이 채팅을 상담에서 뺄까요?",
     "demoteBody": "상담 목록에서만 빠집니다. 대화는 Q talk 에 그대로 있고, 다시 [상담으로 보내기]로 올릴 수 있습니다.",
@@ -562,5 +561,37 @@
       "public_page": "공개 페이지",
       "entry_link": "고객 링크"
     }
+  },
+  "candidate": {
+    "open": "문의 후보 보기",
+    "hint": "메일에서 온 사람 중 고객일 수 있는 사람입니다(우리가 답장한 적 있거나 개인 주소). 확인한 것만 상담·고객이 됩니다.",
+    "more": "더보기",
+    "notes": "메모 {{n}}",
+    "promote": "상담으로 보내기",
+    "dismissHint": "후보에서 뺍니다. 메일은 Q mail 에 그대로 있습니다.",
+    "undo": "되돌리기",
+    "seeInbox": "상담에서 보기",
+    "seeClient": "고객 보기",
+    "undoFail": "되돌리지 못한 메일이 있습니다 — 그 사이 다른 사람이 처리했을 수 있어요",
+    "partialFail": "{{total}}명 중 {{ok}}명 처리, 실패 {{failed}}명 — 실패한 줄은 목록에 남아 있습니다",
+    "done": {
+      "dismiss": "{{who}} 님을 후보에서 뺐습니다. 메일은 Q mail 에 그대로 있습니다.",
+      "dismissMany": "{{n}}명을 후보에서 뺐습니다. 메일은 Q mail 에 그대로 있습니다.",
+      "promote": "{{who}} 님을 상담으로 보냈습니다.",
+      "promoteMany": "{{n}}명을 상담으로 보냈습니다.",
+      "registered": "{{who}} 님을 고객으로 등록했습니다."
+    },
+    "empty": {
+      "title": "확인할 문의 후보가 없습니다",
+      "body": "답장한 상대나 개인 주소에서 온 메일이 있으면 여기 모입니다.",
+      "searchTitle": "검색에 맞는 후보가 없습니다",
+      "searchBody": "이름·회사·이메일·메일 제목으로 찾습니다."
+    },
+    "loadMore": "더 보기",
+    "oldShow": "오래된 메일 {{n}}명 보기 (90일 넘음)",
+    "oldHide": "오래된 메일 {{n}}명 접기",
+    "bulkPromoteTitle": "{{n}}명을 상담으로 보낼까요?",
+    "bulkPromoteBody": "상담 목록에 들어갑니다. 메일은 Q mail 에 그대로 있습니다.",
+    "bulkDismissTitle": "{{n}}명을 후보에서 뺄까요?"
   }
 }

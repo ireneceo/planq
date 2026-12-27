@@ -61,15 +61,14 @@ async function promotedConversationIds(businessId) {
  *   그래서 한쪽만 고치면 "숫자는 903인데 목록엔 889" 가 될 수 있는 구조였다.
  *   판정 자체는 services/saleMailCriteria 한 곳이다.
  */
-async function classifyMailThreads(businessId, { userId = null, like = null, judgments = null, mode = null } = {}) {
-  const empty = { inquiryIds: [], candidateIds: [], autoIds: [], meta: new Map(), acctIds: [], mode: mode || 'manual' };
+async function classifyMailThreads(businessId, { userId = null, like = null, judgments = null } = {}) {
+  const empty = { inquiryIds: [], candidateIds: [], autoIds: [], meta: new Map(), acctIds: [] };
   const acctIds = await accessibleAccountIds(businessId, userId);
   if (!acctIds.length) return empty;
-  // #449 — 유입 모드(services/salesIntake 한 곳). manual 이면 사람이 올린 것만 상담이고,
-  //   자동 기준에 드는 것은 autoIds(Q mail 「문의 후보」)로만 돌려준다.
+  // 2026-12-26 (D107) — 유입 모드를 없앴다. 자동 기준에 드는 메일은 **언제나** autoIds(문의 후보)이고
+  //   상담에 바로 들어오는 것은 사람이 올린 것과 «늘 상담» 주소뿐이다(저장된 mail 값은 읽지 않는다).
   // 2026-10-15 — 끈 기준(off)·사람이 등록한 주소/도메인(domains)도 같은 설정 한 곳에서 읽는다.
   const settings = await require('./salesIntake').intakeSettings(businessId);
-  const intake = mode || settings.mail;
   // ★ 사람의 판단 원장은 **항상** 읽는다 — 올린 메일은 triage 와 무관하게 상담이어야 한다(D2, 아래 where).
   const judged = judgments || await latestMailJudgments(businessId);
   const promotedThreadIds = [];
@@ -99,7 +98,7 @@ async function classifyMailThreads(businessId, { userId = null, like = null, jud
     where: w, order: [['last_message_at', 'DESC']],
     attributes: ['id', 'participants', 'reply_needed', 'last_message_at', 'status', 'triage', 'last_message_direction'], raw: true, limit: 5000,
   });
-  if (!rows.length) return { ...empty, acctIds, mode: intake };
+  if (!rows.length) return { ...empty, acctIds };
 
   const { EmailMessage } = require('../models');
   const ids = rows.map((r) => r.id);
@@ -141,6 +140,8 @@ async function classifyMailThreads(businessId, { userId = null, like = null, jud
     const j = judged.get(r.id);
     const origin = j && j.new_value && j.new_value.origin;
     // 보관·영구삭제는 이 칸의 소관이 아니다(2-B 가 따로 본다). 여기서 또 세면 두 곳에 뜬다.
+    //   ★ `sale_inbox_reset`(후보에서 뺀 직후 «되돌리기») 은 어느 갈래에도 안 걸려 «판단 없음» 이 된다 — 그래서 후보로 돌아온다.
+    //     여기에 갈래를 더할 때 그 뜻을 깨지 않는다(검사 scripts/check-sale-candidates.js).
     if (origin === 'sale_inbox_dismiss' || origin === 'sale_inbox_purge') continue;
     // 되돌리기도 올리기와 같은 뜻이다(아래 `promoted` 와 **같은 목록**을 쓴다 — 두 벌이면 갈라진다).
     const humanPromoted = origin === 'sale_inbox_promote' || origin === 'sale_inbox_restore';
@@ -172,12 +173,11 @@ async function classifyMailThreads(businessId, { userId = null, like = null, jud
     const mail_folder = require('./mailFolders').folderOf(r);
     meta.set(r.id, { outside, verdict: v, reply_needed: handled ? false : !!r.reply_needed, handled, mail_folder });
     if (v.kind !== 'inquiry') { candidateIds.push(r.id); continue; }
-    // manual: 사람이 올린 것만 상담. 자동 기준에 든 나머지는 «문의 후보»(autoIds) — 목록엔 안 넣는다.
-    //   «늘 상담» 목록(domain_rule)은 사람의 선언이라 모드와 무관하게 상담이다.
-    if (intake === 'manual' && v.reason !== 'promoted' && v.reason !== 'domain_rule') autoIds.push(r.id);
+    // 사람이 올린 것·«늘 상담» 주소(사람의 선언)만 상담. 기계 기준(답장함·개인 주소)에만 든 것은 «문의 후보»(autoIds).
+    if (v.reason !== 'promoted' && v.reason !== 'domain_rule') autoIds.push(r.id);
     else inquiryIds.push(r.id);
   }
-  return { inquiryIds, candidateIds, autoIds, meta, acctIds, mode: intake };
+  return { inquiryIds, candidateIds, autoIds, meta, acctIds };
 }
 
 
@@ -202,25 +202,7 @@ const SOURCES = ['guest_link', 'email', 'chat', 'dismissed'];
 
 const { bundleItems, countBundles } = require('./saleMailBundle');
 
-const clean = (s, n = 140) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
-
-/** 이메일 도메인으로 회사를 **추정**한다 — 무료메일은 제외(그건 개인 주소지 회사가 아니다).
- *
- * ★ 추정값이므로 화면은 이것을 **입력된 회사와 구분해서** 보여줘야 한다(estimated 플래그).
- *   도메인 목록은 services/emailTriage 의 FREE_MAIL_DOMAIN 단일 원천을 쓴다 — 베끼면 한쪽만 늘어난다.
- */
-function companyFromEmail(email) {
-  const addr = String(email || '').toLowerCase();
-  const [local, dom] = addr.split('@');
-  if (!dom || dom.length < 4) return null;
-  const { FREE_MAIL_DOMAIN } = require('./emailTriage');
-  if (FREE_MAIL_DOMAIN.test(dom)) return null;
-  // ★ 발송 전용 주소는 회사가 아니다. 실측으로 잡았다 — no_reply@email.apple.com 을
-  //   "회사: email.apple.com" 으로 내놓고 있었다. 추정이 거짓이면 안 하느니만 못하다.
-  if (/^(no-?reply|donotreply|do-not-reply|mailer|bounce|postmaster|notification?s?|alerts?|news|info|admin)(\b|[-_.])/.test(local || '')) return null;
-  if (/^(email|mail|mailer|notifications?|bounce|reply|em|mg|smtp)\./.test(dom)) return null;
-  return { name: dom.replace(/^www\./, ''), estimated: true };
-}
+const { clean, companyFromEmail, buildMailRows } = require('./saleMailRows');
 
 /** 한 대화방에 링크가 여럿일 때 **등록에 쓸 하나**를 고른다 — 확인된 이메일 → 이메일 있음 → 최근 사용순.
  *
@@ -315,52 +297,9 @@ async function listUnlinkedTouchpoints(businessId, opts = {}) {
   //   판정은 위 classifyMailThreads 한 번으로 끝난다 — 목록과 집계가 같은 결과를 읽는다.
   const mailClass = await classifyMailThreads(businessId, { userId, like, judgments });
   {
+    // 문의 후보는 여기 넣지 않는다 — 별도 탭이 읽는다(services/saleCandidates, 2026-12-26)
     const wantIds = want.includes('email') ? mailClass.inquiryIds : [];
-    const asCandidate = false;   // 후보 칸 제거(위 주석) — 분류는 남지만 목록에는 안 나온다
-    if (wantIds.length) {
-      const showIds = wantIds.slice(0, perSource);
-      const threads = await EmailThread.findAll({
-        where: { id: { [Op.in]: showIds } }, order: [['last_message_at', 'DESC']],
-        // unread_count = 보는 사람 기준 0/1(services/mailRead — 화면이 같은 키를 읽는다)
-        attributes: ['id', 'subject', 'last_message_at', 'last_message_preview',
-          'last_message_direction', (userId ? require('./mailRead').unreadAttribute(userId) : [require('../config/database').sequelize.literal('0'), 'unread_count']), 'reply_needed', 'reply_needed_reason', 'created_at'],
-      });
-      const { isAutomatedSenderAddress } = require('./emailTriage');
-      const mailRows = [];   // 스레드 한 줄씩 만든 뒤 사람 한 줄로 묶는다(services/saleMailBundle)
-      for (const t of threads) {
-        const m = mailClass.meta.get(t.id);
-        // ★ #449 D5 — 웹폼 릴레이(no-reply@…)로 온 문의를 올리면 **상대 = 릴레이 주소**로 보였다.
-        //   릴레이는 사람이 아니다 — 이름·주소를 비우고 «(웹폼) 제목» 으로 보인다. 등록은 문의 추가 폼으로.
-        const relay = !!(m && m.outside && m.outside.email && isAutomatedSenderAddress(m.outside.email));
-        const outside = relay ? null : (m ? m.outside : null);
-        mailRows.push({
-          source: asCandidate ? 'candidate' : 'email',
-          id: `${asCandidate ? 'candidate' : 'email'}:${t.id}`,
-          ref: { kind: 'email_thread', id: t.id },
-          who: outside?.name || outside?.email || null,
-          email: outside?.email || null,
-          company: companyFromEmail(outside?.email),
-          title: t.subject || null,
-          preview: clean(t.last_message_preview),
-          at: t.last_message_at || t.created_at,
-          // 후보는 아직 상담이 아니다 — "답할 차례" 로 세지 않는다(그 숫자는 할 일의 수다).
-          //   확인완료한 건은 답할 차례가 아니다(위 meta 와 같은 판정 — 두 벌로 쓰지 않는다).
-          needs_reply: asCandidate ? false : !!(m && m.reply_needed),
-          handled: !!(m && m.handled),
-          meta: {
-            unread_count: t.unread_count, direction: t.last_message_direction,
-            reason: t.reply_needed_reason,
-            // 왜 이 칸에 있는지 — 화면이 기준을 한 줄로 알려줄 근거다(feedback_rules_must_be_explained_briefly)
-            verdict: m ? (relay ? 'webform' : m.verdict.reason) : null,
-            webform: relay,
-            // 메일 폴더 축(«지금 내 차례인가») — 이유 칩이 «답장함 · 상대 차례» 를 말할 근거(#450)
-            mail_folder: m ? m.mail_folder : null,
-          },
-          open_path: `/mail?thread=${t.id}`,
-        });
-      }
-      items.push(...bundleItems(mailRows));
-    }
+    if (wantIds.length) items.push(...bundleItems(await buildMailRows(wantIds.slice(0, perSource), mailClass.meta, { userId })));
   }
 
   // 2-B) 보관함 — 사람이 [문의 아님] 이라고 판단해 내린 것. **되돌릴 수 있어야 한다**(Irene 2026-09-13).
@@ -608,9 +547,7 @@ async function listUnlinkedTouchpoints(businessId, opts = {}) {
   };
   const mailBundles = countBundles(mailClass.inquiryIds, mailClass.meta, mailEmailOf);
   counts.email = mailBundles.bundles;
-  // #449 — 수동 모드에서 자동 기준에만 드는 메일 수(Q mail 「문의 후보」). 화면의 전환 안내 줄이 이 숫자를 쓴다.
-  counts.auto_candidates = mailClass.mode === 'manual' ? mailClass.autoIds.length : 0;
-  counts.intake_mode = mailClass.mode;
+  // 문의 후보 수는 여기서 세지 않는다 — 원천은 services/saleCandidates 하나(두 곳에서 세면 갈라진다)
   counts.needs_reply += mailBundles.needsReply;   // 답할 차례도 사람 단위(묶음 중 하나라도)
   if (wantChat || wantGuest) {
     // ★ 자격(외부 발화)을 통과한 것만 센다. 목록을 만들며 함께 세었으므로 두 숫자가 갈라지지 않는다.

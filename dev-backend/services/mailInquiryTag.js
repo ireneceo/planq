@@ -9,8 +9,8 @@
 // 메일 목록은 한 페이지(수십 건)만 필요한데 매 요청마다 전체를 돌리면 비싸다.
 // 반대로 페이지만 따로 판정하면 **술어가 두 벌**이 된다(그게 이 규칙이 막으려는 것이다).
 // 그래서 결과를 짧게 캐시하고 페이지 id 로 교집합만 낸다.
-// ★ #449 — 표시가 둘이다: 상담에 있는 메일 = 「문의」(inquiry) · 수동 모드에서 자동 기준에만 드는 메일 = 「문의 후보」(candidate).
-//   [상담으로 보내기]·모드 전환 직후에는 invalidate(biz) 로 캐시를 비운다(D3 — 30초 동안 옛 표시가 남았다).
+// ★ #449 — 표시가 둘이다: 상담에 있는 메일 = 「문의」(inquiry) · 확인 전인 자동 기준 메일(Q sales «문의 후보» 탭과 같은 집합 — 여기는 스레드 단위·기간 없음) = 「문의 후보」(candidate).
+//   [상담으로 보내기]·설정 변경 직후에는 invalidate(biz) 로 캐시를 비운다(D3 — 30초 동안 옛 표시가 남았다).
 const TTL_MS = 30 * 1000;
 const cache = new Map();   // key: `${businessId}:${userId}` → { at, ids: Set, candidates: Set }
 
@@ -55,7 +55,7 @@ async function inquiryIdSet(businessId, userId) {
   return sets ? sets.ids : null;
 }
 
-/** 그 워크스페이스의 캐시를 비운다 — 올리기·빼기·모드 전환 직후. */
+/** 그 워크스페이스의 캐시를 비운다 — 올리기·빼기·설정 변경 직후. */
 function invalidate(businessId) {
   for (const k of [...cache.keys()]) if (k.startsWith(`${businessId}:`)) cache.delete(k);
 }

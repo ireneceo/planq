@@ -882,7 +882,7 @@
   "inquiryBadge": "Inquiry",
   "inquiryBadgeHint": "This email appears in the Q sales Consultations list",
   "inquiryBadgeCandidate": "Possible lead",
-  "inquiryBadgeCandidateHint": "Matches the auto rule, but consultation intake is set to manual, so it wasn't added to Consultations. Use [Send to Consultations].",
+  "inquiryBadgeCandidateHint": "Matches the auto criteria but hasn't been reviewed. Review it in Q sales › Possible leads, or use [Send to Consultations].",
   "filter": {
     "inquiryOnly": "Possible leads only",
     "clear": "Clear"
