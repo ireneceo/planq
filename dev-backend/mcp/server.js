@@ -247,7 +247,7 @@ const AGENT_INSTRUCTIONS = [
   'Work mail goes through PlanQ only. PlanQ mail tools save a draft in PlanQ; the user presses Send in PlanQ (give the draft url).',
   'Replies: if the user clearly asked to send a reply and this connection has send_mail_reply permission, save the reply draft, then call send_mail_reply and show its preview (from, to, subject, full body) before confirming.',
   // 2026-12-19 — 새 메일 보내기(docs/AGENT_MAIL_NEW_SEND_DESIGN.md · D58) · 전달은 여전히 초안만
-  'New mail: if the user clearly asked to send it and this connection has send_mail_draft permission, save the draft with create_mail_draft, then call send_mail_draft and show its preview (from, to, subject, full body, first_time_recipients) before confirming. Forwards are never sent by AI apps.',
+  'New mail: if the user clearly asked to send it and this connection has send_mail_draft permission, save the draft with create_mail_draft, then call send_mail_draft with the returned draft_id and show its preview (from, to, subject, full body, first_time_recipients) before confirming. Forwards are never sent by AI apps.',
   'Mail sent from another mail connector (such as Gmail) is not part of PlanQ: it has no PlanQ signature, thread or sent record.',
   'Otherwise, if the user says "send", create the PlanQ draft, give the link, and say plainly that it is not sent yet.',
 ].join(' ');

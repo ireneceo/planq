@@ -519,6 +519,7 @@ app.use('/api/businesses', require('./routes/email_account_viewers'));   // 공�
 app.use('/api/businesses', require('./routes/email_accounts'));
 // N+75-D — Q Mail M2 인박스 read-only API (email_threads list/detail/mark-read/mark-spam)
 app.use('/api/businesses', require('./routes/email_threads'));
+app.use('/api/businesses', require('./routes/email_drafts'));   // 임시저장 — 답장(스레드당 하나)·새 메일(여러 개)
 app.use('/api/businesses', require('./routes/mail_rules'));   // 메일 발신자 분류 규칙(학습형)
 app.use('/api/businesses', require('./routes/mail_criteria'));   // 메일 분류 기준 공개·끄기 (2026-10-15)
 app.use('/api/businesses/:businessId/email-addresses', require('./routes/email_addresses'));   // #261 주소 기준 보기

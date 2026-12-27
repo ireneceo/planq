@@ -193,7 +193,8 @@ async function sendMailReply(p, a) {
 
 // ════════════════════════════════════════════════════════════════════════════
 // 새 메일 «보내기» — send_mail_draft (2026-12-19 · docs/AGENT_MAIL_NEW_SEND_DESIGN.md · Irene «권고대로» · Fable DESIGN-FIX 반영)
-//   보내는 것 = PlanQ 에 저장된 내 새 메일 초안(email_drafts.thread_id NULL) 하나. 입력은 draft_version 하나.
+//   보내는 것 = PlanQ 에 저장된 내 새 메일 초안 여럿 중 draft_id 로 고른 하나(2026-12-27 docs/MAIL_MULTI_DRAFT_DESIGN.md). 입력은 draft_id·draft_version 뿐.
+//   초안 하나는 한 번만 — mailDrafts.withSendLock(화면 [보내기] 와 같은 잠금), 보낸 그 id 만 지운다.
 //   받는 사람을 스레드로 묶을 수 없어서: To+Cc ≤ 5 · Bcc·no-reply 거절 · 제목 필수 · «처음 보내는 주소» 표시 ·
 //   한도 1시간 5통·하루 15통(새 메일만 · agentSentCounts.fresh) · 스위치 둘(AGENT_MAIL_SEND_ENABLED + AGENT_MAIL_NEW_SEND_ENABLED) ·
 //   보낸 뒤 본인에게 앱 알림(종·푸시 — 주입이 성공했을 때 사람이 알아채는 길, Fable B5).
@@ -203,7 +204,7 @@ const NEW_HOURLY_LIMIT = 5;
 const NEW_DAILY_LIMIT = 15;
 const NEW_MAX_RECIPIENTS = 5;
 const newSendEnabled = () => sendEnabled() && String(process.env.AGENT_MAIL_NEW_SEND_ENABLED || '0') === '1';
-const composeUrl = () => `${cfg.APP_URL}/mail?compose=1`;
+const composeUrl = (id) => `${cfg.APP_URL}/mail?${id ? `compose=1&draft=${id}` : 'folder=drafts'}`;
 const EMAIL_RE = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]+$/;
 
 async function assertUnderNewLimits(p) {
@@ -246,17 +247,48 @@ async function firstTimeRecipients(p, acctIds, addrs) {
   return want.filter((x) => !known.has(x));
 }
 
-/** 미리보기와 실행이 같이 쓰는 판정 — 쓰기 0. 실행은 여기서 읽은 초안 값을 그대로 보낸다(다시 읽지 않는다 · Fable B3). */
-async function planSendNew(p, a) {
-  const url = composeUrl();
+const LOCK_HINT = {
+  draft_sending: 'This draft is being sent right now by another request. Do not send it again; check Sent in PlanQ in a moment.',
+  draft_send_unconfirmed: 'An earlier attempt to send this draft did not finish, so it may or may not have gone out. Do not send it again. Ask the user to check Sent in PlanQ and then handle the draft at url themselves.',
+};
+const draftGone = (id) => err('NOT_FOUND', 'new_mail_draft_not_found', { draft_id: id, url: composeUrl(), hint: 'That draft no longer exists: it was already sent or deleted. Nothing was sent now.' });
+const draftLabel = (d) => ({ draft_id: d.id, subject: d.subject || '', to: list(d.to_emails), updated_at: ser.iso(d.updatedAt || d.get('updated_at')), made_by: d.created_via ? 'ai_app' : 'user' });
+
+/** 보낼 초안 고르기 — draft_id 가 있으면 그것, 없으면 «하나뿐일 때만» 그것(도구 모양을 저장해 둔 옛 연결이 계속 돌게). */
+async function pickDraft(p, a) {
+  const drafts = require('../../mailDrafts');
+  const o = { businessId: p.businessId, userId: p.userId };
+  let id = a.draft_id;
+  if (!id) {
+    const all = (await drafts.listComposeDrafts(o)).filter((d) => !d.lock);
+    if (!all.length) throw err('NOT_FOUND', 'new_mail_draft_not_found', { url: composeUrl(), hint: 'There is no saved new-mail draft. Create one with create_mail_draft (or the user writes it in PlanQ), show it to the user, then send.' });
+    if (all.length > 1) {
+      throw err('VALIDATION_ERROR', 'draft_id_required', { drafts: all.slice(0, 10).map(draftLabel), url: composeUrl(), hint: 'There are several new-mail drafts. Pass the draft_id of the one to send (create_mail_draft returned it). If it is not clear which one the user means, ask.' });
+    }
+    id = all[0].id;
+  }
+  const d = await drafts.getComposeDraft(o, { id });
+  if (!d) throw draftGone(id);
+  return d;
+}
+
+/**
+ * 미리보기와 실행이 같이 쓰는 판정 — 쓰기 0. 실행은 여기서 읽은 초안 값을 그대로 보낸다(Fable B3).
+ *   locked = 실행이 잠근 뒤 다시 읽은 행(없으면 a 로 고른다).
+ */
+async function planSendNew(p, a, locked = null) {
+  let url = composeUrl(a.draft_id);
   if (!newSendEnabled()) throw err('PERMISSION_DENIED', 'mail_new_send_disabled', { url, hint: 'Sending new mail from AI apps is turned off in PlanQ. The draft stays in PlanQ — give the user the url to send it there.' });
   const acctIds = await mail.mailGate(p);
   await assertMenu(p, 'qmail', 'write');
-  const { findDraft, isBlankHtml } = require('../../mailDrafts');
-  const draft = await findDraft({ businessId: p.businessId, userId: p.userId, threadId: null });
-  if (!draft || isBlankHtml(draft.body_html)) {
-    throw err('NOT_FOUND', 'new_mail_draft_not_found', { url, hint: 'There is no saved new-mail draft. Create one with create_mail_draft (or the user writes it in PlanQ), show it to the user, then send.' });
+  const { isBlankHtml } = require('../../mailDrafts');
+  const draft = locked || await pickDraft(p, a);
+  url = composeUrl(draft.id);
+  if (!locked && draft.lock) {
+    const code = draft.lock === 'stuck' ? 'draft_send_unconfirmed' : 'draft_sending';
+    throw err('CONFLICT', code, { draft_id: draft.id, url, hint: LOCK_HINT[code] });
   }
+  if (isBlankHtml(draft.body_html)) throw err('VALIDATION_ERROR', 'body_required', { draft_id: draft.id, url, hint: 'That draft has no body yet. The user can finish it in PlanQ.' });
   if (list(draft.bcc_emails).length) throw err('VALIDATION_ERROR', 'bcc_not_allowed', { url, hint: 'This draft has Bcc recipients. AI apps do not send Bcc; the user can send it in PlanQ.' });
   const subject = String(draft.subject || '').trim();
   if (!subject) throw err('VALIDATION_ERROR', 'subject_required', { url, hint: 'The draft has no subject. Add one (the user can do it in PlanQ) before sending.' });
@@ -305,16 +337,16 @@ async function planSendNew(p, a) {
   const sigHtml = ident.data.signature_html || '';
   const firstTime = await firstTimeRecipients(p, acctIds, all);
 
-  // ★ draft_version = «사용자가 확인한 것» 의 지문(Fable B3) — 초안 시각 · To/Cc · 메일함 · 해석된 From · 서명 · 제목 · 본문 · 첨부
+  // ★ draft_version = «사용자가 확인한 것» 의 지문(Fable B3) — 초안 번호 · 초안 시각 · To/Cc · 메일함 · 해석된 From · 서명 · 제목 · 본문 · 첨부
   const crypto = require('crypto');
   const h = (x) => crypto.createHash('sha256').update(String(x || '')).digest('hex').slice(0, 16);
   const pin = JSON.stringify({
-    u: ser.iso(draft.updatedAt || draft.updated_at), to: to.map(norm), cc: cc.map(norm), acct: accountId,
+    id: draft.id, u: ser.iso(draft.updatedAt || draft.updated_at), to: to.map(norm), cc: cc.map(norm), acct: accountId,
     from: `${ident.data.from_name || ''} <${ident.data.from_email}>`, sig: h(sigHtml), subj: subject, body: h(draft.body_html), files: fileIds,
   });
-  const version = `n1.${crypto.createHash('sha256').update(pin).digest('hex').slice(0, 24)}`;
+  const version = `n2.${crypto.createHash('sha256').update(pin).digest('hex').slice(0, 24)}`;
   if (a.draft_version && a.draft_version !== version) {
-    throw err('CONFLICT', 'draft_changed', { draft_version: version, to, cc, url, hint: 'The draft, its sender or recipients changed after the preview. Show the new preview to the user and confirm again.' });
+    throw err('CONFLICT', 'draft_changed', { draft_id: draft.id, draft_version: version, to, cc, url, hint: 'The draft, its sender or recipients changed after the preview. Show the new preview to the user and confirm again.' });
   }
   return { draft, version, accountId, to, cc, subject, attachments, fileIds, ident: ident.data, sigHtml, firstTime, url };
 }
@@ -324,6 +356,8 @@ async function previewSendMailDraft(p, a) {
   await assertUnderNewLimits(p);
   const sig = pl.sigHtml ? textOf(pl.sigHtml) : null;
   return {
+    draft_id: pl.draft.id,
+    draft_made_by: pl.draft.created_via ? 'ai_app' : 'user',
     draft_version: pl.version,
     from: pl.ident.from_name ? `${pl.ident.from_name} <${pl.ident.from_email}>` : pl.ident.from_email,
     to: pl.to,
@@ -336,15 +370,35 @@ async function previewSendMailDraft(p, a) {
     url: pl.url,
     warning: 'This sends a real new email from PlanQ to the people above.'
       + (pl.firstTime.length ? ` Nobody has sent mail from PlanQ to ${pl.firstTime.join(', ')} before — say so to the user.` : '')
-      + ' Show the user the sender, recipients, subject and full body, and send only if they agree. Pass draft_version with the confirmation.',
+      + ' Show the user the sender, recipients, subject and full body, and send only if they agree. Pass draft_id and draft_version with the confirmation.',
   };
 }
 
 async function sendMailDraft(p, a) {
-  const pl = await planSendNew(p, a);
+  const first = await planSendNew(p, a);
   await assertUnderNewLimits(p);
+  const drafts = require('../../mailDrafts');
+  let pl = first; let stop = null;
+  // 잠근 뒤 다시 읽어 같은 판정(지문 비교 포함)을 한 번 더 — 그 사이 고쳐졌거나 다른 확인이 먼저 보냈으면 여기서 멈춘다
+  const r = await drafts.withSendLock({ businessId: p.businessId, userId: p.userId }, { id: first.draft.id }, {}, async (draft) => {
+    try { pl = await planSendNew(p, a, draft); await assertUnderNewLimits(p); } catch (e) { stop = e; return { ok: false }; }   // 아직 안 나갔다 — 잠금을 푼다
+    return sendPlanned(p, pl);
+  });
+  if (stop) throw stop;
+  if (!r.ok) {
+    if (r.code === 'draft_gone') throw draftGone(first.draft.id);
+    if (LOCK_HINT[r.code]) throw err('CONFLICT', r.code, { draft_id: first.draft.id, url: pl.url, hint: LOCK_HINT[r.code] });
+    if (r.http === 404) throw err('NOT_FOUND', r.code, { url: pl.url });
+    if (r.http === 403) throw err('PERMISSION_DENIED', r.code, { url: pl.url });
+    if (r.http === 502) throw err('INTERNAL', 'send_failed', { url: pl.url, hint: 'The mail server refused or failed. Nothing was recorded as sent; the draft is still in PlanQ.' });
+    throw err('VALIDATION_ERROR', r.code, { url: pl.url });
+  }
+  return afterSent(p, pl, r);
+}
+
+async function sendPlanned(p, pl) {
   const { sendCompose } = require('../../actions/mail_actions');
-  const r = await sendCompose({ id: p.userId, platform_role: p.platformRole || null }, {
+  return sendCompose({ id: p.userId, platform_role: p.platformRole || null }, {
     businessId: p.businessId,
     body: {
       account_id: pl.accountId, to: pl.to, cc: pl.cc.length ? pl.cc : undefined,
@@ -356,14 +410,9 @@ async function sendMailDraft(p, a) {
     sentVia: `agent:${p.provider || 'unknown'}`.slice(0, 20),
     requireActive: true,
   });
-  if (!r.ok) {
-    if (r.http === 404) throw err('NOT_FOUND', r.code, { url: pl.url });
-    if (r.http === 403) throw err('PERMISSION_DENIED', r.code, { url: pl.url });
-    if (r.http === 502) throw err('INTERNAL', 'send_failed', { url: pl.url, hint: 'The mail server refused or failed. Nothing was recorded as sent; the draft is still in PlanQ.' });
-    throw err('VALIDATION_ERROR', r.code, { url: pl.url });
-  }
-  // 보낸 초안은 지운다(화면이 보낸 뒤 DELETE /email-drafts 로 하는 일과 같다)
-  await require('../../mailDrafts').deleteDraft({ businessId: p.businessId, userId: p.userId, threadId: null }).catch(() => 0);
+}
+
+async function afterSent(p, pl, r) {
   // 본인에게 앱 알림(종·푸시 — 메일 없음) — 사람 없이 나갔을 때 알아채는 길(Fable B5)
   const app = p.provider === 'anthropic' ? 'Claude' : p.provider === 'openai' ? 'ChatGPT' : p.provider === 'cue_agent' ? 'Cue' : 'AI app';
   const toLine = pl.to.concat(pl.cc).join(', ');
@@ -384,6 +433,7 @@ async function sendMailDraft(p, a) {
   const rejected = Array.isArray(r.data.rejected) ? r.data.rejected : [];
   return {
     mail_sent: { message_id: r.data.message_id, thread_id: r.data.thread_id },
+    draft_id: pl.draft.id,
     message_id: r.data.message_id,
     thread_id: r.data.thread_id,
     to: pl.to,

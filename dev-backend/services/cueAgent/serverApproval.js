@@ -12,7 +12,7 @@ const steps = require('./jobSteps');
 const serverTools = require('./serverTools');
 const { err, envelope } = require('../agent/errors');
 
-const SKIP = new Set(['warning', 'hint', 'draft_version', 'url', 'note']);
+const SKIP = new Set(['warning', 'hint', 'draft_version', 'draft_id', 'draft_made_by', 'url', 'note']);
 const label = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
 function lines(obj, skip = SKIP) {
   return Object.entries(obj || {}).filter(([k, v]) => !skip.has(k) && v !== null && v !== undefined && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.map(label).join(', ') : label(v)}`).join('\n');
@@ -39,6 +39,8 @@ async function hold({ job, p, tool, args, text }) {
     if (runner.remoteImage(norm)) throw err('VALIDATION_ERROR', 'cue_remote_image_rejected', { hint: 'Images from web addresses are not allowed. Write text only.' });
     // 거절될 요청으로 사람을 부르지 않는다 — 실행과 같은 판정으로 먼저 그려 본다
     if (typeof tool.preview === 'function') preview = await tool.preview(p, norm);
+    // 새 메일 초안 번호를 안 주고 불렀으면 미리본 그 초안으로 못박는다 — 승인 뒤 초안이 하나 더 생겨도 승인한 것만 나간다
+    if (tool.name === 'send_mail_draft' && !norm.draft_id && preview) norm.draft_id = preview.draft_id;
     const at = require('./approvalTarget');
     if (at.NO_PREVIEW_TOOLS.has(tool.name)) {
       const r = await at.resolve(p, norm);

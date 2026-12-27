@@ -1592,7 +1592,20 @@ function checkAgentSurface() {
         const keys = [...nd.slice(nd.indexOf('input:')).matchAll(/^\s{6}([a-z_]+):/gm)].map((m) => m[1]).sort().join(',');
         const runnerF = path.join(ROOT, 'dev-backend/services/cueAgent/runner.js');
         if (fs.existsSync(runnerF) && !/send_mail_draft:\s*false/.test(read(runnerF))) bad.push('services/cueAgent/runner.js: CUE_POLICY.send_mail_draft 는 false 여야 한다 — 내 PC Cue 가 승인 없이 새 메일을 보낸다');
-        if (keys !== 'confirmation_token,draft_version,idempotency_key') bad.push(`registry.js: send_mail_draft 입력 칸은 draft_version·idempotency_key·confirmation_token 셋뿐이어야 한다(지금 ${keys}) — 받는 사람·본문 칸이 생기면 AI 가 직접 정한다`);
+        // 초안 여러 개(2026-12-27 · docs/MAIL_MULTI_DRAFT_DESIGN.md) — 하나는 한 번만 나가고, AI 는 사람이 쓰던 초안을 고치거나 지우지 않는다
+        const mdF = path.join(ROOT, 'dev-backend/services/mailDrafts.js');
+        if (!/withSendLock\(/.test(ms)) bad.push('services/agent/tools/mail_send.js: 새 메일을 mailDrafts.withSendLock 밖에서 보낸다 — 두 번 확인하면 두 통이 나간다');
+        for (const f of ['tools/mail_send.js', 'tools/mail.js']) {
+          if (/\b(saveComposeDraft|deleteComposeDraft)\b/.test(strip(path.join(dir, f)))) bad.push(`services/agent/${f}: AI 도구가 새 메일 초안을 고치거나 지운다 — 새로 만들기(createComposeDraft)와 보내기(withSendLock)만`);
+        }
+        if (!/id: draft\.id, u:/.test(ms)) bad.push('services/agent/tools/mail_send.js: draft_version 지문에 초안 번호가 없음 — A 를 미리보고 B 를 보낼 수 있다');
+        if (fs.existsSync(mdF)) {
+          const md = strip(mdF);
+          for (const m of md.matchAll(/EmailDraft\.destroy\(([^;]*);/g)) {
+            if (!/refWhere\(|replyThread\(|\bid:/.test(m[1])) bad.push('services/mailDrafts.js: 번호 없이 초안을 지운다 — thread_id NULL 전부(사용자가 쓰던 것까지) 지워진다');
+          }
+        }
+        if (keys !== 'confirmation_token,draft_id,draft_version,idempotency_key') bad.push(`registry.js: send_mail_draft 입력 칸은 draft_id·draft_version·idempotency_key·confirmation_token 넷뿐이어야 한다(지금 ${keys}) — 받는 사람·본문 칸이 생기면 AI 가 직접 정한다`);
       }
     }
     if (fs.existsSync(cueToolsF) && /send_mail_reply|send_mail_draft|mail_new:send/.test(read(cueToolsF))) bad.push('services/cue_tools.js: send_mail_reply·send_mail_draft — 외부 AI 앱 전용');

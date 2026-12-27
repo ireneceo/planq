@@ -167,8 +167,8 @@ const PINS = {
     const pl = await require('../agent/tools/mail_send').planSend(p, { thread_id: a.thread_id });
     return { arg: pl.version, extra: mailPrint(pl) };
   },
-  send_mail_draft: async (p) => {
-    const pl = await require('../agent/tools/mail_send').planSendNew(p, {});
+  send_mail_draft: async (p, a) => {
+    const pl = await require('../agent/tools/mail_send').planSendNew(p, { draft_id: a.draft_id });
     return { arg: pl.version, extra: mailPrint(pl) };
   },
 };

@@ -401,7 +401,7 @@ async function createMailReplyDraft(p, a) {
     attachIds = ids;
   }
   const d = await upsertDraft({
-    businessId: p.businessId, userId: p.userId, threadId: t.id,
+    businessId: p.businessId, userId: p.userId, threadId: t.id, createdVia: `agent:${p.provider || 'unknown'}`.slice(0, 20),
     fields: {
       account_id: t.account_id,
       in_reply_to_message_id: lastIn ? lastIn.id : null,
@@ -420,11 +420,11 @@ async function createMailReplyDraft(p, a) {
 }
 
 // ── create_mail_draft (2026-11-08 Irene «AI 가 내용 써서 보내고 서명 붙고» · Fable decision C 의 A) ──────────────────
-//   **새 메일** 초안 — 본인 compose 초안 칸(email_drafts thread_id null) 하나. 보내지 않는다(외부 발송 = HIGH, 도구 없음).
-//   사람이 /mail?compose=1 로 열어 받는 사람·보내는 주소를 보고 직접 보낸다 — 서명은 보낼 때 emailSend 가 그 주소대로 붙인다.
+//   **새 메일** 초안 — 부를 때마다 새 행(email_drafts thread_id null · 여러 개, 2026-12-27 docs/MAIL_MULTI_DRAFT_DESIGN.md). 보내지 않는다(외부 발송 = HIGH, 도구 없음).
+//   사람이 /mail?compose=1&draft=<id> 로 열어 받는 사람·보내는 주소를 보고 직접 보낸다 — 서명은 보낼 때 emailSend 가 그 주소대로 붙인다.
 //   ★ 받는 사람은 «받는 사람» 칸 하나만 — 작성 폼에 참조·숨은참조 칸이 없어, 저장하면 사람이 못 보는 수신자가 된다.
 //   ★ 보내는 계정은 접근 가능 집합 안에서만(mailGate). 별칭·발신 주소는 받지 않는다(보낼 때 사람이 고른다).
-//   ★ 이미 쓰던 새 메일 초안이 있으면 CONFLICT — 덮지 않는다(답장 초안과 같은 규칙).
+//   ★ 사용자가 쓰던 초안은 읽지도 고치지도 지우지도 않는다 — 언제나 새 행이다. AI 가 만든 것만 30개까지(사람 몫과 따로).
 const DRAFT_EMAIL_RE = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
 async function createMailDraft(p, a) {
   const acctIds = await mailGate(p);
@@ -444,17 +444,7 @@ async function createMailDraft(p, a) {
   const to = [...new Set((a.to || []).map((x) => String(x).trim().toLowerCase()).filter(Boolean))];
   const bad = to.filter((x) => x.length > 254 || !DRAFT_EMAIL_RE.test(x));
   if (bad.length) throw err('VALIDATION_ERROR', 'invalid_email', { invalid: bad.slice(0, 5) });
-  const { findDraft, upsertDraft, isBlankHtml } = require('../../mailDrafts');
-  const existing = await findDraft({ businessId: p.businessId, userId: p.userId, threadId: null });
-  if (existing && (!isBlankHtml(existing.body_html) || String(existing.subject || '').trim()
-    || (Array.isArray(existing.to_emails) && existing.to_emails.length)
-    || (Array.isArray(existing.attachment_file_ids) && existing.attachment_file_ids.length))) {
-    throw err('CONFLICT', 'draft_exists', {
-      existing_draft: { subject: existing.subject || '', body_chars: String(existing.body_html || '').replace(/<[^>]*>/g, '').length, updated_at: ser.iso(existing.updated_at || existing.updatedAt) },
-      hint: 'The user already has an unsent new-mail draft in PlanQ; it is never overwritten. Show the user existing_draft and ask: send that draft (send_mail_draft, if allowed), or change or discard it in PlanQ at url first.',
-      url: `${cfg.APP_URL}/mail?compose=1`,
-    });
-  }
+  const { createComposeDraft, isBlankHtml, AGENT_DRAFT_MAX } = require('../../mailDrafts');
   const subject = String(a.subject || '').trim().slice(0, 500);
   const mailClosing = require('../../mailClosing');
   const { detectLang } = require('../../emailBodyClean');
@@ -472,17 +462,21 @@ async function createMailDraft(p, a) {
     for (const f of files) if (!(await canUserSeeFile(p.userId, p.platformRole, f))) throw err('NOT_FOUND', 'file_not_found');
     attachIds = ids;
   }
-  const d = await upsertDraft({
-    businessId: p.businessId, userId: p.userId, threadId: null,
+  const r = await createComposeDraft({ businessId: p.businessId, userId: p.userId }, {
+    createdVia: `agent:${p.provider || 'unknown'}`.slice(0, 20),
     fields: {
       account_id: accountId, in_reply_to_message_id: null,
       to_emails: to.length ? to : null, cc_emails: null, bcc_emails: null,
       subject: subject || null, body_html: bodyHtml, attachment_file_ids: attachIds,
     },
   });
+  if (!r.ok) {
+    throw err('CONFLICT', r.code, { limit: AGENT_DRAFT_MAX, url: `${cfg.APP_URL}/mail?folder=drafts`, hint: `There are already ${AGENT_DRAFT_MAX} unsent new-mail drafts made by AI apps. Nothing was saved. Ask the user to send or delete some in PlanQ (Q mail > Drafts) at url first.` });
+  }
+  const d = r.draft;
   return {
-    draft: { draft_id: d.id, account_id: accountId, to, subject, body_chars: String(a.body_text).length, attached_file_ids: attachIds || [], url: `${cfg.APP_URL}/mail?compose=1` },
-    note: 'Saved as a new-mail draft in PlanQ — nothing was sent. The user opens the url, checks the recipients and sender, and sends it from PlanQ; PlanQ adds the signature set for that sender address.',
+    draft: { draft_id: d.id, account_id: accountId, to, subject, body_chars: String(a.body_text).length, attached_file_ids: attachIds || [], url: `${cfg.APP_URL}/mail?compose=1&draft=${d.id}` },
+    note: 'Saved as a new, separate new-mail draft in PlanQ — nothing was sent, and the user\'s other drafts are untouched. To send it, pass this draft_id to send_mail_draft. Otherwise the user opens the url, checks the recipients and sender, and sends it from PlanQ; PlanQ adds the signature set for that sender address.',
     next_step: 'not_sent — open url and press Send in PlanQ. Mail sent from another mail connector (such as Gmail) would have no PlanQ signature, thread or sent record.',
     created: true,
   };

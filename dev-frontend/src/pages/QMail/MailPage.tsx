@@ -37,7 +37,6 @@ import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { fetchMembers } from '../../services/memberList';
 import MailImpersonationNote from './MailImpersonationNote';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
-import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { useReallyVisible } from '../../contexts/TabActiveContext';
 import { joinRoom, leaveRoom, onSocket, getSocket } from '../../services/socket';
@@ -181,12 +180,12 @@ import {
   BulkCappedNote,
   BulkSharedNote,
   FwdPreview, FwdPreviewHead, FwdChevron, FwdPreviewBody, FwdPreviewMeta,
-  KeptDraftNote, RestoredDraftNote, RestoredDraftDiscard,
   DraftStatusLine, DraftReloadBtn,
-  ComposeDraftStatus,
   PromoteErrTag, InquiryFilterBar, InquiryFilterClear, SentViaBar, SentViaHint,
 } from './MailPage.styles';
-import { loadServerDraft } from './draftLoad';
+import { loadServerDraft, type ServerDraft } from './draftLoad';
+import { useComposeDraft } from './useComposeDraft';
+import { ComposeDraftList, ComposeDraftNotes, ComposeDraftStatusLine, type RestoredDraft } from './ComposeDraftList';
 import { pickableMembers } from '../../utils/pickableMembers';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { BP } from '../../theme/breakpoints';
@@ -243,7 +242,7 @@ const MailPage: React.FC = () => {
   const [filtersOpen, setFiltersOpen] = useState<boolean>(() => {
     try { return localStorage.getItem('planq.mail.filtersOpen') === '1'; } catch { return false; }
   });
-  const { formatTimeAgo, formatDateTime } = useTimeFormat();   // formatDateTime — 불러온 임시저장 시각(새 메일)
+  const { formatTimeAgo } = useTimeFormat();
   const [sp, setSp] = useSearchParams();
   const location = useLocation();
   const businessId = user?.business_id ? Number(user.business_id) : null;
@@ -259,6 +258,8 @@ const MailPage: React.FC = () => {
     () => (FOLDERS.find(f => f.key === folderParam)?.key || 'reply_needed'),
     [folderParam],
   );
+  // «임시저장» 탭 — 메일(스레드) 폴더가 아니라 쓰다 만 새 메일 목록이다. FOLDERS 에 넣지 않는다(스레드 조회·집계 대상이 아님).
+  const showDrafts = sp.get('folder') === 'drafts' && !sp.get('address');
   const threadIdParam = sp.get('thread');
   // #449 — 「문의 후보만」(Q sales 안내 줄에서 넘어온다). URL 이 정본 — keep-alive 탭에서도 매번 다시 읽는다.
   const inquiryOnly = sp.get('inquiry') === '1';
@@ -496,11 +497,17 @@ const MailPage: React.FC = () => {
   const setFolder = (f: Folder) => {
     const nsp = new URLSearchParams(sp);
     nsp.set('folder', f);
-    if (f === folder) forgetFolderThread();   // 지금 탭을 다시 누름 = 열린 메일 닫기(종전 동작) — 기록도 지운다
-    const remembered = f === folder ? null : lastThreadByFolder.current.get(folderMemoKey(f));
+    if (f === folder && !showDrafts) forgetFolderThread();   // 지금 탭을 다시 누름 = 열린 메일 닫기(종전 동작) — 기록도 지운다
+    const remembered = f === folder && !showDrafts ? null : lastThreadByFolder.current.get(folderMemoKey(f));
     if (remembered) nsp.set('thread', String(remembered));
     else nsp.delete('thread');
     setSp(nsp, { replace: true });
+  };
+
+  const openDraftsTab = () => {
+    void draft.refresh();
+    setSp((prev) => { const n = new URLSearchParams(prev); n.set('folder', 'drafts'); n.delete('address'); return n; }, { replace: true });
+    if (viewportNarrowRef.current) setSidebarCollapsed(false);
   };
 
   // ★ 2026-09-16 (Irene: *"확인필요에서 메일 누르면 메일상세로 잘 가는데 리스트가 안맞아.
@@ -560,6 +567,12 @@ const MailPage: React.FC = () => {
   ));
   // addressActions 는 [businessId] 로만 메모된다 — 거기서 폭을 읽으려면 ref 로(낡은 값을 보지 않게).
   const viewportNarrowRef = useRef(viewportNarrow);
+  // 탭 줄은 좁아서 «임시저장» 이 화면 밖에 있다 — 열렸으면 보이는 곳으로 밀어 지금 어느 목록인지 알게 한다
+  const draftsTabRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    const el = draftsTabRef.current; const row = el?.parentElement;
+    if (showDrafts && el && row) row.scrollLeft = el.offsetLeft - row.offsetLeft - (row.clientWidth - el.offsetWidth) / 2;
+  }, [showDrafts, businessId, sidebarCollapsed]);
   // 2026-11-27 Irene «상단에 버튼들이 너무 많아서 보기가 어려운데» — 폰(≤640) 밴드2 는 한 줄: [업무 추출] 만 남기고
   //   팔로우는 ⋯ 맨 위로, 상담으로 보내기는 ⋯ 에 이미 있는 문만 쓴다(Fable 설계 — 같은 폭에서 같은 문을 두 곳에 두지 않는다).
   const isPhone = useMediaQuery(`(max-width: ${BP.phone}px)`);
@@ -594,7 +607,6 @@ const MailPage: React.FC = () => {
     //   아무 일도 안 일어나는 것처럼 보였다("밖에 리스트 누르면 안나가져").
     //   초안은 1.5초 자동저장 + 다음에 열 때 복원되므로, 확정 저장 후 닫고 보내주면 된다.
     if (composeOpen && id !== null) {
-      const hasContent = !!(cTo.trim() || cCc.trim() || cBcc.trim() || cSubject.trim() || !isEmptyHtml(cBody) || cFileIds.length);
       // 전달(forward) 은 이 브라우저에 초안이 남는다(위 fwdDraft) → **이동을 막지 않는다.**
       //   옛 동작은 쓴 게 있으면 이탈 자체를 차단했다 — 사용자에겐 "안 나가져" 로 보였다.
       if (fwdFromMsgId) {
@@ -603,30 +615,14 @@ const MailPage: React.FC = () => {
         navigateToThread(id);
         return;
       }
-      if (businessId && hasContent) {
-        // ★ apiFetch 는 throw 하지 않는다 — res.ok 를 봐야 실패를 안다.
-        //   이 저장이 실패하면 최근 1.5초분(자동저장 주기)이 날아간다. 조용히 닫지 않는다.
-        apiFetch(`/api/businesses/${businessId}/email-drafts`, {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            to_emails: cTo.split(/[,;\s]+/).map(x => x.trim()).filter(Boolean), cc_emails: ccList(cCc), bcc_emails: ccList(cBcc),
-            subject: cSubject, body_html: cBody, attachment_file_ids: cFileIds, account_id: cAccountId,
-          }),
-        }).then((r) => {
-          if (!r.ok) {
-            setCError(t('compose.draftSaveFailed', { defaultValue: '작성 중인 내용을 저장하지 못해 폼을 닫지 않았습니다. 잠시 후 다시 시도하거나 내용을 복사해 두세요.' }) as string);
-            return;
-          }
-          setComposeOpen(false); resetComposeFields();
-          navigateToThread(id);
-        }).catch(() => {
-          setCError(t('compose.draftSaveFailed', { defaultValue: '작성 중인 내용을 저장하지 못해 폼을 닫지 않았습니다. 잠시 후 다시 시도하거나 내용을 복사해 두세요.' }) as string);
-        });
-        return;   // 저장 결과를 본 뒤에 닫고 이동한다
-      }
-      // 다 지우고 바로 옮기면 «비운 상태» 가 아직 걸려 있다 — 그것부터 보낸다
-      if (!fwdFromMsgId) void sendPendingDraft(composePendingRef);
-      setComposeOpen(false); resetComposeFields();
+      // 저장 결과를 본 뒤에 닫고 이동한다 — 실패했는데 조용히 닫으면 쓰던 글이 사라진다
+      void draft.saveNow().then((ok) => {
+        if (!ok) { setCError(draftSaveFailedText()); return; }
+        void draft.leave();
+        setComposeOpen(false); resetComposeFields();
+        navigateToThread(id);
+      });
+      return;
     }
     navigateToThread(id);
   };
@@ -1547,9 +1543,10 @@ const MailPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, businessId]);
 
+  const draftRefreshRef = useRef<() => void>(() => {});   // 임시저장 목록 — AI 앱이 만든 초안은 돌아왔을 때 읽는다(실시간 신호 없음)
   useVisibilityRefresh(useCallback(() => {
     staleWhileHidden.current = false;
-    silentReloadRef.current();
+    silentReloadRef.current(); draftRefreshRef.current();
     const s = getSocket();
     if (s && !s.connected) s.connect();
   }, []));
@@ -1726,9 +1723,7 @@ const MailPage: React.FC = () => {
   //   ★ 실패를 반드시 말한다 — 두 저장 모두 `.catch(() => {})` 로 삼키고 있었다.
   //     쓰던 글이 저장 안 돼도 아무 말이 없으면, 창을 닫는 순간 사라진다.
   type DraftStatus = 'idle' | 'saving' | 'saved' | 'error' | 'loadFailed';
-  const [composeDraftStatus, setComposeDraftStatus] = useState<DraftStatus>('idle');
   const [replyDraftStatus, setReplyDraftStatus] = useState<DraftStatus>('idle');
-  // 두 컴포저가 **같은 문구**를 쓴다 — 베껴 두면 한쪽만 고쳐진다.
   const draftStatusText = (st: DraftStatus) => (
     st === 'saving' ? (t('compose.draftSaving', { defaultValue: '임시저장 중…' }) as string)
       : st === 'saved' ? (t('compose.draftSaved', { defaultValue: '임시저장됨' }) as string)
@@ -1744,7 +1739,6 @@ const MailPage: React.FC = () => {
   //   초안을 불러오기 전의 빈 화면·«이 주소로 새 메일»(남겨 둔 초안)이 저장된 글을 지운다.
   //   → 불러와 폼에 채웠거나 이 폼이 저장한 적이 있을 때만 true.
   const replyOnServer = useRef(false);
-  const composeOnServer = useRef(false);
   const [replyLateTick, setReplyLateTick] = useState(0);
   useEffect(() => {
     if (!replyOpen || !businessId || !activeId) { replyDraftReady.current = false; return; }
@@ -1784,12 +1778,11 @@ const MailPage: React.FC = () => {
   //   걸려 있는 PUT 을 스냅샷으로 들고 있다가 떠날 때 보낸다. 성공하면·발송을 시작하면 비운다.
   type PendingDraft = { url: string; body: Record<string, unknown> };
   const replyPendingRef = useRef<PendingDraft | null>(null);
-  const composePendingRef = useRef<PendingDraft | null>(null);
   const sendPendingDraft = (ref: { current: PendingDraft | null }, keepalive = false): Promise<unknown> => {
     const snap = ref.current;
     if (!snap) return Promise.resolve();
     ref.current = null;
-    (ref === replyPendingRef ? replyOnServer : composeOnServer).current = true;
+    replyOnServer.current = true;
     if (keepalive) { keepaliveJson(snap.url, 'PUT', snap.body); return Promise.resolve(); }
     return apiFetch(snap.url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(snap.body) }).catch(() => null);
   };
@@ -1823,16 +1816,14 @@ const MailPage: React.FC = () => {
   // 로그아웃·워크스페이스 전환(flush 프로토콜) · 창 닫기(pagehide keepalive) · 메일 화면째 떠남(언마운트)
   useEffect(() => {
     const off = onFlushPendingSaves((waitUntil) => {
-      if (replyPendingRef.current || composePendingRef.current) {
-        waitUntil(Promise.all([sendPendingDraft(replyPendingRef), sendPendingDraft(composePendingRef)]));
-      }
+      if (replyPendingRef.current) waitUntil(sendPendingDraft(replyPendingRef));
     });
-    const onPageHide = () => { void sendPendingDraft(replyPendingRef, true); void sendPendingDraft(composePendingRef, true); };
+    const onPageHide = () => { void sendPendingDraft(replyPendingRef, true); };
     window.addEventListener('pagehide', onPageHide);
     return () => {
       off();
       window.removeEventListener('pagehide', onPageHide);
-      void sendPendingDraft(replyPendingRef); void sendPendingDraft(composePendingRef);
+      void sendPendingDraft(replyPendingRef);
     };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1988,6 +1979,7 @@ const MailPage: React.FC = () => {
   //   코드가 그대로 뜨면 무엇을 고쳐야 할지 알 수 없다. 모르는 코드는 원문 그대로 둔다.
   const mailErrorText = (msg: string): string => {
     const code = String(msg || '').trim();
+    if (code === 'draft_gone' || code === 'draft_sending') return t(`sendError.${code}`) as string;
     if (!code.startsWith('mail_image_')) return msg;
     return t(`sendError.${code}`, {
       defaultValue: t('sendError.mail_image_generic', { defaultValue: '본문 이미지를 메일에 실을 수 없습니다.' }) as string,
@@ -2133,20 +2125,13 @@ const MailPage: React.FC = () => {
   // #261 — 주소를 누르면 할 수 있는 일들. 행동의 주인은 이 페이지다(메뉴는 표시만 한다).
   //   "이 주소의 메일 보기" 는 **보관된 것도 포함**해서 찾는다 — 운영에서 못 찾은 메일이
   //   실은 보관함에 있었기 때문이다(#261 실측).
-  // "이 주소로 새 메일" 로 열렸는지. 열릴 때 한 번만 쓰이고 닫히면 비워진다.
-  //   ref 인 이유: addressActions 는 [businessId] 로만 메모돼 있어 state 를 읽으면 낡은 값을 본다.
-  const composeFreshToRef = useRef<string | null>(null);
+  // «이 주소로 새 메일» 이 심은 받는 사람 — 그것만 있는 폼은 아직 쓴 글이 아니라 임시저장하지 않는다
+  const [cSeedTo, setCSeedTo] = useState<string | null>(null);
   // 사람 화면의 이메일로 열린 작성인가(?back=1) — 닫힐 때 보던 곳으로 돌아간다(closeCompose)
   //   값: '1' = 뒤로(폰) · 그 밖 = 연 탭의 id(탭 모드 — 작성 탭을 닫고 그 탭으로)
   const composeBackRef = useRef<string | null>(null);
-  // 그 경로에서 **건드리지 않고 남겨 둔** 초안이 있으면 화면이 그렇게 말한다 —
-  //   말하지 않으면 사용자는 "내가 쓰던 메일이 날아갔나" 로 읽는다.
-  const [keptDraftNotice, setKeptDraftNotice] = useState(false);
-  // 새 메일을 열 때 서버 초안을 **불러왔으면** 그 저장 시각 — 폼 위에 «불러왔어요 · 언제 저장» + [지우고 새로 쓰기].
-  //   (2026-11-08, Irene: "새메일 쓰기 하면 저장되어 있는 내용이 나오는데 … 뭐가 저장된 건지")
-  //   새 메일 초안은 (워크스페이스 × 사람) 한 칸이라 말없이 채워지면 언제·무엇인지 알 수 없고, ✕·취소는 보존이라 버릴 길이 없었다.
-  const [restoredDraftAt, setRestoredDraftAt] = useState<string | null>(null);
-  const [discardDraftAsk, setDiscardDraftAsk] = useState(false);
+  // 임시저장에서 불러온 새 메일이면 그 정보 — 폼 위에 «불러왔어요 · 언제 저장 · 누가 작성» + [지우고 새로 쓰기](2026-11-08 Irene)
+  const [restoredDraft, setRestoredDraft] = useState<RestoredDraft | null>(null);
   // 주소 메뉴 «고객으로 저장» 이 열린 메일 번호를 읽는다 — addressActions 는 businessId 로만 다시 만든다(ref 로 최신값)
   const detailIdRef = useRef<number | null>(null);
   detailIdRef.current = detail?.id ?? null;
@@ -2163,14 +2148,9 @@ const MailPage: React.FC = () => {
       if (viewportNarrowRef.current) setSidebarCollapsed(false);
     },
     onCompose: (email: string) => {
-      // ★ 2026-09-09 (Irene: "이 주소로 새메일 눌러도 전에 쓰던 임시저장된 메일이 그대로 나와.")
-      //   compose 를 열면 서버 초안(`/email-drafts`)을 불러 폼을 채우는데, 그 복원이 방금 고른
-      //   **주소까지 덮어썼다.** "이 주소로 새 메일" 은 받는 사람을 지목한 명시적 의도다 —
-      //   초안 복원이 그것을 이길 수 없다.
-      //   → 이 경로는 **빈 폼 + 그 주소**로 연다. 초안은 서버에 그대로 두므로(지우지 않는다)
-      //     상단 '새 메일' 로 열면 종전대로 이어 쓸 수 있다.
-      resetComposeFields();
-      composeFreshToRef.current = email;
+      // «이 주소로 새 메일» 은 받는 사람을 지목한 뜻이다 — 늘 빈 폼 + 그 주소(2026-09-09 Irene). 쓰던 글은 임시저장에 남는다.
+      startFreshCompose();
+      setCSeedTo(email);
       setCTo(email);
       setComposeOpen(true);
     },
@@ -2252,29 +2232,24 @@ const MailPage: React.FC = () => {
     })();
     return () => { alive = false; };
   }, [composeOpen, replyOpen, businessId, accounts]);
-  // 음성 캡처가 넘긴 내용. compose=1 effect 안에서 **setSp 전에** 잡아둔다 —
-  //   setSp(replace) 는 state 를 넘기지 않아 그 순간 location.state 가 사라지므로,
-  //   초안 fetch 의 .finally 에서 읽으면 이미 null 이다.
-  const pendingVoiceRef = useRef<VoiceHandoff | null>(null);
-  // 음성 내용을 심은 뒤 **사용자가 실제로 손대기 전까지** 자동저장을 막는 표식.
-  //   막지 않으면, 사용자가 아무것도 안 하고 닫아도 1.5초 뒤 자동저장이
-  //   서버의 단일 초안 row 를 음성 내용으로 영구 재작성한다 (되돌릴 수 없음).
-  const composeVoiceUntouched = useRef(false);
   // #80 — 퀵메뉴 '+메일' 진입 시 작성 모달 자동 오픈
   //   ★ 2026-10-22 사람 화면의 이메일(components/People/EmailLink)이 `&to=<주소>&back=1` 을 붙여 연다
-  //     (Fable 판정 2). 받는 사람은 «이 주소로 새 메일» 과 **같은 길**(onCompose — 빈 폼 + 그 주소, 서버 초안이 덮지 않음)로.
+  //     (Fable 판정 2). 받는 사람은 «이 주소로 새 메일» 과 **같은 길**(onCompose — 빈 폼 + 그 주소, 쓰던 글은 임시저장에 남음)로.
   //     back=1 이면 보내거나 닫을 때 보던 곳으로 돌아간다(closeCompose). 소비한 인자는 주소에서 지운다.
   useEffect(() => {
     if (sp.get('compose') === '1') {
       const voice = (location.state as { voice?: VoiceHandoff } | null)?.voice ?? takeVoiceHandoff('mail');
-      if (voice) pendingVoiceRef.current = voice;
       const intent = readComposeIntent(sp);
       composeBackRef.current = intent.back;
-      if (intent.to && !voice) addressActions.onCompose(intent.to);
-      else setComposeOpen(true);
+      if (voice) {
+        startFreshCompose();   // 음성으로 말한 글은 새 메일 — 쓰던 글은 임시저장에 남는다
+        setCBody(plainToHtml(voice.detail || voice.text || '')); setCSubject(voice.title || '');
+      } else if (intent.draft) void openDraft(intent.draft);
+      else if (intent.to) addressActions.onCompose(intent.to);
+      else openNewCompose();
       // 좁은 폭은 목록 칸이 작성 패널을 덮는다 — [+ 새 메일] 과 같이 목록을 접는다(Fable 완료 검증 FAIL 1, 2026-10-22)
       if (viewportNarrowRef.current) setSidebarCollapsed(true);
-      const next = new URLSearchParams(sp); next.delete('compose'); next.delete('to'); next.delete('back'); setSp(next, { replace: true });
+      const next = new URLSearchParams(sp); next.delete('compose'); next.delete('to'); next.delete('back'); next.delete('draft'); setSp(next, { replace: true });
     }
   }, [sp, setSp, location.state, addressActions]);
   // ── 전달(forward) 초안 — **이 브라우저에 보존** ──
@@ -2321,98 +2296,27 @@ const MailPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [composeOpen, fwdDraftKey]);
 
-  // 임시저장(compose) — 새 메일 모달 열 때 본인 초안 복원 + 입력 시 1.5s 디바운스 자동저장.
-  //   forward 는 위 로컬 초안이 담당한다(서버 초안 대상 아님). 발송 시 sendCompose 가 삭제.
-  const composeDraftReady = useRef(false);
-  const composeLoadFailed = useRef(false);
-  const [composeDraftReload, setComposeDraftReload] = useState(0);
-  const [composeLateTick, setComposeLateTick] = useState(0);
-  useEffect(() => {
-    if (!composeOpen || fwdFromMsgId || !businessId) { composeDraftReady.current = false; return; }
-    composeDraftReady.current = false; composeOnServer.current = false;
-    let alive = true;
-    void loadServerDraft(`/api/businesses/${businessId}/email-drafts`, () => alive).then((res) => {
-      if (!alive) return;
-      if (!res.ok) { composeLoadFailed.current = true; setComposeDraftStatus('loadFailed'); return; }   // 자동저장은 잠긴 채(답장과 같은 규칙)
-      const late = res.late || composeLoadFailed.current;
-      composeLoadFailed.current = false;
-      setComposeDraftStatus((st) => (st === 'loadFailed' ? 'idle' : st));
-      const keep = (v: string) => (cur: string) => (late && cur.trim() ? cur : v);   // 늦게 읽혔으면 그사이 적은 칸은 그대로
-      const d = res.draft;
-      let hadSubject = false;
-      let restoredBody = '';
-      // ★ "이 주소로 새 메일" 로 열렸으면 초안을 **폼에 적용하지 않는다** (2026-09-09).
-      //   받는 사람을 지목한 명시적 의도가 초안 복원보다 앞선다. 초안은 서버에 그대로 둔다 —
-      //   지우면 쓰다 만 메일을 말없이 날리는 것이 되므로, 대신 남아 있다고 화면이 말한다.
-      if (composeFreshToRef.current) {
-        const hasContent = !!(d && ((d.subject || '').trim() || !isEmptyHtml(d.body_html || '')
-          || (Array.isArray(d.attachment_file_ids) && d.attachment_file_ids.length)));
-        setKeptDraftNotice(hasContent);
-        composeDraftReady.current = true;
-        return;
-      }
-      if (d) {
-        const restoredHas = !!((Array.isArray(d.to_emails) && d.to_emails.length) || (Array.isArray(d.cc_emails) && d.cc_emails.length) || (d.subject || '').trim()
-          || !isEmptyHtml(d.body_html || '') || (Array.isArray(d.attachment_file_ids) && d.attachment_file_ids.length));
-        if (restoredHas) setRestoredDraftAt(String(d.updated_at || d.updatedAt || ''));
-        if (Array.isArray(d.to_emails) && d.to_emails.length) setCTo(keep(toAddrList(d.to_emails).join(', ')));
-        if (Array.isArray(d.cc_emails) && d.cc_emails.length) setCCc(keep(toAddrList(d.cc_emails).join(', ')));
-        if (Array.isArray(d.bcc_emails) && d.bcc_emails.length) setCBcc(keep(toAddrList(d.bcc_emails).join(', ')));
-        if (d.subject) { setCSubject(keep(d.subject)); hadSubject = true; }
-        const body = d.body_html;
-        if (body) { setCBody((cur) => (late && !isEmptyHtml(cur) ? `${cur}${body}` : body)); restoredBody = body; }
-        if (Array.isArray(d.attachment_file_ids) && d.attachment_file_ids.length) setCFileIds(d.attachment_file_ids);
-        // ★ 계정이 바뀌면 **별칭도 같이 초기화**한다. 초안에는 계정만 저장되는데, 화면에 남아 있던
-        //   별칭이 다른 계정 것이면 서버가 `alias_not_owned` 로 502 를 낸다 — 사용자는 이유 모를 실패를 본다.
-        //   (주소 한 칸 통합 때 별칭 초기화 effect 를 없앴고, 이 복원 경로가 그 빈틈이다. Fable B-1 지적.)
-        if (d.account_id) {
-          setCAccountId((prev) => { if (prev !== d.account_id) setCFromAliasId(0); return Number(d.account_id); });
-        }
-      }
-      // ★ 음성 내용은 초안 복원이 **끝난 뒤** 적용한다 (순서를 안 잡으면 복원이 뒤늦게 도착해 덮어쓴다).
-      //   그리고 기존 초안을 지우지 않는다 — 쓰다 만 메일을 말 한 마디로 날려버리면 안 된다.
-      //   제목은 비어 있을 때만 채우고, 본문은 맨 위에 문단으로 얹고, 받는 사람은 건드리지 않는다.
-      const voice = pendingVoiceRef.current;
-      if (voice) {
-        pendingVoiceRef.current = null;
-        const block = plainToHtml(voice.detail || voice.text || '');
-        if (block) {
-          setCBody(restoredBody && !isEmptyHtml(restoredBody) ? `${block}${restoredBody}` : block);
-          composeVoiceUntouched.current = true;
-        }
-        if (!hadSubject && voice.title) { setCSubject(voice.title); composeVoiceUntouched.current = true; }
-      }
-      composeOnServer.current = !!d;
-      composeDraftReady.current = true;
-      if (late) setComposeLateTick((n) => n + 1);
-    });
-    return () => { alive = false; };
-  }, [composeOpen, fwdFromMsgId, businessId, composeDraftReload]);
-  useEffect(() => {
-    if (!composeOpen || fwdFromMsgId || !businessId || !composeDraftReady.current) return;
-    // 음성이 심어놓은 상태 그대로면 아직 사용자의 글이 아니다 — 서버 초안을 덮어쓰지 않는다.
-    if (composeVoiceUntouched.current) return;
-    // 다 비웠다 — 이 폼의 글이 서버에 있으면 빈 값으로 덮는다(답장과 같은 규칙 · replyOnServer 설명)
-    if (!cTo.trim() && !cCc.trim() && !cBcc.trim() && !cSubject.trim() && isEmptyHtml(cBody) && !cFileIds.length && !composeOnServer.current) { composePendingRef.current = null; return; }
-    const snap: PendingDraft = {
-      url: `/api/businesses/${businessId}/email-drafts`,
-      body: { to_emails: cTo.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean), cc_emails: ccList(cCc), bcc_emails: ccList(cBcc), subject: cSubject, body_html: cBody, attachment_file_ids: cFileIds, account_id: cAccountId },
-    };
-    composePendingRef.current = snap;   // 떠날 때 보낼 것(위 D-C3)
-    const tid = setTimeout(async () => {
-      composeOnServer.current = true;
-      setComposeDraftStatus('saving');
-      try {
-        const r = await apiFetch(snap.url, {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(snap.body),
-        });
-        if (r.ok && composePendingRef.current === snap) composePendingRef.current = null;
-        setComposeDraftStatus(r.ok ? 'saved' : 'error');
-      } catch { setComposeDraftStatus('error'); }
-    }, 1500);
-    return () => clearTimeout(tid);
-  }, [composeOpen, fwdFromMsgId, businessId, cTo, cCc, cBcc, cSubject, cBody, cFileIds, cAccountId, composeLateTick]);
+  // 새 메일 임시저장(여러 개) — 저장·불러오기·보내기 직전 처리는 useComposeDraft 가 한다. 전달은 위 로컬 초안.
+  const applyDraft = (d: ServerDraft, late: boolean) => {
+    const keep = (v: string) => (cur: string) => (late && cur.trim() ? cur : v);   // 늦게 읽혔으면 그사이 적은 칸은 그대로
+    setRestoredDraft({ id: Number(d.id) || 0, at: String(d.updated_at || d.updatedAt || ''), via: d.created_via || null });
+    setCTo(keep(toAddrList(d.to_emails).join(', '))); setCCc(keep(toAddrList(d.cc_emails).join(', '))); setCBcc(keep(toAddrList(d.bcc_emails).join(', ')));
+    setCSubject(keep(d.subject || ''));
+    const body = d.body_html || '';
+    setCBody((cur) => (late && !isEmptyHtml(cur) ? `${cur}${body}` : body));
+    if (Array.isArray(d.attachment_file_ids)) setCFileIds(d.attachment_file_ids);
+    // ★ 계정이 바뀌면 **별칭도 같이 초기화**한다. 초안에는 계정만 저장되는데, 화면에 남아 있던
+    //   별칭이 다른 계정 것이면 서버가 `alias_not_owned` 로 502 를 낸다(Fable B-1 지적).
+    if (d.account_id) setCAccountId((prev) => { if (prev !== d.account_id) setCFromAliasId(0); return Number(d.account_id); });
+  };
+  const draft = useComposeDraft({
+    businessId,
+    active: composeOpen && !fwdFromMsgId,
+    form: { to_emails: ccList(cTo), cc_emails: ccList(cCc), bcc_emails: ccList(cBcc), subject: cSubject, body_html: cBody, attachment_file_ids: cFileIds, account_id: cAccountId },
+    untouched: cSeedTo !== null && cTo === cSeedTo && !cCc.trim() && !cBcc.trim() && !cSubject.trim() && isEmptyHtml(cBody) && !cFileIds.length,
+    onLoaded: applyDraft,
+  });
+  draftRefreshRef.current = () => { void draft.refresh(); };
 
   // 보낼 수 있는 주소 = (계정 기본 주소 + 그 계정의 별칭) 을 계정마다 이어붙인 것.
   //   값은 `${accountId}:${aliasId}` — 하나만 고르면 계정과 별칭이 동시에 정해진다.
@@ -2507,8 +2411,6 @@ const MailPage: React.FC = () => {
   //   펼쳐진 메시지만 받는다 — 접힌 본문의 인라인 이미지를 미리 받으면 긴 스레드에서 낭비다.
   const msgCidData = useInlineCidImages(detail ? detail.messages : null, businessId, expandedMsgIds, detail ? detail.id : null);
 
-  // 사용자가 컴포저를 실제로 편집했다 — 이 시점부터 자동저장이 정상 동작한다.
-  const markComposeTouched = () => { composeVoiceUntouched.current = false; };
   // 작성 폼 값을 비운다(여닫기는 부르는 쪽이 정한다). 새 메일 ↔ 전달처럼 **모드를 바꾸는 모든 문**이 이것을 먼저 부른다 —
   //   문마다 손으로 지우면 한 곳씩 빠져 전달 제목·첨부·발신 주소가 다른 모드로 넘어간다(2026-10-15).
   //   setter·ref 만 쓰므로 [businessId] 로 메모된 addressActions 안에서 불러도 낡은 값을 보지 않는다.
@@ -2516,30 +2418,41 @@ const MailPage: React.FC = () => {
     setCTo(''); setCCc(''); setCBcc(''); setCSubject(''); setCBody(''); setCUploads([]); setCFileIds([]); setCError(null);
     setCFromAliasId(0);
     setFwdFromMsgId(null); setFwdAttachCount(0);
+    setCSeedTo(null); setRestoredDraft(null);
     fwdRestoredRef.current = '';   // 같은 메일을 다시 전달하면 로컬 초안을 다시 읽는다
-    composeFreshToRef.current = null; setKeptDraftNotice(false); composeLoadFailed.current = false; setComposeDraftStatus('idle'); setRestoredDraftAt(null); setDiscardDraftAsk(false);
-    pendingVoiceRef.current = null; composeVoiceUntouched.current = false;
   }
 
 
-  // [지우고 새로 쓰기] — 서버 새 메일 초안을 지우고 같은 폼을 빈 채로 둔다(닫지 않는다).
-  //   ★ 지우기 전에 걸린 저장분(composePendingRef)을 버린다 — 안 버리면 떠날 때 지운 글을 다시 PUT 한다.
-  //   apiFetch 는 throw 하지 않는다 — r.ok 를 본다. 실패면 폼을 그대로 두고 말한다(지운 척하지 않는다).
+  const draftSaveFailedText = () => t('compose.draftSaveFailed', { defaultValue: '작성 중인 내용을 저장하지 못해 폼을 닫지 않았습니다. 잠시 후 다시 시도하거나 내용을 복사해 두세요.' }) as string;
+  // 빈 새 메일로 시작 — 쓰던 새 메일은 임시저장에 남는다(전달 글은 이 브라우저의 로컬 초안에)
+  function startFreshCompose() {
+    draft.begin(null);
+    resetComposeFields();
+    setComposeOpen(true);
+  }
+  // 임시저장 하나 열기 — 쓰던 것부터 저장하고, 못 하면 옮기지 않는다
+  const openDraft = async (id: number) => {
+    if (viewportNarrowRef.current) setSidebarCollapsed(true);
+    if (composeOpen && !fwdFromMsgId) {
+      if (draft.currentId === id) return;
+      if (!(await draft.saveNow())) { setCError(draftSaveFailedText()); return; }
+    }
+    draft.begin(id);
+    resetComposeFields();
+    setComposeOpen(true);
+  };
+  // [지우고 새로 쓰기] — 이 임시저장만 지우고 같은 자리에 빈 새 메일. 실패하면 폼을 그대로 두고 말한다.
   const discardRestoredDraft = async () => {
-    setDiscardDraftAsk(false);
-    if (!businessId) return;
-    const r = await apiFetch(`/api/businesses/${businessId}/email-drafts`, { method: 'DELETE' }).catch(() => null);
-    if (!r || !r.ok) {
+    if (!restoredDraft || !(await draft.remove(restoredDraft.id))) {
       setCError(t('compose.discardFailed', { defaultValue: '임시저장 메일을 지우지 못했어요. 잠시 후 다시 시도해 주세요.' }) as string);
       return;
     }
-    composePendingRef.current = null; composeOnServer.current = false;
-    resetComposeFields();
-    composeDraftReady.current = true;
+    startFreshCompose();
   };
-  // reason — 'user'(✕·취소): 걸려 있던 초안을 먼저 보낸다(다시 열면 서버 초안이 복원된다) · 'sent': 버린다
-  const closeCompose = (reason: 'user' | 'sent') => {
-    if (reason === 'user') void sendPendingDraft(composePendingRef); else composePendingRef.current = null;
+  // reason — 'user'(✕·취소): 쓰던 글은 임시저장에 남는다 · 'sent': 서버가 그 초안을 지웠다 · 'removed': 목록에서 지웠다
+  const closeCompose = (reason: 'user' | 'sent' | 'removed') => {
+    if (reason === 'sent') draft.sent();
+    else void draft.leave().then((ok) => { if (!ok) setErrorMsg(t('drafts.closeSaveFailed') as string); });
     setComposeOpen(false); resetComposeFields();
     // 사람 화면의 이메일로 열린 작성(back=1) — 보내거나 닫으면 보던 곳으로(Irene: "모바일은 보내고 뒤로가게").
     //   폰(미러) = 뒤로 · 탭 모드 = 이 작성 탭을 닫는다(EmailLink 가 새 탭으로 열었다). 메일 목록에 남겨 두지 않는다.
@@ -2552,10 +2465,9 @@ const MailPage: React.FC = () => {
   //     전달 중이었으면 폼을 비우고 새 메일로 연다(전달 글은 로컬 초안으로 남아 다시 전달하면 복원된다).
   //     이미 새 메일을 쓰는 중이면 건드리지 않는다 — 쓰던 것을 지우지 않는다.
   const openNewCompose = () => {
-    if (fwdFromMsgId) resetComposeFields();
-    else if (composeOpen) return;
-    composeFreshToRef.current = null; setKeptDraftNotice(false);
-    setComposeOpen(true);
+    if (composeOpen && !fwdFromMsgId) return;
+    void draft.refresh();
+    startFreshCompose();
   };
   // 전달 시작 — compose 모달을 전달 모드로 열고 제목/인용본문 prefill
   const startForward = (m: Message) => {
@@ -2564,7 +2476,7 @@ const MailPage: React.FC = () => {
     // 인용 헤더는 **서버가** 만든다(원문과 같은 자리에서 붙어야 하므로). 여기서는 만들지 않는다.
     // 새 메일을 쓰던 중이었으면 걸린 서버 초안부터 보내고, 폼을 통째로 비운다 — 새 메일 첨부·발신 주소가
     //   전달로 섞이지 않게(2026-10-15). 다른 메일 전달 중이었으면 그 글은 로컬 초안으로 남는다.
-    if (composeOpen && !fwdFromMsgId) void sendPendingDraft(composePendingRef);
+    void draft.leave();
     resetComposeFields();
     setFwdFromMsgId(m.id);
     setFwdAttachCount((m.attachments || []).length);
@@ -2587,6 +2499,7 @@ const MailPage: React.FC = () => {
     const accId = cAccountId || accounts[0]?.id;
     if (!accId) { setCError(t('compose.noAccount', { defaultValue: '보낼 메일 계정이 없어요' }) as string); return; }
     setCSending(true); setCError(null);
+    let gone = false;
     try {
       const fileIds = [...cFileIds];
       for (const f of cUploads) {
@@ -2595,6 +2508,8 @@ const MailPage: React.FC = () => {
         else throw new Error(up.message || (t('reply.uploadFailed', { defaultValue: '첨부 업로드 실패' }) as string));
       }
       const to = cTo.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean);
+      // 저장을 멈추고 날아가는 저장까지 기다린 뒤 그 초안으로 보낸다 — 서버가 보낸 초안을 지운다(이미 AI 앱이 보냈으면 409)
+      const draftRef = fwdFromMsgId ? null : await draft.beforeSend();
       const r = fwdFromMsgId && activeId
         ? await apiFetch(`/api/businesses/${businessId}/email-threads/${activeId}/forward`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -2602,14 +2517,13 @@ const MailPage: React.FC = () => {
         })
         : await apiFetch(`/api/businesses/${businessId}/email-compose`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ account_id: accId, to, cc: ccList(cCc), bcc: ccList(cBcc), subject: cSubject, body_html: cBody, attachment_file_ids: fileIds, from_alias_id: cFromAliasId, signature: cSignature }),
+          body: JSON.stringify({ account_id: accId, to, cc: ccList(cCc), bcc: ccList(cBcc), subject: cSubject, body_html: cBody, attachment_file_ids: fileIds, from_alias_id: cFromAliasId, signature: cSignature, ...(draftRef ? { draft_ref: draftRef } : {}) }),
         });
       const j = await r.json();
+      gone = j.message === 'draft_gone';
       if (!j.success) throw new Error(mailErrorText(j.message) || (t('compose.sendFailed', { defaultValue: '발송 실패' }) as string));
-      // 발송 성공 — 초안 삭제. 새 메일은 서버 초안, 전달은 이 브라우저의 로컬 초안이다.
-      //   보낸 뒤에도 남아 있으면 다음에 전달 폼을 열 때 보낸 내용이 되살아난다.
+      // 전달은 이 브라우저의 로컬 초안을 지운다 — 남으면 다음 전달에 보낸 내용이 되살아난다.
       if (fwdFromMsgId) fwdDraft.clear();
-      else apiFetch(`/api/businesses/${businessId}/email-drafts`, { method: 'DELETE' }).catch(() => {});
       closeCompose('sent');
       loadList(); loadCounts(); loadAccounts();
       // ★ setActive 가 아니라 navigateToThread (2026-11-08, Irene: "새메일 쓰기 하면 저장되어 있는 내용이 나오는데 … 보내기 전 거 아닌 것 같아").
@@ -2619,6 +2533,7 @@ const MailPage: React.FC = () => {
       //   이미 보낸 메일이 되살아났다. 폼은 이미 닫았으니 저장 없이 이동만 한다.
       if (j.data?.thread_id) navigateToThread(j.data.thread_id);
     } catch (e) {
+      if (!fwdFromMsgId) draft.sendFailed(gone);
       setCError((e as Error).message);
     } finally { setCSending(false); }
   };
@@ -2691,10 +2606,10 @@ const MailPage: React.FC = () => {
             </AddressBanner>
           )}
           {FOLDERS.map(({ key, defaultLabel }) => (
+            <React.Fragment key={key}>
             <FolderTab
-              key={key}
               type="button"
-              $active={folder === key}
+              $active={!showDrafts && folder === key}
               data-testid={`mail-folder-${key}`}
               onClick={() => setFolder(key)}
               // 탭 전체에 붙인다 — 배지에만 붙이면 좁은 화면에서 손가락이 닿는 대상과 설명이 어긋난다.
@@ -2703,13 +2618,26 @@ const MailPage: React.FC = () => {
               {t(`folders.${key}`, { defaultValue: defaultLabel }) as string}
               {tabBadge(key) > 0 && (
                 // 보조기술에는 숫자만 읽히면 «무슨 3475» 인지 알 수 없다 — 축을 함께 읽힌다.
-                <TabCount $active={folder === key} aria-label={tabBadgeLabel(key, tabBadge(key))}>
+                <TabCount $active={!showDrafts && folder === key} aria-label={tabBadgeLabel(key, tabBadge(key))}>
                   {tabBadge(key)}
                 </TabCount>
               )}
             </FolderTab>
+            {key === 'sent' && (
+              <FolderTab ref={draftsTabRef} type="button" $active={showDrafts} data-testid="mail-folder-drafts" onClick={openDraftsTab}>
+                {t('folders.drafts', { defaultValue: '임시저장' }) as string}
+                {draft.items.length > 0 && <TabCount $active={showDrafts} aria-label={t('folders.draftsCount', { n: draft.items.length }) as string}>{draft.items.length}</TabCount>}
+              </FolderTab>
+            )}
+            </React.Fragment>
           ))}
         </FolderTabs>
+        {showDrafts ? (
+          <>
+            {errorMsg && <ErrorBar>{errorMsg}</ErrorBar>}
+            <ComposeDraftList draft={draft} onOpen={(id) => { void openDraft(id); }} onRemoved={(id) => { if (composeOpen && (draft.currentId === id || restoredDraft?.id === id)) closeCompose('removed'); }} />
+          </>
+        ) : (<>
         {/* 탭 다음 검색 — Q docs 식 전폭 단독 줄. */}
         {(showSearch || showFilter || (bulkAction && folderCounts[folder] > 0) || bulkCapped) && (
         <ListControls>
@@ -2980,6 +2908,7 @@ const MailPage: React.FC = () => {
               {loadingMore && <ListMoreRow><Spinner /></ListMoreRow>}
             </ThreadList>
           )}
+        </>)}
         </CollapsibleSidebar>
 
         {/* 우: 상세 — 모바일(≤1024)에서 본문 패널이 전체를 채운다(data-panel-main). 좌측 리스트는 오버레이 드로어.
@@ -3021,35 +2950,7 @@ const MailPage: React.FC = () => {
                 <CloseBtn type="button" data-testid="mail-compose-close" onClick={() => closeCompose('user')} aria-label={t('common.close', { defaultValue: '닫기' }) as string}>✕</CloseBtn>
               </PanelHeader>
               <ComposeBody>
-                {/* 남겨 둔 초안이 있다는 것을 화면이 말한다 — 말하지 않으면 "쓰던 메일이 날아갔나" 가 된다.
-                    지운 것이 아니므로 상단 '새 메일' 로 열면 그대로 이어 쓸 수 있다. */}
-                {restoredDraftAt !== null && !fwdFromMsgId && (
-                  <RestoredDraftNote role="status" data-testid="mail-compose-restored" data-pq-writing-hide="">
-                    <span>
-                      {(restoredDraftAt
-                        ? t('compose.restoredDraftAt', { time: formatDateTime(restoredDraftAt), defaultValue: '임시저장된 메일을 불러왔어요 · {{time}} 저장' })
-                        : t('compose.restoredDraft', { defaultValue: '임시저장된 메일을 불러왔어요' })) as string}
-                    </span>
-                    <RestoredDraftDiscard type="button" data-testid="mail-compose-discard" onClick={() => setDiscardDraftAsk(true)}>
-                      {t('compose.discardDraft', { defaultValue: '지우고 새로 쓰기' }) as string}
-                    </RestoredDraftDiscard>
-                  </RestoredDraftNote>
-                )}
-                <ConfirmDialog
-                  isOpen={discardDraftAsk}
-                  onClose={() => setDiscardDraftAsk(false)}
-                  onConfirm={() => { void discardRestoredDraft(); }}
-                  title={t('compose.discardTitle', { defaultValue: '임시저장 메일 지우기' }) as string}
-                  message={t('compose.discardMsg', { defaultValue: '불러온 임시저장 메일을 지우고 빈 메일로 시작할까요? 지운 내용은 되돌릴 수 없어요.' }) as string}
-                  confirmText={t('compose.discardConfirm', { defaultValue: '지우기' }) as string}
-                  cancelText={t('common.cancel', { defaultValue: '취소' }) as string}
-                  variant="danger"
-                />
-                {keptDraftNotice && (
-                  <KeptDraftNote role="status">
-                    {t('compose.keptDraft', { defaultValue: '쓰던 임시저장 메일은 그대로 있습니다. 위 “새 메일” 로 열면 이어 쓸 수 있어요.' }) as string}
-                  </KeptDraftNote>
-                )}
+                {!fwdFromMsgId && <ComposeDraftNotes draft={draft} restored={restoredDraft} onDiscard={() => { void discardRestoredDraft(); }} onShowList={openDraftsTab} />}
                 {composeFromOptions.length > 1 && (
                   <ComposeField data-pq-editor-hide="">
                     <ComposeLabel>{t('compose.fromAddress') as string}</ComposeLabel>
@@ -3059,7 +2960,6 @@ const MailPage: React.FC = () => {
                       onChange={(opt: unknown) => {
                         const v = (opt as { value?: string } | null)?.value;
                         if (!v) return;
-                        markComposeTouched();
                         const [accId, aliasId] = v.split(':').map(Number);
                         // 순서 주의 — 계정을 먼저 바꾸면 별칭 초기화 effect 가 선택을 지운다.
                         //   그래서 계정 변경 effect 를 없애고 여기서 둘을 함께 정한다.
@@ -3079,29 +2979,28 @@ const MailPage: React.FC = () => {
                   <RecipientInput
                     data-testid="compose-to"
                     value={cTo}
-                    onChange={(next) => { markComposeTouched(); setCTo(next); }}
+                    onChange={(next) => { setCTo(next); }}
                     placeholder="name@example.com"
                     suggestions={toSuggestions}
                   />
                 </ComposeField>
                 <AddrAddRow>
-                  <CcField testId="compose-cc" value={cCc} onChange={(next) => { markComposeTouched(); setCCc(next); }} suggestions={toSuggestions} />
-                  <CcField testId="compose-bcc" kind="bcc" value={cBcc} onChange={(next) => { markComposeTouched(); setCBcc(next); }} suggestions={toSuggestions} />
+                  <CcField testId="compose-cc" value={cCc} onChange={(next) => { setCCc(next); }} suggestions={toSuggestions} />
+                  <CcField testId="compose-bcc" kind="bcc" value={cBcc} onChange={(next) => { setCBcc(next); }} suggestions={toSuggestions} />
                 </AddrAddRow>
                 <ComposeField data-pq-editor-hide="">
                   <ComposeLabel>{t('compose.subject', { defaultValue: '제목' }) as string}</ComposeLabel>
-                  <ComposeInput data-testid="mail-compose-subject" value={cSubject} onChange={(e) => { markComposeTouched(); setCSubject(e.target.value); }} placeholder={t('compose.subjectPh', { defaultValue: '제목을 입력하세요' }) as string} />
+                  <ComposeInput data-testid="mail-compose-subject" value={cSubject} onChange={(e) => { setCSubject(e.target.value); }} placeholder={t('compose.subjectPh', { defaultValue: '제목을 입력하세요' }) as string} />
                 </ComposeField>
                 {/* 첨부는 받는 사람·제목 바로 아래, 본문 위 — 2026-12-15 Irene «메일에서 파일첨부하면 아래로 가버려서 헷갈려».
                     맨 아래(본문·전달 원문·서명 다음)에 있어 본문이 길수록 화면 밖으로 밀렸다. 전달 원본 첨부 안내도 같은 자리에. */}
                 <ComposeAttachSlot data-pq-editor-hide="" data-testid="mail-compose-attach">
-                  <AttachmentField collapsible businessId={businessId} uploads={cUploads} onUploadsChange={(u) => { markComposeTouched(); setCUploads(u); }} existingFileIds={cFileIds} onExistingFileIdsChange={(ids) => { markComposeTouched(); setCFileIds(ids); }} />
+                  <AttachmentField collapsible businessId={businessId} uploads={cUploads} onUploadsChange={(u) => { setCUploads(u); }} existingFileIds={cFileIds} onExistingFileIdsChange={(ids) => { setCFileIds(ids); }} />
                   {fwdFromMsgId && fwdAttachCount > 0 && (
                     <FwdAttachHint><ClipIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></ClipIcon> {t('forward.origAttach', { defaultValue: '원본 첨부 {{n}}개 포함', n: fwdAttachCount }) as string}</FwdAttachHint>
                   )}
                 </ComposeAttachSlot>
-                {/* #221 — 새 메일도 AI 로 쓴다. 생성 결과에는 markComposeTouched() 를 부르지 않는다 —
-                    시스템이 채운 값이라, 사용자가 손대지 않고 닫아도 단일 초안 row 가 덮어써진다. */}
+                {/* #221 — 새 메일도 AI 로 쓴다. 생성 결과도 임시저장된다(글마다 따로라 다른 초안을 덮지 않는다). */}
                 <ComposeAiRow
                   businessId={businessId}
                   to={cTo}
@@ -3114,10 +3013,10 @@ const MailPage: React.FC = () => {
                   accountId={cAccountId}
                   fromAliasId={cFromAliasId}
                 />
-                <RichEditor value={cBody} onChange={(v: string) => { markComposeTouched(); setCBody(v); }} toolbar placeholder={t('compose.bodyPh', { defaultValue: '메일 내용을 입력하세요…' }) as string} uploadUrl={businessId ? `/api/files/${businessId}` : undefined}
+                <RichEditor value={cBody} onChange={(v: string) => { setCBody(v); }} toolbar placeholder={t('compose.bodyPh', { defaultValue: '메일 내용을 입력하세요…' }) as string} uploadUrl={businessId ? `/api/files/${businessId}` : undefined}
                   privateInline={inlineIsPrivate(cAccountId)}
                   /* 본문에 끌어놓거나 붙여넣은 이미지 아닌 파일은 위 첨부 칸으로 — 그림은 본문 미리보기로 들어간다 */
-                  onAttachFiles={(fs) => { markComposeTouched(); setCUploads((prev) => [...prev, ...fs]); }} />
+                  onAttachFiles={(fs) => { setCUploads((prev) => [...prev, ...fs]); }} />
                 {fwdFromMsgId && (
                   <FwdAttachHint>{t('forward.originalIncluded', { defaultValue: '원본 메일이 아래에 그대로 붙어 전달됩니다 — 위에 덧붙일 말만 쓰시면 돼요 (비워도 됩니다)' }) as string}</FwdAttachHint>
                 )}
@@ -3170,16 +3069,7 @@ const MailPage: React.FC = () => {
                 <ActionButton tone="secondary" size="md" onClick={() => closeCompose('user')} disabled={cSending}>
                   {t('compose.cancel', { defaultValue: '취소' }) as string}
                 </ActionButton>
-                {composeDraftStatus !== 'idle' && (
-                  <ComposeDraftStatus $err={composeDraftStatus === 'error' || composeDraftStatus === 'loadFailed'} role="status">
-                    {draftStatusText(composeDraftStatus)}
-                    {composeDraftStatus === 'loadFailed' && (
-                      <DraftReloadBtn type="button" onClick={() => setComposeDraftReload((n) => n + 1)}>
-                        {t('compose.draftReload', { defaultValue: '다시 불러오기' }) as string}
-                      </DraftReloadBtn>
-                    )}
-                  </ComposeDraftStatus>
-                )}
+                {!fwdFromMsgId && <ComposeDraftStatusLine draft={draft} />}
               </ComposeFoot>
             </ComposeFull>
           ) : detailLoading && !detail ? (

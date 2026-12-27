@@ -16,7 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
-const { EmailThread, EmailMessage, EmailAttachment, EmailAccount, EmailThreadParticipant, Business, Client, Project, User, File, EmailDraft } = require('../models');
+const { EmailThread, EmailMessage, EmailAttachment, EmailAccount, EmailThreadParticipant, Business, Client, Project, User, File } = require('../models');
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
 const { requireMenu } = require('../middleware/menu_permission');
 const { successResponse, errorResponse, parsePagination, paginatedResponse } = require('../middleware/errorHandler');
@@ -1227,7 +1227,7 @@ router.get('/:businessId/email-threads/:id/messages/:messageId/embedded/:index',
 
 // ─────────────────────────────────────────────
 // 새 메일 작성/발송 (compose) — 새 스레드 + outbound 메시지 + SMTP 발송
-// POST /:biz/email-compose  body: { account_id, to[], cc?, bcc?, subject, body_html, attachment_file_ids? }
+// POST /:biz/email-compose  body: { account_id, to[], cc?, bcc?, subject, body_html, attachment_file_ids?, draft_ref? }
 // ─────────────────────────────────────────────
 // audit-exempt: 발송 원장은 email_messages 다(sent_by_user_id·수신자·delivery_status 가 행마다 남는다) — 같은 사건을 감사에 두 번 쓰지 않는다
 router.post('/:businessId/email-compose',
@@ -1235,9 +1235,14 @@ router.post('/:businessId/email-compose',
   async (req, res, next) => {
     try {
       // 본문은 services/actions/mail_actions.sendCompose 한 곳(2026-12-19 — AI 앱 send_mail_draft 와 같이 쓴다 · 동작 불변)
-      const r = await require('../services/actions/mail_actions').sendCompose(req.user, {
-        businessId: Number(req.params.businessId), body: req.body || {}, io: req.app.get('io'),
-      });
+      //   draft_ref 가 오면 그 초안을 잠그고 보낸 뒤 지운다(2026-12-27) — AI 가 같은 초안을 먼저 보냈으면 409(두 통 방지)
+      const businessId = Number(req.params.businessId);
+      const send = () => require('../services/actions/mail_actions').sendCompose(req.user, { businessId, body: req.body || {}, io: req.app.get('io') });
+      const drafts = require('../services/mailDrafts');
+      const rawRef = req.body?.draft_ref;
+      const ref = rawRef == null ? null : drafts.parseDraftRef(rawRef);
+      if (rawRef != null && !ref) return errorResponse(res, 'invalid_draft_ref', 400);
+      const r = ref ? await drafts.withSendLock({ businessId, userId: req.user.id }, ref, { human: true }, send) : await send();
       if (!r.ok) return errorResponse(res, r.code, r.http, r.apiCode);
       const d = r.data;
       return successResponse(res, {
@@ -1403,60 +1408,6 @@ router.post('/:businessId/email-threads/:id/forward',
         id: thread.id, thread_id: thread.id, rejected: sendResult.rejected,
         delivery_status: outMsg.delivery_status, suppressed: !!sendResult.suppressed,
       }, 'sent', 201);
-    } catch (err) { next(err); }
-  }
-);
-
-// ─────────────────────────────────────────────
-// 임시저장(Draft) — 본인 작성 중 메일 자동저장/복원. (business_id+user_id+thread_id) 키.
-//   thread_id 없음 = 새 메일(compose) 초안, thread_id 있음 = 해당 스레드 답장 초안.
-// GET    /:biz/email-drafts?thread_id=  → 본인 초안 1건(없으면 null)
-// PUT    /:biz/email-drafts             → upsert
-// DELETE /:biz/email-drafts?thread_id=  → 발송/취소 시 삭제
-// ─────────────────────────────────────────────
-// 초안 쓰기는 services/mailDrafts 한 벌 — AI 앱의 답장 초안(create_mail_reply_draft)도 같은 함수를 지난다(2026-10-04 M3-c).
-const { draftThreadKey, upsertDraft } = require('../services/mailDrafts');
-router.get('/:businessId/email-drafts',
-  authenticateToken, checkBusinessAccess, requireMenu('qmail', 'write'),
-  async (req, res, next) => {
-    try {
-      const businessId = Number(req.params.businessId);
-      const threadId = draftThreadKey(req.query.thread_id);
-      const draft = await EmailDraft.findOne({ where: { business_id: businessId, user_id: req.user.id, thread_id: threadId } });
-      return successResponse(res, draft || null);
-    } catch (err) { next(err); }
-  }
-);
-router.put('/:businessId/email-drafts', // audit-exempt: 본인 작성 중 초안 자동저장(user_id 행) — 발송은 email_messages 가 원장
-  authenticateToken, checkBusinessAccess, requireMenu('qmail', 'write'),
-  async (req, res, next) => {
-    try {
-      const businessId = Number(req.params.businessId);
-      const { thread_id, account_id, in_reply_to_message_id, to_emails, cc_emails, bcc_emails, subject, body_html, attachment_file_ids } = req.body || {};
-      const threadId = draftThreadKey(thread_id);
-      const fields = {
-        account_id: account_id || null,
-        in_reply_to_message_id: in_reply_to_message_id || null,
-        to_emails: Array.isArray(to_emails) ? to_emails : null,
-        cc_emails: Array.isArray(cc_emails) ? cc_emails : null,
-        bcc_emails: Array.isArray(bcc_emails) ? bcc_emails : null,
-        subject: subject != null ? String(subject).slice(0, 500) : null,
-        body_html: body_html != null ? String(body_html) : null,
-        attachment_file_ids: Array.isArray(attachment_file_ids) ? attachment_file_ids : null,
-      };
-      const draft = await upsertDraft({ businessId, userId: req.user.id, threadId, fields });
-      return successResponse(res, draft);
-    } catch (err) { next(err); }
-  }
-);
-router.delete('/:businessId/email-drafts', // audit-exempt: 본인 작성 중 초안 정리(user_id 행) — 발송·수신 메일 무변경
-  authenticateToken, checkBusinessAccess, requireMenu('qmail', 'write'),
-  async (req, res, next) => {
-    try {
-      const businessId = Number(req.params.businessId);
-      const threadId = draftThreadKey(req.query.thread_id);
-      const n = await EmailDraft.destroy({ where: { business_id: businessId, user_id: req.user.id, thread_id: threadId } });
-      return successResponse(res, { deleted: n });
     } catch (err) { next(err); }
   }
 );

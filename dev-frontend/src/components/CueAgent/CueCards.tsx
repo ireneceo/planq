@@ -185,7 +185,7 @@ export function QuestionCard({ biz, jobId, text, open }: { biz: number; jobId: n
 }
 
 // 미리보기 안 «AI 에게 주는 안내» 칸은 사람에게 보이지 않는다(영어 지시문) — 값만 보인다
-const HIDDEN_PREVIEW_KEYS = new Set(['first_time_recipients', 'warning', 'note', 'hint', 'files_note', 'confirmation_token', 'draft_version', 'url', 'body_html']);
+const HIDDEN_PREVIEW_KEYS = new Set(['first_time_recipients', 'warning', 'note', 'hint', 'files_note', 'confirmation_token', 'draft_version', 'draft_id', 'draft_made_by', 'url', 'body_html']);
 
 function previewRows(preview: unknown): Array<{ k: string; v: string }> {
   if (!preview || typeof preview !== 'object') return [];

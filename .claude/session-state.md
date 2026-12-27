@@ -1,3 +1,15 @@
+### ✅ AI 메일 초안 여러 개 저장 — draft_id 로 골라 보냄 (방 ce64e495 · 2026-12-27 · [Opus] · Fable design+gate PASS · 운영은 다음 배포 때)
+- 서버 `services/mailDrafts.js`·`routes/email_drafts.js` · 화면 `useComposeDraft.ts`·`ComposeDraftList.tsx` · 이관 `migrate-mail-multi-draft.js`(배포 슬롯) · D109
+- 검사 `dev-backend/scripts/checks/mail-multi-draft.js` 36/36 · `--suite maildrafts` 18/18 · leavesave·tenant·메일 6종 실패 0
+- 배포 뒤: 할 일 #1818 에 «고쳐짐» 남기기(운영 쓰기 — Irene 지시로) · `cue-staging` 검사는 운영에서 Cue 켜기 전에
+
+### ✅ SNS 주간 계획 한 바퀴 — 12-28 주·01-04 주 (방 d5f01099 · 2026-12-27 · 운영 열쇠 문으로만 · 코드·커밋 0 · Fable PASS)
+- 품질 통과 16건: 글 156·157·158(ko)·162(en)=글 118 / 164·165·166(ko)·163(en)=글 120 · 영상 글 43·49·55·61·69·70·77·78. 계획 id 2·3. 새 글 초안 251(비공개 · 발행 의사까지 · «글 자동 공개» 꺼짐)
+- 12-24 글 103·104 는 안 나감: 원문 글 119 에 가격 글자가 있어 자리 시각에 보류(sensitive:price_numbers). 같은 까닭으로 글 114·121 도 자동 발송용으로 못 씀(102·101 도 같은 글이라 자리에 들면 보류될 것)
+- 답 기다림(act): 통과한 Facebook 글이 배정 고리 뒤에도 자리 0(12-29·12-31·01-05·01-07 전부) — 채널 준비됨 꺼짐 또는 연결 끊김으로 추정(확인 못 함). Irene 이 «했어요» 하면 inventory 에서 55·156·61·164 의 scheduled_at 확인
+- 쓰지 않는 초안: 159~161(164~166 이 대신함 · 통과 기록 없음 → 안 나감)
+- 다음 계획 방: README 3번 예시와 달리 계획 항목은 `slot_at`·`ref.post_id` 모양이라야 받는다(marketing_video_id 는 bad_ref) · 카드 글은 PATCH 로 못 고쳐 새 ref 로 다시 만든다 · 남은 영상 글 = qbill 부터
+
 ### ✅ 운영 새 소식 v1.70.40 다시 발행 — 관리자 기능 2개 뺌 (방 347219fd · 2026-12-27 · [Opus] · 운영 글 1개 쓰기, Irene 승인)
 - `publish-release-note.js` 로 id 230 만 갱신: 블록 20→16(ko·en)·요약. 발행일 그대로, 다른 글 249개 불변. 이전 내용 `backups/release-notes/update-1-70-40.prod-before-20261227.json`
 - 검색용 정적 페이지·rss 의 옛 요약은 운영 0시(UTC) 생성 때 저절로 바뀜(확인 전)

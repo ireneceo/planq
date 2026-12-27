@@ -175,14 +175,14 @@ async function run() {
     }
 
     // ── ⑥-메일 새 메일 — 입력 0.5초 뒤 ✕ ──
-    const isComposePut = (r) => r.method === 'PUT' && r.url === `/api/businesses/${BIZ}/email-drafts` && r.body.includes(stamp);
+    const isComposePut = (r) => r.method === 'PUT' && r.url.startsWith(`/api/businesses/${BIZ}/compose-drafts/`) && r.body.includes(stamp);
     await b.goto(page, '/mail');
     const composeOpened = (await waitFor(async () => click(page, SEL('mail-compose-open')), 10000))
       && (await waitFor(async () => !!(await probe(page, SEL('mail-compose-subject'))), 6000));
     if (!composeOpened) {
       push('⑥-메일 ✕ 해도 초안 저장', false, '새 메일 작성창을 못 염 — 계측 불가');
     } else {
-      await b.sleep(1200);   // 서버 초안 불러오기(composeDraftReady)가 끝날 때까지
+      await b.sleep(1200);   // 작성 폼이 자리잡을 때까지
       const since = reqs.length;
       await typeAtEnd(page, SEL('mail-compose-subject'), `leave-canary 메일 ${stamp}`);
       await b.sleep(500);
@@ -193,7 +193,9 @@ async function run() {
       const puts = reqs.slice(since).filter(isComposePut).length;
       push('⑥-메일 새 메일 입력 0.5초 뒤 ✕ — ✕ 전 0 · 뒤 초안 PUT 1',
         before === 0 && puts === 1, `✕ 전=${before} 뒤=${puts}`);
-      await apiAs(lastAuth(), 'DELETE', `/api/businesses/${BIZ}/email-drafts`);
+      for (const { id } of await q('SELECT id FROM email_drafts WHERE business_id=? AND user_id=? AND thread_id IS NULL AND subject=?', [BIZ, USER, `leave-canary 메일 ${stamp}`])) {
+        await apiAs(lastAuth(), 'DELETE', `/api/businesses/${BIZ}/compose-drafts/${id}`);
+      }
     }
 
     // ── ⑥-업무 설명 — 입력 0.5초 뒤 새로고침(pagehide keepalive) ──

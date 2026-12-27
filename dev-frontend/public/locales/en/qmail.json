@@ -245,7 +245,9 @@
     "all": "All mail",
     "sent": "Sent",
     "badgeUnread": "{{n}} unread — cleared by Mark all read",
-    "badgePending": "{{n}} to handle — cleared by the bulk action"
+    "badgePending": "{{n}} to handle — cleared by the bulk action",
+    "drafts": "Drafts",
+    "draftsCount": "{{n}} saved new-mail drafts"
   },
   "thread": {
     "sent": "Sent",
@@ -703,7 +705,6 @@
     "bodyPh": "Write your message…",
     "bodyRequired": "Please enter a message",
     "cancel": "Cancel",
-    "keptDraft": "Your saved draft is still there. Open \"New mail\" above to keep writing.",
     "new": "New mail",
     "noAccount": "No mail account to send from",
     "send": "Send",
@@ -830,7 +831,9 @@
     "mail_image_too_large": "The images in the body are too large (8MB total). Please send large images as attachments.",
     "mail_image_not_image": "The body contains a non-image file placed as a picture, so it cannot be sent. Please send that file as an attachment.",
     "mail_image_forbidden": "The body contains an image you do not have access to. Another person’s private file cannot be attached to an email.",
-    "mail_image_generic": "The images in the body could not be attached to this email."
+    "mail_image_generic": "The images in the body could not be attached to this email.",
+    "draft_gone": "This email was already sent or its draft was deleted (a connected app such as Claude may have sent it). Check Sent, and press Send again if you still want to send it.",
+    "draft_sending": "A connected app is sending this email right now. Check Sent in a moment."
   },
   "brief": {
     "open": "Summarize email",
@@ -1238,5 +1241,28 @@
     },
     "offOnly": "The owner or an admin turns this on and writes the message. As the person in charge, you can turn it off.",
     "turnOff": "Turn off"
+  },
+  "drafts": {
+    "madeBy": "By {{app}}",
+    "noSubject": "(no subject)",
+    "noRecipient": "No recipient",
+    "recipients": "{{first}} and {{n}} more",
+    "loadFailed": "Couldn't load your drafts",
+    "empty": "No saved new-mail drafts",
+    "emptyHint": "If you close a new email while writing, it stays here. Reply drafts continue when you open that email.",
+    "sending": "Sending",
+    "stuck": "Check if sent",
+    "stuckHint": "Sending stopped partway. Check Sent for it first.",
+    "delete": "Delete",
+    "deleteOf": "Delete draft: {{subject}}",
+    "deleteMsg": "Delete the draft “{{subject}}”? This can't be undone.",
+    "others": "{{n}} other saved drafts",
+    "show": "View",
+    "gone": "This draft was already sent or deleted. What you type now isn't being saved.",
+    "openedGone": "That draft was already sent or deleted, so a blank email was opened.",
+    "sendingNow": "A connected app is sending this email, so it couldn't be saved.",
+    "tooMany": "Your drafts are full (100). Delete some from the drafts list.",
+    "continueAsNew": "Continue as a new draft",
+    "closeSaveFailed": "The last changes to the email you just closed couldn't be saved as a draft."
   }
 }

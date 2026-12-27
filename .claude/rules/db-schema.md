@@ -196,3 +196,5 @@ surface `drawer`(Q helper) / `talk`·`mail`(우측 패널 — 대상마다 1개,
 > **2026-12-25 — `cue_usage_member`**(business_id · year_month_key · user_id 0 = 자동 · action_type · action_count, UNIQUE 4칸) — 멤버별 Cue 횟수. 백필 없음. `migrate-cue-usage-member.js`(배포 슬롯, reload 앞).
 
 > **2026-12-25 — `ai_member_limits`**(business_id · user_id · kind cue\|qnote · monthly_cap NULL=제한 없음 0=끔, cue 횟수/qnote 분 · set_by, UNIQUE 3칸) — 멤버별 AI 월 한도. 백필 없음. `migrate-ai-member-limits.js`(배포 슬롯, reload 앞).
+
+> **2026-12-27 — 새 메일 초안 여러 개** (`docs/MAIL_MULTI_DRAFT_DESIGN.md` · Fable design) — `email_drafts.created_via` VARCHAR NULL(`agent:<앱>` · 사람이면 NULL) · `client_key` VARCHAR NULL + UNIQUE(business_id, user_id, client_key)(화면의 첫 저장 이름 · 옛 화면 칸은 `legacy`) · `sending_at` DATETIME NULL(발송 잠금). 운영 `migrate-mail-multi-draft.js`(배포 슬롯).

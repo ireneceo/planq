@@ -162,3 +162,10 @@ paths:
 > **플랫폼 발송 메일함의 보낸편지함은 «사람이 쓴 증거» 가 있는 것만 들인다 (2026-12-27).** 판정은 `services/mailSentOrigin.js` 한 곳 —
 > 계정째 막지 않는다(별칭 하나로 Irene 이 직접 보낸 메일까지 53일 안 보였다). 자동 메일 목록으로 거르지도 않는다(POS·Plesk·WordPress 는 표식이 없다).
 > 새 메일 앱 허용은 실제 헤더를 재 본 뒤 `HUMAN_MAILER`/`HUMAN_MSGID` 에 더한다(이미 걸러진 지난 메일은 그 폴더 커서를 되돌려야 들어온다). 고치면 `node scripts/checks/mail-sent-origin.js`. 설계 `docs/MAIL_SENT_SPAM_SYNC_DESIGN.md` «2026-12-27».
+
+## 새 메일 임시저장은 여러 개 (2026-12-27 · D109 · Fable design · `docs/MAIL_MULTI_DRAFT_DESIGN.md`)
+- 읽기·쓰기·지우기는 `services/mailDrafts.js` 한 곳. 답장 초안(스레드 × 사람 한 칸)과 새 메일 초안(여러 개)은 함수가 갈린다 — thread_id 없이 답장 함수를 부르면 throw.
+- 화면은 `useComposeDraft.ts` 하나: 첫 저장만 `k-<uuid>`, 응답 뒤로는 **숫자 id 로 «있을 때만 고친다»**(보낸 뒤 늦은 저장이 되살리지 못함). 열기만 해서는 저장하지 않는다. 못 불러온 초안은 덮지도, 보내며 지우지도 않는다.
+- 보내기는 `email-compose` 에 `draft_ref` — 서버가 잠그고(`withSendLock`) 보낸 그 초안만 지운다. 화면이 따로 DELETE 하지 않는다. 잠금은 실패(`ok:false`)면 풀고, 나갔는지 모르는 예외면 유지(사람은 15분 뒤 이어받기, AI 는 계속 막힘).
+- **옛 주소 `/email-drafts`(thread_id 없음)는 `client_key='legacy'` 칸만** 본다 — 새로고침 안 한 옛 화면용. 새 코드가 쓰지 않는다.
+- «임시저장» 탭은 스레드 폴더가 아니다 — `FOLDERS` 에 넣지 않는다(스레드 조회·집계 대상이 된다). 회귀: `dev-backend/scripts/checks/mail-multi-draft.js` · `scripts/e2e/canary-mail-drafts.js`

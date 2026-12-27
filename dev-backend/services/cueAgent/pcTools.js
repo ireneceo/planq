@@ -261,6 +261,8 @@ async function requestApproval(p, a) {
   const args = runner.normalizedArgs(tool.name, parsed.data);
   if (runner.isCueFree(tool, args)) throw err('VALIDATION_ERROR', 'approval_not_needed', { hint: 'This call does not need approval. Call the tool directly.' });
   if (runner.binaryish(args)) throw err('VALIDATION_ERROR', 'cue_binary_rejected');
+  // 승인 뒤 초안이 하나 더 생기면 «어느 것» 인지 갈리므로 번호를 꼭 받는다(PC 는 승인받은 인자 그대로 다시 부른다)
+  if (tool.name === 'send_mail_draft' && !args.draft_id) throw err('VALIDATION_ERROR', 'draft_id_required', { hint: 'Pass the draft_id returned by create_mail_draft.' });
   // 미리보기가 되는지 먼저 — 거절될 요청으로 사람을 부르지 않는다(실행과 같은 판정)
   if (typeof tool.preview === 'function') await tool.preview(p, args);
   // 미리보기 없는 도구는 대상을 이름으로 풀 수 있어야 사람을 부른다(카드가 잠길 요청이면 지금 거절 · 4단계 B6)
