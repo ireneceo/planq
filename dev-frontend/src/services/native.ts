@@ -19,6 +19,12 @@ export interface DesktopNotifyStatus {
   platform: 'win32' | 'darwin' | 'linux';
 }
 
+export interface DesktopUpdateStatus {
+  /** 새 버전을 다 받아 두었다 — 다시 시작하면 깔린다 */
+  ready: boolean;
+  version: string;
+}
+
 export interface PlanqDesktopBridge {
   version: string;
   platform: 'win32' | 'darwin' | 'linux';
@@ -46,6 +52,10 @@ export interface PlanqDesktopBridge {
   /** OS 알림 설정의 PlanQ 칸(맥 13+) / 알림 목록 열기 */
   openNotifySettings?: () => Promise<boolean>;
   onNotifyStatus?: (cb: (s: DesktopNotifyStatus) => void) => () => void;
+  /** 받아 둔 새 버전(2026-12-27) — 옛 껍데기(1.2.2 이하)엔 없다. 다시 시작은 메인 창만 */
+  getUpdateStatus?: () => Promise<DesktopUpdateStatus | false>;
+  installUpdate?: () => Promise<boolean>;
+  onUpdateStatus?: (cb: (s: DesktopUpdateStatus) => void) => () => void;
   /** 작업 표시줄·독 숫자(0 이면 지움) */
   setBadge: (n: number) => Promise<boolean>;
   /** 시스템 브라우저로 열기(http/https 만) */

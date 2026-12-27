@@ -14,7 +14,7 @@ import { isNonAppPath } from './utils/nonAppPath';
 import TabMirror from './components/Tab/TabMirror';
 import TabAppShell from './components/Tab/TabAppShell';
 import { isTabsSpike } from './utils/tabsBeta';
-import { tabStore } from './stores/tabStore';
+import { tabStore, setTabScopeBusiness } from './stores/tabStore';
 import { isNativeApp, isDesktopApp } from './services/native';
 import { takeDeepLinkTarget } from './services/nativePush';
 import NativeBridge from './components/NativeBridge';
@@ -33,6 +33,7 @@ const BatonHandoffBar = lazyRetry(() => import('./components/QTask/baton/BatonHa
 const OpenInAppBanner = lazyRetry(() => import('./components/Common/OpenInAppBanner'));
 const DesktopHandoffBand = lazyRetry(() => import('./components/Common/DesktopHandoffBand'));
 const DesktopNotifyPermission = lazyRetry(() => import('./components/Common/DesktopNotifyPermission'));
+const DesktopUpdateBand = lazyRetry(() => import('./components/Common/DesktopUpdateBand'));
 const BuildVersionGuard = lazyRetry(() => import('./components/Common/BuildVersionGuard'));
 // 다른 창·기기의 워크스페이스 전환을 이 창에 반영 (docs/WORKSPACE_SCOPE_DESIGN.md C4)
 const WorkspaceSyncGuard = lazyRetry(() => import('./components/Common/WorkspaceSyncGuard'));
@@ -991,6 +992,8 @@ function ShellApp() {
         {!isNativeApp() && <DesktopHandoffBand />}
         {/* 데스크탑 앱 OS 알림 허락 — 첫 로그인 스스로 묻기 · 꺼짐 띠(안에서 데스크탑 메인 창만 가른다) */}
         <DesktopNotifyPermission />
+        {/* 데스크탑 앱 «새 버전» — 받아 두고도 종료를 안 해 옛 버전으로 남던 것 */}
+        <DesktopUpdateBand />
         {/* #258 — 팝아웃/PiP 가 메인 탭에 보내는 요청의 수신자.
             ★ hideAppChrome 게이트를 걸지 않는다 — 도크가 언마운트되는 경로에서도 살아 있어야 한다
               (Fable 설계 C-1). 자기 자신이 팝아웃이면 컴포넌트가 내부에서 스스로 빠진다. */}
@@ -1013,6 +1016,15 @@ function isAppInitialPath(): boolean {
   // 로그인 데스크탑이 /insights 를 열면 인사이츠 마케팅 페이지 대신 워크스페이스 셸이 떴다.
   // 그 밖의 비앱 경로(로그인·초대·팝아웃 등)는 utils/nonAppPath 한 곳 — 알림 클릭도 같은 목록을 읽는다.
   return !(isPublicSurfacePath(p) || isNonAppPath(p));
+}
+
+// 데스크탑 앱이 스스로 연 첫 주소(껍데기 START_PATH=/login)를 로그인된 채 열었는가 — 그러면 로그인 화면을 거치지 않고
+//   바로 탭 모드로 들어간다. 값은 앱이 여는 기본 경로(tabStore RELAUNCH_DEFAULT)라 마지막 자리 복원이 이긴다.
+//   ★ 여기서 가르지 않으면 «로그인 화면 = 앱 경로 아님» 이라 앱이 켜져 있는 내내 단일 페이지(미러)로 굳는다(2026-12-27).
+//   쿼리가 있으면(계정 추가 ?add=1 · 돌아갈 곳 ?redirect= · 로그인 오류) 사람이 온 길이라 로그인 화면이 받는다.
+function desktopLaunchPath(user: { business_role?: string | null } | null): string | null {
+  if (!isDesktopApp() || window.location.pathname !== '/login' || window.location.search) return null;
+  return user?.business_role === 'client' ? '/home' : '/inbox';
 }
 
 // ModeGate — auth 로딩 해소 후 1회 확정(세션 불변, Fable §3). AuthProvider 아래 · Router 위.
@@ -1045,13 +1057,21 @@ function ModeGate() {
   useEffect(() => {
     if (mode !== 'pending' || isLoading || wsLink !== 'done') return;
     // 세팅 초안 첫 화면 — 새 워크스페이스의 대표가 앱 경로로 들어오면 /setup 으로(utils/setupGate 한 곳 · 설계 §5-1)
-    if (isAuthenticated && isAppInitialPath() && needsSetup(user)) { window.location.replace(SETUP_PATH); return; }
+    const launch = isAuthenticated ? desktopLaunchPath(user) : null;
+    const onAppPath = isAppInitialPath() || !!launch;
+    if (isAuthenticated && onAppPath && needsSetup(user)) { window.location.replace(SETUP_PATH); return; }
     let ts = false;
     // 워크스페이스 0개 계정은 셸로 — ProtectedRoute 가 «시작하기»(/welcome) 로 보낸다(utils/welcomeGate)
-    try { ts = isTabsSpike() && isAuthenticated && isAppInitialPath() && !needsWelcome(user); } catch { /* noop */ }
+    try { ts = isTabsSpike() && isAuthenticated && onAppPath && !needsWelcome(user); } catch { /* noop */ }
     if (ts) {
       // 트리 스왑 진입 — 미러 끄고 부팅 탭 seed(deeplink > 현재 URL > /dashboard). sessionStorage 복원분 있으면 유지.
       try {
+        if (launch) {
+          window.history.replaceState(null, '', launch);   // 탭 범위·주소 판정이 /login 을 보지 않게
+          // 워크스페이스를 먼저 알린다 — 복원 판정(applyBootPath)과 범위 맞추기가 한 번에 끝나야 마지막 자리가 산다.
+          //   안 알리면 MainLayout 이 뒤늦게 범위를 맞추면서 주소(/inbox)로 덮는다. 다른 워크스페이스의 탭도 섞이지 않는다.
+          setTabScopeBusiness(user?.business_id ?? null);
+        }
         tabStore.setMirror(false);
         let boot = window.location.pathname + (window.location.search || '');
         const dl = sessionStorage.getItem('planq_boot_deeplink');

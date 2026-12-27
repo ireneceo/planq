@@ -1,7 +1,36 @@
+### ✅ 맥 앱 1.2.2 하위 메뉴 판 · «새 버전» 띠 (방 80dc20f9 · 2026-12-27 · Fable PASS · 운영은 다음 배포 때)
+- 원인: ① 1.2.1~ 껍데기가 /login 으로 시작 → ModeGate 가 미러로 굳음 ② 미러에서 복원된 대시보드 탭을 고를 때 «전환 중» 표식이 안 풀려 메뉴가 화면을 모름
+- 고침(웹만 · 맥 앱 재설치 불필요): `tabStore.markPendingSwitch` · `App.tsx desktopLaunchPath` — 마지막 자리 복원도 같이 살아남
+- 1.2.0 이 안 올라간 까닭: 12-21 에 받아 뒀지만 완전히 종료한 적이 없음 → `DesktopUpdateBand`(안내는 웹 배포부터 · [다시 시작] 은 다음 설치본부터)
+- 검사: `--suite desktop` 0c·0c′·0d·U1·U2(고치기 전 빨강 확인). «마지막 자리» 를 남기려면 앱을 정상 종료해야 함(강제로 끄면 저장 안 됨)
+- 남음: 실제 맥에서 판·시험 알림이 뜨는지(배포 뒤) · Fable 비차단 지적 2건은 대기열로
+
+### 답 기다림: 운영 새 소식 v1.70.40 에 남은 관리자 전용 항목 2개를 뺄지 (방 9d1544f9 · 2026-12-27 · AI 테스트 · 코드 변경 0)
+- 운영 글에 «신규 고객 다시 부르기»·«사용 통계에 메뉴별 사용량» 이 그대로. 저장소 글은 81df823b2 에서 뺐지만 배포는 새 버전 글만 발행
+- 업무 틀 문제 2개(추가 뒤 틀린 안내 · 고객에게 보이는 단추)는 방 66057fca 와 같은 것 — 여기서도 재현됨, 그 방 답으로 처리
+- 답이 오면: «고쳐» 면 /api/rooms 대기열에 운영 글 다시 발행 한 건(운영 쓰기 = Irene 답이 지시) / «그대로» 면 닫음
+
+### (이전) 답 받음 «둘 다 고치기» → 대기열에 넣음: AI 테스트 «업무 추가 → 템플릿으로 추가» 문제 2개 (방 66057fca · 2026-12-27 · 코드 변경 0)
+- 확인할 곳 2줄은 통과(대표 · 컴퓨터·휴대폰). 시험 업무는 번호로 모두 지움
+- ① 틀로 추가한 업무가 «이번 주» 목록에 있는데도 «지금 보기에는 안 보여요» 안내: 목록이 길면 아래 행은 아직 안 그려짐(QTaskPage visibleRows) · 폰 카드(TaskPopoutView 664줄)는 data-row-id 없음 → useRevealRow 가 못 찾음
+- ② 고객(client)에게도 [템플릿으로 추가] 가 보이고 누르면 «총 0개 · forbidden — members only»
+- 답이 오면: «고쳐» 면 /api/rooms 대기열에 새 일 / «그대로» 면 닫음
+
 ### 답 기다림: 워프로랩 시범 리포트를 보고 고객 진단으로 이어 갈지 (방 14e91fb1 · 2026-12-27 · [Opus] · 코드 변경 0)
 - (이전 질문 «기율법률부터 제안할지» — Irene «어떻게 되는지 보고 판단해야지. 워프로랩에 먼저 보여줘» → 시범 리포트 만듦)
 - 리포트 `.claude/diagnosis-out/워프로랩-업무진단-2026-12-27.pdf`(git 밖 · 상황판 방 카드) · 도구가 틀린 것 5가지 `docs/diagnosis/CASES.md`
 - 답이 오면: 예 → 측정 도구 5가지 고침 + 우리 회사로 다시 돌려 손 숫자와 대조 → 제안 문안(`PROPOSAL_FIRST2_KO.md`) 보내기 안내 · 아니오 → 진단 접고 기록만
+
+### (이전) 답 기다림: 맥 앱에서 시험 알림이 실제로 뜨는지 (방 80dc20f9 · 2026-12-27 · AI 테스트 · 코드 변경 0)
+- 개발 화면(맥 앱 흉내)·실제 앱 검사 `--suite desktop` 실패 0. 서버에서 못 보는 것은 맥의 배너뿐
+- 답이 오면: 결과표 1번 줄을 통과/문제 «(Irene 실기기)» 로 다시 보고. 같이 물을 작은 것: 영어 문구 단추 이름 다름(settings.json push.desktop.testBlocked «computer» ↔ openOsSettings «system») · 앱 안 «내 알림» 첫 칸 위 빈 가로줄
+
+- ✅ [Opus] 🧪 묶음 검증 5개(즐겨찾기 아이콘 · 구축형 · Cue 요약 · Q note 답 · 감사 로그) + 문의 후보 bf3637026 — 모두 통과 (방 936567a3 · 2026-12-27) · 검증 기준 커밋 142cfac1d · 코드 변경 0 · Fable 안 씀(5개는 돈·권한·DB·발송·삭제 변경 없음, 문의 후보는 그 방에서 Fable 설계·검증)
+  빌드 0 · health 111/111 · 가드 0 · tenant·toggles 0 · 화면 6종 0 · 기능 11종 0 · 서버 검사(cue·후보·Q note order·scope·소개자료·부품) 0 · 순찰 7환경 실패 0
+  Q note order 속도는 검사 7개를 겹쳐 돌리면 빨강(최대 4.6초) → 단독 3.0초 통과. 밤 전체 검사 빨강(onboarding·talkbadge·richresize·projectrefs·tablecols·publicscroll·recsettings·dockexit·wssync·baton·chatattachremove·chatphotopick·taskquicksearch·allday·chatbottom·drivepick)은 단독 재실행 0(drivepick 은 두 번째에 0). 뒤에 쌓인 304210d1a 는 도움말 그림 2장뿐
+
+- ✅ [Opus] 관리자 감사 로그 — 같은 날 고르면 0건이던 것 (방 6e83eb78 · 2026-12-27) · [검증 전] 묶음 검증에서 볼 것: `/admin/audit-logs` 시작=끝 같은 날 · 운영 반영: 다음 배포 때
+  날짜만 온 from·to 를 화면 시간대(tz)의 0시~하루 끝으로 — `utils/datetime.js rangeInTz`. 자체 9가지 = DB 숫자 · 화면 1440·390 39건 · Fable 안 씀(조회 버그)
 
 - ✅ [Opus] Q note «말할 답» 이 녹취와 다른 자료 값만 답하던 것 (방 0eeefae0 · 2026-12-27) · [검증 전] 묶음 검증에서 볼 것: `q-note/venv/bin/python scripts/check_note_scope.py --part order|scope` · 운영 반영: 다음 배포 때
   직접 입력 + 녹취 있음이면 자동 생성 답을 건너뛰고 자료+녹취로 답 · 재사용은 등록 답이었던 것만 · 비교는 묻는 사실 하나(`asked`). 등록 답 우선·자동 답 카드는 그대로. 규칙 rules/qnote.md · D87
@@ -174,6 +203,7 @@
 - ✅ [Opus] «AI 를 Cue 하나로» 단계 4/4 — «내 AI» 문구·맡기기 창 하나 (방 fa79a7b2 · 2026-12-26) · main 합침 1f9fc1042(Irene «권고대로» · 꺼진 채) · [검증함] · Fable 안 씀(정해진 설계 구현) · 운영 반영: 다음 배포 때
   창 = `CueHandoffDialog`, 켜진 곳에서만 `CueAgent/CueHandoffWithAgent` 가 «내 AI 로 실행» 줄 추가 · 정본 `docs/CUE_UNIFY_DESIGN.md` 6절 «5단계 한 것» · 시험 `cue-staging/check-handoff-ui.js`+`web.js` · 켜기는 Anthropic 답 뒤 Irene
 ### 나중에 — Cue 하나로 6단계 Thinking Studio · 0단계 답 10쌍 뒤(D96) · 메뉴·이어가기 단추·좌측 Cue 줄 빼기 (방 fa79a7b2)
+- [방 3905b64d · 12-27] 기다리던 0단계 결과가 나왔다: **미달 → Thinking Studio 화면을 만들지 않는다**(D96 · `docs/thinking-studio/STAGE0_RESULT.md` 끝 절). 화면과 상관없는 나머지(이어가기 단추·좌측 Cue 줄)는 이 항목의 방이 판단
 
 - ✅ [Opus] 공개 페이지 이동 때 맨 위에서 시작 (방 c5bb5720 · 2026-12-25) · [검증 전] Fable 안 씀(화면) · 운영 반영: 다음 배포 때
   한 곳 `components/Landing/PublicScrollManager` · 검사 `--suite publicscroll` 72/72(폰·태블릿·데스크탑) · 대조군 뒤집힘 · 빌드 0 · 가드 0
@@ -289,11 +319,11 @@
 ### 나중에 — 구축형 [B] · 구축형 의향서·계약이 생기면 B 공통 필수부터 · 문서 `docs/ENTERPRISE_BUILD_PLAN.md`
   그때 할 일: 0장 문턱 2(서명·착수금·질문표 답·손익 조건) 확인 → 6.2 작업 지시문을 채워 붙여 넣기. 의향서·계약 없이는 시작하지 않는다.
 
-- ⏸ Thinking Studio 0단계 — 답 20개 다 뽑음 · 원가·없는 기능 통과 · Irene 고름 기다림 (방 3905b64d · D96 · 규칙 `docs/thinking-studio/STAGE0_PROTOCOL.md` · 시험 도구 `.claude/thinking-studio-input/stage0/` git 밖)
+- ✅ Thinking Studio 0단계 — 마지막 재판정 미달, 화면을 만들지 않고 멈춤 (방 3905b64d · D96 · 12-27)
 - ✅ [Opus·Fable] Thinking Studio 최종 결정 · 연구 · 실측 (방 3905b64d · 2026-12-24) — `docs/thinking-studio/DECISION.md`·`RESEARCH.md` · [Fable] decision(반대 0 · b·c·f 수정) · 코드·DB 변경 0 · 시험 원자료 `.claude/thinking-studio-input/bench-2026-12-24/`(git 밖)
 
-### 나중에 — Thinking Studio 마지막 재판정 · 개발서버 AI 하루 한도가 새로 시작되면(12-27 00:00 UTC) · 방 3905b64d 가 이어서
-- 폴더 `.claude/thinking-studio-input/stage0`. ① `node run4.js P2 --out v4`·`P3`(연습) → `python3 show4.py v4 P2 P3` 로 추천이 원인(P2 식빵·바게트 61개/할인, P3 기종 미확인 38건)에 닿는지 확인 ② flow4.js 고정(지문을 STAGE0_PROTOCOL.md 에 적고 커밋) ③ items-new.js 를 seed(제목 `[확인용]`, ws 6) → `run4.js N1 --arm plain,flow --out new`(N2·N3 같이) ④ 가린 글 만들어 Fable 재판정 ⑤ 통과면 1단계 화면 설계, 미달이면 멈춤 — 규칙은 STAGE0_PROTOCOL.md 끝 절
+### 끝남 — Thinking Studio 0단계: 마지막 재판정 미달, 화면을 만들지 않고 멈춤 (방 3905b64d · 2026-12-27)
+- 결과·까닭 `docs/thinking-studio/STAGE0_RESULT.md` 끝 절. 다시 열려면 Irene 지시가 있어야 한다
 
 ### (이전) 답 기다림: Thinking Studio 0단계(싼 증명)를 권고대로 시작할지 (방 3905b64d · 2026-12-24)
   정할 것: ① 답 10쌍을 Irene 이 가린 채 고름 ② 5쌍 이하면 화면을 만들지 않음 ③ 한 건 Cue 약 14회, 플랜으로 안 막음 — 셋 다 권고
@@ -430,9 +460,10 @@
   운영 읽기: 마지막 안드로이드 녹음 = 12-23 10:46 UTC(그 뒤 없음). ① 노트 119·122 번역 en·답변 ko 로 뒤바뀌어 저장 → 16907097b 의 단추로 풀림(운영에 없음) ② 10:46 앱 복귀 때 연결 2번·소리 0 — 까닭은 추정(누름 없이 소리 장치가 안 깨어남)
   고침: 이어 켤 때 소리 장치가 안 깨어나면 재시도 없이 바로 [녹음 이어하기] (24.3초 → 5.1초). 확인: 폰 화면 실호출 한국어 번역·누르면 0.8초 재개 · recmulti 0 · 가드 0 · 빌드 0. 확인 못 함: 실제 안드로이드 기기
 
-### 답 기다림 — Soniox 잔액이 실제로 들어갔는지 (방 93718b1a · 2026-12-27)
-- 왜: «충전했어요» 뒤에도 API 가 402 «Organization balance exhausted». Soniox 시험 결과 0건
-- 답이 오면: `bash q-note/scripts/stt_vendor_bench/soniox_all.sh ~/.claude/jobs/93718b1a/tmp`(약 11분) → §17 기록 → Fable 판정 1회 → 바꿀지 보고
+### 나중에 — 일시정지로 멈춤 · 다시 시작하면 · 이어갈 지점 (방 93718b1a · 2026-12-27)
+- 어디까지: Soniox $10 충전 확인(12-27 13:41 KST 부터 실제로 됨) · 비교 시험 S3(한국어 2명) 1개만 끝 — 사람 구분 100%(Deepgram 제품 길 52%) · 채점 도구 정상 확인. 나머지(real·real_noise·S1·S2·S4·noep)는 시작 1분 만에 멈춰 결과 없음
+- 다음: `bash q-note/scripts/stt_vendor_bench/soniox_all.sh ~/.claude/jobs/93718b1a/tmp` 처음부터 다시(약 11분 · 약 $0.1) → AI_COST_AUDIT §17 기록 → Fable 판정 1회(decision) → 바꿀지 비용과 함께 보고
+- 반쯤 고친 파일 없음(이 작업기록만 미커밋)
 
 ### (이전) 답 기다림 — AI 비용: Irene 이 남은 키 2개(Soniox·Deepgram)를 넣으면 · 실제 읽기 확인과 받아쓰기 비교 (방 93718b1a · 2026-12-24 «권고대로»)
 - 끝: 실제 잔액·지출 연동 코드(운영 반영 다음 배포) · 키 넣기 scripts/set-provider-key.sh · Cue 모델 비교 = **gpt-5.1 유지**(terra 는 실제로 더 비쌌음, AI_COST_AUDIT §17) · ChatGPT 구독 신청서 12-26 보냄(OpenAI 연락 오면 자격·조건 확인 · docs/CHATGPT_PLAN_USE_APPLICATION.md)

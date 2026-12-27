@@ -46,6 +46,10 @@ const bridge = {
   sendTestNotify: (n) => invoke('planq:send-test-notify', n && typeof n === 'object' ? { title: String(n.title || '').slice(0, 120), body: String(n.body || '').slice(0, 300) } : {}),
   openNotifySettings: () => invoke('planq:open-notify-settings'),
   onNotifyStatus: (cb) => listen('planq:notify-status', (v) => { if (v && typeof v === 'object' && typeof v.state === 'string') cb(v); }),
+  // 받아 둔 새 버전(2026-12-27) — 완전히 종료해야 깔리는데 X 는 숨기기뿐이라 화면에서 알리고 [다시 시작]을 준다
+  getUpdateStatus: () => invoke('planq:get-update-status'),
+  installUpdate: () => invoke('planq:install-update'),
+  onUpdateStatus: (cb) => listen('planq:update-status', (v) => { if (v && typeof v === 'object' && typeof v.ready === 'boolean') cb(v); }),
   setBadge: (n) => invoke('planq:set-badge', Number(n) || 0),
   openExternal: (url) => invoke('planq:open-external', String(url || '')),
   getAutoLaunch: () => invoke('planq:get-auto-launch'),
@@ -81,6 +85,7 @@ if (process.argv.includes('--planq-desktop-test')) {
     deepLink: (url) => ipcRenderer.invoke('planq:test:deep-link', String(url)),
     quickAdd: () => ipcRenderer.invoke('planq:test:quick-add'),
     quickKey: (k) => ipcRenderer.invoke('planq:test:quick-key', String(k)),
+    updateReady: (v) => ipcRenderer.invoke('planq:test:update-ready', String(v)),
     notifyOutcome: (o) => ipcRenderer.invoke('planq:test:notify-outcome', String(o)),
   };
 }

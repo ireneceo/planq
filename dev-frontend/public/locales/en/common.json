@@ -3006,6 +3006,18 @@
     "offerTitle": "You can get {{pct}}% off your first payment",
     "offerDesc": "Thanks for the survey — one month's worth of your first plan payment is {{pct}}% off. It applies automatically to a payment invoice created by {{date}} ({{days}} days left). Yearly plans also get one month's worth off, and if you already have a referral discount, only the referral discount applies."
   },
+  "desktopUpdate": {
+    "title": "A new version of PlanQ is ready",
+    "subRestart": "Restart to switch to version {{version}}.",
+    "restart": "Restart",
+    "failed": "Couldn't restart. Quit PlanQ completely, then open it again.",
+    "titleOld": "Update PlanQ to the new version ({{version}})",
+    "subOldMac": "Quit completely with ⌘Q, then open PlanQ again (closing the window isn't enough). If it doesn't change, download it again and install over it.",
+    "subOldWin": "Right-click the PlanQ icon at the right of the taskbar, quit, then open PlanQ again. If it doesn't change, download it again and install.",
+    "download": "Download",
+    "dismissAria": "Hide for one day",
+    "aria": "New version notice"
+  },
   "desktopNotify": {
     "askTitle": "Allow notifications",
     "askSub": "Click [Allow] on the «PlanQ» notification prompt at the top right of your screen to get new tasks and mentions as Mac notifications.",

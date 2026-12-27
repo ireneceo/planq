@@ -91,6 +91,7 @@ let mainWin = null;
 let tray = null;
 let quitting = false;
 let updateReady = false;
+let updateVersion = '';
 let pendingDeepLink = null;
 let pendingOpen = null;   // planq://open 판정 통과분 — 창이 다 읽힌 뒤 보낸다
 let badgeCount = 0;
@@ -244,7 +245,7 @@ app.on('web-contents-created', (_e, contents) => {
 });
 
 // ── 바깥 열기 기록(시험용) ──
-const testLog = { notify: [], posted: [], openExternal: [], displayMedia: [], notifyOutcome: 'show' };
+const testLog = { notify: [], posted: [], openExternal: [], displayMedia: [], notifyOutcome: 'show', installUpdate: 0 };
 function openExternalLogged(url) {
   if (TEST_MODE) { testLog.openExternal.push(url); return; }
   shell.openExternal(url).catch(() => {});
@@ -794,6 +795,11 @@ handle('planq:open-notify-settings', () => {
   shell.openExternal(url).catch(() => { if (url === MAC_NOTIFY_13) shell.openExternal(MAC_NOTIFY_LEGACY).catch(() => {}); });
   return true;
 });
+handle('planq:get-update-status', () => publicUpdateStatus());
+handle('planq:install-update', (event) => {
+  if (!mainWin || event.sender !== mainWin.webContents) return false;   // 메인 창만 — 앱 전체가 다시 시작된다
+  return installUpdate();
+});
 handle('planq:set-badge', (event, n) => {
   if (!mainWin || event.sender !== mainWin.webContents) return false;
   return applyBadge(n);
@@ -816,7 +822,7 @@ handle('planq:set-auto-launch', (_event, on) => setAutoLaunch(!!on));
 // @test-only-start — 시험 전용 IPC(test/ 폴더는 패키지에 들어가지 않고, 이 구역도 build.js 가 잘라낸다)
 if (TEST_MODE) {
   require('../test/test-hooks')({ ipcMain, BrowserWindow, getMain: () => mainWin, testLog, getBadge: () => badgeCount, getNotifyStatus: () => notifyState().get(), showMain, deliverDeepLink,
-    openQuickAdd, getQuick: () => quickWin, shortcutState });
+    openQuickAdd, getQuick: () => quickWin, shortcutState, markUpdateReady });
 }
 // @test-only-end
 
@@ -883,16 +889,28 @@ function setupUpdater() {
   autoUpdater.setFeedURL({ provider: 'generic', url: `${APP_ORIGIN}/desktop/` });
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on('update-downloaded', () => { updateReady = true; rebuildTrayMenu(); });
+  autoUpdater.on('update-downloaded', (info) => markUpdateReady(info && info.version));
   autoUpdater.on('error', (e) => console.warn('[planq-desktop] update', e && e.message));
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
   check();
   setInterval(check, 6 * 60 * 60 * 1000);
 }
+// 받아 둔 새 버전은 «완전히 종료» 해야 깔린다. X 는 숨기기뿐이라 며칠씩 옛 버전으로 남는다(2026-12-27 맥 1.2.0 이 6일 — 받기는 12-21 에 끝나 있었다)
+//   → 트레이 메뉴만이 아니라 앱 화면에도 알린다(웹 DesktopUpdateBand · [다시 시작]).
+function publicUpdateStatus() { return { ready: updateReady, version: updateVersion }; }
+function markUpdateReady(version) {
+  updateReady = true;
+  updateVersion = typeof version === 'string' ? version.slice(0, 32) : '';
+  rebuildTrayMenu();
+  if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('planq:update-status', publicUpdateStatus());
+}
 function installUpdate() {
-  if (!autoUpdater || !updateReady) return;
+  if (!updateReady) return false;
+  if (TEST_MODE) { testLog.installUpdate += 1; return true; }
+  if (!autoUpdater) return false;
   quitting = true;
   autoUpdater.quitAndInstall(false, true);
+  return true;
 }
 
 // ── 앱 메뉴 — 맥은 편집 메뉴가 있어야 Cmd+C/V 가 된다. 윈도우는 메뉴 막대를 숨긴다 ──

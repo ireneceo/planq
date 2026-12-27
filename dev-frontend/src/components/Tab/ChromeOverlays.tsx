@@ -19,6 +19,7 @@ const AppInstallNudge = lazyRetry(() => import('../Common/AppInstallNudge'));
 const OpenInAppBanner = lazyRetry(() => import('../Common/OpenInAppBanner'));
 const DesktopHandoffBand = lazyRetry(() => import('../Common/DesktopHandoffBand'));
 const DesktopNotifyPermission = lazyRetry(() => import('../Common/DesktopNotifyPermission'));
+const DesktopUpdateBand = lazyRetry(() => import('../Common/DesktopUpdateBand'));
 const BuildVersionGuard = lazyRetry(() => import('../Common/BuildVersionGuard'));
 const LimitReachedDialog = lazyRetry(() => import('../Common/LimitReachedDialog'));
 const TermsReacceptModal = lazyRetry(() => import('../Common/TermsReacceptModal'));
@@ -46,6 +47,8 @@ export default function ChromeOverlays() {
       {!isNativeApp() && <DesktopHandoffBand />}
         {/* 데스크탑 앱 OS 알림 허락 — 첫 로그인 스스로 묻기 · 꺼짐 띠(안에서 데스크탑 메인 창만 가른다) */}
         <DesktopNotifyPermission />
+        {/* 데스크탑 앱 «새 버전» — 받아 두고도 종료를 안 해 옛 버전으로 남던 것 */}
+        <DesktopUpdateBand />
       <PopoutBridgeChrome />
       <BuildVersionGuard />
       <LimitReachedDialog />

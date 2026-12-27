@@ -379,6 +379,14 @@ function newId() { return `t${Date.now().toString(36)}_${(idSeq++).toString(36)}
 //   해결: 전환 시 "이 탭이 가야 할 경로" 를 기억하고, 그 경로가 실제로 도착하기 전까지는
 //   역보고를 받지 않는다. 사용자가 탭 안에서 직접 이동한 경우는 도착 이후이므로 정상 반영된다.
 let pendingSwitch: { id: string; path: string } | null = null;
+// ★ 이미 그 주소에 있으면 표식을 세우지 않는다 (2026-12-27 · 맥 앱 1.2.2 «하위 메뉴 판이 안 나온다»).
+//   라우터는 같은 주소로 이동하지 않으므로(TabMirror 순환 차단) «도착» 이 영영 안 온다 → 그 뒤의 역보고가
+//   전부 버려져 활성 탭이 옛 화면(대시보드)에 굳고, 사이드바·하위 메뉴 판이 지금 화면을 모른다.
+//   /login 에서 켜져 /dashboard 로 넘어온 앱·브라우저가 복원된 대시보드 탭을 고를 때 나던 일이다.
+function markPendingSwitch(id: string, path: string) {
+  const here = typeof window === 'undefined' ? '' : window.location.pathname + (window.location.search || '');
+  pendingSwitch = here === path ? null : { id, path };
+}
 let navigateDelegate: ((path: string) => void) | null = null;
 // ★ 통로가 아직 없을 때 온 이동은 **버리지 않고 기다린다** (2026-09-14).
 //   Irene: *"모바일에서 알림이오면 눌러서 갈 수가 없어 커넥션 문제라고 나와 모든 알림 다."*
@@ -664,7 +672,7 @@ export const tabStore = {
     const tabs = state.tabs.map((t) => (t.id === id ? { ...t, alive: true, lastActiveAt: now } : t));
     set({ tabs: applyLru(tabs, id), activeId: id });
     const t = state.tabs.find((x) => x.id === id);
-    if (t) pendingSwitch = { id, path: t.path };
+    if (t) markPendingSwitch(id, t.path);
     if (state.mirror && navigateDelegate && t) navigateDelegate(t.path);
   },
 
@@ -679,7 +687,7 @@ export const tabStore = {
     if (activeId === id) {
       const next = tabs[idx] || tabs[idx - 1] || tabs[tabs.length - 1] || null;
       activeId = next ? next.id : null;
-      if (next) pendingSwitch = { id: next.id, path: next.path };   // 전환과 같은 이유로 역보고 보류
+      if (next) markPendingSwitch(next.id, next.path);   // 전환과 같은 이유로 역보고 보류
       if (next && state.mirror && navigateDelegate) navigateDelegate(next.path);
     }
     set({ tabs, activeId });

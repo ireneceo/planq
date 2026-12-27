@@ -75,7 +75,9 @@ async function run() {
     // 0 첫 화면은 랜딩이 아니다(2026-12-21 Irene «맥 앱이 랜딩으로 열림») — 껍데기 START_PATH=/login, 로그인돼 있으면 웹이 대시보드로 넘긴다
     await sleep(3000);
     const firstPath = new URL(mainPage.url()).pathname;
-    push('0 첫 화면 = 로그인(또는 로그인 뒤 앱 화면) · 랜딩(/) 아님', firstPath !== '/' && /^\/(login|dashboard|home|inbox)/.test(firstPath), firstPath);
+    // 로그인돼 있으면 «마지막 자리» 로 켜진다(0d) — 경로 목록이 아니라 앱 틀(사이드바)이 섰는가로 잰다. 목록이면 직전 실행이 끝난 화면에 따라 빨강이 된다(2026-12-27)
+    const firstOk = await waitFor(() => mainPage.evaluate(() => location.pathname === '/login' || !!document.querySelector('[data-pq-sidebar]')), 12000);
+    push('0 첫 화면 = 로그인(또는 로그인 뒤 앱 화면) · 랜딩(/) 아님', !!firstOk && !/^\/(en)?$/.test(firstPath), firstPath);
     const hasBridge = await mainPage.evaluate(() => !!(window.planqDesktop && window.planqDesktop.__test && window.planqDesktop.platform));
     push('preload 다리(planqDesktop) 노출 · Node 없음', hasBridge && !(await mainPage.evaluate(() => typeof require !== 'undefined' || typeof process !== 'undefined')), '');
 
@@ -99,6 +101,43 @@ async function run() {
     await mainPage.goto(`${ORIGIN}/`, { waitUntil: 'domcontentloaded' });
     const rootTo = await waitFor(async () => { const p = new URL(mainPage.url()).pathname; return p !== '/' ? p : null; }, 10000, 300);
     push('0b 앱 안 / → 앱 화면(랜딩 아님)', !!rootTo && !/^\/(en)?$/.test(rootTo), rootTo || mainPage.url());
+    // 0c 껍데기와 똑같이 /login 에서 켜져도 하위 메뉴 판이 나온다(2026-12-27 Irene «설정·내 계정·통계 판이 없다»)
+    //   ① 껍데기 시작 주소 그대로(탭 모드로 들어감) ② 로그인 화면이 받아서 넘기는 길(/login?…) = 앱·브라우저에서 막 로그인한 직후와 같은 단일 페이지(미러).
+    //   둘 다 «복원된 대시보드 탭» 이 있어야 재현된다. planq_tabs_spike=0 으로 재면 복원이 꺼져 고치기 전에도 초록이다(거짓 초록 — 2026-12-27).
+    //   0d 켤 때 마지막 자리로 돌아온다(#340) — /login 으로 시작하면서 같이 깨졌던 것
+    const panelLabels = async (startUrl) => {
+      await mainPage.goto(`${ORIGIN}/dashboard`, { waitUntil: 'domcontentloaded' });
+      await waitFor(() => mainPage.$('a[href^="/business/settings"]'), 15000);
+      await sleep(1500);
+      await mainPage.goto(`${ORIGIN}${startUrl}`, { waitUntil: 'domcontentloaded' });
+      await waitFor(() => mainPage.$('a[href^="/business/settings"]'), 15000);
+      await sleep(1500);
+      const out = {};
+      for (const [k, href] of [['settings', '/business/settings'], ['account', '/profile'], ['stats', '/stats/overview']]) {
+        await mainPage.evaluate((h) => { const l = [...document.querySelectorAll('[data-pq-sidebar] a[href]')].find((x) => x.getAttribute('href').startsWith(h)); if (l) l.click(); }, href);
+        // «있다» 가 아니라 «보인다» — 판 한가운데 점의 주인이 그 판인가
+        out[k] = await waitFor(() => mainPage.evaluate((h) => location.pathname.startsWith(h) && [...document.querySelectorAll('aside[aria-label]')].some((el) => {
+          const r = el.getBoundingClientRect(); if (r.width < 150 || r.height < 200) return false;
+          const t = document.elementFromPoint(r.left + r.width / 2, r.top + 90); return !!t && el.contains(t);
+        }), href), 6000) || false;
+      }
+      return out;
+    };
+    for (const [name, startUrl] of [['0c 앱이 /login 에서 켜짐 → 설정·내 계정·통계 하위 메뉴 판 보임', '/login'], ['0c′ 막 로그인한 직후(단일 페이지 모드)에도 보임', '/login?src=canary']]) {
+      const r = await panelLabels(startUrl);
+      push(name, r.settings && r.account && r.stats, JSON.stringify(r));
+    }
+    await mainPage.goto(`${ORIGIN}/tasks`, { waitUntil: 'domcontentloaded' });
+    await sleep(3000);
+    await mainPage.goto(`${ORIGIN}/login`, { waitUntil: 'domcontentloaded' });
+    const back = await waitFor(async () => { const q = new URL(mainPage.url()).pathname; return q !== '/login' ? q : null; }, 12000);
+    await sleep(1500);
+    push('0d 다시 켜면 마지막 자리(/tasks)로', new URL(mainPage.url()).pathname === '/tasks', `${back} → ${mainPage.url()}`);
+    await mainPage.goto(`${ORIGIN}/login?add=1`, { waitUntil: 'domcontentloaded' });
+    await sleep(4000);
+    push('0d′ 대조군 — 계정 추가(/login?add=1)는 로그인 화면 그대로', new URL(mainPage.url()).pathname === '/login', mainPage.url());
+    await mainPage.goto(`${ORIGIN}/inbox`, { waitUntil: 'domcontentloaded' });
+    await sleep(2500);
     const state = () => mainPage.evaluate(() => window.planqDesktop.__test.state());
 
     // ── A 다중 고정 ──
@@ -332,6 +371,20 @@ async function run() {
       await clickVisible(mainPage, '[data-testid="desktop-notify-test"]');
       const res = await waitFor(() => mainPage.evaluate(() => { const e = document.querySelector('[data-testid="desktop-notify-test-result"]'); return e ? e.getAttribute('data-result') : null; }), 12000, 400);
       push('N7 설정 줄 상태 + [시험 알림 보내기] → 보냄', row === 'on' && res === 'sent', JSON.stringify({ row, res }));
+    }
+
+    // ── U 받아 둔 새 버전 안내(2026-12-27 — 맥 1.2.0 이 업데이트를 받아 놓고 6일 동안 옛 버전) ──
+    {
+      const bandU = () => mainPage.evaluate(() => { const e = document.querySelector('[data-testid="desktop-update"]'); return e ? { v: e.getAttribute('data-version'), shown: e.getBoundingClientRect().height > 0 } : null; });
+      const before = await bandU();
+      const popU = await pops.find((p) => !p.isClosed()).evaluate(() => window.planqDesktop.installUpdate()).catch(() => 'err');
+      await mainPage.evaluate(() => window.planqDesktop.__test.updateReady('9.9.9'));
+      const u1 = await waitFor(async () => { const b = await bandU(); return b && b.shown ? b : null; }, 8000, 300);
+      push('U1 새 버전 받음 → 띠(받기 전엔 없음)', before === null && !!u1 && u1.v === '9.9.9', JSON.stringify({ before, u1 }));
+      const n0 = (await state()).installUpdate;
+      await clickVisible(mainPage, '[data-testid="desktop-update-restart"]');
+      const n1u = await waitFor(async () => (await state()).installUpdate || null, 5000, 300);
+      push('U2 [다시 시작] → 설치 1번 · 팝아웃은 거절', n0 === 0 && n1u === 1 && popU === false, JSON.stringify({ n0, n1u, popU }));
     }
   } catch (e) {
     push('desktop 카나리 실행', false, `${e && e.message} · ${stderr.slice(-300)}`);

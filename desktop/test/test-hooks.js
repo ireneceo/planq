@@ -2,7 +2,7 @@
 //   e2e `desktop` 스위트(scripts/e2e/canary-desktop.js)가 창 목록·항상 위·알림·바깥 열기 기록을 읽는다.
 'use strict';
 
-module.exports = function installTestHooks({ ipcMain, BrowserWindow, getMain, testLog, getBadge, getNotifyStatus, showMain, deliverDeepLink, openQuickAdd, getQuick, shortcutState }) {
+module.exports = function installTestHooks({ ipcMain, BrowserWindow, getMain, testLog, getBadge, getNotifyStatus, showMain, deliverDeepLink, openQuickAdd, getQuick, shortcutState, markUpdateReady }) {
   ipcMain.handle('planq:test:state', () => ({
     windows: BrowserWindow.getAllWindows().map((w) => ({
       id: w.id,
@@ -21,6 +21,7 @@ module.exports = function installTestHooks({ ipcMain, BrowserWindow, getMain, te
     openExternal: testLog.openExternal.slice(),
     displayMedia: testLog.displayMedia.slice(),
     badge: getBadge(),
+    installUpdate: testLog.installUpdate,
   }));
   ipcMain.handle('planq:test:hide-main', () => { const m = getMain(); if (m) m.hide(); return true; });
   ipcMain.handle('planq:test:show-main', () => { showMain(); return true; });
@@ -36,5 +37,7 @@ module.exports = function installTestHooks({ ipcMain, BrowserWindow, getMain, te
   });
   // OS 알림 결과 흉내 — 'show' | 'failed' | 'show-then-failed'(윈도우: show 뒤 failed)
   ipcMain.handle('planq:test:notify-outcome', (_e, o) => { if (['show', 'failed', 'show-then-failed'].includes(o)) testLog.notifyOutcome = o; return testLog.notifyOutcome; });
+  // 새 버전을 다 받은 것과 같은 함수(autoUpdater 'update-downloaded' = markUpdateReady)
+  ipcMain.handle('planq:test:update-ready', (_e, v) => { markUpdateReady(String(v)); return true; });
   ipcMain.handle('planq:test:deep-link', (_e, url) => { deliverDeepLink(String(url)); return true; });
 };

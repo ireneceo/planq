@@ -47,6 +47,7 @@ Tauri 는 채택하지 않는다 — 맥에서 사파리 엔진이라 iOS PWA �
 ## 5. 보안 계약
 - 모든 창 `contextIsolation:true · sandbox:true · nodeIntegration:false · webSecurity:true · webviewTag:false`. 메뉴바 숨김, 패키지 빌드 devtools 끔.
 - **탐색 잠금**: `will-navigate`·`will-redirect`·`setWindowOpenHandler` 에서 `origin === APP_ORIGIN` 만 창 안. 그 외 `http(s):` 는 `shell.openExternal` 후 deny, 다른 스킴은 deny. `pq-*` 아닌 같은 출처 window.open 은 보통 창.
+- **새 버전 표면(2026-12-27)**: `getUpdateStatus()` · `installUpdate()`(메인 창만) · `onUpdateStatus(cb)` — 웹 `DesktopUpdateBand`. 까닭: 맥 1.2.0 이 1.2.2 를 12-21 11:11Z 에 다 받아 두고(운영 접속 기록 200·225,762,579 바이트) 그 뒤 종료된 흔적 없이 6일 동안 옛 버전. 옛 껍데기는 웹이 `/desktop/latest*.yml` 버전과 견줘 «껐다 켜기» 를 안내한다.
 - **preload 표면 정확히**: `version · platform · setAlwaysOnTop(bool) · notify({id,title,body,link,urgent,tag}) · setBadge(n) · openExternal(url) · getAutoLaunch()/setAutoLaunch(bool) · onNotificationClick(cb) · onDeepLink(cb)`. 그 밖 노출 금지. main 은 모든 IPC 에서 `senderFrame.url` 출처 검사 · `setAlwaysOnTop` 은 보낸 창 자신에만 · 문자열 캡(제목 120·본문 500) · `openExternal` 은 http(s) 만 · `link` 는 상대경로 또는 APP_ORIGIN 만.
 - 권한: APP_ORIGIN 의 `notifications`·`media`(마이크만 — 카메라 거절)·`clipboard-read`·`clipboard-sanitized-write`(복사 버튼)·`fullscreen`(문서 전체 화면) 만 허용. (구현 2026-11-07 — 뒤 둘은 기존 웹 기능이 쓰는 것)
 - `openExternal` 예외: OS 알림 설정 화면 두 주소(`ms-settings:notifications` · `x-apple.systempreferences:com.apple.preference.notifications`)만 — 설정 «컴퓨터 알림 설정 열기».
