@@ -135,7 +135,23 @@ function rangeInTz(from, to, tz, fallbackTz = 'Asia/Seoul') {
   return out;
 }
 
+/**
+ * «언제까지» 로 고른 값 → 끝나는 순간. 날짜만('YYYY-MM-DD') 온 값은 **그 날을 다 쓰고** 끝난다(tz 의 그 날 23:59:59).
+ *   new Date('YYYY-MM-DD') 는 UTC 0시라 한국에서는 그 날 아침 9시에 끝났다(2026-12-27 관리자 체험 종료일 «09:00»).
+ *   시각이 같이 온 값은 그 순간 그대로. 빈 값 null · 못 읽는 값(2월 30일 포함) undefined.
+ */
+function untilInTz(value, tz) {
+  if (!value) return null;
+  const s = String(value).trim();
+  const at = new Date(s);
+  if (Number.isNaN(at.getTime())) return undefined;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return at;
+  if (at.toISOString().slice(0, 10) !== s) return undefined;
+  return new Date(startOfDayInTz(addDaysStr(s, 1), tz || 'Asia/Seoul').getTime() - 1000);
+}
+
 module.exports = {
+  untilInTz,
   rangeInTz,
   dateStrInTz,
   startOfDayInTz,

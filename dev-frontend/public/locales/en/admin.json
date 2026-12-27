@@ -478,7 +478,7 @@
     },
     "trial": {
       "title": "Trial settings",
-      "desc": "Set a trial end date. The workspace stays in Trial state until then.",
+      "desc": "The trial runs through the end of the date you pick. The workspace moves to the Free plan the next day.",
       "current": "Current trial end",
       "newDate": "New end date",
       "clearDate": "End trial now",

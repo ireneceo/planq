@@ -19,6 +19,7 @@ import {
   Field, FLabel, FHelp, PlanOptions, PlanOption,
   DateTrigger, DatePH, TextArea, PrimaryBtn, SecondaryBtn,
 } from './adminModalKit';
+import { untilDay } from './untilDay';
 
 const KINDS: BillingExemptKind[] = ['internal', 'tester', 'partner'];
 
@@ -31,23 +32,12 @@ interface Props {
   onSaved: () => void | Promise<void>;
 }
 
-/** ISO → yyyy-mm-dd (CalendarPicker 입력 형식).
- *  ★ toISOString() 은 UTC 로 변환하므로 KST 자정에 저장된 값이 하루 전으로 프리필된다.
- *    로컬 날짜 그대로 뽑는다. */
-function dateToInput(iso: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
 export default function BillingExemptModal({ detail, planCodes, renderPlanBadge, onClose, onSaved }: Props) {
   const { t } = useTranslation('admin');
   const [exempt, setExempt] = useState(!!detail.billing_exempt);
   const [kind, setKind] = useState<BillingExemptKind>((detail.billing_exempt_kind as BillingExemptKind) || 'internal');
   const [plan, setPlan] = useState<PlanCode | ''>(detail.billing_exempt_plan || '');
-  const [until, setUntil] = useState(dateToInput(detail.billing_exempt_until));
+  const [until, setUntil] = useState(untilDay(detail.billing_exempt_until, detail.timezone));
   const [note, setNote] = useState(detail.billing_exempt_note || '');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);

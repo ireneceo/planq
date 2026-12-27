@@ -10,6 +10,7 @@ const { authenticateToken, requireRole } = require('../middleware/auth');
 const { successResponse, errorResponse, parsePagination, paginatedResponse } = require('../middleware/errorHandler');
 const planEngine = require('../services/plan');
 const { PLANS, PLAN_ORDER, toPublicJson } = require('../config/plans');
+const { untilInTz, dateStrInTz } = require('../utils/datetime');   // 종료일 = 고른 날을 다 쓰고 끝(그 워크스페이스 시간대)
 
 router.use(authenticateToken, requireRole('platform_admin'));
 
@@ -300,15 +301,10 @@ router.put('/businesses/:id/plan', async (req, res, next) => {
         && !PLANS[scheduled_plan]) {
       return errorResponse(res, 'Invalid scheduled_plan', 400);
     }
-    let expiresAt = null;
-    if (plan_expires_at) {
-      expiresAt = new Date(plan_expires_at);
-      if (Number.isNaN(expiresAt.getTime())) {
-        return errorResponse(res, 'Invalid plan_expires_at', 400);
-      }
-    }
     const biz = await Business.findByPk(id);
     if (!biz) return errorResponse(res, 'Business not found', 404);
+    const expiresAt = untilInTz(plan_expires_at, biz.timezone);
+    if (expiresAt === undefined) return errorResponse(res, 'Invalid plan_expires_at', 400);
 
     await planEngine.changePlan(id, {
       toPlan: to_plan,
@@ -371,8 +367,8 @@ router.put('/businesses/:id/billing-exempt', async (req, res, next) => {
         return errorResponse(res, 'invalid_plan_code', 400);
       }
     }
-    const untilDate = until ? new Date(until) : null;
-    if (until && isNaN(untilDate.getTime())) return errorResponse(res, 'invalid_until', 400);
+    const untilDate = untilInTz(until, biz.timezone);
+    if (untilDate === undefined) return errorResponse(res, 'invalid_until', 400);
 
     const oldValue = {
       billing_exempt: !!biz.billing_exempt,
@@ -447,7 +443,7 @@ router.put('/businesses/:id/billing-exempt', async (req, res, next) => {
       // 변경 없음 — 안내 생략 (감사 기록은 위에서 이미 남았다)
     } else if (on) {
       const untilTxt = untilDate
-        ? `${untilDate.toISOString().slice(0, 10)}까지 적용되며, 그 이후에는 정상 요금제로 돌아갑니다.`
+        ? `${dateStrInTz(untilDate, biz.timezone)}까지 적용되며, 그 이후에는 정상 요금제로 돌아갑니다.`
         : '종료일 없이 적용됩니다.';
       setImmediate(() => notifyWorkspaceOwners(id, {
         title: '구독료가 청구되지 않습니다',
@@ -476,7 +472,7 @@ router.put('/businesses/:id/billing-exempt', async (req, res, next) => {
 
 // ─── 체험 기간 설정/연장 ───
 // PUT /api/admin/businesses/:id/trial
-// body: { trial_ends_at (ISO) | null }  — null 이면 체험 종료 즉시 해제
+// body: { trial_ends_at ('YYYY-MM-DD' = 그 날 끝까지 | ISO) | null }  — null 이면 체험 종료 즉시 해제
 router.put('/businesses/:id/trial', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
@@ -485,10 +481,8 @@ router.put('/businesses/:id/trial', async (req, res, next) => {
     const biz = await Business.findByPk(id);
     if (!biz) return errorResponse(res, 'Business not found', 404);
 
-    const nextDate = trial_ends_at ? new Date(trial_ends_at) : null;
-    if (trial_ends_at && isNaN(nextDate.getTime())) {
-      return errorResponse(res, 'Invalid trial_ends_at', 400);
-    }
+    const nextDate = untilInTz(trial_ends_at, biz.timezone);
+    if (nextDate === undefined) return errorResponse(res, 'Invalid trial_ends_at', 400);
 
     const from = biz.trial_ends_at;
     biz.trial_ends_at = nextDate;
@@ -500,7 +494,7 @@ router.put('/businesses/:id/trial', async (req, res, next) => {
       to_plan: biz.plan,
       reason: 'admin_adjust',
       changed_by: req.user.id,
-      note: `체험 기간 ${from ? new Date(from).toISOString().slice(0,10) : '미설정'} → ${nextDate ? nextDate.toISOString().slice(0,10) : '해제'}`,
+      note: `체험 기간 ${from ? dateStrInTz(from, biz.timezone) : '미설정'} → ${nextDate ? dateStrInTz(nextDate, biz.timezone) : '해제'}`,
       effective_at: new Date(),
     });
 
@@ -514,7 +508,7 @@ router.put('/businesses/:id/trial', async (req, res, next) => {
     // 값이 안 바뀌었으면 알리지 않는다 (동일값 재저장 중복 방지).
     if (String(from || '') !== String(nextDate || '')) setImmediate(() => notifyWorkspaceOwners(id, nextDate
       ? {
-        title: `체험 기간이 ${String(nextDate.toISOString()).slice(0, 10)} 까지로 조정됐습니다`,
+        title: `체험 기간이 ${dateStrInTz(nextDate, biz.timezone)} 까지로 조정됐습니다`,
         body: '체험 종료일이 변경됐습니다. 종료 후에는 요금제 결제가 필요합니다.',
         ctaLabel: '구독 상태 보기',
       }

@@ -16,6 +16,7 @@ import SearchBox from '../../components/Common/SearchBox';
 import DetailDrawer from '../../components/Common/DetailDrawer';
 import CalendarPicker from '../../components/Common/CalendarPicker';
 import BillingExemptModal from './BillingExemptModal';
+import { untilDay } from './untilDay';
 import AdminBusinessJourney from './AdminBusinessJourney';
 import {
   ModalOverlay, Dialog, DTitle, DBody, DDesc, DFooter, DError, FSpacer,
@@ -59,11 +60,6 @@ function fmtBytes(b: number): string {
   if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
   if (b < 1024 ** 3) return `${(b / 1024 / 1024).toFixed(1)} MB`;
   return `${(b / 1024 ** 3).toFixed(2)} GB`;
-}
-
-function dateToInput(d: string | null | undefined): string {
-  if (!d) return '';
-  try { return new Date(d).toISOString().slice(0, 10); } catch { return ''; }
 }
 
 export default function AdminBusinessesPage() {
@@ -193,7 +189,7 @@ export default function AdminBusinessesPage() {
       open: true,
       toPlan: current,
       note: '',
-      expires: dateToInput(detail.plan_expires_at),
+      expires: untilDay(detail.plan_expires_at, detail.timezone),
       submitting: false,
       error: null,
     });
@@ -201,7 +197,7 @@ export default function AdminBusinessesPage() {
 
   const submitPlan = async () => {
     if (!detail || planModal.submitting) return;
-    if (planModal.toPlan === detail.plan && dateToInput(detail.plan_expires_at) === planModal.expires) {
+    if (planModal.toPlan === detail.plan && untilDay(detail.plan_expires_at, detail.timezone) === planModal.expires) {
       setPlanModal(p => ({ ...p, error: t('modal.changePlan.noChanges', '변경 사항이 없습니다') as string }));
       return;
     }
@@ -224,7 +220,7 @@ export default function AdminBusinessesPage() {
   // ─── 체험 연장 ───
   const openTrialModal = () => {
     if (!detail) return;
-    setTrialModal({ open: true, date: dateToInput(detail.trial_ends_at), submitting: false, error: null });
+    setTrialModal({ open: true, date: untilDay(detail.trial_ends_at, detail.timezone), submitting: false, error: null });
   };
 
   const submitTrial = async (clear = false) => {
@@ -333,7 +329,7 @@ export default function AdminBusinessesPage() {
                 </KV>
                 <KV>
                   <KLabel>{t('detail.planExpiresAt')}</KLabel>
-                  <KValue>{detail.plan_expires_at ? formatDateTime(detail.plan_expires_at) : t('detail.notSet')}</KValue>
+                  <KValue>{detail.plan_expires_at ? untilDay(detail.plan_expires_at, detail.timezone) : t('detail.notSet')}</KValue>
                 </KV>
                 <KV>
                   <KLabel>{t('detail.scheduledPlan')}</KLabel>
@@ -345,7 +341,7 @@ export default function AdminBusinessesPage() {
                 </KV>
                 <KV>
                   <KLabel>{t('detail.graceEndsAt')}</KLabel>
-                  <KValue>{detail.grace_ends_at ? formatDateTime(detail.grace_ends_at) : t('detail.notSet')}</KValue>
+                  <KValue>{detail.grace_ends_at ? untilDay(detail.grace_ends_at, detail.timezone) : t('detail.notSet')}</KValue>
                 </KV>
               </Section>
 
@@ -356,7 +352,7 @@ export default function AdminBusinessesPage() {
                 </SectionHead>
                 <KV>
                   <KLabel>{t('detail.trialEndsAt')}</KLabel>
-                  <KValue>{detail.trial_ends_at ? formatDateTime(detail.trial_ends_at) : <Dim>{t('detail.notSet')}</Dim>}</KValue>
+                  <KValue>{detail.trial_ends_at ? untilDay(detail.trial_ends_at, detail.timezone) : <Dim>{t('detail.notSet')}</Dim>}</KValue>
                 </KV>
               </Section>
 
@@ -388,7 +384,7 @@ export default function AdminBusinessesPage() {
                       <KLabel>{t('detail.exemptUntil', '면제 종료일')}</KLabel>
                       <KValue>
                         {detail.billing_exempt_until
-                          ? <>{formatDateTime(detail.billing_exempt_until)}{!isExemptNow(detail) && <Dim> · {t('detail.exemptExpired')}</Dim>}</>
+                          ? <>{untilDay(detail.billing_exempt_until, detail.timezone)}{!isExemptNow(detail) && <Dim> · {t('detail.exemptExpired')}</Dim>}</>
                           : <Dim>{t('detail.exemptForever')}</Dim>}
                       </KValue>
                     </KV>
@@ -565,7 +561,7 @@ export default function AdminBusinessesPage() {
               <DDesc>{t('modal.trial.desc')}</DDesc>
               <Field>
                 <FLabel>{t('modal.trial.current')}</FLabel>
-                <FValue>{detail.trial_ends_at ? formatDateTime(detail.trial_ends_at) : t('detail.notSet')}</FValue>
+                <FValue>{detail.trial_ends_at ? untilDay(detail.trial_ends_at, detail.timezone) : t('detail.notSet')}</FValue>
               </Field>
               <Field>
                 <FLabel>{t('modal.trial.newDate')}</FLabel>
