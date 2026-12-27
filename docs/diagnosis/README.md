@@ -13,7 +13,7 @@
 | 도구 `dev-backend/scripts/diagnosis-report.js` | 워크스페이스 한 곳의 누수 숫자(읽기 전용) | 사용 가능 — 틀렸던 5가지 고침(12-27, `CASES.md`) · 개인 메일함은 동의한 것만 `--accounts` |
 | 도구 `dev-backend/scripts/leak-measure.sql` | 운영 전체 워크스페이스 누수 3종 집계(읽기 전용) | 12-27 실행 — 결과 `CASES.md` |
 | `CASES.md` | 운영 측정 결과 · 진단한 건 기록 | 시범 1건(우리 회사) · 고객 0건 |
-| `PROPOSAL_FIRST2_KO.md` | 첫 진단 제안 문안 2개 | **아직 안 보냄** — 첫 대상 Irene 확인 대기 |
+| `PROPOSAL_FIRST2_KO.md` | 첫 진단 제안 문안 2개 | **보내지 않음** — Irene 12-27 지시. 진단은 우리 회사에만 |
 
 ## 정한 값 (Irene 위임 «책임져» — 바꾸려면 이 표만 고친다)
 | 항목 | 값 | 이유 |

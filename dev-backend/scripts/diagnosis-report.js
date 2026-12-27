@@ -74,7 +74,7 @@ async function main() {
     const today = dayOf(now);
     const day30 = dayOf(now - 30 * 86400 * 1000);
     const tasks = await q(`
-      SELECT u.name, COUNT(*) open_n, SUM(tk.due_date IS NULL) nodue_n, SUM(tk.due_date < ?) overdue_n, SUM(tk.due_date < ?) overdue30_n,
+      SELECT u.name, COUNT(*) open_n, SUM(tk.recurrence_parent_id IS NOT NULL) recur_n, SUM(tk.due_date IS NULL) nodue_n, SUM(tk.due_date < ?) overdue_n, SUM(tk.due_date < ?) overdue30_n,
              SUM(tk.updated_at < NOW() - INTERVAL 30 DAY) idle30_n
       FROM tasks tk LEFT JOIN users u ON u.id = tk.assignee_id
       WHERE tk.business_id = ? AND tk.status NOT IN ('completed', 'canceled')
@@ -82,6 +82,10 @@ async function main() {
     const doneRows = await q(`
       SELECT completed_at, DATE_FORMAT(due_date, '%Y-%m-%d') due FROM tasks
       WHERE business_id = ? AND status = 'completed' AND completed_at >= ?`, [WS, from], t);
+    // 새로 만든 일 — 자동으로 생긴 반복 회차는 빼고(시범에서 108개 중 84개가 반복이었다)
+    const [mk] = await q(`
+      SELECT COUNT(*) n, SUM(created_by = assignee_id) self_n FROM tasks
+      WHERE business_id = ? AND created_at >= ? AND recurrence_parent_id IS NULL`, [WS, from], t);
     const perDay = new Map();
     for (const d of doneRows) { const k = dayOf(d.completed_at); perDay.set(k, (perDay.get(k) || 0) + 1); }
     const busiest = [...perDay.entries()].sort((a, b) => b[1] - a[1])[0] || [null, 0];
@@ -129,6 +133,8 @@ async function main() {
         overdue: tasks.reduce((s, x) => s + Number(x.overdue_n || 0), 0),
         overdue_30d: tasks.reduce((s, x) => s + Number(x.overdue30_n || 0), 0),
         idle_30d: tasks.reduce((s, x) => s + Number(x.idle30_n || 0), 0),
+        recurring_open: tasks.reduce((s, x) => s + Number(x.recur_n || 0), 0),
+        made: Number(mk.n || 0), made_for_self: Number(mk.self_n || 0),
         done: doneRows.length, done_with_due: doneRows.filter((d) => d.due).length,
         done_late: doneRows.filter((d) => d.due && dayOf(d.completed_at) > d.due).length,
         busiest_day: busiest[0], busiest_day_done: busiest[1],
@@ -167,7 +173,8 @@ async function main() {
   if (!r.calendar.length) L.push('- 없음');
   for (const c of r.calendar) L.push(`- ${c.name || '(이름 없음)'}: ${c.events}건 · ${c.hours}시간`);
   L.push('');
-  L.push(`## 업무 — 열린 ${r.tasks.open}개 · 마감 지남 ${r.tasks.overdue}개(30일 넘음 ${r.tasks.overdue_30d}) · 30일 손 안 댐 ${r.tasks.idle_30d}개 · 한 사람에게 ${r.tasks.top_person_share_pct}% 몰림`);
+  L.push(`## 업무 — 열린 ${r.tasks.open}개(반복 회차 ${r.tasks.recurring_open} 포함) · 마감 지남 ${r.tasks.overdue}개(30일 넘음 ${r.tasks.overdue_30d}) · 30일 손 안 댐 ${r.tasks.idle_30d}개 · 한 사람에게 ${r.tasks.top_person_share_pct}% 몰림`);
+  L.push(`- 새로 만든 업무 ${r.tasks.made}개(반복 회차 제외) · 그중 만든 사람이 스스로 맡음 ${r.tasks.made_for_self}개`);
   L.push(`- 기간 안에 끝낸 업무 ${r.tasks.done}개 · 마감 있던 ${r.tasks.done_with_due}개 중 늦음 ${r.tasks.done_late}개 · 하루에 가장 많이 완료한 날 ${r.tasks.busiest_day || '-'} ${r.tasks.busiest_day_done}개`);
   for (const p of r.tasks.by_person) L.push(`- ${p.name}: 열린 ${p.open} · 마감 지남 ${p.overdue} · 마감 없음 ${p.no_due}`);
   L.push(`- 대화·메일·회의에서 찾은 업무 후보 ${r.candidates.made}개 중 업무로 보냄 ${r.candidates.sent} · 3일 넘게 아무도 안 본 후보 ${r.candidates.stale_pending}`);
