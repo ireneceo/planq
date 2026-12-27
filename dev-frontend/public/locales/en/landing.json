@@ -2218,6 +2218,214 @@
         "q3": "Which HoneyBook alternative has team chat?",
         "a3": "PlanQ includes internal team chat alongside client chat. Bonsai offers client messaging in its portal and lists a Slack integration."
       }
+    },
+    "daouFree": {
+      "short": "DaouOffice free plan alternatives",
+      "eyebrow": "Changes on Jan 5, 2027",
+      "title": "DaouOffice free plan is ending — options for teams of 5 or fewer",
+      "verdict": "DaouOffice, a Korean groupware service, ends its free plan for teams of 5 or fewer on Jan 5, 2027. Workspaces opened by Jan 4 stay free until Jul 5, 2027; later ones get six months. After that the 5-user package starts at ₩20,000 a month (excl. VAT). If you need company mail and approvals, paid DaouOffice or Dooray Free (up to 25) fits; for messenger, calendar and to-dos, NAVER WORKS Free (up to 30). PlanQ is not groupware — no approval lines, no company mailboxes, and its free plan is for one person. It fits teams that want client chat, task sign-off, contracts and invoices in one place.",
+      "tableTitle": "Free limits and price for five",
+      "them": "DaouOffice · NAVER WORKS · Dooray · Flow",
+      "checkedOn": "December 27, 2026",
+      "sources": [
+        "https://daouoffice.com/notice_free5users_270105.jsp",
+        "https://daouoffice.com/freemium.jsp",
+        "https://naver.worksmobile.com/pricing/",
+        "https://dooray.com/main/pricing/",
+        "https://flow.team/kr/pricing"
+      ],
+      "rows": {
+        "region": {
+          "label": "What stays free",
+          "planq": "1 person — 3 clients, 2 projects, 60 recording minutes a month.",
+          "them": "DaouOffice: six months for workspaces opened from Jan 5, 2027 (earlier ones until Jul 5, 2027). NAVER WORKS: up to 30 — messenger, calendar, board, to-dos. Dooray: up to 25, no time limit (storage cap). Flow: free to try; headcount not confirmed."
+        },
+        "price": {
+          "label": "Monthly price for five",
+          "planq": "Basic ₩39,000 a month in Korea, VAT included (up to 5, per workspace). 30-day team trial, no card.",
+          "them": "DaouOffice 5-user package: Standard ₩20,000, Premium ₩25,000 (₩30,000 from Jan 5, 2027). NAVER WORKS: Lite ₩4,000, Standard ₩8,500 per user (monthly contract). Flow: ₩45,000 for up to 5 (annual billing). DaouOffice and NAVER WORKS exclude VAT. Dooray paid price not confirmed."
+        },
+        "chat": {
+          "label": "Messenger & mail",
+          "planq": "Team chat and client rooms. Connects your existing mail account — does not issue company mailboxes.",
+          "them": "DaouOffice: mail and messenger included. NAVER WORKS: messenger on Free, mail from Standard. Dooray: messenger, video and mail on Free."
+        },
+        "docs": {
+          "label": "Approvals",
+          "planq": "No approval-line workflow. Has leave approval, task sign-off and e-signature for contracts.",
+          "them": "DaouOffice: approvals included. Dooray: approvals on Free. NAVER WORKS: approvals and attendance are separate products."
+        },
+        "tasks": {
+          "label": "Tasks & projects",
+          "planq": "Tasks with owner, due date and client sign-off. 2 projects on Free, unlimited from Basic.",
+          "them": "NAVER WORKS: to-dos on Free, projects from Standard. Dooray: projects on Free. Flow: built around projects and tasks."
+        },
+        "clients": {
+          "label": "Working with clients",
+          "planq": "Invite clients by link — free for them, no app install; chat, task sign-off, documents and invoices.",
+          "them": "Flow: invite partners to a project as guests at no account cost. Others: not confirmed."
+        }
+      },
+      "whenThemTitle": "When another option fits",
+      "whenThem": [
+        "You need company mail and approvals and want to stay put — paid DaouOffice",
+        "Messenger, calendar and to-dos are enough — NAVER WORKS Free",
+        "You want projects, mail and approvals for free — Dooray Free",
+        "Five people and price matters most — paid DaouOffice costs less than PlanQ"
+      ],
+      "whenPlanqTitle": "When PlanQ fits",
+      "whenPlanq": [
+        "Most of your work is with clients (agency, studio, consulting)",
+        "Client requests get lost across chat apps and email",
+        "You want e-signature, invoices and meeting summaries in the same place",
+        "You don't need approval lines or company mailboxes"
+      ],
+      "faq": {
+        "q1": "When does the DaouOffice free plan end?",
+        "a1": "On Jan 5, 2027 (DaouOffice notice, Dec 4, 2026). Workspaces opened by Jan 4 stay free until Jul 5, 2027; later ones are free for six months.",
+        "q2": "What happens to our data if we do not upgrade?",
+        "a2": "Per the notice, access stops the day after the free period and data is deleted after six months. Export it first. Workspaces opened from Dec 23, 2026 have no bulk backup, so export menu by menu.",
+        "q3": "Where can a team of five stay free?",
+        "a3": "As checked: NAVER WORKS Free covers up to 30 people (messenger, calendar, board, to-dos) and Dooray Free up to 25 with no time limit (projects, mail, approvals). PlanQ's free plan is for one person, so it is not a free team alternative.",
+        "q4": "Is PlanQ a DaouOffice alternative?",
+        "a4": "Not for company mail and approvals. It is one for client-facing teams that want client chat, sign-off, contracts and invoices together. ₩39,000 a month in Korea for up to five, with a 30-day trial and no card."
+      }
+    },
+    "naverworks": {
+      "short": "PlanQ vs NAVER WORKS",
+      "eyebrow": "PlanQ vs NAVER WORKS",
+      "title": "PlanQ vs NAVER WORKS — internal communication or client work",
+      "verdict": "NAVER WORKS is a tool for use inside a company — messenger, calendar, mail, drive — with a free plan for up to 30. PlanQ is a workspace for teams that work with clients: client rooms, tasks with client sign-off, e-signature, invoices and meeting recording together. For internal communication, company mail or a free plan for many people, choose NAVER WORKS. To run client work in one place, choose PlanQ.",
+      "tableTitle": "Side by side",
+      "them": "NAVER WORKS",
+      "checkedOn": "December 27, 2026",
+      "sources": [
+        "https://naver.worksmobile.com/pricing/"
+      ],
+      "rows": {
+        "clients": {
+          "label": "Clients",
+          "planq": "Invite clients by link — free for them on every plan, no app install.",
+          "them": "Client access terms not confirmed on the pricing page."
+        },
+        "chat": {
+          "label": "Chat & mail",
+          "planq": "Client and team chat together; turn a message into a task. Connects your existing mail.",
+          "them": "Messenger on Free. Mail from Standard."
+        },
+        "tasks": {
+          "label": "Tasks",
+          "planq": "Tasks with owner, due date and client sign-off, linked to projects and chat.",
+          "them": "To-dos on Free. Projects from Standard."
+        },
+        "docs": {
+          "label": "Approvals, attendance, contracts",
+          "planq": "Attendance, leave approval and e-signature included. No approval-line workflow.",
+          "them": "Approvals and attendance are separate products."
+        },
+        "price": {
+          "label": "Price",
+          "planq": "Per workspace, in Korea incl. VAT: Starter ₩9,900 (1 person), Basic ₩39,000 (5), Pro ₩79,000 (10).",
+          "them": "Per user, excl. tax: Lite ₩4,000 (₩3,000 annual), Standard ₩8,500 (₩7,000). Five people on a monthly contract: Lite ₩20,000, Standard ₩42,500."
+        },
+        "region": {
+          "label": "Free plan",
+          "planq": "1 person — 3 clients, 2 projects, 60 recording minutes a month. 30-day team trial.",
+          "them": "Up to 30 — messenger, calendar, board, to-dos. Mail, drive and projects are paid."
+        }
+      },
+      "whenThemTitle": "When NAVER WORKS fits",
+      "whenThem": [
+        "Internal messenger and calendar are the goal",
+        "You need company mail and drive (Standard)",
+        "Many people need to use it free (up to 30)",
+        "Five people and Lite is enough — it costs less than PlanQ"
+      ],
+      "whenPlanqTitle": "When PlanQ fits",
+      "whenPlanq": [
+        "You want client contacts inside chat and sign-off",
+        "Requests in chat should become tasks",
+        "E-signature, invoices and meeting summaries in one place",
+        "You prefer per-workspace pricing"
+      ],
+      "faq": {
+        "q1": "Is PlanQ a NAVER WORKS alternative?",
+        "a1": "Not for internal messenger and mail. It is for teams gathering client work in one place. PlanQ has no company mailboxes or approval-line workflow.",
+        "q2": "Which is cheaper for five people?",
+        "a2": "On a monthly contract NAVER WORKS Lite is ₩20,000 and Standard ₩42,500 (excl. tax); PlanQ Basic is ₩39,000 in Korea (incl. VAT). Free plans cover 30 people and one person. The feature sets differ.",
+        "q3": "Do clients pay?",
+        "a3": "No. In PlanQ clients are free on every plan and join by link.",
+        "q4": "Does PlanQ have approvals?",
+        "a4": "There is no approval-line workflow. It has leave approval, task sign-off and e-signature."
+      }
+    },
+    "agencyTools": {
+      "short": "Tools for agencies",
+      "eyebrow": "Groupware · Collaboration · Client workspace",
+      "title": "Choosing a work tool for a small client-service team",
+      "verdict": "Groupware (DaouOffice, NAVER WORKS, Dooray) is for mail, approvals and messenger inside a company; collaboration tools (Flow, Notion) are for projects and docs. Agencies and studios exchange a lot with clients, so requests, sign-offs, contracts and invoices tend to stay outside the team tool. PlanQ keeps that client side in the same workspace as team tasks. It has no company mailboxes or approval lines — if those come first, choose groupware.",
+      "tableTitle": "PlanQ and the usual options",
+      "them": "DaouOffice · NAVER WORKS · Dooray · Flow · Notion",
+      "checkedOn": "December 27, 2026",
+      "sources": [
+        "https://daouoffice.com/notice_free5users_270105.jsp",
+        "https://daouoffice.com/freemium.jsp",
+        "https://naver.worksmobile.com/pricing/",
+        "https://dooray.com/main/pricing/",
+        "https://flow.team/kr/pricing",
+        "https://www.notion.com/ko/pricing"
+      ],
+      "rows": {
+        "clients": {
+          "label": "Client access",
+          "planq": "Invite by link — free for clients, no app install; chat, sign-off, documents, invoices. Guest links without sign-up for one-off contacts.",
+          "them": "Flow: partners join a project as guests at no account cost. Notion: guests are free, invited pages only. Others: not confirmed."
+        },
+        "chat": {
+          "label": "Chat",
+          "planq": "Client and team chat together; suggests tasks from chat.",
+          "them": "DaouOffice: messenger included. NAVER WORKS: messenger on Free. Dooray: messenger and video included. Flow: chat included."
+        },
+        "tasks": {
+          "label": "Tasks & projects",
+          "planq": "Tasks with owner, due date and client sign-off. Unlimited projects from Basic.",
+          "them": "Flow: built around projects and tasks. NAVER WORKS: projects from Standard. Dooray: projects on Free."
+        },
+        "docs": {
+          "label": "Approvals & contracts",
+          "planq": "E-signature for contracts and proposals. No approval lines.",
+          "them": "DaouOffice: approvals included. Dooray: approvals on Free. NAVER WORKS: approvals and attendance are separate products."
+        },
+        "price": {
+          "label": "Monthly price for five",
+          "planq": "Basic ₩39,000 in Korea, VAT included (per workspace; 20 clients, 15 recording hours). The free plan is for one person.",
+          "them": "DaouOffice 5-user package from ₩20,000. NAVER WORKS Lite ₩20,000, Standard ₩42,500 (monthly contract). Flow ₩45,000 for up to 5 (annual billing). Notion charges per member. Dooray free up to 25. DaouOffice and NAVER WORKS exclude VAT."
+        }
+      },
+      "whenThemTitle": "When groupware or a collaboration tool fits",
+      "whenThem": [
+        "Company mail and approvals come first (DaouOffice, Dooray)",
+        "Many people need free internal messenger and calendar (NAVER WORKS)",
+        "Sharing a project room with partners is enough (Flow)",
+        "Docs and wiki are the core of the work (Notion)"
+      ],
+      "whenPlanqTitle": "When PlanQ fits",
+      "whenPlanq": [
+        "Several clients, with requests and sign-offs scattered",
+        "Request → task → sign-off → invoice should be one line",
+        "You want e-signature and meeting summaries in the same place",
+        "You want to look up and add work from ChatGPT or Claude"
+      ],
+      "faq": {
+        "q1": "Groupware or a collaboration tool for an agency?",
+        "a1": "Groupware for company mail and approvals; a collaboration tool for internal projects and docs. If much of the work is with clients, also look at a client workspace where clients join for sign-off, contracts and invoices — PlanQ is that third kind.",
+        "q2": "Is PlanQ groupware?",
+        "a2": "No. It has no company mailboxes or approval lines. It does have attendance and leave, payroll and contracts, e-signature and invoicing.",
+        "q3": "Do clients need to install an app or sign up?",
+        "a3": "No app install. Invited clients sign up from the link and work on the web; rooms shared by guest link need no sign-up. Clients are free on every plan.",
+        "q4": "Can a team try it for free?",
+        "a4": "The free plan is for one person. Teams get a 30-day trial without a card, then ₩39,000 a month in Korea ($39 elsewhere) for up to five."
+      }
     }
   },
   "workCheckPage": {

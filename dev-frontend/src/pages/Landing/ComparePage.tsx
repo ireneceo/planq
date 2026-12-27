@@ -9,13 +9,8 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, SubHero, Eyebrow, Title, Sub, Group, GroupTitle, SmallCard, SmallName, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
+import { compareKey, compareLinks } from './compareLinks';
 
-export const COMPARE_SLUGS = ['planq-vs-honeybook', 'planq-vs-dubsado', 'planq-vs-bonsai', 'honeybook-alternatives'] as const;
-type Slug = typeof COMPARE_SLUGS[number];
-// slug → landing.json 키
-const KEY: Record<Slug, string> = {
-  'planq-vs-honeybook': 'honeybook', 'planq-vs-dubsado': 'dubsado', 'planq-vs-bonsai': 'bonsai', 'honeybook-alternatives': 'alternatives',
-};
 const ROWS = ['clients', 'chat', 'tasks', 'docs', 'invoice', 'meeting', 'price', 'region'] as const;
 
 const ComparePage: React.FC = () => {
@@ -23,10 +18,11 @@ const ComparePage: React.FC = () => {
   const { t, i18n } = useTranslation('landing');
   const isEn = !String(i18n.language || '').startsWith('ko');
   const pre = isEn ? '/en' : '';
-  if (!(COMPARE_SLUGS as readonly string[]).includes(slug)) return <Navigate to={pre || '/'} replace />;
-  const k = `comparePages.${KEY[slug as Slug]}`;
-  const list = (key: string) => {
-    const v = t(key, { returnObjects: true }) as unknown;
+  const key = compareKey(slug);
+  if (!key) return <Navigate to={pre || '/'} replace />;
+  const k = `comparePages.${key}`;
+  const list = (path: string) => {
+    const v = t(path, { returnObjects: true }) as unknown;
     return Array.isArray(v) ? (v as string[]) : [];
   };
   const sources = list(`${k}.sources`);
@@ -98,8 +94,8 @@ const ComparePage: React.FC = () => {
             </Faq>
             <Others>
               <span>{t('comparePages.othersTitle')}</span>
-              {COMPARE_SLUGS.filter((s) => s !== slug).map((s) => (
-                <OtherLink key={s} to={`${pre}/compare/${s}`}>{t(`comparePages.${KEY[s]}.short`)} →</OtherLink>
+              {compareLinks(isEn).filter(([s]) => s !== slug).map(([s, otherKey]) => (
+                <OtherLink key={s} to={`${pre}/compare/${s}`}>{t(`comparePages.${otherKey}.short`)} →</OtherLink>
               ))}
             </Others>
           </Container>

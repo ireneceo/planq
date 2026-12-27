@@ -1,3 +1,8 @@
+### ✅ 고객이 안 오는 까닭·4주 계획 + 한국 비교 페이지 3장 (방 67bb5f39 · 2026-12-27 · Fable 설계 1회 · 자체 검증 · 운영은 다음 배포 때 — 2027-01-04 전이 좋음)
+- 정본 `docs/marketing/CUSTOMER_ACQUISITION_2026-12-27.md`(진단·4주 계획·접는 기준·등록 문구). 원인 = 전환이 아니라 유입(하루 외부 방문 1회 안팎)
+- 새 페이지 /compare/{client-work-tools-for-agencies,daouoffice-free-plan-alternatives,planq-vs-naver-works}(ko·en) · llms.txt 한국어 절 · 목록 정본 `compareLinks.ts`
+- 다음 할 일: **2027-01-05 뒤** 다우오피스 문구 과거형·프리미엄 30,000원만·checkedOn(문서 7절) · **2027-07-06 뒤** 기존 고객 줄 정리 · 2027-01-24 전후 4주 판정(문서 3절)
+
 ### ✅ 보낸메일에 직접 보낸 메일이 안 보이던 것 (방 d7cf53c0 · 2026-12-27 · Fable 설계·완료 검증 PASS · 운영은 다음 배포 때)
 - 원인: irene@ 별칭에 PlanQ 발송 주소(help@)가 있어 보낸편지함을 계정째 건너뜀(11-04~). 고침: 메일마다 «사람이 쓴 증거» 로 거름 = `services/mailSentOrigin.js` · D108
 - 커밋 6baf40c51 · 81c0fde7b(N4 보강은 자체 검증). 검사 `dev-backend/scripts/checks/mail-sent-origin.js`

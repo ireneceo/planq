@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styled, { keyframes, css } from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { compareLinks } from './compareLinks';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { useReveal } from '../../hooks/useReveal';
 import HomeBragGrid from '../../components/Landing/HomeBragGrid';
@@ -30,8 +31,6 @@ const ENGINE_RIGHT = ['revenue', 'cost', 'overhead'] as const;
 
 const isShotKey = (k: string): k is ShotKey => (SHOT_KEYS as readonly string[]).includes(k);
 const Q_REST = Q_SERIES.filter((k) => !isShotKey(k));
-
-const COMPARE_LINKS = [['planq-vs-honeybook', 'honeybook'], ['planq-vs-dubsado', 'dubsado'], ['planq-vs-bonsai', 'bonsai']] as const;
 
 const HomePage: React.FC = () => {
   const { t, i18n } = useTranslation('landing');
@@ -252,7 +251,7 @@ const HomePage: React.FC = () => {
           {/* 자세한 비교 페이지(/compare/…) — 검색·AI 가 따라갈 내부 링크 (2026-12-09) */}
           <CompareMore data-testid="home-compare-more">
             <span>{t('compare.more')}</span>
-            {COMPARE_LINKS.map(([slug, key]) => (
+            {compareLinks(!String(i18n.language || '').startsWith('ko')).map(([slug, key]) => (
               <CompareMoreLink key={slug} to={`${String(i18n.language || '').startsWith('ko') ? '' : '/en'}/compare/${slug}`}>{t(`comparePages.${key}.short`)} →</CompareMoreLink>
             ))}
           </CompareMore>

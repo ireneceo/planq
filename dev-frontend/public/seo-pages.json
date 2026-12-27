@@ -129,6 +129,72 @@
       ]
     },
     {
+      "path": "/compare/daouoffice-free-plan-alternatives/",
+      "changefreq": "weekly",
+      "priority": "0.8",
+      "title": {
+        "ko": "다우오피스 5인 무료 종료(2027-01-05) — 5인 이하 팀의 선택지 | PlanQ",
+        "en": "DaouOffice free plan ends Jan 5, 2027 — options for small teams | PlanQ"
+      },
+      "description": {
+        "ko": "다우오피스 5인 이하 무료가 2027년 1월 5일 끝납니다. 종료 일정과 유료 요금, 네이버웍스·두레이·플로우·PlanQ 를 무료 범위와 5명 요금으로 나란히 봅니다.",
+        "en": "DaouOffice ends its free plan for teams of 5 or fewer on Jan 5, 2027. Dates, paid prices, and how NAVER WORKS, Dooray, Flow and PlanQ compare."
+      },
+      "h1": {
+        "ko": "다우오피스 5인 무료 종료 — 5인 이하 팀의 선택지",
+        "en": "DaouOffice free plan is ending — options for teams of 5 or fewer"
+      },
+      "label": "다우오피스 무료 종료 대안",
+      "sections": [
+        "comparePages.daouFree"
+      ],
+      "faq": "comparePages.daouFree.faq"
+    },
+    {
+      "path": "/compare/planq-vs-naver-works/",
+      "changefreq": "monthly",
+      "priority": "0.8",
+      "title": {
+        "ko": "PlanQ vs 네이버웍스 — 회사 안 소통인가, 고객 일인가 | PlanQ",
+        "en": "PlanQ vs NAVER WORKS — internal chat or client work | PlanQ"
+      },
+      "description": {
+        "ko": "네이버웍스는 30명까지 무료인 회사 내부 소통 도구, PlanQ 는 고객사와 같이 쓰는 업무 공간입니다. 무료 범위·5명 요금·결재·고객 초대를 나란히 봅니다.",
+        "en": "NAVER WORKS is internal communication, free up to 30. PlanQ is a workspace you share with clients. Free limits, price for five, approvals and client access."
+      },
+      "h1": {
+        "ko": "PlanQ vs 네이버웍스 — 회사 안 소통인가, 고객 일인가",
+        "en": "PlanQ vs NAVER WORKS — internal communication or client work"
+      },
+      "label": "PlanQ vs 네이버웍스",
+      "sections": [
+        "comparePages.naverworks"
+      ],
+      "faq": "comparePages.naverworks.faq"
+    },
+    {
+      "path": "/compare/client-work-tools-for-agencies/",
+      "changefreq": "monthly",
+      "priority": "0.8",
+      "title": {
+        "ko": "고객 일을 받는 소규모 팀의 업무툴 고르기 — 그룹웨어·협업툴 비교 | PlanQ",
+        "en": "Work tools for small client-service teams, compared | PlanQ"
+      },
+      "description": {
+        "ko": "대행사·스튜디오처럼 고객사와 일하는 2~10명 팀은 무엇을 고를까. 다우오피스·네이버웍스·두레이·플로우·노션·PlanQ 를 확인된 사실로 비교합니다.",
+        "en": "For agencies and studios of 2–10: groupware, collaboration tool or client workspace? DaouOffice, NAVER WORKS, Dooray, Flow, Notion and PlanQ on confirmed facts."
+      },
+      "h1": {
+        "ko": "고객 일을 받는 소규모 팀의 업무툴 고르기",
+        "en": "Choosing a work tool for a small client-service team"
+      },
+      "label": "대행사·스튜디오 업무툴",
+      "sections": [
+        "comparePages.agencyTools"
+      ],
+      "faq": "comparePages.agencyTools.faq"
+    },
+    {
       "path": "/compare/planq-vs-honeybook/",
       "changefreq": "monthly",
       "priority": "0.6",
