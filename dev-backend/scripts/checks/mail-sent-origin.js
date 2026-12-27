@@ -38,7 +38,7 @@ const both = async (r) => {
   return [a, b];
 };
 // 가짜 IMAP — uid → 원문. 진짜 연결처럼 UID 범위만 알아듣는다.
-function fakeConn(box, { dropBody = new Set() } = {}) {
+function fakeConn(box, { dropBody = new Set(), dropHead = new Set() } = {}) {
   const c = { bodies: [], heads: 0 };
   c.imap = {
     openBox: (_n, _ro, cb) => cb(null, { uidvalidity: 7, uidnext: Math.max(0, ...box.keys()) + 1 }),
@@ -53,7 +53,7 @@ function fakeConn(box, { dropBody = new Set() } = {}) {
   c.search = async ([[, range]], { bodies }) => {
     const [a, b] = range.split(':').map(Number);
     const us = [...box.keys()].filter((x) => x >= a && x <= b);
-    if (bodies[0] === 'HEADER') { c.heads += us.length; return us.map((u) => ({ attributes: { uid: u }, parts: [{ which: 'HEADER', body: Imap.parseHeader(`${box.get(u).split('\r\n\r\n')[0]}\r\n\r\n`) }] })); }
+    if (bodies[0] === 'HEADER') { c.heads += us.length; return us.filter((u) => !dropHead.has(u)).map((u) => ({ attributes: { uid: u }, parts: [{ which: 'HEADER', body: Imap.parseHeader(`${box.get(u).split('\r\n\r\n')[0]}\r\n\r\n`) }] })); }
     c.bodies.push(...us);
     return us.filter((u) => !dropBody.has(u)).map((u) => ({ attributes: { uid: u }, parts: [{ which: '', body: box.get(u) }] }));
   };
@@ -131,6 +131,8 @@ function fakeConn(box, { dropBody = new Set() } = {}) {
     judge('저장 실패 → 커서가 그 메일을 안 넘음', r.cursor < 20, `cursor ${r.cursor}`);
     r = await CRON.__syncFolder(fakeConn(db, { dropBody: new Set([20]) }), await ctxOf(D, true), row);
     judge('본문 누락 → 커서가 그 메일을 안 넘음', r.cursor < 20, `cursor ${r.cursor}`);
+    r = await CRON.__syncFolder(fakeConn(db, { dropHead: new Set([20]) }), await ctxOf(D, true), row);
+    judge('헤더 누락 → 커서가 그 메일을 안 넘음', r.cursor < 20, `cursor ${r.cursor}`);
     r = await CRON.__syncFolder(c, await ctxOf(D, true), row); judge('다시 돌면 저장되고 끝까지', r.added === 1 && r.cursor === 30, JSON.stringify(r));
 
     // 첫 가져오기 — 자동 메일 400통 뒤에 있는 사람 메일도 들어온다

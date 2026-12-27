@@ -124,6 +124,7 @@ function uidRuns(uids) {
 async function fetchPersonSent(conn, uids, { isBackfill, limit }) {
   const scan = isBackfill ? uids.slice(-SCAN_BACKFILL_MAX) : uids.slice(0, SCAN_CHUNK);
   const person = [];
+  const seen = new Set();   // 헤더가 실제로 온 uid — 안 온 것을 «사람 아님» 으로 치면 그 메일이 영영 빠진다
   for (let i = 0; i < scan.length; i += SCAN_CHUNK) {
     const chunk = scan.slice(i, i + SCAN_CHUNK);
     const want = new Set(chunk);
@@ -131,7 +132,9 @@ async function fetchPersonSent(conn, uids, { isBackfill, limit }) {
     for (const r of heads) {
       const uid = Number(r.attributes.uid);
       const part = (r.parts || []).find((p) => p.which === 'HEADER');
-      if (want.has(uid) && part && isPersonWritten(part.body)) person.push(uid);
+      if (!want.has(uid) || !part) continue;
+      seen.add(uid);
+      if (isPersonWritten(part.body)) person.push(uid);
     }
   }
   person.sort((a, b) => a - b);
@@ -143,11 +146,11 @@ async function fetchPersonSent(conn, uids, { isBackfill, limit }) {
     const got = await conn.search([['UID', `${a}:${b}`]], { bodies: [''], markSeen: false, struct: true });
     for (const r of got) byUid.set(Number(r.attributes.uid), r);
   }
-  // 본문이 안 온 uid 가 있으면 그 앞까지만 — 다음 회차가 다시 본다(정말 지워진 메일이면 그때 헤더에도 없다).
-  const missing = picked.find((u) => !byUid.has(u));
-  if (missing !== undefined && !isBackfill) ceiling = missing - 1;
+  // 헤더나 본문이 안 온 uid 가 있으면 그 앞까지만 — 다음 회차가 다시 본다(정말 지워진 메일이면 그때 헤더에도 없다).
+  const missing = Math.min(...scan.filter((u) => !seen.has(u)), ...picked.filter((u) => !byUid.has(u)));
+  if (missing !== Infinity && !isBackfill) ceiling = Math.min(ceiling, missing - 1);
   const results = picked.filter((u) => byUid.has(u) && (isBackfill || u <= ceiling)).map((u) => byUid.get(u));
-  return { results, ceiling, scanned: scan.length, person: person.length, complete: missing === undefined };
+  return { results, ceiling, scanned: scan.length, person: person.length, complete: missing === Infinity };
 }
 
 module.exports = {

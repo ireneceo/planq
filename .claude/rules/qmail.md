@@ -161,4 +161,4 @@ paths:
 
 > **플랫폼 발송 메일함의 보낸편지함은 «사람이 쓴 증거» 가 있는 것만 들인다 (2026-12-27).** 판정은 `services/mailSentOrigin.js` 한 곳 —
 > 계정째 막지 않는다(별칭 하나로 Irene 이 직접 보낸 메일까지 53일 안 보였다). 자동 메일 목록으로 거르지도 않는다(POS·Plesk·WordPress 는 표식이 없다).
-> 새 메일 앱 허용은 실제 헤더를 재 본 뒤 `HUMAN_MAILER`/`HUMAN_MSGID` 에 더한다. 고치면 `node scripts/checks/mail-sent-origin.js`. 설계 `docs/MAIL_SENT_SPAM_SYNC_DESIGN.md` «2026-12-27».
+> 새 메일 앱 허용은 실제 헤더를 재 본 뒤 `HUMAN_MAILER`/`HUMAN_MSGID` 에 더한다(이미 걸러진 지난 메일은 그 폴더 커서를 되돌려야 들어온다). 고치면 `node scripts/checks/mail-sent-origin.js`. 설계 `docs/MAIL_SENT_SPAM_SYNC_DESIGN.md` «2026-12-27».
