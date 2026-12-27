@@ -20,6 +20,8 @@ export const POLICY_NOTICES: PolicyNotice[] = [
   // 1.7 — 활동 시간(날짜·시간대별 합계) 저장(사용 통계 2차).
   //   시행일을 미루면 dev-backend/config/usageMenus.js ACTIVE_TIME_FROM 도 같이.
   { id: 'privacy_1_7', path: '/privacy', effective: '2027-01-06' },
+  // 1.8 — 사무실 확인·도착 알림의 접속 IP 비교(docs/ATTENDANCE_ARRIVAL_DESIGN.md §9.1). 첫 배포가 1/4 을 넘기면 시행일을 미룬다(배포 점검이 막음).
+  { id: 'privacy_1_8', path: '/privacy', effective: '2027-01-11' },
 ];
 
 /** 서버가 날짜를 정하는 개정 공지 — 공지 시작 + 7일(배포가 한 번 적는다). 날짜가 없으면 아직 공지 전이라 빼낸다.

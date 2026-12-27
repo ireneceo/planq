@@ -116,7 +116,7 @@
 문서가 정하지 않는 것: «사무실이다/아니다» 라는 예·아니오 값도 위치인지, Play 에서 대략(3㎢ 이상)인지 정확인지. 권고는 빠뜨리지 않는 쪽을 고른 판단이다.
 근거는 새 앱만이 아니다 — 사무실 확인(12-13 부터)이 이미 결과를 저장한다(운영 2곳 켬 · 사무실 31 / 외부 6건). 지금 신고(«위치 ✕»)와 처리방침에도 빠져 있다.
 
-**처리방침 문장 — §7·§9 초안을 대신함(게시 전 Irene 확인)** 제1조 항목 하나로:
+**처리방침 문장 — §7·§9 초안을 대신함(12-27 Irene «권고대로» → 넣음 · privacy_1_8 · 시행 2027-01-11)** 제1조 항목 하나로:
 - ko: «워크스페이스가 사무실 확인을 켠 경우: 출근·퇴근을 기록할 때 접속 IP 를 워크스페이스가 등록한 사무실 주소와 비교하고, 그 결과(사무실/외부)를 출퇴근 기록에 남깁니다. 사무실 도착 알림도 켠 경우에는 출근 전에 앱·위젯이 접속할 때(화면을 켜지 않았을 때 PlanQ 앱이 근무 시간대에 주기적으로 하는 확인 포함) 같은 비교를 해 출근 알림을 보냅니다. 비교한 IP 는 출퇴근 기록에 저장하지 않으며, 새 사무실 주소를 추천하기 위해 되돌릴 수 없는 값으로 바꾼 주소만 따로 14일 보관합니다. GPS 위치와 와이파이 이름은 수집하지 않습니다»
 - en: "If your workspace turns on office check: when you clock in or out, we compare your IP address with the office addresses your workspace registered and keep the result (office/outside) in your attendance record. If office arrival alerts are also on, we make the same comparison before you clock in whenever the app or widget connects — including periodic checks the PlanQ app makes during work hours while you are not using it — to send you a clock-in alert. The IP address is not stored in your attendance record; only a one-way hashed form is kept separately for 14 days to suggest new office addresses. We do not collect GPS location or Wi-Fi names."
 - 같이 고칠 곳: legal.json ko/en 제1조·제10조 변경 이력 · `PrivacyPolicy.tsx` 날짜 · `policyNotices.ts`(첫 배포 + 7일 이상) · common 띠 문구 ko/en.
