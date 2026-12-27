@@ -210,6 +210,21 @@ function markLegacyMigrated(): void {
 
 // 복원 스냅샷(다른 창/지난 실행분)으로 부팅했는가 — 첫 경로 확정 때 한 번만 소비한다.
 let bootRestorePending = false;
+// 부팅 때 읽은 스냅샷의 주인(계정 id · 0 = 주인 표시가 없는 옛 값 · null = 볼 것 없음).
+//   부팅은 계정을 알기 전에 «마지막으로 쓰던 범위» 의 스냅샷을 읽는다. 뒤에 다른 계정으로 확정돼도 보통은 범위가 정해지며
+//   목록이 갈리지만, 워크스페이스가 없는 플랫폼 관리자는 범위가 안 정해져 앞 계정의 탭·마지막 주소가 그대로 남았다(2026-12-27).
+let bootTabsOwner: number | null = null;
+/** 부팅 때 읽은 스냅샷이 지금 계정 것이 아니면 버린다. 계정을 아직 모르면 판단하지 않는다. */
+function dropForeignBootTabs() {
+  const me = getCurrentAccountId();
+  if (bootTabsOwner === null || !me) return;
+  const mine = bootTabsOwner === me || (bootTabsOwner === 0 && mayInheritUnscoped());
+  bootTabsOwner = null;
+  if (mine || tabScope) return;
+  bootRestorePending = false;
+  pendingSwitch = null;
+  set({ tabs: [], activeId: null });
+}
 
 // 지난 실행의 위치를 되살릴 자격이 있는 창인가 — **탭 시스템이 켜지는 창만**.
 //   #340("앱을 다시 열면 모든 탭이 그대로")은 여러 탭을 되살리는 기능이라 탭 UI 가 전제다.
@@ -338,6 +353,7 @@ function load(): TabState {
         const c = scrub(j.tabs, j.activeId ?? null);
         const tabs = c.tabs.map((tb: Tab) => ({ ...tb, alive: tb.id === c.activeId }));
         if (tabs.length) {
+          if (!tabScope) bootTabsOwner = Number(/^u(\d+)::/.exec(restoreScope || '')?.[1] || 0);
           bootRestorePending = true;   // 첫 경로 확정 때 앱이 연 기본 경로로 덮이지 않게 (applyBootPath/seedFromPath)
           return { tabs, activeId: c.activeId, mirror: true };
         }
@@ -379,13 +395,29 @@ function newId() { return `t${Date.now().toString(36)}_${(idSeq++).toString(36)}
 //   해결: 전환 시 "이 탭이 가야 할 경로" 를 기억하고, 그 경로가 실제로 도착하기 전까지는
 //   역보고를 받지 않는다. 사용자가 탭 안에서 직접 이동한 경우는 도착 이후이므로 정상 반영된다.
 let pendingSwitch: { id: string; path: string } | null = null;
-// ★ 이미 그 주소에 있으면 표식을 세우지 않는다 (2026-12-27 · 맥 앱 1.2.2 «하위 메뉴 판이 안 나온다»).
-//   라우터는 같은 주소로 이동하지 않으므로(TabMirror 순환 차단) «도착» 이 영영 안 온다 → 그 뒤의 역보고가
-//   전부 버려져 활성 탭이 옛 화면(대시보드)에 굳고, 사이드바·하위 메뉴 판이 지금 화면을 모른다.
-//   /login 에서 켜져 /dashboard 로 넘어온 앱·브라우저가 복원된 대시보드 탭을 고를 때 나던 일이다.
-function markPendingSwitch(id: string, path: string) {
-  const here = typeof window === 'undefined' ? '' : window.location.pathname + (window.location.search || '');
-  pendingSwitch = here === path ? null : { id, path };
+//   ★ 표식은 «미러에서 실제로 이동을 건 동안» 만 산다 — 세우고 푸는 곳은 mirrorSwitch·seedFromPath 둘뿐이다(2026-12-27).
+//     안 풀리면 그 뒤의 역보고가 전부 버려져 활성 탭이 옛 화면에 굳고, 사이드바·하위 메뉴 판이 지금 화면을 모른다.
+//     · 이미 그 주소면 세우지 않는다(라우터가 이동하지 않아 «도착» 이 안 온다 — 맥 앱 1.2.2 하위 메뉴 판)
+//     · 이동이 거절되면(녹음 중 LeaveGate) 고르기 전 탭으로 되돌린다 — 화면이 그대로이기 때문이다
+//     · 다른 주소로 돌려보내지면(리다이렉트) 그 주소를 받아들인다(seedFromPath)
+/** 비교용 주소 — 경로+쿼리만, 브라우저가 적는 모양으로(해시·한글 인코딩 차이로 «도착» 을 놓치지 않게) */
+function addressOf(path: string): string {
+  try { const u = new URL(path, window.location.origin); return u.pathname + u.search; } catch { return path; }
+}
+const hereAddress = () => addressOf(window.location.pathname + (window.location.search || ''));
+/** 탭 목록을 next 로 바꾸고, 미러면 그 탭의 주소로 실제 이동한다. */
+function mirrorSwitch(next: Partial<TabState>, id: string, path: string) {
+  const prev = state;
+  set(next);
+  pendingSwitch = null;
+  if (!state.mirror || !navigateDelegate) return;
+  const before = hereAddress();
+  if (before === addressOf(path)) { navigateDelegate(path); return; }
+  pendingSwitch = { id, path };
+  navigateDelegate(path);
+  if (hereAddress() !== before) return;   // 라우터는 주소를 그 자리에서 바꾼다 — 그대로면 거절된 것
+  pendingSwitch = null;
+  set({ tabs: prev.tabs, activeId: prev.activeId });
 }
 let navigateDelegate: ((path: string) => void) | null = null;
 // ★ 통로가 아직 없을 때 온 이동은 **버리지 않고 기다린다** (2026-09-14).
@@ -424,6 +456,8 @@ export function setTabNavigator(fn: ((path: string) => void) | null) {
  */
 export function setTabScope(next: string | null, here?: string) {
   if (next === null || next === tabScope) return;
+  dropForeignBootTabs();
+  bootTabsOwner = null;           // 아래에서 이 범위의 목록으로 갈린다
   const legacyRaw = (() => {
     try { return sessionStorage.getItem(STORAGE_KEY); } catch { return null; }
   })();
@@ -632,8 +666,7 @@ export const tabStore = {
     }
     const id = newId();
     tabs = [...tabs, { id, kind: kindOfPath(path), title: '', path, alive: true, lastActiveAt: now, scope: tabScope }];
-    set({ tabs: applyLru(tabs, id), activeId: id });
-    if (state.mirror && navigateDelegate) navigateDelegate(path);
+    mirrorSwitch({ tabs: applyLru(tabs, id), activeId: id }, id, path);
   },
 
   // 부팅 경로 확정 (탭 모드 ModeGate 단일 착지점).
@@ -644,6 +677,7 @@ export const tabStore = {
     //   복원 의도가 **범위를 맞추는 순간 버려졌다.** 범위 전환 안의 load() 가 복원 스냅샷을
     //   다시 읽어 표식을 세워도, 바로 다음 줄에서 지워지고 주소는 /inbox 에 남았다.
     //   → 범위는 맞추되(그게 이 줄의 원래 목적이다) **복원 판정은 그대로 이어서 한다.**
+    dropForeignBootTabs();
     const swapped = ensureScopeFor(path);
     const restored = bootRestorePending;
     bootRestorePending = false;
@@ -670,10 +704,9 @@ export const tabStore = {
   setActive(id: string) {
     const now = Date.now();
     const tabs = state.tabs.map((t) => (t.id === id ? { ...t, alive: true, lastActiveAt: now } : t));
-    set({ tabs: applyLru(tabs, id), activeId: id });
-    const t = state.tabs.find((x) => x.id === id);
-    if (t) markPendingSwitch(id, t.path);
-    if (state.mirror && navigateDelegate && t) navigateDelegate(t.path);
+    const next = { tabs: applyLru(tabs, id), activeId: id };
+    const t = tabs.find((x) => x.id === id);
+    if (t) mirrorSwitch(next, id, t.path); else set(next);
   },
 
   closeTab(id: string) {
@@ -687,8 +720,7 @@ export const tabStore = {
     if (activeId === id) {
       const next = tabs[idx] || tabs[idx - 1] || tabs[tabs.length - 1] || null;
       activeId = next ? next.id : null;
-      if (next) markPendingSwitch(next.id, next.path);   // 전환과 같은 이유로 역보고 보류
-      if (next && state.mirror && navigateDelegate) navigateDelegate(next.path);
+      if (next) { mirrorSwitch({ tabs, activeId }, next.id, next.path); return; }
     }
     set({ tabs, activeId });
   },
@@ -767,6 +799,10 @@ export const tabStore = {
   // 미러 모드 location→store 단일 소스 — 활성 탭 path 갱신(없으면 생성). dedup 안 함(브라우저 탭 모델:
   //   탭 안에서 더 깊이 들어가면 새 탭 만들지 않고 그 탭의 경로만 바뀐다).
   seedFromPath(path: string) {
+    dropForeignBootTabs();
+    // 계정을 아직 모르는 부팅 — 마지막 위치로 보내는 판정은 계정이 정해진 뒤(ModeGate applyBootPath)로 미룬다.
+    //   여기서 하면 앞 계정의 마지막 주소로 먼저 이동해 버리고, 뒤에 계정이 갈려도 그 주소가 남는다.
+    if (bootRestorePending && !getCurrentAccountId() && RELAUNCH_DEFAULT.has(path.split('?')[0]) && isAppRelaunch()) return;
     // ★ 범위를 **먼저** 맞춘다. 안 그러면 이 경로가 옛 범위의 탭으로 박힌다(위 ensureScopeFor 주석).
     if (ensureScopeFor(path)) { bootRestorePending = false; return; }
     const now = Date.now();
@@ -779,8 +815,9 @@ export const tabStore = {
     // 전환 대기 중 — 목표 경로에 도착하기 전의 중간 location 은 무시한다(위 pendingSwitch 주석).
     if (pendingSwitch) {
       if (pendingSwitch.id !== state.activeId) pendingSwitch = null;       // 그 사이 또 바뀌었다면 표식 폐기
-      else if (path === pendingSwitch.path) { pendingSwitch = null; return; }  // 도착 — 값은 이미 같다
-      else return;                                                         // 아직 도착 전 — 덮어쓰지 않는다
+      else if (addressOf(path) === addressOf(pendingSwitch.path)) { pendingSwitch = null; return; }  // 도착 — 값은 이미 같다
+      else if (addressOf(path) === hereAddress()) pendingSwitch = null;    // 다른 주소로 돌려보내졌다 — 지금 주소가 맞다
+      else return;                                                         // 이미 지나간 주소의 늦은 보고 — 덮어쓰지 않는다
     }
     if (act) {
       if (act.path === path) return;

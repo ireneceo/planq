@@ -1019,7 +1019,8 @@ function isAppInitialPath(): boolean {
 }
 
 // 데스크탑 앱이 스스로 연 첫 주소(껍데기 START_PATH=/login)를 로그인된 채 열었는가 — 그러면 로그인 화면을 거치지 않고
-//   바로 탭 모드로 들어간다. 값은 앱이 여는 기본 경로(tabStore RELAUNCH_DEFAULT)라 마지막 자리 복원이 이긴다.
+//   바로 탭 모드로 들어간다. 직원은 앱이 여는 기본 경로(/inbox — tabStore RELAUNCH_DEFAULT)라 마지막 자리 복원이 이긴다.
+//   고객은 늘 고객 홈(/home)으로 켜진다 — 기본 경로 목록에 없어 복원되지 않는다.
 //   ★ 여기서 가르지 않으면 «로그인 화면 = 앱 경로 아님» 이라 앱이 켜져 있는 내내 단일 페이지(미러)로 굳는다(2026-12-27).
 //   쿼리가 있으면(계정 추가 ?add=1 · 돌아갈 곳 ?redirect= · 로그인 오류) 사람이 온 길이라 로그인 화면이 받는다.
 function desktopLaunchPath(user: { business_role?: string | null } | null): string | null {

@@ -25,8 +25,8 @@ const BIZ = 6;
 const CONV = 1159;   // owner(15) · member2(17) 가 참여한 시험 대화방
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const b64u = (b) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-function devCode(as) {
-  const p = b64u(JSON.stringify({ as, scope: { ws: BIZ }, exp: Date.now() + 60000, n: crypto.randomUUID(), next: '/' }));
+function devCode(as, ws = BIZ) {
+  const p = b64u(JSON.stringify({ as, scope: ws ? { ws } : {}, exp: Date.now() + 60000, n: crypto.randomUUID(), next: '/' }));
   return `v1.${p}.${b64u(crypto.createHmac('sha256', process.env.DEV_LOGIN_SECRET).update(p).digest())}`;
 }
 
@@ -127,12 +127,19 @@ async function run() {
       const r = await panelLabels(startUrl);
       push(name, r.settings && r.account && r.stats, JSON.stringify(r));
     }
-    await mainPage.goto(`${ORIGIN}/tasks`, { waitUntil: 'domcontentloaded' });
-    await sleep(3000);
-    await mainPage.goto(`${ORIGIN}/login`, { waitUntil: 'domcontentloaded' });
-    const back = await waitFor(async () => { const q = new URL(mainPage.url()).pathname; return q !== '/login' ? q : null; }, 12000);
-    await sleep(1500);
-    push('0d 다시 켜면 마지막 자리(/tasks)로', new URL(mainPage.url()).pathname === '/tasks', `${back} → ${mainPage.url()}`);
+    //   고정 시간으로 기다리지 않는다 — 첫 응답이 3~6초 걸리는 때가 있어, 자리가 저장되기 전에 껐다 켜면 그 앞 자리로 켜진다(2026-12-27 헛빨강).
+    const savedPath = () => mainPage.evaluate(() => { const v = JSON.parse(localStorage.getItem(`planq_tabs_v1_restore::${localStorage.getItem('planq_tabs_v1_lastscope')}`) || '{}'); const a = (v.tabs || []).find((x) => x.id === v.activeId); return a ? a.path : ''; });
+    const visit = async (p) => { await mainPage.goto(`${ORIGIN}${p}`, { waitUntil: 'domcontentloaded' }); return waitFor(async () => (await savedPath()).split('?')[0] === p, 20000); };
+    // 껍데기와 같은 주소로 켜고, 앱 틀(탭 막대)이 선 뒤의 주소를 돌려준다
+    const relaunch = async () => {
+      await mainPage.goto(`${ORIGIN}/login`, { waitUntil: 'domcontentloaded' });
+      const up = await waitFor(() => mainPage.evaluate(() => !!document.querySelector('[data-testid="tabstrip"]')), 25000);
+      await sleep(1000);
+      return up ? new URL(mainPage.url()).pathname : '앱 틀이 안 섬';
+    };
+    const saved0d = await visit('/tasks');
+    const back = await relaunch();
+    push('0d 다시 켜면 마지막 자리(/tasks)로', !!saved0d && back === '/tasks', `저장 ${!!saved0d} → ${back}`);
     await mainPage.goto(`${ORIGIN}/login?add=1`, { waitUntil: 'domcontentloaded' });
     await sleep(4000);
     push('0d′ 대조군 — 계정 추가(/login?add=1)는 로그인 화면 그대로', new URL(mainPage.url()).pathname === '/login', mainPage.url());
@@ -168,8 +175,11 @@ async function run() {
 
     // ── B 도구당 창 1개 ──
     const before = (await state()).windows.length;
+    // 같은 이름으로 다시 열면 그 창이 새로 읽힌다 — 다 읽힌 뒤에 C 로 간다(응답이 3.5초면 고정 2초로는 C 의 명령이 중간에 끊겼다 2026-12-27)
+    const reread = pops.find((p) => p.url().includes('/talk-popout')).waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null);
     await openPop(`/talk-popout?conv=${CONV}`, 'pq-qtalk');
-    await sleep(2000);
+    await reread;
+    await sleep(1000);
     const afterB = (await state()).windows.length;
     push('B 같은 도구 다시 열기 → 창 수 그대로', afterB === before, `${before} → ${afterB}`);
 
@@ -181,8 +191,7 @@ async function run() {
     await talkPop.evaluate(() => window.close());
     await sleep(1000);
     await openPop(`/talk-popout?conv=${CONV}`, 'pq-qtalk');
-    await sleep(2500);
-    const reopened = (await state()).windows.find((w) => w.url.includes('/talk-popout'));
+    const reopened = await waitFor(async () => (await state()).windows.find((w) => w.url.includes('/talk-popout')), 20000);
     const near = moved && reopened && Math.abs(moved.bounds.x - reopened.bounds.x) <= 8 && Math.abs(moved.bounds.y - reopened.bounds.y) <= 8;
     push('C 닫았다 다시 열면 같은 자리(±8)', !!near, JSON.stringify({ moved: moved && moved.bounds, reopened: reopened && reopened.bounds }));
 
@@ -376,6 +385,8 @@ async function run() {
     // ── U 받아 둔 새 버전 안내(2026-12-27 — 맥 1.2.0 이 업데이트를 받아 놓고 6일 동안 옛 버전) ──
     {
       const bandU = () => mainPage.evaluate(() => { const e = document.querySelector('[data-testid="desktop-update"]'); return e ? { v: e.getAttribute('data-version'), shown: e.getBoundingClientRect().height > 0 } : null; });
+      // 띠는 창(aria-modal)이 열려 있으면 비키는 것이 규칙이다 — 시험 계정에 «퇴근 시각 확인» 안내가 떠 있으면 먼저 닫는다
+      for (let i = 0; i < 3 && await mainPage.$('[aria-modal="true"]'); i += 1) { await mainPage.bringToFront(); await mainPage.keyboard.press('Escape'); await sleep(700); }
       const before = await bandU();
       const popU = await pops.find((p) => !p.isClosed()).evaluate(() => window.planqDesktop.installUpdate()).catch(() => 'err');
       await mainPage.evaluate(() => window.planqDesktop.__test.updateReady('9.9.9'));
@@ -385,6 +396,18 @@ async function run() {
       await clickVisible(mainPage, '[data-testid="desktop-update-restart"]');
       const n1u = await waitFor(async () => (await state()).installUpdate || null, 5000, 300);
       push('U2 [다시 시작] → 설치 1번 · 팝아웃은 거절', n0 === 0 && n1u === 1 && popU === false, JSON.stringify({ n0, n1u, popU }));
+    }
+
+    // ── R 같은 앱을 다른 계정으로 켜면 앞 계정의 마지막 주소로 안 간다(2026-12-27 · 워크스페이스 없는 플랫폼 관리자는 범위가 안 정해져 남았다) ──
+    //   맨 끝에 둔다 — 여기서 앱의 로그인이 관리자로 바뀐다. 앞 계정은 0d 와 같은 길로 «같은 계정이면 돌아온다» 를 먼저 확인한다(대조군).
+    {
+      const savedR = await visit('/calendar');
+      const same = await relaunch();
+      const owner = await mainPage.evaluate(() => localStorage.getItem('planq_tabs_v1_lastscope'));
+      const st2 = await mainPage.evaluate(async (code) => (await fetch('/api/auth/dev-login', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-Client-Kind': 'desktop' }, body: JSON.stringify({ code }) })).status, devCode('admin', null));
+      const other = await relaunch();
+      const kept = await mainPage.evaluate(() => localStorage.getItem('planq_tabs_v1_lastscope'));
+      push('R 다른 계정(워크스페이스 없는 관리자)으로 켜면 앞 계정 마지막 주소 아님 · 같은 계정은 그 자리', !!savedR && same === '/calendar' && st2 === 200 && other === '/inbox', JSON.stringify({ same, st2, other, owner, kept }));
     }
   } catch (e) {
     push('desktop 카나리 실행', false, `${e && e.message} · ${stderr.slice(-300)}`);
