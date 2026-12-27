@@ -11,4 +11,6 @@ for f in sorted(glob.glob(f'{W}/out_{sid}_{v}.json') + glob.glob(f'{W}/out_{sid}
     cur['original_text'] += x['text']; cur['end_time'] = x['end']; cur['at'] = x['at']
   if cur: us.append(cur)
 us.sort(key=lambda u: u['start_time']); fin = [{'wall': u.pop('at'), 'end': u['end_time']} for u in us]
+for u in us:   # 채널이 다르면 다른 사람 — 회사가 채널마다 1번부터 매긴다
+  if u['ch'] is not None: u['speaker_id'] = f"{u['ch']}:{u['speaker_id']}"
 json.dump({'scenario': sid, 'langs': [], 'tag': v, 'session_id': 0, 'finalized': fin, 'utterances': us}, open(f'{W}/ml/out_{sid}_{v}.json', 'w'), ensure_ascii=False, indent=1)
