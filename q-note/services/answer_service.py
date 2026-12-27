@@ -6,6 +6,7 @@
 3순위: session history — 같은 세션에서 이미 답변한 유사 질문 재사용
 4순위: generated Q&A (source='generated', 문서에서 미리 생성)
 5순위: 문서 청크 RAG (FTS5 + LLM)
+  ※ 직접 입력한 질문 + 녹취가 있는 노트: 3순위는 등록 답이었던 것만, 4순위는 5순위가 답을 못 만들었을 때만(find_answer direct)
 6순위: 일반 AI (프로필 기반)
 
 각 Q&A 단계는 FTS5(렉시컬)로 후보군을 뽑고 OpenAI 임베딩으로 재랭킹해
@@ -313,11 +314,12 @@ async def _search_generated_qa(
 
 
 async def _load_session_history(
-  session_id: int, limit: int = 30, exclude_utterance_id: Optional[int] = None,
+  session_id: int, limit: int = 30, exclude_utterance_id: Optional[int] = None, registered_only: bool = False,
 ) -> list[dict]:
   """같은 세션에서 이미 답변한 질문-답변 리스트 (최신 순).
   질문 문장은 AI 정리문/사용자가 고친 문장이 있으면 그것(답이 그 문장으로 찾아졌다).
-  exclude_utterance_id — 지금 다시 찾는 그 발화의 옛 답(원문으로 찾은 것)을 «재사용» 하지 않게 뺀다."""
+  exclude_utterance_id — 지금 다시 찾는 그 발화의 옛 답(원문으로 찾은 것)을 «재사용» 하지 않게 뺀다.
+  registered_only — 등록 답(priority·custom)으로 답한 것만. 나머지는 녹취를 안 보고 찾은 답이다."""
   async with db_connect() as db:
     db.row_factory = aiosqlite.Row
     cursor = await db.execute('''
@@ -329,16 +331,17 @@ async def _load_session_history(
         AND answer_text IS NOT NULL
         AND answer_text != ''
         AND (? IS NULL OR utterance_id IS NULL OR utterance_id != ?)
+        AND (? = 0 OR answer_tier IN ('priority', 'custom'))
       ORDER BY id DESC
       LIMIT ?
-    ''', (session_id, exclude_utterance_id, exclude_utterance_id, limit))
+    ''', (session_id, exclude_utterance_id, exclude_utterance_id, int(registered_only), limit))
     rows = await cursor.fetchall()
     return [dict(r) for r in rows]
 
 
 async def _search_session_history(
   session_id: int, question_text: str, q_emb: Optional[np.ndarray],
-  exclude_utterance_id: Optional[int] = None,
+  exclude_utterance_id: Optional[int] = None, registered_only: bool = False,
 ) -> Optional[dict]:
   """같은 세션에서 이미 답변한 질문 중 시맨틱 유사도 매우 높은 것만 재사용.
 
@@ -349,7 +352,8 @@ async def _search_session_history(
   """
   if q_emb is None:
     return None
-  history = await _load_session_history(session_id, exclude_utterance_id=exclude_utterance_id)
+  history = await _load_session_history(
+    session_id, exclude_utterance_id=exclude_utterance_id, registered_only=registered_only)
   if not history:
     return None
   from services.embedding_service import embed_batch
@@ -840,8 +844,19 @@ async def find_answer(
   if m:
     return await _qa_result(m, 'custom')
 
+  # 직접 입력 + 녹취 있음 — 녹취를 안 보고 만든 답(자동 생성 답·그것의 재사용)을 앞세우지 않는다(2026-12-27 Fable).
+  #   옛 순서는 자료의 «월 60만» 이 녹취의 «월 45만» 을 가렸다. 회의 전(녹취 없음)·자동 답은 옛 순서 그대로.
+  tail, earlier = '', ''
+  if with_transcript:
+    try:
+      from services.note_material import load_transcript_tail
+      tail, earlier = await load_transcript_tail(session_id)
+    except Exception as e:
+      logger.warning(f'load_transcript_tail failed: {e}')
+  direct = bool(tail)
+
   # ── Tier 3: Session history — 이미 답변한 유사 질문 재사용 ──
-  hist = await _search_session_history(session_id, question_text, q_emb, exclude_utterance_id=exclude_utterance_id)
+  hist = await _search_session_history(session_id, question_text, q_emb, exclude_utterance_id=exclude_utterance_id, registered_only=direct)
   if hist:
     hist_ans = hist['answer_text']
     # 언어 강제 (session history 는 과거 답변 재사용인데 언어가 바뀌었을 수 있음)
@@ -867,10 +882,11 @@ async def find_answer(
       '_translation_lang': effective_translation_lang,
     }
 
-  # ── Tier 4: Generated Q&A (문서에서 사전 생성) ──
-  m = await _search_generated_qa(session_id, question_text, q_emb)
-  if m:
-    return await _qa_result(m, 'generated')
+  # ── Tier 4: Generated Q&A (문서에서 사전 생성) ── direct 는 자료+녹취로 답을 못 만들었을 때만(아래)
+  if not direct:
+    m = await _search_generated_qa(session_id, question_text, q_emb)
+    if m:
+      return await _qa_result(m, 'generated')
 
   # «듣는 쪽» 노트는 생성 답을 설명 모양으로(1인칭 대본 아님 — 2026-12-08 Fable 차단 3). 등록 답(priority·custom·generated)은 사용자가 만든 것이라 그대로.
   listener = await _is_listener_session(session_id)
@@ -884,13 +900,6 @@ async def find_answer(
 
   # ── Tier 5: 문서 청크 RAG ──
   chunks = await _search_document_chunks(session_id, question_text)
-  tail, earlier = '', ''
-  if with_transcript:
-    try:
-      from services.note_material import load_transcript_tail
-      tail, earlier = await load_transcript_tail(session_id)
-    except Exception as e:
-      logger.warning(f'load_transcript_tail failed: {e}')
   if chunks or tail:
     result = await generate_answer(
       question_text, [c['content'] for c in chunks], meeting_context,
@@ -920,6 +929,11 @@ async def find_answer(
         'matched_qa_id': None,
         '_translation_lang': effective_translation_lang,
       }
+
+  if direct:
+    m = await _search_generated_qa(session_id, question_text, q_emb)
+    if m:
+      return await _qa_result(m, 'generated')
 
   # ── Tier 6: 일반 AI (자료 없음, 프로필 기반) ──
   result = await generate_answer(

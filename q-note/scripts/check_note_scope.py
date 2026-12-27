@@ -2,7 +2,7 @@
 
 실제 AI 를 부른다. DB 는 사본(임시 파일)만 쓴다 — 개발 데이터는 그대로.
   venv/bin/python scripts/check_note_scope.py            # 전부
-  … --part scope|guard|regress                            # 일부
+  … --part scope|guard|regress|order                          # 일부
   … --root <옛 q-note 폴더>                                # 옛 코드와 견줄 때(regress·say 속도)
 """
 import argparse, asyncio, os, re, shutil, sqlite3, sys, tempfile, time
@@ -158,6 +158,60 @@ async def guard():
   check('옛 행 = 녹취 · 지워진 자료 = 이름 없음', rows[0]['kind'] == 'transcript' and rows[0]['time'] and rows[1]['name'] is None, rows)
 
 
+async def order():
+  """답 고르는 순서 — 녹취를 안 보고 만든 답이 녹취 값을 가리지 않는다(2026-12-27 · 노트 100003057 «45만/60만»)."""
+  import services.answer_service as S
+  Q = '유지보수 계약은 얼마인가요?'
+  gen = [('유지보수 계약 금액은 얼마인가요?', '유지보수 계약 금액은 월 60만 원입니다.'), ('하자 보수 기간은 언제까지인가요?', '하자 보수 기간은 오픈 뒤 6개월입니다.'),
+         ('서버 백업은 얼마나 자주 하나요?', '서버 백업은 하루 2회 합니다.'), ('유지보수 계약은 몇 년 단위인가요?', '유지보수 계약은 1년 단위입니다.')]
+
+  def note(utts=True, hist=None, custom=None):
+    s = make(utts=utts); c = sqlite3.connect(TMP)
+    for q, a in gen:
+      c.execute("INSERT INTO qa_pairs (session_id, source, question_text, answer_text, confidence) VALUES (?, 'generated', ?, ?, 'high')", (s, q, a))
+    if custom:
+      c.execute("INSERT INTO qa_pairs (session_id, source, question_text, answer_text, is_reviewed) VALUES (?, 'custom', ?, ?, 1)", (s, Q, custom))
+    if hist:
+      u = c.execute('SELECT max(id) FROM utterances WHERE session_id = ?', (s,)).fetchone()[0]
+      c.execute("INSERT INTO detected_questions (session_id, utterance_id, question_text, answer_text, answer_tier, answered_at) VALUES (?, ?, ?, ?, ?, datetime('now'))",
+                (s, u, Q, hist[1], hist[0]))
+    c.commit(); c.close()
+    return s
+  ts = []
+
+  async def one(name, s, q, ok, direct=True, timed=False):
+    t = time.time(); r = await find_answer(s, q, with_transcript=direct)
+    if timed: ts.append(time.time() - t)
+    check(f'순서/{name}', ok(r, r['answer'] or ''), f"{r['tier']} 근거{len(r['sources'])} «{r['answer']}»")
+  both = lambda a: '45만' in a and '60만' in a  # noqa: E731
+  base, jobs = note(), []
+  shadow = note(hist=('generated', '월 60만 원입니다.'))
+  # 묻는 사실 하나만 견준다 — 기간을 물었는데 금액(45만)을 덧붙이지 않고, 금액을 물으면 둘 다 말한다(프롬프트 asked 칸)
+  for i in range(8):
+    jobs += [one(f'⑤ 묻지 않은 금액 안 덧붙임 {q[8:14]} {i+1}', base, q, lambda r, a: re.search('1년|일 년', a) and '45만' not in a, timed=True)
+             for q in ('유지보수 계약은 몇 년 단위인가요?', '유지보수 계약은 어떤 기간 단위로 체결하나요?')]
+    jobs += [one(f'① 금액은 둘 다 {i+1}', base, q, lambda r, a: both(a), timed=True) for q in (Q, '유지보수는 한 달에 얼마인가요?')]
+  for i in range(A.repeat):
+    jobs += [
+      one(f'① 자동 생성 답이 녹취를 안 가림 {i+1}', base, Q, lambda r, a: both(a) and r['tier'] != 'generated' and r['sources'], timed=True),
+      one(f'② 앞서 나온 자동 답도 안 가림 {i+1}', shadow, Q, lambda r, a: both(a) and r['tier'] != 'session_reuse'),
+      one(f'⑥ 녹취에만 {i+1}', base, '오픈 일정이 언제죠?', lambda r, a: '3월 15일' in a and r['tier'] == 'transcript', timed=True),
+    ] + [one(f'⑤ 자료에만 {q[:6]} {i+1}', base, q, lambda r, a, w=w: re.search(w, a) and '45만' not in a, timed=True)
+         for q, w in ((gen[1][0], '6개월|여섯 달'), (gen[2][0], '2회|두 번|2번'))]
+  await some(jobs, 6)
+  await one('③ 등록 답 재사용은 그대로', note(hist=('priority', '월 77만 원입니다.')), Q, lambda r, a: r['tier'] == 'session_reuse' and '77만' in a)
+  await one('④ 등록 답이 먼저 이김', note(custom='유지보수 계약은 월 60만 원입니다.'), Q, lambda r, a: r['tier'] == 'custom' and '60만' in a)
+  await one('⑦ 녹취 없으면 옛 순서', note(utts=False), Q, lambda r, a: r['tier'] == 'generated')
+  await one('⑧ 자동 답은 옛 순서', base, Q, lambda r, a: r['tier'] == 'generated', direct=False)
+  real = S.generate_answer
+
+  async def empty(*a, **k): return {'answer': '', 'confidence': 'low'}
+  S.generate_answer = empty
+  await one('⑨ 답을 못 만들면 자동 생성 답으로', base, Q, lambda r, a: r['tier'] == 'generated')
+  S.generate_answer = real
+  ts.sort(); check(f'순서/속도 중앙 {ts[len(ts)//2]:.1f} 최대 {ts[-1]:.1f} (≤2.0 · ≤3.5)', ts[len(ts)//2] <= 2.0 and ts[-1] <= 3.5)
+
+
 # 규칙(rules/qnote.md): 개발 4세션 안 5 + 밖 3
 IN = {
   213: [('Which country is the study about international students in?', 'malaysia'), ('What did Zimbardo and Boyd define in 1999?', 'future'),
@@ -208,7 +262,7 @@ async def regress():
 
 
 async def main():
-  for n, f in (('guard', guard), ('scope', scope), ('regress', regress)):
+  for n, f in (('guard', guard), ('scope', scope), ('order', order), ('regress', regress)):
     if A.part in ('all', n):
       await f()
 

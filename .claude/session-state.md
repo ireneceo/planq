@@ -3,6 +3,10 @@
 - 숫자 `docs/diagnosis/CASES.md` · 문안 `docs/diagnosis/PROPOSAL_FIRST2_KO.md` · 권고 = 기율법률 먼저, 지메이트는 그 뒤
 - 답이 오면: 고른 곳의 문안을 다듬어 Irene 이 보내게 안내 → 동의서 받은 뒤 `diagnosis-report.js --ws <id>`(동의 전 실행 금지) → CASES.md 한 줄
 
+- ✅ [Opus] Q note «말할 답» 이 녹취와 다른 자료 값만 답하던 것 (방 0eeefae0 · 2026-12-27) · [검증 전] 묶음 검증에서 볼 것: `q-note/venv/bin/python scripts/check_note_scope.py --part order|scope` · 운영 반영: 다음 배포 때
+  직접 입력 + 녹취 있음이면 자동 생성 답을 건너뛰고 자료+녹취로 답 · 재사용은 등록 답이었던 것만 · 비교는 묻는 사실 하나(`asked`). 등록 답 우선·자동 답 카드는 그대로. 규칙 rules/qnote.md · D87
+  Fable 설계 2회(순서 · 프롬프트) · 완료 검증은 자체(order 53·scope 61·regress·guard 실패 0). 남은 한계: 녹음 중 자동 답 카드는 여전히 자료 값만 말할 수 있다(속도 때문에 녹취를 안 봄, D87)
+
 - ✅ [Opus] Q sales «문의 후보» 탭 — 메일은 확인한 것만 상담·고객 (방 f561ba90 · 2026-12-27 · D107) · [검증함] 서버 검사 22/22(`dev-backend/scripts/check-sale-candidates.js`) · `--suite salecandidates` 4폭 실패 0 · saleintake·salecriteria 실패 0 · 빌드·가드 0 · 운영 반영: 다음 배포 때
   원인: 운영 ws1 만 자동 유입이 켜져 답장한 상대·개인 주소 메일이 상담에 섞임 → 모드 폐지, `autoIds` = 문의 후보 탭 · 90일 넘으면 접음. 정본 `docs/SALES_INTAKE_DESIGN.md` §10
   Fable: 설계 1 + 검증 1(FAIL 차단 1건 — 후보에서 뺀 메일을 휴지통에서 영구히 빼면 광고·알림으로 감) → 고침 · 통과 조건 5개 자체 확인(재판정은 안 받음). 배포 안내에 «상담에서 없어진 게 아니라 문의 후보로 옮겨짐» 한 줄. 재판정: 운영 4주 뒤 후보에서 나온 등록·보내기 0 이면 탭을 내린다
