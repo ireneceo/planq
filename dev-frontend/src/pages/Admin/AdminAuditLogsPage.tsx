@@ -1,6 +1,6 @@
 // platform_admin 감사 로그 조회 — 누가 언제 뭘 바꿨나 추적
 // 라우트: /admin/audit-logs?action=<액션> — 액션 필터는 주소가 정본이다(링크·새로고침이 같은 목록을 연다)
-// 백엔드: GET /api/admin/audit-logs?user_id=&action=&target_type=&from=&to=&limit=
+// 백엔드: GET /api/admin/audit-logs?user_id=&action=&target_type=&from=&to=&tz=&limit=
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
@@ -129,6 +129,8 @@ const AdminAuditLogsPage = () => {
       if (filterUserId.trim()) baseParams.set('user_id', filterUserId.trim());
       if (filterFrom) baseParams.set('from', filterFrom);
       if (filterTo) baseParams.set('to', filterTo);
+      // 날짜는 이 화면이 시각을 그리는 시간대의 하루다 — 서버가 같은 시간대로 잘라야 보이는 날짜와 맞는다
+      if (filterFrom || filterTo) baseParams.set('tz', tf.tz);
       const collected: AuditRow[] = [];
       const MAX_PAGES = 5;
       const LIMIT = 500;
@@ -145,7 +147,7 @@ const AdminAuditLogsPage = () => {
       }
       setRows(collected);
     } finally { if (seq === loadSeq.current) setLoading(false); }
-  }, [filterAction, filterTargetType, filterUserId, filterFrom, filterTo]);
+  }, [filterAction, filterTargetType, filterUserId, filterFrom, filterTo, tf.tz]);
 
   useEffect(() => { void load(); }, [load]);
 

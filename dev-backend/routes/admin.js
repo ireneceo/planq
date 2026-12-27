@@ -902,7 +902,7 @@ router.post('/users/:id/impersonate', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// GET /api/admin/audit-logs — 운영자 액션 추적. 필터: user_id, action, target_type, business_id, 기간
+// GET /api/admin/audit-logs — 운영자 액션 추적. 필터: user_id, action, target_type, business_id, 기간(from·to·tz)
 // 사이클 N+59 — pagination (N+50 표준) + business_id filter 추가 (특정 워크스페이스 audit 만 조회)
 router.get('/audit-logs', async (req, res, next) => {
   try {
@@ -913,8 +913,9 @@ router.get('/audit-logs', async (req, res, next) => {
     if (req.query.business_id) where.business_id = Number(req.query.business_id);
     if (req.query.action) where.action = String(req.query.action).slice(0, 100);
     if (req.query.target_type) where.target_type = String(req.query.target_type).slice(0, 50);
-    if (req.query.from) where.created_at = { ...(where.created_at || {}), [Op.gte]: new Date(String(req.query.from)) };
-    if (req.query.to) where.created_at = { ...(where.created_at || {}), [Op.lte]: new Date(String(req.query.to)) };
+    // 날짜만 온 from·to 는 화면 시간대(tz)의 그 날 0시~하루 끝
+    const range = require('../utils/datetime').rangeInTz(req.query.from, req.query.to, req.query.tz);
+    if (Object.keys(range).length) where.created_at = Object.fromEntries(Object.entries(range).map(([k, v]) => [Op[k], v]));
     const { limit, page, offset } = parsePagination(req, { defaultLimit: 200, maxLimit: 500 });
     const { rows, count } = await AuditLog.findAndCountAll({
       where,

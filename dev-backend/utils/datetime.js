@@ -109,7 +109,34 @@ function startOfDayInTz(yyyyMmDd, tz) {
   return new Date(cand);
 }
 
+/**
+ * 목록 필터의 시작·끝(from·to)을 [이상, 미만/이하] 순간으로.
+ *   날짜만('YYYY-MM-DD') 온 값은 tz 의 그 날 0시 ~ 하루 끝(다음 날 0시 미만)이다 — new Date('YYYY-MM-DD') 는
+ *   UTC 0시라 같은 날을 고르면 0건이 된다(2026-12-27 감사 로그). 시각이 같이 온 값은 그 순간 그대로(끝은 «이하»).
+ *   못 읽는 값은 거른다(조건 없음). tz 가 틀리면 fallbackTz.
+ * @returns {{ gte?: Date, lt?: Date, lte?: Date }}
+ */
+function rangeInTz(from, to, tz, fallbackTz = 'Asia/Seoul') {
+  let zone = fallbackTz;
+  try { if (tz) { new Intl.DateTimeFormat('en-US', { timeZone: String(tz) }); zone = String(tz); } } catch { /* fallbackTz */ }
+  const read = (v) => {
+    const s = String(v || '').trim();
+    const at = new Date(s);
+    if (!s || Number.isNaN(at.getTime())) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return { at };
+    return at.toISOString().slice(0, 10) === s ? { day: s } : null;   // 2월 30일 같은 날
+  };
+  const out = {};
+  const a = read(from);
+  const b = read(to);
+  if (a) out.gte = a.day ? startOfDayInTz(a.day, zone) : a.at;
+  if (b && b.day) out.lt = startOfDayInTz(addDaysStr(b.day, 1), zone);
+  else if (b) out.lte = b.at;
+  return out;
+}
+
 module.exports = {
+  rangeInTz,
   dateStrInTz,
   startOfDayInTz,
   tzOffsetOf,
