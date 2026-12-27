@@ -11,7 +11,9 @@
 | `REPORT_TEMPLATE.md` | 진단 리포트 양식(숫자 → 발견 → 고칠 순서 → 견적) | 사용 가능 |
 | `LANDING_COPY_DRAFT.md` | `/service` «원격 진단» 문구 ko/en | **화면 반영 안 함** — 첫 1건 뒤 |
 | 도구 `dev-backend/scripts/diagnosis-report.js` | 워크스페이스 한 곳의 누수 숫자(읽기 전용) | 사용 가능 · dev 검증 |
-| 도구 `dev-backend/scripts/leak-measure.sql` | 운영 전체 워크스페이스 누수 3종 집계(읽기 전용) | Irene 실행 대기 |
+| 도구 `dev-backend/scripts/leak-measure.sql` | 운영 전체 워크스페이스 누수 3종 집계(읽기 전용) | 12-27 실행 — 결과 `CASES.md` |
+| `CASES.md` | 운영 측정 결과 · 진단한 건 기록 | 진단 0건 |
+| `PROPOSAL_FIRST2_KO.md` | 첫 진단 제안 문안 2개 | **아직 안 보냄** — 첫 대상 Irene 확인 대기 |
 
 ## 정한 값 (Irene 위임 «책임져» — 바꾸려면 이 표만 고친다)
 | 항목 | 값 | 이유 |
