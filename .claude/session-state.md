@@ -22,10 +22,10 @@
 - ② 고객(client)에게도 [템플릿으로 추가] 가 보이고 누르면 «총 0개 · forbidden — members only»
 - 답이 오면: «고쳐» 면 /api/rooms 대기열에 새 일 / «그대로» 면 닫음
 
-### 답 기다림: 워프로랩 시범 리포트를 보고 고객 진단으로 이어 갈지 (방 14e91fb1 · 2026-12-27 · [Opus] · 코드 변경 0)
-- (이전 질문 «기율법률부터 제안할지» — Irene «어떻게 되는지 보고 판단해야지. 워프로랩에 먼저 보여줘» → 시범 리포트 만듦)
-- 리포트 `.claude/diagnosis-out/워프로랩-업무진단-2026-12-27.pdf`(git 밖 · 상황판 방 카드) · 도구가 틀린 것 5가지 `docs/diagnosis/CASES.md`
-- 답이 오면: 예 → 측정 도구 5가지 고침 + 우리 회사로 다시 돌려 손 숫자와 대조 → 제안 문안(`PROPOSAL_FIRST2_KO.md`) 보내기 안내 · 아니오 → 진단 접고 기록만
+### 답 기다림: 기율법률에 무료 진단 제안 문안 보내기 (방 14e91fb1 · 2026-12-27 · Irene 이 보냄)
+- 한 일: 진단 도구 5가지 + «내 업무 점검» 화면 숫자 정의 2(`docs/diagnosis/WORK_CHECK_DESIGN.md` §14) · [검증 전] 묶음 검증에서 `--suite workcheck` · `dev-backend/scripts/check-work-check.js` · `check-work-check-def.js` · 운영 반영: 다음 배포 때
+- 문안 `docs/diagnosis/PROPOSAL_FIRST2_KO.md` 1번 · 우리 회사 재측정 대조 `docs/diagnosis/CASES.md`
+- 답이 오면: 승낙이면 동의서(`CONSENT_DPA_KO.md`)·직원 안내(`EMPLOYEE_NOTICE_KO.md`)를 보낼 파일로 만들어 드림 → 동의 받은 뒤 `diagnosis-report.js`(배포 뒤 · 동의 전 실행 금지) → CASES.md 한 줄
 
 ### (이전) 답 기다림: 맥 앱에서 시험 알림이 실제로 뜨는지 (방 80dc20f9 · 2026-12-27 · AI 테스트 · 코드 변경 0)
 - 개발 화면(맥 앱 흉내)·실제 앱 검사 `--suite desktop` 실패 0. 서버에서 못 보는 것은 맥의 배너뿐

@@ -5,8 +5,11 @@
 //
 // 숫자 세 갈래 (Fable design §13-1):
 //   ① 하루 안 답 비율 · ③ 답장까지 중간값 — waitsOf(사람 메일 triage='human', 스팸 아님) · «내가 보는 메일함» 분모
+//      ★ 분모 = 답한 것 + **답이 필요했다고 판정된** 미답(needsReply)만, 하루가 안 지난 미답은 뺀다(정의 2 · 2026-12-27, Fable 설계).
+//        전에는 확인 권장(답이 필요한지 모르는 안내·광고)까지 «답 못 받은 요청» 으로 세어 우리 회사가 «24시간 안 답 3%» 로 나왔다.
+//        뺀 수(unclear)는 숨기지 않고 화면에 같이 밝힌다.
 //   ②-a «답변 필요» — Q mail «답변 필요» 폴더와 **같은 술어**(folderWhere + folderOwnershipWhere) · «내 담당» 분모
-//   ②-b «그보다 오래된, 메일로 답한 기록이 없는 요청» — waitsOf 미답 ∧ reply_needed=0 ∧ 사람이 치운 것(dismissed·handled·replied) 아님
+//   ②-b «그보다 오래된, 메일로 답한 기록이 없는 요청» — waitsOf 미답 ∧ reply_needed=0 ∧ needsReply(첫 가져오기 때 답 필요로 판정된 것)
 // 진단 도구(scripts/diagnosis-report.js)와 waitsOf 를 공유한다 — 정본은 이 파일.
 const { Op, QueryTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
@@ -14,6 +17,7 @@ const { EmailThread, EmailAccount, EmailAccountFolder } = require('../models');
 const { accessibleAccountIds } = require('./mailIdentity');
 const { folderWhere } = require('./mailFolders');
 const { folderOwnershipWhere } = require('./mailTodoWhere');
+const { REPLY_NEEDED_CRITERIA } = require('./emailTriage');
 
 const H = 3600 * 1000;
 const DAY = 24 * H;
@@ -21,7 +25,7 @@ const DAYS = 30;
 const BACKFILL_LIMIT = 300;          // services/emailImapCron.js BACKFILL_LIMIT 와 같은 값 — 실제 기간 계산에 쓴다
 const MIN_SAMPLE = 5;                // 이보다 적으면 비율·중간값을 숨긴다
 const TASK_MIN = 20;                 // 내 열린 업무가 이보다 적으면 «마감 지난 업무» 를 판단하지 않는다(Fable §13-6)
-const CLEARED_REASONS = ['dismissed', 'handled', 'replied'];   // 사람이 «답 안 해도 됨/답함» 으로 치운 것
+const METRICS_DEF = 2;               // 숫자 정의 번호 — 식이 바뀌면 올린다. 다른 번호끼리는 비교하지 않는다(없으면 1)
 const LIST_MAX = 30;
 
 // 바깥에서 온 메일(inbound) 하나가 «기다림» 을 연다 · 그 뒤 첫 outbound 가 닫는다 ·
@@ -102,7 +106,7 @@ const threadRow = (t) => ({ id: t.id, subject: t.subject || '', last_message_at:
 
 // 매번 실시간으로 세는 부분(§13-3) — «이미 답했어요» 를 누르면 바로 줄어야 한다.
 async function liveCounts({ businessId, userId, accountIds, withLists = false, now = Date.now() }) {
-  if (!accountIds.length) return { reply_needed: { count: 0, over_3d: 0, items: [] }, older_unanswered: { count: 0, items: [] } };
+  if (!accountIds.length) return { reply_needed: { count: 0, over_3d: 0, items: [] }, older_unanswered: { count: 0, items: [] }, unclear_unanswered: 0 };
   const rnWhere = await replyNeededWhere(businessId, userId, accountIds);
   const rnCount = await EmailThread.count({ where: rnWhere });
   const rnOver3d = await EmailThread.count({ where: { ...rnWhere, last_message_at: { [Op.lt]: new Date(now - 3 * DAY) } } });
@@ -113,7 +117,8 @@ async function liveCounts({ businessId, userId, accountIds, withLists = false, n
       attributes: ['id', 'subject', 'last_message_at', 'account_id'],
     })).map(threadRow);
   }
-  const older = await olderUnanswered({ businessId, accountIds, now });
+  const waits = await requestWaits({ businessId, accountIds, fromMs: now - DAYS * DAY });
+  const older = olderUnanswered(waits);
   let olderItems = [];
   if (withLists && older.threadIds.length) {
     olderItems = (await EmailThread.findAll({
@@ -125,18 +130,22 @@ async function liveCounts({ businessId, userId, accountIds, withLists = false, n
   return {
     reply_needed: { count: rnCount, over_3d: rnOver3d, items: rnItems },
     older_unanswered: { count: older.threadIds.length, items: olderItems },
+    unclear_unanswered: waits.filter((w) => w.kind === 'unclear').length,
   };
 }
 
-// 사람 메일 메시지(스팸·내부 메모 제외) — 보는 사람의 메일함만
+// 사람 메일 메시지(스팸·내부 메모·자동 접수 회신 제외) — 보는 사람의 메일함만. 자동 회신은 «답함» 이 아니다.
 async function humanMessages(businessId, accountIds, sinceMs) {
   return sequelize.query(`
-    SELECT m.thread_id, m.direction, m.sent_at, th.account_id
+    SELECT m.thread_id, m.direction, m.sent_at, th.account_id,
+      th.status, th.reply_needed, th.reply_needed_reason, th.triage_criterion, th.rule_id
     FROM email_messages m
     JOIN email_threads th ON th.id = m.thread_id
     WHERE m.business_id = :biz AND th.business_id = :biz AND th.account_id IN (:accts)
       AND th.status <> 'spam' AND th.triage = 'human'
       AND m.internal_only = 0 AND m.source_folder <> 'spam' AND m.sent_at >= :since
+      AND NOT EXISTS (SELECT 1 FROM mail_auto_acks k WHERE k.business_id = m.business_id AND k.thread_id = m.thread_id
+        AND m.direction = 'outbound' AND k.sent_message_id = m.message_id)
     ORDER BY m.thread_id, m.sent_at, m.id`,
   { replacements: { biz: businessId, accts: accountIds, since: new Date(sinceMs) }, type: QueryTypes.SELECT });
 }
@@ -147,24 +156,58 @@ function groupByThread(msgs) {
   return by;
 }
 
-// ②-b — 미답 기다림이 있는데 «답변 필요» 표시가 없고, 사람이 치우지도 않은 스레드
-async function olderUnanswered({ businessId, accountIds, now = Date.now() }) {
-  const fromMs = now - DAYS * DAY;
-  const msgs = await humanMessages(businessId, accountIds, fromMs - 14 * DAY);
-  const openIds = [];
-  for (const [tid, list] of groupByThread(msgs)) {
-    if (waitsOf(list, fromMs).some((w) => w.hours === null)) openIds.push(tid);
+// 미답 스레드가 «답이 필요했던 요청» 인가 — ①③·②-b·진단 도구가 같이 쓰는 한 곳.
+//   지금 «답변 필요» 이거나, 첫 가져오기라 표시만 꺼졌을 뿐 답 필요 기준으로 분류된 것.
+//   규칙·재판정·사람이 «답 불필요» 로 정한 것(reason·rule_id)과 확인 권장(uncertain)은 아니다.
+function needsReply(th) {
+  if (Number(th.reply_needed) === 1) return true;
+  return th.status === 'open' && !th.rule_id
+    && (th.reply_needed_reason === null || th.reply_needed_reason === undefined || th.reply_needed_reason === 'backfill')
+    && REPLY_NEEDED_CRITERIA.includes(th.triage_criterion);
+}
+
+// 기다림마다 종류 — replied(답함) · open(답이 필요한데 미답) · unclear(확인 권장이라 답이 필요한지 모름) · cleared(답 불필요로 정한 것)
+function kindOf(th, wait) {
+  if (wait.hours !== null) return 'replied';
+  if (needsReply(th)) return 'open';
+  return th.status === 'uncertain' ? 'unclear' : 'cleared';
+}
+
+async function requestWaits({ businessId, accountIds, fromMs }) {
+  if (!accountIds.length) return [];
+  const out = [];
+  for (const [threadId, list] of groupByThread(await humanMessages(businessId, accountIds, fromMs - 14 * DAY))) {
+    const th = list[0];
+    for (const w of waitsOf(list, fromMs)) {
+      out.push({ ...w, threadId, accountId: th.account_id, replyNeeded: Number(th.reply_needed) === 1, kind: kindOf(th, w) });
+    }
   }
-  if (!openIds.length) return { threadIds: [] };
-  const rows = await EmailThread.findAll({
-    where: {
-      business_id: businessId, id: { [Op.in]: openIds }, reply_needed: false,
-      status: { [Op.ne]: 'spam' },
-      [Op.or]: [{ reply_needed_reason: null }, { reply_needed_reason: { [Op.notIn]: CLEARED_REASONS } }],
-    },
-    attributes: ['id'], order: [['last_message_at', 'ASC'], ['id', 'ASC']], raw: true,
-  });
-  return { threadIds: rows.map((r) => r.id) };   // 오래된 순 — 목록은 앞에서 30건(= 가장 오래된 30건)
+  return out;
+}
+
+// 비율·중간값 — 하루가 안 지난 미답은 아직 «늦음» 이 아니라 분모에서 뺀다.
+//   floor = 불분명 미답까지 전부 «답했어야 했다» 고 볼 때의 값(가장 나쁜 경우). 답한 것은 당시 판정을 되살릴 수 없어 비율이 위로 치우칠 수 있다.
+function summarizeWaits(waits, now = Date.now()) {
+  const done = waits.filter((w) => w.kind === 'replied').map((w) => w.hours).sort((a, b) => a - b);
+  const late = (w) => now - w.startedAt >= DAY;
+  const open = waits.filter((w) => w.kind === 'open' && late(w)).length;
+  const unclear = waits.filter((w) => w.kind === 'unclear');
+  const total = done.length + open;
+  const in24 = done.filter((h) => h <= 24).length;
+  const enough = total >= MIN_SAMPLE;
+  return {
+    waits: total, replied: done.length, replied_24h: in24,
+    within_24h_pct: enough ? Math.round((in24 / total) * 100) : null,
+    within_24h_pct_floor: enough ? Math.round((in24 / (total + unclear.filter(late).length)) * 100) : null,
+    median_h: done.length >= MIN_SAMPLE ? quantile(done, 0.5) : null,
+    unclear_unanswered: unclear.length,
+  };
+}
+
+// ②-b — 답이 필요했던 미답인데 «답변 필요» 표시가 없는 스레드(첫 가져오기 이전 메일). 오래된 순 — 목록은 앞에서 30건
+function olderUnanswered(waits) {
+  const rows = waits.filter((w) => w.kind === 'open' && !w.replyNeeded).sort((a, b) => a.startedAt - b.startedAt || a.threadId - b.threadId);
+  return { threadIds: [...new Set(rows.map((w) => w.threadId))] };
 }
 
 // 실제 기간 — 첫 가져오기 300통 상한에 걸린 폴더가 있으면 그 폴더의 가장 오래된 메일이 시작점이다(§13 비차단).
@@ -192,15 +235,8 @@ async function computeWorkCheck({ businessId, userId, now = Date.now() }) {
 
   if (sync.accounts > 0) {
     periodStart = await coverageStart(businessId, accountIds, fromMs);
-    const msgs = await humanMessages(businessId, accountIds, fromMs - 14 * DAY);
-    const waits = [];
-    for (const list of groupByThread(msgs).values()) for (const w of waitsOf(list, periodStart)) waits.push(w);
-    const done = waits.filter((w) => w.hours !== null).map((w) => w.hours).sort((a, b) => a - b);
-    metrics.waits = waits.length;
-    metrics.replied = done.length;
-    metrics.replied_24h = done.filter((h) => h <= 24).length;
-    metrics.within_24h_pct = waits.length >= MIN_SAMPLE ? Math.round((metrics.replied_24h / waits.length) * 100) : null;
-    metrics.median_h = done.length >= MIN_SAMPLE ? quantile(done, 0.5) : null;
+    const s = summarizeWaits(await requestWaits({ businessId, accountIds, fromMs: periodStart }), now);
+    Object.assign(metrics, s);
   }
 
   // 회의 시간 — 내가 만든 일정만(§13-6), 반복 원본·종일·12시간 넘는 일정 제외. 주 평균.
@@ -222,6 +258,7 @@ async function computeWorkCheck({ businessId, userId, now = Date.now() }) {
   metrics.my_open_tasks = Number(tk.open_n || 0);
   metrics.my_overdue_tasks = metrics.my_open_tasks >= TASK_MIN ? Number(tk.overdue_n || 0) : null;
 
+  metrics.def = METRICS_DEF;
   metrics.accounts = sync.accounts;
   metrics.period_days = Math.max(1, Math.round((now - periodStart) / DAY));
   return { metrics, period_start: new Date(periodStart), period_end: new Date(now), sync, accountIds };
@@ -229,7 +266,7 @@ async function computeWorkCheck({ businessId, userId, now = Date.now() }) {
 
 // 스냅샷 metrics 는 이 키만 저장한다(§13 비차단 — 화이트리스트). 제목·주소·본문 없음.
 const METRIC_KEYS = [
-  'waits', 'replied', 'replied_24h', 'within_24h_pct', 'median_h',
+  'def', 'waits', 'replied', 'replied_24h', 'within_24h_pct', 'within_24h_pct_floor', 'median_h', 'unclear_unanswered',
   'reply_needed', 'reply_needed_over_3d', 'older_unanswered',
   'meetings', 'meeting_hours_week', 'my_open_tasks', 'my_overdue_tasks', 'accounts', 'period_days',
 ];
@@ -240,6 +277,6 @@ function pickMetrics(m) {
 }
 
 module.exports = {
-  waitsOf, quantile, syncStateOf, liveCounts, computeWorkCheck, pickMetrics, METRIC_KEYS,
-  CLEARED_REASONS, MIN_SAMPLE, DAYS,
+  waitsOf, needsReply, requestWaits, summarizeWaits, quantile, syncStateOf, liveCounts, computeWorkCheck, pickMetrics, METRIC_KEYS,
+  METRICS_DEF, MIN_SAMPLE, DAYS,
 };

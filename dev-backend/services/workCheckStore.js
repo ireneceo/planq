@@ -8,7 +8,7 @@
 //   기록은 workspacePurge·accountAnonymize·forgetMember 가 지운다).
 const { Op } = require('sequelize');
 const { WorkCheckSnapshot, User } = require('../models');
-const { computeWorkCheck, liveCounts, pickMetrics } = require('./workCheck');
+const { computeWorkCheck, liveCounts, pickMetrics, METRICS_DEF } = require('./workCheck');
 const { accessibleAccountIds } = require('./mailIdentity');
 const { pickPrescriptions } = require('../config/workCheckPrescriptions');
 const { filterAliveRows } = require('./workspaceAlive');
@@ -38,6 +38,18 @@ async function ensureFirstResult(businessId, userId, now = Date.now()) {
   });
 }
 
+const metricsOf = (row) => { const m = row && row.metrics; if (typeof m !== 'string') return m || {}; try { return JSON.parse(m) || {}; } catch { return {}; } };
+const sameDef = (row) => Number(metricsOf(row).def || 1) === METRICS_DEF;
+
+// 최근 결과가 옛 정의면 새 정의로 한 번 다시 센다(하루 1번 제한과 무관 · 잠금 안에서 다시 확인). 옛 행은 남긴다.
+async function refreshOldDef(businessId, userId, now = Date.now()) {
+  return withPersonLock(businessId, userId, async () => {
+    const have = await latestResult(businessId, userId);
+    if (!have || sameDef(have)) return have;
+    return saveResult({ businessId, userId, source: 'weekly', now });
+  });
+}
+
 const RESULT_SOURCES = ['first', 'weekly', 'manual'];
 const DAY = 24 * 3600 * 1000;
 
@@ -57,6 +69,7 @@ async function saveResult({ businessId, userId, source, now = Date.now() }) {
     reply_needed: live.reply_needed.count,
     reply_needed_over_3d: live.reply_needed.over_3d,
     older_unanswered: live.older_unanswered.count,
+    unclear_unanswered: live.unclear_unanswered,
   });
   return WorkCheckSnapshot.create({
     business_id: businessId, user_id: userId, source,
@@ -165,8 +178,8 @@ async function runWeekly(app, now = Date.now()) {
       const row = await saveResult({ businessId: v.business_id, userId: v.user_id, source: 'weekly', now });
       const cur = (row.metrics && row.metrics.reply_needed || 0) + (row.metrics && row.metrics.older_unanswered || 0);
       let diff = null;
-      if (prev && prev.metrics) {
-        const pm = typeof prev.metrics === 'string' ? JSON.parse(prev.metrics) : prev.metrics;
+      if (prev && prev.metrics && sameDef(prev)) {   // 정의가 다른 숫자끼리는 «지난주보다» 를 말하지 않는다
+        const pm = metricsOf(prev);
         const before = (pm.reply_needed || 0) + (pm.older_unanswered || 0);
         if (before !== cur) diff = cur < before ? `-${before - cur}` : `+${cur - before}`;
       }
@@ -183,7 +196,7 @@ async function forgetMember(businessId, userId) {
 }
 
 module.exports = {
-  ensureFirstResult,
+  ensureFirstResult, refreshOldDef, metricsOf, sameDef,
   RESULT_SOURCES, latestResult, saveResult, touchVisit, markPending, clearPending,
   interestsOf, addInterest, notifyInApp, runPendingTick, runWeekly, forgetMember,
 };

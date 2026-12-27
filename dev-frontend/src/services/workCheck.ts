@@ -3,8 +3,8 @@ import { apiFetch } from '../contexts/AuthContext';
 
 export interface WorkCheckThreadRow { id: number; subject: string; last_message_at: string | null }
 export interface WorkCheckMetrics {
-  waits?: number; replied?: number; replied_24h?: number; within_24h_pct?: number | null; median_h?: number | null;
-  reply_needed?: number; reply_needed_over_3d?: number; older_unanswered?: number;
+  waits?: number; replied?: number; replied_24h?: number; within_24h_pct?: number | null; within_24h_pct_floor?: number | null; median_h?: number | null;
+  reply_needed?: number; reply_needed_over_3d?: number; older_unanswered?: number; unclear_unanswered?: number; def?: number;
   meetings?: number; meeting_hours_week?: number | null; my_open_tasks?: number; my_overdue_tasks?: number | null;
   accounts?: number; period_days?: number;
 }
@@ -15,7 +15,7 @@ export interface WorkCheckState {
   state: 'connect' | 'reading' | 'ready';
   sync: { accounts: number; inbox_done: number; sent_done: number; errors: number };
   latest: WorkCheckSnapshotView | null;
-  live: { reply_needed: { count: number; over_3d: number; items: WorkCheckThreadRow[] }; older_unanswered: { count: number; items: WorkCheckThreadRow[] } } | null;
+  live: { reply_needed: { count: number; over_3d: number; items: WorkCheckThreadRow[] }; older_unanswered: { count: number; items: WorkCheckThreadRow[] }; unclear_unanswered: number } | null;
   metrics: WorkCheckMetrics;
   min_sample: number;
   prescriptions: { key: string; path: string }[];

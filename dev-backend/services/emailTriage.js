@@ -800,7 +800,13 @@ function threadFieldsForInbound({ isNew, thread, tr, replyNeeded, ruleReason, me
   return reopen;
 }
 
+// 이 기준으로 분류됐으면 «답변 필요» 로 판정된 것이다(replyVerdict 의 ok 기준 + 상대 행동 도착).
+//   첫 가져오기는 reply_needed 를 끄고 기준만 남기므로, 지난 메일이 «답할 메일이었나» 는 이 목록으로 가른다(services/workCheck).
+//   replyVerdict 에 ok 기준을 더하면 여기도 더한다.
+const REPLY_NEEDED_CRITERIA = ['thread_reply', 'known_contact', 'direct_request', 'bcc_request', 'inbound_action'];
+
 module.exports = {
+  REPLY_NEEDED_CRITERIA,
   // 헤더 유틸은 emailHeaders 단일 원천 — 기존 호출부 호환을 위해 여기서도 그대로 내보낸다.
   TRIAGE_HEADER_KEYS,
   pickTriageHeaders,

@@ -52,6 +52,7 @@ async function run() {
   const results = [];
   let browser;
   try {
+    await require('/opt/planq/dev-backend/scripts/lib/work-check-fixture').ensureOlder(require('/opt/planq/dev-backend/models'));
     ({ browser } = await b.launch());
 
     // ① 결과 화면
@@ -63,7 +64,7 @@ async function run() {
       const details = [];
       const ov = await page.evaluate(overflowProbe);
       if (ov.sw > ov.vw + 1) fails.push(`가로 넘침 ${ov.sw} > ${ov.vw}`);
-      for (const sel of ['[data-testid="workcheck-cards"]', '[data-testid="workcheck-card-reply-needed"]', '[data-testid="workcheck-older"]', '[data-testid="workcheck-paid"]', '[data-testid="workcheck-run"]', '[data-testid="workcheck-already-replied"]']) {
+      for (const sel of ['[data-testid="workcheck-cards"]', '[data-testid="workcheck-card-reply-needed"]', '[data-testid="workcheck-unclear"]', '[data-testid="workcheck-older"]', '[data-testid="workcheck-paid"]', '[data-testid="workcheck-run"]', '[data-testid="workcheck-already-replied"]']) {
         const p = await page.evaluate(visibleProbe, sel);
         details.push(`${sel.replace(/\[data-testid="|"\]/g, '')} ${p.found ? (p.visible ? '보임' : '가려짐') : '없음'}${p.found ? ` ${p.left}~${p.right}/${p.vw}` : ''}`);
         if (!p.found || !p.visible) fails.push(`${sel} ${p.found ? '가려짐' : '없음'}`);

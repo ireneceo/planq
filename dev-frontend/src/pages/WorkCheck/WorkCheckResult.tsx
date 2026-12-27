@@ -129,6 +129,13 @@ const WorkCheckResult: React.FC<Props> = ({ businessId, data, reload }) => {
         )}
       </Cards>
 
+      {(data.live?.unclear_unanswered ?? 0) > 0 && (
+        <Hint data-testid="workcheck-unclear" style={{ margin: '0 0 16px' }}>
+          {t('result.unclear', { count: data.live?.unclear_unanswered ?? 0 })}{' '}
+          <LinkBtn type="button" onClick={() => navigate('/mail?folder=uncertain')}>{t('result.unclearOpen')}</LinkBtn>
+        </Hint>
+      )}
+
       <Section id="older" data-testid="workcheck-older">
         <SectionTitle>{t('result.olderTitle', { count: older?.count ?? 0 })}</SectionTitle>
         <SectionSub>{t('result.olderSub')}</SectionSub>

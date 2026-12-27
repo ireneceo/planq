@@ -17,12 +17,16 @@ const store = require('../services/workCheckStore');
 const { pickPrescriptions, pickAutomations, INTEREST_KEYS } = require('../config/workCheckPrescriptions');
 
 const guard = [authenticateToken, checkBusinessAccess, requireMenu('qmail', 'read')];
-const parseJson = (v) => { if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return null; } };
+// 옛 정의로 센 칸은 비워 보낸다 — 새 숫자와 나란히 두면 좋아졌다/나빠졌다로 읽힌다
+const metricsView = (row) => {
+  const m = store.metricsOf(row);
+  return store.sameDef(row) ? m : { ...m, waits: undefined, replied_24h: undefined, within_24h_pct: null, older_unanswered: undefined };
+};
 
 const resultView = (row) => row && ({
   id: row.id, source: row.source, created_at: row.created_at,
   period_start: row.period_start, period_end: row.period_end,
-  metrics: parseJson(row.metrics) || {},
+  metrics: metricsView(row),
 });
 
 router.get('/:businessId', ...guard, async (req, res, next) => {
@@ -36,6 +40,8 @@ router.get('/:businessId', ...guard, async (req, res, next) => {
     let latest = await store.latestResult(businessId, userId);
     if (sync.accounts > 0 && sync.ready && !latest) {
       latest = (await store.ensureFirstResult(businessId, userId)).row;
+    } else if (sync.accounts > 0 && sync.ready && !store.sameDef(latest)) {
+      latest = await store.refreshOldDef(businessId, userId);
     } else if (sync.accounts > 0 && !sync.ready && !latest) {
       await store.markPending(businessId, userId);
     }
@@ -52,7 +58,7 @@ router.get('/:businessId', ...guard, async (req, res, next) => {
     const latestView = resultView(latest);
     const merged = latestView ? {
       ...latestView.metrics,
-      ...(live ? { reply_needed: live.reply_needed.count, reply_needed_over_3d: live.reply_needed.over_3d, older_unanswered: live.older_unanswered.count } : {}),
+      ...(live ? { reply_needed: live.reply_needed.count, reply_needed_over_3d: live.reply_needed.over_3d, older_unanswered: live.older_unanswered.count, unclear_unanswered: live.unclear_unanswered } : {}),
     } : {};
     const today = latest && (Date.now() - new Date(latest.created_at).getTime()) < 24 * 3600 * 1000 && latest.source === 'manual';
 
@@ -63,6 +69,7 @@ router.get('/:businessId', ...guard, async (req, res, next) => {
       live: live && {
         reply_needed: live.reply_needed,
         older_unanswered: live.older_unanswered,
+        unclear_unanswered: live.unclear_unanswered,
       },
       metrics: merged,
       min_sample: MIN_SAMPLE,

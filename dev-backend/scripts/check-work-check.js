@@ -10,6 +10,7 @@ const { sequelize } = require('../config/database');
 const { accessibleAccountIds } = require('../services/mailIdentity');
 
 const BASE = process.env.API_BASE || 'http://127.0.0.1:3003';
+const store = require('../services/workCheckStore');
 const WS = 6;
 let fail = 0; let pass = 0;
 function check(name, ok, detail) {
@@ -38,6 +39,7 @@ async function login(as, ws) {
 }
 
 (async () => {
+  await require('./lib/work-check-fixture').ensureOlder(M, WS);
   const owner = await login('owner', WS);
   const member = await login('member', WS);
   const client = await login('client', WS);
@@ -103,9 +105,22 @@ async function login(as, ws) {
     console.log('SKIP 이미 답했어요 — ws 6 owner 에 오래된 미답이 없음');
   }
 
+  // ⑨ 정의가 바뀌기 전 기록(def 없음) — GET 한 번에 새 정의로 다시 세고, 표의 옛 행은 두 칸을 비운다. 또 열어도 다시 안 센다
+  const oldRow = await M.WorkCheckSnapshot.create({ business_id: WS, user_id: owner.id, source: 'weekly', created_at: new Date(),
+    metrics: { waits: 66, replied: 6, replied_24h: 2, within_24h_pct: 3, older_unanswered: 54, median_h: 81.7 } });
+  const cnt = () => M.WorkCheckSnapshot.count({ where: { business_id: WS, user_id: owner.id, source: { [Op.in]: store.RESULT_SOURCES } } });
+  const c0 = await cnt();
+  const [, o1] = await api(owner.tok, 'GET', `/api/work-check/${WS}`);
+  const c1 = await cnt();
+  await api(owner.tok, 'GET', `/api/work-check/${WS}`);
+  const c2 = await cnt();
+  const oh = o1.data.history.find((h) => h.id === oldRow.id);
+  check('옛 정의 → 한 번만 다시 셈', c1 === c0 + 1 && c2 === c1 && o1.data.latest.metrics.def === 2, `${c0} → ${c1} → ${c2} · def ${o1.data.latest.metrics.def}`);
+  check('옛 행의 비율·오래된 미답은 비움', !!oh && oh.metrics.within_24h_pct === null && oh.metrics.older_unanswered === undefined && oh.metrics.median_h === 81.7);
+  await M.WorkCheckSnapshot.destroy({ where: { id: [oldRow.id, o1.data.latest.id] } });
+
   // ⑧ 알림은 앱 안에서만 — 메일·푸시 0 · 재알림 메일 꺼짐
   const since = new Date(Date.now() - 1000);
-  const store = require('../services/workCheckStore');
   await store.notifyInApp({ businessId: WS, userId: owner.id, kind: 'weekly', vars: { n: 3, diff: '-1' } });
   const nrow = await M.Notification.findOne({ where: { user_id: owner.id, business_id: WS, link: '/work-check', created_at: { [Op.gte]: since } }, order: [['id', 'DESC']] });
   check('앱 안 알림 1건', !!nrow);
