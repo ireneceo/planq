@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 사무실 도착 알림 · 자동 출근 · 퇴근 묻기 회귀 검사 — 실제 HTTP(3003) + dev DB (docs/ATTENDANCE_ARRIVAL_DESIGN.md)
-//   ws 6 시험 계정(owner·member·member2). 잠깐 바꿨다 되돌리는 것: ws 6 의 시간대·근무시간·사무실 확인 설정 · 시험 사무실 주소 1건 ·
+//   ws 6 시험 계정(owner·member·member2). 잠깐 바꿨다 되돌리는 것: ws 6 의 시간대·근무시간·사무실 확인 설정 · 시험 사무실 주소 1건 · 시험 멤버의 «유연» 근무 일정 1줄 ·
 //   member2 의 오늘 근태·활동·근태 알림(오늘 기록이 없는 시험 멤버만 고른다) · member2 의 근태 설정 두 칸.
 //   접속 주소는 X-Forwarded-For 로 흉내 낸다(서버 trust proxy 1). 사용: node scripts/check-attendance-arrival.js
 //   SIGNAL=presence 를 주면 첫 실제 신호를 위젯 대신 «뒤에서 하는 확인»(POST /presence)으로 보낸다 — 서버가 사람마다 5분에 한 번만 봐서 한 번에 하나만 잰다.
@@ -58,7 +58,7 @@ function daytimeZone() {
   const u2 = await M.User.findByPk(m2.id); const savedU = { attendance_prompt_on: u2.attendance_prompt_on, attendance_auto_office: u2.attendance_auto_office };
   const arr = require('../services/attendanceArrival'); const A = require('../services/attendanceTransition');
   const t0 = new Date(Date.now() - 1000);
-  let netId = null; const device = `chk${crypto.randomBytes(8).toString('hex')}`; let workDate = null; let clean = false;
+  let netId = null; let flexId = null; const device = `chk${crypto.randomBytes(8).toString('hex')}`; let workDate = null; let clean = false;
   const mine = () => ({ business_id: WS, user_id: m2.id, work_date: workDate });
   const notes = (type) => M.Notification.findAll({ where: { user_id: m2.id, event_kind: 'attendance', entity_type: type, created_at: { [Op.gte]: t0 } } });
   const wipeDay = async () => {
@@ -71,10 +71,15 @@ function daytimeZone() {
   const setBiz = (p) => M.Business.update(p, { where: { id: WS } });
   const setU = (p) => M.User.update(p, { where: { id: m2.id } });
   try {
-    await setBiz({ timezone: zone, work_hours: null });
+    // 기본 근무 요일은 월~금 — 주말에 돌리면 «쉬는 날» 이라 묻지 않아 헛빨강 5건(2026-12-27 일요일). 주말이면 매일 근무로 둔다(9시 시작 → 묻는 창 07~20시 = 기본과 같음)
+    const weekend = [0, 6].includes(new Date(`${zoneToday}T00:00:00Z`).getUTCDay());
+    await setBiz({ timezone: zone, work_hours: weekend ? Object.fromEntries(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map((d) => [d, [9, 20]])) : null });
     workDate = await A.todayFor(WS);
     if (await M.AttendanceDay.count({ where: mine() })) throw new Error('오늘 기록이 이미 있다 — 지우지 않고 멈춘다');
     clean = true; await wipeDay();
+    // 시험 워크스페이스에 고정 근무(월~금)가 걸려 있으면 그쪽이 먼저라 위 근무시간이 안 먹는다 — 도는 동안 이 멤버만 «유연»
+    if (await M.AttendanceSchedule.count({ where: { business_id: WS, user_id: m2.id } })) throw new Error('이 멤버에게 따로 정한 근무 일정이 있다 — 건드리지 않고 멈춘다');
+    flexId = (await M.AttendanceSchedule.create({ business_id: WS, user_id: m2.id, effective_from: workDate, mode: 'flex', created_by: owner.id })).id;
     await setU({ attendance_prompt_on: true, attendance_auto_office: false });
     await setBiz({ attendance_office_mode: 'off', attendance_office_arrival: false });
 
@@ -273,6 +278,7 @@ function daytimeZone() {
     check('남의 워크스페이스 used 거절', (await api(m2.tok, 'GET', '/api/widget/used?business_id=1')).s === 403);
   } catch (e) { fail += 1; console.error('FAIL 중단', e.message); } finally {
     if (clean) await wipeDay();
+    if (flexId) await M.AttendanceSchedule.destroy({ where: { id: flexId } });
     if (netId) await api(owner.tok, 'DELETE', `/api/attendance/office-networks/${netId}`, { business_id: WS });
     await setBiz(saved); await setU(savedU);
     await M.WidgetToken.update({ revoked_at: new Date(), revoked_reason: 'admin' }, { where: { user_id: m2.id, device_id: device } });
