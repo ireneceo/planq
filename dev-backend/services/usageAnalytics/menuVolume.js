@@ -8,7 +8,7 @@ const { MENU_KEYS, MENU_TRACKING_FROM } = require('../../config/usageMenus');
 const { localDate, addDays } = require('./tz');
 const aiWork = require('./aiWork');
 const menuWork = require('./menuWork');
-const { excludedMap } = require('./report');
+const { excludedMap, visitScope } = require('./report');
 const { isExcludedAction, menuOfAction, prefixOf } = require('../../config/menuActions');
 const { taskFlow } = require('./taskFlow');
 
@@ -93,9 +93,12 @@ async function menuVolume({ days = 30, businessId = null, includeExcluded = fals
     const human = (c.measure === 'made' && (c.kind === 'human' || c.kind === 'unsplit')) || (c.measure === 'touched' && c.kind === 'human');
     if (human) m.bizUse.set(c.biz, (m.bizUse.get(c.biz) || 0) + c.n);
   }
-  // 메뉴 «열기» 날 수(처리방침 1.6 시행일 뒤에만 쌓인다)
+  // 메뉴 «열기» 날 수(처리방침 1.6 시행일 뒤에만 쌓인다) — 접속 기록이라 «실고객만» 에서 플랫폼 관리자 사람을 뺀다.
+  //   위의 만든 것·손댄 것은 사람 칸이 없는 집계라 관리자가 한 일이 섞인다(화면 문구 menus.adminMixed)
+  const vs = await visitScope({ excluded, includeExcluded: includeExcluded || onlyExcluded });
+  const noAdmin = vs.mode === 'real' ? 'AND user_id NOT IN (:vsAd)' : '';
   const opened = new Map((await q(`SELECT menu_key menu, COUNT(DISTINCT usage_date) d FROM usage_menu_daily
-      WHERE usage_date >= :since AND usage_date <= :until AND business_id IN (:ids) GROUP BY menu_key`, { since, until, ids }))
+      WHERE usage_date >= :since AND usage_date <= :until AND business_id IN (:ids) ${noAdmin} GROUP BY menu_key`, { since, until, ids, ...vs.repl }))
     .map((r) => [r.menu, Number(r.d)]));
 
   for (const key of ROW_KEYS) {

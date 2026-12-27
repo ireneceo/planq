@@ -4,6 +4,7 @@
 // 시험 계정(ws 6 owner·member1·member2·client / admin) — dev-login 서명 코드.
 // 만드는 것은 전부 2030년 날짜(현재 숫자와 섞이지 않게) — 끝에 지운다. 시각을 넣어야 하는 사례는 서비스 함수를 직접 부른다(같은 함수를 라우트가 부른다).
 // 4차(메뉴별 사용량 · menu_work_daily) 검증 사례 = 여기 41~48 (설계 문서 «4차» 검증 사례) · 49 업무 흐름(2026-12-22).
+// 제외 규칙(면제 워크스페이스 + 플랫폼 관리자 «사람» · 2026-12-27) = 여기 51~58.
 // 사용: node scripts/check-usage-stats.js [--control]   (--control = 양성 대조: 안내방·면제 제외를 뺀 계산이 숫자를 뒤집는지)
 require('dotenv').config({ quiet: true });
 const crypto = require('crypto');
@@ -59,6 +60,7 @@ async function cleanup() {
   await sequelize.query("DELETE FROM menu_work_daily WHERE usage_date >= '2030-01-01'");
   await sequelize.query("DELETE FROM usage_rollup_days WHERE usage_date >= '2030-01-01' AND rollup = 'menu_work'");
   await sequelize.query("DELETE FROM audit_logs WHERE business_id = :biz AND created_at >= '2030-01-01'", { replacements: { biz: WS } });
+  await sequelize.query("DELETE FROM business_members WHERE created_at = '2030-06-01 00:00:00' AND user_id IN (14, :m1, :m2)", { replacements: { m1: M1, m2: M2 } }); // 51~58 이 심은 멤버(표시 = 만든 시각)
   await sequelize.query("DELETE FROM attendance_events WHERE business_id = :biz AND at >= '2030-01-01'", { replacements: { biz: WS } });
   await sequelize.query("DELETE FROM attendance_days WHERE business_id = :biz AND work_date >= '2030-01-01'", { replacements: { biz: WS } });
 }
@@ -197,14 +199,13 @@ async function main() {
   // ── 8. 흐름 — dev 실데이터 손 SQL 대조(14일 안 첫 업무)
   const now = new Date();
   const f = await report.funnel({ from: '2026-09-01', to: localDate(now, 'UTC'), now });
-  const ex = await (async () => { const m = new Set((await require('../services/billingExemptView').exemptBusinessIds()).map(Number));
-    for (const x of await q("SELECT b.id FROM businesses b JOIN users u ON u.id = b.owner_id WHERE u.platform_role = 'platform_admin'")) m.add(Number(x.id)); return m; })();
+  const ex = new Set((await require('../services/billingExemptView').exemptBusinessIds()).map(Number)); // 관리자 소유는 빼지 않는다(12-27)
   const coh = (await q("SELECT id, created_at FROM businesses WHERE created_at >= '2026-09-01'")).filter((b) => !ex.has(Number(b.id)));
   const mature = coh.filter((b) => now - new Date(b.created_at) >= 14 * 86400000);
   const ft = new Map((await q("SELECT business_id b, reached_at at FROM adoption_milestones WHERE user_id = 0 AND milestone_key = 'first_task'")).map((x) => [Number(x.b), new Date(x.at)]));
   const reached = mature.filter((b) => ft.has(Number(b.id)) && ft.get(Number(b.id)) - new Date(b.created_at) <= 14 * 86400000).length;
   const step = f.steps.find((s) => s.key === 'first_task');
-  check('8 코호트 = 면제·관리자 소유 뺀 수', f.cohort === coh.length, `${f.cohort} vs ${coh.length} (제외 ${f.excluded})`);
+  check('8 코호트 = 면제만 뺀 수(관리자 소유 포함)', f.cohort === coh.length, `${f.cohort} vs ${coh.length} (제외 ${f.excluded})`);
   check('8 첫 업무 14일 분모·도달 = 손 SQL', step.d14.denom === mature.length && step.d14.reached === reached, `${step.d14.denom}/${step.d14.reached} vs ${mature.length}/${reached}`);
   check('8 분모 10 미만이면 비율 null', f.steps.every((s) => ['d7', 'd14', 'd30'].every((w) => s[w].denom >= 10 || s[w].rate === null)));
 
@@ -274,7 +275,7 @@ async function main() {
   check('12 대표 403 · 관리자 200', so === 403 && sa === 200, `${so} ${sa}`);
   const [sw, , tw] = await api(tokAdmin, 'GET', `/api/admin/usage-stats/workspaces/${WS}?days=400`);
   const title = (await q("SELECT title FROM tasks WHERE business_id = :b AND title NOT LIKE '[확인용 usage]%' ORDER BY id DESC LIMIT 1", { b: WS }))[0];
-  const room = (await q("SELECT title name FROM conversations WHERE business_id = :b AND title IS NOT NULL AND title <> '' ORDER BY id DESC LIMIT 1", { b: WS }))[0];
+  const room = (await q("SELECT title name FROM conversations WHERE business_id = :b AND title IS NOT NULL AND title <> '' AND (SELECT CONCAT_WS(' ', name, brand_name) FROM businesses WHERE id = :b) NOT LIKE CONCAT('%', title, '%') ORDER BY id DESC LIMIT 1", { b: WS }))[0]; // 워크스페이스 이름과 겹치는 방 이름은 헛빨강
   check('12 멤버 화면 200 · 업무 제목·방 이름 없음', sw === 200 && !(title && tw.includes(title.title)) && !(room && tw.includes(room.name)), `${sw}`);
   const ws6 = ja && ja.data && ja.data.rows.find((x) => x.business_id === WS);
   check('12 워크스페이스 표에 ws6 접속일 ≥ 1', ws6 && ws6.active_days >= 1, ws6 ? JSON.stringify({ d: ws6.active_days, v: ws6.visits, j: ws6.members_joined }) : 'none');
@@ -458,7 +459,7 @@ async function main() {
   // 50. «오늘 접속한 사람» — 제외한 곳에서만 온 사람 수(2026-12-22): 실고객 + 빠진 사람 = 전체(사람 단위) · 전체·날짜별 표에는 0
   // 사례를 심는다(없으면 0+0 으로 헛통과) — 제외한 곳에만 온 사람 1 + 실고객 쪽(ws6)에도 온 member1 1. 이미 있는 줄은 건드리지 않는다.
   const ex50 = [...(await require('../services/usageAnalytics/report').excludedMap()).keys()];
-  const [only50] = await q(`SELECT u.id FROM users u WHERE u.is_ai = 0 AND NOT EXISTS (SELECT 1 FROM usage_daily d WHERE d.user_id = u.id AND d.usage_date = :d) LIMIT 1`, { d: today });
+  const [only50] = await q(`SELECT u.id FROM users u WHERE u.is_ai = 0 AND u.platform_role <> 'platform_admin' AND NOT EXISTS (SELECT 1 FROM usage_daily d WHERE d.user_id = u.id AND d.usage_date = :d) LIMIT 1`, { d: today });
   await recordPing({ userId: M1, businessId: WS });
   const [b50] = await q('SELECT id FROM businesses WHERE id IN (:ex) AND id NOT IN (SELECT business_id FROM usage_daily WHERE usage_date = :d) LIMIT 1', { ex: [...ex50, 0], d: today });
   const [, z50] = await api(tokAdmin, 'GET', '/api/admin/usage-stats/people?days=7&today_only=1');
@@ -472,6 +473,7 @@ async function main() {
   check('50 심은 두 명 중 제외한 곳에만 온 1명만 셈', !!(b50 && only50) && r50.data.counts.excluded_today === z50.data.counts.excluded_today + 1, `${z50.data.counts.excluded_today} → ${r50.data.counts.excluded_today}`);
   if (b50 && only50) await sequelize.query("DELETE FROM usage_daily WHERE usage_date = :d AND business_id = :b AND user_id IN (:us) AND platform = 'app'", { replacements: { d: today, b: b50.id, us: [only50.id, M1] } });
   check('50 전체·날짜별 표에는 빠진 사람 0', a50.data.counts.excluded_today === 0 && d50.data.counts.excluded_today === 0);
+  await excludeRule();
   // 48. 탈퇴 연결 없음(사람 칸 없음) · 워크스페이스 정리·13개월 정리는 지운다
   await sequelize.query("INSERT INTO menu_work_daily (usage_date, business_id, menu_key, measure, by_kind, n) VALUES ('2011-01-01', :b, 'task', 'made', 'human', 1), ('2030-05-01', 999999999, 'task', 'made', 'human', 1)", { replacements: { b: WS } });
   await deleteWorkspaceUsage(999999999);
@@ -482,6 +484,82 @@ async function main() {
 
   await cleanup();
   console.log(`\n${pass} PASS · ${fail} FAIL`);
+}
+
+// ── 51~58. 제외 규칙(2026-12-27 · 지메이트 재현) — 2030-06-15 에 심고 그 날을 «오늘» 로 읽는다(그 창에는 심은 줄뿐이라 숫자가 정확히 정해진다)
+//   A = 주인이 관리자 · 면제 아님(지메이트형) · B = 남의 실고객 곳에 관리자가 멤버 · X = 면제한 곳
+async function excludeRule() {
+  const { peopleDays } = require('../services/usageAnalytics/people');
+  const { trend } = require('../services/usageAnalytics/trend');
+  const { menuVolume } = require('../services/usageAnalytics/menuVolume');
+  const activity = require('../services/usageAnalytics/activity');
+  const D = '2030-06-15'; const Y = '2030-06-14'; const now = kst(`${D}T12:00:00`);
+  const exempt = [...(await report.excludedMap()).keys()];
+  const [a] = await q(`SELECT b.id, b.owner_id FROM businesses b JOIN users u ON u.id = b.owner_id WHERE u.platform_role = 'platform_admin' AND b.deleted_at IS NULL
+      AND b.owner_id NOT IN (:us) AND b.id NOT IN (:ex) AND NOT EXISTS (SELECT 1 FROM business_members m WHERE m.business_id = b.id AND m.user_id IN (:us)) ORDER BY b.id DESC LIMIT 1`, { ex: [...exempt, 0], us: [OWNER, M1, M2, 14] });
+  const [x] = await q('SELECT id FROM businesses WHERE id IN (:ex) AND deleted_at IS NULL LIMIT 1', { ex: [...exempt, 0] });
+  const admins = await report.adminUserIds();
+  if (!a || !x || !admins.includes(14) || [OWNER, M1, M2].some((u) => admins.includes(u))) { check('51 사례 준비(관리자 소유·면제 아닌 곳 · 면제한 곳)', false, JSON.stringify({ a, x })); return; }
+  const A = Number(a.id); const BOSS = Number(a.owner_id); const B = 7; const X = Number(x.id); const ADM = 14;
+  const base = (await report.workspaceTable({ days: 7, includeExcluded: true, now })).rows.find((w) => w.business_id === A);
+  for (const uid of [ADM, M1, M2]) await sequelize.query("INSERT INTO business_members (business_id, user_id, role, joined_at, created_at, updated_at) VALUES (:b, :u, 'member', '2030-06-01', '2030-06-01', '2030-06-01')", { replacements: { b: A, u: uid } });
+  // [날, 곳, 사람, 방문, 활동 초]
+  const seed = [[D, A, BOSS, 3, 100], [D, A, M1, 2, 200], [D, A, M2, 1, 300], [D, B, OWNER, 4, 400], [D, B, ADM, 5, 500], [Y, B, ADM, 1, 50], [D, X, M1, 7, 700], [D, X, ADM, 6, 600]];
+  for (const [d, b, u, v, sec] of seed) {
+    await sequelize.query("INSERT INTO usage_daily (usage_date, business_id, user_id, platform, visits, first_at, last_at) VALUES (:d, :b, :u, 'web', :v, :at, :at)", { replacements: { d, b, u, v, at: kst(`${d}T${u === ADM ? '11' : '09'}:00:00`) } });
+    await sequelize.query('INSERT INTO usage_hourly (usage_date, business_id, user_id, hour, active_seconds) VALUES (:d, :b, :u, 9, :s)', { replacements: { d, b, u, s: sec } });
+  }
+  await sequelize.query("INSERT INTO usage_menu_daily (usage_date, business_id, user_id, menu_key, opens) VALUES (:y, :b, :boss, 'task', 1), (:d, :b, :m, 'task', 1)", { replacements: { y: Y, d: D, b: A, boss: BOSS, m: M1 } });
+  await sequelize.query("INSERT INTO ai_work_daily (usage_date, business_id, user_id, domain, by_kind, n) VALUES (:d, :b, :boss, 'task', 'external_ai', 5), (:d, :b, :m, 'task', 'human', 5)", { replacements: { d: D, b: A, boss: BOSS, m: M1 } });
+
+  const SC = { real: {}, all: { includeExcluded: true }, excluded: { onlyExcluded: true } };
+  const each = async (fn) => ({ real: await fn(SC.real), all: await fn(SC.all), excluded: await fn(SC.excluded) });
+  const P = await each((o) => peopleDays({ days: 7, todayOnly: true, now, ...o }));
+  const T = await each((o) => trend({ days: 7, now, ...o }));
+  const W = await each((o) => report.workspaceTable({ days: 7, now, ...o }));
+  const keys = (p) => p.people.map((r) => `${r.business_id}:${r.user_id}${r.excluded ? '/' + r.excluded : ''}`).sort().join(' ');
+  const want = (arr) => arr.sort().join(' ');
+  check('51 지메이트형 실고객만 = 멤버 2명(+B 주인) · 관리자 0', keys(P.real) === want([`${A}:${M1}`, `${A}:${M2}`, `${B}:${OWNER}`]), keys(P.real));
+  check('51 제외한 기록만 = 관리자 사람 + 면제한 곳(면제 까닭이 먼저)', keys(P.excluded) === want([`${A}:${BOSS}/platform_admin`, `${B}:${ADM}/platform_admin`, `${X}:${M1}/exempt`, `${X}:${ADM}/exempt`]), keys(P.excluded));
+  const last = (t) => t.daily[t.daily.length - 1]; const prev = (t) => t.daily[t.daily.length - 2];
+  check('51 추이 DAU 실고객 3 · 전체 5', last(T.real).dau === 3 && last(T.all).dau === 5, `${last(T.real).dau} ${last(T.all).dau}`);
+  const row = (w, b) => w.rows.find((r) => r.business_id === b);
+  const pick = (r) => r && [r.active_people, r.visits, r.active_days, r.active_seconds, r.person_days].join('/');
+  check('51 표에 관리자 소유 곳이 나오고 멤버 몫만(2명·방문 3·500초)', pick(row(W.real, A)) === '2/3/1/500/2' && row(W.real, A).excluded === null, pick(row(W.real, A)));
+  check('52 실고객 곳의 관리자 몫이 빠짐(B 1명·방문 4·1일·400초) · 전체는 들어감', pick(row(W.real, B)) === '1/4/1/400/1' && pick(row(W.all, B)) === '2/10/2/950/3', `${pick(row(W.real, B))} ${pick(row(W.all, B))}`);
+  check('52 마지막 접속도 관리자 것이 아님 · 관리자만 온 날은 0', new Date(row(W.real, B).last_seen_at).getTime() === kst(`${D}T09:00:00`).getTime() && prev(T.real).dau === 0 && prev(T.real).workspaces === 0 && prev(T.all).workspaces === 1, `${prev(T.real).workspaces} ${prev(T.all).workspaces}`);
+  check('53 면제한 곳은 실고객 표에 없고 제외 표에만 · 제외 표에 A·B 없음', !row(W.real, X) && !!row(W.excluded, X) && !row(W.excluded, A) && !row(W.excluded, B) && W.excluded.rows.every((r) => r.excluded === 'exempt'));
+  const sum = (f) => [f('real'), f('excluded'), f('all')];
+  const adds = ([r1, e1, a1]) => r1 + e1 === a1 && r1 > 0 && e1 > 0;
+  const c1 = sum((k) => P[k].counts.rows); const c2 = sum((k) => last(T[k]).visits); const c3 = sum((k) => last(T[k]).active_seconds);
+  check('54 줄 수·방문·활동 초: 실고객 + 제외 = 전체', adds(c1) && adds(c2) && adds(c3), JSON.stringify([c1, c2, c3]));
+  check('54 오늘 사람: 실고객 3 + 빠진 2 = 전체 5 · 전체·제외 보기의 빠진 수 0', P.real.counts.today === 3 && P.real.counts.excluded_today === 2 && P.all.counts.today === 5 && !P.all.counts.excluded_today && !P.excluded.counts.excluded_today, `${P.real.counts.today}+${P.real.counts.excluded_today} vs ${P.all.counts.today}`);
+  check('55 팀원 수에서 관리자 멤버를 빼고 7일 팀원 ≤ 팀원', row(W.real, A).members_joined === row(W.all, A).members_joined - 1 && row(W.all, A).members_joined === base.members_joined + 3 && row(W.real, A).members_active_7d === 2, `${row(W.real, A).members_joined} ${row(W.all, A).members_joined} ${row(W.real, A).members_active_7d}`);
+  const ai = await report.aiOverview({ days: 7, now });
+  check('56 관리자가 AI 로 만든 일은 그대로 셈(AI 탭·표 50%)', ai.total.ratio === 50 && row(W.real, A).ai_ratio === 50, `${ai.total.ratio} ${row(W.real, A).ai_ratio}`);
+  const mv = await each((o) => menuVolume({ days: 7, businessId: A, now, ...o }));
+  const od = (k) => mv[k].menus.find((m) => m.menu === 'task').opened_days;
+  check('56 메뉴 연 날은 관리자만 연 날이 빠짐(1) · 전체 2', od('real') === 1 && od('all') === 2, `${od('real')} ${od('all')}`);
+  // 57. 빈 목록 — 관리자 0 · 면제 0 이어도 오류 없이
+  const none = { excluded: new Map(), admins: [], now, days: 7 };
+  const e0 = await each((o) => peopleDays({ ...none, todayOnly: true, ...o })); const t0 = await each((o) => trend({ ...none, ...o }));
+  check('57 빈 목록 → 실고객 = 전체 7줄 · 제외 0줄', e0.real.counts.rows === 7 && e0.all.counts.rows === 7 && e0.excluded.counts.rows === 0 && last(t0.real).dau === 5 && last(t0.excluded).dau === 0, `${e0.real.counts.rows} ${e0.excluded.counts.rows}`);
+  const e1 = await peopleDays({ ...none, admins, todayOnly: true });
+  check('57 면제 0 · 관리자만 있어도 빠진 사람 2', e1.counts.excluded_today === 2, String(e1.counts.excluded_today));
+  // 57 대조 — 옛 규칙(관리자 소유 곳 통째 제외)이면 A 멤버가 사라지고, 사람 거르기를 빼면 관리자가 섞인다
+  const old = await peopleDays({ days: 7, todayOnly: true, now, excluded: new Map([...exempt.map((i) => [i, 'exempt']), [A, 'x']]) });
+  const nof = await peopleDays({ days: 7, todayOnly: true, now, admins: [] });
+  check('57 대조: 옛 규칙이면 A 0줄 · 사람 거르기 없으면 관리자 2줄', !old.people.some((r) => r.business_id === A) && nof.people.filter((r) => [BOSS, ADM].includes(r.user_id)).length === 2);
+  // 58. 지금 접속중·상세 — 숫자는 그대로, 사람 꼬리표만
+  online._clear();
+  for (const u of [BOSS, M1]) online.touch({ userId: u, businessId: A, platform: 'web', menu: null, active: true, nowMs: now.getTime() });
+  const on = await activity.onlineNow({ now, excluded: await report.excludedMap(), admins });
+  const w58 = on.workspaces.find((w) => w.business_id === A);
+  check('58 지금 접속중 합계 2 그대로 · 관리자 사람만 꼬리표', on.active === 2 && w58.excluded === null && w58.people.find((p) => p.user_id === BOSS).excluded === 'platform_admin' && w58.people.find((p) => p.user_id === M1).excluded === null);
+  const wm = await report.workspaceMembers(A, { days: 7, now });
+  const g = (u) => wm.members.find((m) => m.user_id === u);
+  check('58 상세는 관리자 숫자도 보이고 꼬리표', g(M1).platform_admin === false && g(ADM).platform_admin === true && (!g(BOSS) || (g(BOSS).platform_admin === true && g(BOSS).visits === 3)), JSON.stringify(wm.members.map((m) => [m.user_id, m.platform_admin, m.visits])));
+  online._clear();
 }
 
 main().then(() => sequelize.close().then(() => process.exit(fail ? 1 : 0)))

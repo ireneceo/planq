@@ -7,10 +7,10 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../../contexts/AuthContext';
 import { useTimeFormat } from '../../../hooks/useTimeFormat';
-import { Card, CardTitle, Dim, ErrLine, Hint, Tag, TitleRow } from './kit';
+import { Card, CardTitle, Dim, ErrLine, Hint, Tag, TitleRow, excludedKey } from './kit';
 
 export type OnlineState = 'active' | 'idle';
-export interface OnlinePerson { user_id: number; name: string | null; role: string | null; state: OnlineState; platforms: Array<{ platform: string; state: OnlineState }>; last_active_at: string | null; menu: string | null }
+export interface OnlinePerson { user_id: number; name: string | null; role: string | null; state: OnlineState; platforms: Array<{ platform: string; state: OnlineState }>; last_active_at: string | null; menu: string | null; excluded?: string | null }
 export interface OnlineWs { business_id: number; name: string | null; excluded: string | null; active: number; idle: number; people: OnlinePerson[] }
 export interface OnlineData { at: string; window_seconds: number; active: number; idle: number; workspaces: OnlineWs[] }
 
@@ -51,7 +51,7 @@ export default function OnlineCard({ onData }: { onData?: (d: OnlineData) => voi
             <Ws key={w.business_id} data-testid={`us-online-ws-${w.business_id}`}>
               <WsName title={w.name || ''}>
                 {w.name || t('usageStats.unnamed', { id: w.business_id })}
-                {w.excluded && <Tag>{t('usageStats.excluded')}</Tag>}
+                {w.excluded && <Tag>{t(excludedKey(w.excluded))}</Tag>}
                 <WsCount>{t('usageStats.online.wsCount', { active: w.active, idle: w.idle })}</WsCount>
               </WsName>
               <People>
@@ -65,6 +65,7 @@ export default function OnlineCard({ onData }: { onData?: (d: OnlineData) => voi
                     ].filter(Boolean).join(' · ')}>
                     <Dot $s={p.state} />
                     <ChipName>{p.name || t('usageStats.members.noName', { id: p.user_id })}</ChipName>
+                    {p.excluded && <Tag title={t(`usageStats.excludedWhy.${p.excluded}`, { defaultValue: '' }) as string}>{t(excludedKey(p.excluded))}</Tag>}
                     <ChipSub>{p.platforms.map((x) => pf(x.platform)).join('·')}{p.menu ? ` · ${t(`usageStats.menu.${p.menu}`)}` : ''}</ChipSub>
                   </Chip>
                 ))}

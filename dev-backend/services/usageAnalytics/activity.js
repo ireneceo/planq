@@ -59,7 +59,9 @@ async function memberDays(businessId, userId, { days = 30, now = new Date() } = 
 }
 
 /** 지금 접속중 — 워크스페이스별 접속중·자리 비움 수 + 사람(이름·역할·기기·상태·마지막 활동·메뉴 키) */
-async function onlineNow({ now = new Date(), excluded = new Map() } = {}) {
+// 합계는 전부 센다 — 제외는 꼬리표로만(워크스페이스 = 면제 · 사람 = 플랫폼 관리자)
+async function onlineNow({ now = new Date(), excluded = new Map(), admins = [] } = {}) {
+  const adminSet = new Set(admins);
   const nowMs = now.getTime();
   const snap = online.snapshot(nowMs);
   const menuOn = localDate(now, 'Asia/Seoul') >= MENU_TRACKING_FROM;
@@ -86,7 +88,7 @@ async function onlineNow({ now = new Date(), excluded = new Map() } = {}) {
       const r = roles.find((x) => Number(x.biz) === biz && Number(x.uid) === p.user_id) || {};
       const named = names.get(p.user_id);
       return {
-        user_id: p.user_id, name: (named && named.name) || r.account_name || null, role: r.role || null, state: p.state,
+        user_id: p.user_id, name: (named && named.name) || r.account_name || null, role: r.role || null, state: p.state, excluded: adminSet.has(p.user_id) ? 'platform_admin' : null,
         platforms: p.platforms, last_active_at: p.last_active_at ? new Date(p.last_active_at).toISOString() : null,
         menu: menuOn ? p.menu : null,
       };

@@ -24,7 +24,7 @@ const { menuVolume } = require('../services/usageAnalytics/menuVolume');
 router.use(authenticateToken, requireRole('platform_admin'));
 
 // 보기 범위 — scope=real(기본·실고객만) | all(제외 포함) | excluded(제외한 곳만). 옛 include_excluded=1 은 all.
-//   «제외» 판정(요금 면제·플랫폼 관리자 소유)은 report.excludedMap 한 곳 — 여기서는 고르기만 한다.
+//   «제외» 판정(요금 면제 워크스페이스 · 플랫폼 관리자 사람의 접속)은 report.excludedMap·visitScope 한 곳 — 여기서는 고르기만 한다.
 const scopeOf = (qy) => {
   const s = qy.scope === 'all' || qy.include_excluded === '1' ? 'all' : qy.scope === 'excluded' ? 'excluded' : 'real';
   return { includeExcluded: s === 'all', onlyExcluded: s === 'excluded' };
@@ -60,7 +60,7 @@ router.get('/workspaces/:id/members/:uid', async (req, res, next) => {
 
 router.get('/online', async (req, res, next) => {
   try {
-    return successResponse(res, await activity.onlineNow({ excluded: await report.excludedMap() }));
+    return successResponse(res, await activity.onlineNow({ excluded: await report.excludedMap(), admins: await report.adminUserIds() }));
   } catch (err) { next(err); }
 });
 

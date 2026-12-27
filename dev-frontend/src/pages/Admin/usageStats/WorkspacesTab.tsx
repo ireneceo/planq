@@ -18,7 +18,7 @@ import {
 import SortHead, { nextSort } from './SortHead';
 
 interface WsRow {
-  business_id: number; name: string | null; created_at: string; deleted: boolean; plan: string | null; subscription_status: string | null; excluded: 'exempt' | 'platform_admin' | null;
+  business_id: number; name: string | null; created_at: string; deleted: boolean; plan: string | null; subscription_status: string | null; excluded: 'exempt' | null;
   active_days: number; visits: number; active_people: number; last_seen_at: string | null;
   members_joined: number; invites_pending: number; members_active_7d: number; stage_done: number; ai_ratio: number | null; ai_work_total: number;
   active_seconds: number; person_days: number; avg_active_seconds: number | null;

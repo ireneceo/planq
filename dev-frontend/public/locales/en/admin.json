@@ -1895,6 +1895,7 @@
       }
     },
     "members": {
+      "adminTag": "Platform admin · not in customer numbers",
       "title": "{{name}} — by member",
       "close": "Close",
       "hint": "Last {{days}} days · titles and contents of tasks, chats and docs are not shown",
@@ -1955,7 +1956,7 @@
       "emptyDesc": "Try a longer period.",
       "cohort": "Created {{from}} – {{to}}",
       "deleted": "Of those, deleted (still counted)",
-      "excluded": "Left out (exempt or admin-owned)",
+      "excluded": "Left out (fee-exempt)",
       "title": "Reached by step",
       "hint": "Cell = share reached · small number = reached/denominator. Time taken is the median over workspaces whose time was observed directly.",
       "colStep": "Step",
@@ -2031,7 +2032,7 @@
     },
     "trend": {
       "title": "At a glance — daily activity",
-      "hint": "People = distinct people active that day (counted once even across two workspaces). Excluded workspaces are left out, as in the workspace table.",
+      "hint": "People = distinct people active that day (counted once even across two workspaces). Counts follow the scope chosen above.",
       "dauToday": "Active today",
       "wau": "Last 7 days (WAU)",
       "mau": "Last 30 days (MAU)",
@@ -2134,7 +2135,7 @@
       "days7Of": "{{n}}/7 d",
       "more": "{{count}} more rows in the Daily access tab.",
       "rowsSplit": "Someone who opened more than one workspace gets one row per workspace — {{rows}} rows · {{people}} people.",
-      "excludedToday": "Also opened today but not listed here: {{n}} — they are in fee-exempt or admin-owned workspaces. Choose «All» above to include them."
+      "excludedToday": "Also opened today but not listed here: {{n}} — they used a fee-exempt workspace or are platform admins. Choose «All» above to include them."
     },
     "daily": {
       "title": "Daily access",
@@ -2155,6 +2156,7 @@
       "more": "Showing {{shown}} of {{total}} — pick a workspace to narrow it down."
     },
     "menus": {
+      "adminMixed": "Created, touched and people counts can include work done by platform admins (this tally does not record who). Admins are left out only of «days opened».",
       "title": "Usage by menu",
       "note": "Recorded from {{from}} — numbers up to {{until}} were counted once in hindsight, so anything deleted since is missing. This window covers {{recorded}} recorded days.",
       "noteNoData": "No rollup yet — once the nightly rollup runs, the last 30 days fill in.",
@@ -2242,20 +2244,20 @@
       "real": "Real customers",
       "all": "All",
       "excluded": "Excluded only",
-      "hint_real": "Showing real customers only. Fee-exempt workspaces and workspaces owned by a platform admin (our company, demos, tests) are left out — switch to «All» or «Excluded only» above.",
-      "hint_all": "Showing everything — real customers plus fee-exempt and platform-admin-owned workspaces (our company, demos, tests) in the totals, charts and table.",
-      "hint_excluded": "Showing excluded workspaces only — fee-exempt and platform-admin-owned (our company, demos, tests). These are not customer numbers.",
-      "count_real": "{{count}} excluded left out",
-      "count_all": "incl. {{count}} excluded",
-      "count_excluded": "{{count}} excluded"
+      "hint_real": "Showing real customers only. Fee-exempt workspaces (our company, demos, tests) and platform admins’ own visits are left out — switch to «All» or «Excluded only» above. Internal workspaces are left out only when marked fee-exempt.",
+      "hint_all": "Showing everything — real customers plus fee-exempt workspaces (our company, demos, tests) and platform admins’ visits in the totals, charts and table.",
+      "hint_excluded": "Showing excluded records only — everything in fee-exempt workspaces (our company, demos, tests) plus platform admins’ visits elsewhere. The workspace table and menu usage list fee-exempt workspaces only.",
+      "count_real": "{{count}} fee-exempt left out",
+      "count_all": "incl. {{count}} fee-exempt",
+      "count_excluded": "{{count}} fee-exempt"
     },
     "excludedReason": {
       "exempt": "Fee-exempt",
-      "platform_admin": "Admin-owned"
+      "platform_admin": "Platform admin"
     },
     "excludedWhy": {
       "exempt": "Fee-exempt, so left out of customer numbers",
-      "platform_admin": "Owned by a platform admin (our company, demos, tests), so left out of customer numbers"
+      "platform_admin": "A platform admin — this person’s visits are left out of customer numbers"
     }
   },
   "signupSurveys": {

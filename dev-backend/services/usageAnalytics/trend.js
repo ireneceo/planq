@@ -9,12 +9,12 @@
 //   기기별 = 그 날 그 기기의 방문 수(사람 수로 쌓으면 합이 DAU 를 넘는다 · Fable). 오늘(end)은 «진행 중».
 //   활동 시간(2차) = usage_hourly 합(시행일 ACTIVE_TIME_FROM 뒤만) · 하루 평균 = 합 ÷ 사람·접속일 · 요일×시각 = 그 요일 하루 평균 활동 분.
 //   요일별 = 창 안 같은 요일 DAU 의 평균(접속 기록이 시작된 뒤 날만).
-// ★ 제외(면제·플랫폼 관리자 워크스페이스)는 워크스페이스 표와 같이 기본으로 뺀다.
+// ★ 제외(면제 워크스페이스 · 플랫폼 관리자 사람의 접속)는 report.visitScope 한 곳 — 기본으로 뺀다.
 // ★ 사람 이름·워크스페이스 이름을 싣지 않는다 — 숫자만.
 const { QueryTypes } = require('sequelize');
 const { sequelize } = require('../../config/database');
 const { localDate, addDays } = require('./tz');
-const { excludedMap } = require('./report');
+const { visitScope } = require('./report');
 const { ACTIVE_TIME_FROM } = require('../../config/usageMenus');
 
 const PLATFORMS = ['web', 'app', 'desktop'];
@@ -32,18 +32,16 @@ function heat(hourly, from, end) {
   return sum.map((row, w) => ({ weekday: w, days: daysOf[w].size, minutes: row.map((s) => (daysOf[w].size ? Math.round(s / 60 / daysOf[w].size * 10) / 10 : 0)) }));
 }
 
-async function trend({ days = 30, includeExcluded = false, onlyExcluded = false, now = new Date() } = {}) {
+async function trend({ days = 30, includeExcluded = false, onlyExcluded = false, excluded = null, admins = null, now = new Date() } = {}) {
   const end = localDate(now, 'Asia/Seoul');
   const since = addDays(end, -(days - 1));
   const from = addDays(since, -29); // MAU 창
-  const exMap = await excludedMap();
-  const ex = (includeExcluded || onlyExcluded) ? [] : [...exMap.keys()];
-  const only = onlyExcluded ? [...exMap.keys(), 0] : null;   // «제외한 곳만» — 0 은 빈 목록 SQL 막이
+  const vs = await visitScope({ includeExcluded, onlyExcluded, excluded, admins });
   const rows = await sequelize.query(
     `SELECT DATE_FORMAT(usage_date, '%Y-%m-%d') d, business_id biz, user_id uid, platform, visits
-       FROM usage_daily ud WHERE usage_date >= :from AND usage_date <= :end ${ex.length ? 'AND business_id NOT IN (:ex)' : ''} ${only ? 'AND business_id IN (:only)' : ''}
+       FROM usage_daily ud WHERE usage_date >= :from AND usage_date <= :end ${vs.where('ud')}
         AND EXISTS (SELECT 1 FROM businesses b WHERE b.id = ud.business_id)`, // 없어진 워크스페이스의 남은 줄은 안 센다(Fable 비차단 4)
-    { replacements: { from, end, ex, only }, type: QueryTypes.SELECT });
+    { replacements: { from, end, ...vs.repl }, type: QueryTypes.SELECT });
   const [first] = await sequelize.query("SELECT DATE_FORMAT(MIN(usage_date), '%Y-%m-%d') d FROM usage_daily WHERE usage_date >= '2020-01-01'", { type: QueryTypes.SELECT });
   const trackingStarted = first && first.d ? first.d : null;
 
@@ -66,8 +64,8 @@ async function trend({ days = 30, includeExcluded = false, onlyExcluded = false,
   // 활동 시간 — 날별 합 · 요일×시각
   const hourly = await sequelize.query(
     `SELECT DATE_FORMAT(usage_date, '%Y-%m-%d') d, hour, SUM(active_seconds) s FROM usage_hourly
-      WHERE usage_date >= :since AND usage_date <= :end AND usage_date >= :af ${ex.length ? 'AND business_id NOT IN (:ex)' : ''} ${only ? 'AND business_id IN (:only)' : ''} GROUP BY usage_date, hour`,
-    { replacements: { since, end, af: ACTIVE_TIME_FROM, ex, only }, type: QueryTypes.SELECT });
+      WHERE usage_date >= :since AND usage_date <= :end AND usage_date >= :af ${vs.where()} GROUP BY usage_date, hour`,
+    { replacements: { since, end, af: ACTIVE_TIME_FROM, ...vs.repl }, type: QueryTypes.SELECT });
   const actByDay = new Map();
   for (const r of hourly) actByDay.set(r.d, (actByDay.get(r.d) || 0) + (Number(r.s) || 0));
   const dayOk = (d, span) => !!trackingStarted && addDays(d, -(span - 1)) >= trackingStarted;

@@ -15,7 +15,7 @@ import MemberDays from './MemberDays';
 
 interface MenuCell { allowed: boolean; days: number; opens: number }
 interface Member {
-  user_id: number; name: string | null; role: string; joined_at: string | null;
+  user_id: number; name: string | null; role: string; joined_at: string | null; platform_admin?: boolean;
   active_days: number; visits: number; last_seen_at: string | null;
   platforms: Array<{ platform: string; days: number }>;
   menus: Record<string, MenuCell>;
@@ -95,6 +95,7 @@ export default function MembersPanel({ businessId, days, online, onClose }: { bu
                   <Key title={`${m.name || ''} · ${t(`usageStats.online.${stateOf(m.user_id)}`)}`}>
                     <Dot $s={stateOf(m.user_id)} data-testid={`us-member-dot-${m.user_id}`} data-state={stateOf(m.user_id)} />
                     {m.name || t('usageStats.members.noName', { id: m.user_id })}<Tag>{roleLabel(m.role)}</Tag>
+                    {m.platform_admin && <Tag title={t('usageStats.excludedWhy.platform_admin') as string} data-testid={`us-member-admin-${m.user_id}`}>{t('usageStats.members.adminTag')}</Tag>}
                   </Key>
                   <Sub title={todo.map((s) => td(`onboarding.step.${s.key}.label`)).join(', ')}>
                     {todo.length ? t('usageStats.members.todo', { list: todo.slice(0, 3).map((s) => td(`onboarding.step.${s.key}.label`)).join(', '), count: todo.length })

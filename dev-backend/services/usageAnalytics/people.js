@@ -4,14 +4,14 @@
 //   오늘 = 서울 날짜(trend 와 같은 끝) · 지금 상태 = online 메모리(3분) · 활동 시간 = usage_hourly(시행일 뒤만).
 //   날마다 사람 수(people_by_day) = trend 의 DAU 와 같은 값(워크스페이스 둘에 들어와도 1명).
 //   연속 접속일 = 오늘부터 거꾸로 이어진 접속일 수(오늘 아직 안 들어왔으면 어제부터 센다).
-// ★ 시각·숫자·이름(워크스페이스 표시명)만 — 경로·업무 제목·방 이름 없음. 제외(면제·관리자 소유)는 표와 같이 기본으로 뺀다.
+// ★ 시각·숫자·이름(워크스페이스 표시명)만 — 경로·업무 제목·방 이름 없음. 제외(면제 워크스페이스 · 플랫폼 관리자 사람)는 report.visitScope 한 곳 — 기본으로 뺀다.
 const { QueryTypes } = require('sequelize');
 const { sequelize } = require('../../config/database');
 const { getMemberNameMap } = require('../displayName');
 const { ACTIVE_TIME_FROM } = require('../../config/usageMenus');
 const online = require('./online');
 const { localDate, localHourParts, addDays, safeTz } = require('./tz');
-const { excludedMap } = require('./report');
+const { visitScope } = require('./report');
 
 const q = (sql, replacements = {}) => sequelize.query(sql, { replacements, type: QueryTypes.SELECT });
 const num = (v) => Number(v) || 0;
@@ -37,17 +37,15 @@ function streakOf(daySet, end) {
  * 사람 × 날짜 접속표.
  * @param days 창(오늘 포함) · todayOnly = 오늘 접속한 사람만, 날짜 칸 없이 · businessId = 그 워크스페이스만
  */
-async function peopleDays({ days = 14, includeExcluded = false, onlyExcluded = false, businessId = null, todayOnly = false, now = new Date() } = {}) {
+async function peopleDays({ days = 14, includeExcluded = false, onlyExcluded = false, businessId = null, todayOnly = false, excluded = null, admins = null, now = new Date() } = {}) {
   const end = localDate(now, 'Asia/Seoul');
   const since = addDays(end, -(days - 1));
   const since7 = addDays(end, -6);
   const from = since < since7 ? since : since7;
-  const excluded = await excludedMap();
-  const ex = (includeExcluded || onlyExcluded) ? [] : [...excluded.keys()];
-  const only = onlyExcluded ? [...excluded.keys(), 0] : null;   // «제외한 곳만» — 0 은 빈 목록 SQL 막이
+  const vs = await visitScope({ includeExcluded, onlyExcluded, excluded, admins });
   const rows = await q(`SELECT DATE_FORMAT(usage_date, '%Y-%m-%d') d, business_id biz, user_id uid, platform, visits, first_at, last_at
-      FROM usage_daily ud WHERE usage_date >= :from AND usage_date <= :end ${ex.length ? 'AND business_id NOT IN (:ex)' : ''} ${only ? 'AND business_id IN (:only)' : ''}
-       AND EXISTS (SELECT 1 FROM businesses b WHERE b.id = ud.business_id)`, { from, end, ex, only });
+      FROM usage_daily ud WHERE usage_date >= :from AND usage_date <= :end ${vs.where('ud')}
+       AND EXISTS (SELECT 1 FROM businesses b WHERE b.id = ud.business_id)`, { from, end, ...vs.repl });
   const [first] = await q("SELECT DATE_FORMAT(MIN(usage_date), '%Y-%m-%d') d FROM usage_daily WHERE usage_date >= '2020-01-01'");
   const trackingStarted = first && first.d ? first.d : null;
 
@@ -84,13 +82,13 @@ async function peopleDays({ days = 14, includeExcluded = false, onlyExcluded = f
     const k = `${o.business_id}:${o.user_id}`;
     if (o.state === 'active' || !state.has(k)) state.set(k, o.state);
   }
-  // «오늘» 카드가 실고객만 볼 때 — 제외한 곳(면제·관리자 소유)에서 오늘 연 사람 수. 말없이 빼면 «접속한 적 없음» 으로 읽힌다(2026-12-22 최정우 변호사 건).
+  // «오늘» 카드가 실고객만 볼 때 — 빠진 사람 수(면제한 곳에서 열었거나 플랫폼 관리자). 말없이 빼면 «접속한 적 없음» 으로 읽힌다(2026-12-22 최정우 변호사 건).
   //   사람 단위 · 실고객 쪽에 이미 센 사람은 뺀다(두 수를 더하면 «전체» 의 사람 수와 같다).
   let excludedToday = 0;
-  if (todayOnly && ex.length && !businessId) {
+  if (todayOnly && vs.mode === 'real' && !businessId) {
     const seen = dayUsers.get(end) || new Set();
-    const hidden = await q(`SELECT DISTINCT user_id uid FROM usage_daily ud WHERE usage_date = :end AND business_id IN (:ex)
-       AND EXISTS (SELECT 1 FROM businesses b WHERE b.id = ud.business_id)`, { end, ex });
+    const hidden = await q(`SELECT DISTINCT user_id uid FROM usage_daily ud WHERE usage_date = :end AND ${vs.hiddenSql('ud.')}
+       AND EXISTS (SELECT 1 FROM businesses b WHERE b.id = ud.business_id)`, { end, ...vs.repl });
     excludedToday = hidden.filter((r) => !seen.has(Number(r.uid))).length;
   }
   const ids = [...new Set(people.map((p) => p.biz))];
@@ -118,7 +116,7 @@ async function peopleDays({ days = 14, includeExcluded = false, onlyExcluded = f
     const daySet = new Set(p.days.keys());
     const t = p.days.get(end);
     return {
-      business_id: p.biz, ws_name: b.brand_name || b.name || null, excluded: excluded.get(p.biz) || null,
+      business_id: p.biz, ws_name: b.brand_name || b.name || null, excluded: vs.reasonOf(p.biz, p.uid),
       user_id: p.uid, name: (named && named.name) || r.account_name || null, role: r.role || null,
       state: state.get(k) || 'off', last_at: p.last_at,
       days_active: [...daySet].filter((d) => d >= since).length,

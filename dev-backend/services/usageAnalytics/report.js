@@ -1,6 +1,10 @@
 // 사용 통계 — 플랫폼 관리자 화면이 읽는 숫자 (docs/ADMIN_USAGE_ANALYTICS_DESIGN.md «최종 지표 정의»).
 // ★ 관리자에게는 «사용 모양» 까지 — 시각·개수·키만. 업무 제목·대화 본문·문서 제목·방 이름을 싣지 않는다.
-// ★ 면제 중(billingExemptView.exemptBusinessIds)·주인이 플랫폼 관리자인 워크스페이스는 «제외» 로 표시하고 흐름 분모에서 뺀다(기록은 한다).
+// ★ 제외 규칙(2026-12-27 Irene · Fable 설계) — 접속은 사람 기준, 일의 양·워크스페이스 속성은 워크스페이스 기준.
+//   ① 요금 면제 중(billingExemptView.exemptBusinessIds) 워크스페이스는 통째로 «제외»(기록은 한다)
+//   ② 플랫폼 관리자 «사람» 의 접속 기록(usage_daily·usage_hourly·usage_menu_daily)만 뺀다 — 주인이 관리자라고 그 워크스페이스를 빼지 않는다
+//      (지메이트: 주인이 Irene 이라 실제 고객 5명의 접속이 통째로 안 보였다). 만든 일(ai_work·menu_work)·흐름·단계는 ① 만.
+//   내부용 워크스페이스는 «요금 면제» 로 지정해야 빠진다. 판정은 «지금» 면제·«지금» 역할로 읽을 때 한다.
 // ★ 비율 분모 10 미만 → null(«—», 나라별 통계와 같은 규칙).
 const { QueryTypes } = require('sequelize');
 const { sequelize } = require('../../config/database');
@@ -26,13 +30,37 @@ const untilOf = (now) => ymd(new Date(now.getTime() + DAY));
 // 창의 시작 — 서울 날짜 «오늘» 에서 (days−1)일 전(usage_date 는 워크스페이스 시간대 날짜 · trend 와 같은 끝). UTC 로 자르면 한국 00~09시에 하루가 밀린다.
 const sinceOf = (now, days) => addDays(localDate(now, 'Asia/Seoul'), -(days - 1));
 
+/** 통째로 빼는 워크스페이스 — 요금 면제뿐. 값은 화면 꼬리표 까닭 */
 async function excludedMap() {
-  const exempt = new Set((await exemptBusinessIds()).map(Number));
-  const admins = await q(`SELECT b.id FROM businesses b JOIN users u ON u.id = b.owner_id WHERE u.platform_role = 'platform_admin'`);
-  const m = new Map();
-  for (const id of exempt) m.set(id, 'exempt');
-  for (const r of admins) m.set(Number(r.id), m.get(Number(r.id)) || 'platform_admin');
-  return m;
+  return new Map((await exemptBusinessIds()).map((id) => [Number(id), 'exempt']));
+}
+
+/** 접속 기록을 빼는 사람 — 플랫폼 관리자(계정 상태로 거르지 않는다) */
+async function adminUserIds() {
+  return (await q("SELECT id FROM users WHERE platform_role = 'platform_admin'")).map((r) => Number(r.id));
+}
+
+/**
+ * 접속 기록의 보기 범위 한 벌 — where(별칭) 을 WHERE 뒤에 붙이고 repl 을 넣는다.
+ *   real = 면제 아닌 곳 ∧ 관리자 아닌 사람 · all = 전부 · excluded = 면제한 곳의 모든 기록 ∪ 관리자 사람의 기록 (real 과 겹치지 않고 합이 all)
+ * excluded·admins 는 검사에서만 넣는다(빈 목록 사례).
+ */
+async function visitScope({ includeExcluded = false, onlyExcluded = false, excluded = null, admins = null } = {}) {
+  const exMap = excluded || await excludedMap();
+  const adminIds = admins || await adminUserIds();
+  const mode = onlyExcluded ? 'excluded' : includeExcluded ? 'all' : 'real';
+  // 0 = 빈 목록 SQL 막이(id 0 인 워크스페이스·사람은 없다)
+  const repl = { vsEx: [...exMap.keys(), 0], vsAd: [...adminIds, 0] };
+  const adminSet = new Set(adminIds);
+  const hiddenSql = (a = '') => `(${a}business_id IN (:vsEx) OR ${a}user_id IN (:vsAd))`;
+  const where = (alias = '') => {
+    const a = alias ? `${alias}.` : '';
+    if (mode === 'all') return '';
+    return mode === 'excluded' ? `AND ${hiddenSql(a)}` : `AND NOT ${hiddenSql(a)}`;
+  };
+  /** 줄(사람 × 워크스페이스)의 제외 까닭 — 면제가 먼저 */
+  const reasonOf = (biz, uid) => exMap.get(Number(biz)) || (adminSet.has(Number(uid)) ? 'platform_admin' : null);
+  return { mode, exMap, adminSet, repl, where, hiddenSql, reasonOf };
 }
 
 /** AI 비율 묶음 — rows: {domain, kind, n} */
@@ -57,27 +85,30 @@ async function workspaceTable({ days = 30, includeExcluded = false, onlyExcluded
   const since = sinceOf(now, days);
   const since7 = sinceOf(now, 7);
   const inviteCut = new Date(now.getTime() - INVITE_EXPIRY_DAYS * DAY);
+  // 표의 줄 = 면제 여부로 고른다 · 줄 안 접속 숫자와 팀원 수는 «실고객만» 에서 관리자 사람 몫을 뺀다(전체·제외한 곳만은 그대로)
   const excluded = await excludedMap();
+  const vs = await visitScope({ excluded, includeExcluded: includeExcluded || onlyExcluded });
+  const vr = vs.repl;
   const bizRows = await q(`SELECT id, brand_name, name, created_at, deleted_at, plan, subscription_status, owner_id FROM businesses ORDER BY created_at DESC`);
   const usage = await q(`SELECT business_id biz, COUNT(DISTINCT usage_date) active_days, SUM(visits) visits, COUNT(DISTINCT user_id) users, MAX(last_at) last_at
-      FROM usage_daily WHERE usage_date >= :since AND usage_date <= :until GROUP BY business_id`, { since, until: untilOf(now) });
+      FROM usage_daily WHERE usage_date >= :since AND usage_date <= :until ${vs.where()} GROUP BY business_id`, { since, until: untilOf(now), ...vr });
   const members = await q(`SELECT bm.business_id biz,
-        SUM(CASE WHEN bm.user_id IS NOT NULL AND bm.user_id <> b.owner_id AND bm.role IN ('admin','member') AND (bm.joined_at IS NOT NULL OR bm.invited_at IS NULL) THEN 1 ELSE 0 END) joined,
+        SUM(CASE WHEN bm.user_id IS NOT NULL AND bm.user_id <> b.owner_id AND bm.role IN ('admin','member') AND (bm.joined_at IS NOT NULL OR bm.invited_at IS NULL) ${vs.mode === 'real' ? 'AND bm.user_id NOT IN (:vsAd)' : ''} THEN 1 ELSE 0 END) joined,
         SUM(CASE WHEN bm.joined_at IS NULL AND bm.invite_token IS NOT NULL AND bm.invited_at > :cut THEN 1 ELSE 0 END) invites_pending
       FROM business_members bm JOIN businesses b ON b.id = bm.business_id
       LEFT JOIN users u ON u.id = bm.user_id
-     WHERE bm.removed_at IS NULL AND (u.id IS NULL OR u.is_ai = 0) GROUP BY bm.business_id`, { cut: inviteCut });
+     WHERE bm.removed_at IS NULL AND (u.id IS NULL OR u.is_ai = 0) GROUP BY bm.business_id`, { cut: inviteCut, ...vr });
   const active7 = await q(`SELECT ud.business_id biz, COUNT(DISTINCT ud.user_id) n FROM usage_daily ud
       JOIN business_members bm ON bm.business_id = ud.business_id AND bm.user_id = ud.user_id AND bm.removed_at IS NULL AND bm.role IN ('admin','member')
       JOIN businesses b ON b.id = ud.business_id AND bm.user_id <> b.owner_id
-     WHERE ud.usage_date >= :since7 AND ud.usage_date <= :until GROUP BY ud.business_id`, { since7, until: untilOf(now) });
+     WHERE ud.usage_date >= :since7 AND ud.usage_date <= :until ${vs.where('ud')} GROUP BY ud.business_id`, { since7, until: untilOf(now), ...vr });
   const stages = await q(`SELECT business_id biz, MAX(CAST(SUBSTRING(milestone_key, 7, 1) AS UNSIGNED)) stage FROM adoption_milestones
       WHERE user_id = 0 AND milestone_key LIKE 'stage\\_%\\_done' GROUP BY business_id`);
   const ai = await q(`SELECT business_id biz, by_kind kind, SUM(n) n FROM ai_work_daily WHERE usage_date >= :since AND usage_date <= :until GROUP BY business_id, by_kind`, { since, until: untilOf(now) });
   // 활동 시간 평균 = 사람 합 ÷ 사람·접속일 합 — 분모는 시행일(ACTIVE_TIME_FROM) 뒤 날만(그 전 날은 적립이 없어 평균이 묽어진다)
   const aSince = since > ACTIVE_TIME_FROM ? since : ACTIVE_TIME_FROM;
-  const act = await q(`SELECT business_id biz, SUM(active_seconds) s FROM usage_hourly WHERE usage_date >= :aSince AND usage_date <= :until GROUP BY business_id`, { aSince, until: untilOf(now) });
-  const pdays = await q(`SELECT business_id biz, COUNT(DISTINCT user_id, usage_date) n FROM usage_daily WHERE usage_date >= :aSince AND usage_date <= :until GROUP BY business_id`, { aSince, until: untilOf(now) });
+  const act = await q(`SELECT business_id biz, SUM(active_seconds) s FROM usage_hourly WHERE usage_date >= :aSince AND usage_date <= :until ${vs.where()} GROUP BY business_id`, { aSince, until: untilOf(now), ...vr });
+  const pdays = await q(`SELECT business_id biz, COUNT(DISTINCT user_id, usage_date) n FROM usage_daily WHERE usage_date >= :aSince AND usage_date <= :until ${vs.where()} GROUP BY business_id`, { aSince, until: untilOf(now), ...vr });
 
   const idx = (rows) => new Map(rows.map((r) => [Number(r.biz), r]));
   const U = idx(usage); const M = idx(members); const A7 = idx(active7); const S = idx(stages); const ACT = idx(act); const PD = idx(pdays);
@@ -129,6 +160,7 @@ async function workspaceMembers(businessId, { days = 30, now = new Date() } = {}
      WHERE bm.business_id = :biz AND bm.removed_at IS NULL AND bm.role IN ('owner','admin','member')
      ORDER BY bm.created_at ASC LIMIT 100`, { biz });
   const ids = people.map((p) => Number(p.uid));
+  const admins = new Set(await adminUserIds()); // 숫자는 그대로 두고 꼬리표만 — 실고객 표와 숫자가 다른 까닭을 말한다
   const pending = await q(`SELECT COUNT(*) n FROM business_members WHERE business_id = :biz AND removed_at IS NULL AND joined_at IS NULL
       AND invite_token IS NOT NULL AND invited_at > :cut`, { biz, cut: new Date(now.getTime() - INVITE_EXPIRY_DAYS * DAY) });
   const aSince = since > ACTIVE_TIME_FROM ? since : ACTIVE_TIME_FROM;
@@ -168,7 +200,7 @@ async function workspaceMembers(businessId, { days = 30, now = new Date() } = {}
       const u = U.get(uid) || {};
       return {
         // 이름 = 워크스페이스 표시명, 없으면 계정 이름(applyMemberDisplayName 과 같은 규칙 — 표시명이 있으면 계정 이름은 안 나간다)
-        user_id: uid, name: (named && named.name) || p.account_name || null, role: p.role, joined_at: p.joined_at,
+        user_id: uid, name: (named && named.name) || p.account_name || null, role: p.role, joined_at: p.joined_at, platform_admin: admins.has(uid),
         active_days: num(u.active_days), visits: num(u.visits), last_seen_at: u.last_at || null,
         platforms: platforms.filter((r) => Number(r.uid) === uid).map((r) => ({ platform: r.platform, days: num(r.d) })),
         menus: menuRow,
@@ -269,4 +301,4 @@ async function aiOverview({ days = 30, now = new Date() } = {}) {
   };
 }
 
-module.exports = { workspaceTable, workspaceMembers, funnel, aiOverview, aiSummary, rate, excludedMap };
+module.exports = { workspaceTable, workspaceMembers, funnel, aiOverview, aiSummary, rate, excludedMap, adminUserIds, visitScope };

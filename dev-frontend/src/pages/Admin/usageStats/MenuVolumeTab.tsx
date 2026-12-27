@@ -126,7 +126,7 @@ export default function MenuVolumeTab({ days, scope }: { days: number; scope: Sc
             </WsSel>
           </Tools>
         </TitleRow>
-        <Hint>{t('usageStats.menus.hint')}</Hint>
+        <Hint>{t('usageStats.menus.hint')} {t('usageStats.menus.adminMixed')}</Hint>
         {loading && !data ? <Dim>{t('usageStats.loading')}</Dim> : !data || !data.menu_work_from ? (
           <EmptyState title={t('usageStats.menus.empty') as string} />
         ) : (

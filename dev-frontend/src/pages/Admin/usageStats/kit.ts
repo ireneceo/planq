@@ -56,7 +56,7 @@ export const beforeActive = (from: string | null | undefined) => !!from && new D
 export type Scope = 'real' | 'all' | 'excluded';
 export const SCOPES: Scope[] = ['real', 'all', 'excluded'];
 export const scopeQs = (s: Scope) => (s === 'real' ? '' : `&scope=${s}`);
-/** 제외 꼬리표 — 서버가 이유('exempt' | 'platform_admin')를 준다. 옛 값(true)이면 그냥 «제외». */
+/** 제외 꼬리표 — 서버가 이유를 준다: 워크스페이스는 'exempt'(요금 면제)뿐, 'platform_admin' 은 사람 줄에만. 옛 값(true)이면 그냥 «제외». */
 export const excludedKey = (v: unknown) => (v === 'exempt' || v === 'platform_admin' ? `usageStats.excludedReason.${v}` : 'usageStats.excluded');
 
 export type SortDir = 'asc' | 'desc';
