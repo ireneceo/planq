@@ -328,10 +328,12 @@ async function run() {
     const reuse = await fetch(`${API}/api/auth/google/native-exchange`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, client_kind: 'desktop' }) }).then((r) => r.status);
     push('F 같은 code 재사용 거절', reuse >= 400, `status ${reuse}`);
     // 다른 경로의 planq:// 는 버린다
+    // 로그인 복귀의 화면 이동이 끝난 뒤에 «그대로인가» 를 잰다 — 앱 틀이 서고 주소가 3초 동안 안 바뀔 때까지
+    const settled = await waitFor(async () => { const u = mainPage.url(); if (!(await mainPage.evaluate(() => !!document.querySelector('[data-testid="tabstrip"], [data-pq-sidebar]')))) return null; await sleep(3000); return mainPage.url() === u ? u : null; }, 30000);
     const urlBefore = mainPage.url();
     await mainPage.evaluate((u) => window.planqDesktop.__test.deepLink(u), 'planq://evil/path?x=1');
     await sleep(1500);
-    push('F planq:// 다른 경로는 무시', mainPage.url() === urlBefore, mainPage.url().replace(ORIGIN, ''));
+    push('F planq:// 다른 경로는 무시', !!settled && mainPage.url() === urlBefore, `${urlBefore.replace(ORIGIN, '')} → ${mainPage.url().replace(ORIGIN, '')}`);
 
     // ── N OS 알림 허락(2026-12-21 · docs/DESKTOP_NOTIFY_PERMISSION_DESIGN.md · Fable DESIGN-CHANGE) ──
     //   리눅스엔 OS 알림 결과가 없다 → 시험 다리로 show·failed 를 흉내 낸다(main 의 판정·상태·웹 띠는 진짜).
