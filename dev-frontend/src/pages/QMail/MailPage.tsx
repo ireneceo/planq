@@ -624,6 +624,8 @@ const MailPage: React.FC = () => {
         });
         return;   // 저장 결과를 본 뒤에 닫고 이동한다
       }
+      // 다 지우고 바로 옮기면 «비운 상태» 가 아직 걸려 있다 — 그것부터 보낸다
+      if (!fwdFromMsgId) void sendPendingDraft(composePendingRef);
       setComposeOpen(false); resetComposeFields();
     }
     navigateToThread(id);
@@ -1737,10 +1739,16 @@ const MailPage: React.FC = () => {
   // 임시저장(reply) — 답장 컴포저 열 때 해당 스레드 초안 복원 + 1.5s 디바운스 자동저장. 발송 시 삭제.
   const replyDraftReady = useRef(false);
   const replyLoadFailed = useRef(false);
+  // 서버에 «이 폼의 글» 이 저장돼 있는가 (2026-12-27, 지운 답장이 되살아남) — 내용을 다 지웠을 때 서버 초안도 비울지를 가른다.
+  //   여태 «다 비었으면 저장 안 함» 이라 지운 것만 저장되지 않아 옛 글이 돌아왔다. 그렇다고 늘 빈 값을 보내면
+  //   초안을 불러오기 전의 빈 화면·«이 주소로 새 메일»(남겨 둔 초안)이 저장된 글을 지운다.
+  //   → 불러와 폼에 채웠거나 이 폼이 저장한 적이 있을 때만 true.
+  const replyOnServer = useRef(false);
+  const composeOnServer = useRef(false);
   const [replyLateTick, setReplyLateTick] = useState(0);
   useEffect(() => {
     if (!replyOpen || !businessId || !activeId) { replyDraftReady.current = false; return; }
-    replyDraftReady.current = false;
+    replyDraftReady.current = false; replyOnServer.current = false;
     let alive = true;
     void loadServerDraft(`/api/businesses/${businessId}/email-drafts?thread_id=${activeId}`, () => alive).then((res) => {
       if (!alive) return;   // 다른 메일로 옮겼다 — 늦은 응답이 그 폼을 채우지 않게
@@ -1765,6 +1773,7 @@ const MailPage: React.FC = () => {
         if (Array.isArray(d.bcc_emails) && d.bcc_emails.length) setReplyBcc(toAddrList(d.bcc_emails).join(', '));
         if (Array.isArray(d.attachment_file_ids) && d.attachment_file_ids.length) setReplyFileIds(d.attachment_file_ids);
       }
+      replyOnServer.current = !!d;
       replyDraftReady.current = true;
       if (late) setReplyLateTick((n) => n + 1);   // 잠겨 있던 동안 쓴 글을 이제 저장한다
     });
@@ -1780,18 +1789,24 @@ const MailPage: React.FC = () => {
     const snap = ref.current;
     if (!snap) return Promise.resolve();
     ref.current = null;
+    (ref === replyPendingRef ? replyOnServer : composeOnServer).current = true;
     if (keepalive) { keepaliveJson(snap.url, 'PUT', snap.body); return Promise.resolve(); }
     return apiFetch(snap.url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(snap.body) }).catch(() => null);
   };
   useEffect(() => {
     if (!replyOpen || !businessId || !activeId || !replyDraftReady.current) return;
-    if (isEmptyHtml(replyHtml) && !replyFileIds.length && !replyCc.trim() && !replyBcc.trim()) return;
+    const empty = isEmptyHtml(replyHtml) && !replyFileIds.length && !replyCc.trim() && !replyBcc.trim();
+    // 저장된 적 없는 빈 폼 — 보낼 것이 없다. 1.5초 안에 지운 글이 걸려 있으면 그것도 버린다(떠날 때 저장되면 되살아난다)
+    if (empty && !replyOnServer.current) { replyPendingRef.current = null; return; }
     const snap: PendingDraft = {
       url: `/api/businesses/${businessId}/email-drafts`,
-      body: { thread_id: activeId, body_html: replyHtml, attachment_file_ids: replyFileIds, cc_emails: ccList(replyCc), bcc_emails: ccList(replyBcc), to_emails: ccList(replyTo) },
+      body: { thread_id: activeId, body_html: replyHtml, attachment_file_ids: replyFileIds, cc_emails: ccList(replyCc), bcc_emails: ccList(replyBcc),
+        // 다 비운 답장은 받는 사람도 비운다 — 남기면 다음에 열 때 [답장]·[전체 답장] 이 고른 범위를 이긴다(그림만 남은 본문은 빈 것이 아니다)
+        to_emails: empty && !/<img/i.test(replyHtml) ? [] : ccList(replyTo) },
     };
     replyPendingRef.current = snap;
     const tid = setTimeout(async () => {
+      replyOnServer.current = true;
       setReplyDraftStatus('saving');
       try {
         // ★ apiFetch 는 throw 하지 않는다 — res.ok 를 봐야 실패를 안다.
@@ -2314,7 +2329,7 @@ const MailPage: React.FC = () => {
   const [composeLateTick, setComposeLateTick] = useState(0);
   useEffect(() => {
     if (!composeOpen || fwdFromMsgId || !businessId) { composeDraftReady.current = false; return; }
-    composeDraftReady.current = false;
+    composeDraftReady.current = false; composeOnServer.current = false;
     let alive = true;
     void loadServerDraft(`/api/businesses/${businessId}/email-drafts`, () => alive).then((res) => {
       if (!alive) return;
@@ -2367,6 +2382,7 @@ const MailPage: React.FC = () => {
         }
         if (!hadSubject && voice.title) { setCSubject(voice.title); composeVoiceUntouched.current = true; }
       }
+      composeOnServer.current = !!d;
       composeDraftReady.current = true;
       if (late) setComposeLateTick((n) => n + 1);
     });
@@ -2376,13 +2392,15 @@ const MailPage: React.FC = () => {
     if (!composeOpen || fwdFromMsgId || !businessId || !composeDraftReady.current) return;
     // 음성이 심어놓은 상태 그대로면 아직 사용자의 글이 아니다 — 서버 초안을 덮어쓰지 않는다.
     if (composeVoiceUntouched.current) return;
-    if (!cTo.trim() && !cCc.trim() && !cBcc.trim() && !cSubject.trim() && isEmptyHtml(cBody) && !cFileIds.length) return;
+    // 다 비웠다 — 이 폼의 글이 서버에 있으면 빈 값으로 덮는다(답장과 같은 규칙 · replyOnServer 설명)
+    if (!cTo.trim() && !cCc.trim() && !cBcc.trim() && !cSubject.trim() && isEmptyHtml(cBody) && !cFileIds.length && !composeOnServer.current) { composePendingRef.current = null; return; }
     const snap: PendingDraft = {
       url: `/api/businesses/${businessId}/email-drafts`,
       body: { to_emails: cTo.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean), cc_emails: ccList(cCc), bcc_emails: ccList(cBcc), subject: cSubject, body_html: cBody, attachment_file_ids: cFileIds, account_id: cAccountId },
     };
     composePendingRef.current = snap;   // 떠날 때 보낼 것(위 D-C3)
     const tid = setTimeout(async () => {
+      composeOnServer.current = true;
       setComposeDraftStatus('saving');
       try {
         const r = await apiFetch(snap.url, {
@@ -2515,7 +2533,7 @@ const MailPage: React.FC = () => {
       setCError(t('compose.discardFailed', { defaultValue: '임시저장 메일을 지우지 못했어요. 잠시 후 다시 시도해 주세요.' }) as string);
       return;
     }
-    composePendingRef.current = null;
+    composePendingRef.current = null; composeOnServer.current = false;
     resetComposeFields();
     composeDraftReady.current = true;
   };

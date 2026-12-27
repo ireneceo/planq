@@ -17,6 +17,7 @@ import { listRowTitleCss } from '../../theme/tokens';
 import StartMeetingModal from './StartMeetingModal';
 import QuotaBar, { type QuotaLeft } from './QuotaBar';
 import TranslationSameLangBar from './TranslationSameLangBar';
+import CardTranslation from './CardTranslation';
 import TranslationGapBar, { TranslationFailedMark } from './TranslationGapBar';
 import AudioUploadModal from './AudioUploadModal';
 import SaveToSaleModal from './SaveToSaleModal';
@@ -1030,7 +1031,9 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
         setAnswerData((prev) => {
           const next = { ...prev };
           Object.entries(dataInit).forEach(([k, v]) => {
-            next[Number(k)] = { ...next[Number(k)], ...v };
+            const cur = next[Number(k)];
+            // 다른 기기에서 답이 바뀌었으면 옛 답의 번역을 달아 두지 않는다
+            next[Number(k)] = { ...cur, ...v, answer_translation: cur?.answer === v.answer ? cur?.answer_translation : undefined };
           });
           return next;
         });
@@ -2162,17 +2165,6 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
           collapsed: false,
         },
       }));
-      // 답변 번역이 없으면 백그라운드로 가져옴 (#241 — 번역 OFF 세션은 부르지 않는다)
-      const answerText = result.answer;
-      if (translateOn && answerText && !result.answer_translation) {
-        try {
-          const tres = await withTimeout(MANUAL_TRANSLATE_TIMEOUT_MS, (signal) => translateAnswer(sessId, answerText, undefined, signal));
-          setAnswerData((prev) => ({
-            ...prev,
-            [virtualId]: { ...prev[virtualId], answer_translation: tres.translation || '' },
-          }));
-        } catch { /* ignore */ }
-      }
     } catch (err) {
       manualRetryRef.current[virtualId] = () => { void runFind(); };
       setAnswerData((prev) => ({
@@ -2193,7 +2185,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       setManualSubmitting(false);
     });
     return true;
-  }, [translateOn, t, tErr]);
+  }, [t, tErr]);
 
   // ─── 화자 인라인 할당 팝오버 상태 ───────────────────
   // 자동 인식 실패 시 수동 지정이 필요하므로 recording 중에도 허용.
@@ -2500,19 +2492,16 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       const qi = questionUttId ? questionInterp[questionUttId] : undefined;
       const shownQuestion = displayQuestion(originalText, qi);
 
-      const fetchTranslation = (sessId: number, uttId: number, answerText: string) => {
-        if (!translateOn) return;   // #241 — 번역 OFF 세션은 자동 번역을 부르지 않는다
-        translateAnswer(sessId, answerText)
-          .then((res) => {
-            if (res.translation) {
-              setAnswerData((prev) => {
-                const cur = prev[uttId];
-                if (!cur) return prev;
-                return { ...prev, [uttId]: { ...cur, answer_translation: res.translation } };
-              });
-            }
-          })
-          .catch(() => {});
+      // 번역은 보이는 줄(CardTranslation)이 스스로 부른다 — 그사이 글이 바뀌었으면 늦게 온 번역은 버린다.
+      const storeAnswerTranslation = (text: string, translation: string) => {
+        if (!questionUttId) return;
+        setAnswerData((prev) => (prev[questionUttId]?.answer === text
+          ? { ...prev, [questionUttId]: { ...prev[questionUttId], answer_translation: translation } } : prev));
+      };
+      const storeQuestionTranslation = (text: string, translation: string) => {
+        if (!questionUttId) return;
+        setAnswerData((prev) => (prev[questionUttId]?.editedQuestion === text
+          ? { ...prev, [questionUttId]: { ...prev[questionUttId], editedTranslation: translation } } : prev));
       };
 
       // edited — 사용자가 고친(합친) 문장. 아니면 서버가 AI 정리문으로 찾는다.
@@ -2536,7 +2525,6 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                 collapsed: false,
               },
             }));
-            fetchTranslation(sessId, questionUttId, cached.answer);
             return;
           } catch { /* 캐시 없음 */ }
         }
@@ -2563,9 +2551,6 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                 collapsed: false,
               },
             }));
-            if (result.answer && !result.answer_translation) {
-              fetchTranslation(sessId, questionUttId, result.answer);
-            }
           }
         } catch (err) {
           setAnswerData((prev) => ({
@@ -2597,18 +2582,6 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
         setEditingQuestionId(questionUttId);
       };
 
-      // 질문 텍스트 번역 (편집/합침 시 재계산) — 기존 translate-answer 엔드포인트 재사용
-      const retranslateQuestion = async (sessId: number, uttId: number, text: string) => {
-        if (!translateOn) return;   // #241 — OFF 면 질문 편집·합침 때 번역 줄이 되살아나면 안 된다
-        try {
-          const res = await translateAnswer(sessId, text);
-          setAnswerData((prev) => ({
-            ...prev,
-            [uttId]: { ...prev[uttId], editedTranslation: res.translation || '' },
-          }));
-        } catch { /* 실패 시 기존 segment 번역이 폴백으로 표시됨 */ }
-      };
-
       const commitEdit = (newText: string) => {
         if (!questionUttId) return;
         setEditingQuestionId(null);
@@ -2628,14 +2601,11 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
           });
           return;
         }
-        // 수정됨 → 기존 답변+번역 클리어 + 새 질문으로 자동 번역 + 자동 검색
+        // 수정됨 → 기존 답변+번역 클리어(새 번역은 카드 줄이 부른다) + 자동 검색
         setAnswerData((prev) => ({
           ...prev,
           [questionUttId]: { editedQuestion: trimmed },
         }));
-        if (activeSession) {
-          retranslateQuestion(activeSession.id, questionUttId, trimmed);
-        }
         doSearch(trimmed, true);
       };
 
@@ -2661,9 +2631,6 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
             mergedBlockIds: [...prevMergedIds, nextBlock.id],
           },
         }));
-        if (activeSession) {
-          retranslateQuestion(activeSession.id, questionUttId, merged);
-        }
         doSearch(merged, true);
       };
 
@@ -2765,15 +2732,8 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
             </QuestionTopRow>
             {!isEditing && !ad?.editedQuestion && <QuestionInterpLine original={originalText} qi={qi} />}
             {!isEditing && (ad?.editedQuestion ? (
-              ad?.editedTranslation !== undefined ? (
-                ad.editedTranslation ? (
-                  <QuestionTranslation>{ad.editedTranslation}</QuestionTranslation>
-                ) : null
-              ) : translateOn ? (
-                <QuestionTranslation style={{ fontStyle: 'italic', color: '#94a3b8' }}>
-                  {t('page.question.translating')}
-                </QuestionTranslation>
-              ) : null
+              <CardTranslation as={QuestionTranslation} sessionId={activeSession?.id} text={ad.editedQuestion}
+                translation={ad.editedTranslation} enabled={translateOn} onTranslated={storeQuestionTranslation} />
             ) : ((hasAny || translationFailed) && (
               <QuestionTranslation>
                 {translatedText}
@@ -2786,11 +2746,8 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                   {ad.tier === 'priority' ? t('page.question.tier.priority') : ad.tier === 'custom' ? t('page.question.tier.custom') : ad.tier === 'session_reuse' ? t('page.question.tier.sessionReuse') : ad.tier === 'generated' ? t('page.question.tier.generated') : ad.tier === 'rag' ? t('page.question.tier.rag') : ad.tier === 'transcript' ? t('page.question.tier.transcript') : ad.tier === 'none' ? t('page.question.tier.none') : t('page.question.tier.general')}
                 </AnswerTierBadge>
                 <AnswerText>{ad.answer}</AnswerText>
-                {ad.answer_translation ? (
-                  <AnswerTranslation>{ad.answer_translation}</AnswerTranslation>
-                ) : (translateOn && ad.tier !== 'none') ? (
-                  <AnswerTranslation style={{ fontStyle: 'italic', color: '#94a3b8' }}>{t('page.question.translating')}</AnswerTranslation>
-                ) : null}
+                <CardTranslation as={AnswerTranslation} sessionId={activeSession?.id} text={ad.answer || ''}
+                  translation={ad.answer_translation} enabled={translateOn && ad.tier !== 'none'} onTranslated={storeAnswerTranslation} />
               </AnswerPanel>
             )}
             {ad?.loading && <AnswerLoading>{t('page.question.searching')}</AnswerLoading>}
