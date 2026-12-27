@@ -158,3 +158,7 @@ paths:
 >     열림: 표시 이름·서명·추가 폴더·기본 알림·자동 추출·테스트·지금 동기화 · 자동 접수 확인은 **끄기만**(`auto_ack_off`). 닫힘: 자격·서버·명단·책임자·별칭·기본 메일함·공용↔개인·비활성화·옛 메일 가져오기·자동 접수 확인 켜기/문구.
 >     PUT 본문에 닫힌 칸이 하나라도 있으면 **통째로 403**(저장 0). 폴더 라우터는 `canTendAccount`(async — await 빠지면 전원에게 열린다, 회귀가 보기 멤버 403 으로 잰다). 화면: 담당은 [편집] 폼 대신 `MailDisplayNameSection` · 자동 접수 확인은 [끄기] 단추만.
 >   - **발신자 규칙 만들기·지우기 = 대표·관리자만** (D71 C) — `mail-rules` POST/DELETE · `learn-confirm` 403 · 멤버에게는 «앞으로도 그렇게» 를 묻지 않는다(`ready` 내림). 목록은 멤버도 본다(`MailRulesSection canEdit`). 답장 발송 때 no_reply 규칙 자동 해제는 사람 판단이 아니라 그대로.
+
+> **플랫폼 발송 메일함의 보낸편지함은 «사람이 쓴 증거» 가 있는 것만 들인다 (2026-12-27).** 판정은 `services/mailSentOrigin.js` 한 곳 —
+> 계정째 막지 않는다(별칭 하나로 Irene 이 직접 보낸 메일까지 53일 안 보였다). 자동 메일 목록으로 거르지도 않는다(POS·Plesk·WordPress 는 표식이 없다).
+> 새 메일 앱 허용은 실제 헤더를 재 본 뒤 `HUMAN_MAILER`/`HUMAN_MSGID` 에 더한다. 고치면 `node scripts/checks/mail-sent-origin.js`. 설계 `docs/MAIL_SENT_SPAM_SYNC_DESIGN.md` «2026-12-27».

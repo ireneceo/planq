@@ -117,7 +117,7 @@ export interface MailExtraFolderState {
   discovered: boolean;
   last_synced_at: string | null;
   has_error: boolean;
-  platform_sender?: boolean;   // 플랫폼 발송 계정의 보낸편지함은 가져오지 않는다
+  platform_sender?: boolean;   // 플랫폼 발송에도 쓰는 메일함 — 보낸편지함에서 직접 쓴 메일만 가져온다
 }
 export interface MailExtraFolders {
   global_off: boolean;

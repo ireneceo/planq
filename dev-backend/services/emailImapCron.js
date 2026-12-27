@@ -13,6 +13,7 @@
 //   4. fail_count ≥ 3 → platform_admin alert (notify)
 const cron = require('node-cron');
 const { assertOutboundHostAllowed } = require('../utils/netGuard');
+const SentOrigin = require('./mailSentOrigin');
 const mailRoute = require('./mailRoute');   // 연결 길(직접 / 한국 중계) — docs/MAIL_KR_RELAY_DESIGN.md
 const { simpleParser } = require('mailparser');
 const { Op } = require('sequelize');
@@ -620,15 +621,24 @@ async function syncFolder(conn, ctx, row) {
     : [['UID', `${cursor + 1}:*`]];
   const uids = (await imapUidSearch(conn, criteria)).map(Number).filter((u) => u > cursor).sort((a, b) => a - b);
   // 받은편지함과 같은 규칙 — 첫 가져오기는 최신 N건, 증분은 오래된 것부터(운영 #261: 커서가 처리 안 한 메일을 뛰어넘지 않게)
-  const picked = isBackfill ? uids.slice(-BACKFILL_LIMIT) : uids.slice(0, FETCH_LIMIT_PER_ACCOUNT);
+  const limit = isBackfill ? BACKFILL_LIMIT : FETCH_LIMIT_PER_ACCOUNT;
+  const picked = isBackfill ? uids.slice(-limit) : uids.slice(0, limit);
   let maxUid = cursor;
-  let added = 0; let dup = 0; let broke = false;
+  let added = 0; let dup = 0; let skipped = 0; let broke = false;
+  let ceiling = 0;   // 플랫폼 메일함: 걸러낸 uid 까지 포함해 커서가 갈 수 있는 끝
   if (picked.length) {
-    // ★ UID 목록을 쉼표로 이어 넘기면 node-imap 이 한 통만 돌려준다(2026-10-07 실측: 5개 요청 → 1통).
-    //   범위(첫:끝)로 받고 고른 uid 만 남긴다 — 범위 안의 고르지 않은 uid(첫 가져오기 기간 밖)는 버린다.
-    const pickedSet = new Set(picked);
-    const results = (await conn.search([['UID', `${picked[0]}:${picked[picked.length - 1]}`]], { bodies: [''], markSeen: false, struct: true }))
-      .filter((r) => pickedSet.has(Number(r.attributes.uid)));
+    let results;
+    if (role === 'sent' && ctx.platformSender) {
+      const got = await SentOrigin.fetchPersonSent(conn, uids, { isBackfill, limit });
+      results = got.results; ceiling = got.ceiling; skipped = got.scanned - got.person;
+      if (isBackfill && !got.complete) throw new Error('sent_body_missing');   // 첫 가져오기는 통째로 다시
+    } else {
+      // ★ UID 목록을 쉼표로 이어 넘기면 node-imap 이 한 통만 돌려준다(2026-10-07 실측: 5개 요청 → 1통).
+      //   범위(첫:끝)로 받고 고른 uid 만 남긴다 — 범위 안의 고르지 않은 uid(첫 가져오기 기간 밖)는 버린다.
+      const pickedSet = new Set(picked);
+      results = (await conn.search([['UID', `${picked[0]}:${picked[picked.length - 1]}`]], { bodies: [''], markSeen: false, struct: true }))
+        .filter((r) => pickedSet.has(Number(r.attributes.uid)));
+    }
     results.sort((a, b) => (a.attributes.uid || 0) - (b.attributes.uid || 0));
     for (const r of results) {
       const uid = r.attributes.uid;
@@ -636,7 +646,7 @@ async function syncFolder(conn, ctx, row) {
       const key = `${account.id}:${role}:${uid}`;
       try {
         const res = await ingestMessage(ctx, { r, uid, box, role, isBackfill });
-        if (res === 'dup') dup++; else added++;
+        if (res === 'dup') dup++; else if (res === 'skip') skipped++; else added++;
         uidFailures.delete(key);
         maxUid = Math.max(maxUid, uid);
       } catch (e) {
@@ -654,32 +664,17 @@ async function syncFolder(conn, ctx, row) {
       }
     }
   }
+  if (!broke) maxUid = Math.max(maxUid, ceiling);
   // 첫 가져오기가 끝까지 갔으면 커서를 메일함 끝으로 — 빈 폴더(스팸 0통)가 매번 «첫 가져오기» 를 다시 돌지 않게.
   if (isBackfill && !broke) maxUid = Math.max(maxUid, (Number(box && box.uidnext) || 1) - 1);
   await row.update({ last_uid: maxUid, last_synced_at: new Date(), last_error: broke ? 'message_failed_retrying' : null });
-  return { role, folder: row.folder, backfill: isBackfill, candidates: uids.length, added, dup, cursor: maxUid };
+  return { role, folder: row.folder, backfill: isBackfill, candidates: uids.length, added, dup, skipped, cursor: maxUid };
 }
 
 /**
  * 계정의 보낸편지함·스팸함 동기화 — syncOne 이 받은편지함 저장을 끝낸 뒤 같은 연결로 부른다.
  * 무엇이 실패해도 받은편지함에는 영향이 없다(폴더 행 last_error 에만 남는다).
  */
-/** 이 계정이 플랫폼 메일 발송 주소(SMTP_FROM·SMTP_USER)인가 — 계정 주소 또는 별칭이 같으면 참. */
-function addrOf(v) {
-  const m = /<([^>]+)>/.exec(String(v || ''));
-  return String(m ? m[1] : v || '').trim().toLowerCase();
-}
-async function isPlatformSenderAccount(account) {
-  const platform = new Set([addrOf(process.env.SMTP_FROM), addrOf(process.env.SMTP_USER)].filter(Boolean));
-  if (!platform.size || !account) return false;
-  if (platform.has(addrOf(account.email))) return true;
-  try {
-    const { EmailAccountAlias } = require('../models');
-    const aliases = await EmailAccountAlias.findAll({ where: { account_id: account.id }, attributes: ['email'] });
-    return aliases.some((a) => platform.has(addrOf(a.email)));
-  } catch { return false; }
-}
-
 async function syncExtraFolders(conn, ctx, opts = {}) {
   if (!extraFoldersEnabled()) return { skipped: 'kill_switch' };
   const { account } = ctx;
@@ -714,18 +709,11 @@ async function syncExtraFolders(conn, ctx, opts = {}) {
   }
 
   const result = {};
-  const platformSender = await isPlatformSenderAccount(account);
+  // 플랫폼 발송에 쓰는 메일함이면 보낸편지함에서 사람이 쓴 메일만 들인다(services/mailSentOrigin)
+  ctx.platformSender = await SentOrigin.isPlatformSenderAccount(account);
   for (const role of EXTRA_ROLES) {
     const row = byRole.get(role);
     if (!row || !row.folder) { result[role] = { skipped: 'folder_not_found' }; continue; }
-    // ★ 플랫폼 발송 계정(SMTP_FROM/SMTP_USER 와 같은 주소)의 보낸편지함은 가져오지 않는다 — 다른 워크스페이스에 보낸
-    //   청구서·비밀번호 재설정·초대 링크가 그 계정 워크스페이스 멤버의 «보낸메일» 에 보이게 된다(Fable 2026-10-07 —
-    //   dev help@ 132통 중 Purple Here 109통은 Auto-Submitted 헤더가 없어 헤더로는 못 거른다. 그래서 «계정» 기준).
-    if (role === 'sent' && platformSender) {
-      result[role] = { skipped: 'platform_sender' };
-      if (row.last_error !== 'platform_sender') { try { await row.update({ last_error: 'platform_sender' }); } catch { /* */ } }
-      continue;
-    }
     if (!row.enabled) { result[role] = { skipped: 'disabled' }; continue; }
     try {
       result[role] = await syncFolder(conn, ctx, row);
@@ -785,12 +773,14 @@ async function purgeProviderSpam({ now = new Date(), days = SPAM_RETENTION_DAYS 
 // ── 메일 한 통 저장 ──
 //   받은편지함(role 'inbox')·업체 보낸편지함('sent')·업체 스팸함('spam') 이 **같은 길**을 지난다.
 //   갈라지는 곳은 role 분기뿐이다 — 저장·첨부·참여자·실시간 방송을 두 벌로 만들지 않는다.
-//   반환: 'dup'(이미 있음 — 커서만 전진) | 'new'
-async function ingestMessage(ctx, { r, uid, box, role = 'inbox', isBackfill }) {
+//   반환: 'dup'(이미 있음) | 'skip'(플랫폼 메일함의 자동 메일 — 들이지 않음) — 둘 다 커서만 전진 | 'new'
+async function ingestMessage(ctx, { r, uid, box, role = 'inbox', isBackfill: firstImport }) {
   const { account, ownEmails, ownMatcher, selfEmails, ownerId, io } = ctx;
   const { mergeParticipants } = require('./emailAddress');
   const fullBody = r.parts.find(p => p.which === '').body;
   const parsed = await simpleParser(fullBody);
+  // 뒤늦게 들어온 옛 보낸 메일은 증분이어도 «과거분» 이다 — 자동 추출을 예약하지 않는다(멈췄던 폴더가 다시 돌 때 53일치).
+  const isBackfill = firstImport || (role === 'sent' && !!parsed.date && Date.now() - new Date(parsed.date).getTime() > 48 * 3600 * 1000);
   // ★ 2026-09-29 운영 #438 — Message-ID 가 없는 메일을 **버리지 않는다.**
   //   여태 `continue` 로 조용히 건너뛰어 그 메일은 어디에도 남지 않았다(일부 시스템·폼 메일이 헤더를 안 붙인다).
   //   계정·메일함 세대(UIDVALIDITY)·uid 로 만든 id 는 같은 메일에 대해 늘 같으므로 재수집해도 중복이 안 생긴다.
@@ -824,6 +814,10 @@ async function ingestMessage(ctx, { r, uid, box, role = 'inbox', isBackfill }) {
   //   받은편지함 밖에서만 본다(받은편지함의 같은 헤더는 남의 자동 회신 — services/mailAutoAck.decide 가 다룬다).
   if (role !== 'inbox' && await require('./mailAutoAck').isOwnAckCopy({ account, parsed, messageId, toEmails })) return 'dup';
 
+  // 플랫폼 발송 메일함의 자동 메일(다른 워크스페이스로 간 초대·청구서 등)은 «보낸메일» 이 아니다 — 판정은 services/mailSentOrigin 한 곳.
+  const origin = { account, headers: parsed.headers, fromEmail, subject: parsed.subject, toEmails, sentAt: parsed.date, platformSender: ctx.platformSender };
+  if (role === 'sent' && !(await SentOrigin.acceptSentCopy(origin))) return 'skip';
+
   // ── #371 자기발신 알림메일 수집 차단 ──
   //   PlanQ 가 보낸 알림메일(SMTP_FROM)이 그대로 Q Mail 로 다시 수집되고 있었다.
   //   운영 실측 2026-08-22: inbound 2,274건 중 **826건(36%)**. 건당 body_html ~58KB(대부분 로고
@@ -848,7 +842,8 @@ async function ingestMessage(ctx, { r, uid, box, role = 'inbox', isBackfill }) {
   //   강한 근거면 받은편지함 메일도 새 스레드로 격리한다(In-Reply-To 를 꾸며 진행 중 대화에 끼는 것이 사칭의 목적이다).
   //   업체 스팸함 메일은 이미 스팸 — 판정만 남겨 스팸 폴더에 «왜» 를 보인다. 우리가 보낸 사본은 보지 않는다.
   const ownCopy = role === 'sent'
-    || (role !== 'spam' && require('./emailAddress').isOwnSentCopy({ fromEmail, toEmails, ccEmails, selfEmails, ownEmails }));
+    || (role !== 'spam' && require('./emailAddress').isOwnSentCopy({ fromEmail, toEmails, ccEmails, selfEmails, ownEmails })
+      && !(await SentOrigin.isPlatformMail(origin)));   // 플랫폼이 보낸 알림의 사본은 «내가 보낸 메일» 이 아니다
   let impersonation = null;
   let quarantined = false;
   let criteriaOff = null;
@@ -951,7 +946,9 @@ async function ingestMessage(ctx, { r, uid, box, role = 'inbox', isBackfill }) {
     in_reply_to: parsed.inReplyTo || null,
     references_chain: Array.isArray(parsed.references) ? parsed.references.join(' ') : (parsed.references || null),
     // 판정용 헤더를 여기서 남긴다 — 이걸 안 남기면 재판정 때 광고·자동발송 판정이 눈을 감는다.
-    triage_headers: require('./emailTriage').pickTriageHeaders(parsed.headers),
+    //   보낸편지함은 어느 메일 앱에서 썼는지도 남긴다(mailSentOrigin 이 들인 근거 — 나중에 셀 수 있게).
+    triage_headers: { ...require('./emailTriage').pickTriageHeaders(parsed.headers),
+      ...(role === 'sent' && SentOrigin.headerOf(parsed.headers, 'x-mailer') ? { 'x-mailer': SentOrigin.headerOf(parsed.headers, 'x-mailer').slice(0, 200) } : {}) },
     imap_uid: uid,
     from_email: fromEmail,
     from_name: fromName,

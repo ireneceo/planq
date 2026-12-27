@@ -6,7 +6,7 @@ const { EmailAccount, EmailAccountFolder } = require('../models');
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { createAuditLog } = require('../middleware/audit');
-const { EXTRA_FOLDER_ROLES, serializeExtraFolders } = require('../services/mailExtraFolders');
+const { EXTRA_FOLDER_ROLES, serializeForAccount } = require('../services/mailExtraFolders');
 
 module.exports = function buildEmailAccountFoldersRouter({ accessibleWhere, canManageAccount }) {
   const router = express.Router();
@@ -38,7 +38,7 @@ module.exports = function buildEmailAccountFoldersRouter({ accessibleWhere, canM
         });
       }
       const rows = await EmailAccountFolder.findAll({ where: { account_id: acc.id } });
-      successResponse(res, serializeExtraFolders(rows));
+      successResponse(res, await serializeForAccount(acc, rows));
     } catch (err) { next(err); }
   });
 

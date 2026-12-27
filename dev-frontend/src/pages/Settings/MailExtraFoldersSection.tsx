@@ -49,7 +49,6 @@ export default function MailExtraFoldersSection({ businessId, accountId, initial
   };
 
   const folderLine = (st: MailExtraFolderState) => {
-    if (st.platform_sender) return t('extraFolders.platformSender') as string;
     if (!st.discovered) return t('extraFolders.pending', { defaultValue: '다음 동기화 때 폴더를 찾습니다' }) as string;
     if (!st.found) return t('extraFolders.notFound', { defaultValue: '이 메일함에서 폴더를 찾지 못했어요' }) as string;
     return t('extraFolders.folderName', { folder: st.folder, defaultValue: '업체 폴더: {{folder}}' }) as string;
@@ -80,6 +79,7 @@ export default function MailExtraFoldersSection({ businessId, accountId, initial
                     : t('extraFolders.spamDesc', { defaultValue: '업체가 스팸으로 분류한 메일을 «스팸» 탭에 보여 줍니다. 처음에는 최근 14일, 들어온 지 30일이 지나면 자동으로 지워져요.' }) as string}
                 </Sub>
                 <FolderName $muted={!st.found} data-testid={`mail-extra-folder-${role}`}>{folderLine(st)}</FolderName>
+                {st.platform_sender && <Sub data-testid="mail-extra-platform-note">{t('extraFolders.platformSender') as string}</Sub>}
               </Text>
               <AutoSaveField key={`extra-${accountId}-${role}`} type="toggle" onSave={() => persist(role)}>
                 <Switch
