@@ -1,3 +1,8 @@
+### 답 기다림 — 워프로 사례 글·Threads 12편을 어떻게 쓸지 (방 e378984a · 2026-12-27 · [Opus] · 고객 확보 2단계 · 공개·발행 0)
+- 초안 `docs/marketing/drafts/` 2개(상황판 📥 docx) · AI 답 기준선 PlanQ 0/10 = 정본 문서 5절 · 쓸 수 있는 숫자·쓰면 안 되는 숫자 = 3절
+- 알게 된 것: 우리 고객이 PlanQ 안에서 컨펌한 업무 0건 · 고객 대화방에서 나온 업무 1건
+- 답이 오면: ① 둘 다 → Irene 이 채운 [ ] 를 글에 넣어 사례를 인사이트 초안으로 / ② Threads 만(권고) → 사례는 고객 컨펌이 생긴 뒤 같은 방법으로 다시 셈 / ③ → 초안 폴더 닫음
+
 ### ✅ 고객이 안 오는 까닭·4주 계획 + 한국 비교 페이지 3장 (방 67bb5f39 · 2026-12-27 · Fable 설계 1회 · 자체 검증 · 운영은 다음 배포 때 — 2027-01-04 전이 좋음)
 - 정본 `docs/marketing/CUSTOMER_ACQUISITION_2026-12-27.md`(진단·4주 계획·접는 기준·등록 문구). 원인 = 전환이 아니라 유입(하루 외부 방문 1회 안팎)
 - 새 페이지 /compare/{client-work-tools-for-agencies,daouoffice-free-plan-alternatives,planq-vs-naver-works}(ko·en) · llms.txt 한국어 절 · 목록 정본 `compareLinks.ts`
