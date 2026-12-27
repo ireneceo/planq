@@ -11,7 +11,7 @@
 |---|---|
 | 개발자 계정 | Organisation, Account ID `6744981296049524067`, 표시명 **PlanQ** |
 | App content 선언 | 전부 완료 — 개인정보처리방침 · 로그인 정보 · 광고 · 콘텐츠 등급 · 타겟 · Data safety · 정부앱 · 금융기능 · 건강 |
-| Data safety | 수집 21종 · **공유 0건** · 삭제 URL 2칸 모두 `https://planq.kr/account-deletion` |
+| Data safety | 수집 21종(버전 155 를 낼 때 «대략적인 위치» 추가 — `ATTENDANCE_ARRIVAL_DESIGN.md` §9.1) · **공유 0건** · 삭제 URL 2칸 모두 `https://planq.kr/account-deletion` |
 | Financial features | **해당 없음**(My app doesn't provide any financial features) |
 | Advertising ID | **사용 안 함** |
 | Health | **해당 없음** |
