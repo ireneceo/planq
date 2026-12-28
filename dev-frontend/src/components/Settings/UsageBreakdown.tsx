@@ -81,11 +81,12 @@ const UsageBreakdown: React.FC<Props> = ({ businessId, byType, total }) => {
             <Row key={kind}>
               <Label>{t(`usage.cueKind.${kind}`, kind)}</Label>
               <Bar><Fill style={{ width: `${Math.min(100, (count / Math.max(1, total)) * 100)}%` }} /></Bar>
-              <Count>{count}</Count>
+              <Count>{amountOf('cue', count)}</Count>
             </Row>
           ))}
         </List>
       ) : <Note>{t('usage.member.noneYet')}</Note>)}
+      {tab === 'type' && <Note data-testid="usage-cue-rule">{t('usage.cueRule')}</Note>}
       {tab === 'member' && failed && <Note role="alert">{t('usage.member.failed')}</Note>}
       {tab === 'member' && !failed && !data && <Note>{t('usage.member.loading')}</Note>}
       {tab === 'member' && data && (
@@ -108,13 +109,13 @@ const Box = styled.div`margin-top: 16px; padding: 14px 16px; background: #F8FAFC
 const Top = styled.div`display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;`;
 const List = styled.div`display: flex; flex-direction: column; gap: 8px;`;
 const Row = styled.div`
-  display: grid; grid-template-columns: 140px 1fr 60px; align-items: center; gap: 12px;
-  @media (max-width: 640px) { grid-template-columns: 1fr 50px; grid-template-rows: auto auto; gap: 4px; & > :nth-child(2) { grid-column: 1 / -1; order: 3; } }
+  display: grid; grid-template-columns: 140px 1fr minmax(60px, max-content); align-items: center; gap: 12px;
+  @media (max-width: 640px) { grid-template-columns: 1fr minmax(50px, max-content); grid-template-rows: auto auto; gap: 4px; & > :nth-child(2) { grid-column: 1 / -1; order: 3; } }
 `;
 const Label = styled.div`font-size: 0.8125rem; color: #0F172A; font-weight: 500;`;
 const Bar = styled.div`height: 6px; background: #E2E8F0; border-radius: 999px; overflow: hidden;`;
 const Fill = styled.div`height: 100%; background: #14B8A6; transition: width 0.3s;`;
-const Count = styled.div`font-size: 0.8125rem; color: #0F766E; font-weight: 700; text-align: right;`;
+const Count = styled.div`font-size: 0.8125rem; color: #0F766E; font-weight: 700; text-align: right; white-space: nowrap;`;
 const Note = styled.div`margin-top: 10px; font-size: 0.75rem; line-height: 1.6; color: #64748B;`;
 const Before = styled.div`padding: 4px 12px; font-size: 0.75rem; color: #64748B;`;
 const Item = styled.div`background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px;`;
