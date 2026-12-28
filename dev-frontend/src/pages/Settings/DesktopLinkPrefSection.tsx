@@ -6,7 +6,8 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { isNativeApp, isDesktopApp } from '../../services/native';
-import { getHandoffPref, setHandoffPref, type HandoffPref } from '../../utils/desktopHandoff';
+import { getHandoffPref, setHandoffPref, HANDOFF_DISMISS_KEY, type HandoffPref } from '../../utils/desktopHandoff';
+import { clearDismiss } from '../../utils/twoStrikeDismiss';
 
 const DesktopLinkPrefSection: React.FC = () => {
   const { t } = useTranslation('settings');
@@ -25,7 +26,7 @@ const DesktopLinkPrefSection: React.FC = () => {
       <Row role="radiogroup">
         {opts.map((o) => (
           <Opt key={String(o.v)} type="button" role="radio" aria-checked={pref === o.v} $on={pref === o.v}
-            onClick={() => { setHandoffPref(o.v); setPref(o.v); }}>
+            onClick={() => { setHandoffPref(o.v); if (o.v === null) clearDismiss(HANDOFF_DISMISS_KEY); setPref(o.v); }}>
             {o.label}
           </Opt>
         ))}

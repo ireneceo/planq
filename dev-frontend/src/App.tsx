@@ -30,7 +30,7 @@ import { APP_REDIRECTS } from './routes/appRedirects';
 // lazy 화 → entry preload ↓ 첫 로드 시간 ↓. Suspense fallback={null} 로 invisible 동안 무영향.
 const NotificationToaster = lazyRetry(() => import('./components/Common/NotificationToaster'));
 const BatonHandoffBar = lazyRetry(() => import('./components/QTask/baton/BatonHandoffBar'));
-const OpenInAppBanner = lazyRetry(() => import('./components/Common/OpenInAppBanner'));
+const OtherAccountBand = lazyRetry(() => import('./components/Common/OtherAccountBand'));
 const DesktopHandoffBand = lazyRetry(() => import('./components/Common/DesktopHandoffBand'));
 const DesktopNotifyPermission = lazyRetry(() => import('./components/Common/DesktopNotifyPermission'));
 const DesktopUpdateBand = lazyRetry(() => import('./components/Common/DesktopUpdateBand'));
@@ -989,8 +989,8 @@ function ShellApp() {
             둘 다 화면 하단 80px 에 떠 있었다 — 모바일에서 리스트를 덮어 "말풍선 옆이 하얗게 가려진다"
             는 신고의 정체다. 앱 셸 안쪽(MainLayout)의 것을 정본으로 남기고 이쪽을 걷는다.
             설치 안내 자체는 설정 > 알림의 PwaInstallSection 이 상시 진입점으로 유지한다. */}
-        {!isNativeApp() && <OpenInAppBanner />}
-        {/* 브라우저 앱 화면 링크 → 데스크탑 앱(띠) · 데스크탑 앱 안 «다른 계정 링크» 안내 */}
+        {/* 브라우저 앱 화면 링크 → 데스크탑 앱(띠) · 앱 안 «다른 계정 링크» 안내(데스크탑·폰 앱) */}
+        <OtherAccountBand />
         {!isNativeApp() && <DesktopHandoffBand />}
         {/* 데스크탑 앱 OS 알림 허락 — 첫 로그인 스스로 묻기 · 꺼짐 띠(안에서 데스크탑 메인 창만 가른다) */}
         <DesktopNotifyPermission />

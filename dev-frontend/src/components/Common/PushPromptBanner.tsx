@@ -16,29 +16,14 @@ import { nativePushStatus } from '../../services/nativePush';
 import { isIOSDevice } from '../../utils/device';
 import { emitPushEnabledByUser } from '../../utils/pushEnabledEvent';
 import { useBodyFlag } from '../../hooks/useBodyFlag';
+import { usePhoneAppHere } from '../../hooks/useAppNudgeState';
+import { dismissSnoozed, recordDismiss } from '../../utils/twoStrikeDismiss';
 
 const SESSION_DISMISS_KEY = 'pq_push_prompt_dismiss_session';
 const DISMISS_KEY = 'pq_push_prompt_dismiss';          // {n: 닫은 횟수, at: 마지막 닫은 시각}
-const SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
-const STOP_AFTER = 2;
-/** 이 기기에서 닫아 둔 상태인가 — 2번 닫았으면 영구, 1번이면 14일. */
-export function pushPromptSnoozed(now = Date.now()): boolean {
-  try {
-    const raw = localStorage.getItem(DISMISS_KEY); // storage-ok: 알림 권한은 기기 단위 — 닫기도 기기에 남긴다(D54)
-    if (!raw) return false;
-    const v = JSON.parse(raw) as { n?: number; at?: number };
-    const n = Number(v.n) || 0;
-    if (n >= STOP_AFTER) return true;
-    return n >= 1 && now - (Number(v.at) || 0) < SNOOZE_MS;
-  } catch { return false; }
-}
-function recordPushPromptDismiss() {
-  try {
-    const raw = localStorage.getItem(DISMISS_KEY); // storage-ok: 위와 같은 기기 단위 값
-    const n = raw ? (Number((JSON.parse(raw) as { n?: number }).n) || 0) : 0;
-    localStorage.setItem(DISMISS_KEY, JSON.stringify({ n: n + 1, at: Date.now() })); // storage-ok: 위와 같은 기기 단위 값
-  } catch { /* 저장 안 돼도 이번 화면에선 닫는다 */ }
-}
+/** 이 기기에서 닫아 둔 상태인가 — 2번 닫았으면 영구, 1번이면 14일(utils/twoStrikeDismiss). */
+export function pushPromptSnoozed(now = Date.now()): boolean { return dismissSnoozed(DISMISS_KEY, now); }
+const recordPushPromptDismiss = () => recordDismiss(DISMISS_KEY);
 // 이 브라우저의 첫 세션에는 띄우지 않는다(웹) — 막 가입·초대 수락한 사람의 첫 화면에 주황 «알림이 꺼져/차단되어 있어요» 가
 //   설치 카드·체험 카드와 겹쳐 «뭔가 고장났다» 로 읽혔다(2026-11-03 첫 길 점검 · Fable «한 번에 권유 하나»).
 //   둘째 세션(탭을 닫고 다시 온 때)부터 종전대로 적극 유도한다. 앱(네이티브)은 그대로 — 앱을 깐 이유가 알림이다.
@@ -83,6 +68,9 @@ export default function PushPromptBanner() {
     try { return sessionStorage.getItem(SESSION_DISMISS_KEY) === '1' || pushPromptSnoozed(); } catch { return false; }
   });
   const noticeUp = useBodyFlag('serviceNoticeVisible');
+  // 폰 브라우저 + 그 OS 앱을 쓰는 계정 → «앱으로 보기» 띠가 먼저다. null = 확인 중(번갈아 뜨지 않게 기다린다)
+  const appHere = usePhoneAppHere();
+  const appBandUp = useBodyFlag('appOpenBandVisible');
   const [firstSession] = useState<boolean>(() => !isNativeApp() && isFirstWebSession());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -137,7 +125,7 @@ export default function PushPromptBanner() {
     })();
   }, [status, refresh]);
 
-  if (dismissed || firstSession || noticeUp) return null;
+  if (dismissed || firstSession || noticeUp || appBandUp || appHere === null) return null;
 
   // ★ 네이티브앱: OS 권한 기준으로 표시 (웹 문구/상태 사용 안 함).
   if (native) {
@@ -184,6 +172,7 @@ export default function PushPromptBanner() {
   }
 
   // iOS PWA 안 + push 안 됨 (default-off / granted-off) — 둘 다 banner 노출
+  if (iosNotPwa && appHere) return null;   // 앱을 이미 쓴다 — 알림은 앱이 받는다. «홈 화면에 추가» 를 시키지 않는다
   if (iosNotPwa && status !== 'denied') {
     // iOS Safari (PWA 아님) — "홈 화면에 추가" 유도 banner
     return (

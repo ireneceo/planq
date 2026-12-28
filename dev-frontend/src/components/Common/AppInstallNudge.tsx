@@ -29,15 +29,12 @@ import { isSubscribed, muteHere } from '../../services/push';
 import AppQrCode, { appDownloadUrl } from './AppQrCode';
 import { scopedStorage } from '../../services/accounts';
 import { useBodyFlag } from '../../hooks/useBodyFlag';
+import { fetchAppNudge, type AppNudgeState } from '../../hooks/useAppNudgeState';
 import { usePushPromptVisible } from '../../hooks/usePushPromptVisible';
 
 type Card = 'desktop' | 'phone' | 'mac_remove' | 'mac_cleanup';
 type Variant = 'app' | 'pwa' | 'switch' | 'qr' | 'store' | 'remove' | 'cleanup';
 type Surface = 'web' | 'pwa' | 'desktop' | 'tablet';
-interface NudgeState {
-  installed: { desktop: boolean; desktop_mac?: boolean; phone: boolean };
-  can_show: { desktop: boolean; phone: boolean; remove?: boolean; cleanup?: boolean };
-}
 interface Pick { card: Card; variant: Variant; url: string | null; os: 'windows' | 'mac' | 'ios' | 'android' | null; beta: boolean }
 
 const SHOW_DELAY_MS = 10_000;
@@ -68,7 +65,7 @@ export default function AppInstallNudge() {
   const { user } = useAuth();
   const { isStandalone, isRelatedInstalled, canPrompt, install } = usePwaInstall();
   const links = useAppDownloadLinks();
-  const [state, setState] = useState<NudgeState | null>(null);
+  const [state, setState] = useState<AppNudgeState | null>(null);
   const [ready, setReady] = useState(false);
   const [gone, setGone] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -78,6 +75,7 @@ export default function AppInstallNudge() {
   const [mutedNow, setMutedNow] = useState(false);
   const noticeUp = useBodyFlag('serviceNoticeVisible');
   const pushUp = usePushPromptVisible();
+  const appBandUp = useBodyFlag('appOpenBandVisible');
   const rootRef = useRef<HTMLDivElement | null>(null);
   const shownRef = useRef(false);
 
@@ -96,9 +94,7 @@ export default function AppInstallNudge() {
     if (!uid || !roleGroup || narrow) return;
     setVisitDay(countVisitDay(uid));
     let alive = true;
-    apiFetch('/api/app-nudge').then((r) => r.json()).then((j) => {
-      if (alive && j?.success) setState(j.data as NudgeState);
-    }).catch(() => null);
+    void fetchAppNudge(uid).then((s) => { if (alive && s) setState(s); });
     // 구독 여부는 두 번 본다 — 열자마자는 자동 재구독(24시간 신선도)이 잠깐 구독을 풀었다 다시 거는 중일 수 있다
     const checkSub = () => { if (macBrowser) isSubscribed().then((v) => { if (alive) setSubscribedHere(v); }).catch(() => null); };
     checkSub();
@@ -169,7 +165,7 @@ export default function AppInstallNudge() {
 
   // 띠는 한 번에 하나 — 서비스 알림 띠·알림 켜기 띠가 떠 있으면 이 카드는 비킨다(2026-12-17 docs/NOTICE_FATIGUE_DESIGN.md §2.4).
   //   «보임» 은 실제로 그려졌을 때만 세므로(위 check) 비킨 동안은 세지 않는다.
-  if (!pick || !ready || gone || !roleGroup || noticeUp || pushUp) return null;
+  if (!pick || !ready || gone || !roleGroup || noticeUp || pushUp || appBandUp) return null;
 
   const meta = { card: pick.card, variant: pick.variant, surface, role_group: roleGroup };
   // 맥 카드의 × = 다시 안 봄(stop) — 윈도우·폰 카드는 종전 «나중에»(14·30일 쉼)

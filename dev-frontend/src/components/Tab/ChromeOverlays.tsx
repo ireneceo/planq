@@ -16,7 +16,7 @@ const NotificationToaster = lazyRetry(() => import('../Common/NotificationToaste
 const BatonHandoffBar = lazyRetry(() => import('../QTask/baton/BatonHandoffBar'));
 // 앱 설치 권유(데스크탑 앱·폰 앱) — 옛 PwaInstallBanner 를 바꿈(2026-12-15 docs/APP_INSTALL_NUDGE_DESIGN.md)
 const AppInstallNudge = lazyRetry(() => import('../Common/AppInstallNudge'));
-const OpenInAppBanner = lazyRetry(() => import('../Common/OpenInAppBanner'));
+const OtherAccountBand = lazyRetry(() => import('../Common/OtherAccountBand'));
 const DesktopHandoffBand = lazyRetry(() => import('../Common/DesktopHandoffBand'));
 const DesktopNotifyPermission = lazyRetry(() => import('../Common/DesktopNotifyPermission'));
 const DesktopUpdateBand = lazyRetry(() => import('../Common/DesktopUpdateBand'));
@@ -42,8 +42,8 @@ export default function ChromeOverlays() {
       {/* 데스크탑 앱은 이미 설치된 앱이다 — PWA 설치 안내를 띄우지 않는다 */}
       {/* 데스크탑 앱 안에서도 뜬다 — 그곳에선 폰 앱 카드(QR) */}
       {!isNativeApp() && <AppInstallNudge />}
-      {!isNativeApp() && <OpenInAppBanner />}
-      {/* 브라우저 앱 화면 링크 → 데스크탑 앱(띠) · 데스크탑 앱 안 «다른 계정 링크» 안내 */}
+      {/* 브라우저 앱 화면 링크 → 데스크탑 앱(띠) · 앱 안 «다른 계정 링크» 안내(데스크탑·폰 앱) */}
+      <OtherAccountBand />
       {!isNativeApp() && <DesktopHandoffBand />}
         {/* 데스크탑 앱 OS 알림 허락 — 첫 로그인 스스로 묻기 · 꺼짐 띠(안에서 데스크탑 메인 창만 가른다) */}
         <DesktopNotifyPermission />

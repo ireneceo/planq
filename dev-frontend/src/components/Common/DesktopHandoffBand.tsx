@@ -2,20 +2,19 @@
 //   판정·주소 만들기는 utils/desktopHandoff 한 곳. 화면을 가리지 않는다(SPA 는 그대로 그리고 띠만 얹는다).
 //   ① 브라우저: 서버가 «받을 수 있는 데스크탑 앱 세션이 있다»(user.desktop_open_links)고 할 때만.
 //      미정 → [앱에서 열기]/[여기서 볼게요] (+ 기억하기) · app → 첫 로드에 한 번 자동 + «여는 중» · browser → 없음
-//   ② 데스크탑 앱 안: 넘겨받은 링크가 다른 계정 것이면(DesktopBridge 가 이동하지 않음) 그 까닭을 보인다.
+//      [여기서 볼게요] 는 두 번이면 끝(첫 번 14일 쉼 — utils/twoStrikeDismiss · 2026-12-28). 전엔 «기억하기» 를 안 켜면 새 탭마다 다시 떴다.
+//   (앱 안 «다른 계정 링크» 안내는 OtherAccountBand 로 뺐다 — 폰 앱도 같이 쓴다)
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { BandWrap as Wrap, BandBody as Body, BandTitle as Title, BandSub as Sub, BandPrimary as Primary, BandGhost as Ghost } from './cornerBandShell';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { useChromeLocation } from '../../hooks/useChromeNav';
-import { isDesktopApp } from '../../services/native';
 import {
-  handoffTarget, buildOpenUrl, fireOpen, autoFiredOnce, getHandoffPref, setHandoffPref,
+  handoffTarget, buildOpenUrl, fireOpen, autoFiredOnce, getHandoffPref, setHandoffPref, HANDOFF_DISMISS_KEY,
 } from '../../utils/desktopHandoff';
+import { dismissSnoozed, recordDismiss } from '../../utils/twoStrikeDismiss';
 import { splitWorkspaceParam } from '../../utils/workspaceLink';
-
-export const OTHER_ACCOUNT_EVENT = 'planq:desktop-open-other-account';
 
 type Mode = 'offer' | 'opening' | null;
 
@@ -26,7 +25,6 @@ const DesktopHandoffBand: React.FC = () => {
   const [mode, setMode] = useState<Mode>(null);
   const [remember, setRemember] = useState(false);
   const [closed, setClosed] = useState(false);
-  const [otherAccount, setOtherAccount] = useState(false);
   const autoRef = useRef(false);
 
   const eligible = !!user && user.desktop_open_links === true && !closed;
@@ -51,32 +49,15 @@ const DesktopHandoffBand: React.FC = () => {
       }
       return;
     }
+    if (dismissSnoozed(HANDOFF_DISMISS_KEY)) { setMode((m) => (m === 'opening' ? m : null)); return; }
     setMode((m) => (m === 'opening' ? m : 'offer'));
   }, [openUrl, target]);
-
-  useEffect(() => {
-    if (!isDesktopApp()) return;
-    const on = () => setOtherAccount(true);
-    window.addEventListener(OTHER_ACCOUNT_EVENT, on);
-    return () => window.removeEventListener(OTHER_ACCOUNT_EVENT, on);
-  }, []);
-
-  if (otherAccount) {
-    return (
-      <Wrap role="status" data-testid="desktop-handoff-other">
-        <Body>
-          <Title>{t('desktopHandoff.otherTitle', '다른 계정의 링크예요')}</Title>
-          <Sub>{t('desktopHandoff.otherSub', '브라우저와 다른 계정으로 로그인돼 있어 열지 않았어요. 계정을 바꾼 뒤 다시 열어 주세요.')}</Sub>
-        </Body>
-        <Ghost type="button" onClick={() => setOtherAccount(false)}>{t('desktopHandoff.close', '닫기')}</Ghost>
-      </Wrap>
-    );
-  }
 
   if (!mode || !openUrl) return null;
 
   const stay = () => {
     if (remember) setHandoffPref('browser');
+    else recordDismiss(HANDOFF_DISMISS_KEY);
     setClosed(true);
   };
   const open = () => {

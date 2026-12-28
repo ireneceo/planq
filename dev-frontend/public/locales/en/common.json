@@ -1251,15 +1251,6 @@
       "close": "Close"
     }
   },
-  "pwa": {
-    "openInApp": {
-      "aria": "Open in PlanQ app",
-      "title": "PlanQ app is installed",
-      "sub": "Faster access and notifications when opened in the app",
-      "cta": "Open in app",
-      "dismiss": "Dismiss"
-    }
-  },
   "vault": {
     "subtitle": "Your personal space — only you see this",
     "uncategorized": "Uncategorized",
@@ -2726,6 +2717,14 @@
       "account": "Pause and switch account"
     },
     "diverted": "Recording continues in the Q note tab. The new screen opened in a new tab."
+  },
+  "mobileHandoff": {
+    "title": "Open this in the PlanQ app?",
+    "open": "Open in app",
+    "close": "Close",
+    "stuck": "If the app doesn’t open,",
+    "getApp": "get the app",
+    "stuckNoStore": "If the app doesn’t open, you can keep using it here."
   },
   "desktopHandoff": {
     "aria": "Open in desktop app",

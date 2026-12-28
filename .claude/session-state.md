@@ -1,3 +1,9 @@
+### ✅ 묶음 — 고객 AI 빼기(D124) · 폰 «앱으로 보기»(D125) · 외부파트너 건은 되돌림 (방 abbc45c8 · 2026-12-28 · [Opus] 구현 · [Fable] 완료 검증 PASS)
+- 고객: 서버 403 `cue_staff_only` · 화면은 «도움말»(사용법·문의). 검사 `run.js --suite clienthome`
+- 앱으로 보기: `MobileAppOpenBand` · 받는 쪽 `services/nativeOpenLink.ts`. 검사 `--suite mobileopen`. 실기기 확인은 아직
+- 외부파트너 멤버 추가(`.claude/plans/qmy7ekq81.md`)는 화면 8곳·설계가 필요해 대기열 앞으로 되돌림
+- 다음 할 일(급하지 않음): 고객이 전에 남긴 회사 Cue 대화 — 본인이 지울 길 정하기
+
 ### 답 기다림: SEO 원인 분석·3개 사이트 구조 — 결정 3건 + 1단계 착수 (방 ef41cbe0 · 2026-12-28 · [Opus] 실측 · [Fable] 원인 판정·설계)
 - 문서 `docs/seo/multisite-2026-12-28/` 00~05(사실·원인·수정 계획·lab 지시서·entry 지시서·전환 구조). 코드는 아직 안 고침
 - 가장 큰 원인: 구글봇이 한국어 주소를 영어로 그린다(`i18n.ts` 가 브라우저 언어를 따름 · 15일 번역 요청 en 943 / ko 0)

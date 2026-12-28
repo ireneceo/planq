@@ -274,7 +274,6 @@ const POPUPTOP_ALLOW = {
   'components/Auth/PairCodePrompt.tsx': '로그인 코드 입력 — 앱 셸 밖에서도 뜬다',
   'components/Common/ImageLightbox.tsx': '이미지 전체 화면 보기',
   'components/Common/ImpersonateBanner.tsx': '대리 로그인 경고 띠(맨 위 고정이 목적)',
-  'components/Common/OpenInAppBanner.tsx': '앱 열기 안내 띠(맨 위 고정이 목적)',
   'components/Common/TermsReacceptModal.tsx': '약관 재동의 — 앱 전체를 막는 문',
   'components/Common/UserInfoPopover.tsx': '투명 바깥클릭 막(보이지 않는다)',
   'components/Common/CueHelpDrawer.tsx': '투명 바깥클릭 막(보이지 않는다)',

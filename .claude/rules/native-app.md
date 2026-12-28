@@ -46,6 +46,14 @@ Capacitor 가 `errorPath`(번들 안 로컬 파일)로 갈아끼우기 때문이
 회귀: `node scripts/e2e/run.js --suite pushdeeplink` — 콜드스타트 딥링크가 **문서 로드 없이** 닿는가 ·
 폴백이 여전히 살아 있는가(양성 대조군) · 오프라인 화면이 서버로 나가는가 · 옛 `reload` 는 못 나간다(음성 대조군).
 
+## 폰 브라우저 → 앱 «앱으로 보기» (2026-12-28 · D125)
+
+- 보내는 쪽 `utils/mobileHandoff.ts`(판정·주소) + `components/Common/MobileAppOpenBand.tsx` · 받는 쪽 `services/nativeOpenLink.ts`(NativeBridge `appUrlOpen`) 한 쌍. 앱 화면 목록은 `desktopHandoff.isAppLinkPath` 하나.
+- 같은 도메인의 https 링크를 눌러서는 아이폰이 앱을 열지 않는다 → `planq://open?url=…&u=…`, 안드로이드는 `intent://`(앱이 없으면 스토어). **자동으로 쏘지 않는다.**
+- `planq://open` 은 밖의 누구나 부를 수 있다 — 같은 출처 + 앱 화면만, 다른 계정이면 이동하지 않고 `OtherAccountBand`.
+- 띠는 그 OS 앱을 쓰는 계정에게만(`/api/app-nudge` `installed.phone_ios/_android`, 60일). 띠·배너는 한 번에 하나(`appOpenBandVisible`) · 닫기 규칙 `utils/twoStrikeDismiss`.
+- 앱이 서버 화면을 그대로 열어 새 앱 빌드 없이 웹 배포로 반영된다(planq:// 등록은 이미 앱에 있다). 회귀 `--suite mobileopen`.
+
 ---
 
 

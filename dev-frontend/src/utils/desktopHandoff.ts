@@ -11,6 +11,23 @@ import { getPinKind } from './popout';
 // scripts/native-link-paths.js prefixes 와 같아야 한다(guard-invariants desktophandoff)
 export const APP_LINK_PREFIXES = ['/inbox', '/notifications', '/dashboard', '/home', '/talk', '/task', '/projects', '/docs', '/notes', '/calendar', '/mail', '/work-check', '/files', '/info', '/bills', '/sale', '/signatures', '/attendance', '/stats', '/whats-new', '/personal-vault', '/business/', '/settings', '/profile', '/me/', '/admin'];
 
+// 넘겨받은 링크가 다른 계정 것 — 받은 쪽(DesktopBridge·NativeBridge)이 알리고 OtherAccountBand 가 까닭을 보인다.
+//   띠가 늦게 붙는 콜드 스타트에서 신호를 잃지 않게 한 번 들고 있는다.
+export const OTHER_ACCOUNT_EVENT = 'planq:desktop-open-other-account';
+let otherAccountPending = false;
+export function raiseOtherAccount(): void {
+  otherAccountPending = true;
+  window.dispatchEvent(new CustomEvent(OTHER_ACCOUNT_EVENT));
+}
+export function takeOtherAccount(): boolean {
+  const v = otherAccountPending;
+  otherAccountPending = false;
+  return v;
+}
+
+/** 띠를 닫은 횟수(이 브라우저) — utils/twoStrikeDismiss 규칙. 설정 «매번 묻기» 를 고르면 지운다 */
+export const HANDOFF_DISMISS_KEY = 'pq_desktop_links_dismiss';
+
 export type HandoffPref = 'app' | 'browser' | null;
 const PREF_KEY = 'pq_desktop_links';
 const FIRED_KEY = 'pq_desktop_links_fired';

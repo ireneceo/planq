@@ -12,12 +12,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { apiFetch, useAuth, isImpersonatingNow } from '../../contexts/AuthContext';
+import { useAuth, isImpersonatingNow } from '../../contexts/AuthContext';
 import { useAppDownloadLinks, isTestFlightUrl } from '../../config/appLinks';
 import { isIOSDevice } from '../../utils/device';
 import AppQrCode, { appDownloadUrl } from '../../components/Common/AppQrCode';
 import { scopedStorage } from '../../services/accounts';
 import { useAccountDismiss } from '../../hooks/useAccountDismiss';
+import { fetchAppNudge } from '../../hooks/useAppNudgeState';
 
 type Level = 'none' | 'read' | 'write';
 type Benefit = 'approve' | 'customer' | 'billing' | 'tasks' | 'chat' | 'attendance' | 'calendar' | 'note' | 'mail';
@@ -88,9 +89,7 @@ export default function SupportAppCard() {
   useEffect(() => {
     if (!uid || !staff) return;
     let alive = true;
-    apiFetch('/api/app-nudge').then((r) => r.json()).then((j) => {
-      if (alive && j?.success) setPhone(!!j.data?.installed?.phone);
-    }).catch(() => null);
+    void fetchAppNudge(uid).then((s) => { if (alive && s) setPhone(s.installed.phone); });
     return () => { alive = false; };
   }, [uid, staff]);
 

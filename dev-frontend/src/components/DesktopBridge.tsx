@@ -10,6 +10,7 @@ import { useEffect } from 'react';
 import { useAuth, apiFetch } from '../contexts/AuthContext';
 import { desktopBridge } from '../services/native';
 import { launchDockTool } from './Common/RightDock';
+import { raiseOtherAccount } from '../utils/desktopHandoff';
 
 let bound = 0;
 let unbind: (() => void) | null = null;
@@ -68,7 +69,7 @@ export default function DesktopBridge(): null {
       const offAction = d.onAction ? d.onAction((tool) => { launchDockTool(tool); }) : () => {};
       const offOpen = d.onOpenLink ? d.onOpenLink(({ path, u }) => {
         if (u != null && currentUid && currentUid !== String(u)) {
-          window.dispatchEvent(new CustomEvent('planq:desktop-open-other-account'));
+          raiseOtherAccount();
           return;
         }
         window.dispatchEvent(new CustomEvent('planq:navigate', { detail: { path } }));

@@ -47,13 +47,13 @@ function cardOpen(row, other, now) {
 }
 
 /**
- * @returns {Promise<{installed:{desktop:boolean,desktop_mac:boolean,phone:boolean}, can_show:{desktop:boolean,phone:boolean,remove:boolean,cleanup:boolean}}>}
+ * @returns {Promise<{installed:{desktop:boolean,desktop_mac:boolean,phone:boolean,phone_ios:boolean,phone_android:boolean}, can_show:{desktop:boolean,phone:boolean,remove:boolean,cleanup:boolean}}>}
  */
 async function nudgeState(userId, nowDate = new Date()) {
   const now = nowDate.getTime();
   const [inst, rows] = await Promise.all([installedApps(userId, { recentDays: RECENT_DAYS }), rowsOf(userId)]);
   return {
-    installed: { desktop: inst.desktop, desktop_mac: inst.desktop_mac, phone: inst.phone },
+    installed: { desktop: inst.desktop, desktop_mac: inst.desktop_mac, phone: inst.phone, phone_ios: inst.phone_ios, phone_android: inst.phone_android },
     can_show: {
       desktop: !inst.desktop && cardOpen(rows.desktop, rows.phone, now),
       phone: !inst.phone && cardOpen(rows.phone, rows.desktop, now),

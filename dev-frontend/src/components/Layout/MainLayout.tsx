@@ -58,7 +58,7 @@ import { useEscapeStack } from '../../hooks/useEscapeStack';
 import { useAppShellLock } from '../../hooks/useAppShellLock';
 import { mediaTablet } from '../../theme/breakpoints';
 import InstallPromptBanner from '../Common/InstallPromptBanner'; import WidgetGuideCard from '../Common/WidgetGuideCard'; import ArrivalCheckNotice from '../Common/ArrivalCheckNotice';
-import PushPromptBanner from '../Common/PushPromptBanner';
+import PushPromptBanner from '../Common/PushPromptBanner'; import MobileAppOpenBand from '../Common/MobileAppOpenBand';
 import { isNativeApp, isDesktopApp } from '../../services/native';
 import i18n from '../../i18n';
 import {
@@ -2567,6 +2567,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
             둘 다 "앱처럼 쓰기" 라는 같은 이야기라 한 번에 하나만 노출한다. */}
         {!isNativeApp() && user && (
           <PushPromptWrap>
+            <MobileAppOpenBand />
             <PushPromptBanner />
             <InstallPromptBanner />
           </PushPromptWrap>

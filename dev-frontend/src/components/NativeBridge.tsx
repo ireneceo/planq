@@ -15,6 +15,8 @@ import { bindNativeShare } from '../services/nativeShare';
 import { handleNativeReturnUrl } from '../services/nativeReturn';
 import { markDeepLinkInflight, markDeepLinkArrived } from '../services/nativePush';
 import { installNativeLinkRouting } from '../services/nativeLinks';
+import { isOpenLink, judgeOpenLink } from '../services/nativeOpenLink';
+import { raiseOtherAccount } from '../utils/desktopHandoff';
 import { markBridgeReady, journalStep, reportStaleTaps } from '../services/navDiag';
 import { leftHrefSince } from '../hooks/useBackToClose';
 import { isConsumingNav } from '../stores/tabHistory';
@@ -31,6 +33,17 @@ export default function NativeBridge() {
   // 리스너는 한 번 붙는다 — 판정은 늘 지금 값으로(ref)
   const userRef = useRef(user);
   userRef.current = user;
+  // «앱으로 보기» 로 받은 화면 — 브라우저와 다른 계정이면 이동하지 않고 까닭을 보인다
+  const pendingOpenRef = useRef<{ path: string; u: number | null } | null>(null);
+  const runPendingOpenRef = useRef<() => void>(() => {});
+  runPendingOpenRef.current = () => {
+    const p = pendingOpenRef.current;
+    const me = userRef.current;
+    if (!p || !me) return;
+    pendingOpenRef.current = null;
+    if (p.u && p.u !== Number(me.id)) { raiseOtherAccount(); return; }
+    window.dispatchEvent(new CustomEvent('planq:navigate', { detail: { path: p.path } }));
+  };
   const switchRef = useRef(switchWorkspace);
   switchRef.current = switchWorkspace;
 
@@ -110,6 +123,7 @@ export default function NativeBridge() {
 
   // «연결 안 됨» 추적 — 로그인된 뒤 한 번, 앞 문서에서 눌렀는데 못 간 알림 탭을 보고한다(services/navDiag).
   const signedIn = !!user;
+  useEffect(() => { if (signedIn) runPendingOpenRef.current(); }, [signedIn]);
   useEffect(() => {
     if (!signedIn) return;
     const id = window.setTimeout(() => {
@@ -176,6 +190,14 @@ export default function NativeBridge() {
             // iOS 공유 확장이 본 앱을 여는 신호(planq://share) — 받은 것은 ShareReceive 플러그인이 'shareReceived' 로
             //   알리고 bindNativeShare 가 가져간다. 여기서 경로 이동·연동 새로고침을 하지 않는다(공유 이동과 경주).
             if (u.protocol === 'planq:' && u.host === 'share') return;
+
+            // 폰 브라우저의 «앱으로 보기»(planq://open?url=) — 판정은 services/nativeOpenLink 한 곳, 탈락하면 아무것도 안 한다.
+            //   콜드 스타트면 아직 로그인 확인 전이다 → 들고 있다가 사람을 알게 되면 연다(아래 효과).
+            if (isOpenLink(u)) {
+              pendingOpenRef.current = judgeOpenLink(u);
+              runPendingOpenRef.current();
+              return;
+            }
 
             // ★ 2026-10-09 — 다른 서버의 링크는 앱 안에서 열지 않는다. 아래는 **경로만** 꺼내 이 앱의 서버로
             //   이동하므로, 운영 앱이 dev.planq.kr 링크를 받으면 운영 데이터의 같은 경로(/tasks?task=123 …)를

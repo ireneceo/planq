@@ -1,5 +1,5 @@
 // 앱 설치 권유 카드 — 본인 상태 읽기·사건 기록 (2026-12-15 · docs/APP_INSTALL_NUDGE_DESIGN.md §D·F).
-//   GET  /api/app-nudge        → { installed:{desktop,desktop_mac,phone}, can_show:{desktop,phone,remove,cleanup} }  (본인 것만)
+//   GET  /api/app-nudge        → { installed:{desktop,desktop_mac,phone,phone_ios,phone_android}, can_show:{desktop,phone,remove,cleanup} }  (본인 것만)
 //   POST /api/app-nudge/event  { card, variant, surface, role_group, event: shown|click|later|stop } → 204
 //   ★ 사람 단위 기기 상태 — 워크스페이스 자료가 아니다(business_id 없음). user_id 는 늘 토큰의 본인.
 //   ★ 대리 로그인은 기록하지 않고 카드도 안 띄운다(can_show 전부 false).
@@ -15,7 +15,10 @@ const eventLimit = perUserLimiter('app-nudge-event', { windowMs: 60_000, max: 20
 router.get('/', authenticateToken, async (req, res, next) => {
   try {
     const s = await nudgeState(req.user.id);
-    if (req.user.impersonator) s.can_show = { desktop: false, phone: false, remove: false, cleanup: false };
+    if (req.user.impersonator) {
+      s.can_show = { desktop: false, phone: false, remove: false, cleanup: false };
+      s.installed.phone_ios = false; s.installed.phone_android = false;   // «앱으로 보기» — 관리자 폰의 앱은 그 사람 계정이 아니다
+    }
     return successResponse(res, s);
   } catch (e) { next(e); }
 });

@@ -17,6 +17,8 @@ import { isPushSupported, getPushStatus, subscribe as subscribePush } from '../.
 import { nativeAppLink, useAppDownloadLinks } from '../../config/appLinks';
 import { isIOSDevice } from '../../utils/device';
 import { usePushPromptVisible } from '../../hooks/usePushPromptVisible';
+import { usePhoneAppHere } from '../../hooks/useAppNudgeState';
+import { BannerRow, BannerIcon, BannerBody, BannerTitle, BannerDesc, BannerActions, PrimaryBtn, DismissBtn } from './noticeRowShell';
 import { useBodyFlag } from '../../hooks/useBodyFlag';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 
@@ -91,7 +93,10 @@ const InstallPromptBanner: React.FC = () => {
   // 보임은 배너가 실제로 나온 렌더에서 한 번(서버가 하루 한 번으로 센다). 주소를 받은 뒤에 센다(variant 가 정해진 뒤).
   const noticeVisible = useBodyFlag('serviceNoticeVisible');
   // 띠는 한 번에 하나 — 알림 켜기 띠·서비스 알림 띠가 떠 있으면 비킨다(2026-12-17 docs/NOTICE_FATIGUE_DESIGN.md §2.4)
-  const pushVisible = usePushPromptVisible() || noticeVisible;
+  const appBandVisible = useBodyFlag('appOpenBandVisible');
+  // 이 OS 의 앱을 이미 쓰는 계정에는 «앱 받기» 를 권하지 않는다 — «앱으로 보기» 띠의 몫(2026-12-28). null = 확인 중이라 기다린다.
+  const appHere = usePhoneAppHere();
+  const pushVisible = usePushPromptVisible() || noticeVisible || appBandVisible || appHere !== false;
   useEffect(() => {
     if (mode !== 'install' || !appLinks || pushVisible || !user?.id) return;
     nudgeEvent('shown', nudgeVariant, roleKey);
@@ -310,9 +315,6 @@ const Banner = styled.div`
     left: auto; right: auto; bottom: auto;
   }
 `;
-const BannerRow = styled.div`
-  display: flex; align-items: center; gap: 12px;
-`;
 // 네이티브 앱 안내 아래 보조 줄 — "앱 없이 홈 화면에 추가" 경로를 남긴다
 const SecondaryLine = styled.div`
   padding: 0 12px 8px;
@@ -334,26 +336,4 @@ const Steps = styled.div`
 `;
 const Step = styled.div`
   font-size: 0.75rem; color: #334155; line-height: 1.5;
-`;
-const BannerIcon = styled.div<{ $bell?: boolean }>`
-  width: 40px; height: 40px; border-radius: 10px;
-  display: flex; align-items: center; justify-content: center;
-  background: ${(p) => (p.$bell ? '#F0FDFA' : 'transparent')};
-  color: #0F766E; flex-shrink: 0;
-`;
-const BannerBody = styled.div`flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;`;
-const BannerTitle = styled.div`font-size: 0.8125rem; font-weight: 700; color: #0F172A;`;
-const BannerDesc = styled.div`font-size: 0.6875rem; color: #64748B; line-height: 1.4;`;
-const BannerActions = styled.div`display: flex; align-items: center; gap: 6px; flex-shrink: 0;`;
-const PrimaryBtn = styled.button`
-  padding: 8px 14px; background: #14B8A6; color: #FFFFFF;
-  border: none; border-radius: 8px; font-size: 0.75rem; font-weight: 700; cursor: pointer;
-  &:hover:not(:disabled) { background: #0D9488; }
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
-`;
-const DismissBtn = styled.button`
-  width: 28px; height: 28px; padding: 0;
-  background: transparent; border: none; border-radius: 6px;
-  font-size: 1.125rem; color: #94A3B8; cursor: pointer;
-  &:hover { background: #F1F5F9; color: #475569; }
 `;
