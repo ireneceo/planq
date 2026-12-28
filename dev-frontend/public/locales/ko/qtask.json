@@ -572,7 +572,6 @@
       "assigneeOnly": "담당자만 수정 가능 (참고용)",
       "aiEstimate": "Cue 예측",
       "aiEstShort": "Cue 예측",
-      "aiEstAgain": "다시 만들기",
       "aiEstHint": "Cue 예측 — 직접 입력하면 확정됩니다",
       "actHint": "진행 시작·완료 시 자동 누적 — 값을 바꿔 입력하면 확정됩니다",
       "actAuto": "자동 누적",

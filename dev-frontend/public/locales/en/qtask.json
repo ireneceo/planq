@@ -572,7 +572,6 @@
       "assigneeOnly": "Only the assignee can edit (read-only)",
       "aiEstimate": "Cue estimate",
       "aiEstShort": "Cue estimate",
-      "aiEstAgain": "Regenerate",
       "aiEstHint": "Cue estimate — enter a value to confirm",
       "actHint": "Auto-accumulated when you start/finish — enter a different value to confirm",
       "actAuto": "Auto-tracked",

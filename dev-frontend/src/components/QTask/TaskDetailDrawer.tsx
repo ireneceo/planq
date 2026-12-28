@@ -2185,9 +2185,13 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   const isAssignee = detailTask.assignee_id === myId;
                   const eHours = Number(detailTask.estimated_hours) || 0;
                   return (<>
-                    <MetaCell $full data-testid="task-detail-est">
-                      <MetaLabel>{t('detail.meta.est', '예측')}</MetaLabel>
-                      <MetaValueRow $wrap>
+                    <MetaCell data-testid="task-detail-est">
+                      <MetaLabel>
+                        <MetaLabelStack>{t('detail.meta.est', '예측')}
+                          {detailTask.latest_estimation_source === 'ai' && eHours > 0 && <CueEstimateMark />}
+                        </MetaLabelStack>
+                      </MetaLabel>
+                      <MetaValueRow>
                         <MetaNumInput key={`e-${detailTask.id}-${eHours}-${detailTask.latest_estimation_source||'none'}`}
                           type="number" step="0.5" min="0"
                           $ai={detailTask.latest_estimation_source === 'ai' && eHours > 0}
@@ -2200,7 +2204,6 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                           }
                           onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if ((v === null || !isNaN(v)) && isAssignee && !sameHours(e.target.value, e.target.defaultValue)) saveField('estimated_hours', v); }} />
                         <MetaUnit>h</MetaUnit>
-                        {detailTask.latest_estimation_source === 'ai' && eHours > 0 && <CueEstimateMark />}
                         {isAssignee && (
                           <CueEstimateButton taskId={detailTask.id} onApply={(v) => {
                             setDetailTask(prev => prev ? { ...prev, estimated_hours: v } as TaskDetail : prev);
@@ -2212,14 +2215,13 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                                 {asking
                                   ? <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><circle cx="12" cy="12" r="9" strokeDasharray="40 16"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite"/></circle></svg>
                                   : <CueStarIcon size={12} />}
-                                <span>{eHours > 0 ? t('detail.meta.aiEstAgain', '다시 만들기') : t('detail.meta.aiEstShort', 'Cue 예측')}</span>
                               </AiBtn>
                             )}
                           </CueEstimateButton>
                         )}
                       </MetaValueRow>
                     </MetaCell>
-                    <MetaCell $full data-testid="task-detail-act">
+                    <MetaCell data-testid="task-detail-act">
                       <MetaLabel>{t('detail.meta.act', '실제')}
                         {/* 자동 누적 안내 — 상시 상자 대신 ⓘ 를 누르면 아래에 펼친다(터치에서도 열린다). */}
                         <MetaInfoBtn type="button" aria-expanded={timeHintOpen}
@@ -2241,14 +2243,14 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                           onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if ((v === null || !isNaN(v)) && isAssignee && !sameHours(e.target.value, e.target.defaultValue)) saveField('actual_hours', v); }} />
                         <MetaUnit>h</MetaUnit>
                         {detailTask.status === 'in_progress' && (
-                          <InProgressDot title={t('detail.meta.inProgressDot', { defaultValue: '진행 중' }) as string}
+                          <InProgressDot role="img" title={t('detail.meta.inProgressDot', { defaultValue: '진행 중' }) as string}
                             aria-label={t('detail.meta.inProgressDot', { defaultValue: '진행 중' }) as string}>
-                            <span /> {t('detail.meta.inProgressDot', { defaultValue: '진행 중' })}
+                            <span />
                           </InProgressDot>
                         )}
                       </MetaValueRow>
                     </MetaCell>
-                    <MetaCell $full>
+                    <MetaCell data-testid="task-detail-progress">
                       <MetaLabel>{t('detail.meta.progress', '진행')}</MetaLabel>
                       <MetaValueRow>
                         <MetaRangeInput type="range" min="0" max="100" step="5" value={detailTask.progress_percent || 0}
@@ -3681,6 +3683,12 @@ const MetaLabel = styled.label`
 `;
 // 공개 범위 칩 — 값 칸을 꽉 채우지 않고 글자만큼(옆 셀렉트 값과 같은 줄 가운데).
 const MetaVisChip = styled(VisibilityChip)`justify-self: start; align-self: center;`;
+// 이름 아래 작은 «Cue 예측» 표지 — 두 줄이 32px 안에 들어가 줄 높이가 늘지 않는다
+const MetaLabelStack = styled.span`
+  display: flex; flex-direction: column; min-width: 0; line-height: 1.2;
+  [data-testid='cue-estimate-mark'] { font-size: 0.625rem; line-height: 1.2; }
+  [data-testid='cue-estimate-mark'] svg { display: none; }
+`;
 const MetaInfoBtn = styled.button`
   flex-shrink: 0; width: 16px; height: 16px; padding: 0; border-radius: 50%;
   border: 1px solid #CBD5E1; background: #FFF; color: #94A3B8;
@@ -3707,7 +3715,7 @@ const MsDiamond = styled.span<{ $on: boolean }>`
 `;
 const MsToggleLbl = styled.span<{ $on?: boolean }>`font-size: 0.75rem; font-weight: 700; color: ${(p) => (p.$on ? '#92400E' : '#94A3B8')};`;
 // 모든 셀 값 영역 height 통일 (28px) — progress range(8px) 와 hour input(28px) 시각 정렬 일치
-const MetaValueRow = styled.div<{ $wrap?: boolean }>`display: flex; ${p => p.$wrap ? 'flex-wrap: wrap;' : ''} align-items: center; gap: 6px; min-width: 0; min-height: 32px;`;
+const MetaValueRow = styled.div`display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 32px;`;
 // 시간 자동 누적 상시 안내 — MetaGrid 아래. caption 톤, 1줄.
 const TimeAutoHint = styled.div`
   display: flex; align-items: center; gap: 6px;
@@ -3743,7 +3751,7 @@ const MetaRecurOptions = styled.div`
   padding-top: 4px; border-top: 1px dashed #E2E8F0;
 `;
 const MetaNumInput = styled.input.attrs({ type: 'number', step: '0.5', min: '0' })<{ $ai?: boolean }>`
-  width: 64px; flex-shrink: 0;  /* 반 칸(값 ≈122px)에는 표지·단추가 같이 못 들어가 숫자가 18px 로 눌렸다 — 예측·실제는 한 줄 전체($full) */
+  width: 60px; flex-shrink: 0;  /* 반 칸(값 ≈122px)에 숫자·h·별 단추(28px)까지 — 글자 단추·표지를 여기 넣으면 넘친다(12-26 겹침). 한 줄 전체로 늘리지도 않는다(12-28 Irene) */
   height: 28px; padding: 3px 8px;
   font-size: 0.8125rem;
   color: ${p => p.$ai ? '#94A3B8' : '#0F172A'};
@@ -3782,7 +3790,7 @@ const HandoffLink = styled.button`
   @media (max-width: 640px) { min-height: 36px; }
 `;
 const AiBtn = styled.button`
-  height: 28px; padding: 0 10px;
+  width: 28px; height: 28px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   background: linear-gradient(135deg, #14B8A6 0%, #2DD4BF 100%);
   color: #FFFFFF;
