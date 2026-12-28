@@ -6,7 +6,7 @@
 ## 무엇
 녹음 길에서 소리를 한 번 더 갈라 Soniox `stt-rt-v6` 로 보내고 **글만** 별도 파일에 모은다. 제품 화면·DB·Cue 는 그대로다. 회사 갈아끼우는 층은 관문을 통과한 뒤에 만든다.
 - 코드 `q-note/services/stt_shadow.py` 한 곳 · `routers/live.py` 는 만들기·`offer`·닫기·`recheck` 네 줄 · 화면 `pages/QNote/SttCompareField.tsx`.
-- **개발서버에서 녹음한다**(dev.planq.kr, 워프로랩) — 운영에는 열쇠·목록이 없어 문이 열리지 않는다.
+- **개발서버에서 녹음한다**(dev.planq.kr, 워프로랩 3 · 테스트 워크스페이스 6 — Irene 이 dev 를 시험 계정으로 여는 일이 많아 12-28 에 6 도 열었다) — 운영에는 열쇠·목록이 없어 문이 열리지 않는다.
 
 ## 나가는 문 — `stt_shadow.gate` (하나라도 어긋나거나 확인 못 하면 닫힘)
 열쇠 `SONIOX_API_KEY` · 목록 `QNOTE_STT_SHADOW_WORKSPACES` · 노트마다 직접 켬(`sessions.stt_shadow`, 초안에 안 남음) · 2027-01-31 까지 · 8건/300분/건당 120분 ·

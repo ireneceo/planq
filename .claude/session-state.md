@@ -1,4 +1,4 @@
-### ✅ 관리자 — 워크스페이스에 할인·추가 옵션 넣기 (방 839320fa · 2026-12-28 · [Opus] 구현 · [Fable] 설계 · 결정 D122·D123)
+### ✅ 관리자 — 워크스페이스에 할인·추가 옵션 넣기 (방 839320fa · 2026-12-28 · [Opus] 구현 · [Fable] 설계+완료 검증 PASS · 결정 D122·D123)
 - 정본 `docs/ADMIN_DISCOUNT_OPTIONS_DESIGN.md` · 규칙 `.claude/rules/billing.md` · 검사 `node dev-backend/scripts/check-admin-discount.js` · `run.js --suite admindiscount`
 - 배포 때 `migrate-admin-discount.js`(배포 스크립트에 실림 · PM2 reload 전). 옛 `POST /api/plan/:id/addons/apply` 는 없앴다
 - 알려진 것(안 고침): 유료인데 돌고 있는 구독이 없는 곳은 청구서가 저절로 안 만들어진다 — 화면에 그렇게 적음
@@ -684,6 +684,7 @@
 
 ### 답 기다림 — Soniox 비교: 내부 회의 3건 녹음 (방 93718b1a · 2026-12-28)
 - 만든 것: 받아쓰기 비교 스위치(개발서버 · 워프로랩만) · `docs/QNOTE_STT_SHADOW.md` · Fable gate PASS(비차단 11건 중 8건 고침·3건 한계로 문서에). 운영 반영 없음 — 운영에는 열쇠·목록이 없어 닫혀 있다.
+- 12-28 Irene 혼자 말한 노트 100003995 는 비교에 못 쓴다 — 시험 계정(ws 6)이라 스위치가 안 보여 Soniox 로 안 갔고 소리는 저장하지 않는다. ws 6 도 열었다(목록 3,6). 혼자 말한 것은 한·영 1건으로 쓸 수 있다.
 - 기다리는 것: Irene 이 dev.planq.kr 에서 회의 3건(한·영 1 · 세 사람 이상 1 · 온라인 1, 합 60분 이상)을 «받아쓰기 비교 시험» 켠 채 녹음 → 노트마다 실제 사람 수·미리 적어 둔 숫자 5·이름 5 를 알려 줌. 기한 2027-01-31.
 - 답이 오면: `shadow.py report·cost·blind` 로 관문 6개 → 이름 가린 A/B 를 개발서버 비공개 문서 3개로 → Irene 선택 → Fable 판정. 통과 못 하면 D90 ⑦ 대로 02-13 부터 녹음 5시간 6,500원.
 
