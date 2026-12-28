@@ -24,6 +24,16 @@ function writeState(p, st) {
   fs.renameSync(tmp, p);
 }
 
+// 브라우저가 끊긴 채 끝난 환경인가 — 그렇다면 그 이유(문자열), 아니면 null (2026-12-28)
+//   왜: 자리표 «비켜 주기» 가 크롬을 닫으면 남은 화면이 전부 «detached Frame / Connection closed» 로 순식간에 끝나는데 그 줄을
+//     그 환경의 결과로 저장해 «끝남» 으로 쳤다 → 다시 돌 때 건너뛰고 종료 코드 0(12-27 실측 3환경). 끊긴 환경은 결과가 아니다 — 다시 잰다.
+const BROKEN_MSG = /detached frame|frame (was|got) detached|connection closed|target closed|session closed|page crashed|not attached to an active page/i;
+function brokenReason(row) {
+  if (row.disconnected) return '브라우저가 끊김';
+  const f = (row.findings || []).find((x) => (x.kind === '화면 응답 없음' || x.kind === 'FATAL') && BROKEN_MSG.test(x.detail || ''));
+  return f ? `브라우저가 끊김(${f.route} — ${f.detail.slice(0, 60)})` : null;
+}
+
 // 같은 환경이 두 번 있으면(덩어리가 자리표 «비켜 주기» 로 다시 돌았을 때) 나중 것만 남긴다
 function dedupe(rows) {
   const m = new Map();
@@ -62,7 +72,7 @@ function render(st) {
   return done;
 }
 
-module.exports = { readState, writeState, render, dedupe };
+module.exports = { readState, writeState, render, dedupe, brokenReason };
 
 if (require.main === module) {
   const [cmd, p, envs, ...why] = process.argv.slice(2);

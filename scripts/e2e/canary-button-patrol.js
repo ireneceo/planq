@@ -15,6 +15,7 @@
 // 앱 흉내: window.webkit 브리지 + Capacitor nativePromise 스텁(아이패드 앱은 Mac UA) — 2026-10-04 ipadapp 방식.
 //
 // 결과: run.js 계약(results 배열) + 사람이 읽는 보고서 /opt/planq/logs/patrol/patrol-YYYY-MM-DD.log
+//   대조군: PATROL_CONTROL_KILL=once|always(환경 도중 크롬을 죽임 — once 는 다시 재서 통과, always 는 ⚪ 미측정·종료 코드 1)
 //   ENV: PATROL_ENVS=phone-web,desktop-web (일부만) · PATROL_ROUTES=/tasks,/talk · PATROL_MAX=15(화면당 버튼 수)
 require('./lib/mem-slot'); // 메모리 자리표(planq-chrome) 안에서 돈다 — 맨 처음에 둔다 (lib/mem-slot.js, 2026-11-03)
 const fs = require('fs');
@@ -314,7 +315,12 @@ const OPENED_JUDGE = () => {
   return { name, issues: out };
 };
 
-async function patrolEnv(browser, env, routes, maxN, report, creds) {
+// 멈춤 신호(SIGTERM — 자리표 «비켜 주기») — puppeteer 는 이 신호에 크롬만 닫고 노드는 계속 돈다. 남은 화면을 재는 척하지 않게 표시해 둔다.
+let stopping = false;
+process.on('SIGTERM', () => { stopping = true; });
+
+// 환경 하나를 돌고 그 결과 줄을 돌려준다 — 끊긴 것인지(disconnected)는 부르는 쪽이 PR.brokenReason 으로 가른다
+async function patrolEnv(browser, env, routes, maxN, creds) {
   const ctx = await browser.createBrowserContext();
   const t0 = Date.now();
   const errs = [];
@@ -342,6 +348,7 @@ async function patrolEnv(browser, env, routes, maxN, report, creds) {
   const findings = [];   // { route, button, kind, detail, severity }
   const doneSet = new Set();   // 이 환경에서 이미 누른 버튼 이름
   let clicked = 0;
+  let row = null;
   let openedJudged = 0;   // 모양을 잰 «연 창» 수 — 0 이면 그 판정은 미측정이다
   try {
     await b.login(page, creds || b.CREDS);
@@ -349,7 +356,14 @@ async function patrolEnv(browser, env, routes, maxN, report, creds) {
     await b.dismissBlockers(page).catch(() => null);
     // 머리줄·탭바(공용 크롬)는 환경마다 한 번만 — 화면마다 누르면 예산을 다 먹는다
     const units = [{ route: env.client ? '/home' : '/dashboard', scope: 'chrome' }, ...routes.map((r) => ({ route: r, scope: 'content' }))];
-    for (const { route, scope } of units) {
+    for (const [ui, { route, scope }] of units.entries()) {
+     // 대조군 — 첫 화면을 재고 난 뒤 크롬을 죽인다
+     if (ui === 1 && (process.env.PATROL_CONTROL_KILL === 'always' || (process.env.PATROL_CONTROL_KILL === 'once' && !global.__patrolKilled))) {
+       global.__patrolKilled = true;
+       browser.process().kill('SIGKILL');
+       await b.sleep(500);
+     }
+     if (stopping || !browser.connected) break;   // 끊긴 브라우저로 남은 화면을 «잰 척» 하지 않는다
      // 한 화면이 멈추면(브라우저 응답 없음) 그 화면만 기록하고 다음 화면으로 — 환경 전체를 끝내지 않는다
      try {
       if (scope === 'content') await freshPage();
@@ -527,9 +541,10 @@ async function patrolEnv(browser, env, routes, maxN, report, creds) {
   } catch (e) {
     findings.push({ route: '-', button: '-', kind: 'FATAL', detail: String(e.message || e).slice(0, 200), severity: 'FAIL' });
   } finally {
-    report.push({ env: env.n, clicked, blocked: blockedPrev + (page.__blocked || 0), r429: r429Prev + (page.__r429 || 0), findings, openedJudged, sec: Math.round((Date.now() - t0) / 1000) });
+    row = { env: env.n, disconnected: stopping || !browser.connected, clicked, blocked: blockedPrev + (page.__blocked || 0), r429: r429Prev + (page.__r429 || 0), findings, openedJudged, sec: Math.round((Date.now() - t0) / 1000) };
     await ctx.close().catch(() => null);
   }
+  return row;
 }
 
 async function run() {
@@ -538,11 +553,15 @@ async function run() {
   //   이미 끝난 환경은 다시 돌지 않는다(자리표 «비켜 주기» 로 덩어리가 처음부터 다시 돌 때 잃는 것을 줄인다).
   const statePath = process.env.PATROL_STATE || '';
   const st0 = statePath ? PR.readState(statePath) : null;
-  const doneEnvs = new Set((st0 && st0.report ? st0.report : []).map((r) => r.env));
-  const envs = (process.env.PATROL_ENVS ? ENVS_ALL.filter((e) => process.env.PATROL_ENVS.split(',').includes(e.n)) : ENVS_ALL).filter((e) => !doneEnvs.has(e.n));
+  //   끊긴 채 저장된 환경은 끝난 것이 아니다 — 다시 잰다(2026-12-28).
+  const prevReport = (st0 && st0.report ? st0.report : []).filter((r) => !PR.brokenReason(r));
+  const doneEnvs = new Set(prevReport.map((r) => r.env));
+  const asked = process.env.PATROL_ENVS ? ENVS_ALL.filter((e) => process.env.PATROL_ENVS.split(',').includes(e.n)) : ENVS_ALL;
+  const envs = asked.filter((e) => !doneEnvs.has(e.n));
   const allEnvs = process.env.PATROL_ALL_ENVS ? process.env.PATROL_ALL_ENVS.split(',') : (st0 && st0.allEnvs) || envs.map((e) => e.n);
   const maxN = Number(process.env.PATROL_MAX || 15);
   const report = [];
+  const broken = [];   // 두 번 재도 브라우저가 끊긴 환경 { env, reason, row } — 미측정(실패로 센다)
   const pre = [];   // 픽스처 단계 판정(상세 대상 못 고름 · 고객 픽스처 실패 · 정리 실패)
   // 상세 화면 대상 — 검사 계정의 현재 워크스페이스에서 고른다
   let detail = { routes: [], missing: [] };
@@ -557,20 +576,41 @@ async function run() {
   // PATROL_DETAIL_ONLY=1 — 상세 화면만(검사기 점검·빠른 재확인용)
   const ownerRoutes = process.env.PATROL_DETAIL_ONLY === '1' ? detail.routes : [...baseRoutes, ...detail.routes];
   let fixture = null;
-  const browser = await puppeteer.launch({ headless: 'new', protocolTimeout: 120000, args: ['--no-sandbox', '--disable-setuid-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   // 내려받기 감지 — 눌렀더니 파일이 내려온 버튼은 «반응 없음» 이 아니다(받은 파일은 지운다)
   const dlDir = fs.mkdtempSync('/tmp/patrol-dl-');
-  try {
-    const bs = await browser.target().createCDPSession();
+  let browser = null;
+  const launch = async () => {
+   browser = await puppeteer.launch({ headless: 'new', protocolTimeout: 120000, args: ['--no-sandbox', '--disable-setuid-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+   const br = browser;
+   try {
+    const bs = await br.target().createCDPSession();
     await bs.send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath: dlDir, eventsEnabled: true });
-    bs.on('Browser.downloadWillBegin', () => { browser.__downloads = (browser.__downloads || 0) + 1; });
-  } catch { /* 감지 못 하면 경고가 조금 늘 뿐이다 */ }
+    bs.on('Browser.downloadWillBegin', () => { br.__downloads = (br.__downloads || 0) + 1; });
+   } catch { /* 감지 못 하면 경고가 조금 늘 뿐이다 */ }
+  };
+  // 환경 하나 — 브라우저가 끊겼으면 새 브라우저로 한 번 더 잰다. 또 끊기면 결과로 저장하지 않고 미측정으로 둔다.
+  //   멈춤 신호를 받은 것이면 다시 재지 않는다(자리표가 처음부터 다시 돌린다 — 저장 안 한 환경부터 이어진다).
+  const runEnv = async (env, routes, creds) => {
+    let last = { reason: '멈춤 신호를 받음', row: null };
+    for (let attempt = 1; attempt <= 2 && !stopping; attempt++) {
+      try {
+        if (!browser || !browser.connected) await launch();
+        const row = await patrolEnv(browser, env, routes, maxN, creds);
+        const reason = PR.brokenReason(row);
+        if (!reason) { report.push(row); return; }
+        last = { reason, row };
+      } catch (e) { last = { reason: `브라우저를 못 띄움 — ${String(e.message || e).slice(0, 100)}`, row: null }; }
+      console.error(`[patrol] ${env.n} — ${last.reason} (${attempt}/2)${attempt < 2 && !stopping ? ' · 새 브라우저로 다시 잰다' : ''}`);
+      if (browser) await browser.close().catch(() => null);
+    }
+    broken.push({ env: env.n, ...last });
+    st.skipped = [...(st.skipped || []).filter((s) => s.env !== env.n), { env: env.n, reason: last.reason }];
+  };
   // 사람이 읽는 보고서 — 환경 하나가 끝날 때마다 다시 쓴다 (2026-11-06). 끝에 한 번만 쓰면 시간 제한(cron timeout)에
   //   걸린 밤은 그때까지 돈 환경 결과까지 통째로 없어졌다(10-29·11-04). 끝나지 않은 보고서는 첫 줄에 «도는 중» 이 붙는다.
   const tStart = st0 && st0.tStart ? st0.tStart : Date.now();
   const st = st0 || { file: `patrol-${today()}${process.env.PATROL_TAG ? '-' + process.env.PATROL_TAG : ''}.log`, tStart, report: [], skipped: [] };
   st.allEnvs = allEnvs;
-  const prevReport = st.report || [];
   const writeReport = () => {
     const m = st.meta || {};
     st.meta = { ownerRoutes: ownerRoutes.length, detailRoutes: detail.routes.length, missing: detail.missing, clientRoutes: fixture ? fixture.routes.length : (m.clientRoutes || 0), maxN };
@@ -580,20 +620,21 @@ async function run() {
   };
   try {
     for (const env of envs) {
+      if (stopping) { broken.push({ env: env.n, reason: '멈춤 신호를 받음', row: null }); continue; }
       if (env.client) {
         if (!fixture) {
           try { fixture = await makeClientFixture(bizId, ownerId); } catch (e) { pre.push({ name: '고객 픽스처 만들기', fail: 1, details: [String(e.message || e).slice(0, 160)] }); }
         }
         if (!fixture) continue;
         const cr = process.env.PATROL_ROUTES ? baseRoutes : fixture.routes;
-        await patrolEnv(browser, env, cr, maxN, report, fixture.cred);
+        await runEnv(env, cr, fixture.cred);
       } else {
-        await patrolEnv(browser, env, ownerRoutes, maxN, report);
+        await runEnv(env, ownerRoutes);
       }
       writeReport();
     }
   } finally {
-    await browser.close().catch(() => null);
+    if (browser) await browser.close().catch(() => null);
     try { fs.rmSync(dlDir, { recursive: true, force: true }); } catch { /* */ }
     if (fixture) {
       const ok = await dropClientFixture(fixture.ids).catch(() => false);
@@ -604,7 +645,12 @@ async function run() {
   writeReport();
 
   const results = [...pre];
-  for (const r of report) {
+  for (const { env, reason, row } of broken) {
+    const seen = row ? row.findings.filter((f) => f.severity === 'FAIL').slice(0, 6).map((f) => `끊기기 전후 기록: ${f.route} «${f.button}» ${f.kind} — ${f.detail}`) : [];
+    results.push({ name: `${env} · 끝까지 못 잼`, unmeasured: true, details: [reason, ...seen] });
+  }
+  // 앞서 끝나 건너뛴 환경(PATROL_STATE)의 실패도 판정에 넣는다 — 안 넣으면 다시 돈 실행이 그 실패를 빼고 0 으로 끝난다
+  for (const r of [...prevReport.filter((p) => asked.some((e) => e.n === p.env)), ...report]) {
     const fails = r.findings.filter((f) => f.severity === 'FAIL');
     const warns = r.findings.filter((f) => f.severity === 'WARN');
     // ★ 하나도 못 눌렀으면 초록이 아니다 — 미측정이다
