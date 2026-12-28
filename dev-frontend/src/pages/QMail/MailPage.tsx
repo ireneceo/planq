@@ -2627,7 +2627,7 @@ const MailPage: React.FC = () => {
               )}
             </FolderTab>
             {key === 'sent' && (
-              <FolderTab ref={draftsTabRef} type="button" $active={showDrafts} data-testid="mail-folder-drafts" onClick={openDraftsTab}>
+              <FolderTab ref={draftsTabRef} type="button" $active={showDrafts} data-testid="mail-folder-drafts" onClick={openDraftsTab} title={draft.items.length > 0 ? t('folders.draftsCount', { n: draft.items.length }) as string : undefined}>
                 {t('folders.drafts', { defaultValue: '임시저장' }) as string}
                 {draft.items.length > 0 && <TabCount $active={showDrafts} aria-label={t('folders.draftsCount', { n: draft.items.length }) as string}>{draft.items.length}</TabCount>}
               </FolderTab>
