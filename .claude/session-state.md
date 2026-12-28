@@ -11,6 +11,11 @@
 - 까닭: 상세는 PC 에서도 좁은 옆 패널인데 화면 폭으로 가로 배치를 골라 이름이 잘렸다 → 모든 폭 세로 목록, 접힘은 칸 폭(420px) 기준. 기호 ○●✔!→ 는 글자(앞/지금/다음 · 상태 · 순서 어긋남)로. 5개 넘으면 앞뒤 한 단계 + 더 보기
 - 검사: `run.js --suite baton` 116 · 실패 0. 빨리 재기 `BATON_ONLY=flow BATON_VP=desktop`. 영어 화면은 계정 language 가 이겨 localStorage 만 바꾸면 한국어로 재진다(응답을 바꿔 잰다)
 
+### ✅ 고객에게 회사 메일이 «확인 필요»·«오늘 리뷰» 에 뜨던 것 — 막음 (방 63bfcad7 · 2026-12-28 · [Opus] · Fable gate PASS · D118 · 운영 반영: 다음 배포 때)
+- 원인: 공용 «모든 멤버» 메일함 판정이 멤버인지 안 봄. 고침 `services/mailViewers.js`(qmailOffBusinessIds·qmailOffSql) · 검사 `dev-backend/scripts/check-mail-members-only.js` 23/23(고치기 전 8 빨강)
+- 운영 실측(고치기 전): ws1 고객 5명 각 5건 · ws17 아이린 25건 계산됨
+- Fable 비차단 3: `today_review.js:94` 고객에게 워크스페이스 전체 프로젝트 «수» · 비소속 플랫폼 관리자의 Q file 메일 첨부 · 나간 주인의 개인 메일함 새 메일 알림(운영 0건)
+
 ### ✅ 기율법률(ws17) 아이린 멤버 → 고객, 인원 2명 — 운영 적용함 (방 63bfcad7 · 2026-12-28 · [Opus] · Irene «그냥 우리가 하라고» · Fable 미검증(자체 검증))
 - 한 것(`dev-backend/scripts/member-to-client.js` · 개발 재현 뒤 운영 적용 · 메일·알림 0): 멤버 43 해제 · 고객 54 · 프로젝트 26·59·22 고객 연결 · 26·59 책임자/기본담당/PM → 대표(user 8) · 방 역할 client. 되돌릴 값 `logs/prod-ws17-irene-member-to-client-2026-12-28.log`
 - 운영 읽기 확인: 인원 2(8·62) · 보임 = 방 35·37·38·85·86·150, 프로젝트 3 · 닫힘 = 프로젝트 내부 방 44·84, «전체» 방 72

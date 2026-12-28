@@ -132,6 +132,7 @@ paths:
 >   `email_accounts.viewer_mode`('all' 옛 메일함 그대로 / 'list') + `email_account_viewers`. **판정은 `services/mailViewers.js` 한 곳** —
 >   `viewableAccountIds(In)`·`canViewAccount`·`viewableWhere`·`viewableAccountSql`(SQL)·`viewerIdsOf`(읽음 n/m·새 메일 알림·업무 후보 알림 대상)·`attachmentGateSql`/`canViewMailFile`(첨부).
 >   «공용 ∪ 내 개인» 술어를 손으로 다시 쓰지 않는다 — 가드 `--category=mailviewers`(옛 손 복사 7곳을 모았다).
+>   - **공용은 «모든 멤버» 여도 활성 멤버만** (2026-12-28 · D118) — 고객·나간 멤버·들어가 있지 않은 플랫폼 관리자는 판정이 닫는다. 멤버십 문이 없는 문(확인 필요·오늘 리뷰)으로 고객에게 회사 메일 제목이 나갔다. 검사 `dev-backend/scripts/check-mail-members-only.js`.
 >   - 명단 밖이면 **대표·관리자도** 메일·검색·알림·첨부·«읽음 n/m» 분모에서 빠진다. 대표·관리자는 설정에서 명단을 바꾸고(감사 `email_account.viewers`), 설정 목록에 «내게는 안 보임»(`can_view:false`)으로 남는다. 플랫폼 관리자 통과 없음.
 >   - 명단의 활성 사람이 0이면 활성 대표(아무도 못 보는 메일함 없음). 새 공용 메일함·개인→공용 전환은 «연결한 사람 1명» 으로 시작(`startAsList`).
 >   - **빼면 내려간다** — `setViewers` 한 트랜잭션에서 그 사람의 이 메일함 답변 담당·보는 중·쓰는 중을 내리고, 책임자가 빠지면 비운다. 읽음·팔로우 행은 남긴다. 확인창 숫자 = `removalImpact`(미리보기 수 = 저장 수, ④).

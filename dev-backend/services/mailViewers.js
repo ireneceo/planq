@@ -3,7 +3,9 @@
 //
 // 규칙:
 //   개인 메일함(owner_user_id 있음)        → 주인만.
-//   공용 · viewer_mode 'all'(옛 행 기본)   → 지금과 **한 글자도 다르지 않게** 통과(멤버십·메뉴는 라우트의 checkBusinessAccess·requireMenu 가 본다).
+//   공용(all·list 모두)                    → **활성 멤버만** (2026-12-28 · D118 — «멤버십은 라우트가 본다» 였는데 멤버십 문이 없는 확인 필요·오늘 리뷰로
+//                                            고객에게 회사 메일 제목이 나갔다. 판정이 스스로 막는다 — 고객·나간 멤버·들어가 있지 않은 플랫폼 관리자).
+//   공용 · viewer_mode 'all'(옛 행 기본)   → 활성 멤버 모두(메뉴 «없음» 제외).
 //   공용 · viewer_mode 'list'              → 명단(email_account_viewers)에 든 **활성 사람 멤버**만 — 대표·관리자도 명단 밖이면 닫힌다(D47 과 같은 선).
 //   공용 · 'list' 인데 명단의 활성 멤버 0명 → 활성 대표만(메일이 영영 갇히지 않게 — adminListFallback 과 같은 생각).
 //   platform_role 은 받지도 보지도 않는다(통과 없음).
@@ -68,28 +70,30 @@ const ACCOUNT_ATTRS = ['id', 'business_id', 'owner_user_id', 'viewer_mode', 'is_
 
 // ★ Q mail 메뉴 «없음» = 모든 공용 메일함 밖 (2026-12-21 · Irene «메뉴는 없는데 설정은 나오고 확인필요에 알림은 오는데» · Fable 판정)
 //   알림 받는 사람(viewerIdsOf)만 메뉴를 보고 «볼 수 있나» 판정은 안 봐서, 메뉴가 꺼진 멤버에게 확인필요·설정 목록·검색에 공용 메일이 남았다.
-//   메뉴 수준 판정은 middleware/menu_permission.getMemberMenuLevels 하나(대표·관리자 = 늘 write · 멤버 아닌 사람 = 여기서 거르지 않음).
+//   메뉴 수준 판정은 middleware/menu_permission.getMemberMenuLevels 하나(대표·관리자 = 늘 write · **활성 멤버가 아니면 null = 닫힘**, 2026-12-28 D118).
 //   SQL 쪽은 qmailOffSql 이 같은 규칙(따로 정한 칸 → 워크스페이스 멤버 기본값 → 시스템 기본 write)이다 — 둘을 같이 고친다.
 async function qmailOffBusinessIds(businessIds, userId) {
   const { getMemberMenuLevels } = require('../middleware/menu_permission');
   const out = new Set();
   for (const bid of businessIds) {
     const lv = await getMemberMenuLevels(Number(bid), Number(userId));
-    if (lv && lv.menus && lv.menus.qmail === 'none') out.add(Number(bid));
+    if (!lv || lv.role === 'ai' || lv.menus.qmail === 'none') out.add(Number(bid));
   }
   return out;
 }
 async function qmailOffFor(businessId, userId) {
   return (await qmailOffBusinessIds([businessId], userId)).has(Number(businessId));
 }
-/** SQL 조각 — 이 사람이 alias 메일함의 워크스페이스에서 Q mail 메뉴가 «없음» 인 멤버인가(qmailOffBusinessIds 와 같은 규칙 — 역할 NULL 도 멤버처럼). */
+/** SQL 조각 — 이 사람에게 alias 메일함 워크스페이스의 메일이 닫혀 있나: 활성 멤버가 아님 ∨ Q mail 메뉴 «없음»(qmailOffBusinessIds 와 같은 규칙 — 역할 NULL 도 멤버처럼). */
 function qmailOffSql(meParam = ':me', alias = 'email_accounts') {
-  return `EXISTS (SELECT 1 FROM business_members bmq JOIN businesses bq ON bq.id = bmq.business_id
+  return `(NOT EXISTS (SELECT 1 FROM business_members bmz WHERE bmz.business_id = ${alias}.business_id AND bmz.user_id = ${meParam}
+        AND bmz.removed_at IS NULL AND (bmz.role IS NULL OR bmz.role <> 'ai'))
+    OR EXISTS (SELECT 1 FROM business_members bmq JOIN businesses bq ON bq.id = bmq.business_id
       WHERE bmq.business_id = ${alias}.business_id AND bmq.user_id = ${meParam} AND bmq.removed_at IS NULL
         AND (bmq.role IS NULL OR bmq.role NOT IN ('owner', 'admin', 'ai'))
         AND COALESCE((SELECT pq.level FROM business_member_permissions pq
                        WHERE pq.business_id = bmq.business_id AND pq.user_id = bmq.user_id AND pq.menu_key = 'qmail' LIMIT 1),
-                     JSON_UNQUOTE(JSON_EXTRACT(bq.permissions, '$.member_defaults.qmail')), 'write') = 'none')`;
+                     JSON_UNQUOTE(JSON_EXTRACT(bq.permissions, '$.member_defaults.qmail')), 'write') = 'none'))`;
 }
 
 /** 여러 워크스페이스에 걸쳐 이 사람이 볼 수 있는 메일함 id. */
