@@ -1940,7 +1940,7 @@
     },
     "flow": {
       "title": "Task sequence",
-      "now": "now",
+      "now": "Now",
       "hidden": "Task you can't view",
       "addPrev": "Add previous task",
       "addNext": "Add next task",

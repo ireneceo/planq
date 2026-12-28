@@ -1,22 +1,24 @@
 // 이어지는 업무 «흐름 줄» — 업무 상세 위쪽 (docs/TASK_BATON_DESIGN.md §6-1)
-//   ✔ 끝남 · ● 지금 업무 · ○ 아직 · ✕ 취소(흐림) · ! 순서 어긋남. 칸을 누르면 그 업무 상세로.
-//   볼 수 없는 업무는 «볼 수 없는 업무»(못 누름). 앞이 여럿이면 같은 자리에 위아래로 쌓는다.
-//   폰은 세로로 — 지금 업무 앞뒤 한 칸씩 + «외 N개 더 보기».
+//   모든 폭에서 «한 줄에 업무 하나» 목록 — 위에서 아래가 순서다. 이름은 줄바꿈으로 끝까지 보인다.
+//   왼쪽 «앞 / 지금 / 다음» · 오른쪽 «담당 · 상태»(순서가 어긋나면 «순서 어긋남»). 기호(○ ● → !)는 쓰지 않는다 — 글자와 같은 말이다.
+//   상세는 큰 화면에서도 좁은 옆 패널이라 접는 기준은 화면이 아니라 이 칸의 폭(@container).
+//   줄을 누르면 그 업무 상세로. 볼 수 없는 업무는 «볼 수 없는 업무»(못 누름). 업무가 5개를 넘으면 앞뒤 한 단계 + «외 N개 더 보기».
 //   알림에서 들어오면(?baton_from=) 위에 «○○님이 ‹앞›을 끝냈습니다» 띠 + [결과 보기].
 //   연결이 없으면 이 줄은 없다 — 빈 상태 단추는 BatonAddButton(«관련 업무» 옆).
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import ConfirmDialog from '../../Common/ConfirmDialog';
-import { useMediaQuery } from '../../../hooks/useMediaQuery';
-import { BP } from '../../../theme/breakpoints';
 import { useBatonFlow, unlinkTask, signalBatonChanged, type BatonFlow, type BatonNode } from '../../../services/taskBaton';
 import BatonLinkPicker from './BatonLinkPicker';
 import BatonSlipFix from './BatonSlipFix';
 import { getStatusLabel } from '../../../utils/taskLabel';
 
 interface Props { taskId: number }
+
+/** 이 수를 넘는 사슬은 앞뒤 한 단계만 먼저 보인다 */
+const SHOW_ALL_MAX = 5;
 
 /** 지금 업무 기준 단계(앞 = 음수, 다음 = 양수). 갈림이 있으면 가장 가까운 단계로 */
 function columnsOf(flow: BatonFlow): { depth: number; nodes: BatonNode[] }[] {
@@ -54,21 +56,12 @@ const TaskFlowLine: React.FC<Props> = ({ taskId }) => {
   const [params, setParams] = useSearchParams();
   const fromId = Number(params.get('baton_from') || 0) || null;
   const { flow } = useBatonFlow(taskId, fromId);
-  const isPhone = useMediaQuery(`(max-width: ${BP.phone}px)`);
   const [picker, setPicker] = useState<null | 'prev' | 'next'>(null);
   const [showAll, setShowAll] = useState(false);
   const [unlinkAsk, setUnlinkAsk] = useState<null | { side: 'prev' | 'next'; node: BatonNode }>(null);
   const [unlinkErr, setUnlinkErr] = useState<string | null>(null);
 
   const cols = useMemo(() => (flow ? columnsOf(flow) : []), [flow]);
-  // 넓은 폭 — 지금 업무 칸이 가운데 오게(흐름이 바뀔 때마다). 칸 위치는 화면 좌표 차로 잰다(offsetLeft 는 칸 자신 기준이라 거짓)
-  const scrollerRef = useRef<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    const el = scrollerRef.current; if (!el || el.scrollWidth <= el.clientWidth) return;
-    const cur = el.querySelector('[aria-current="step"]') as HTMLElement | null; if (!cur) return;
-    const box = el.getBoundingClientRect(); const c = cur.getBoundingClientRect();
-    el.scrollLeft += (c.left + c.width / 2) - (box.left + box.width / 2);
-  }, [cols, isPhone]);
   if (!flow) return null;
   const hasLinks = flow.edges.length > 0;
   const current = flow.nodes.find((n) => n.key === flow.current);
@@ -106,46 +99,48 @@ const TaskFlowLine: React.FC<Props> = ({ taskId }) => {
     return null;
   };
 
+  const statusText = (status: string) => getStatusLabel({ status }, 'observer', '', (k, f) => t(k, f || k) as string);
+  const canUnlink = (n: BatonNode) => flow.can_edit && !n.hidden && !!n.id && !!directSide(n);
+  const anyUnlink = flow.nodes.some(canUnlink);
+
   const renderNode = (n: BatonNode) => {
     const isCur = n.key === flow.current;
-    const mark = n.canceled ? '✕' : n.done ? '✔' : isCur ? '●' : '○';
     const near = isCur ? null : directSide(n);
-    const side = flow.can_edit && !n.hidden ? near : null;
-    // 상태는 글자로(기호만으로 뜻을 전하지 않는다) — 지금 업무는 «지금»
-    const status = n.status && !isCur ? getStatusLabel({ status: n.status }, 'observer', '', (k, f) => t(k, f || k) as string) : null;
+    // 지금 업무의 상태는 상세 머리에 이미 있다 — 왼쪽 «지금» 으로 충분. 볼 수 없는 업무는 끝났는지만 안다
+    const status = isCur ? null
+      : n.hidden ? (n.canceled ? statusText('canceled') : n.done ? statusText('completed') : null)
+        : n.status ? statusText(n.status) : null;
+    const meta = [n.assignee?.name, status].filter(Boolean).join(' · ');
     const slip = n.baton_state === 'slip';
     const label = n.hidden ? t('baton.flow.hidden') : (n.title || '');
     const body = (
       <>
-        <NodeMain>
-          <Mark $done={n.done} $cur={isCur} $canceled={n.canceled} aria-hidden>{mark}</Mark>
-          {near && <SideTag>{t(`baton.flow.${near}`)}</SideTag>}
-          <NodeTitle $canceled={n.canceled}>{label}</NodeTitle>
-          {slip && <Slip title={t('baton.chip.slipHint') as string} aria-label={t('baton.chip.slip') as string}>!</Slip>}
-        </NodeMain>
+        <SideTag $cur={isCur}>{isCur ? t('baton.flow.now') : near ? t(`baton.flow.${near}`) : ''}</SideTag>
+        <NodeTitle $canceled={n.canceled} data-testid="baton-flow-title">{label}</NodeTitle>
         <NodeSub>
-          {n.hidden ? '' : [n.assignee?.name, isCur ? t('baton.flow.now') : status].filter(Boolean).join(' · ')}
-          {isCur && prevSummary ? <PrevSum>{prevSummary}</PrevSum> : null}
+          {meta}
+          {slip && <Slip title={t('baton.chip.slipHint') as string}>{meta ? ' · ' : ''}{t('baton.chip.slip')}</Slip>}
+          {isCur && prevSummary ? <PrevSum>{meta || slip ? ' · ' : ''}{prevSummary}</PrevSum> : null}
         </NodeSub>
       </>
     );
     return (
-      <NodeWrap key={n.key} $cur={isCur} $canceled={n.canceled} data-testid={isCur ? 'baton-node-current' : `baton-node-${n.id ?? 'hidden'}`}>
+      <Row key={n.key} $cur={isCur} $canceled={n.canceled} data-testid={isCur ? 'baton-node-current' : `baton-node-${n.id ?? 'hidden'}`}>
         {n.hidden || isCur || !n.id
           ? <NodeStatic aria-current={isCur ? 'step' : undefined}>{body}</NodeStatic>
-          : <NodeBtn type="button" onClick={() => openTask(n.id!)} title={label}>{body}</NodeBtn>}
-        {side && (
+          : <NodeBtn type="button" onClick={() => openTask(n.id!)}>{body}</NodeBtn>}
+        {canUnlink(n) ? (
           <Unlink type="button" aria-label={t('baton.flow.unlink') as string} title={t('baton.flow.unlink') as string}
             data-testid={`baton-unlink-${n.id}`}
-            onClick={(e) => { e.stopPropagation(); setUnlinkErr(null); setUnlinkAsk({ side, node: n }); }}>×</Unlink>
-        )}
-      </NodeWrap>
+            onClick={() => { setUnlinkErr(null); setUnlinkAsk({ side: near!, node: n }); }}>×</Unlink>
+        ) : anyUnlink ? <UnlinkGap aria-hidden /> : null}
+      </Row>
     );
   };
 
-  // 폰 — 세로. 지금 업무 앞뒤 한 칸씩만 먼저
-  const phoneCols = isPhone && !showAll ? cols.filter((c) => Math.abs(c.depth) <= 1) : cols;
-  const hiddenCount = isPhone && !showAll ? cols.filter((c) => Math.abs(c.depth) > 1).reduce((s, c) => s + c.nodes.length, 0) : 0;
+  const all = cols.flatMap((c) => c.nodes);
+  const shown = showAll || all.length <= SHOW_ALL_MAX ? all : cols.filter((c) => Math.abs(c.depth) <= 1).flatMap((c) => c.nodes);
+  const hiddenCount = all.length - shown.length;
 
   const doUnlink = async () => {
     if (!unlinkAsk || !unlinkAsk.node.id) return;
@@ -171,26 +166,10 @@ const TaskFlowLine: React.FC<Props> = ({ taskId }) => {
             </HeadAdd>
           )}
         </BoxHead>
-        {isPhone ? (
-          <Vertical>
-            {phoneCols.map((c, i) => (
-              <React.Fragment key={c.depth}>
-                {i > 0 && <DownArrow aria-hidden>↓</DownArrow>}
-                <Stack>{c.nodes.map(renderNode)}</Stack>
-              </React.Fragment>
-            ))}
-            {hiddenCount > 0 && <More type="button" onClick={() => setShowAll(true)}>{t('baton.flow.more', { count: hiddenCount })}</More>}
-          </Vertical>
-        ) : (
-          <Scroller ref={scrollerRef}>
-            {cols.map((c, i) => (
-              <React.Fragment key={c.depth}>
-                {i > 0 && <Arrow aria-hidden>→</Arrow>}
-                <Stack>{c.nodes.map(renderNode)}</Stack>
-              </React.Fragment>
-            ))}
-          </Scroller>
-        )}
+        <List>
+          {shown.map(renderNode)}
+        </List>
+        {hiddenCount > 0 && <More type="button" onClick={() => setShowAll(true)}>{t('baton.flow.more', { count: hiddenCount })}</More>}
         {flow.slip && <BatonSlipFix slip={flow.slip} onOpenTask={openTask} inTask />}
         {flow.truncated && <Note>{t('baton.flow.truncated')}</Note>}
         {unlinkErr && <Err role="alert">{unlinkErr}</Err>}
@@ -252,65 +231,56 @@ const BannerBtn = styled.button`
   &:hover { background: #DCFCE7; }
 `;
 const Box = styled.div`padding: 8px 10px 10px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px;`;
-const BoxHead = styled.div`display: flex; align-items: center; gap: 8px; margin-bottom: 6px;`;
+const BoxHead = styled.div`display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px;`;
 const BoxTitle = styled.div`flex: 1; font-size: 0.75rem; font-weight: 600; color: #64748B;`;
 const HeadAdd = styled.div`display: flex; gap: 4px;`;
 const AddText = styled.button`
   height: 32px; padding: 0 8px; border: 1px dashed #CBD5E1; border-radius: 6px; background: transparent;
   color: #0F766E; font-size: 0.71875rem; font-weight: 500; cursor: pointer; font-family: inherit;
 `;
-const Scroller = styled.div`
-  display: flex; align-items: flex-start; gap: 4px; overflow-x: auto; padding: 8px 8px 2px 0;
-  scrollbar-width: thin;
-`;
-/* 넓은 폭 — 단계 칸들이 폭을 나눠 가진다(세 칸이면 태블릿 380 패널에도 스크롤 없이 · 더 길면 96px 아래로 줄지 않고 가로 스크롤) */
-const Stack = styled.div`display: flex; flex-direction: column; gap: 4px; flex: 1 1 0; min-width: 96px;`;
-const Vertical = styled.div`display: flex; flex-direction: column; gap: 2px;`;
-const Arrow = styled.span`flex-shrink: 0; align-self: center; color: #94A3B8; font-size: 0.875rem;`;
-const DownArrow = styled.span`padding-left: 14px; color: #94A3B8; font-size: 0.8125rem; line-height: 1;`;
-const NodeWrap = styled.div<{ $cur: boolean; $canceled: boolean }>`
-  position: relative; display: flex; align-items: stretch; min-width: 0;
-  border: 1px solid ${(p) => (p.$cur ? '#14B8A6' : '#E2E8F0')}; border-radius: 8px;
-  background: ${(p) => (p.$cur ? '#F0FDFA' : '#FFFFFF')};
-  opacity: ${(p) => (p.$canceled ? 0.55 : 1)};
-  &:hover > button[aria-label] { opacity: 1; }
+/* 접힘 기준은 이 목록의 폭 — Box 에 걸면 안에 있는 고르기 창(fixed)의 기준점이 바뀐다 */
+const List = styled.div`display: flex; flex-direction: column; container: batonflow / inline-size;`;
+const Row = styled.div<{ $cur: boolean; $canceled: boolean }>`
+  display: flex; align-items: stretch; min-width: 0; border-radius: 6px;
+  background: ${(p) => (p.$cur ? '#F0FDFA' : 'transparent')};
+  opacity: ${(p) => (p.$canceled ? 0.6 : 1)};
+  & + & { border-top: 1px solid #F1F5F9; }
 `;
 const nodeInner = `
-  display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; min-width: 0; flex: 1;
-  text-align: left; font-family: inherit; background: transparent; border: none;
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) fit-content(45%); column-gap: 8px; align-items: baseline; align-content: center;
+  flex: 1; min-width: 0; min-height: 40px; padding: 8px; text-align: left; font-family: inherit; background: transparent; border: none;
+  @media (pointer: coarse) { min-height: 44px; }
+  @container batonflow (max-width: 419px) { grid-template-columns: 28px minmax(0, 1fr); row-gap: 2px; }
 `;
-const NodeBtn = styled.button`${nodeInner} cursor: pointer; border-radius: 8px; &:hover { background: #F8FAFC; }`;
+const NodeBtn = styled.button`${nodeInner} cursor: pointer; border-radius: 6px; &:hover { background: #F8FAFC; }`;
 const NodeStatic = styled.div`${nodeInner}`;
-const NodeMain = styled.span`display: flex; align-items: center; gap: 6px; min-width: 0;`;
-const Mark = styled.span<{ $done: boolean; $cur: boolean; $canceled: boolean }>`
-  flex-shrink: 0; width: 14px; text-align: center; font-size: 0.75rem; font-weight: 700;
-  color: ${(p) => (p.$canceled ? '#94A3B8' : p.$done ? '#16A34A' : p.$cur ? '#0F766E' : '#94A3B8')};
-`;
 const NodeTitle = styled.span<{ $canceled: boolean }>`
-  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  min-width: 0; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.4;
   font-size: 0.8125rem; font-weight: 600; color: #0F172A;
   text-decoration: ${(p) => (p.$canceled ? 'line-through' : 'none')};
 `;
-const SideTag = styled.span`flex-shrink: 0; font-size: 0.6875rem; font-weight: 600; color: #0F766E;`;
-const Slip = styled.span`
-  flex-shrink: 0; color: #DC2626; font-size: 0.8125rem; font-weight: 800; line-height: 1;
+const SideTag = styled.span<{ $cur: boolean }>`
+  font-size: 0.6875rem; font-weight: 600; white-space: nowrap; color: ${(p) => (p.$cur ? '#0F766E' : '#64748B')};
 `;
-const NodeSub = styled.span`display: flex; flex-direction: column; padding-left: 20px; font-size: 0.6875rem; color: #64748B; min-width: 0; line-height: 1.35; overflow-wrap: anywhere;`;
+const NodeSub = styled.span`
+  min-width: 0; font-size: 0.75rem; color: #64748B; line-height: 1.4; text-align: right; word-break: keep-all; overflow-wrap: anywhere;
+  @container batonflow (max-width: 419px) { grid-column: 2; text-align: left; &:empty { display: none; } }
+`;
+const Slip = styled.span`white-space: nowrap; color: #DC2626; font-weight: 600;`;
 const PrevSum = styled.span`color: #B45309; font-weight: 600;`;
+const UnlinkGap = styled.span`
+  flex-shrink: 0; width: 32px;
+  @media (pointer: coarse) { width: 44px; }
+`;
 const Unlink = styled.button`
-  /* 누르는 자리는 32px, 보이는 것은 작은 × — 칸 모서리에 걸친다 */
-  position: absolute; top: -14px; right: -14px; width: 32px; height: 32px; padding: 0;
-  display: inline-flex; align-items: center; justify-content: center;
-  border: none; background: transparent; color: #94A3B8; font-size: 0.875rem; line-height: 1;
-  cursor: pointer; opacity: 0; transition: opacity 0.15s; font-family: inherit;
-  &::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: #FFFFFF; border: 1px solid #E2E8F0; z-index: -1; }
-  &:hover { color: #DC2626; }
-  &:hover::before { background: #FEE2E2; border-color: #FECACA; }
-  &:focus-visible { opacity: 1; }
-  @media (hover: none) { opacity: 1; }
+  flex-shrink: 0; width: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  border: none; border-radius: 6px; background: transparent; color: #94A3B8; font-size: 1rem; line-height: 1;
+  cursor: pointer; font-family: inherit;
+  &:hover { color: #DC2626; background: #FEF2F2; }
+  @media (pointer: coarse) { width: 44px; }
 `;
 const More = styled.button`
-  align-self: flex-start; margin: 4px 0 0 14px; height: 32px; padding: 0 8px; border: none; background: transparent;
+  align-self: flex-start; margin-top: 4px; height: 32px; padding: 0 8px 0 44px; border: none; background: transparent;
   color: #0F766E; font-size: 0.75rem; font-weight: 500; cursor: pointer; font-family: inherit;
 `;
 const Note = styled.div`margin-top: 6px; font-size: 0.6875rem; color: #94A3B8;`;

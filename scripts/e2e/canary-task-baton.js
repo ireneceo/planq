@@ -1,7 +1,7 @@
 // 이어지는 업무(바통) 화면 카나리 — docs/TASK_BATON_DESIGN.md §6
 //   [확인용] 사슬(①끝남 → ②지금 → ③잠김)과 어긋남 쌍을 3폭에서 연다:
 //   ① 알림 주소(?baton_from=)로 열면 띠 «…님이 …를 끝냈습니다» + [결과 보기]가 «보인다»(elementFromPoint)
-//   ② 흐름 줄에 ①②③ 세 칸 · 지금 칸 표시 · 폰은 세로(칸 x 같음) · 넓은 폭은 가로(칸 y 같음)
+//   ② 흐름 줄에 ①②③ 세 칸 · 지금 칸 표시 · 모든 폭에서 세로 목록(칸 x 같음) · 긴 이름 4개도 잘림·가로 스크롤 0 · 기호 0
 //   ③ 목록 칩: ② «시작 가능» · ③ «잠김» · 뒤 업무 «순서 어긋남»
 //   ⑤ (2026-12-22) 딱지 글자(잠김 · 앞 업무 이름 / 순서 어긋남 · 까닭) · 상세 어긋남 카드와 단추 · 프로젝트 «순서 어긋남 n건» 띠 ·
 //      끝낸 직후 한 줄(task:baton_handoff) · 확인할 일에 «시작 가능» 줄 — 업무는 그때 만들고 끝나면 지운다
@@ -177,6 +177,64 @@ async function runFix(browser, vp, ctx) {
   }
 }
 
+/** ⑦ (2026-12-28) 긴 이름 4개 사슬 — 이름이 끝까지 보이고 가로 스크롤·기호가 없다. 화면이 받는 응답만 바꾼다(DB 에 쓰지 않는다).
+ *   패널은 폭을 끌어 바꾸는 것이라 흐름 상자의 폭을 직접 좁혀 가며 잰다. 빨리: BATON_ONLY=flow */
+const LONG = [['리뉴얼 개발 완료', '아이린', 'in_progress'], ['최종 디렉팅', '윤도연', 'not_started'], ['고도화·연동 반영', '홍진호', 'not_started'], ['테스트 결과·수정 요청서 전달', '안혜숙', 'not_started']];
+const longFlow = (id) => ({ current: `t${id}`, truncated: false, can_edit: true, from: null, slip: null,
+  nodes: LONG.map(([title, name, status], i) => ({ key: `t${id + i}`, id: id + i, hidden: false, title: `[마이페이지] ${title}`, status, done: false, canceled: false, assignee: { id: i + 1, name }, baton_state: i === 1 ? 'slip' : null })),
+  edges: [0, 1, 2].map((i) => ({ from: `t${id + i}`, to: `t${id + i + 1}` })) });
+const flowRead = (page, w) => page.evaluate((w) => {
+  const f = document.querySelector('[data-testid=baton-flow]'); f.style.width = w ? `${w}px` : '';
+  f.scrollIntoView({ block: 'center' });
+  const rows = [...f.querySelectorAll('[data-testid^=baton-node-]')];
+  const hitIn = (el, x, y) => { const h = document.elementFromPoint(x, y); return !!h && (h === el || el.contains(h)); };
+  const titles = rows.map((n) => n.querySelector('[data-testid=baton-flow-title]'));
+  const ends = titles.map((t) => { const g = document.createRange(); g.selectNodeContents(t); const l = [...g.getClientRects()].pop(); return hitIn(t, l.right - 3, l.top + l.height / 2); });
+  const x = f.querySelector('[data-testid^=baton-unlink-]'); const xr = x && x.getBoundingClientRect();
+  return { w: Math.round(f.getBoundingClientRect().width), rows: rows.length, ends, left: new Set(titles.map((t) => Math.round(t.getBoundingClientRect().left))).size,
+    over: Math.max(...[f, ...f.querySelectorAll('*')].map((e) => (getComputedStyle(e).display === 'inline' ? 0 : e.scrollWidth - e.clientWidth - (e.offsetWidth - e.clientWidth)))),
+    marks: /[○●✔✕→↓!]/.test(f.textContent), slip: (rows[1]?.textContent || '').match(/순서 어긋남|Out of order/)?.[0],
+    x: x ? { op: getComputedStyle(x).opacity, w: Math.round(xr.width), h: Math.round(xr.height), hit: hitIn(x, xr.left + xr.width / 2, xr.top + xr.height / 2) } : null, h: Math.round(f.getBoundingClientRect().height) };
+}, w);
+async function checkLongFlow(browser, id) {
+  const only = process.env.BATON_VP;   // 한 폭만: BATON_VP=desktop
+  for (const vp of [{ name: 'phone360', width: 360, height: 780, isMobile: true, hasTouch: true }, ...WIDTHS].filter((v) => !only || v.name === only)) {
+    const page = await open(browser, vp, 'owner', '/tasks');
+    let limited = 0; page.on('response', (r) => { if (r.status() === 429) limited += 1; });
+    await page.setRequestInterception(true);
+    page.on('request', (q) => (q.method() === 'GET' && new RegExp(`/api/tasks/${id}/baton(\\?|$)`).test(q.url())
+      ? q.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: longFlow(id) }) }) : q.continue()));
+    for (const lang of ['ko', 'en']) {
+      // 화면 언어는 계정의 language 가 이긴다(localStorage 만 바꾸면 한국어 그대로) — 계정은 안 고치고 받은 응답의 값만 바꾼다
+      await page.evaluateOnNewDocument((l) => {
+        const orig = Response.prototype.json;
+        Response.prototype.json = async function json() {
+          const j = await orig.call(this);
+          for (const u of [j && j.data, j && j.data && j.data.user]) if (u && typeof u === 'object' && 'language' in u && 'email' in u) u.language = l;
+          return j;
+        };
+        localStorage.setItem('i18nextLng', l);
+      }, lang);
+      await page.goto(`${BASE}/tasks?task=${id}`, { waitUntil: 'domcontentloaded' });
+      const wait4 = async () => { for (let i = 0; i < 30 && (await page.$$('[data-testid=baton-flow-title]')).length !== 4; i++) await b.sleep(500); };
+      await wait4();
+      // 시험 계정 하나로 연달아 열어 요청 한도(분당)에 걸렸을 때만 한 번 더 — 다른 까닭이면 그대로 빨강
+      if (limited && !(await page.$('[data-testid=baton-flow]'))) { console.log(`${vp.name} 429 ${limited}번 — 1분 뒤 다시`); await b.sleep(61000); await page.reload({ waitUntil: 'domcontentloaded' }); await wait4(); }
+      await b.sleep(800);
+      if (!(await page.$('[data-testid=baton-flow]'))) { out(false, `${vp.name} ${lang} 긴 사슬 못 띄움(429 ${limited}번) ${page.url().replace(BASE, '')} ${await page.evaluate(() => document.body.innerText.slice(0, 100))}`); await shot(page, `flow-${vp.name}-${lang}-none`); continue; }
+      const own = (await flowRead(page, 0)).w;
+      for (const w of [0, 300, 419, 460, 520].filter((n) => n < own)) {
+        const r = await flowRead(page, w);
+        const ok = r.rows === 4 && r.ends.every(Boolean) && r.left === 1 && r.over <= 1 && !r.marks && r.slip === (lang === 'en' ? 'Out of order' : '순서 어긋남') && r.x && r.x.op === '1' && r.x.hit && r.x.w >= 32 && r.x.h >= 40;
+        out(ok, `${vp.name} ${lang} 긴 이름 목록 ${JSON.stringify(r)}`);
+        await shot(page, `flow-${vp.name}-${lang}-${r.w}`);
+      }
+    }
+    await page.evaluate(() => localStorage.setItem('i18nextLng', 'ko'));   // 뒤 검사는 한국어 글자로 잰다
+    await page.close();
+  }
+}
+
 async function run() {
   fail = 0; details.length = 0;
   const argIds = process.argv.slice(2).map(Number).filter(Boolean);
@@ -184,6 +242,8 @@ async function run() {
   const B_ID = fx.B; const E_ID = fx.E;
   const { browser } = await b.launch();
   try {
+    if (!CHIPS_ONLY) await checkLongFlow(browser, B_ID);
+    if (process.env.BATON_ONLY === 'flow') return [{ name: '이어지는 업무 긴 이름 목록', fail, details: fail ? details : ['폭 × ko/en 모두 통과'] }];
     for (const vp of CHIPS_ONLY ? [] : WIDTHS) {
       const tag = vp.name;
       // ① 알림 주소로 상세
@@ -207,14 +267,14 @@ async function run() {
       });
       out(curIn && curIn.l >= 0 && curIn.r <= curIn.vw && curIn.hit, `${tag} 지금 칸이 화면 안·보임 ${JSON.stringify(curIn)}`);
       if (nodes.length === 3) {
-        const sameX = new Set(nodes.map((n) => n.x)).size === 1; const sameY = new Set(nodes.map((n) => n.y)).size === 1;
-        out(vp.name === 'phone' ? sameX : sameY, `${tag} ${vp.name === 'phone' ? '세로' : '가로'} 배치 ${JSON.stringify(nodes.map((n) => [n.x, n.y]))}`);
+        const sameX = new Set(nodes.map((n) => n.x)).size === 1 && new Set(nodes.map((n) => n.y)).size === nodes.length;
+        out(sameX, `${tag} 세로 목록 ${JSON.stringify(nodes.map((n) => [n.x, n.y]))}`);
         const flowBox = await page.evaluate(() => { const r = document.querySelector('[data-testid=baton-flow]').getBoundingClientRect(); return { l: r.left, r: r.right }; });
         out(nodes.every((n) => n.x >= flowBox.l - 1), `${tag} 칸이 왼쪽으로 잘리지 않음`);
       }
       const addNext = await seen(page, '[data-testid=baton-add-next]');
       out(addNext.found && addNext.visible && addNext.h >= 32, `${tag} 다음 걸기 단추 ${JSON.stringify(addNext)}`);
-      out(nodes.some((n) => /^✔?앞/.test(n.t) && /완료/.test(n.t)) && nodes.some((n) => /^○?다음/.test(n.t) && /미진행/.test(n.t)), `${tag} 앞·다음 글자와 상태 ${JSON.stringify(nodes.map((n) => n.t))}`);
+      out(nodes.some((n) => /^앞/.test(n.t) && /완료/.test(n.t)) && nodes.some((n) => /^다음/.test(n.t) && /미진행/.test(n.t)), `${tag} 앞·다음 글자와 상태 ${JSON.stringify(nodes.map((n) => n.t))}`);
       await shot(page, `baton-${tag}`);
       // 노드 눌러 ③ 으로 이동
       const moved = await page.evaluate((cid) => { const btn = document.querySelector(`[data-testid=baton-node-${cid}] button`); if (!btn) return false; btn.click(); return true; }, fx.C);
