@@ -33,8 +33,10 @@ export function useTaskTab({ isClient, canManageReports }: { isClient: boolean; 
     if (scope === 'workspace') {
       return isWsTab(urlTab) ? urlTab : (isWsTab(keep) ? keep : 'workspace-tasks');
     }
-    if (isMineTab(urlTab)) return urlTab;
-    if (isMineTab(keep)) return keep;
+    // 업무보고는 직원 것 — 고객이 그 주소로 오면 «요청하기»
+    const open = (v: string | null): v is ListTab => isMineTab(v) && !(isClient && v === 'weekly-review');
+    if (open(urlTab)) return urlTab;
+    if (open(keep)) return keep;
     // 고객은 «요청하기» 탭으로 연다 (2026-11-06 Irene «권고대로») — 고객의 오늘/이번 주는 «고객이 할 차례(컨펌)» 만 올려
     //   요청한 업무가 단계마다 나왔다 사라졌다. 진행 상황을 단계별로 다 보는 곳은 요청하기 탭이다(목록 기준은 안 바꾼다).
     return isClient ? 'requested' : 'week';

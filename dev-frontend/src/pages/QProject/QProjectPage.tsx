@@ -557,6 +557,7 @@ const ListView: React.FC<{
   // 끌어 놓기 — EditableNavSection 과 같은 네이티브 HTML5 draggable(라이브러리 없음).
   //   같은 별 묶음 안에서만 놓을 수 있다(가로지르면 별 먼저가 이겨 «아무 일 없음» 이 된다 — 표식도 안 낸다).
   const [dragId, setDragId] = useState<number | null>(null);
+  const isClient = useAuth().user?.business_role === 'client';   // 고객 카드에는 공개 범위 표시·상태 바꾸기 메뉴가 없다
   const [dropAt, setDropAt] = useState<{ id: number; after: boolean } | null>(null);
   const dragStarred = dragId != null ? isStarred(projects.find((p) => p.id === dragId) || { id: 0 }) : null;
   // 격자 열 수 — 한 열이면 위/아래 절반, 여러 열이면 왼/오른 절반으로 «뒤에 놓기» 를 가른다.
@@ -650,14 +651,14 @@ const ListView: React.FC<{
             {t(`status.${p.status}`)}
           </StatusBadge>
           {/* 전체 공개 프로젝트 — 워크스페이스 멤버 모두에게 보인다(기본은 참여 멤버만, 2026-10-16) */}
-          {p.visibility === 'workspace' && (
+          {!isClient && p.visibility === 'workspace' && (
             <StatusBadge $bg="#F1F5F9" $fg="#475569" data-testid={`project-card-public-${p.id}`}>{tl('card.workspaceVisible', '전체 공개')}</StatusBadge>
           )}
           <CardHeadRight>
             <StarToggle pinned={isStarred(p)} onToggle={(next) => onTogglePin(p.id, next)}
               data-testid={`project-star-${p.id}`}
               labelOn={tl('star.on', '즐겨찾기') as string} labelOff={tl('star.off', '즐겨찾기 해제') as string} />
-            <MenuWrap data-project-menu>
+            {!isClient && <MenuWrap data-project-menu>
               <MenuBtn type="button" aria-label={tl('card.menu', '프로젝트 메뉴') as string}
                 onClick={(e) => { e.stopPropagation(); setMenuOpen((cur) => cur === p.id ? null : p.id); }}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
@@ -712,7 +713,7 @@ const ListView: React.FC<{
                   )}
                 </MenuDropdown></FloatingMenu>
               )}
-            </MenuWrap>
+            </MenuWrap>}
           </CardHeadRight>
         </CardHead>
         <CardTitle><HighlightText text={p.name} query={query} /></CardTitle>

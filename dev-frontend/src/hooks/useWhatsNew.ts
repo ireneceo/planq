@@ -26,7 +26,7 @@ export interface WhatsNewItem {
   is_new: boolean;
 }
 
-export function useWhatsNew() {
+export function useWhatsNew(enabled = true) {
   const { user } = useAuth();
   const { i18n } = useTranslation();
   const lang = (i18n.language || 'ko').slice(0, 2) === 'en' ? 'en' : 'ko';
@@ -36,7 +36,7 @@ export function useWhatsNew() {
   const [loading, setLoading] = useState(false);
 
   const refresh = useCallback(async () => {
-    if (!user) { setItems([]); setUnreadCount(0); return; }
+    if (!user || !enabled) { setItems([]); setUnreadCount(0); return; }
     setLoading(true);
     try {
       const r = await apiFetch(`/api/whats-new?lang=${lang}`);
@@ -47,10 +47,10 @@ export function useWhatsNew() {
       }
     } catch { /* silent */ }
     finally { setLoading(false); }
-  }, [user?.id, lang]);
+  }, [user?.id, lang, enabled]);
 
   useEffect(() => {
-    if (!user) { setItems([]); setUnreadCount(0); return; }
+    if (!user || !enabled) { setItems([]); setUnreadCount(0); return; }
     refresh();
     const onVisibility = () => { if (document.visibilityState === 'visible') refresh(); };
     document.addEventListener('visibilitychange', onVisibility);
@@ -59,7 +59,7 @@ export function useWhatsNew() {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', refresh);
     };
-  }, [user?.id, refresh]);
+  }, [user?.id, refresh, enabled]);
 
   // "모두 읽음" — 워터마크 갱신 (badge 소거). 실패해도 로컬 상태는 정리.
   //   ★ 2026-09-11 Irene: "드롭다운하면 알림처럼 모두 읽음 표시 나오게 해야지 그냥 왜 다 읽은 걸로 돼?"

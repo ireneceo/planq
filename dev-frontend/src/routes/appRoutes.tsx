@@ -7,6 +7,7 @@
 //
 // 비페이지 라우트(redirect·팝아웃·standalone·wildcard·public·landing)는 App.tsx 전용(여기 없음).
 
+import { STAFF_ROLES, type PlatformRole } from './clientAccess';
 import type { ReactElement } from 'react';
 import ModuleGate from '../components/Common/ModuleGate';
 import { lazyRetry } from '../utils/lazyWithRetry';
@@ -77,7 +78,7 @@ const AdminNotificationsPage = lazyRetry(() => import('../pages/Admin/AdminNotif
 const AdminAuditLogsPage = lazyRetry(() => import('../pages/Admin/AdminAuditLogsPage'));
 const AdminUsersPage = lazyRetry(() => import('../pages/Admin/AdminUsersPage'));
 
-export type PlatformRole = 'platform_admin' | 'business_owner' | 'business_member' | 'client';
+export type { PlatformRole };
 export interface AppRouteDef {
   path: string;
   roles?: PlatformRole[];   // ProtectedRoute requiredRole (미지정 = 인증만)
@@ -85,6 +86,7 @@ export interface AppRouteDef {
 }
 
 const BIZ: PlatformRole[] = ['business_owner', 'business_member'];
+const STAFF = STAFF_ROLES;
 
 // App.tsx 의 MainLayout 래핑 인증 라우트와 1:1 (drift 가드가 대조). 순서·path 동일 유지.
 export const APP_ROUTES: AppRouteDef[] = [
@@ -93,7 +95,7 @@ export const APP_ROUTES: AppRouteDef[] = [
   { path: '/inbox', element: <TodoPage /> },
   { path: '/notifications', element: <NotificationsPage /> },
   // 드리프트 가드가 찾아낸 누락 — 탭 모드에서는 빈 화면이 될 자리였다(#306 과 같은 계열).
-  { path: '/whats-new', element: <WhatsNewPage /> },
+  { path: '/whats-new', roles: STAFF, element: <WhatsNewPage /> },
   { path: '/share-receive', element: <ShareReceivePage /> },
   { path: '/business/settings/notifications', roles: ['business_owner', 'business_member', 'client'], element: <WorkspaceSettingsPage /> },
   { path: '/business/settings', roles: BIZ, element: <WorkspaceSettingsPage /> },
@@ -108,7 +110,7 @@ export const APP_ROUTES: AppRouteDef[] = [
   { path: '/talk/:conversationId', element: <QTalkPage /> },
   { path: '/tasks', element: <QTaskPage /> },
   { path: '/tasks/:scope', element: <QTaskPage /> },
-  { path: '/info', element: <KnowledgePage /> },
+  { path: '/info', roles: STAFF, element: <KnowledgePage /> },
   { path: '/projects', element: <QProjectPage /> },
   { path: '/projects/p/:id', element: <QProjectDetailPage /> },
   { path: '/projects/:view', element: <QProjectPage /> },
@@ -119,28 +121,28 @@ export const APP_ROUTES: AppRouteDef[] = [
   { path: '/payroll', roles: BIZ, element: <ModuleGate module="payroll_self"><PayrollPage /></ModuleGate> },
   { path: '/payroll/runs/:id', roles: BIZ, element: <ModuleGate module="payroll"><PayrollRunPage /></ModuleGate> },
   { path: '/me/payslips', roles: BIZ, element: <ModuleGate module="payroll_self"><MyPayslipsPage /></ModuleGate> },
-  { path: '/notes', element: <QNotePage /> },
-  { path: '/notes/:sessionId', element: <QNotePage /> },
-  { path: '/files', element: <QFilePage /> },
-  { path: '/personal-vault', element: <PersonalVaultPage /> },
+  { path: '/notes', roles: STAFF, element: <QNotePage /> },
+  { path: '/notes/:sessionId', roles: STAFF, element: <QNotePage /> },
+  { path: '/files', roles: STAFF, element: <QFilePage /> },
+  { path: '/personal-vault', roles: STAFF, element: <PersonalVaultPage /> },
   { path: '/me/feedback', element: <MyFeedbackPage /> },
   { path: '/docs', element: <QDocsPage /> },
   { path: '/docs/brief/:id', element: <BriefViewerPage /> },
-  { path: '/access-requests', element: <AccessRequestsPage /> },   // 받은 «열람 요청» (2026-11-25)
+  { path: '/access-requests', roles: STAFF, element: <AccessRequestsPage /> },   // 받은 «열람 요청» (2026-11-25)
   { path: '/signatures/received', element: <ReceivedSignaturesPage /> },
   { path: '/signatures/sent', element: <ReceivedSignaturesPage /> },
   { path: '/profile', element: <ProfilePage /> },
-  { path: '/profile/integrations', element: <ProfileIntegrationsPage /> },
-  { path: '/me/work-settings', element: <MyWorkSettingsPage /> },
-  { path: '/me/cards', element: <MyCardsPage /> },
-  { path: '/settings', element: <WorkspaceSettingsPage /> },
-  { path: '/settings/:tab', element: <WorkspaceSettingsPage /> },
+  { path: '/profile/integrations', roles: STAFF, element: <ProfileIntegrationsPage /> },
+  { path: '/me/work-settings', roles: STAFF, element: <MyWorkSettingsPage /> },
+  { path: '/me/cards', roles: STAFF, element: <MyCardsPage /> },
+  { path: '/settings', roles: STAFF, element: <WorkspaceSettingsPage /> },
+  { path: '/settings/:tab', roles: STAFF, element: <WorkspaceSettingsPage /> },
   { path: '/work-check', roles: BIZ, element: <WorkCheckPage /> },
   { path: '/mail', roles: BIZ, element: <MailPage /> },
   { path: '/sale', roles: BIZ, element: <SalePage /> },
   { path: '/sale/:clientId', roles: BIZ, element: <SaleDetailPage /> },
   { path: '/bills', element: <QBillPage /> },
-  { path: '/stats/:tab', element: <InsightsPage /> },
+  { path: '/stats/:tab', roles: STAFF, element: <InsightsPage /> },
   { path: '/admin/dashboard', roles: ['platform_admin'], element: <AdminDashboardPage /> },
   { path: '/admin/businesses', roles: ['platform_admin'], element: <AdminBusinessesPage /> },
   { path: '/admin/feedback', roles: ['platform_admin'], element: <AdminFeedbackPage /> },

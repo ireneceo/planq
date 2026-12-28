@@ -133,13 +133,14 @@ export default function TaxInvoicesTab() {
             <Cell style={{ width: 96 }}>{t('taxInvoices.col.kind', '구분')}</Cell>
             <Cell style={{ width: 124 }}>{t('taxInvoices.col.invoice')}</Cell>
             <Cell style={{ width: 76 }}>{t('taxInvoices.col.round')}</Cell>
-            <Cell>{t('taxInvoices.col.recipient', '수취자')}</Cell>
-            <Cell style={{ width: 124 }}>{t('taxInvoices.col.taxId')}</Cell>
+            {/* 고객에게는 자기 이름·사업자번호·직원의 발행기한을 되읽어 주지 않는다 */}
+            {!isRecipient && <Cell>{t('taxInvoices.col.recipient', '수취자')}</Cell>}
+            {!isRecipient && <Cell style={{ width: 124 }}>{t('taxInvoices.col.taxId')}</Cell>}
             <Cell style={{ width: 112, textAlign: 'right' }}>{t('taxInvoices.col.amount')}</Cell>
             <Cell style={{ width: 100 }}>{t('taxInvoices.col.paidAt')}</Cell>
-            <Cell style={{ width: 120 }}>{t('taxInvoices.col.dueAt', '발행기한')}</Cell>
+            {!isRecipient && <Cell style={{ width: 120 }}>{t('taxInvoices.col.dueAt', '발행기한')}</Cell>}
             <Cell style={{ width: 130 }}>{t('taxInvoices.col.issueNo')}</Cell>
-            <Cell style={{ width: 92, textAlign: 'right' }}>{t('taxInvoices.col.actions')}</Cell>
+            <Cell style={{ width: 92, textAlign: 'right' }}>{t(isRecipient ? 'invoices.col.status' : 'taxInvoices.col.actions')}</Cell>
           </ListHead>
           {filtered.map(r => (
             <Row key={rowKey(r)}>
@@ -152,8 +153,8 @@ export default function TaxInvoicesTab() {
               <Cell style={{ width: 76 }}>
                 {r.installment_no ? (t('taxInvoices.misc.roundSuffix', { n: r.installment_no, defaultValue: '{{n}}차' }) as string) : '—'}
               </Cell>
-              <Cell><ClientName>{r.recipient_name || '—'}</ClientName></Cell>
-              <Cell style={{ width: 124 }}><TaxId>{r.tax_id || '—'}</TaxId></Cell>
+              {!isRecipient && <Cell><ClientName>{r.recipient_name || '—'}</ClientName></Cell>}
+              {!isRecipient && <Cell style={{ width: 124 }}><TaxId>{r.tax_id || '—'}</TaxId></Cell>}
               <Cell style={{ width: 112, textAlign: 'right' }}>
                 <Amt>{formatMoney(r.amount, r.currency)}</Amt>
               </Cell>
@@ -165,7 +166,7 @@ export default function TaxInvoicesTab() {
                   </PrePayWrap>
                 ) : '—'}
               </Cell>
-              <Cell style={{ width: 120 }}><DueCell row={r} t={t} /></Cell>
+              {!isRecipient && <Cell style={{ width: 120 }}><DueCell row={r} t={t} /></Cell>}
               <Cell style={{ width: 130 }}>
                 {r.effective === 'correction_pending'
                   ? <CorrPendingBadge>{t('taxInvoices.corrections.needed', '수정 필요')}</CorrPendingBadge>

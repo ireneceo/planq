@@ -50,6 +50,8 @@ export interface InvoiceCaps {
   canNotifyPaid: boolean;
   /** 상태이력·타임라인 등 내부 정보를 부를지 (recipient 는 403 이라 호출 자체를 안 한다) */
   canViewInternalHistory: boolean;
+  /** 고객으로 대화방 찾기(find-conversation) — 직원 전용 조회라 고객이 부르면 매번 403 이다 */
+  canFindChat: boolean;
 }
 
 export function invoiceCapsOf(viewer: InvoiceViewer): InvoiceCaps {
@@ -72,6 +74,7 @@ export function invoiceCapsOf(viewer: InvoiceViewer): InvoiceCaps {
     canOpenPayPage: isRecipient,
     canNotifyPaid: isRecipient,
     canViewInternalHistory: isStaff,
+    canFindChat: isStaff,
   };
 }
 

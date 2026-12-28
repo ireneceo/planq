@@ -1,4 +1,5 @@
 // /projects/p/:id — 프로젝트 허브 (대시보드/업무/문서/고객/프로세스 파트 5탭)
+import { staffFetch } from '../../services/staffFetch';
 import { isTouchPrimary } from '../../utils/device';
 import PersonName from '../../components/Common/PersonName';
 import { canManageProjectMembers } from '../../utils/projectMemberPerm';
@@ -523,7 +524,7 @@ const QProjectDetailPage: React.FC = () => {
         if (pr.data.business_id) {
           const [mr, cr] = await Promise.all([
             fetchMembers(pr.data.business_id).then(r => r.json()).catch(() => null),
-            apiFetch(`/api/clients/${pr.data.business_id}`).then(r => r.json()).catch(() => null),
+            staffFetch(pr.data.business_id, `/api/clients/${pr.data.business_id}`).then(r => r.json()).catch(() => null),
           ]);
           // 사이클 P8 — Cue (is_ai=true) 도 팀원으로 노출. 업무 자동 실행 가능.
           // 초대 대기 행(user_id NULL)은 아직 사람이 아니다 — 누르면 addMember(null) 이었다(2026-11-12). Cue 는 그대로.
@@ -534,7 +535,7 @@ const QProjectDetailPage: React.FC = () => {
       if (cr.success) setConvs(cr.data || []);
       // 이 프로젝트에 걸린 메일 스레드가 있는지 (버튼 잠금 판정용). 실패하면 null 유지 = 안 잠근다.
       if (pr?.data?.business_id) {
-        apiFetch(`/api/businesses/${pr.data.business_id}/email-threads?project_id=${projectId}&limit=1`)
+        staffFetch(pr.data.business_id, `/api/businesses/${pr.data.business_id}/email-threads?project_id=${projectId}&limit=1`)
           .then(r => (r.ok ? r.json() : null))
           .then(j => {
             if (!j || j.success === false) return;
@@ -589,7 +590,7 @@ const QProjectDetailPage: React.FC = () => {
   useVisibilityRefresh(useCallback(() => { void load({ silent: true }); }, [load]));
   // 고객 업무 흐름 «지금 여기 · 다음 할 일» (2026-12-07 · docs/CUSTOMER_FLOW_CONNECT_DESIGN.md) — 내부 사람만(고객은 서버도 404)
   const isPhone = useMediaQuery(`(max-width: ${BP.phone}px)`);
-  const flow = useFlow(!isClient && projectId ? () => getProjectFlow(Number(projectId)) : null, [projectId, isClient]);
+  const flow = useFlow(project && !isClient && projectId ? () => getProjectFlow(Number(projectId)) : null, [projectId, isClient, !project]);
   useEffect(() => {
     if (!projectBizId || !projectId) return;
     let pending: number | null = null;
@@ -810,7 +811,7 @@ const QProjectDetailPage: React.FC = () => {
   const headActions = (
     <ProjectDetailHeaderActions isPhone={isPhone} pinned={!!project.my_pinned_at}
       onTogglePin={(next) => { void togglePin(next); }}
-      chatCount={convs.length} mailCount={mailCount}
+      chatCount={convs.length} mailCount={mailCount} showMail={!isClient}
       onOpenChat={() => navigate(`/talk?project=${projectId}`)}
       onOpenMail={() => navigate(`/mail?folder=all&project=${projectId}`)}
       share={!isClient && project.business_id ? {

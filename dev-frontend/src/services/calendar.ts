@@ -1,3 +1,4 @@
+import { staffFetch } from './staffFetch';
 import { apiFetch } from '../contexts/AuthContext';
 import type { CalendarEvent, CalendarEventMaterial, AttendeeResponse } from '../pages/QCalendar/types';
 
@@ -123,7 +124,7 @@ export async function getVideoStatus(bizId?: number): Promise<{
   last_reverse_sync_at: string | null;
 }> {
   const qs = bizId ? `?business_id=${bizId}` : '';
-  const res = await apiFetch(`/api/calendar/video/status${qs}`);
+  const res = await staffFetch(bizId, `/api/calendar/video/status${qs}`);
   return handle(res);
 }
 
@@ -132,7 +133,7 @@ export async function syncCalendarNow(bizId: number): Promise<{
   sources: number; applied: number; skipped: number; busy: number; errors: number;
   excluded: Array<{ kind: string; id: number; businessId: number; reason: string }>;
 }> {
-  const res = await apiFetch(`/api/calendar/sync-now/${bizId}`, { method: 'POST' });
+  const res = await staffFetch(bizId, `/api/calendar/sync-now/${bizId}`, { method: 'POST' });
   return handle(res);
 }
 

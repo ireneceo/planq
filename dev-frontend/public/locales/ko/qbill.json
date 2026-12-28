@@ -10,6 +10,10 @@
       "taxInvoices": "증빙",
       "settings": "설정",
       "expenses": "비용"
+    },
+    "tabsClient": {
+      "invoices": "청구서",
+      "taxInvoices": "세금계산서·영수증"
     }
   },
   "overview": {
@@ -121,7 +125,24 @@
     "external": "외부",
     "externalHint": "내부 고객과 연동되지 않은 외부 청구",
     "viewed": "열람",
-    "notViewed": "미열람"
+    "notViewed": "미열람",
+    "searchPhClient": "청구번호·제목 검색",
+    "statusClient": {
+      "all": "전체",
+      "draft": "준비 중",
+      "sent": "결제 대기",
+      "partially_paid": "일부 결제",
+      "paid": "결제 완료",
+      "overdue": "기한 지남",
+      "canceled": "취소됨"
+    },
+    "colClient": {
+      "mode": "결제 방식"
+    },
+    "modeClient": {
+      "single": "한 번에",
+      "split": "{{count}}회 나눠 내기"
+    }
   },
   "detail": {
     "statusHistory": {
@@ -417,9 +438,10 @@
       "noRecipient": "받는 사람이 없어 발송할 수 없습니다"
     },
     "recipient": {
-      "openPayPage": "결제 안내 페이지 열기",
       "pdf": "PDF 내려받기",
-      "chat": "담당자에게 문의"
+      "chat": "문의하기",
+      "pay": "결제하기",
+      "openPage": "청구서 페이지 열기"
     },
     "delivery": {
       "chat": "채팅",
@@ -519,6 +541,17 @@
     },
     "moreMenu": {
       "label": "더보기"
+    },
+    "progressClient": {
+      "received": "청구서 받음"
+    },
+    "partiesClient": {
+      "from": "보낸 곳",
+      "to": "받는 분"
+    },
+    "summaryClient": {
+      "paid": "결제한 금액",
+      "outstanding": "남은 금액"
     }
   },
   "newInvoice": {
@@ -885,7 +918,8 @@
       "all": "결제 내역이 없습니다"
     },
     "round": "{{no}}차 · {{label}}",
-    "single": "단일"
+    "single": "단일",
+    "loadFailed": "결제 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요."
   },
   "taxInvoices": {
     "title": "증빙",

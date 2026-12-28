@@ -102,6 +102,8 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredRole 
   }
 
   if (requiredRole && !hasRole(...requiredRole)) {
+    // 고객이 직원용 주소(옛 링크·즐겨찾기)로 오면 막힌 상자 대신 자기 홈으로
+    if (user?.business_role === 'client') return <Navigate to="/home" replace />;
     return (
       <AccessDeniedContainer>
         <AccessDeniedBox>

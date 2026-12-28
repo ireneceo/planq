@@ -61,7 +61,8 @@ export function layersParam(layers: Set<CalLayer>): string | null {
   return ALL_LAYERS.filter((l) => layers.has(l)).join(',');
 }
 
-export function useCalendarLayers(search: string, embedded: boolean) {
+const EVERY_LAYER: Set<CalLayer> = new Set(ALL_LAYERS);
+export function useCalendarLayers(search: string, embedded: boolean, showAll = false) {   // showAll — 고객은 고르는 칸이 없으니 늘 전부
   // 프로젝트 탭(얹힌 모드)은 따로 기억한다 — 같은 키를 쓰면 프로젝트에서 끈 [개인] 이 Q calendar 에서도 꺼져 있었다
   const key = embedded ? `${LS_KEY}:project` : LS_KEY;
   const [layers, setLayers] = useState<Set<CalLayer>>(() => {
@@ -74,12 +75,13 @@ export function useCalendarLayers(search: string, embedded: boolean) {
     return new Set(ALL_LAYERS);
   });
   useEffect(() => {
+    if (showAll) return;
     try { window.localStorage.setItem(key, layersParam(layers) || ALL_LAYERS.join(',')); } catch { /* 위와 같음 */ }
-  }, [layers, key]);
+  }, [layers, key, showAll]);
   const toggle = useCallback((l: CalLayer) => {
     setLayers((prev) => { const next = new Set(prev); if (next.has(l)) next.delete(l); else next.add(l); return next; });
   }, []);
-  return { layers, toggle };
+  return { layers: showAll ? EVERY_LAYER : layers, toggle };
 }
 
 /** 구글 캘린더 하나 — 서버 visibleCalendarsOf 와 같은 모양. */

@@ -11,11 +11,11 @@
 //     (2026-11-23, Irene «아이디 누르면 프로필이 아래 잘려» — 예전엔 anchor 아래 +6 고정이라 화면 아래쪽 이름이면 카드가 잘렸다.
 //      드로어처럼 transform 이 걸린 조상 안에서는 fixed 가 그 조상 기준이 되어 더 어긋났다 → 포털)
 //   - 모바일 (≤640): 화면 중앙 bottom sheet 형태
+import { staffFetch } from '../../services/staffFetch';
 import { useHasMemberCard } from '../NameCard/NameCardViewDrawer';
 import React, { useEffect, useState, useCallback } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../../contexts/AuthContext';
 import { fetchMembers } from '../../services/memberList';
 import LetterAvatar from './LetterAvatar';
 import EmailLink from '../People/EmailLink';
@@ -98,7 +98,7 @@ async function fetchAndResolve(businessId: number, userId: number, clientId?: nu
     try {
       const [mRes, cRes] = await Promise.all([
         fetchMembers(businessId),
-        apiFetch(`/api/clients/${businessId}`),
+        staffFetch(businessId, `/api/clients/${businessId}`),
       ]);
       const mJson = await mRes.json().catch(() => null);
       const cJson = await cRes.json().catch(() => null);

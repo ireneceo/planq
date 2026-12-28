@@ -139,7 +139,8 @@
   },
   "scope": {
     "mine": "내 업무",
-    "workspace": "전체 업무"
+    "workspace": "전체 업무",
+    "projectTasks": "프로젝트 업무"
   },
   "view": {
     "list": "리스트 보기",
@@ -678,7 +679,8 @@
       "deleting": "삭제 중...",
       "errActivity": "이 업무에는 댓글·이력·리뷰어가 있어 작성자가 삭제할 수 없습니다. 워크스페이스 관리자(owner/admin)에게 요청하세요.",
       "errPermission": "삭제 권한이 없습니다. 워크스페이스 관리자(owner/admin)만 삭제할 수 있습니다.",
-      "errGeneric": "삭제하지 못했습니다. 잠시 후 다시 시도해주세요."
+      "errGeneric": "삭제하지 못했습니다. 잠시 후 다시 시도해주세요.",
+      "errClient": "다른 사람이 함께하는 업무는 지울 수 없어요."
     },
     "cue": {
       "badge": "Cue 가 만든 결과",

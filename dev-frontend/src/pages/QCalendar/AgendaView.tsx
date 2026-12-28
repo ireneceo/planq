@@ -22,9 +22,10 @@ interface Props {
   events: CalendarItem[];
   onSelectEvent: (id: number | string, instanceDate?: string) => void;
   onSelectDate: (date: Date) => void;
-  onCreateAt: (d: Date) => void;
+  /** 없으면(고객) 만드는 문을 그리지 않는다 */
+  onCreateAt?: (d: Date) => void;
   /** 머리줄 «새 일정» 과 같은 문 — 빈 달에서도 바로 만든다 */
-  onCreate: () => void;
+  onCreate?: () => void;
   loading: boolean;
 }
 
@@ -118,7 +119,7 @@ const AgendaView: React.FC<Props> = ({ anchor, today, now, events, onSelectEvent
         )}
         title={t('agenda.empty', '이 달에는 일정이 없습니다')}
         description={t('agenda.emptyHint', '미팅·마감·개인 일정을 여기에 모아 보세요')}
-        ctaLabel={t('new') as string}
+        ctaLabel={onCreate ? t('new') as string : undefined}
         onCta={onCreate}
         ctaTestId="agenda-empty-new"
       />
@@ -143,14 +144,14 @@ const AgendaView: React.FC<Props> = ({ anchor, today, now, events, onSelectEvent
             </Weekday>
             {g.isToday && <TodayTag>{t('agenda.todayDivider', '오늘')}</TodayTag>}
             <MonthLabel>{new Intl.DateTimeFormat(locale, { month: 'short' }).format(g.date)}</MonthLabel>
-            <AddBtn
+            {onCreateAt && <AddBtn
               type="button"
               onClick={(e) => { e.stopPropagation(); onCreateAt(defaultStartOn(g.date, now)); }}
               aria-label={t('agenda.addOnDay', '이 날짜에 일정 추가') as string}
               title={t('agenda.addOnDay', '이 날짜에 일정 추가') as string}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-            </AddBtn>
+            </AddBtn>}
           </DayHeader>
 
           {g.items.length === 0 ? (

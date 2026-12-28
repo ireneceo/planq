@@ -1,3 +1,4 @@
+import { staffFetch } from './staffFetch';
 import type { TriageFields } from '../components/Candidates/triage';
 import type { ConvCare } from '../pages/QTalk/careList';
 import { orderProjectsForMe } from '../utils/projectOrder';
@@ -158,7 +159,7 @@ export interface WorkspaceClientRow {
 }
 
 export async function listWorkspaceClients(businessId: number): Promise<WorkspaceClientRow[]> {
-  const res = await apiFetch(`/api/clients/${businessId}`);
+  const res = await staffFetch(businessId, `/api/clients/${businessId}`);
   return handle<WorkspaceClientRow[]>(res);
 }
 
@@ -505,7 +506,7 @@ export async function listProjectIssues(projectId: number): Promise<ApiIssue[]> 
 //   처리된 후보 4건). 사용자가 "이전 후보" 라 부르는 건 지나간 후보 전부다.
 const oldCandidatesQs = (includeOld: boolean) => (includeOld ? '?include_hidden=true&status=all' : '');
 export async function listProjectCandidates(projectId: number, includeHidden = false): Promise<ApiTaskCandidate[]> {
-  const res = await apiFetch(`/api/projects/${projectId}/task-candidates${oldCandidatesQs(includeHidden)}`);
+  const res = await staffFetch(null, `/api/projects/${projectId}/task-candidates${oldCandidatesQs(includeHidden)}`);
   return handle<ApiTaskCandidate[]>(res);
 }
 
@@ -520,7 +521,7 @@ export async function listConvIssues(convId: number): Promise<ApiIssue[]> {
 }
 // N+36 옵션 D — includeHidden=true 시 backend 가 hidden_at 무관 모두 반환
 export async function listConvCandidates(convId: number, includeHidden = false): Promise<ApiTaskCandidate[]> {
-  const res = await apiFetch(`/api/projects/conversations/${convId}/task-candidates${oldCandidatesQs(includeHidden)}`);
+  const res = await staffFetch(null, `/api/projects/conversations/${convId}/task-candidates${oldCandidatesQs(includeHidden)}`);
   return handle<ApiTaskCandidate[]>(res);
 }
 export async function listConvTasks(convId: number): Promise<ApiTask[]> {

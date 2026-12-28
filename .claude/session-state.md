@@ -1,3 +1,9 @@
+### ✅ 고객 화면 — 직원용이 섞인 것 전부 걷기 (방 c4fa6aea · 2026-12-28 · [Opus] 구현 · [Fable] 설계+완료 검증 PASS · 결정 D130~D132)
+- Irene: «고객으로 로그인했는데 받은청구서에 왜 탭들이 관리자랑 같아? 결제추적이 뭐야? … 다 체크해. fable» — 설계·판정·다르게 한 것 `docs/CLIENT_SCREEN_FIT_DESIGN.md`.
+- 받은 청구서 탭 2개·고객 말·«결제하기» · 업무/캘린더/프로젝트/대시보드/알림 설정/프로필에서 직원 칸 숨김 · 직원 주소는 고객이면 /home · 직원 전용 조회는 `staffFetch` · 청구서 응답 내부 값 제거(`invoiceClientView`).
+- 새 화면은 `routes/clientAccess.ts` 에 고객 여부를 적어야 가드 통과 · e2e `clientfit` 13/13.
+- 다음 할 일: 고객 청구서 응답의 최상위 칸도 «남길 것만»(stripe_session_id·stripe_payment_intent·idempotency_key·viewed_at·receipt_notify_email 남아 있음 — 전부터) · /attendance 역할이 App.tsx(플랫폼 관리자 포함)와 appRoutes(미포함)에서 다름.
+
 ### ✅ 개발완료 12-29 — 12/27 밤~12/28 묶음 (방 ef41cbe0 · [Opus])
 - 새 소식 1.70.42 ↔ 도움말·소개 문장 대조 끝(고칠 것 없음, 이유는 `dev-backend/wiki-freshness.json`) · 배포 게이트 미리보기 통과 · 테넌트 검사 실패 0
 - 게이트 마커는 안 썼다 — 되돌리기 어려운 변경은 방마다 따로 Fable 판정(`docs/FABLE_GATE_QUEUE.md`), 전체를 한 번에 본 판정은 없다

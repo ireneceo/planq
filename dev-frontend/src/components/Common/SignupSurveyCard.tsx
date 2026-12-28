@@ -6,6 +6,7 @@
 // ★ 워크스페이스를 막 만든 직후 한 번 저절로 열린다(WelcomePage 가 남긴 표지) — 닫아도 되고, 카드는 체험이 끝날 때까지 남는다.
 // ★ 앱(네이티브) 안에서는 할인 이야기를 싣지 않는다(앱 심사 3.1 — 결제 유도로 읽힌다). 설문만 묻는다.
 // ★ «화상 안내 원해요» 를 고르면 기존 화상 안내 신청 창을 연다(OnboardingCallCard 가 같은 신호를 듣는다) — 새로 그리지 않는다.
+import { staffFetch } from '../../services/staffFetch';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -69,7 +70,7 @@ const SignupSurveyCard: React.FC<{ businessId: number | null | undefined; varian
   const load = useCallback(async () => {
     if (!businessId) return;
     try {
-      const r = await apiFetch(`/api/plan/${businessId}/signup-survey`);
+      const r = await staffFetch(businessId, `/api/plan/${businessId}/signup-survey`);
       if (!r.ok) { setStatus(null); return; }   // 팀원(403) — 보이지 않는 것이 정답
       const j = await r.json();
       if (j?.success) setStatus(j.data);

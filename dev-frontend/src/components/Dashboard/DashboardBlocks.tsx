@@ -77,16 +77,18 @@ export const rowKeys = (go: () => void) => ({
 interface BandProps {
   todoTotal: number; urgent: number; today: number; todoLoading: boolean;
   week: MyWeekLite | null; overdue: number | null;
+  /** 고객 — 공수(남은 시간·부하)는 우리 쪽 값이라 그리지 않는다 */
+  forClient?: boolean;
   onGo: (path: string) => void;
 }
-export const KpiBand: React.FC<BandProps> = ({ todoTotal, urgent, today, todoLoading, week, overdue, onGo }) => {
+export const KpiBand: React.FC<BandProps> = ({ todoTotal, urgent, today, todoLoading, week, overdue, forClient, onGo }) => {
   const { t } = useTranslation('dashboard');
   const est = week?.summary?.total_estimated ?? null;
   const cap = week?.capacity?.weekly_effective ?? week?.capacity?.weekly ?? null;
   const load = est != null && cap ? Math.round((est / cap) * 100) : null;
   const h = (v: number | null) => (v == null ? '—' : `${Math.round(v * 10) / 10}`);
   return (
-    <Band data-testid="dashboard-kpi-band">
+    <Band data-testid="dashboard-kpi-band" $three={forClient}>
       <BandCell $accent onClick={() => onGo('/inbox')} {...rowKeys(() => onGo('/inbox'))} data-testid="dashboard-inbox-card">
         <BandLabel>{t('inboxCard.label', '확인 필요')}</BandLabel>
         <BandValue $muted={!todoLoading && todoTotal === 0}>{todoLoading ? '—' : todoTotal}</BandValue>
@@ -99,18 +101,18 @@ export const KpiBand: React.FC<BandProps> = ({ todoTotal, urgent, today, todoLoa
       <BandCell onClick={() => onGo('/tasks')} {...rowKeys(() => onGo('/tasks'))}>
         <BandLabel>{t('kpi.myWeek', '이번 주 내 업무')}</BandLabel>
         <BandValue>{week ? week.summary.total_tasks : '—'}</BandValue>
-        <BandSub>{week ? t('kpi.myWeekRemain', { h: h(week.summary.total_remaining), defaultValue: '남은 {{h}}시간' }) : ''}</BandSub>
+        <BandSub>{week && !forClient ? t('kpi.myWeekRemain', { h: h(week.summary.total_remaining), defaultValue: '남은 {{h}}시간' }) : ''}</BandSub>
       </BandCell>
       <BandCell onClick={() => onGo('/tasks')} {...rowKeys(() => onGo('/tasks'))}>
         <BandLabel>{t('kpi.overdue', '지연')}</BandLabel>
         <BandValue $danger={(overdue || 0) > 0}>{overdue == null ? '—' : overdue}</BandValue>
         <BandSub>{t('kpi.overdueSub', '마감 지난 내 업무')}</BandSub>
       </BandCell>
-      <BandCell onClick={() => onGo('/tasks')} {...rowKeys(() => onGo('/tasks'))}>
+      {!forClient && <BandCell onClick={() => onGo('/tasks')} {...rowKeys(() => onGo('/tasks'))}>
         <BandLabel>{t('kpi.load', '이번 주 부하')}</BandLabel>
         <BandValue $danger={(load || 0) > 100}>{load == null ? '—' : `${load}%`}</BandValue>
         <BandSub>{t('kpi.loadSub', { est: h(est), cap: h(cap), defaultValue: '예상 {{est}}h / 가용 {{cap}}h' })}</BandSub>
-      </BandCell>
+      </BandCell>}
     </Band>
   );
 };
@@ -252,9 +254,9 @@ export const CompanyCard: React.FC<{ data: DashboardKpis; onGo: (p: string) => v
 };
 
 // ─── styled ───
-const Band = styled.div`
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px; margin-bottom: 10px;
-  @media (max-width: 900px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+const Band = styled.div<{ $three?: boolean }>`
+  display: grid; grid-template-columns: repeat(${(p) => (p.$three ? 3 : 4)}, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px; margin-bottom: 10px;
+  @media (max-width: 900px) { grid-template-columns: repeat(2, minmax(0, 1fr)); ${(p) => (p.$three ? '& > :first-child { grid-column: 1 / -1; }' : '')} }
 `;
 const BandCell = styled.div<{ $accent?: boolean }>`
   display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 88px; padding: 12px 14px;

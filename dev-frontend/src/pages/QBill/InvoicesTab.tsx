@@ -184,7 +184,7 @@ export default function InvoicesTab() {
             type="text"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder={t('invoices.searchPh') as string}
+            placeholder={t(isRecipient ? 'invoices.searchPhClient' : 'invoices.searchPh') as string}
           />
           {query && (
             <ClearBtn onClick={() => setQuery('')} aria-label="clear">
@@ -215,7 +215,7 @@ export default function InvoicesTab() {
               $active={active}
               onClick={() => setFilter(k)}
             >
-              <span>{t(`invoices.filter.${k}`)}</span>
+              <span>{t(`invoices.${isRecipient ? 'statusClient' : 'filter'}.${k}`)}</span>
               {cnt > 0 && <ChipCount $active={active}>{cnt}</ChipCount>}
             </Chip>
           );
@@ -227,7 +227,8 @@ export default function InvoicesTab() {
       {error && <ErrorBanner>{error}</ErrorBanner>}
 
       {/* 리스트 */}
-      {!loading && filtered.length === 0 ? (
+      {/* 조회가 실패했으면 «없습니다» 라고 말하지 않는다 — 오류 줄만(2026-12-28) */}
+      {!loading && error && filtered.length === 0 ? null : !loading && filtered.length === 0 ? (
         <Empty>
           <EmptyTitle>{t('invoices.empty')}</EmptyTitle>
           <EmptyDesc>{isClient ? t('invoices.emptyClient', '받은 청구서가 생기면 여기에 모이고, 바로 확인·결제할 수 있어요') : t('invoices.emptyCta')}</EmptyDesc>
@@ -242,10 +243,10 @@ export default function InvoicesTab() {
         <List>
           <ListHead>
             <ColNum>{t('invoices.col.number')}</ColNum>
-            <ColClient>{t('invoices.col.client')}</ColClient>
+            {!isRecipient && <ColClient>{t('invoices.col.client')}</ColClient>}
             <ColTitle>{t('invoices.col.title')}</ColTitle>
             <ColAmt>{t('invoices.col.amount')}</ColAmt>
-            <ColMode>{t('invoices.col.mode')}</ColMode>
+            <ColMode>{t(isRecipient ? 'invoices.colClient.mode' : 'invoices.col.mode')}</ColMode>
             <ColStatus>{t('invoices.col.status')}</ColStatus>
             <ColDue>{t('invoices.col.due')}</ColDue>
           </ListHead>
@@ -263,7 +264,7 @@ export default function InvoicesTab() {
                 <Num><HighlightText text={inv.invoice_number} query={query} /></Num>
                 <Issued>{inv.issued_at ? inv.issued_at.split('T')[0] : '—'}</Issued>
               </ColNum>
-              <ColClient>
+              {!isRecipient && <ColClient>
                 {client ? (
                   <ClientName><ClientNameText><HighlightText text={client.display_name || client.biz_name || client.company_name || '—'} query={query} /></ClientNameText></ClientName>
                 ) : (
@@ -274,7 +275,7 @@ export default function InvoicesTab() {
                     </ExternalBadge>
                   </ClientName>
                 )}
-              </ColClient>
+              </ColClient>}
               <ColTitle>
                 <TitleText><HighlightText text={inv.title} query={query} /></TitleText>
               </ColTitle>
@@ -285,7 +286,7 @@ export default function InvoicesTab() {
               <ColMode>
                 {inv.installment_mode === 'split' ? (
                   <SplitView>
-                    <ModeLabel>{t('invoices.mode.split', { count: installments.length })}</ModeLabel>
+                    <ModeLabel>{t(isRecipient ? 'invoices.modeClient.split' : 'invoices.mode.split', { count: installments.length })}</ModeLabel>
                     <DotRow>
                       {installments.map(ins => (
                         <Dot
@@ -297,20 +298,20 @@ export default function InvoicesTab() {
                     </DotRow>
                   </SplitView>
                 ) : (
-                  <ModeLabel>{t('invoices.mode.single')}</ModeLabel>
+                  <ModeLabel>{t(isRecipient ? 'invoices.modeClient.single' : 'invoices.mode.single')}</ModeLabel>
                 )}
               </ColMode>
               <ColStatus>
                 <StatusBadge $bg={sc.bg} $fg={sc.fg}>
                   <StatusDot $color={sc.dot} />
-                  {t(`invoices.status.${inv.status}`)}
+                  {t(`invoices.${isRecipient ? 'statusClient' : 'status'}.${inv.status}`)}
                 </StatusBadge>
                 {caps.canMarkPaid && (
                   <InvoiceQuickButtons invoice={inv} short busy={pay.busy}
                     onPay={(i, ins) => pay.markPaid(i, ins)}
                     onReceipt={(i, st) => pay.openReceipt(i, st.installment ? st.installment.id : null, st.kind)} />
                 )}
-                {['sent', 'partially_paid', 'overdue'].includes(inv.status) && (
+                {!isRecipient && ['sent', 'partially_paid', 'overdue'].includes(inv.status) && (
                   <ViewedTag $seen={!!inv.viewed_at} title={inv.viewed_at ? inv.viewed_at.split('T')[0] : undefined}>
                     <ViewedDot $seen={!!inv.viewed_at} />
                     {inv.viewed_at ? t('invoices.viewed', { defaultValue: '열람' }) : t('invoices.notViewed', { defaultValue: '미열람' })}

@@ -250,7 +250,7 @@ const TasksTab: React.FC<Props> = ({ projectId, businessId, projectName, tasks, 
         showGroup={isListView} showSort={view !== 'calendar'}
         group={prefs.group} onGroup={(g) => updatePrefs({ group: g })}
         sortKey={prefs.sortKey} onSort={(k) => updatePrefs({ sortKey: k, sortDir: defaultSortDir(k) })}
-        onAddGroupTop={isListView && prefs.group === 'workstream' ? () => { setFilter(EMPTY_FILTER); setAddGroupTop(true); } : undefined} />
+        onAddGroupTop={!isClient && isListView && prefs.group === 'workstream' ? () => { setFilter(EMPTY_FILTER); setAddGroupTop(true); } : undefined} />
 
       <BatonSlipBand projectId={projectId} onOpenTask={openDetail} />
 

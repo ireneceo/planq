@@ -1,3 +1,4 @@
+import { noteClientScope } from '../services/clientScope';
 import { signalLimitReached, MEMBER_CAP_HEADER } from '../utils/limitSignal';
 import { confirmLeaveAsync } from '../services/recordingGuard';
 import type { NavPrefs } from '../config/navPrefs';
@@ -764,7 +765,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 유저 데이터 정규화
-  const normalizeUser = (apiUser: Record<string, unknown>): User => ({
+  const normalizeUser = (apiUser: Record<string, unknown>): User => { noteClientScope(apiUser); return ({
     id: String(apiUser.id),
     email: apiUser.email as string,
     username: (apiUser.username as string) || null,
@@ -816,7 +817,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     date_format: (apiUser.date_format as DateFormatPref) || null,
     time_format: (apiUser.time_format as TimeFormatPref) || null,
     week_start: (apiUser.week_start as WeekStartPref) || null,
-  });
+  }); };
 
   // (이전 getUserRole 은 platform_admin 을 business_role 보다 우선시켜 멀티 롤 체크를 망가뜨렸음.
   //  hasRole 이 두 role 을 독립 검사하는 방식으로 재작성됐으므로 제거.)

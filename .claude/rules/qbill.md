@@ -102,3 +102,9 @@ paths:
 - «확실» 만 미리 고른다. 후보·묶음은 사람이 고른다.
 - 홈택스에서 가져온 줄의 금액·날짜·거래처는 못 고친다. 은행·홈택스 칸 이름은 실물로 확인하지 못했다 — 칸 맞추기 화면을 빼지 않는다.
 - 고치면 `node scripts/check-expense-bank.js`(검산 + 실호출) · `node scripts/e2e/run.js --suite expensebank`(3폭).
+
+## 고객이 보는 «받은 청구서» 는 따로 짠 모양이다 (2026-12-28 박제 — `docs/CLIENT_SCREEN_FIT_DESIGN.md` · D130)
+
+- 탭은 `CLIENT_TABS`(청구서 · 세금계산서·영수증) 둘. 직원용 탭·열·표시(결제 추적·고객 열·열람 여부·발행기한)를 새로 만들면 고객 분기를 같이 본다.
+- 말은 `*Client` 키(statusClient·summaryClient·progressClient·partiesClient) — 보낸 쪽 말(발송·수금·미수금)을 고객에게 쓰지 않는다.
+- 고객에게 나가는 목록·상세 응답은 `services/invoiceClientView.invoiceForViewer` 를 거친다. `meta` 는 남길 것만 남긴다 — 고객 화면이 새 meta 값을 읽어야 하면 `META_KEEP` 에 더한다.

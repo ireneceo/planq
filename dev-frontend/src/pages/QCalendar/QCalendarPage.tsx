@@ -1,3 +1,4 @@
+import { staffFetch } from '../../services/staffFetch';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toWall, wallDateToIso, useWallEvents, viewRange } from './calTz';
 import { useWorkspaceHolidays } from '../../hooks/useWorkspaceHolidays';
@@ -14,6 +15,7 @@ import EventDrawer from './EventDrawer';
 import PersonalEventDrawerHost from './PersonalEventDrawerHost';
 import { useTaskDrawerWidth } from '../../hooks/useDrawerWidth';
 import NewEventModal from './NewEventModal';
+import NewEventButton from './NewEventButton';
 import { calendarCreateLanding, type CalendarVoiceSeed } from './createLanding';
 import { takeVoiceHandoff, type VoiceHandoff } from '../../utils/voiceHandoff';
 import type { CalendarEvent, CalendarViewMode, CalendarItem, PersonalCalendarEvent } from './types';
@@ -65,13 +67,15 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
   // 주 시작 요일 — 사용자 설정(내 업무 설정 > 날짜·시간 표시). 자동 = 일요일. 격자·범위·제목이 같은 값을 쓴다.
   const weekStart: 0 | 1 = user?.week_start === 'mon' ? 1 : 0;
   const bizId = user?.business_id || null;
+  // 고객은 일정을 만들지 않는다(서버 403 · CLIENT_ENTRY §5) — 만드는 문과 팀용 층 고르기를 안 보인다(2026-12-28)
+  const isClient = user?.business_role === 'client';
   const myUserId = user?.id ? Number(user.id) : null;
 
   const initial = useMemo(() => (pageScope ? readEmbedded(pageScope.projectId) : readUrl(location.search)), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [anchor, setAnchor] = useState<Date>(initial.date);
   const holidays = useWorkspaceHolidays(bizId, anchor);   // #424 — 휴일 표시(정본: 설정 › 근태 관리)
   const [view, setView] = useState<CalendarViewMode>(initial.view);
-  const { layers, toggle: toggleLayer } = useCalendarLayers(location.search, embedded);   // 개인·팀·업무·Google (calendarLayers)
+  const { layers, toggle: toggleLayer } = useCalendarLayers(location.search, embedded, isClient);   // 개인·팀·업무·Google (calendarLayers)
   const [projectId, setProjectId] = useState<number | null>(pageScope ? pageScope.projectId : initial.projectId);
   const [selectedEventId, setSelectedEventId] = useState<number | null>(initial.eventId);
   // N+63 P2a 후속 — 사용자가 클릭한 instance 의 date (YYYY-MM-DD). EventDrawer modal single 선택 시 사용
@@ -174,7 +178,7 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
       }
     }).catch(() => {});
     // N+63 — 클라이언트 attendee picker. active 클라이언트만.
-    apiFetch(`/api/clients/${bizId}`).then((r) => r.json()).then((j) => {
+    staffFetch(bizId, `/api/clients/${bizId}`).then((r) => r.json()).then((j) => {
       if (j.success) {
         setClientsList((j.data || [])
           .filter((c: { status?: string }) => c.status === 'active')
@@ -419,6 +423,8 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
     setShowNewModal(true);
   }, []);
 
+  const createAt = isClient ? undefined : handleCreateAt;
+
   const handleOpenNew = useCallback(() => {
     const now = toWall(new Date(), wsTz);
     // 기본 시작: 일 보기면 보고 있는 날(오늘이면 곧 올 30분 칸, 다른 날 09:00), 그 외는 곧 올 30분 칸
@@ -528,15 +534,10 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
 
   const headerActions = (
     <ActionsRow>
-      <CalendarLayerToggle layers={layers} onToggle={toggleLayer}
-        googleConnected={googleOn} googleSources={personalSources} compact={isPhone} />
+      {!isClient && <CalendarLayerToggle layers={layers} onToggle={toggleLayer}
+        googleConnected={googleOn} googleSources={personalSources} compact={isPhone} />}
       {!isPhone && viewSelect}
-      <NewEventBtn onClick={handleOpenNew} type="button" title={t('new')} data-testid="calendar-new-event">
-        <NewEventIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-        </NewEventIcon>
-        <NewEventText>{t('new')}</NewEventText>
-      </NewEventBtn>
+      {!isClient && <NewEventButton label={t('new') as string} onClick={handleOpenNew} />}
     </ActionsRow>
   );
 
@@ -594,7 +595,7 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
             events={viewEvents}
             onSelectEvent={selectFromView}
             onSelectDate={handleSelectDate}
-            onCreateAt={handleCreateAt} onCreate={handleOpenNew}
+            onCreateAt={createAt} onCreate={isClient ? undefined : handleOpenNew}
             loading={loading}
           />
         )}
@@ -608,7 +609,7 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
             holidays={holidays}
             onSelectEvent={selectFromView}
             onSelectDate={handleSelectDate}
-            onCreateAt={handleCreateAt}
+            onCreateAt={createAt}
             compact={isPhone}
           />
         )}
@@ -622,7 +623,7 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
             holidays={holidays}
             onSelectEvent={selectFromView}
             onSelectDate={handleSelectDate}
-            onCreateAt={handleCreateAt}
+            onCreateAt={createAt}
           />
         )}
       </ViewWrap>
@@ -711,20 +712,6 @@ const ActionsRow = styled.div`
   display: flex; align-items: center; gap: 8px;
   @media (max-width: 640px) { gap: 6px; }
 `;
-const NewEventBtn = styled.button`
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  padding: 0 12px; height: 32px; border-radius: 8px; font-size: 0.8125rem; font-weight: 600;
-  background: #14B8A6; color: #fff; border: none; cursor: pointer; white-space: nowrap;
-  &:hover { background: #0F766E; }
-  @media (max-width: 640px) { width: 32px; padding: 0; }
-`;
-const NewEventIcon = styled.svg`
-  width: 16px; height: 16px; flex-shrink: 0;
-`;
-const NewEventText = styled.span`
-  @media (max-width: 640px) { display: none; }
-`;
-
 const Toolbar = styled.div`
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   padding: 6px 0 14px;

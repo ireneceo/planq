@@ -1,3 +1,4 @@
+import { staffFetch } from '../../services/staffFetch';
 import CueStar from '../../components/Common/CueStar';
 import CueEstimateButton from '../../components/QTask/CueEstimateButton';
 import { useCueHandoff } from '../../hooks/useCueHandoff';
@@ -655,7 +656,7 @@ const QTaskPage:React.FC=()=>{
   const showFocusCol=scope==='mine'&&(tab==='today'||tab==='week')&&!!focus.enabled;
   // 열 순서·폭·숨김 — 목록 폭 기준 자동 빠짐(우측 패널이 열려도 업무 칸 최소폭 유지). 행 padding 14×2 · gap 6.
   const qtDefs=useMemo(()=>qtaskColumnDefs(showFocusCol),[showFocusCol]);
-  const qtActive=useCallback((k:QtColKey)=>k==='prio'?(tab==='week'||tab==='today'):k==='assignee'?scope==='workspace':true,[tab,scope]);
+  const qtActive=useCallback((k:QtColKey)=>k==='prio'?(tab==='week'||tab==='today'):k==='assignee'?scope==='workspace':(k==='est'||k==='act')?!isClient:true,[tab,scope,isClient]);   // 예측·실제 시간은 우리 쪽 공수 — 고객에게 안 보인다(2026-12-28)
   const tablePrefsStore=useTablePrefsStore();   // 계정별 저장(사람 × 워크스페이스)
   const qtColumns=useTableColumns('qtask-list',qtDefs,{titleMinW,padX:28,gap:6,active:qtActive,store:tablePrefsStore});
   const tabCreateDefaults=useMemo(
@@ -872,7 +873,7 @@ const QTaskPage:React.FC=()=>{
   // #250 — 태그 사전(필터 드롭다운의 정본). 업무 목록과 별개 축이라 따로 읽는다.
   const loadTagDict=useCallback(async()=>{
     if(!bizId)return;
-    const r=await apiFetch(`/api/tasks/tags?business_id=${bizId}`);
+    const r=await staffFetch(bizId, `/api/tasks/tags?business_id=${bizId}`);
     if(!r.ok)return;   // apiFetch 는 throw 안 함 — 실패 시 옛 사전 유지
     const j=await r.json();
     setTagDict(Array.isArray(j?.data)?j.data:[]);
@@ -1947,7 +1948,7 @@ const QTaskPage:React.FC=()=>{
           <HelpDot askCue={t('help.cuePrefill','Q task 페이지의 우선순위, 가용시간, 그래프가 어떻게 작동하는지 알려줘') as string} topic="qtask">
             {t('help.body','이번 주 본인이 행동할 업무, 우선순위 클릭 순서대로 매김(필터 안에서만 1,2,3..). 가용시간 = 일×영업일×효율, 그래프 baseline = 헤더의 내 업무 시간. 마감 지나면 지연 뱃지 클릭으로 마감 갱신.')}
           </HelpDot>
-          {scope==='mine'&&tab==='week'&&(
+          {!isClient&&scope==='mine'&&tab==='week'&&(
             <FinalizeBtn type="button" onClick={()=>setWeeklyReviewModalOpen(true)} title={t('weeklyReview.finalize','이번 주 마무리') as string}>
               <FinalizeIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
@@ -1983,14 +1984,14 @@ const QTaskPage:React.FC=()=>{
               {t('scope.mine','내 업무')}
             </ScopeBtn>
             <ScopeBtn $active={scope==='workspace'} onClick={()=>setScope('workspace')} type="button">
-              {t('scope.workspace','전체 업무')}
+              {t(isClient?'scope.projectTasks':'scope.workspace','전체 업무')}
             </ScopeBtn>
           </ScopeToggle>
           <ScopeMobileWrap>
             <PlanQSelect size="sm"
-              value={{value:scope,label:scope==='mine'?t('scope.mine','내 업무'):t('scope.workspace','전체 업무')}}
+              value={{value:scope,label:scope==='mine'?t('scope.mine','내 업무'):t(isClient?'scope.projectTasks':'scope.workspace','전체 업무')}}
               onChange={(v)=>setScope((v as {value:string})?.value as Scope||'mine')}
-              options={[{value:'mine',label:t('scope.mine','내 업무')},{value:'workspace',label:t('scope.workspace','전체 업무')}]}
+              options={[{value:'mine',label:t('scope.mine','내 업무')},{value:'workspace',label:t(isClient?'scope.projectTasks':'scope.workspace','전체 업무')}]}
             />
           </ScopeMobileWrap>
           {/* #430 — 탭과 무관하게 볼 수 있는 모든 업무(끝난 것·남의 것 포함)를 제목으로 찾아 바로 연다 */}
@@ -2022,9 +2023,9 @@ const QTaskPage:React.FC=()=>{
             <TabBtn type="button" data-testid="qtask-tab-watching" $active={tab==='watching'} onClick={()=>setTab('watching')}>
               {t('tab.watching','참조')}
             </TabBtn>
-            <TabBtn type="button" $active={tab==='weekly-review'} onClick={()=>setTab('weekly-review')}>
+            {!isClient && <TabBtn type="button" $active={tab==='weekly-review'} onClick={()=>setTab('weekly-review')}>
               {t('tab.weeklyReviewMine', { defaultValue: '나의 보고서' }) as string}
-            </TabBtn>
+            </TabBtn>}
           </TabBar>
         )}
 
@@ -2048,7 +2049,7 @@ const QTaskPage:React.FC=()=>{
         {scope==='workspace'&&(
           <TabBar>
             <TabBtn type="button" $active={tab==='workspace-tasks'} onClick={()=>setTab('workspace-tasks')}>
-              {t('tab.workspaceTasks', { defaultValue: '전체 업무' }) as string}
+              {t(isClient?'scope.projectTasks':'tab.workspaceTasks', { defaultValue: '전체 업무' }) as string}
             </TabBtn>
             {canManageReports && (<>
               <TabBtn type="button" $active={tab==='workspace-weekly'} onClick={()=>setTab('workspace-weekly')}>
@@ -2129,7 +2130,7 @@ const QTaskPage:React.FC=()=>{
                   안 뜸 → Irene 이 말한 "태그 없으면 추가" 가 구조적으로 불가능).
                   이제 이 컨트롤은 비어 있어도 살아 있다 — 고르거나, 만들거나.
                 ★ 보기 옵션이라 우선순위 정본 집합에는 관여하지 않는다. */}
-            {(
+            {!isClient&&(
               <div style={{minWidth:150}}>
                 {/* ★ 2026-09-08 (Irene: "Q task에서도 전체리스트에 있는 태그선택란에서도 만들게 하면 안돼?")
                     여태 생성은 업무 상세·행 메뉴에만 있어서, 태그를 새로 만들려면 업무를 하나 열어야 했다.
@@ -2167,7 +2168,7 @@ const QTaskPage:React.FC=()=>{
               </TagManageBtn>
             )}
             {/* 팝아웃 열기 — 여태 우하단 도크에만 있어서 정작 업무 화면에서 여는 길이 없었다 (Irene) */}
-            <OpenTaskPopoutButton />
+            {!isClient && <OpenTaskPopoutButton />}
             {/* 헤더의 '태그 관리' 버튼은 제거했다 (Irene 2026-08-24) — 행의 + 메뉴 하단에서 연다.
                 + 는 "이 업무에 붙이기", 관리는 "사전 자체(이름 변경·삭제)" 로 하는 일이 다르지만
                 둘 다 태그 일이라 한 자리에 모으는 편이 헤더도 가볍고 찾기도 쉽다. */}
@@ -2193,7 +2194,7 @@ const QTaskPage:React.FC=()=>{
                 </Chip>
               ) : (<>
               <Chip>{summary.count}{t('summary.unit','개')}</Chip>
-              {weekLoadChips}
+              {!isClient && weekLoadChips}
               </>)}
               {/* #206 V1 — 보류하면 주간 목록에서 사라진다. 사라졌다는 사실 자체를 여기서 말해주지 않으면
                   사용자는 업무가 없어졌다고 느낀다. 클릭하면 전체 탭 + 보류 필터로 착지. */}
@@ -2338,7 +2339,7 @@ const QTaskPage:React.FC=()=>{
                       title:(<>
                       {/* 폰에서는 접는다 — 복사·삭제는 상세에서, 아래에 추가는 [+ 업무 추가] 로 */}
                       <DesktopOnly>
-                      <TaskRowActionMenu
+                      {(!isClient||task.created_by===myId)&&<TaskRowActionMenu
                         onCueDelegate={cueHandoff.can(task) ? () => cueHandoff.open(task) : undefined}
                         onAddBelow={() => { setNewBelowTitle(''); setAddingBelowId(task.id); }}
                         onCopy={async () => {
@@ -2359,7 +2360,7 @@ const QTaskPage:React.FC=()=>{
                           if (res.ok) setAllTasks(prev => prev.filter(x => x.id !== task.id));
                           return res;
                         }}
-                      />
+                      />}
                       </DesktopOnly>
                       {/* ★ 행 onClick(상세 열기)과 겹쳐 체크가 먹지 않았다 — 클릭을 여기서 끊는다.
                           (mousedown 까지 끊어야 행의 드래그/선택 처리에 삼켜지지 않는다) */}
@@ -2946,21 +2947,21 @@ const QTaskPage:React.FC=()=>{
       {/* ── 탭별 기본 패널 — 항상 렌더. 상세 드로어는 position:fixed로 덮음. ── */}
       {cueHandoff.dialog}
       {isNarrow && rightOverlayOpen && <RightPanelBackdrop onClick={()=>setRightOverlayOpen(false)} />}
-      {isNarrow && !detailTaskId && (
+      {isNarrow && !detailTaskId && !isClient && (
         <FloatingPanelToggle
           open={rightOverlayOpen}
           onToggle={()=>setRightOverlayOpen((x)=>!x)}
           ariaLabel={t('right.toggle','인사이트 패널 토글') as string}
         />
       )}
-      {/* 고객(client)은 우측 대시보드 카드 미표시 — 업무 상세(detailTaskId)일 때만 패널 노출 */}
-      {(((!isNarrow && !rightCollapsed) || (isNarrow && rightOverlayOpen)) && (!isClient || !!detailTaskId))&&(
+      {/* 고객(client)에게는 우측 칸(가용시간·휴가 신청)이 없다 — 상세는 떠 있는 드로어라 이 칸이 필요 없다(2026-12-28) */}
+      {((!isNarrow && !rightCollapsed) || (isNarrow && rightOverlayOpen)) && !isClient&&(
         <RightPanel $w={rightWidth} $overlay={isNarrow}>
           {!isNarrow && !detailTaskId&&<ResizeHandle onMouseDown={startResize} />}
           <RightHeader>
             <RightTitle>
               {scope==='workspace'
-                ? t('scope.workspace','전체 업무')
+                ? t(isClient?'scope.projectTasks':'scope.workspace','전체 업무')
                 : tab==='today' ? t('tab.today','오늘 나의 업무')
                 : tab==='week' ? t('tab.week','이번 주 내 업무')
                 : tab==='requested' ? t('tab.requested','요청하기')

@@ -1,3 +1,4 @@
+import { staffFetch } from '../services/staffFetch';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch, useAuth } from '../contexts/AuthContext';
 
@@ -21,7 +22,7 @@ const cache = new Map<string, Promise<Record<string, Entry>>>();   // 키 = 사�
 function load(ck: string, bizId: number): Promise<Record<string, Entry>> {
   let p = cache.get(ck);
   if (!p) {
-    p = apiFetch(`/api/me/dismissals?business_id=${bizId}`)
+    p = staffFetch(bizId, `/api/me/dismissals?business_id=${bizId}`)
       .then((r) => r.json())
       .then((j) => (j?.success && j.data && typeof j.data === 'object' ? j.data as Record<string, Entry> : {}))
       .catch(() => ({}));

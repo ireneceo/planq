@@ -1,3 +1,4 @@
+import { staffFetch } from '../../services/staffFetch';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import styled from 'styled-components';
 import { useTranslation, Trans } from 'react-i18next';
@@ -36,6 +37,7 @@ export default function ProfilePage() {
   const { t, i18n } = useTranslation('profile');
   const { t: tErr } = useTranslation('errors');
   const { user, updateUser, refreshUser } = useAuth();
+  const isClient = user?.business_role === 'client';
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -113,7 +115,7 @@ export default function ProfilePage() {
   useEffect(() => {
     if (!businessId) return;
     let cancelled = false;
-    apiFetch(`/api/businesses/${businessId}/me/profile`)
+    staffFetch(businessId, `/api/businesses/${businessId}/me/profile`)
       .then(r => r.json())
       .then(j => {
         if (cancelled) return;
@@ -552,7 +554,7 @@ export default function ProfilePage() {
         </Card>
 
         {/* 워크스페이스 프로필 — 현재 워크스페이스에서만 적용 (제목에 실제 워크스페이스 이름) */}
-        {businessId > 0 && wsNameLoaded && (
+        {!isClient && businessId > 0 && wsNameLoaded && (
           <Card>
             <SectionTitle>
               {user?.business_name
@@ -613,6 +615,8 @@ export default function ProfilePage() {
           }}
         />
 
+        {/* 아래 두 칸(Q note 답변용 프로필 · 언어 수준·전문도)은 직원이 Q note 를 쓸 때의 값 — 고객에게는 안 보인다(2026-12-28) */}
+        {!isClient && <>
         {/* Q note 답변 생성 프로필 — 워크스페이스 단위 (BusinessMember.bio 등) */}
         <Card>
           <SectionTitle>
@@ -776,6 +780,7 @@ export default function ProfilePage() {
             </FieldBody>
           </FieldRow>
         </Card>
+        </>}
 
         {/* ★ 2026-09-14 (Irene: *"내 프로필 가면 글씨크기가 2번째로 나오는데 가장 마지막에 1열로 나오게 해.
             내 목소리등록 위에 나오게 해."*) — 계정·프로필 항목들을 먼저 보고, 표시 설정은 맨 아래에 둔다.
@@ -785,11 +790,11 @@ export default function ProfilePage() {
           <FontScaleSection />
         </Card>
 
-        {/* 음성 핑거프린트 (다국어) */}
-        <Card $wide>
+        {/* 음성 핑거프린트 (다국어) — 고객은 고객 홈에서 등록한다 */}
+        {!isClient && <Card $wide>
           {/* 2026-10-05 — 고객 홈과 같이 쓰는 컴포넌트로 뺐다 (components/Profile/VoiceProfileSection) */}
           <VoiceProfileSection variant="member" />
-        </Card>
+        </Card>}
 
         {/* N+32 — UserTimezoneSection + FocusSettingsCard 는 /me/work-settings 페이지로 이동.
             ProfilePage 는 개인 정보 (이름/언어/약력 등) 중심. 업무 도구 설정은 별도 메뉴. */}

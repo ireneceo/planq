@@ -1,4 +1,5 @@
 // Q Bill 청구서 API 클라이언트
+import { staffFetch } from './staffFetch';
 import { apiFetch } from '../contexts/AuthContext';
 import { downloadBlob } from '../utils/download';
 import i18next from 'i18next';
@@ -779,7 +780,7 @@ export async function listClientOptionsForInvoice(businessId: number): Promise<A
 }
 
 export async function listClientsForBilling(businessId: number): Promise<ApiClientLite[]> {
-  const r = await apiFetch(`/api/clients/${businessId}`);
+  const r = await staffFetch(businessId, `/api/clients/${businessId}`);
   const json = await r.json();
   if (!r.ok || json?.success === false) throw new Error(json?.message || `HTTP ${r.status}`);
   return (json.data as ApiClientLite[]) || [];

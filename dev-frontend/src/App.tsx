@@ -25,6 +25,7 @@ import PairCodePrompt from './components/Auth/PairCodePrompt';
 import { installRoutePrefetch } from './lib/routePrefetch';
 import MainLayout from './components/Layout/MainLayout';
 import { APP_REDIRECTS } from './routes/appRedirects';
+import { STAFF_ROLES } from './routes/clientAccess';
 
 // 사이클 N+17 — 조건부 표시 / idle 시점 mount 컴포넌트는 모두 lazy.
 // 첫 paint 에 안 보이는 (조건 X) 또는 비활성 (toast/alert/PWA banner) 컴포넌트가 main bundle 부담.
@@ -395,7 +396,7 @@ function ShellApp() {
         {/* 운영 #306 — 새 소식 전체 보기. 알림(/notifications)과 같은 자리·같은 모양의 인앱 페이지.
             (여태 "전체 보기" 는 마케팅 블로그를 새 탭으로 열어 앱 밖으로 나갔다) */}
         <Route path="/whats-new" element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredRole={STAFF_ROLES}>
             <MainLayout><WhatsNewPage /></MainLayout>
           </ProtectedRoute>
         } />
@@ -481,7 +482,7 @@ function ShellApp() {
         } />
 
         <Route path="/attendance" element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredRole={STAFF_ROLES}>
             <MainLayout><ModuleGate module="attendance"><AttendancePage /></ModuleGate></MainLayout>
           </ProtectedRoute>
         } />
@@ -505,7 +506,7 @@ function ShellApp() {
         } />
 
         <Route path="/info" element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredRole={STAFF_ROLES}>
             <MainLayout><KnowledgePage /></MainLayout>
           </ProtectedRoute>
         } />
@@ -540,12 +541,12 @@ function ShellApp() {
         } />
 
         <Route path="/notes" element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredRole={STAFF_ROLES}>
             <MainLayout><QNotePage /></MainLayout>
           </ProtectedRoute>
         } />
         <Route path="/notes/:sessionId" element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredRole={STAFF_ROLES}>
             <MainLayout><QNotePage /></MainLayout>
           </ProtectedRoute>
         } />
@@ -596,14 +597,14 @@ function ShellApp() {
         } />
 
         <Route path="/files" element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredRole={STAFF_ROLES}>
             <MainLayout><QFilePage /></MainLayout>
           </ProtectedRoute>
         } />
 
         {/* 개인 보관함 — 사이클 N+9 (VISIBILITY_VOCABULARY §5) */}
         <Route path="/personal-vault" element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredRole={STAFF_ROLES}>
             <MainLayout><PersonalVaultPage /></MainLayout>
           </ProtectedRoute>
         } />
@@ -629,7 +630,7 @@ function ShellApp() {
 
         {/* 받은 «열람 요청» — 승인·거절·회수 (2026-11-25 · docs/FILE_SEARCH_DISCOVERY_DESIGN.md §3) */}
         <Route path="/access-requests" element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredRole={STAFF_ROLES}>
             <MainLayout><AccessRequestsPage /></MainLayout>
           </ProtectedRoute>
         } />
@@ -652,28 +653,28 @@ function ShellApp() {
           </ProtectedRoute>
         } />
         <Route path="/profile/integrations" element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredRole={STAFF_ROLES}>
             <MainLayout><ProfileIntegrationsPage /></MainLayout>
           </ProtectedRoute>
         } />
         <Route path="/me/work-settings" element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredRole={STAFF_ROLES}>
             <MainLayout><MyWorkSettingsPage /></MainLayout>
           </ProtectedRoute>
         } />
         <Route path="/me/cards" element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredRole={STAFF_ROLES}>
             <MainLayout><MyCardsPage /></MainLayout>
           </ProtectedRoute>
         } />
 
         <Route path="/settings" element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredRole={STAFF_ROLES}>
             <MainLayout><WorkspaceSettingsPage /></MainLayout>
           </ProtectedRoute>
         } />
         <Route path="/settings/:tab" element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredRole={STAFF_ROLES}>
             <MainLayout><WorkspaceSettingsPage /></MainLayout>
           </ProtectedRoute>
         } />
@@ -710,7 +711,7 @@ function ShellApp() {
         } />
 
         {/* 📊 통계·분석 — Q-G 사이클 InsightsPage. useParams<{tab}> 가 동작하려면 path 에 :tab 필요 */}
-        <Route path="/stats/:tab" element={<ProtectedRoute><MainLayout><InsightsPage /></MainLayout></ProtectedRoute>} />
+        <Route path="/stats/:tab" element={<ProtectedRoute requiredRole={STAFF_ROLES}><MainLayout><InsightsPage /></MainLayout></ProtectedRoute>} />
 
         {/* 옛 주소 → 새 주소 (/todo·/stats·/records·/billing·/admin) — 탭 pane 과 같은 표 한 벌(routes/appRedirects.ts) */}
         {APP_REDIRECTS.map((r) => <Route key={r.from} path={r.from} element={<Navigate to={r.to} replace />} />)}

@@ -1,4 +1,5 @@
 // 프로젝트 캔버스 (D3 #65) — API 클라이언트. /api/projects/:id/canvas 외.
+import { staffFetch } from './staffFetch';
 import { apiFetch } from '../contexts/AuthContext';
 
 export interface CanvasStrategy {
@@ -101,7 +102,7 @@ export async function putSuccessMetrics(projectId: number, metrics: SuccessMetri
 }
 
 export async function listWorkstreams(projectId: number): Promise<Workstream[]> {
-  return jsonOf(await apiFetch(`/api/projects/${projectId}/workstreams`));
+  return jsonOf(await staffFetch(null, `/api/projects/${projectId}/workstreams`));
 }
 
 export async function createWorkstream(projectId: number, body: { title: string; description?: string; color?: string }): Promise<Workstream> {

@@ -20,6 +20,7 @@
 //      접기는 보는 사람의 편의라 브라우저에만 둔다.
 //   ③ 각 줄은 "왜 하는지" 한 줄 + 바로 가는 버튼. 사용법은 **이미 있는** Q위키 글로 보낸다(askCue) —
 //      글이 없는 단계에는 '사용법' 을 달지 않는다(없는 문을 안내하지 않는다).
+import { staffFetch } from '../../services/staffFetch';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -121,7 +122,7 @@ const OnboardingChecklist: React.FC<Props> = ({ businessId, variant = 'dashboard
   const load = useCallback(async () => {
     if (!businessId) { setState(null); return; }
     try {
-      const r = await apiFetch(`/api/businesses/${businessId}/onboarding`);
+      const r = await staffFetch(businessId, `/api/businesses/${businessId}/onboarding`);
       if (!r.ok) return;
       const j = await r.json();
       setState(j.success ? (j.data as OnboardingState | null) : null);

@@ -1,4 +1,5 @@
 // 플랜 서비스 래퍼
+import { staffFetch } from './staffFetch';
 import { apiFetch } from '../contexts/AuthContext';
 import i18next from 'i18next';
 
@@ -219,7 +220,7 @@ export async function fetchStatus<T = PlanStatus>(businessId: number): Promise<T
   if (cur) return cur as Promise<T | null>;
   const p = (async (): Promise<T | null> => {
     try {
-      const r = await apiFetch(`/api/plan/${businessId}/status`);
+      const r = await staffFetch(businessId, `/api/plan/${businessId}/status`);
       const j = await r.json();
       return j.success ? (j.data as T) : null;
     } finally {

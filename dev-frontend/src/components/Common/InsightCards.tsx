@@ -1,10 +1,10 @@
 // InsightCards — Cue 가 능동적으로 알리는 카드 (사이클 D4).
 // 인박스/대시보드 상단에 마운트. dismiss 시 sessionStorage 에 기록 (재진입 시 다시 표시).
+import { staffFetch } from '../../services/staffFetch';
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { apiFetch } from '../../contexts/AuthContext';
 
 interface Insight {
   id: string;
@@ -36,7 +36,7 @@ const InsightCards: React.FC<Props> = ({ businessId }) => {
     setItems([]);
     if (!businessId) return;
     let alive = true;
-    apiFetch(`/api/insights?business_id=${businessId}`)
+    staffFetch(businessId, `/api/insights?business_id=${businessId}`)
       .then(r => r.json())
       .then(j => { if (alive && j.success) setItems(j.data || []); })
       .catch(() => { /* silent */ });

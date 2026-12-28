@@ -9,7 +9,7 @@ import styled from 'styled-components';
 import { backButtonLook, BackChevron } from '../../components/Layout/PanelHeader';
 import DetailDrawer from '../../components/Common/DetailDrawer';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
-import { useAuth } from '../../contexts/AuthContext';
+import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import OverflowMenu from '../../components/Common/OverflowMenu';
 import { useInvoicePayActions } from './useInvoicePayActions';
 import { nextPayStep, nextReceiptStep, installmentTaxOpen } from './invoiceNextActions';
@@ -237,15 +237,22 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
           .catch(() => setTimeline([]));
       }
       // 발송된 청구서면 연결된 채팅방 자동 검색 (best-effort)
-      if (initialInvoice.client_id && (initialInvoice.status === 'sent' || initialInvoice.status === 'partially_paid' || initialInvoice.status === 'paid' || initialInvoice.status === 'overdue')) {
+      if (caps.canFindChat && initialInvoice.client_id && (initialInvoice.status === 'sent' || initialInvoice.status === 'partially_paid' || initialInvoice.status === 'paid' || initialInvoice.status === 'overdue')) {
         findConversationForClient(initialInvoice.business_id, initialInvoice.client_id, initialInvoice.project_id || undefined)
           .then(r => { if (r?.conversation?.id) setChatConvId(r.conversation.id); })
           .catch(() => {/* noop */});
       }
+      // 고객은 직원용 방 찾기를 못 부른다 — 자기 홈이 여는 것과 같은 대화방으로 잇는다(없으면 대화 목록)
+      if (viewer === 'recipient') {
+        apiFetch(`/api/client-home/${initialInvoice.business_id}`)
+          .then(r => r.json())
+          .then(j => { if (j?.success && j.data?.conversation?.id) setChatConvId(Number(j.data.conversation.id)); })
+          .catch(() => {/* 대화 목록으로 연다 */});
+      }
     }
     // ★ caps.canViewInternalHistory 를 조건으로 썼으므로 deps 에도 넣는다.
     //   가드 변수를 만들고 deps 를 안 좁히면 스스로 무력화된다(박제된 함정).
-  }, [initialInvoice?.id, initialInvoice?.client_id, initialInvoice?.project_id, initialInvoice?.status, caps.canViewInternalHistory]);
+  }, [initialInvoice?.id, initialInvoice?.client_id, initialInvoice?.project_id, initialInvoice?.status, caps.canViewInternalHistory, caps.canFindChat, viewer]);
 
   if (!invoice) return null;
   const client = invoice.Client || invoice.client;
@@ -485,6 +492,9 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
   const APP_URL = window.location.origin;
   const shareUrl = invoice.share_token ? `${APP_URL}/public/invoices/${invoice.share_token}` : null;
 
+  // 고객 — 낼 돈이 남은 청구서에서만 «결제하기» 가 주 단추, 끝난 것은 «청구서 페이지 열기»
+  const payable = ['sent', 'partially_paid', 'overdue'].includes(invoice.status);
+
   const copyAccount = () => {
     if (!bank.account_number) return;
     navigator.clipboard.writeText(String(bank.account_number)).then(() => { setCopiedAcct(true); setTimeout(() => setCopiedAcct(false), 1500); }).catch(() => {/* noop */});
@@ -512,7 +522,7 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
             <NumBadge>{invoice.invoice_number}</NumBadge>
             <StatusBadge $bg={sc.bg} $fg={sc.fg}>
               <StatusDot $color={sc.dot} />
-              {t(`invoices.status.${invoice.status}`)}
+              {t(`invoices.${viewer === 'recipient' ? 'statusClient' : 'status'}.${invoice.status}`)}
             </StatusBadge>
           </NumWrap>
           <CloseBtn onClick={onClose} aria-label={t('common.close') as string}>
@@ -613,19 +623,19 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
             {shareUrl && (
               // ★ 공개 결제 페이지 URL 은 위에서 이미 만든 shareUrl 정본을 쓴다.
               //   여기서 경로를 다시 조립하면(`/pay/...`) 라우트가 바뀔 때 조용히 죽는 링크가 된다.
-              <ActionBtn onClick={() => window.open(shareUrl, '_blank', 'noopener')}>
+              <ActionBtn $primary={payable} data-testid="invoice-client-pay" onClick={() => window.open(shareUrl, '_blank', 'noopener')}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                {t('detail.recipient.openPayPage', { defaultValue: '결제 안내 페이지 열기' }) as string}
+                {t(payable ? 'detail.recipient.pay' : 'detail.recipient.openPage') as string}
               </ActionBtn>
             )}
             <ActionBtn onClick={onDownloadPdf} disabled={pdfBusy}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               {t('detail.recipient.pdf', { defaultValue: 'PDF 내려받기' }) as string}
             </ActionBtn>
-            {chatConvId && (
-              <ActionBtn onClick={() => { onClose(); navigate(`/talk?conv=${chatConvId}`); }}>
+            {(
+              <ActionBtn data-testid="invoice-client-ask" onClick={() => { onClose(); navigate(chatConvId ? `/talk?conv=${chatConvId}` : '/talk'); }}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-                {t('detail.recipient.chat', { defaultValue: '담당자에게 문의' }) as string}
+                {t('detail.recipient.chat', { defaultValue: '문의하기' }) as string}
               </ActionBtn>
             )}
           </ActionRow>
@@ -672,20 +682,20 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
         />
 
         {/* 진행 stepper */}
-        <ProgressStepper status={invoice.status} />
+        <ProgressStepper status={invoice.status} forClient={viewer === 'recipient'} />
 
         {/* 발신 / 수신 */}
         <Parties>
           <PartyCard>
-            <PartyLabel>{t('detail.parties.from')}</PartyLabel>
+            <PartyLabel>{t(viewer === 'recipient' ? 'detail.partiesClient.from' : 'detail.parties.from')}</PartyLabel>
             <PartyName>{bank.account_holder || '—'}</PartyName>
             <PartyMeta>
-              <MetaRow><MetaKey>{t('detail.parties.bank', { defaultValue: '은행' })}</MetaKey><MetaVal>{bank.bank_name || '—'}</MetaVal></MetaRow>
+              {(viewer !== 'recipient' || bank.bank_name) && <MetaRow><MetaKey>{t('detail.parties.bank', { defaultValue: '은행' })}</MetaKey><MetaVal>{bank.bank_name || '—'}</MetaVal></MetaRow>}
             </PartyMeta>
           </PartyCard>
           <PartyCard>
             <PartyLabel>
-              {t('detail.parties.to')}
+              {t(viewer === 'recipient' ? 'detail.partiesClient.to' : 'detail.parties.to')}
               {!client && <ExtBadge title={t('detail.parties.externalHint', { defaultValue: '내부 고객과 연동되지 않은 외부 청구' }) as string}>{t('detail.parties.external', { defaultValue: '외부' }) as string}</ExtBadge>}
             </PartyLabel>
             <PartyName>{rcp.name || '—'}</PartyName>
@@ -703,7 +713,12 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                   <MetaVal><InvoiceCcLine target={{ kind: 'invoice', businessId: invoice.business_id, invoiceId: invoice.id }} cc={invoice.recipient?.cc || []} canEdit onChanged={() => { void refresh(); }} /></MetaVal>
                 </MetaRow>
               )}
-              {client?.is_business ? (
+              {viewer === 'recipient' ? (
+                // 받은 사람에게 자기 정보의 빈칸(«사업자 정보 없음» · «국가: 개인»)을 늘어놓지 않는다 — 값이 있는 줄만
+                client?.is_business ? ([['taxId', rcp.tax_id], ['rep', rcp.ceo], ['address', rcp.address]] as const).filter(([, v]) => !!v).map(([k, v]) => (
+                  <MetaRow key={k}><MetaKey>{t(`detail.parties.${k}`)}</MetaKey><MetaVal>{v}</MetaVal></MetaRow>
+                )) : null
+              ) : client?.is_business ? (
                 <>
                   <MetaRow>
                     <MetaKey>{t('detail.parties.taxId')}</MetaKey>
@@ -772,12 +787,12 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
             {paidAmount > 0 && (
               <>
                 <SummaryRow>
-                  <SumKey style={{ color: '#166534' }}>{t('detail.summary.paid')}</SumKey>
+                  <SumKey style={{ color: '#166534' }}>{t(viewer === 'recipient' ? 'detail.summaryClient.paid' : 'detail.summary.paid')}</SumKey>
                   <SumVal style={{ color: '#166534' }}>{formatMoney(paidAmount, invoice.currency)}</SumVal>
                 </SummaryRow>
                 {outstanding > 0 && (
                   <SummaryRow>
-                    <SumKey style={{ color: '#92400E' }}>{t('detail.summary.outstanding')}</SumKey>
+                    <SumKey style={{ color: '#92400E' }}>{t(viewer === 'recipient' ? 'detail.summaryClient.outstanding' : 'detail.summary.outstanding')}</SumKey>
                     <SumVal style={{ color: '#92400E', fontWeight: 700 }}>{formatMoney(outstanding, invoice.currency)}</SumVal>
                   </SummaryRow>
                 )}
@@ -1248,22 +1263,29 @@ function InstallmentRow({ ins, currency, busy, onMarkPaid, onUnmarkPaid, onMarkT
 }
 
 // ─── Stepper ───
-function ProgressStepper({ status }: { status: ApiInvoice['status'] }) {
+function ProgressStepper({ status, forClient }: { status: ApiInvoice['status']; forClient?: boolean }) {
   const { t } = useTranslation('qbill');
   // 마지막 칸은 일부 결제면 «일부 결제» 로 — 결제 칸이 비어 보이면 받은 돈이 없는 것처럼 읽힌다.
-  const steps = [
+  // 받은 쪽(고객)은 두 칸 — «발행·발송» 은 보낸 쪽의 일이다. 받음은 이미 끝난 칸.
+  const paidLabel = status === 'partially_paid' ? t('detail.progress.partiallyPaid') : t('detail.progress.paid');
+  const steps = forClient ? [
+    { key: 'received', label: t('detail.progressClient.received') },
+    // 아직 안 냈으면 «결제 대기» — «결제 완료» 가 켜져 있으면 다 낸 것으로 읽힌다
+    { key: 'paid', label: status === 'sent' || status === 'overdue' ? t('invoices.statusClient.sent') : paidLabel },
+  ] : [
     { key: 'issued', label: t('detail.progress.issued') },
     { key: 'sent', label: t('detail.progress.sent') },
-    { key: 'paid', label: status === 'partially_paid' ? t('detail.progress.partiallyPaid') : t('detail.progress.paid') },
+    { key: 'paid', label: paidLabel },
   ];
   // 끝낸 칸 수(체크) · 지금 칸. 작성중(draft)은 아직 발행 전이라 체크 없이 첫 칸만 «지금».
+  const back = forClient ? 1 : 0;   // 칸이 하나 적은 만큼 당긴다
   const doneCount = status === 'draft' ? 0 :
-    (status === 'sent' || status === 'partially_paid' || status === 'overdue') ? 2 :
-    status === 'paid' ? 3 : 0;
+    (status === 'sent' || status === 'partially_paid' || status === 'overdue') ? 2 - back :
+    status === 'paid' ? 3 - back : 0;
   const currentIdx = status === 'draft' ? 0 :
     (status === 'sent' || status === 'overdue') ? 1 :
-    status === 'partially_paid' ? 2 :
-    status === 'paid' ? 2 : -1;
+    status === 'partially_paid' ? 2 - back :
+    status === 'paid' ? 2 - back : -1;
 
   return (
     <Stepper>
@@ -1287,7 +1309,7 @@ function ProgressStepper({ status }: { status: ApiInvoice['status'] }) {
         })}
       </StepsRow>
       {status === 'overdue' && (
-        <OverdueChip>⚠ {t('detail.progress.overdue')}</OverdueChip>
+        <OverdueChip>⚠ {t(forClient ? 'invoices.statusClient.overdue' : 'detail.progress.overdue')}</OverdueChip>
       )}
     </Stepper>
   );

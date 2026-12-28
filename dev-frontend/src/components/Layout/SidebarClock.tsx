@@ -18,6 +18,8 @@ type Props = {
   referenceTzs: string[];
   locale?: 'ko' | 'en';
   isWorkspaceAdmin?: boolean;
+  /** 시간대 설정 화면(내 업무 설정)이 열리는 사람인가 — 고객은 없다 */
+  canSetTz?: boolean;
 };
 
 // 좌우 패딩 일관 — 헤더와 rows 모두 같은 X 정렬
@@ -162,6 +164,7 @@ export default function SidebarClock({
   referenceTzs,
   locale = 'en',
   isWorkspaceAdmin = false,
+  canSetTz = true,
 }: Props) {
   const { t } = useTranslation('layout');
   const navigate = useChromeNav();
@@ -224,7 +227,7 @@ export default function SidebarClock({
         )}
         {/* user 시계 안 보일 때 (명시 안 했거나 workspace tz 와 같을 때) — 설정 안내.
             subtle 톤. 클릭 시 내 업무 설정의 시간대 칸으로. */}
-        {!userTzExplicit && (
+        {!userTzExplicit && canSetTz && (
           <SetupHint type="button" onClick={() => navigate(TZ_SETTINGS_PATH)}
             title={t('clock.userSetupHintTitle', { defaultValue: '본인 시간대를 다르게 설정하면 두 줄로 표시됩니다' }) as string}>
             <span aria-hidden="true">+</span>

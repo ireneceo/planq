@@ -48,6 +48,7 @@ async function run() {
   for (const v of VPS) {
     for (const role of ['owner', 'member', 'client'].filter((r) => !process.env.TT_ROLE || r === process.env.TT_ROLE)) {
       const mgr = role === 'owner';
+      TABS['workspace-tasks'] = role === 'client' ? '프로젝트 업무' : '전체 업무';   // 고객에게는 자기 프로젝트의 업무라 이름이 다르다(D131)
       const home = role === 'client' ? 'requested' : 'week';
       const { browser, page } = await b.launch({ mobile: !!v.mobile });
       const T = (s) => `[${v.k}·${role}] ${s}`;
@@ -62,7 +63,9 @@ async function run() {
           ['/tasks?tab=workspace-monthly&view=list', mgr ? 'workspace-monthly' : 'workspace-tasks', `/tasks/workspace?tab=${mgr ? 'workspace-monthly' : 'workspace-tasks'}&view=list`],
           ['/tasks?tab=workspace-weekly', mgr ? 'workspace-weekly' : 'workspace-tasks', `/tasks/workspace?tab=${mgr ? 'workspace-weekly' : 'workspace-tasks'}`],
         ];
-        for (const [from, tab, url] of cases) {
+        // 업무보고는 직원 것 — 맨 앞에서 연다(아래 «새로고침» 은 cases 의 마지막 화면을 다시 연다)
+        const lead = role === 'client' ? [['/tasks?tab=weekly-review', 'requested', '/tasks?tab=weekly-review']] : [];
+        for (const [from, tab, url] of [...lead, ...cases]) {
           await b.goto(page, from); await b.dismissBlockers(page).catch(() => null);
           check(T(from), await settle(page, tab), tab, url);
         }

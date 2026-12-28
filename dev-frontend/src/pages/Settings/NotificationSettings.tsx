@@ -1,5 +1,6 @@
 // 알림 설정 매트릭스 (Phase E4)
 // 이벤트 × 채널 × On/Off — 사용자 본인 (워크스페이스 컨텍스트)
+import { useIsClientHere } from '../../hooks/useWorkspaceCue';
 import { isNativeApp, isDesktopApp } from '../../services/native';
 import DesktopAppNotifyBody from './DesktopAppNotifyBody';
 import React, { useEffect, useRef, useState } from 'react';
@@ -32,7 +33,7 @@ type Matrix = Record<EventKind, Record<Channel, boolean>>;
 // 종류마다 «없는 칸» — 서버 services/notificationPrefs KIND_CHANNELS 가 정본(매일 아침 요약 = 종·푸시만). 그 칸은 스위치 대신 «—».
 type Unsupported = Partial<Record<string, string[]>>;
 
-const EVENTS: EventKind[] = [
+const ALL_EVENTS: EventKind[] = [
   'mail',                        // #203 — Q Mail 새 메일 (무엇을 받을지는 메일 계정별 알림 범위 설정)
   'mail_followup',               // 2026-11-30 보낸 메일에 답장 없음 — 새 메일과 따로 끈다(Irene «권고대로»)
   'message', 'mention',          // 채팅 (일반 메시지 / @멘션)
@@ -56,6 +57,8 @@ const EVENTS: EventKind[] = [
   //   개별 종류의 메일 설정과 **별개 스위치**다(기본 ON). 여태 이 발송은 설정을 무시했다.
   'push_fallback',
 ];
+// 직원에게만 가는 종류 — 고객 화면에는 그리지 않는다(여기 없는 새 종류는 보인다 · 2026-12-28)
+const STAFF_EVENTS = new Set<EventKind>(['mail', 'mail_followup', 'doc_editor', 'daily_brief', 'sale', 'leave', 'attendance', 'survey', 'payroll', 'share_expiry']);
 const CHANNELS: Channel[] = ['inbox', 'chat', 'push', 'email'];
 
 /** 앱 화면 모드 — 전체화면(edge-to-edge) / 인셋(옛 빌드) / 브라우저.
@@ -73,6 +76,8 @@ function nativeEnvLabel(): string {
 
 const NotificationSettings: React.FC<Props> = ({ businessId }) => {
   const { t } = useTranslation('settings');
+  const isClient = useIsClientHere(businessId);
+  const EVENTS = isClient ? ALL_EVENTS.filter((ev) => !STAFF_EVENTS.has(ev)) : ALL_EVENTS;
   const [matrix, setMatrix] = useState<Matrix | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -203,8 +208,8 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
       <PwaInstallSection />
       <DesktopLinkPrefSection />
       <PushSection businessId={businessId} />
-      <WorkHoursNotifySection businessId={businessId} />
-      <WeeklyReviewAutoSection businessId={businessId} />
+      {!isClient && <WorkHoursNotifySection businessId={businessId} />}
+      {!isClient && <WeeklyReviewAutoSection businessId={businessId} />}
 
       <Section>
         <SectionTitle>{t('notifications.title', '알림 받기')}</SectionTitle>
@@ -320,10 +325,10 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
         <FooterNote>
           {t('notifications.pushFallbackNote', '기기 알림이 실패해도 놓치지 않게, 안 읽은 알림을 메일로 한 번 더 보냅니다. 각 항목의 메일 설정을 그대로 따릅니다 — 메일을 끈 항목은 재알림도 오지 않습니다. 이 요약 자체가 싫으면 위의 "푸시 실패 시 메일" 을 끄세요.') as string}
         </FooterNote>
-        <FooterNote>
+        {!isClient && <FooterNote>
           {t('notifications.alwaysOnNote', '결제·체험 종료·워크스페이스 잠금 안내는 끌 수 없습니다 — 놓치면 워크스페이스가 잠기기 때문입니다.') as string}
-        </FooterNote>
-        <PolicyBox>
+        </FooterNote>}
+        {!isClient && <PolicyBox>
           <PolicyTitle>{t('notifications.policy.title', '이 매트릭스의 적용 범위')}</PolicyTitle>
           <PolicyItem>
             <PolicyDot />
@@ -337,11 +342,11 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
             <PolicyDot $kind="info" />
             <span>{t('notifications.policy.clientAlways', '고객(외부)에게 가는 청구서·문서 공유·서명 요청 메일도 매트릭스와 무관 — 워크스페이스가 직접 결정한 발송입니다.')}</span>
           </PolicyItem>
-        </PolicyBox>
+        </PolicyBox>}
       </Section>
 
       {/* 2026-12-07 — 카카오톡·WhatsApp 으로 업무 알림 (docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md) */}
-      {businessId && (
+      {!isClient && businessId && (
         <Section data-testid="messenger-notify">
           <SectionTitle>{t('notifications.messenger.title')}</SectionTitle>
           <SectionDesc>{t('notifications.messenger.desc')}</SectionDesc>
@@ -350,7 +355,7 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
       )}
 
       {/* 2026-10-22 — 메일함(주소)별로 내가 받을 범위 (docs/MAIL_NOTIFY_PER_ADDRESS_DESIGN.md D5) */}
-      {businessId && (
+      {!isClient && businessId && (
         <Section>
           <SectionTitle>{t('notifications.mailPerAccount.title')}</SectionTitle>
           <SectionDesc>{t('notifications.mailPerAccount.desc')}</SectionDesc>

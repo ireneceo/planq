@@ -294,7 +294,7 @@ const DashboardPage: React.FC = () => {
       )}
       {orgScope === 'personal' && (<>
         <KpiBand todoTotal={totalInbox} urgent={urgentCount} today={todayCount} todoLoading={todoLoading}
-          week={week} overdue={myOverdue} onGo={go} />
+          week={week} overdue={myOverdue} forClient={user?.business_role === 'client'} onGo={go} />
         <QuickRow onGo={go} />
         <Grid>
           <Col>

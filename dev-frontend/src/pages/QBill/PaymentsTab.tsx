@@ -42,6 +42,7 @@ export default function PaymentsTab() {
   const [tab, setTab] = useState<PaymentTab>('upcoming');
   const [invoices, setInvoices] = useState<ApiInvoice[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);   // 조회 실패를 «임박한 결제가 없습니다» 로 말하지 않는다(2026-12-28)
   const [reloadKey, setReloadKey] = useState(0);
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
   const [bankOpen, setBankOpen] = useState(false);
@@ -52,8 +53,8 @@ export default function PaymentsTab() {
     // 처음 한 번만 «불러오는 중» — 다시 읽을 때 목록이 사라졌다 나타나면 보던 자리가 흔들린다
     if (reloadKey === 0) setLoading(true);
     listInvoices(businessId)
-      .then(list => { if (!cancelled) setInvoices(list); })
-      .catch(() => { if (!cancelled && reloadKey === 0) setInvoices([]); })
+      .then(list => { if (!cancelled) { setInvoices(list); setFailed(false); } })
+      .catch(() => { if (!cancelled) setFailed(true); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [businessId, reloadKey]);
@@ -117,7 +118,7 @@ export default function PaymentsTab() {
       {loading ? (
         <Empty>{t('common.loading')}</Empty>
       ) : filtered.length === 0 ? (
-        <Empty>{t(`payments.empty.${tab}`)}</Empty>
+        <Empty role={failed ? 'alert' : undefined}>{failed ? t('payments.loadFailed') : t(`payments.empty.${tab}`)}</Empty>
       ) : (
         <List>
           <ListHead>

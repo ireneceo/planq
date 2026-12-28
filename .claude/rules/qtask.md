@@ -155,3 +155,8 @@ paths:
 - 누구 것인지·누가 처리하는지는 `services/candidateAccess`(`triageOf`·`authorityOf`) 한 곳. 담당은 **이름으로 한 사람이 확인될 때만** — 역할·말한 사람으로 짐작해 채우지 않는다. «볼 수 있는 전원» 단계를 다시 넣지 않는다.
 - 후보를 보이는 새 화면은 `TaskCandidateCard`(«왜 내 것» 줄 포함) + `useCandidateTrash`(한 번 + 되돌리기) + 권한 없는 것은 `OthersLine`(개수만).
 - 처리 문을 새로 내면 `candidateAccess.actError` 를 건다. 회귀 `dev-backend/scripts/check-candidate-owner.js` · `--suite candowner`.
+
+## 고객에게는 공수·업무보고가 없다 (2026-12-28 박제 — `docs/CLIENT_SCREEN_FIT_DESIGN.md` · D131)
+
+- 고객이면 예측·실제 시간, 계획/가용 칩, 업무보고 탭, 추가 담당자·외부컨펌·주요 업무·태그·연결하기·일일 기록이 안 보인다. 컨펌자·참조는 읽기만, 삭제는 내가 만든 업무만.
+- 직원 전용 조회는 `staffFetch(bizId, url)`(`services/staffFetch.ts`)로 부른다 — 고객이면 보내지 않는다.

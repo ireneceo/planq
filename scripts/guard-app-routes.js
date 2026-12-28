@@ -49,4 +49,29 @@ if (missingInCfg.length || extraInCfg.length) {
   if (extraInCfg.length) console.error('  App 누락(config 에만):', extraInCfg.join(', '));
   process.exit(1);
 }
-console.log(`✓ app/pane 인증 라우트 일치 (${A.size}개)`);
+// ③ 고객에게 여는 주소 — roles 를 안 적으면 고객에게도 열린다. 직원 전용이면 roles, 고객에게도 열면 clientAccess.CLIENT_OPEN_PATHS 에 적는다.
+//   (2026-12-28 실측: 직원용 화면 13곳이 roles 가 빠진 채 고객에게 주소로 열렸다 · docs/CLIENT_SCREEN_FIT_DESIGN.md)
+const access = fs.readFileSync(path.join(FE, 'src/routes/clientAccess.ts'), 'utf8');
+const openBlock = (access.match(/CLIENT_OPEN_PATHS = \[([\s\S]*?)\n\];/) || [])[1] || '';
+const clientOpen = new Set([...openBlock.replace(/\/\/[^\n]*/g, '').matchAll(/'(\/[^']*)'/g)].map((m) => m[1]));
+const cfgRows = [...cfg.matchAll(/\{\s*path:\s*'([^']+)',\s*(roles:\s*(\[[^\]]*\]|\w+))?/g)].map((m) => ({ path: m[1], roles: m[3] || '' }));
+const opensToClient = (r) => !r.roles || /'client'/.test(r.roles);
+const undeclared = cfgRows.filter((r) => opensToClient(r) && !clientOpen.has(r.path)).map((r) => r.path);
+const stale = [...clientOpen].filter((p) => !cfgRows.some((r) => r.path === p && opensToClient(r)));
+// App.tsx 쪽도 같은 판정이어야 한다 — 한쪽만 막으면 폰(껍데기)이나 앱 탭 한쪽에서 그대로 열린다
+const appOpen = new Set();
+for (const b of app.split(/<Route\s/).slice(1)) {
+  const pm = b.match(/^path="([^"]+)"/);
+  if (!pm || pm[1].endsWith('*') || !/<MainLayout>/.test(b)) continue;
+  const role = (b.match(/requiredRole=\{([^}]*)\}/) || [])[1] || '';
+  if (!role || /'client'/.test(role)) appOpen.add(pm[1]);
+}
+const roleDrift = cfgRows.filter((r) => opensToClient(r) !== appOpen.has(r.path)).map((r) => r.path);
+if (!clientOpen.size || undeclared.length || stale.length || roleDrift.length) {
+  console.error('✗ CLIENT ACCESS — 고객에게 여는 주소가 정해지지 않았다(routes/clientAccess.ts):');
+  if (undeclared.length) console.error('  roles 도 없고 고객 목록에도 없음:', undeclared.join(', '));
+  if (stale.length) console.error('  고객 목록에 있지만 열려 있지 않음:', stale.join(', '));
+  if (roleDrift.length) console.error('  App.tsx 와 appRoutes.tsx 의 고객 허용이 다름:', roleDrift.join(', '));
+  process.exit(1);
+}
+console.log(`✓ app/pane 인증 라우트 일치 (${A.size}개) · 고객에게 여는 주소 ${clientOpen.size}개`);

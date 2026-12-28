@@ -10,6 +10,10 @@
       "taxInvoices": "Receipts",
       "settings": "Settings",
       "expenses": "Expenses"
+    },
+    "tabsClient": {
+      "invoices": "Invoices",
+      "taxInvoices": "Tax invoices & receipts"
     }
   },
   "overview": {
@@ -121,7 +125,24 @@
     "external": "External",
     "externalHint": "External invoice not linked to an internal client",
     "viewed": "Viewed",
-    "notViewed": "Not viewed"
+    "notViewed": "Not viewed",
+    "searchPhClient": "Search by number or title",
+    "statusClient": {
+      "all": "All",
+      "draft": "In preparation",
+      "sent": "Awaiting payment",
+      "partially_paid": "Partially paid",
+      "paid": "Paid",
+      "overdue": "Past due",
+      "canceled": "Canceled"
+    },
+    "colClient": {
+      "mode": "Payment plan"
+    },
+    "modeClient": {
+      "single": "One-time",
+      "split": "{{count}} installments"
+    }
   },
   "detail": {
     "statusHistory": {
@@ -417,9 +438,10 @@
       "noRecipient": "No recipient — cannot send"
     },
     "recipient": {
-      "openPayPage": "Open payment page",
       "pdf": "Download PDF",
-      "chat": "Ask the manager"
+      "chat": "Contact us",
+      "pay": "Pay now",
+      "openPage": "Open invoice page"
     },
     "delivery": {
       "chat": "Chat",
@@ -519,6 +541,17 @@
     },
     "moreMenu": {
       "label": "More"
+    },
+    "progressClient": {
+      "received": "Received"
+    },
+    "partiesClient": {
+      "from": "From",
+      "to": "Billed to"
+    },
+    "summaryClient": {
+      "paid": "Paid",
+      "outstanding": "Balance due"
     }
   },
   "newInvoice": {
@@ -885,7 +918,8 @@
       "all": "No payments yet"
     },
     "round": "#{{no}} · {{label}}",
-    "single": "Single"
+    "single": "Single",
+    "loadFailed": "Could not load payments. Please try again in a moment."
   },
   "taxInvoices": {
     "title": "Receipts",

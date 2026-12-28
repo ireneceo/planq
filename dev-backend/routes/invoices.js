@@ -24,6 +24,7 @@ const { requireMenu } = require('../middleware/menu_permission');
 //   호출부는 아래 이름 그대로 사용(무변경). 정의는 services/invoicePayments.js.
 const { markInstallmentPaid, markInvoicePaid, recordInvoiceStatusChange, updateInvoiceChatCards } = require('../services/invoicePayments');
 const { openStatusOf, overdueDueDate, nextDueDate, overdueAmount } = require('../services/invoiceOverdue');
+const { invoiceForViewer } = require('../services/invoiceClientView');
 const { attachWorkspaceScope, invoiceListWhere, canAccessInvoice, isMemberOrAbove } = require('../middleware/access_scope');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { sequelize } = require('../config/database');
@@ -730,7 +731,7 @@ router.get('/:businessId', authenticateToken, attachWorkspaceScope(), requireMen
       // 연체 기준일·다음 기한 — 분할은 회차로 본다(services/invoiceOverdue 한 곳). 화면의 «N일 지남» 은 이것으로 센다.
       j.overdue_due_date = overdueDueDate(inv, inv.installments || []);
       j.next_due_date = nextDueDate(inv, inv.installments || []);
-      return j;
+      return invoiceForViewer(req.scope, j);
     }));
   } catch (error) {
     next(error);
@@ -1294,7 +1295,7 @@ router.get('/:businessId/:id', authenticateToken, attachWorkspaceScope(), requir
         payload.sourcePost.sign = reqs.length ? { total: reqs.length, signed, state: signed === reqs.length ? 'completed' : 'in_progress' } : null;
       }
     }
-    successResponse(res, payload);
+    successResponse(res, invoiceForViewer(req.scope, payload));
   } catch (error) {
     next(error);
   }

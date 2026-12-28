@@ -139,7 +139,8 @@
   },
   "scope": {
     "mine": "My tasks",
-    "workspace": "All tasks"
+    "workspace": "All tasks",
+    "projectTasks": "Project tasks"
   },
   "view": {
     "list": "List view",
@@ -678,7 +679,8 @@
       "deleting": "Deleting...",
       "errActivity": "This task has comments/history/reviewers, so the creator cannot delete it. Ask a workspace owner/admin.",
       "errPermission": "No permission to delete. Only a workspace owner/admin can delete this.",
-      "errGeneric": "Could not delete. Please try again."
+      "errGeneric": "Could not delete. Please try again.",
+      "errClient": "This task involves others and can't be deleted."
     },
     "cue": {
       "badge": "Made by Cue",

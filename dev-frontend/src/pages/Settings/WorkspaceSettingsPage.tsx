@@ -847,8 +847,10 @@ export default function WorkspaceSettingsPage() {
   const [timezone, setTimezone] = useState('Asia/Seoul');
 
   // 초기 로드
+  // 고객에게 열린 탭은 «내 알림» 하나 — 워크스페이스 정보는 직원 전용(403)이라 부르지 않는다(2026-12-28 · 이 화면이 통째로 «No access» 였다)
+  const clientNotifyOnly = user?.business_role === 'client';
   useEffect(() => {
-    if (!businessId) return;
+    if (!businessId || clientNotifyOnly) return;
     let cancelled = false;
     (async () => {
       setLoading(true);
@@ -896,7 +898,7 @@ export default function WorkspaceSettingsPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [businessId]);
+  }, [businessId, clientNotifyOnly]);
 
   const showEn = defaultLanguage === 'ko';
 
@@ -997,6 +999,10 @@ export default function WorkspaceSettingsPage() {
       default:          return t('page.title') as string;  // brand/legal = "워크스페이스"
     }
   }, [isMembersMode, tab, t, isPersonalScope]);
+
+  if (clientNotifyOnly && businessId && tab === 'notifications') {
+    return <PageShell title={pageTitle}><NotificationSettings businessId={businessId} isOwner={false} /></PageShell>;
+  }
 
   if (loading) {
     return (

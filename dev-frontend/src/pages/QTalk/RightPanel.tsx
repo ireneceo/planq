@@ -490,7 +490,7 @@ const RightPanel: React.FC<Props> = ({
               {project.description && (
                 <InfoRow><InfoLabel>{t('right.info.desc', '설명')}</InfoLabel><InfoValue>{project.description}</InfoValue></InfoRow>
               )}
-              {!isInternal && cc && (
+              {!isInternal && cc && !isClient && (
                 <InfoRow><InfoLabel>{t('right.info.client', '고객')}</InfoLabel><InfoValue>{cc}</InfoValue></InfoRow>
               )}
               {project.start_date && (

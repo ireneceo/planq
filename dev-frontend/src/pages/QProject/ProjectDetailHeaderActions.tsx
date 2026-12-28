@@ -26,13 +26,15 @@ type Props = {
   chatCount: number;
   /** null = 아직 모름(누를 수 있게 둔다 — 옛 동작) */
   mailCount: number | null;
+  /** 업무 메일함은 직원 것 — 고객에게는 단추를 두지 않는다(눌러도 «권한 없음» 이었다) */
+  showMail: boolean;
   onOpenChat: () => void;
   onOpenMail: () => void;
   /** 고객(client)에게는 없음 — 고객이 스스로 외부 링크의 문을 열면 안 된다(서버도 403). */
   share: Share | null;
 };
 
-export default function ProjectDetailHeaderActions({ isPhone, pinned, onTogglePin, chatCount, mailCount, onOpenChat, onOpenMail, share }: Props) {
+export default function ProjectDetailHeaderActions({ isPhone, pinned, onTogglePin, chatCount, mailCount, showMail, onOpenChat, onOpenMail, share }: Props) {
   const { t } = useTranslation('qproject');
   const [shareSignal, setShareSignal] = useState(0);
   const chatNone = chatCount === 0;
@@ -45,8 +47,8 @@ export default function ProjectDetailHeaderActions({ isPhone, pinned, onTogglePi
         label: (pinned ? t('header.starRemove', '즐겨찾기 해제') : t('header.starAdd', '즐겨찾기에 추가')) as string, checked: pinned },
       { key: 'chat', testId: 'project-open-chat-menu', disabled: chatNone, onClick: () => { if (!chatNone) onOpenChat(); },
         label: chatNone ? `${t('header.openChat', '프로젝트 채팅')} · ${none}` : (t('header.openChat', '프로젝트 채팅') as string) },
-      { key: 'mail', testId: 'project-open-mail-menu', disabled: mailNone, onClick: () => { if (!mailNone) onOpenMail(); },
-        label: mailNone ? `${t('header.openMail', '프로젝트 메일')} · ${none}` : (t('header.openMail', '프로젝트 메일') as string) },
+      ...(showMail ? [{ key: 'mail', testId: 'project-open-mail-menu', disabled: mailNone, onClick: () => { if (!mailNone) onOpenMail(); },
+        label: mailNone ? `${t('header.openMail', '프로젝트 메일')} · ${none}` : (t('header.openMail', '프로젝트 메일') as string) }] : []),
       ...(share ? [{ key: 'share', testId: 'project-share-link-menu', onClick: () => setShareSignal((n) => n + 1),
         label: t('share.projectLink', '외부 열람 링크') as string }] : []),
     ];
@@ -75,13 +77,13 @@ export default function ProjectDetailHeaderActions({ isPhone, pinned, onTogglePi
         {t('header.openChat', '프로젝트 채팅')}
         {chatNone && <BtnNone>{t('header.none', '없음')}</BtnNone>}
       </HeaderBtn>
-      <HeaderBtn type="button" disabled={mailNone}
+      {showMail && <HeaderBtn type="button" disabled={mailNone}
         data-testid="project-open-mail"
         title={(mailNone ? t('header.openMailNone', '이 프로젝트에 연결된 메일이 없습니다') : t('header.openMail', '프로젝트 메일')) as string}
         onClick={() => { if (!mailNone) onOpenMail(); }}>
         {t('header.openMail', '프로젝트 메일')}
         {mailNone && <BtnNone>{t('header.none', '없음')}</BtnNone>}
-      </HeaderBtn>
+      </HeaderBtn>}
       {/* 외부 열람 링크 (docs/PROJECT_EXTERNAL_VIEW_DESIGN.md) */}
       {share && <ProjectShareLinkButton {...share} />}
     </HeaderActions>

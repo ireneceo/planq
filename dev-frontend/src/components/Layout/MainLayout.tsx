@@ -897,6 +897,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
         referenceTzs={[...workspaceRefs, ...userRefs]}
         locale={(i18n.language === 'ko' ? 'ko' : 'en')}
         isWorkspaceAdmin={hasRole('business_owner') || actsAsPlatformAdmin(user)}
+        canSetTz={user?.business_role !== 'client'}
       />
       {/* #208 — 근태와 업무 흐름을 한 카드로. 위=오늘 근무(관리자도 봄) / 아래=지금 이 업무(나만 봄). */}
       <WorkBlock>
@@ -1059,7 +1060,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
   const [notifOpen, setNotifOpen] = useState(false);
   const bellRef = useRef<HTMLButtonElement>(null);
   // #194 — 제품 공지/체인지로그 "새 소식" (사이드바 메가폰 + 드로어)
-  const { items: whatsNewItems, unreadCount: whatsNewUnread, loading: whatsNewLoading, markSeen: markWhatsNewSeen, markRead: markWhatsNewRead } = useWhatsNew();
+  const { items: whatsNewItems, unreadCount: whatsNewUnread, loading: whatsNewLoading, markSeen: markWhatsNewSeen, markRead: markWhatsNewRead } = useWhatsNew(user?.business_role !== 'client');   // 새 소식은 워크스페이스를 운영하는 쪽 이야기 — 고객에게는 없다
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   // 운영 #306 — 드롭다운은 아이콘 아래에 뜬다. 바깥 클릭 판정에 그 아이콘이 필요하다.
   const megaphoneRef = useRef<HTMLButtonElement>(null);
@@ -1260,7 +1261,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
             <>
               <Logo src="/planQ_white_new.svg" alt="PlanQ" />
               <HeaderActions>
-                <BellButton
+                {user?.business_role !== 'client' && <BellButton
                   ref={megaphoneRef}
                   data-testid="header-whatsnew"
                   type="button"
@@ -1273,7 +1274,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                     <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
                   </svg>
                   {whatsNewUnread > 0 && <BellBadge>{whatsNewUnread > 99 ? '99+' : whatsNewUnread}</BellBadge>}
-                </BellButton>
+                </BellButton>}
                 <BellButton
                   ref={bellRef}
                   data-testid="header-notifications"
@@ -1597,7 +1598,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                 {show('/dashboard') && (
                   <NavItem to="/dashboard" $isCollapsed={isCollapsed} $active={isActive('/dashboard')}
                     title={isCollapsed ? t('nav.dashboard') : undefined}>
-                    <NavIcon $isCollapsed={isCollapsed}><IconDashboard /></NavIcon>
+                    <NavIcon $isCollapsed={isCollapsed}>{user?.business_role === 'client' ? <IconStatsOverview /> : <IconDashboard />}</NavIcon>
                     <NavLabel $isCollapsed={isCollapsed}>{t('nav.dashboard')}</NavLabel>
                   </NavItem>
                 )}

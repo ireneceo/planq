@@ -3,6 +3,7 @@
 // R1-C3: workstreams prop 이 오면 워크스트림(업무 그룹) 단위로 묶어 표시.
 //   그룹 헤더(색·인라인 이름·카운트·진행바·▲▼·삭제) + "(그룹 없음)" + 인라인 추가 그룹
 //   + 행별 그룹 드롭다운 + 드래그 핸들. 캔버스↔업무리스트 단일 진실 원천(project_workstreams) 양방향 동기화.
+import { fetchAssignableExternals } from '../../services/assignableExternals';
 import { useCueHandoff } from '../../hooks/useCueHandoff';
 import ProjectTaskRelationChip from './ProjectTaskRelationChip';
 import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
@@ -139,6 +140,7 @@ const ProjectTaskList: React.FC<Props> = ({
   const { user } = useAuth();
   const myWsRole = (user?.workspaces || []).find((w) => w.business_id === businessId)?.role
     || (user?.business_id === businessId ? user?.business_role : null);
+  const isClient = myWsRole === 'client';   // 추진과제(묶음) 만들기·이동·이름은 직원만(서버 member_only) — 문을 안 보인다(2026-12-28)
   const isOwnerOrAdmin = myWsRole === 'owner' || myWsRole === 'admin' || actsAsPlatformAdmin(user);
   const cueHandoff = useCueHandoff(businessId, { onDone: ({ taskId, task }) => { if (task) onLocalUpdate(taskId, task as Partial<TaskRow>); } });
   const [editingTitle, setEditingTitle] = useState<number | null>(null);
@@ -253,15 +255,7 @@ const ProjectTaskList: React.FC<Props> = ({
   useEffect(() => {
     if (!projectId || !businessId) { setExternals([]); return; }
     let cancelled = false;
-    (async () => {
-      try {
-        const r = await apiFetch(`/api/tasks/by-business/${businessId}/assignable-externals?project_id=${projectId}`);
-        const j = await r.json();
-        if (!cancelled && j.success && Array.isArray(j.data)) {
-          setExternals(j.data.map((e: { user_id: number; name: string; kind: string }) => ({ user_id: e.user_id, name: e.name, kind: e.kind })));
-        } else if (!cancelled) { setExternals([]); }
-      } catch { if (!cancelled) setExternals([]); }
-    })();
+    void fetchAssignableExternals(businessId, projectId).then((list) => { if (!cancelled) setExternals(list); });
     return () => { cancelled = true; };
   }, [projectId, businessId]);
   // 멤버와 중복 제거 (방어적)
@@ -395,7 +389,7 @@ const ProjectTaskList: React.FC<Props> = ({
             // 열 순서·폭은 ptColumns(useTableColumns) 한 곳 — 칸 내용만 여기에 둔다(Q task 목록과 같은 방식).
             const cells: Record<PtColKey, React.ReactNode> = {
               title: (<>
-            {grouped && (
+            {grouped && !isClient && (
               <DesktopOnly><DragHandle draggable role="button" aria-label={t('list.group.dragMove', '드래그하여 그룹 이동') as string}
                 title={t('list.group.dragMove', '드래그하여 그룹 이동') as string}
                 onClick={(e) => e.stopPropagation()}
@@ -404,7 +398,7 @@ const ProjectTaskList: React.FC<Props> = ({
                 <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor"><circle cx="3" cy="3" r="1.3"/><circle cx="9" cy="3" r="1.3"/><circle cx="3" cy="7" r="1.3"/><circle cx="9" cy="7" r="1.3"/><circle cx="3" cy="11" r="1.3"/><circle cx="9" cy="11" r="1.3"/></svg>
               </DragHandle></DesktopOnly>
             )}
-            <DesktopOnly><TaskRowActionMenu
+            {(!isClient || task.created_by === myId) && <DesktopOnly><TaskRowActionMenu
               onCueDelegate={cueHandoff.can(task) ? () => cueHandoff.open(task) : undefined}
               onAddBelow={() => { setNewBelowTitle(''); setAddingBelowId(task.id); }}
               onCopy={async () => {  // 실패 표면화 (onDelete 패턴) — apiFetch throw 안 함
@@ -417,9 +411,9 @@ const ProjectTaskList: React.FC<Props> = ({
               series={isSeriesTask(task as { recurrence_rule?: string | null; recurrence_parent_id?: number | null })}
               // 성공: 부모가 socket task:deleted 로 즉시 제거 (전체 reload 안 함 — 리프레시 제거)
               onDelete={(scope) => deleteTaskRequest(businessId, task.id, t, scope)}
-            /></DesktopOnly>
+            /></DesktopOnly>}
             {/* #206 — 보류/외부컨펌 중 완료 우회 차단 (백엔드 가드와 미러) */}
-            <TaskCheck type="checkbox" checked={task.status === 'completed'} disabled={holdBlocked}
+            <TaskCheck type="checkbox" checked={task.status === 'completed'} disabled={holdBlocked || (isClient && task.assignee_id !== myId)}
               title={holdBlocked ? t('hold.completeBlocked', '보류 해제 후 완료 처리할 수 있어요') as string : undefined}
               onChange={() => saveField(task.id, 'status', task.status === 'completed' ? 'in_progress' : 'completed')} />
             {isEditing ? (
@@ -431,7 +425,7 @@ const ProjectTaskList: React.FC<Props> = ({
                 onKeyDown={e => { if (isEnterAction(e)) (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEditingTitle(null); }} />
             ) : (<>
               <TaskTitle role="button" $done={task.status === 'completed'}
-                onClick={(e) => { e.stopPropagation(); setEditingTitle(task.id); setTitleDraft(task.title); }}
+                onClick={(e) => { e.stopPropagation(); if (isClient && task.created_by !== myId && task.assignee_id !== myId) { onOpen(task.id); return; } setEditingTitle(task.id); setTitleDraft(task.title); }}
                 data-full-title={task.title} data-full-title-hint={t('list.titleClickEdit', '클릭하여 업무명 수정') as string} data-testid="project-task-row-title">
                 {task.title}
               </TaskTitle>
@@ -441,7 +435,7 @@ const ProjectTaskList: React.FC<Props> = ({
               <ProjectTaskRelationChip task={task} myId={myId} businessId={businessId} assigneeColShown={assigneeColShown} />
               {isDelayed && !datesColShown && <DelayBadge>{t('status.delayed', '지연')}</DelayBadge>}</PhoneLine2>
               <Spacer />
-              {(grouped || !!workstreams?.length) && (
+              {!isClient && (grouped || !!workstreams?.length) && (
                 <GroupMoveMenu
                   chip={chipFor(task)}
                   taskId={task.id}
@@ -578,7 +572,7 @@ const ProjectTaskList: React.FC<Props> = ({
   const renderGroupHeader = (g: { id: number | 'none'; title: string; color: string; rollup?: { total: number; progress_pct: number } | null; idx: number; isFirst: boolean; isLast: boolean }, count: number | string, pct: number) => {
     const gid = g.id;
     const isCollapsed = collapsed.has(gid);
-    const editable = gid !== 'none';
+    const editable = gid !== 'none' && !isClient;
     return (
       <GroupHeader $over={dragOverGroup === gid}
         onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (dragOverGroup !== gid) setDragOverGroup(gid); }}
@@ -678,7 +672,7 @@ const ProjectTaskList: React.FC<Props> = ({
     </AddGroupRow>
   );
   const addGroupBottom = addingGroup && !addGroupTop ? newGroupInput(false) : (
-    projectId != null && <AddGroupBtn type="button" data-testid="project-group-add" onClick={() => { onAddGroupTopClose?.(); setNewGroupTitle(''); setAddingGroup(true); }}>
+    projectId != null && !isClient && <AddGroupBtn type="button" data-testid="project-group-add" onClick={() => { onAddGroupTopClose?.(); setNewGroupTitle(''); setAddingGroup(true); }}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       {t('list.group.addGroup', '추진과제(그룹) 추가')}
     </AddGroupBtn>

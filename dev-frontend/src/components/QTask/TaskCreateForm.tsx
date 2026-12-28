@@ -17,6 +17,7 @@
 //     (QTaskPage)은 중복 호출이 없고, 안 들고 있는 화면(Q sale)은 아무것도 준비할 필요가 없다.
 //   · 임시저장(draftKind)이 있으면 제목·설명은 **저장본이 정본**이다. 쓰다 닫아도 남고,
 //     비우는 것은 제출 성공·명시 취소뿐이다(입력 초안 계약, docs/DRAFT_PERSISTENCE_DESIGN.md).
+import { fetchAssignableExternals } from '../../services/assignableExternals';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { mediaPhone } from '../../theme/breakpoints';
@@ -317,15 +318,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
   useEffect(() => {
     if (!bizId || !projectId) { setExternals([]); return undefined; }
     let alive = true;
-    (async () => {
-      try {
-        const r = await apiFetch(`/api/tasks/by-business/${bizId}/assignable-externals?project_id=${projectId}`);
-        const j = await r.json();
-        if (alive && j.success) {
-          setExternals((j.data || []).map((e: { user_id: number; name: string; kind: string }) => ({ user_id: e.user_id, name: e.name, kind: e.kind })));
-        }
-      } catch { /* 외부 후보는 부가 — 실패해도 내부 멤버로 등록은 된다 */ }
-    })();
+    void fetchAssignableExternals(bizId, projectId).then((list) => { if (alive) setExternals(list); });
     return () => { alive = false; };
   }, [bizId, projectId]);
 

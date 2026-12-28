@@ -19,8 +19,9 @@ type Tab = 'overview' | 'invoices' | 'payments' | 'tax-invoices' | 'expenses';
 const ALL_TABS: Tab[] = ['overview', 'invoices', 'payments', 'tax-invoices'];
 // 비용(임대료·급여 총액·거래처)은 대표에게만 — 서버도 대표 전용이다(routes/expenses)
 const OWNER_TABS: Tab[] = [...ALL_TABS, 'expenses'];
-// client 시점에는 owner 의 운영 메트릭 탭(overview)을 숨기고 받은 청구서 위주.
-const CLIENT_TABS: Tab[] = ['invoices', 'payments', 'tax-invoices'];
+// 고객은 «청구서 · 세금계산서·영수증» 둘뿐 — «결제 추적» 은 받을 돈을 회차로 세는 직원용 표라 고객에게는 같은 청구서가 두 번 보일 뿐이다
+//   (2026-12-28 Irene «결제추적이 뭐야?» · docs/CLIENT_SCREEN_FIT_DESIGN.md). 회차는 목록의 점과 상세 «분할 일정» 에 있다.
+const CLIENT_TABS: Tab[] = ['invoices', 'tax-invoices'];
 
 function readTab(search: string, allowed: Tab[]): Tab {
   const t = new URLSearchParams(search).get('tab') as Tab | null;
@@ -43,6 +44,15 @@ export default function QBillPage() {
       navigate('/business/settings/billing', { replace: true });
     }
   }, [location.search, navigate]);
+
+  // 고객이 직원용 탭 주소(옛 링크·즐겨찾기)로 오면 tab 만 지운다 — invoice= 는 지켜 보던 청구서가 그대로 열린다
+  useEffect(() => {
+    const sp = new URLSearchParams(location.search);
+    const cur = sp.get('tab');
+    if (!isClient || !cur || cur === 'settings' || (CLIENT_TABS as string[]).includes(cur)) return;
+    sp.delete('tab');
+    navigate(`${location.pathname}${sp.toString() ? `?${sp.toString()}` : ''}`, { replace: true });
+  }, [isClient, location.pathname, location.search, navigate]);
 
   const [tab, setTab] = useState<Tab>(() => readTab(location.search, TABS));
   // 탭별 할 일 수 (청구서 확인·발행 대기 / 입금 알림 / 증빙 발행)
@@ -106,7 +116,7 @@ export default function QBillPage() {
             $active={tab === k}
             onClick={() => switchTab(k)}
           >
-            {t(`page.tabs.${k === 'tax-invoices' ? 'taxInvoices' : k}`)}
+            {t(`page.${isClient ? 'tabsClient' : 'tabs'}.${k === 'tax-invoices' ? 'taxInvoices' : k}`)}
             {/* 할 일 숫자 — 좌측 메뉴에만 뜨고 어느 탭에 할 일이 있는지는 알 수 없었다 (#140) */}
             {(todoCounts[k] || 0) > 0 && <TabCount $active={tab === k}>{todoCounts[k]}</TabCount>}
           </TabBtn>
@@ -115,7 +125,7 @@ export default function QBillPage() {
       <Body>
         {tab === 'overview' && <OverviewTab />}
         {tab === 'invoices' && <InvoicesTab />}
-        {tab === 'payments' && <PaymentsTab />}
+        {tab === 'payments' && !isClient && <PaymentsTab />}
         {tab === 'tax-invoices' && <TaxInvoicesTab />}
         {tab === 'expenses' && <ExpensesTab />}
       </Body>

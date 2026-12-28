@@ -326,6 +326,9 @@ const SUITES = {
   // 로그인 고객 홈 /home (2026-09-25, CLIENT_ENTRY P3) — 고객만 200 · 계정 고객 예약(같은 함수) → 팀 승인 → 앱 알림 ·
   //   로그인 착지 /home · 3폭 탭 · 사이드바 «홈» · 오너는 /dashboard(음성) · 예약 끄면 탭 없음(음성).
   clienthome: () => require('./canary-client-home'),
+  // 고객 화면에 직원용이 섞이지 않았나 (2026-12-28, CLIENT_SCREEN_FIT) — 고객에게 여는 주소 전부 3폭(서버 거절 0·권한 문구 0·넘침 0) ·
+  //   막는 주소 → /home · 받은 청구서 탭 2개 · 대표는 «결제 추적» 그대로(대조군).
+  clientfit: () => require('./canary-client-fit'),
   // 워크스페이스 삭제 (2026-10-29, WORKSPACE_DELETION) — 대표만 칸 보임(멤버 DOM 없음) · 이름 틀리면 비활성(음성) · 실제 삭제 →
   //   대표 남는 곳 착지 · 멤버 창 소켓 재부팅 · 소켓 막힌 창 404 안전망 · 프로필 되살리기. 3폭.
   wsdelete: () => require('./canary-workspace-delete'),

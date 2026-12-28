@@ -1,6 +1,8 @@
 // 업무 상세 드로어 — 오버레이(position:fixed) 패널.
 // QTaskPage / QProjectDetailPage 양쪽에서 공용. 단일 taskId 를 받아 상세 + 워크플로우
 // (리뷰어/히스토리/댓글/첨부/리치 본문) 를 자체 로드·편집.
+import { staffFetch } from '../../services/staffFetch';
+import { fetchAssignableExternals } from '../../services/assignableExternals';
 import CueEstimateButton, { CueEstimateMark } from './CueEstimateButton';
 import CueStarIcon from '../Common/CueStar';
 import { sameHours } from '../../utils/hours';
@@ -334,15 +336,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     const pid = detailTask?.project_id;
     if (!pid || !bizId) { setExternals([]); return; }
     let cancelled = false;
-    (async () => {
-      try {
-        const r = await apiFetch(`/api/tasks/by-business/${bizId}/assignable-externals?project_id=${pid}`);
-        const j = await r.json();
-        if (!cancelled && j.success && Array.isArray(j.data)) {
-          setExternals(j.data.map((e: { user_id: number; name: string; kind: string; company_name?: string | null }) => ({ user_id: e.user_id, name: e.name, kind: e.kind, company_name: e.company_name ?? null })));
-        } else if (!cancelled) { setExternals([]); }
-      } catch { if (!cancelled) setExternals([]); }
-    })();
+    void fetchAssignableExternals(bizId, pid).then((list) => { if (!cancelled) setExternals(list); });
     return () => { cancelled = true; };
   }, [detailTask?.project_id, bizId]);
 
@@ -556,7 +550,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     if (!bizId) return;
     let cancelled = false;
     (async () => {
-      const r = await apiFetch(`/api/tasks/tags?business_id=${bizId}`);
+      const r = await staffFetch(bizId, `/api/tasks/tags?business_id=${bizId}`);
       if (!r.ok || cancelled) return;   // apiFetch 는 throw 안 함
       const j = await r.json();
       if (!cancelled) setTagDict(Array.isArray(j?.data) ? j.data : []);
@@ -1424,7 +1418,9 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       if (!j.success) {
         // N+93 — 구체 이유 표시 (confirm 다이얼로그 안에 유지). 조용한 실패 제거.
         const code = String(j.message || '');
-        const reason = /task has activity/.test(code)
+        const reason = user?.business_role === 'client' && /task has activity|only workspace owner|forbidden/.test(code)
+          ? t('detail.delete.errClient')
+          : /task has activity/.test(code)
           ? t('detail.delete.errActivity', '이 업무에는 댓글·이력·리뷰어가 있어 작성자가 삭제할 수 없습니다. 워크스페이스 관리자(owner/admin)에게 요청하세요.')
           : /only workspace owner|forbidden/.test(code)
           ? t('detail.delete.errPermission', '삭제 권한이 없습니다. 워크스페이스 관리자(owner/admin)만 삭제할 수 있습니다.')
@@ -1668,6 +1664,8 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           const iAmCreator = detailTask.created_by === myId;
           const myWsRole = (user?.workspaces || []).find(w => w.business_id === bizId)?.role
             || (user?.business_id === bizId ? user?.business_role : null);
+          // 고객에게는 우리 쪽 관리 칸(공수·외부컨펌·추가 담당자·주요 업무·태그·연결·일일 기록)을 안 보인다. 컨펌자·참조는 읽기만(2026-12-28)
+          const isClientView = myWsRole === 'client';
           const isPlatformAdmin = actsAsPlatformAdmin(user);
           const iAmWsOwner = myWsRole === 'owner' || isPlatformAdmin;
           // 단계 직접 변경(드롭다운)은 owner/admin 만 — 일반 멤버는 워크플로 버튼(ack/제출/승인 등)으로만 전이.
@@ -1758,35 +1756,35 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
             && !['completed', 'canceled'].includes(detailTask.status);
           // #302 — 컨펌 대기(reviewing)·수정요청 중에도 외부컨펌을 건다. 승인·수정요청 전에 고객
           //   확인을 받아야 하는 일이 실제로 있다. 해제하면 **그 라운드로 돌아온다**(hold_prev_status).
-          const externalAvailable = canChangeStatus
+          const externalAvailable = canChangeStatus && !isClientView
             && ['in_progress', 'reviewing', 'revision_requested'].includes(detailTask.status);
           // 운영 #273 — "내가 요청받은 것도 외부컨펌을 쓸 수 있어야 하는데."
           //   실은 권한이 아니라 **상태 전제** 였다: 외부컨펌은 진행 중일 때만 연다(설계 의도).
           //   그런데 조건이 어긋나면 버튼이 아예 렌더되지 않아, 사용자에겐 "없는 기능" 으로 보인다.
           //   → 쓸 수 있는 사람에게는 **비활성 상태로 보여주고 왜 잠겼는지 말한다.**
           //     (게이트를 조이면 대기 상태도 같이 손봐야 한다 — 안 그러면 "영영 안 되는 기능" 이 된다.)
-          const externalLocked = canChangeStatus && !externalAvailable && !isExternalReview && !isOnHold
+          const externalLocked = canChangeStatus && !isClientView && !externalAvailable && !isExternalReview && !isOnHold
             && !['completed', 'canceled'].includes(detailTask.status);
           const assigneeHasAction = ackAvailable || startAvailable || submitAvailable || cancelReviewAvailable || completeSimple || completeFinal || (detailTask.status === 'reviewing' && reviewers.length > 0 && reviewPolicy === 'all');
           const reviewerCanAct = iAmReviewer && (detailTask.status === 'reviewing' || detailTask.status === 'revision_requested');
           const approvedCount = reviewers.filter(rv => rv.state === 'approved').length;
-          const canAddReviewer = iAmAssignee || iAmRequesterOrOwner || myWsRole === 'owner' || myWsRole === 'admin';  // 서버 canManageReviewers(담당·요청·owner/admin)와 같은 술어 — owner·admin 이 빠져 남의 업무에 컨펌자 칸이 없었다
+          const canAddReviewer = !isClientView && (iAmAssignee || iAmRequesterOrOwner || myWsRole === 'owner' || myWsRole === 'admin');  // 서버 canManageReviewers(담당·요청·owner/admin)와 같은 술어 — owner·admin 이 빠져 남의 업무에 컨펌자 칸이 없었다
           // 드문 칸 — 값(개수 또는 있음) · 편집 권한(그 칸의 기존 술어, 새 판정 0) · 보임(TaskDetailOptionalFields 머리말)
           const optHas: OptValues = {
-            collaborators: collabs.length, reviewers: reviewers.length, watchers: watchers.length,
+            collaborators: isClientView ? 0 : collabs.length, reviewers: reviewers.length, watchers: watchers.length,
             reminder: myWsRole !== 'client' && detailTask.reminder_minutes != null,
-            milestone: detailTask.project_id != null && !!detailTask.is_milestone,
+            milestone: !isClientView && detailTask.project_id != null && !!detailTask.is_milestone,
             security: showSecurity && ((detailTask.vlevel || 'L3') !== 'L3' || (detailTask.security_level || 'general') !== 'general'),
             recur: recurEnabled || !!detailTask.recurrence_parent_id,
           };
           const optCanAdd: Record<OptKey, boolean> = {
             collaborators: canAddReviewer, reviewers: canAddReviewer, watchers: canAddReviewer,
             reminder: myWsRole !== 'client' && canEditDates,
-            milestone: detailTask.project_id != null && canMilestone,
+            milestone: !isClientView && detailTask.project_id != null && canMilestone,
             security: showSecurity && canEditSecurity,
             recur: canEditRecurrence,
           };
-          const showTags = canEditTags || (detailTask.tags || []).length > 0;
+          const showTags = !isClientView && (canEditTags || (detailTask.tags || []).length > 0);
           const optShown = optFields.shownMap(optHas, optCanAdd, pendingReviewerAdd ? 'reviewers' : null);
           // 꺼낸 칸의 고르기 메뉴를 바로 연다 — 마우스 기기만(터치는 키보드가 올라와 폼을 덮는다)
           const optAutoOpen = (k: OptKey) => finePointer && optFields.autoOpenFor(k);
@@ -2175,7 +2173,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   const isAssignee = detailTask.assignee_id === myId;
                   const eHours = Number(detailTask.estimated_hours) || 0;
                   return (<>
-                    <MetaCell data-testid="task-detail-est">
+                    {!isClientView && <><MetaCell data-testid="task-detail-est">
                       <MetaLabel>
                         <MetaLabelStack>{t('detail.meta.est', '예측')}
                           {detailTask.latest_estimation_source === 'ai' && eHours > 0 && <CueEstimateMark />}
@@ -2239,7 +2237,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                           </InProgressDot>
                         )}
                       </MetaValueRow>
-                    </MetaCell>
+                    </MetaCell></>}
                     <MetaCell data-testid="task-detail-progress">
                       <MetaLabel>{t('detail.meta.progress', '진행')}</MetaLabel>
                       <MetaValueRow>
@@ -2754,7 +2752,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                         {t('hold.action', 'Put on hold')}
                       </ActionSecondary>
                     )}
-                    {externalAvailable && (
+                    {!isClientView && externalAvailable && (
                       <ActionSecondary onClick={actExternalReview} disabled={actionBusy} data-testid="task-external">
                         {t('hold.externalAction', 'Send for external review')}
                       </ActionSecondary>
@@ -2810,7 +2808,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               <DescriptionAttachments taskId={detailTask.id} businessId={bizId} canEdit={canEditDescription} myId={myId} />
               {/* 관련 업무 링크 — description 컨텍스트의 일부. 양쪽이 봐야 할 정보라 책임선 무관 workspace 멤버 누구나 편집. */}
               {bizId && (
-                <RelatedTasksSection taskId={detailTask.id} businessId={bizId} canEdit={iAmAssignee || iAmCreator || iAmWsOwner || isPlatformAdmin} />
+                <RelatedTasksSection taskId={detailTask.id} businessId={bizId} canEdit={!isClientView && (iAmAssignee || iAmCreator || iAmWsOwner || isPlatformAdmin)} />
               )}
               {/* 이어지는 업무 — 연결이 없을 때만 조용한 단추(있으면 위 흐름 줄이 대신한다) */}
               {myWsRole !== 'client' && <BatonAddButton key={`baton-add-${detailTask.id}`} taskId={detailTask.id} />}
@@ -3124,7 +3122,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
             <TaskAttachments taskId={detailTask.id} businessId={bizId} onChangeCount={() => {}} />
 
 
-            <Collapsible>
+            {!isClientView && <Collapsible>
               <ColHeader onClick={() => setOpenDaily(v => !v)}>
                 <ColArrow $open={openDaily}>▸</ColArrow>
                 <span>{t('detail.dailyLog', 'Daily Log')} ({(detailTask.daily_progress || []).length})</span>
@@ -3155,7 +3153,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   </DailyGrid>
                 )}
               </ColBody>}
-            </Collapsible>
+            </Collapsible>}
 
             {/* 히스토리 — 가장 아래. 비어있어도 노출 (사용자: 단계이동·변경 이력은 항상 추적되어야) */}
             <Collapsible>
@@ -3202,7 +3200,8 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               const isMine = detailTask.created_by === myId
                 || detailTask.assignee_id === myId
                 || detailTask.request_by_user_id === myId;
-              const canDelete = isAdmin || isMine;
+              // 고객은 자기가 만든 업무만 — 맡았거나 요청만 한 업무는 서버가 거절한다(눌러야 알던 막힘)
+              const canDelete = isAdmin || (myWsRole === 'client' ? detailTask.created_by === myId : isMine);
               // 하단 고정 줄 — 왼쪽 [업무 삭제] · 오른쪽 «다음 할 일» 버튼(2026-10-21 Irene).
               //   위 카드와 같은 게이트·같은 함수다. 글자만 «→ 다음 단계» 없이 동작으로 쓴다(detail.footer.*).
               //   되돌리는 동작(확인 요청 취소·내 결정 취소·보류)은 위 카드에만 둔다 — 여기는 앞으로 가는 것만.

@@ -11,6 +11,7 @@
 //
 // ★ 술어는 `ProtectedRoute` 와 **같은 것**(useAuth().hasRole)이다. 두 벌로 만들면 갈라진다
 //   (memory `feedback_predicate_must_match_both_sides`). 문구도 같은 `common:forbidden.*` 를 쓴다.
+import { Navigate } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -18,12 +19,14 @@ import { useAuth } from '../../contexts/AuthContext';
 
 export default function RouteRoleGate({ roles, children }: { roles?: string[]; children: ReactElement }) {
   const { t } = useTranslation('common');
-  const { isLoading, hasRole } = useAuth();
+  const { isLoading, hasRole, user } = useAuth();
   // 역할 제한이 없는 라우트는 그대로 통과 — 표에 선언된 것만 집행한다
   if (!roles || roles.length === 0) return children;
   // 부팅 중에는 판단하지 않는다. 여기서 막으면 새로고침마다 권한 화면이 번쩍인다
   if (isLoading) return null;
   if (hasRole(...roles)) return children;
+  // 고객이 직원용 주소로 오면 자기 홈으로 — ProtectedRoute 와 같은 규칙(2026-12-28)
+  if (user?.business_role === 'client') return <Navigate to="/home" replace />;
   return (
     <Denied role="status" data-testid="route-role-denied">
       <Box>
