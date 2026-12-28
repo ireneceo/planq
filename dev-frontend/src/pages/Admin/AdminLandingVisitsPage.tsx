@@ -52,7 +52,7 @@ export default function AdminLandingVisitsPage() {
 
   const dayOptions: PlanQSelectOption[] = [7, 30, 90, 180].map((d) => ({ value: String(d), label: t('landingVisits.lastDays', { count: d }) as string }));
   const max = Math.max(1, ...(data?.daily || []).map((d) => d.views));
-  const srcLabel = (k: string) => (['direct', 'naver', 'google', 'daum/kakao', 'bing', 'lab', 'entry'].includes(k) ? t(`landingVisits.src.${k.replace('/', '_')}`) as string : k);
+  const srcLabel = (k: string) => (['direct', 'naver', 'naver:blog', 'naver:cafe', 'naver:etc', 'google', 'daum/kakao', 'bing', 'lab', 'entry'].includes(k) ? t(`landingVisits.src.${k.replace(/[/:]/g, '_')}`) as string : k);
   const signupLabel = (k: string | null) => (k === null
     ? t('landingVisits.signupUnknown') as string
     : k.startsWith('utm:') ? `UTM · ${k.slice(4)}` : srcLabel(k));

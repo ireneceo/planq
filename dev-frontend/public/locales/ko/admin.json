@@ -650,7 +650,10 @@
     "lastDays": "최근 {{count}}일",
     "src": {
       "direct": "직접 입력·북마크",
-      "naver": "네이버",
+      "naver": "네이버 검색",
+      "naver_blog": "네이버 블로그",
+      "naver_cafe": "네이버 카페",
+      "naver_etc": "네이버 그 밖(메일·네이버웍스 등)",
       "google": "구글",
       "daum_kakao": "다음·카카오",
       "bing": "Bing",

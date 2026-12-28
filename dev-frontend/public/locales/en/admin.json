@@ -650,7 +650,10 @@
     "lastDays": "Last {{count}} {{count, plural(one: day; other: days)}}",
     "src": {
       "direct": "Direct / bookmark",
-      "naver": "Naver",
+      "naver": "Naver search",
+      "naver_blog": "Naver Blog",
+      "naver_cafe": "Naver Cafe",
+      "naver_etc": "Naver other (mail, NAVER WORKS…)",
       "google": "Google",
       "daum_kakao": "Daum / Kakao",
       "bing": "Bing",

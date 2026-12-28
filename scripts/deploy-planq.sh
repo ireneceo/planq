@@ -1506,7 +1506,7 @@ deploy_frontend() {
   #   ★ 패턴 주의 — `**/index.html` 은 **루트 index.html 까지** 뺀다(실측). 하위 폴더만 정확히 뺀다.
   #   ★ 2026-11-20 — 압축본(.gz)도 뺀다(생성기는 원본과 .gz 를 짝으로 쓴다 — 원본만 빼면 dev 압축본이 운영 디스크에 남는다).
   #     공개 페이지 P3 의 회사 페이지(/w/<주소>/)·회사 찾기(/directory/)는 통째로 뺀다 — dev 시험 회사가 운영에 새지 않게.
-  SEO_EXCLUDES=(--exclude='/*/index.html' --exclude='/*/**/index.html' --exclude='/*/index.html.gz' --exclude='/*/**/index.html.gz' --exclude='/w/' --exclude='/directory/' --exclude='/en/w/' --exclude='/en/directory/' --exclude='/.seo-generated.json' --exclude='/sitemap.xml' --exclude='/sitemap.xml.gz' --exclude='/rss.xml' --exclude='/rss.xml.gz' --exclude='/llms.txt.gz')
+  SEO_EXCLUDES=(--exclude='/*/index.html' --exclude='/*/**/index.html' --exclude='/*/index.html.gz' --exclude='/*/**/index.html.gz' --exclude='/w/' --exclude='/directory/' --exclude='/en/w/' --exclude='/en/directory/' --exclude='/.seo-generated.json' --exclude='/sitemap.xml' --exclude='/sitemap.xml.gz' --exclude='/sitemap-ko.xml' --exclude='/sitemap-ko.xml.gz' --exclude='/.seo-fingerprints.json' --exclude='/.indexnow-sent.json' --exclude='/rss.xml' --exclude='/rss.xml.gz' --exclude='/llms.txt.gz')
 
   if [ "$DRY_RUN" = true ]; then
     dim "  [dry] rsync $RSYNC_FLAGS $DEV_FE_BUILD/ $PROD_HOST:$PROD_FE_BUILD/"

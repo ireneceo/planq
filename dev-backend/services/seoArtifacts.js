@@ -19,6 +19,7 @@ const path = require('path');
 const HelpArticle = require('../models/HelpArticle');
 const { BLOG_WHERE, WIKI_PUBLIC_WHERE } = require('./publicContent');
 const { insightOgImageUrl } = require('./ogSources');
+const seoFeeds = require('./seoFeeds');
 
 const MANIFEST = '.seo-generated.json';
 
@@ -238,6 +239,12 @@ async function entityGraph(origin, cfg) {
   const v = (k) => (ps && ps[k] ? String(ps[k]) : null);
   // TestFlight(베타 초대) 주소는 «정체» 근거가 아니다 — 공개 스토어 주소만(2026-12-09 해외 전수검사 A6).
   const sameAs = [v('app_ios_url'), v('app_android_url')].filter((u) => u && !/testflight\.apple\.com/i.test(u));
+  let channels = [];
+  try {
+    const { SocialAccount } = require('../models');
+    channels = seoFeeds.channelUrls(await SocialAccount.findAll({ attributes: ['provider', 'external_id', 'display_name', 'status', 'lang'], order: [['id', 'ASC']], raw: true }));
+  } catch (e) { console.warn('[seo-artifacts] channels', e.message); }
+  const orgSameAs = [...sameAs, ...channels];   // 채널은 운영사(Organization)에만 — 앱(SoftwareApplication)은 앱스토어 주소만
   const def = (cfg.definition && cfg.definition.ko) || null;
   const org = {
     '@type': 'Organization', '@id': `${origin}/#org`, name: 'PlanQ', alternateName: ['플랜큐', 'PlanQ 업무관리'],
@@ -248,7 +255,7 @@ async function entityGraph(origin, cfg) {
     ...(v('company_phone') ? { telephone: v('company_phone') } : {}),
     // 나라를 글자로 박지 않는다 — 운영사(법인) 주소가 정본(platform_settings). 'KR' 고정이 해외 법인 표기와 어긋났다(A6).
     ...(v('company_address') ? { address: { '@type': 'PostalAddress', streetAddress: v('company_address') } } : {}),
-    ...(sameAs.length ? { sameAs } : {}),
+    ...(orgSameAs.length ? { sameAs: orgSameAs } : {}),
   };
   const app = {
     '@type': 'SoftwareApplication', '@id': `${origin}/#app`, name: 'PlanQ', alternateName: '플랜큐',
@@ -490,29 +497,16 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
     '</urlset>', ''].join('\n');
   writeAtomic(path.join(dir, 'sitemap.xml'), xml, { gz: true });
 
-  // rss.xml — 인사이트 글(최신 30). 네이버 서치어드바이저 «RSS 제출» 용 (2026-09-21).
-  //   사이트맵과 같은 조건(BLOG_WHERE)·같은 대표 주소를 쓴다 — 둘이 다른 주소를 가리키면 중복 색인이 된다.
-  const rfc822 = (d) => new Date(d).toUTCString();
-  const feed = blog
-    .slice()
-    .sort((x, y) => new Date(y.blog_published_at) - new Date(x.blog_published_at))
-    .slice(0, 30);
-  const rss = ['<?xml version="1.0" encoding="UTF-8"?>',
-    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
-    '  <channel>',
-    '    <title>PlanQ 인사이트</title>',
-    `    <link>${esc(origin)}/insights/</link>`,
-    `    <atom:link href="${esc(origin)}/rss.xml" rel="self" type="application/rss+xml" />`,
-    '    <description>업무 자동화 인사이트와 PlanQ 제품 소식</description>',
-    '    <language>ko</language>',
-    feed.length ? `    <lastBuildDate>${rfc822(feed[0].blog_published_at)}</lastBuildDate>` : '',
-    ...feed.map((a) => {
-      const loc = `${origin}/insights/${encodeURIComponent(a.slug)}/`;
-      const desc = a.summary_ko || blocksToParagraphs(a.body_ko, 'ko', 300).join(' ');
-      return `    <item><title>${esc(a.title_ko)}</title><link>${esc(loc)}</link><guid isPermaLink="true">${esc(loc)}</guid><pubDate>${rfc822(a.blog_published_at)}</pubDate><description>${esc(desc)}</description></item>`;
-    }),
-    '  </channel>', '</rss>', ''].filter((l) => l !== '').join('\n');
-  writeAtomic(path.join(dir, 'rss.xml'), rss, { gz: true });
+  // 본문 지문(IndexNow 가 바뀐 주소만 보내는 근거) · 한국어 전용 사이트맵 · RSS — services/seoFeeds.js
+  //   사이트맵과 같은 목록·같은 대표 주소를 쓴다 — 서로 다른 주소를 가리키면 중복 색인이 된다.
+  const htmlByLoc = new Map(safe.map((o) => [`${origin}/${o.rel.split(path.sep).map(encodeURIComponent).join('/').replace(/index\.html$/, '')}`, o.html]));
+  const listed = urls.filter((u) => htmlByLoc.has(u.loc)).map((u) => ({ loc: u.loc, html: htmlByLoc.get(u.loc) }));
+  const koEntries = seoFeeds.koreanEntries({ origin, staticPaths: cfg.pages.filter((p) => !p.noPrerender && !p.noindex).map((p) => p.path), blog, wiki, blogSlugSet })
+    .filter((e) => htmlByLoc.has(e.loc));
+  const prints = seoFeeds.updateFingerprints(dir, listed, writeAtomic);
+  writeAtomic(path.join(dir, 'sitemap-ko.xml'), seoFeeds.buildKoreanSitemap(koEntries, prints), { gz: true });
+  const rss = seoFeeds.buildRss({ origin, blog, wiki, blogSlugSet, articleStructure });
+  writeAtomic(path.join(dir, 'rss.xml'), rss.xml, { gz: true });
 
   // 지난번에 만들었는데 이번엔 없는 페이지 — 비공개로 바뀌었거나 지운 글. **자기가 만든 파일만** 지운다.
   let removed = 0;
@@ -544,7 +538,7 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
   }
   writeAtomic(manifestPath, JSON.stringify({ generated_at: new Date().toISOString(), files: [...now] }, null, 2));
 
-  const r = { ok: true, dir, pages: safe.length, sitemap_urls: urls.length, rss_items: feed.length, removed };
+  const r = { ok: true, dir, pages: safe.length, sitemap_urls: urls.length, sitemap_ko_urls: koEntries.length, rss_items: rss.count, removed };
   if (log && log.log) log.log('[seo-artifacts]', JSON.stringify(r));
   return r;
 }

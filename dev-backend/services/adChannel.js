@@ -54,6 +54,19 @@ function refHost(ref) {
   try { return new URL(r).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; }
 }
 
+/**
+ * 네이버 안의 어디서 왔나 (2026-12-28 · docs/seo/naver-2026-12-28/01-NAVER-PLAN.md §5).
+ *   검색(통합·모바일·첫 화면)은 종전 이름 `naver` 그대로 — 옛 숫자와 이어진다. 블로그·카페·그 밖(메일·네이버웍스 등)만 갈라낸다.
+ *   네이버 전체 = `naver` + `naver:*` 의 합. 네이버 앱은 리퍼러를 비워 보내는 일이 있어 그때는 direct 로 남는다.
+ */
+function naverKind(host) {
+  const is = (h) => host === h || host.endsWith(`.${h}`);
+  if (is('search.naver.com') || host === 'naver.com' || host === 'm.naver.com') return 'naver';
+  if (is('blog.naver.com')) return 'naver:blog';
+  if (is('cafe.naver.com')) return 'naver:cafe';
+  return 'naver:etc';
+}
+
 /** 리퍼러 → 유입 종류(옛 routes/landing_visits.js 에서 옮김 — 방문 집계·가입 출처·광고 귀속이 같은 판정). */
 function sourceOf(ref) {
   const r = String(ref || '').trim();
@@ -64,7 +77,7 @@ function sourceOf(ref) {
   if (!host) return 'direct';
   if (SISTER_SITES[host]) return SISTER_SITES[host];
   if (host === 'planq.kr' || host.endsWith('.planq.kr')) return 'internal';
-  if (host.includes('naver')) return 'naver';
+  if (host.includes('naver')) return naverKind(host);
   if (host.includes('google')) return 'google';
   if (host.includes('daum') || host.includes('kakao')) return 'daum/kakao';
   if (host.includes('bing')) return 'bing';

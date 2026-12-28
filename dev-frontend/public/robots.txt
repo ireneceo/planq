@@ -7,6 +7,7 @@ Allow: /terms
 Disallow: /api/
 
 Sitemap: https://planq.kr/sitemap.xml
+Sitemap: https://planq.kr/sitemap-ko.xml
 
 # ── AI 크롤러 정책 ───────────────────────────────────────────────
 # 사용자가 링크를 AI 에게 직접 읽히는 것(즉시조회)은 허용한다 — ChatGPT-User·OAI-SearchBot·

@@ -430,7 +430,12 @@
           "12 questions · free · results right away."
         ]
       },
-      "label": "자가진단"
+      "label": "자가진단",
+      "sections": [
+        "diagnosisPage.sub",
+        "diagnosisPage.layers",
+        "diagnosisPage.questions"
+      ]
     },
     {
       "path": "/service/check/",
@@ -456,7 +461,20 @@
           "Free · works with most work mail · no human reads your mail"
         ]
       },
-      "label": "내 업무 점검"
+      "label": "내 업무 점검",
+      "sections": [
+        "workCheckPage.stepsTitle",
+        "workCheckPage.steps",
+        "workCheckPage.showsTitle",
+        "workCheckPage.shows",
+        "workCheckPage.mailTitle",
+        "workCheckPage.mailBody",
+        "workCheckPage.trustTitle",
+        "workCheckPage.trust",
+        "workCheckPage.afterTitle",
+        "workCheckPage.afterBody",
+        "workCheckPage.expertTitle"
+      ]
     },
     {
       "path": "/insights/",
@@ -570,7 +588,9 @@
         "contactPage.eyebrow",
         "contactPage.title",
         "contactPage.sub",
-        "contactPage.side"
+        "contactPage.side",
+        "contactPage.form.reasons",
+        "contactPage.call.link"
       ]
     },
     {

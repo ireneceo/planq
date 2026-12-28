@@ -1,6 +1,8 @@
 ---
 paths:
   - "dev-backend/services/seoArtifacts.js"
+  - "dev-backend/services/seoFeeds.js"
+  - "dev-backend/scripts/indexnow-ping.js"
   - "dev-backend/services/publicContent.js"
   - "dev-backend/services/ogSources.js"
   - "dev-backend/routes/landing_visits.js"
@@ -70,6 +72,14 @@ dev 에만 있는 글이 운영에 샌다(그래서 배포 rsync 가 생성물�
 - 새 공개 페이지를 만들면 `englishPath.ts` `PAIRED` 와 `i18n.ts` `isPublicFirstPath` 두 목록에 넣는다 — 앞이 빠지면 구글봇에게 영어로 보이고, 뒤가 빠지면 번역 37개를 다 받고서야 글자가 나온다(그 페이지만 쓰는 묶음은 `publicFirstNs`).
 - 검사 `node scripts/e2e/run.js --suite kofirst`(대조군 `KOFIRST_BASE=<고치기 전 서버> KOFIRST_ONLY=bot`) · `--suite enfirst`.
 - 방문 집계: 영어 주소·도움말 글(`/guide/a/`)도 센다. `lab.planq.kr`·`entry.planq.kr` 은 «사이트 안» 이 아니라 유입 `lab`·`entry`(`services/adChannel` 한 곳 — 방문·가입·문의 같은 판정).
+
+**★ 2026-12-28 — 네이버는 따로 잰다 (`docs/seo/naver-2026-12-28/01-NAVER-PLAN.md`).** 막힌 것이 아니라 거의 안 읽는다 — 15일에 9쪽, 제품·비교·업종 글 0(구글봇 328쪽).
+- 측정 `python3 scripts/seo-naver-report.py` — **역조회가 `.naver.com` 인 요청만** 센다. 우리 시험이 Yeti 이름을 써서 «네이버가 비교 글을 받았다» 고 잘못 적은 적이 있다. 시험할 때 검색 로봇 이름을 그대로 쓰지 않는다.
+- IndexNow 는 **글자가 바뀐 주소만**(본문 지문 `services/seoFeeds.fingerprintOf` — 청크 이름·메뉴·구조화 데이터를 넣지 않는다, 넣으면 배포마다 전부 «바뀜»). 보낸 기록은 곳마다 따로.
+- `sitemap-ko.xml`(네이버 제출용)·`rss.xml`(본문 전체 · 업데이트 5개까지) 도 같은 생성기가 만든다. 생성물을 새로 더하면 배포 rsync 제외(`SEO_EXCLUDES`)에도 넣는다 — 안 넣으면 dev 글이 운영에 샌다.
+- 공개 페이지를 `seo-pages.json` 에 더할 때 `sections` 를 빼면 본문이 한 줄뿐인 페이지가 나간다(자가진단 29자 실사례).
+- 유입 `naver` = 네이버 검색. 블로그·카페·그 밖은 `naver:blog`·`naver:cafe`·`naver:etc` — 네이버 전체는 합이다(12-28 이전 `naver` 줄은 갈래 없이 네이버 전체).
+- 검사 `node dev-backend/scripts/check-seo-feeds.js`.
 
 **★ 2026-12-25 — 공개 페이지 이동의 스크롤은 `components/Landing/PublicScrollManager` 한 곳.** 새 화면 = 맨 위 · 뒤로/앞으로 = 보던 자리(본문이 늦게 와도 다시 맞춤) ·
 주소의 `#id` = 그 항목 · 같은 화면의 거르기(`?q=`)와 언어(/en)만 바뀜 = 그대로. 페이지에 `window.scrollTo(0,0)` 을 넣지 않는다(뒤로 와도 맨 위로 튄다).
