@@ -221,9 +221,8 @@ const parts = {
   },
 };
 async function handoff(b, id) {
-  await b.goto(`/tasks?task=${id}`); await b.has(`${T('task-detail-meta-toggle')},${T('detail-cue-handoff')}`); await sleep(300);
-  if (!(await b.has(T('detail-cue-handoff'), 1500))) await b.tap(T('task-detail-meta-toggle'));
-  await b.has(T('detail-cue-handoff')); await sleep(400); await b.tap(T('detail-cue-handoff')); await b.has(T('cue-handoff-who-agent')); await sleep(300);
+  const { title } = await q1('SELECT title FROM tasks WHERE id=?', [id]);
+  await require('./open-handoff')(b.page, (u) => b.goto(u), title); await b.has(T('cue-handoff-who-agent')); await sleep(300);
 }
 (async () => {
   if ((await q1('SELECT DATABASE() d')).d !== 'planq_cue_staging_db') throw new Error('스테이징에서만');

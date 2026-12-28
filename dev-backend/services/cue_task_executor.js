@@ -199,7 +199,8 @@ async function execResearch(task, ctx, opts = {}) {
   }).catch(() => null);
   let context = '';
   if (results?.kb_chunks?.length) {
-    context = results.kb_chunks.map(c => `- ${c.content?.slice(0, 200)}`).join('\n');
+    // hybridSearch 가 주는 칸은 snippet·document_title 이다 — 옛 c.content 는 없는 칸이라 자료가 전부 «undefined» 로 들어갔다(2026-12-28 실측)
+    context = results.kb_chunks.slice(0, 5).map((c) => `[${c.document_title}${c.section_title ? ` - ${c.section_title}` : ''}]\n${c.snippet}`).join('\n---\n');
   }
   const r = await llm(
     '너는 자료 조사 전문가. KB 자료를 인용하며 답변. 출처 없으면 솔직히 "자료 부족" 명시.',

@@ -3,7 +3,6 @@
 // (리뷰어/히스토리/댓글/첨부/리치 본문) 를 자체 로드·편집.
 import CueEstimateButton, { CueEstimateMark } from './CueEstimateButton';
 import CueStarIcon from '../Common/CueStar';
-import { useCueHandoff } from '../../hooks/useCueHandoff';
 import { sameHours } from '../../utils/hours';
 import HistoryNote, { type HistoryNoteFields } from '../Common/HistoryNote';   // 자동 기록 «설명 줄» 고치기(docs/HISTORY_OVERRIDE_DESIGN.md)
 import { useCloseOnTabStripClick } from '../../hooks/useCloseOnTabStripClick';
@@ -268,11 +267,6 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   // «지금 작업중» 판정 — 목록·팝아웃과 같은 훅 하나(2026-10-27 Fable 설계 A). 칩 글자만 쓴다.
   const focusLive = useFocusControl({ businessId: bizId, myId });
   const cueAgentOn = useCueAgentEnabled();
-  const cueHandoff = useCueHandoff(bizId, { onDone: ({ taskId, task }) => {
-    if (!task) return;
-    setDetailTask(prev => (prev && prev.id === taskId ? { ...prev, ...task } as TaskDetail : prev));
-    onPatch?.({ ...task, id: taskId } as DrawerTaskPatch);
-  } });
   // 댓글 첨부 이미지 라이트박스 — 한 댓글의 이미지들이 갤러리로 묶임
   // 문서 첨부 미리보기 — 화면 전체를 갈아끼우지 않고 그 문서만 연다.
   const [docPreview, setDocPreview] = useState<{ id: number; title: string } | null>(null);
@@ -2079,10 +2073,6 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                       });
                     }}
                     options={assigneeOptions} />
-                  {cueHandoff.can(detailTask) && (
-                    <HandoffLink type="button" data-testid="detail-cue-handoff" onClick={() => cueHandoff.open(detailTask)}><CueStarIcon size={11} />{t('rowAction.cueDelegate')}</HandoffLink>
-                  )}
-                  {cueHandoff.dialog}
                   {/* 정체성 컨텍스트 — 담당자 소속: 직원=부서·팀 / 외부 파트너=유형+회사 (통합 primitive) */}
                   {(() => {
                     if (detailTask.assignee_id == null) return null;
@@ -3782,12 +3772,6 @@ const InProgressDot = styled.span`
     0%, 100% { opacity: 1; transform: scale(1); }
     50% { opacity: 0.4; transform: scale(0.8); }
   }
-`;
-const HandoffLink = styled.button`
-  align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 4px; margin: 2px 0 0 -4px;
-  background: none; border: none; border-radius: 6px; color: #0F766E; font-size: 0.75rem; font-weight: 600; cursor: pointer;
-  &:hover { background: #F0FDFA; } &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 1px; }
-  @media (max-width: 640px) { min-height: 36px; }
 `;
 const AiBtn = styled.button`
   width: 28px; height: 28px; padding: 0;

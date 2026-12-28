@@ -63,12 +63,9 @@ async function open(email, { w = 1440, lang = 'ko', ws = 6 } = {}) {
       kinds: [...d.querySelectorAll('input[name="cue-handoff-kind"]')].map((i) => ({ k: i.dataset.testid.replace('cue-handoff-', ''), on: i.checked, off: i.disabled })) };
   });
   const detail = async (id) => {
-    await page.goto(`${WEB}/tasks?task=${id}`, { waitUntil: 'domcontentloaded' });
-    await has(T('task-detail-meta-toggle') + ',' + T('detail-cue-handoff')); await sleep(300);
-    if (!(await has(T('detail-cue-handoff'), 1500))) await tap(T('task-detail-meta-toggle'));   // 폰은 «상세 정보» 가 접혀 있다
-    if (!(await has(T('detail-cue-handoff')))) return null;
-    await sleep(400); await tap(T('detail-cue-handoff'));
-    await has(T('cue-handoff-dialog')); await sleep(200);
+    const { title } = await q1('SELECT title FROM tasks WHERE id=?', [id]);
+    const r = await require('./open-handoff')(page, (u) => page.goto(WEB + u, { waitUntil: 'domcontentloaded' }), title);
+    if (!r.item) return null;
     return state();
   };
   return { browser, page, errs, cue, size, has, text, tap, state, detail };
@@ -179,11 +176,11 @@ const parts = {
     }
   },
   async off() {
-    // 꺼진 워크스페이스(ws7)의 대표 — 창은 Cue 하나, «Cue 에이전트» 문구·요청·조각 0 / 고객 — 문 자체가 없다
+    // 꺼진 워크스페이스(ws7)의 대표 — 맡기기 문 0, «Cue 에이전트» 문구·요청·조각 0 / 고객 — 문 자체가 없다
     await require('./seed-agent')(); const o = await login('owner@test.planq.kr');
     const t = await mkTask(o, '[확인용] hf 꺼진 곳', o.id, 7);
     let b = await open(o.email, { ws: 7 }); let s = await b.detail(t);
-    ok('꺼진 곳 — 선택지 Cue 하나', s?.cue?.on && !s.agent, JSON.stringify(s));
+    ok('꺼진 곳 — 맡기기 문이 없다(2026-12-28 D113 — 시험 워크스페이스에서만)', !s && !(await b.page.$(T('row-cue-delegate'))) && !!(await b.page.$('[role="menu"]')), JSON.stringify(s));
     const seen = [];
     if (/Cue 에이전트/.test(await b.text('body'))) seen.push('창');
     for (const p of ['/tasks', '/talk?cue=1', '/inbox', '/profile/integrations', '/dashboard']) { await b.page.goto(WEB + p, { waitUntil: 'domcontentloaded' }); await sleep(2000); const x = await b.text('body'); if (x.length < 80) seen.push(`${p} 빈 화면`); if (/Cue 에이전트/.test(x)) seen.push(`${p}: ${x.match(/.{0,15}Cue 에이전트.{0,20}/)[0]}`); }

@@ -1,6 +1,6 @@
 /**
  * F8 — 업무 상세 위 접이식 «Cue 에게 맡긴 일». 이 업무의 최신 일감 하나(by-task 한 벌) — 상태·PC·마지막 진행 · 카드 버튼(JobActions) · [Cue 방에서 보기]
- *   일감이 없으면 아무것도 없다. 새로 맡기는 문은 담당자 칸의 «Cue 에게 맡기기» 창 하나.
+ *   일감이 없으면 아무것도 없다. 새로 맡기는 문은 목록 줄 ⋮ 의 «Cue 에게 맡기기» 창 하나(시험 워크스페이스만 · D113).
  */
 import { useState } from 'react';
 import styled from 'styled-components';
