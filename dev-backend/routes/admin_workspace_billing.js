@@ -10,7 +10,9 @@ const { successResponse } = require('../middleware/errorHandler');
 const svc = require('../services/adminBilling');
 
 const run = (fn) => async (req, res, next) => {
-  try { return successResponse(res, await fn(Number(req.params.id), req)); } catch (e) {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) return res.status(404).json({ success: false, message: 'business_not_found' });
+  try { return successResponse(res, await fn(id, req)); } catch (e) {
     if (e.code && e.statusCode) return res.status(e.statusCode).json({ success: false, message: e.code, data: e.data || null });
     return next(e);
   }

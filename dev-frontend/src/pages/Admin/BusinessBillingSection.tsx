@@ -99,6 +99,7 @@ export default function BusinessBillingSection({ detail, onChanged }: { detail: 
           <>
             {r.line_items.map((l, i) => <Line key={`${l.kind}-${l.code}-${i}`}><span>{lineName(l)}</span><span>{formatPrice(Number(l.amount), r.currency)}</span></Line>)}
             <Total><span>{t('wsBilling.next.total')}</span><span data-testid="admin-biz-next-total">{formatPrice(r.amount, r.currency)}</span></Total>
+            {data.discount_ends_before_next && <Note>{t('wsBilling.preview.endsBefore')}</Note>}
             {data.next_billing_at && data.billing_source === 'renewal' && <Line><span>{t('wsBilling.next.date')}</span><span>{untilDay(data.next_billing_at, timezone)}</span></Line>}
             {data.billing_source !== 'renewal' && data.billing_source && !data.pending && <Note>{t(`wsBilling.next.${data.billing_source}`)}</Note>}
           </>

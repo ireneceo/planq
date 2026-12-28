@@ -89,6 +89,14 @@ const day = (n) => new Date(Date.now() + n * DAY).toISOString().slice(0, 10);
     eq(await put({ type: 'amount', value: 100.5 }), [400, 'invalid_amount'], '원화 소수 거절'); eq(await put({ type: 'percent', value: 10, until: day(-3) }), [400, 'invalid_until'], '지난 종료일 거절'); eq(await put({ type: 'x', value: 1 }), [400, 'invalid_type'], '모르는 방식');
     eq([(await call(H, 'PUT', `/api/admin/businesses/${c.id}/discount`, { type: 'percent', value: 50 })).s, (await call(H, 'PUT', `/api/admin/businesses/${c.id}/addons`, { code: 'member', units: 1 })).s, (await call(H, 'GET', `/api/admin/businesses/${c.id}/billing-preview`)).s], [403, 403, 403], '대표는 못 한다');
     eq((await call(A, 'POST', `/api/plan/${c.id}/addons/apply`, { field: 'addon_members', delta: 1 })).s, 404, '옛 문은 없다');
+    eq([await put({}), await put([]), await put({ type: 'percent', value: true }), await put({ type: 'percent', value: 10, until: 12345 }), await put({ type: 'percent', value: 10, until: '99999-12-31' })],
+      [[400, 'invalid_type'], [400, 'invalid_type'], [400, 'invalid_percent'], [400, 'invalid_until'], [400, 'invalid_until']], '빠지거나 이상한 값은 400(해제로 보지 않는다)');
+    eq((await call(A, 'GET', '/api/admin/businesses/abc/billing-preview')).s, 404, '번호가 아닌 주소 404');
+    const cu = await make({ plan: 'pro', ...US }); await sub(cu, 'pro', { status: 'active', left: 20, ...usd });
+    eq([(await adm(cu, 'PUT', '/discount', { type: 'amount', value: 71.11 })).s, (await adm(cu, 'PUT', '/discount', { type: 'amount', value: 71.1 })).s], [400, 200], 'USD 정확히 90%($71.10)는 됨');
+    const en = await make({ plan: 'basic' }); await sub(en, 'basic', { status: 'active', left: 60 });
+    const nextOf = async (n) => { await adm(en, 'PUT', '/discount', { type: 'percent', value: 20, until: day(n) }); const x = (await adm(en, 'GET', '/billing-preview')).d; const y = (await call(H, 'GET', `/api/plan/${en.id}/status`)).d; return [x.recurring.amount, x.discount_ends_before_next, y.recurring_charge.amount]; };
+    eq([await nextOf(10), await nextOf(56)], [[39000, true, 39000], [31200, false, 31200]], '다음 청구서(기간 끝 7일 전) 전에 끝나는 할인은 다음 청구에 안 싣는다');
     const ex = await make({ plan: 'basic', billing_exempt: true, billing_exempt_kind: 'tester' });
     r = await adm(ex, 'PUT', '/discount', { type: 'percent', value: 20 }); const eg = await adm(ex, 'GET', '/billing-preview'); eq([r.s, eg.d.recurring, eg.d.recurring_reason], [200, null, 'exempt'], '20 면제 중에도 설정 · 청구 없음');
 

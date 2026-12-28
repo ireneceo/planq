@@ -194,7 +194,7 @@ function planLine(sub) {
   return { kind: 'plan', code: sub.plan_code, label: (plan && (plan.name_ko || plan.name)) || sub.plan_code, cycle: sub.cycle, amount };
 }
 //   ★ 추가 인원 줄은 청구서의 플랜으로 단가·수를 정한다 — 요금제가 바뀌는 청구서면 memberSeatsUsed(쓰는 자리 · memberSeats.seatsForInvoice)를 넘겨야 한다.
-function buildRenewalLines(sub, biz, { keepReferralDiscount = false, keepAdminDiscount = false, surveyOffer = null, memberSeatsUsed } = {}) {
+function buildRenewalLines(sub, biz, { keepReferralDiscount = false, keepAdminDiscount = false, adminDiscountAt = undefined, surveyOffer = null, memberSeatsUsed } = {}) {
   const { renewalAddonLines } = require('./addonBilling');   // lazy — addonBilling 이 plan 엔진을 끌어온다
   const plan = planLine(sub);
   // 리퍼럴 — 추천한 곳이면 청구를 만드는 지금 할인 기간 안일 때 플랜 줄의 % 를 뺀 줄(services/referral.discountLine 한 곳).
@@ -205,10 +205,18 @@ function buildRenewalLines(sub, biz, { keepReferralDiscount = false, keepAdminDi
   const sdisc = !disc && surveyOffer ? require('./signupSurvey').discountLine(plan, sub, surveyOffer) : null;
   const addons = renewalAddonLines(biz || {}, sub.cycle, sub.currency || 'KRW', { planCode: sub.plan_code, memberSeatsUsed });
   // 관리자 할인 — 추천·설문 할인과 겹치지 않고 큰 쪽 하나(같으면 관리자 할인). 범위는 플랜 + 매달 옵션(services/adminDiscount · D122)
-  const adisc = require('./adminDiscount').discountLine([plan, ...addons], biz, { cycle: sub.cycle, currency: sub.currency || 'KRW', keep: keepAdminDiscount });
+  const adisc = require('./adminDiscount').discountLine([plan, ...addons], biz, { cycle: sub.cycle, currency: sub.currency || 'KRW', keep: keepAdminDiscount, now: adminDiscountAt });
   const other = disc || sdisc;
   if (adisc && Math.abs(adisc.amount) >= Math.abs(other ? other.amount : 0)) return [plan, ...addons, adisc];
   return [plan, ...(other ? [other] : []), ...addons];
+}
+
+// 다음 정기 청구서가 만들어지는 때 — 돌고 있는 구독은 기간 끝 7일(연 14일) 전, 그 밖은 지금.
+//   관리자 할인 종료일을 이 시각으로 본다 — «지금» 으로 보면 그 전에 끝나는 할인이 계속 깎인 금액으로 보인다(Fable 2026-12-28)
+function nextInvoiceAt(sub, now = new Date()) {
+  if (!sub || sub.status === 'pending' || !sub.current_period_end) return now;
+  const at = new Date(new Date(sub.current_period_end).getTime() - require('./renewalEarly').earlyDaysFor(sub.cycle) * 86400000);
+  return at > now ? at : now;
 }
 
 // 지금 플랜의 정기 요금(한 번의 청구 금액·내역) — 고객 요금제 화면(/status)과 관리자 «다음 정기 청구» 가 같이 쓴다. 청구가 없으면 null
@@ -217,7 +225,7 @@ function recurringChargeFor({ planCode, exempt, subscription, biz, currency = 'K
   const sub = (subscription && subscription.plan_code === planCode)
     ? subscription
     : { plan_code: planCode, cycle: 'monthly', currency, price: null };   // 구독 전(체험) = 결제할 통화 — 해외 워크스페이스에 ₩ 가 뜨던 것(2026-12-09)
-  const lines = buildRenewalLines(sub, biz);
+  const lines = buildRenewalLines(sub, biz, { adminDiscountAt: nextInvoiceAt(sub) });
   const cur = sub.currency || 'KRW';
   return { cycle: sub.cycle, currency: cur, amount: require('./money').roundMoney(lines.reduce((acc, l) => acc + Number(l.amount || 0), 0), cur), line_items: lines };
 }
@@ -1322,6 +1330,7 @@ module.exports = {
   previewPeriod,
   buildRenewalLines,
   recurringChargeFor,
+  nextInvoiceAt,
   // 결제 면제 (운영 #275) — 판정/복원 단일 착지점
   isBillingExempt,
   restoreExemptSubscription,

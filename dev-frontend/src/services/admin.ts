@@ -252,6 +252,7 @@ export interface AdminBillingPreview {
   discount: { type: AdminDiscountType; value: number; currency: Currency | null; until: string | null; note: string | null; expired: boolean } | null;
   addons: AdminBillingAddon[];
   recurring: { cycle: 'monthly' | 'yearly'; currency: Currency; amount: number; line_items: PaymentLineItem[] } | null;
+  discount_ends_before_next: boolean;
   recurring_reason: 'exempt' | 'enterprise' | 'free' | null;
   billing_source: 'renewal' | 'trial' | 'manual' | null;
   next_billing_at: string | null;

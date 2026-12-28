@@ -2633,6 +2633,7 @@
       "title": "After saving",
       "recurring": "Next regular bill",
       "pending": "Unpaid bill",
+      "endsBefore": "The discount ends before the next bill is issued, so it isn't included in this amount.",
       "pendingFrozen": "The unpaid bill stays at {{amount}} because a transfer was reported.",
       "notify": "The owner is notified when you save."
     },

@@ -56,6 +56,7 @@ export default function BillingPreviewBox({ before, after }: { before: AdminBill
             </Amounts>
           : <Reason>{t(`wsBilling.next.${now.recurring_reason || 'free'}`)}</Reason>}
       </Line>
+      {now.discount_ends_before_next && <Reason data-testid="discount-ends-before">{t('wsBilling.preview.endsBefore')}</Reason>}
       {p && (p.frozen
         ? <Reason>{t('wsBilling.preview.pendingFrozen', { amount: formatPrice(p.amount, p.currency) })}</Reason>
         : <Line>

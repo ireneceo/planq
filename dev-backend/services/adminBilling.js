@@ -29,16 +29,18 @@ const canAdd = (a, planCode, biz) => a.available_in.includes(planCode) && !(biz.
 /** 할인 입력 → 저장할 칸. null = 할인 없음. maxMonthly = 금액형 상한(월 정기 요금의 max_pct) */
 function parseDiscount(input, { biz, currency, monthlyBase, now = new Date() }) {
   const off = { admin_discount_type: null, admin_discount_value: null, admin_discount_currency: null, admin_discount_until: null };
-  if (!input || !input.type) return off;
-  const value = Number(input.value);
+  if (input === null || (typeof input === 'object' && input.type === null)) return off;   // 해제는 type:null 을 적어야 한다 — 빠진 것은 해제가 아니다
+  if (typeof input !== 'object') throw err('invalid_type');
+  const value = typeof input.value === 'number' || typeof input.value === 'string' ? Number(input.value) : NaN;
   if (input.type === 'percent') {
     if (!Number.isInteger(value) || value < 1 || value > ADMIN_DISCOUNT_POLICY.max_pct) throw err('invalid_percent', 400, { max: ADMIN_DISCOUNT_POLICY.max_pct });
   } else if (input.type === 'amount') {
     if (!Number.isFinite(value) || !(value > 0) || roundMoney(value, currency) !== value) throw err('invalid_amount');
     if (value > 99_999_999) throw err('invalid_amount');
-    const max = monthlyBase ? Math.floor(roundMoney(monthlyBase * ADMIN_DISCOUNT_POLICY.max_pct / 100, currency) * 100) / 100 : null;
+    const max = monthlyBase ? roundMoney(monthlyBase * ADMIN_DISCOUNT_POLICY.max_pct / 100, currency) : null;
     if (max !== null && value > max) throw err('discount_too_large', 400, { max, currency });
   } else throw err('invalid_type');
+  if (input.until && !/^\d{4}-\d{2}-\d{2}$/.test(input.until)) throw err('invalid_until');
   const until = untilInTz(input.until || null, biz.timezone);
   if (until === undefined || (until && until <= now)) throw err('invalid_until');
   return { admin_discount_type: input.type, admin_discount_value: value, admin_discount_currency: input.type === 'amount' ? currency : null, admin_discount_until: until };
@@ -100,6 +102,8 @@ async function preview(businessId, draft = {}) {
       until: saved.admin_discount_until, note: saved.admin_discount_note, expired: adminDiscount.isExpired(saved),
     } : null,
     addons, recurring,
+    // 할인이 다음 청구서가 만들어지기 전에 끝난다 — 합계에 안 실린 까닭을 화면이 말한다
+    discount_ends_before_next: !!(recurring && biz.admin_discount_type && !adminDiscount.isExpired(biz) && adminDiscount.isExpired(biz, billing.nextInvoiceAt(sub))),
     recurring_reason: recurring ? null : exempt ? 'exempt' : plan.code === 'enterprise' ? 'enterprise' : 'free',
     billing_source: recurring ? auto : null, next_billing_at: sub && sub.status !== 'pending' ? sub.current_period_end : null,
     pending,
@@ -174,10 +178,10 @@ async function setDiscount(businessId, input, { userId, ip = null }) {
 
 /** 추가 옵션 수(묶음 절대값) — 한도는 바로, 돈은 다음 정기 청구부터(일할 청구 없음 · 2026-12-28 D123) */
 async function setAddonUnits(businessId, { code, units }, { userId, ip = null }) {
-  const addon = getSellableAddon(code);
+  const addon = typeof code === 'string' ? getSellableAddon(code) : null;
   if (!addon || !LIMIT_KEY[addon.code]) throw err('invalid_addon_code');
-  const next = Number(units);
-  if (!Number.isInteger(next) || next < 0 || next > MAX_UNITS || units === null || units === '') throw err('invalid_units');
+  const next = typeof units === 'number' ? units : NaN;
+  if (!Number.isInteger(next) || next < 0 || next > MAX_UNITS ) throw err('invalid_units');
   if (!(await Business.findByPk(businessId, { attributes: ['id'] }))) throw err('business_not_found', 404);
   const { currency } = await addonBilling.addonCurrencyContext(businessId);
   await sync.releaseStripeSession(businessId);
