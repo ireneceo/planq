@@ -90,6 +90,8 @@ async function run() {
     //   아래 클릭·이동이 그 창의 업무를 눌러 메인 창이 /tasks?task=N 으로 가고 집중 세션까지 시작됐다
     //   (2026-11-30 밤 검사 H 2건 · 12-01 재현 — focus_sessions 에 시험 시각 세션). 끝에 원래 값으로 되돌린다.
     const ownTok = (await (await fetch(`${API}/api/auth/dev-login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: devCode('owner') }) })).json()).data.token;
+    // 출퇴근 묻는 창(«퇴근 시각 확인»)도 미룬다 — dev-login 은 b.login() 을 안 거쳐 창이 메뉴 판을 덮었다(2026-12-28 0c 빨강)
+    await require('./lib/browser').snoozeAttendancePrompt(ownTok, 6);
     const focusApi = (p, o = {}) => fetch(`${API}/api/focus${p}`, { ...o, headers: { Authorization: `Bearer ${ownTok}`, 'Content-Type': 'application/json' } }).then((r) => r.json()).catch(() => ({}));
     const focusPrev = ((await focusApi('/settings')).data || {}).focus_prompt_last_dismissed_date || null;
     await focusApi('/settings', { method: 'PUT', body: JSON.stringify({ focus_prompt_last_dismissed_date: new Date().toISOString().slice(0, 10) }) });
