@@ -9,12 +9,13 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import {
   fetchCatalog, fetchStatus, changePlan, cancelScheduledChange, startTrial, switchTrialPlan,
-  formatPrice, formatLimit, formatBytes, formatMinutes, usageColor, planDisplayName,
+  formatPrice, formatBytes, formatMinutes, usageColor, planDisplayName,
   type PlanDef, type PlanStatus, type PlanCode, type BillingCycle, type Currency, type PaymentLineItem,
 } from '../../services/plan';
 import { submitInquiry } from '../../services/inquiries';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
+import PlanCompareTable from './PlanCompareTable';
 import PlanChangeNote from './PlanChangeNote';
 import CancelPlanChange from './CancelPlanChange';
 import CheckoutModal from './CheckoutModal';
@@ -25,7 +26,6 @@ import UsageBreakdown from '../../components/Settings/UsageBreakdown';
 import { browserRegion } from '../../utils/countries';
 import BillingCountryPicker from './BillingCountryPicker';
 import { Seg, SegBtn } from './planSegStyles';
-import { CheckIcon } from '../../components/Common/Icons';
 import { canPurchaseInApp } from '../../utils/purchase';
 import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
@@ -647,103 +647,51 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
           <UsdNote data-testid="plan-usd-note">{t('comparison.usdCardSoon', '해외 카드 결제를 준비하고 있습니다. 지금 결제하시려면 support@planq.kr 로 문의해 주세요.')}</UsdNote>
         )}
 
-        <PlanGrid $count={comparisonPlans.length} data-testid="plan-compare-grid">
-          {comparisonPlans.map(p => {
+        <PlanCompareTable plans={comparisonPlans} currentCode={currentPlan.code} scheduledCode={status.scheduled_plan as PlanCode | null}
+          cycle={cycle} currency={currency} renderCta={(p) => {
             const isCurrent = p.code === currentPlan.code;
-            const price = cycle === 'yearly' ? p.price_yearly[currency] : p.price_monthly[currency];
-            const isScheduled = status.scheduled_plan === p.code;
-            return (
-              <PlanCol key={p.code} $current={isCurrent} data-plan={p.code}>
-                {isCurrent && <TopRibbon>{t('comparison.current')}</TopRibbon>}
-                {isScheduled && <TopRibbon $warn>{t('comparison.scheduled')}</TopRibbon>}
-                <PlanColHead>
-                  <PlanName>{planDisplayName(p)}</PlanName>
-                  <PlanEn>{p.name}</PlanEn>
-                  <ColPriceRow>
-                    {p.code === 'enterprise' ? (
-                      <ColPrice>{t('comparison.contact')}</ColPrice>
-                    ) : price === 0 ? (
-                      <ColPrice>{t('comparison.free')}</ColPrice>
-                    ) : (
-                      <>
-                        <ColPrice>{formatPrice(price, currency)}</ColPrice>
-                        <ColPriceUnit>/ {cycle === 'yearly' ? t('comparison.year') : t('comparison.month')}</ColPriceUnit>
-                      </>
-                    )}
-                  </ColPriceRow>
-                  {price !== 0 && p.code !== 'enterprise' && <VatText>{currency === 'KRW' ? t('comparison.vat') : t('comparison.vatUsd', 'USD · VAT 별도 없음')}</VatText>}
-                  <PlanTarget>{(i18n.language || '').startsWith('en') ? (p.target || p.target_ko) : p.target_ko}</PlanTarget>
-                </PlanColHead>
-
-                <FeatureList>
-                  <FeatItem><FK>{t('features.members')}</FK><FV>{p.extra_member?.max_units
-                    ? t('features.membersUpTo', { n: p.limits.members_max, max: (p.limits.members_max ?? 0) + p.extra_member.max_units })
-                    : formatLimit(p.limits.members_max)}</FV></FeatItem>
-                  <FeatItem data-testid={`plan-extra-member-${p.code}`}><FK>{t('features.extraMember', '1명 추가마다')}</FK><FV $nowrap>{p.extra_member
-                    ? t('features.extraMemberValue', { price: formatPrice(p.extra_member.price_monthly[currency], currency) })
-                    : '—'}</FV></FeatItem>
-                  <FeatItem><FK>{t('features.clients')}</FK><FV>{formatLimit(p.limits.clients_max)}</FV></FeatItem>
-                  <FeatItem><FK>{t('features.projects')}</FK><FV>{formatLimit(p.limits.projects_max)}</FV></FeatItem>
-                  <FeatItem><FK>{t('features.conversations')}</FK><FV>{formatLimit(p.limits.conversations_max)}</FV></FeatItem>
-                  <FeatItem $hl><FK>{t('features.storage')}</FK><FV>{formatBytes(p.limits.storage_bytes)}</FV></FeatItem>
-                  <FeatItem><FK>{t('features.fileSize')}</FK><FV>{formatBytes(p.limits.file_size_max_bytes)}</FV></FeatItem>
-                  <FeatItem $hl><FK>{t('features.cue')}</FK><FV>{formatLimit(p.limits.cue_actions_monthly)}</FV></FeatItem>
-                  <FeatItem $hl><FK>{t('features.qnote')}</FK><FV>{formatMinutes(p.limits.qnote_minutes_monthly)}</FV></FeatItem>
-                  <FeatItem><FK>{t('features.externalCloud')}</FK><FV>{p.features.external_cloud ? <CheckIcon size={14} /> : '—'}</FV></FeatItem>
-                  <FeatItem><FK>{t('features.dataExport')}</FK><FV>{p.features.data_export ? <CheckIcon size={14} /> : '—'}</FV></FeatItem>
-                  <FeatItem><FK>{t('features.apiAccess')}</FK><FV>{p.features.api_access ? <CheckIcon size={14} /> : '—'}</FV></FeatItem>
-                  <FeatItem><FK>{t('features.retention')}</FK><FV>{p.limits.trash_retention_days} {t('features.days')}</FV></FeatItem>
-                  <FeatItem><FK>{t('features.support')}</FK><FV>{t(`support.${p.support}`)}</FV></FeatItem>
-                  <FeatItem><FK>{t('features.sla')}</FK><FV>{p.sla ? `${p.sla}%` : '—'}</FV></FeatItem>
-                </FeatureList>
-
-                <ColCta>
-                  {/* App Store 3.1.1 — 네이티브 앱에선 구매 표면 미노출 (utils/purchase). 현재 플랜만 표시.
-                      결제 면제 워크스페이스(운영 #275)도 같은 경로로 구매 표면을 접는다 — 체크아웃이
-                      서버에서 400 billing_exempt 라 버튼을 살려두면 막다른 길이 된다. */}
-                  {(!canPurchaseInApp() || status.exempt) ? (
-                    isCurrent ? <BtnGhost type="button" disabled>{t('comparison.current')}</BtnGhost> : null
-                  ) : isCurrent ? (
-                    <BtnGhost type="button" disabled>{t('comparison.current')}</BtnGhost>
-                  ) : canTrialSwitch && (p.code === 'starter' || p.code === 'basic' || p.code === 'pro') ? (
-                    <>
-                      {/* 체험 중 — 결제 없이 이 플랜으로 체험을 바꾼다(체험 종료일 그대로). 올리는 쪽은 «지금 결제» 도 같이 둔다. */}
-                      <BtnPrimary type="button" data-testid={`plan-trial-switch-${p.code}`} disabled={!!trialSwitching}
-                        onClick={() => handleTrialSwitch(p.code as 'starter' | 'basic' | 'pro')}>
-                        {t('trialSwitch.cta', '이 플랜으로 체험')}
-                      </BtnPrimary>
-                      {isUpgrade(p.code) && (
-                        <BtnLink type="button" onClick={() => handleAction(p.code)}>{t('trialSwitch.payNow', '지금 결제하기')}</BtnLink>
-                      )}
-                    </>
-                  ) : p.code === 'enterprise' ? (
-                    <BtnGhost type="button" onClick={() => handleAction(p.code)}>{t('comparison.contactSales')}</BtnGhost>
-                  ) : isUpgrade(p.code) ? (
-                    <>
-                      <BtnPrimary type="button" onClick={() => handleAction(p.code)}>
-                        {t('comparison.upgrade')}
-                      </BtnPrimary>
-                      {/* 무료 → 체험. 체험을 이미 썼으면 «30일 팀 체험»(Basic·Pro) 한 번만 — 판정은 서버 status.team_trial */}
-                      {currentPlan.code === 'free' && !status.trial_ends_at && (
-                        <BtnLink type="button" onClick={() => handleStartTrial(p.code as 'starter' | 'basic' | 'pro')}>
-                          {t('comparison.startTrial')}
-                        </BtnLink>
-                      )}
-                      {currentPlan.code === 'free' && !!status.trial_ends_at && !!status.team_trial?.available
-                        && (p.code === 'basic' || p.code === 'pro') && (
-                        <BtnLink type="button" data-testid={`plan-team-trial-${p.code}`} onClick={() => handleStartTrial(p.code as 'basic' | 'pro')}>
-                          {t('comparison.startTeamTrial', '30일 팀 체험')}
-                        </BtnLink>
-                      )}
-                    </>
-                  ) : (
-                    <BtnGhost type="button" onClick={() => handleAction(p.code)}>{t('comparison.downgrade')}</BtnGhost>
-                  )}
-                </ColCta>
-              </PlanCol>
+            /* App Store 3.1.1 — 네이티브 앱에선 구매 표면 미노출 (utils/purchase). 현재 플랜만 표시.
+                결제 면제 워크스페이스(운영 #275)도 같은 경로로 구매 표면을 접는다 — 체크아웃이
+                서버에서 400 billing_exempt 라 버튼을 살려두면 막다른 길이 된다. */
+            return (!canPurchaseInApp() || status.exempt) ? (
+              isCurrent ? <BtnGhost type="button" disabled>{t('comparison.current')}</BtnGhost> : null
+            ) : isCurrent ? (
+              <BtnGhost type="button" disabled>{t('comparison.current')}</BtnGhost>
+            ) : canTrialSwitch && (p.code === 'starter' || p.code === 'basic' || p.code === 'pro') ? (
+              <>
+                {/* 체험 중 — 결제 없이 이 플랜으로 체험을 바꾼다(체험 종료일 그대로). 올리는 쪽은 «지금 결제» 도 같이 둔다. */}
+                <BtnPrimary type="button" data-testid={`plan-trial-switch-${p.code}`} disabled={!!trialSwitching}
+                  onClick={() => handleTrialSwitch(p.code as 'starter' | 'basic' | 'pro')}>
+                  {t('trialSwitch.cta', '이 플랜으로 체험')}
+                </BtnPrimary>
+                {isUpgrade(p.code) && (
+                  <BtnLink type="button" onClick={() => handleAction(p.code)}>{t('trialSwitch.payNow', '지금 결제하기')}</BtnLink>
+                )}
+              </>
+            ) : p.code === 'enterprise' ? (
+              <BtnGhost type="button" onClick={() => handleAction(p.code)}>{t('comparison.contactSales')}</BtnGhost>
+            ) : isUpgrade(p.code) ? (
+              <>
+                <BtnPrimary type="button" onClick={() => handleAction(p.code)}>
+                  {t('comparison.upgrade')}
+                </BtnPrimary>
+                {/* 무료 → 체험. 체험을 이미 썼으면 «30일 팀 체험»(Basic·Pro) 한 번만 — 판정은 서버 status.team_trial */}
+                {currentPlan.code === 'free' && !status.trial_ends_at && (
+                  <BtnLink type="button" onClick={() => handleStartTrial(p.code as 'starter' | 'basic' | 'pro')}>
+                    {t('comparison.startTrial')}
+                  </BtnLink>
+                )}
+                {currentPlan.code === 'free' && !!status.trial_ends_at && !!status.team_trial?.available
+                  && (p.code === 'basic' || p.code === 'pro') && (
+                  <BtnLink type="button" data-testid={`plan-team-trial-${p.code}`} onClick={() => handleStartTrial(p.code as 'basic' | 'pro')}>
+                    {t('comparison.startTeamTrial', '30일 팀 체험')}
+                  </BtnLink>
+                )}
+              </>
+            ) : (
+              <BtnGhost type="button" onClick={() => handleAction(p.code)}>{t('comparison.downgrade')}</BtnGhost>
             );
-          })}
-        </PlanGrid>
+          }} />
         {trialSwitchErr && <TrialSwitchErr role="alert" data-testid="plan-trial-switch-error">{trialSwitchErr}</TrialSwitchErr>}
         {canTrialSwitch && <TrialSwitchNote>{t('trialSwitch.note', '체험 중에는 결제 없이 플랜을 바꿔 써 볼 수 있어요. 체험 종료일은 바뀌지 않고, 체험 중 AI 실행·녹음 한도는 혼자 체험 월 150회·60분, 팀 체험 월 300회·300분이에요.')}</TrialSwitchNote>}
       </Section>
@@ -1118,41 +1066,6 @@ const UsageWarn = styled.div<{ $color: 'ok' | 'warn' | 'crit' }>`
   color:${p => p.$color === 'crit' ? '#DC2626' : p.$color === 'warn' ? '#C2410C' : '#64748B'};
 `;
 
-/* 비교표 */
-const PlanGrid = styled.div<{ $count?: number }>`
-  display:grid;grid-template-columns:repeat(${p => p.$count || 4}, minmax(0, 1fr));gap:14px;
-  @media (max-width: 1180px){ grid-template-columns:repeat(2, minmax(0, 1fr)); }
-  @media (max-width: 640px){ grid-template-columns:1fr; }
-`;
-const PlanCol = styled.div<{ $current: boolean }>`
-  position:relative;display:flex;flex-direction:column;
-  background:#fff;border:${p => p.$current ? '2px solid #14B8A6' : '1px solid #E2E8F0'};
-  border-radius:14px;padding:20px 16px;gap:12px;
-  ${p => p.$current ? 'box-shadow:0 4px 12px rgba(20,184,166,0.08);' : ''}
-`;
-const TopRibbon = styled.div<{ $warn?: boolean }>`
-  position:absolute;top:-10px;left:50%;transform:translateX(-50%);
-  padding:3px 12px;background:${p => p.$warn ? '#F59E0B' : '#14B8A6'};color:#fff;
-  border-radius:999px;font-size:0.625rem;font-weight:700;letter-spacing:0.2px;
-`;
-const PlanColHead = styled.div`text-align:center;padding-bottom:12px;border-bottom:1px solid #F1F5F9;`;
-const PlanName = styled.div`font-size:1rem;font-weight:700;color:#0F172A;`;
-const PlanEn = styled.div`font-size:0.6875rem;color:#94A3B8;letter-spacing:0.3px;text-transform:uppercase;margin-top:2px;`;
-const ColPriceRow = styled.div`margin-top:12px;display:flex;align-items:baseline;justify-content:center;gap:4px;min-height:32px;`;
-const ColPrice = styled.div`font-size:1.375rem;font-weight:800;color:#0F172A;`;
-const ColPriceUnit = styled.div`font-size:0.75rem;color:#64748B;`;
-const VatText = styled.div`font-size:0.625rem;color:#94A3B8;margin-top:2px;`;
-const PlanTarget = styled.div`font-size:0.75rem;color:#64748B;margin-top:8px;line-height:1.4;`;
-const FeatureList = styled.div`display:flex;flex-direction:column;gap:6px;flex:1;`;
-const FeatItem = styled.div<{ $hl?: boolean }>`
-  display:flex;justify-content:space-between;gap:8px;font-size:0.75rem;align-items:center;
-  ${p => p.$hl
-    ? 'background:#F8FAFC;padding:8px 10px;border-radius:6px;margin:2px 0;'
-    : 'padding:2px 10px;'}
-`;
-const FK = styled.span`color:#64748B;`;
-const FV = styled.span<{ $nowrap?: boolean }>`color:#0F172A;font-weight:600;${p => p.$nowrap ? 'white-space:nowrap;' : ''}`;
-const ColCta = styled.div`display:flex;flex-direction:column;gap:6px;padding-top:8px;`;
 const BtnPrimary = styled.button`
   height:36px;background:#14B8A6;color:#fff;border:none;border-radius:8px;
   font-size:0.8125rem;font-weight:600;cursor:pointer;

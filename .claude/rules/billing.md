@@ -227,3 +227,5 @@ paths:
 - 관리자가 넣은 옵션은 **한도 즉시 · 돈은 다음 정기 청구부터**(일할 없음). 상한·판매 요금제는 고객과 같다. 쓰는 양 아래로는 못 줄인다(409 `in_use`).
 - 사유(`admin_discount_note`)는 고객 응답에 싣지 않는다(`models/index.js` 직렬화 제외).
 - 검사 `cd dev-backend && node scripts/check-admin-discount.js`(기대 금액을 손으로 적음) · `run.js --suite admindiscount`.
+
+**플랜 비교표 (2026-12-28 · Irene «4개가 찌그러지게 표시 … 아래로 내려가면 보기 힘든 건 맞는데»):** `pages/Settings/PlanCompareTable.tsx` 한 곳. 어느 폭에서도 플랜을 **옆으로 나란히** 둔다 — 좁으면 쌓지 말고 항목 이름을 한 번만 쓴다(칸 폭 1000 이상 카드 · 560~999 왼쪽 이름 칸 · 560 미만 이름 띠). 기준은 화면이 아니라 표가 놓인 칸(`@container plancmp`) · DOM 한 벌 + subgrid. 항목을 더하려면 `rows` 배열에 한 줄. 회귀 `--suite plancompare`(`PC_VPS=390 PC_LANG=en`).
