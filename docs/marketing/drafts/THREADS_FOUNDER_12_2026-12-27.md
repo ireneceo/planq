@@ -95,6 +95,6 @@
 - 5번과 12번의 숫자는 2026-12-27 운영 집계입니다. 늦게 올리면 다시 세어야 합니다.
 - 12번은 약점을 그대로 말하는 글입니다. 부담스러우면 빼고 11편만 올려도 됩니다.
 - 링크는 본문에 넣지 않고 각 주 마지막 글(3·6·9·12)의 첫 답글에만 답니다. 끝의 숫자만 주차로 바꿉니다.
-  https://planq.kr/compare/client-work-tools-for-agencies?utm_source=threads&utm_medium=social&utm_campaign=founder_w1
-  (이 페이지는 다음 배포 뒤에 열립니다.)
+  1주차: https://planq.kr/?utm_source=threads&utm_medium=social&utm_campaign=founder_w1
+  2주차부터(비교 페이지가 운영에 열린 뒤): https://planq.kr/compare/client-work-tools-for-agencies?utm_source=threads&utm_medium=social&utm_campaign=founder_w2
 - 4주 뒤 판정: 유입 40회 또는 대화 5건. 못 미치면 주 1편으로 줄입니다.
