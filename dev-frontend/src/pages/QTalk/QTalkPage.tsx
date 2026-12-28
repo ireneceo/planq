@@ -9,6 +9,7 @@ import { joinRoom, leaveRoom, onSocket, getSocket } from '../../services/socket'
 import LeftPanel from './LeftPanel';
 import ArchivedChatsModal from './ArchivedChatsModal';
 import ChatPanel from './ChatPanel';
+import { useCandidateTrash } from '../../components/Candidates/useCandidateTrash';
 import RightPanel from './RightPanel';
 import NewProjectModal, { type ProjectFormData } from './NewProjectModal';
 import NewChatModal, { type NewChatFormData, type NewChatDraft } from './NewChatModal';
@@ -303,6 +304,7 @@ function apiCandidateToMock(c: qtalkApi.ApiTaskCandidate): MockTaskCandidate {
     status: c.status,
     bundle_key: c.bundle_key ?? null,
     bundle_title: c.bundle_title ?? null,
+    my_role: c.my_role, triage_basis: c.triage_basis, triage_owners: c.triage_owners,
   };
 }
 
@@ -1893,6 +1895,7 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
           const fresh = mapped.filter((c) => !existing.has(c.id));
           return fresh.length === 0 ? prev : [...fresh, ...prev];
         });
+        setCandReloadTick((v) => v + 1);   // 추출 응답에는 «왜 내 것인가» 칸이 없다 — 목록에서 다시 읽는다
         showNotice(t('extract.found', { count: result.candidates.length }));
       } else if (result.skipped && result.reason === 'no_new_messages') {
         showNotice(t('extract.noNewMessages'));
@@ -1956,15 +1959,11 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
     if (result.task) setTasks((prev) => [apiTaskToMock(result.task), ...prev]);
   };
 
-  // 청크 3: 후보 거절
-  const handleRejectCandidate = async (id: number) => {
-    try {
-      await qtalkApi.rejectCandidate(id);
-      setCandidates((prev) => prev.filter((c) => c.id !== id));
-    } catch (err: unknown) {
-      showNotice(mapApiError(err, tErr));
-    }
-  };
+  // 후보 버리기 — 한 번 + 되돌리기(다섯 화면 공용 useCandidateTrash)
+  const candTrash = useCandidateTrash({
+    onRemoved: (ids) => setCandidates((prev) => prev.filter((c) => !ids.includes(c.id))),
+    onRestored: () => setCandReloadTick((v) => v + 1),
+  });
 
   // Cue Draft 승인
   const handleCueDraftSend = async (messageId: number, editedBody?: string) => {
@@ -2192,7 +2191,9 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
         onRegisterCandidate={handleRegisterCandidate}
         onMergeCandidate={handleMergeCandidate}
         onMergedCandidates={handleMergedCandidates}
-        onRejectCandidate={handleRejectCandidate}
+        onRejectCandidate={candTrash.remove}
+        rejectBusyIds={candTrash.busyIds}
+        candidateToast={candTrash.toast}
         onAddIssue={handleAddIssue}
         onUpdateIssue={handleUpdateIssue}
         onDeleteIssue={handleDeleteIssue}

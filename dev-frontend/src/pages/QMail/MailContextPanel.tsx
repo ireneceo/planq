@@ -10,6 +10,9 @@ import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
 import PlanQSelect from '../../components/Common/PlanQSelect';
 import AutoSaveField from '../../components/Common/AutoSaveField';
+import { OthersLine } from '../../components/Candidates/triage';
+import type { TriageFields } from '../../components/Candidates/triage';
+import { useCandidateTrash } from '../../components/Candidates/useCandidateTrash';
 import TaskCandidateCard, { type RegisterOverrides, type CandidateData } from '../../components/Common/TaskCandidateCard';
 import CandidateMergeBar from '../../components/Common/CandidateMergeBar';
 import AiAssistButton from '../../components/Common/AiAssistButton';
@@ -37,7 +40,7 @@ interface ThreadLite {
 interface Issue { id: number; body: string; author_user_id: number; author_name?: string | null; created_at?: string | null }
 interface Note { id: number; body: string; visibility: string; author_user_id: number; author_name?: string | null; created_at?: string | null }
 interface Member { user_id: number; name: string; role?: string; is_ai?: boolean }
-interface Candidate {
+interface Candidate extends TriageFields {
   id: number;
   title: string;
   description?: string | null;
@@ -177,6 +180,7 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
     guessed_due_date: c.guessed_due_date,
     bundle_key: c.bundle_key ?? null,
     bundle_title: c.bundle_title ?? null,
+    my_role: c.my_role, triage_basis: c.triage_basis, triage_owners: c.triage_owners,
   })), [candidates, members]);
   const lastClientRef = useRef<number | null>(null);
 
@@ -257,18 +261,20 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
   }, [businessId, thread.id, onLinked]);
 
   // 기존 pending 업무 후보 로드 (스레드 전환 시)
-  useEffect(() => {
-    let alive = true;
-    setCandidates([]); setExtractMsg(null); setCandOpen(null); setMergeSel([]);
-    (async () => {
-      try {
-        const r = await apiFetch(`/api/businesses/${businessId}/email-threads/${thread.id}/task-candidates`);
-        const j = await r.json();
-        if (alive && j.success) setCandidates(j.data || []);
-      } catch { /* */ }
-    })();
-    return () => { alive = false; };
+  const candThreadRef = useRef(thread.id);
+  candThreadRef.current = thread.id;
+  const reloadCandidates = useCallback(async () => {
+    const tid = thread.id;
+    try {
+      const r = await apiFetch(`/api/businesses/${businessId}/email-threads/${tid}/task-candidates`);
+      const j = await r.json();
+      if (candThreadRef.current === tid && j.success) setCandidates(j.data || []);
+    } catch { /* */ }
   }, [businessId, thread.id]);
+  useEffect(() => {
+    setCandidates([]); setExtractMsg(null); setCandOpen(null); setMergeSel([]);
+    reloadCandidates();
+  }, [reloadCandidates]);
 
   const extract = useCallback(async () => {
     if (extractBusy) return;
@@ -282,13 +288,13 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
       if (r.status === 503) { setExtractMsg(t('context.aiUnavailable', { defaultValue: 'Cue 를 잠시 사용할 수 없어요. 잠시 후 다시 시도해 주세요.' }) as string); return; }
       if (j.success) {
         const got = j.data?.candidates || [];
-        setCandidates((prev) => [...got, ...prev.filter(p => !got.some((g: Candidate) => g.id === p.id))]);
+        if (got.length) await reloadCandidates();   // «왜 내 것인가» 칸까지 목록에서 읽는다
         // 2026-10-30 — 뽑은 뒤로 새 메일이 없으면 서버가 AI 를 다시 부르지 않는다(같은 메일 = 같은 결과).
         if (j.data?.reason === 'already_extracted') setExtractMsg(t('context.alreadyExtracted', { defaultValue: '이 메일은 이미 업무를 뽑았어요. 새 메일이 오면 다시 뽑을 수 있어요.' }) as string);
         else if (got.length === 0) setExtractMsg(t('context.noTasksFound', { defaultValue: '추출할 업무를 찾지 못했어요.' }) as string);
       } else setExtractMsg(j.message || 'error');
     } finally { setExtractBusy(false); }
-  }, [extractBusy, businessId, thread.id, t]);
+  }, [extractBusy, businessId, thread.id, t, reloadCandidates]);
 
   // #263/#377 — 상세 툴바의 "업무 추출" 진입점. 정본은 위 모듈 스코프 pendingExtract 다.
   const consumePendingExtract = useCallback(() => {
@@ -322,13 +328,10 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
     } finally { setRowBusy(null); }
   }, [rowBusy, businessId, thread.id]);
 
-  const reject = useCallback(async (id: number) => {
-    if (rowBusy) return; setRowBusy(id);
-    try {
-      const r = await apiFetch(`/api/businesses/${businessId}/email-threads/${thread.id}/task-candidates/${id}/reject`, { method: 'POST' });
-      if ((await r.json()).success) setCandidates((prev) => prev.filter(p => p.id !== id));
-    } finally { setRowBusy(null); }
-  }, [rowBusy, businessId, thread.id]);
+  const trash = useCandidateTrash({
+    onRemoved: (ids) => setCandidates((prev) => prev.filter((c) => !ids.includes(c.id))),
+    onRestored: reloadCandidates,
+  });
 
   // 스레드 전환 시 요약 동기 + 이슈·노트 로드
   useEffect(() => {
@@ -534,16 +537,18 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
                 key={c.id}
                 candidate={c}
                 members={taskMembers}
-                busy={rowBusy === c.id}
+                busy={rowBusy === c.id || trash.busyIds.includes(c.id)}
                 onRegister={register}
-                onReject={reject}
+                onDelete={trash.remove}
                 selected={mergeSel.includes(c.id)}
                 onToggleSelect={(id) => setMergeSel((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))}
               />
             ))}
           </CandList>
         )}
+        <OthersLine businessId={businessId} source={{ email_thread_id: thread.id }} />
       </WorkbenchSection>
+      {trash.toast}
 
       {/* 업무 — 프로젝트 업무 / 내 할 일 / 요청한 업무 */}
       <ContextTaskList

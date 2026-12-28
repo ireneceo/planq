@@ -1640,8 +1640,6 @@
     "request": "Request",
     "register": "Add",
     "merge": "Append",
-    "reject": "Delete",
-    "rejectHint": "Removes this candidate for everyone (not a personal decline)",
     "state": {
       "registered": "Registered",
       "merged": "Merged",
@@ -1663,7 +1661,6 @@
       "suggest": "Cue: these {{count}} look like one piece of work",
       "suggestAction": "Merge"
     },
-    "triagedBy": "Owner: {{name}}",
     "viewSource": "View source",
     "takenByOther": "Already handled by someone else",
     "mergedAsComment": "Added to the task as a comment",
@@ -1685,13 +1682,6 @@
     "retry": "Try again",
     "emptyInbox": "No suggestions to review",
     "emptyInboxDesc": "When something in chats, mail or meetings looks like a task, it gathers here.",
-    "discard": "Discard",
-    "rejectReason": {
-      "done": "Already done",
-      "not_task": "Not a task",
-      "duplicate": "Duplicate",
-      "other": "Other"
-    },
     "similarTo": "Similar task: {{title}}",
     "mergeInto": "Add to existing task",
     "titleBlank": "Fill in the [   ] in the title before registering",
@@ -1707,23 +1697,14 @@
       "registerHint": "Each candidate becomes its own task. To combine them into one, use [Merge into one task].",
       "skipBlank": "Blank — fill it in on the card",
       "skipCount": "{{count}} with a blank [   ] in the title will be skipped",
-      "rejectTitle": "Discard {{count}} candidates?",
-      "rejectMessage": "They will be discarded as “{{reason}}”. Discarded candidates leave the list and can’t be restored.",
-      "rejectConfirm": "Discard {{count}}",
       "mixedSources": "Only candidates from the same chat, mail or meeting can be merged",
       "partialFail": "{{done}} done · {{failed}} could not be processed (kept selected)",
-      "quickDelete": "Delete selected candidates",
-      "quickDeleteTitle": "Delete {{count}} candidates?",
-      "quickDeleteMessage": "They are discarded right away without a reason. Discarded candidates leave the list and stay only as a record in «Show earlier candidates».",
-      "quickDeleteConfirm": "Delete {{count}}",
-      "quickDeleted": "Deleted {{count}}",
-      "rejected": "Discarded {{count}}",
       "registered": "Registered {{count}} as tasks",
       "merged": "Merged {{count}} candidates into one task",
-      "selectAll": "Select all ({{count}})"
+      "selectAll": "Select all ({{count}})",
+      "deleteN": "Delete {{count}}"
     },
     "quickDelete": "Delete this candidate now",
-    "quickDeleted": "Candidate deleted",
     "registeredOne": "Added as a task",
     "openDetail": "View details",
     "auto": {
@@ -1743,6 +1724,28 @@
       "turnedOffMail": "“{{where}}” mailbox switched to manual — candidates now appear only when you extract tasks yourself",
       "undo": "Undo",
       "forbidden": "You don't have permission to change this setting."
+    },
+    "basis": {
+      "assignee": "Yours · you were named",
+      "extractor": "You extracted this",
+      "pm": "No assignee · yours to sort as PM",
+      "admin": "No assignee · yours to sort as admin",
+      "mailOwner": "From your mailbox",
+      "mailResponsible": "No assignee · yours as mailbox lead",
+      "participants": "No assignee · no admin here, so all participants",
+      "mailboxUsers": "No assignee · no mailbox lead, so all users",
+      "oversee": "Sorting: {{name}} · you can act too",
+      "overseeNoName": "You can act on this",
+      "togetherOne": "· with {{name}}",
+      "together": "· with {{name}} +{{count}}"
+    },
+    "othersLine": "{{count}} for others to sort · {{name}}",
+    "othersLineNoName": "{{count}} for others to sort",
+    "trash": {
+      "deleted": "Deleted {{count}}",
+      "undo": "Undo",
+      "failed": "Couldn't delete {{count}}",
+      "restoreFailed": "Couldn't restore {{count}}"
     }
   },
   "public": {

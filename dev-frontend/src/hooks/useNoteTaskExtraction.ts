@@ -2,10 +2,11 @@
 // 같은 로직 2벌 방지 (통일 원칙). 브릿지: extract/list/register/reject + 멤버 로드.
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  extractNoteTasks, listNoteCandidates, registerNoteCandidate, rejectNoteCandidate,
+  extractNoteTasks, listNoteCandidates, registerNoteCandidate,
   type NoteTaskCandidate,
 } from '../services/qnote';
 import { listBusinessMembers } from '../services/qtalk';
+import { useCandidateTrash } from '../components/Candidates/useCandidateTrash';
 import type { CandidateMember, RegisterOverrides } from '../components/Common/TaskCandidateCard';
 
 export function useNoteTaskExtraction(
@@ -77,15 +78,15 @@ export function useNoteTaskExtraction(
     finally { setBusy(null); }
   }, [businessId, sessionId]);
 
-  const reject = useCallback(async (id: number) => {
-    if (!businessId || !sessionId) return;
-    setBusy(id);
-    try {
-      await rejectNoteCandidate(businessId, sessionId, id);
-      setCandidates((prev) => prev.filter((c) => c.id !== id));
-    } catch (e) { setError((e as Error).message || 'reject_failed'); }
-    finally { setBusy(null); }
-  }, [businessId, sessionId]);
+  const sessionRef = useRef(sessionId);
+  sessionRef.current = sessionId;
+  const trash = useCandidateTrash({
+    onRemoved: (ids) => setCandidates((prev) => prev.filter((c) => !ids.includes(c.id))),
+    onRestored: () => {
+      if (!businessId || !sessionId) return;
+      listNoteCandidates(businessId, sessionId).then((l) => { if (sessionRef.current === sessionId) setCandidates(l); }).catch(() => { /* 다음 열 때 */ });
+    },
+  });
 
-  return { candidates, extracting, error, notice, busy, members, extract, register, reject };
+  return { candidates, extracting, error, notice, busy, members, extract, register, trash };
 }

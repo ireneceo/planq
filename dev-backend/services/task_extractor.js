@@ -2,7 +2,7 @@
 // ─────────────────────────────────────────────────────────
 // 채널 메시지에서 업무 후보를 LLM으로 추출한다.
 // 커서 기반: conversations.last_extracted_message_id 이후 메시지만 처리.
-// 후처리: guessed_role → project_members 매칭 → guessed_assignee_user_id 자동 배정.
+// 후처리: 이름이 우리 팀 한 사람으로 확인될 때만 guessed_assignee_user_id (역할 추정 없음 — 2026-12-28).
 
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
@@ -317,6 +317,9 @@ function titleKey(raw) {
 // 30년차 시각: LLM 이 빈 후보를 채우려고 default_assignee 강제 부여하면 사용자에게 잘못된 추측을 강요.
 // 보수적: 이름·역할 매칭 실패하면 null 반환 (사용자가 우측 패널에서 직접 지정).
 // pool 은 buildAssigneePool 결과(Map). 표시명 → 계정명 → role 순 매칭.
+// 모델이 글자 그대로 "null" 을 돌려주던 것 — 빈 값으로
+function cleanRole(v) { const s = String(v ?? '').trim(); return s && !/^(null|none|undefined)$/i.test(s) ? s : null; }
+
 function resolveAssignees(candidates, pool) {
   // 외부 고객·AI 는 매칭 대상에서 제외 — LLM 이 이름을 맞게 뽑았더라도 담당자가 될 수 없다.
   // (프롬프트는 확률, 코드는 보장. 메일 프롬프트의 "never the customer" 를 코드로 강제한다.)
@@ -342,23 +345,10 @@ function resolveAssignees(candidates, pool) {
       }
     }
 
-    // 2차: role 매칭
-    if (!assigneeId && c.guessed_role) {
-      const roleLower = String(c.guessed_role).toLowerCase().trim();
-      const exact = members.find((m) => m.role && String(m.role).toLowerCase().trim() === roleLower);
-      if (exact) {
-        assigneeId = exact.user_id;
-      } else {
-        const partial = members.find((m) => {
-          const mr = m.role ? String(m.role).toLowerCase().trim() : '';
-          return mr && (mr.includes(roleLower) || roleLower.includes(mr));
-        });
-        if (partial) assigneeId = partial.user_id;
-      }
-    }
-
+    // 역할(«디자인»)로 첫 사람을 고르던 2차 추정은 없앴다(2026-12-28 Irene «당사자 것이 확실할 때» · docs/CANDIDATE_OWNER_DESIGN.md)
+    //   — 담당 칸은 이름으로 한 사람이 확인됐을 때만 찬다. 역할은 담당이 없을 때 참고로만 남긴다.
     // default_assignee fallback 제거 — 모호하면 null 유지 (사용자 결정 강요 안 함)
-    return { ...c, guessed_assignee_user_id: assigneeId };
+    return { ...c, guessed_assignee_user_id: assigneeId, guessed_role: assigneeId ? null : cleanRole(c.guessed_role) };
   });
 }
 
@@ -655,7 +645,7 @@ async function extractTaskCandidates({ conversationId, userId, businessId }) {
           source_message_ids: c.source_message_ids || [],
           title: sanitizeTitle(c.title),
           description: c.description ? String(c.description).slice(0, 2000) : null,
-          guessed_role: c.guessed_role ? String(c.guessed_role).slice(0, 50) : null,
+          guessed_role: cleanRole(c.guessed_role)?.slice(0, 50) || null,
           guessed_assignee_user_id: c.guessed_assignee_user_id || null,
           guessed_due_date: safeDate,
           similar_task_id: c.similar_task_id || null,
@@ -815,7 +805,7 @@ NOT tasks: notices that something is already done (발행 완료·결제 완료�
         source_email_message_ids: c.source_email_message_ids || [],
         title: sanitizeTitle(c.title),
         description: c.description ? String(c.description).slice(0, 2000) : null,
-        guessed_role: c.guessed_role ? String(c.guessed_role).slice(0, 50) : null,
+        guessed_role: cleanRole(c.guessed_role)?.slice(0, 50) || null,
         guessed_assignee_user_id: c.guessed_assignee_user_id || null,
         guessed_due_date: safeDate,
         similar_task_id: c.similar_task_id || null,
@@ -907,7 +897,7 @@ async function extractNoteTaskCandidates({ text, title, qnoteSessionId, userId, 
         source_message_ids: null, source_email_message_ids: null,
         title: sanitizeTitle(c.title),
         description: c.description ? String(c.description).slice(0, 2000) : null,
-        guessed_role: c.guessed_role ? String(c.guessed_role).slice(0, 50) : null,
+        guessed_role: cleanRole(c.guessed_role)?.slice(0, 50) || null,
         guessed_assignee_user_id: null,
         guessed_due_date: safeDate,
         similar_task_id: null,
@@ -1266,8 +1256,32 @@ async function rejectCandidate(candidateId, userId, reason = null) {
   }
 }
 
+// 방금 버린 것 되돌리기 — 실수 취소용(2026-12-28 · 확인창 대신). 내가 · 10분 안에 버린 것만. 등록·합침은 대상이 아니다.
+const RESTORE_WINDOW_MS = 10 * 60 * 1000;
+async function restoreCandidate(candidateId, userId) {
+  const t = await sequelize.transaction();
+  try {
+    const c = await TaskCandidate.findByPk(candidateId, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!c) throw new Error('candidate_not_found');
+    const at = c.resolved_at ? new Date(c.resolved_at) : null;
+    if (c.status !== 'rejected' || Number(c.resolved_by_user_id) !== Number(userId) || !at || Date.now() - at.getTime() > RESTORE_WINDOW_MS) {
+      const e = new Error('restore_window_passed'); e.http = 409; throw e;
+    }
+    await c.update({ status: 'pending', resolved_at: null, resolved_by_user_id: null, reject_reason: null }, { transaction: t });
+    // 파생 기록 «버림» 을 걷는다 — 남기면 없던 일이 된 버림이 통계에 남고, 다시 버릴 때 같은 dedupe_key 에 막혀 기록이 빠진다
+    await require('../models').WorkEvent.destroy({ where: { dedupe_key: `cand:${c.id}:rejected`, source_type: 'candidate', source_id: c.id }, transaction: t });
+    await t.commit();
+    signalResolved([c]);
+    return { candidate: c.toJSON(), rejected_at: at };
+  } catch (err) {
+    if (!t.finished) await t.rollback();
+    throw err;
+  }
+}
+
 module.exports = {
   extractTaskCandidates,
+  restoreCandidate,
   extractEmailTaskCandidates,
   extractNoteTaskCandidates,
   registerCandidate,

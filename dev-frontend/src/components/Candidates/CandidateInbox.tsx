@@ -3,6 +3,7 @@
 //   ★ 목록 = GET /api/task-candidates?scope=mine — 확인 필요 todo 의 candidateCount 와 **같은 서버 함수**(candidateAccess.mineFor).
 //     화면에서 다시 세지 않는다(배지 계약 · .claude/rules/badges.md).
 //   ★ 카드는 공용 TaskCandidateCard(Q talk·Q mail·Q note 와 같은 것) — 출처 줄·사유 메뉴만 얹는다.
+//   ★ 카드마다 «왜 내 것인가»(triage.TriageLine) · 버리기는 한 번 + 되돌리기(useCandidateTrash) — 2026-12-28 docs/CANDIDATE_OWNER_DESIGN.md
 //   ★ 대표·관리자만 [전체 보기](남이 정리할 후보까지 — 단 대표도 볼 수 없는 출처의 후보는 서버가 뺀다).
 //   ★ 실시간: candidate:new / candidate:updated / inbox:refresh 소켓 + 같은 탭 inbox:refresh + 화면 복귀(§16).
 import CueStar from '../Common/CueStar';
@@ -18,13 +19,15 @@ import TaskCandidateCard from '../Common/TaskCandidateCard';
 import CandidateMergeBar from '../Common/CandidateMergeBar';
 import CandidateBulkActions from './CandidateBulkActions';
 import type { BulkOutcome } from './CandidateBulkActions';
-import type { CandidateMember, RegisterOverrides, RejectReason } from '../Common/TaskCandidateCard';
+import type { CandidateMember, RegisterOverrides } from '../Common/TaskCandidateCard';
+import { useCandidateTrash } from './useCandidateTrash';
+import type { TriageFields } from './triage';
 import EmptyState from '../Common/EmptyState';
 import { SegmentedToggle, SegmentedBtn } from '../Common/segmentedToggle';
 import { onSocket } from '../../services/socket';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 
-export interface InboxCandidate {
+export interface InboxCandidate extends TriageFields {
   id: number;
   title: string;
   description: string | null;
@@ -128,20 +131,24 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
     testId: 'candidate-open-detail',
   } : undefined);
 
+  // 마지막에 보낸 요청의 답만 받는다 — 지우고 바로 되돌리면 늦게 온 옛 목록이 되돌린 카드를 도로 지웠다(2026-12-28 실측)
+  const loadSeq = useRef(0);
   const load = useCallback(async (silent = false) => {
+    const seq = ++loadSeq.current;
     if (!silent) setLoading(true);
     try {
       const r = await apiFetch(`/api/task-candidates?business_id=${businessId}&scope=${scope}`);
       const j = await r.json();
+      if (seq !== loadSeq.current) return;
       if (!r.ok || !j.success) throw new Error(j.message || 'load_failed');
       setItems(j.data.items);
       setCounts({ mine: j.data.mine_count, all: j.data.all_count });
       setLoadErr(false);
     } catch {
       // 실패는 0건이 아니다 — 직전 목록을 그대로 두고 다시 시도를 보인다(R10)
-      setLoadErr(true);
+      if (seq === loadSeq.current) setLoadErr(true);
     } finally {
-      if (!silent) setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, [businessId, scope]);
 
@@ -186,7 +193,7 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
     ? t('candidate.bulk.mixedSources', { defaultValue: '같은 대화·메일·회의에서 나온 후보끼리만 합칠 수 있어요' }) as string
     : null;
 
-  const onBulkFinished = (kind: 'reject' | 'delete' | 'register', out: BulkOutcome) => {
+  const onBulkFinished = (out: BulkOutcome) => {
     const gone = [...out.done, ...out.gone];
     setItems((prev) => (prev ? prev.filter((c) => !gone.includes(c.id)) : prev));
     setSelectedIds((prev) => prev.filter((id) => !gone.includes(id)));
@@ -194,11 +201,7 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
     if (out.failed.length) {
       say('err', t('candidate.bulk.partialFail', { done: out.done.length, failed: out.failed.length, defaultValue: '{{done}}개 처리 · {{failed}}개는 처리하지 못했어요(선택에 남겨 뒀어요)' }) as string);
     } else {
-      say('ok', kind === 'delete'
-        ? t('candidate.bulk.quickDeleted', { count: out.done.length, defaultValue: '{{count}}개를 삭제했어요' }) as string
-        : kind === 'reject'
-        ? t('candidate.bulk.rejected', { count: out.done.length, defaultValue: '{{count}}개를 버렸어요' }) as string
-        : t('candidate.bulk.registered', { count: out.done.length, defaultValue: '{{count}}개를 업무로 등록했어요' }) as string);
+      say('ok', t('candidate.bulk.registered', { count: out.done.length, defaultValue: '{{count}}개를 업무로 등록했어요' }) as string);
     }
   };
 
@@ -244,17 +247,20 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
     say('ok', t('candidate.registeredOne', { defaultValue: '업무로 등록했어요' }) as string, taskId ? openTaskAction(taskId) : undefined);
     if (taskId) onRegistered?.(taskId);
   });
-  const onReject = (id: number, reason: RejectReason) => act(id, 'reject', { reason }, null);
+  const trash = useCandidateTrash({
+    placement: 'screen',
+    onRemoved: (ids) => {
+      setItems((prev) => (prev ? prev.filter((c) => !ids.includes(c.id)) : prev));
+      setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
+    },
+    onRestored: () => { load(true); },
+  });
   // 맡기기 창이 후보를 업무로 등록한 순간 — 맡기기가 뒤에 실패해도 업무는 만들어졌으니 카드는 뺀다(창이 이어서 말한다)
   const cueHandoff = useCueHandoff(businessId, { onRegistered: (cid, taskId) => {
     drop(cid);
     say('ok', t('candidate.registeredOne', { defaultValue: '업무로 등록했어요' }) as string, openTaskAction(taskId));
     onRegistered?.(taskId);
   } });
-  // 휴지통 아이콘 — 사유 묻지 않고 바로 버린다(사유 «기타»). 버린 후보는 «이전 후보 보기» 에 기록으로 남는다.
-  const onQuickDelete = (id: number) => act(id, 'reject', { reason: 'other' },
-    t('candidate.quickDeleted', { defaultValue: '후보를 삭제했어요' }) as string);
-
   // 자동 → 수동 — 원래 설정 화면과 같은 문으로 그 설정 자체를 바꾼다(여기만의 사본을 두지 않는다 = 동기화)
   // autosave-exempt: 액션 버튼(누른 한 번이 곧 결과 — 같은 줄에 «되돌리기»)
   const [switching, setSwitching] = useState<string | null>(null);
@@ -367,7 +373,7 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
             onChangeSelected={setSelectedIds}
             members={members}
             mergeBlockedReason={mergeBlocked}
-            extraActions={<CandidateBulkActions selected={selectedRows} members={members} onFinished={onBulkFinished} />}
+            extraActions={<CandidateBulkActions selected={selectedRows} members={members} onFinished={onBulkFinished} onDelete={trash.remove} deleting={trash.busyIds.length > 0} />}
             onMerged={(ids, r) => {
               setItems((prev) => (prev ? prev.filter((c) => !ids.includes(c.id)) : prev));
               window.dispatchEvent(new CustomEvent('inbox:refresh'));
@@ -387,27 +393,23 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
                   id: c.id, title: c.title, description: c.description,
                   guessed_assignee: c.guessed_assignee ? { user_id: c.guessed_assignee.id, name: c.guessed_assignee.name || '' } : null,
                   guessed_due_date: c.guessed_due_date, similar_task_id: c.similar_task_id, status: 'pending',
+                  my_role: c.my_role, triage_basis: c.triage_basis, triage_owners: c.triage_owners,
                 }}
                 members={members}
                 myUserId={myUserId}
-                busy={busyId === c.id}
+                busy={busyId === c.id || trash.busyIds.includes(c.id)}
                 canAct={c.can_act}
                 selected={selectedIds.includes(c.id)}
                 onToggleSelect={c.can_act ? toggleSelect : undefined}
                 similarTitle={c.similar_task ? c.similar_task.title : (c.similar_task_id ? null : undefined)}
                 onRegister={onRegister}
                 onMerge={c.similar_task ? onMerge : undefined}
-                onReject={() => undefined}
-                onRejectReason={onReject}
-                onQuickDelete={onQuickDelete}
+                onDelete={trash.remove}
                 header={(<>
                   <SourceLine>
                     <SourceChip>{srcName}</SourceChip>
                     {where && <SourceWhere title={where}>{where}</SourceWhere>}
                     <Age>{ageText(c.extracted_at)}</Age>
-                    {!c.mine && c.triage_owner_names.length > 0 && (
-                      <Owner>{t('candidate.triagedBy', { defaultValue: '정리: {{name}}', name: c.triage_owner_names.join(', ') }) as string}</Owner>
-                    )}
                     {link && (
                       <ViewSource type="button" data-testid="candidate-view-source" onClick={() => navigate(link)}>
                         {t('candidate.viewSource', { defaultValue: '원문 보기' }) as string}
@@ -465,6 +467,7 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
         </List>
       )}
       {cueHandoff.dialog}
+      {trash.toast}
     </Wrap>
   );
 };
@@ -519,7 +522,6 @@ const SourceWhere = styled.span`
   min-width: 0; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #334155; font-weight: 600;
 `;
 const Age = styled.span`flex-shrink: 0; color: #94A3B8;`;
-const Owner = styled.span`flex-shrink: 0; color: #64748B;`;
 const ViewSource = styled.button`
   margin-left: auto; flex-shrink: 0; background: none; border: none; padding: 4px 0;
   font-size: 0.75rem; font-weight: 600; color: #0F766E; cursor: pointer;

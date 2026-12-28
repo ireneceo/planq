@@ -1,3 +1,4 @@
+import type { TriageFields } from '../../components/Candidates/triage';
 import type { ConvCare } from './careList';
 // Q Talk 응답 타입 정의 (실 API 응답 모양과 일치).
 // Mock 단계의 prefix `Mock*` 는 호환성 위해 유지 — 후속 사이클에서 일괄 rename 예정.
@@ -243,7 +244,7 @@ export interface MockConversation {
   is_team?: boolean;
 }
 
-export interface MockTaskCandidate {
+export interface MockTaskCandidate extends TriageFields {
   id: number;
   project_id: number | null;
   conversation_id?: number;

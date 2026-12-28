@@ -1,3 +1,4 @@
+import type { TriageFields } from '../components/Candidates/triage';
 import type { ConvCare } from '../pages/QTalk/careList';
 import { orderProjectsForMe } from '../utils/projectOrder';
 import { apiFetch } from '../contexts/AuthContext';
@@ -368,7 +369,7 @@ export interface ApiIssue {
   author?: { id: number; name: string };
 }
 
-export interface ApiTaskCandidate {
+export interface ApiTaskCandidate extends TriageFields {
   id: number;
   project_id: number | null;
   conversation_id: number | null;
@@ -905,14 +906,6 @@ export async function mergeCandidate(candidateId: number, targetTaskId: number):
     headers: { 'Content-Type': 'application/json' },
   });
   return handle<MergeResult>(res);
-}
-
-export async function rejectCandidate(candidateId: number): Promise<ApiTaskCandidate> {
-  const res = await apiFetch(`/api/projects/task-candidates/${candidateId}/reject`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-  });
-  return handle<ApiTaskCandidate>(res);
 }
 
 // ─────────────────────────────────────────────

@@ -1925,14 +1925,13 @@ router.get('/:businessId/email-threads/:id/task-candidates',
     try {
       const thread = await accessibleThread(req);
       if (!thread) return errorResponse(res, 'thread_not_found', 404);
-      const rows = await TaskCandidate.findAll({
+      const items = await require('../services/candidateAccess').authorizedJson(req.user, thread.business_id, await TaskCandidate.findAll({
         where: { email_thread_id: thread.id, status: 'pending',
           // 30일 지난 후보는 cron 이 숨긴다(candidateCleanup) — 대화방 패널과 같은 술어
           ...(req.query.include_hidden === 'true' ? {} : { hidden_at: null }) },
         include: [{ model: User, as: 'guessedAssignee', attributes: ['id', 'name'], required: false }],
         order: [['id', 'DESC']],
-      });
-      const items = rows.map((r) => r.toJSON());
+      }));
       await applyMemberDisplayName(items, thread.business_id, ['guessedAssignee']);
       return successResponse(res, items);
     } catch (err) { next(err); }
@@ -1949,6 +1948,8 @@ router.post('/:businessId/email-threads/:id/task-candidates/:cid/register', // a
       if (!thread) return errorResponse(res, 'thread_not_found', 404);
       const cand = await TaskCandidate.findOne({ where: { id: Number(req.params.cid), email_thread_id: thread.id } });
       if (!cand) return errorResponse(res, 'candidate_not_found', 404);
+      const denied = await require('../services/candidateAccess').actError(req.user, cand);   // 처리 권한 한 곳
+      if (denied) return errorResponse(res, denied.message, denied.code);
       const extractor = require('../services/task_extractor');
       // broadcast·알림·감사는 행동 계층(createTask)이 소유한다 — 여기서 또 쏘면 중복이다.
       const out = await extractor.registerCandidate(cand.id, req.user.id, req.body || {});
@@ -1971,6 +1972,8 @@ router.post('/:businessId/email-threads/:id/task-candidates/:cid/reject',
       if (!thread) return errorResponse(res, 'thread_not_found', 404);
       const cand = await TaskCandidate.findOne({ where: { id: Number(req.params.cid), email_thread_id: thread.id } });
       if (!cand) return errorResponse(res, 'candidate_not_found', 404);
+      const denied = await require('../services/candidateAccess').actError(req.user, cand);   // 처리 권한 한 곳
+      if (denied) return errorResponse(res, denied.message, denied.code);
       const extractor = require('../services/task_extractor');
       await extractor.rejectCandidate(cand.id, req.user.id);
       logAudit(req, { action: 'task_candidate.reject', targetType: 'task_candidate', targetId: cand.id, businessId: thread.business_id, oldValue: { title: cand.title, email_thread_id: thread.id } });

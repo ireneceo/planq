@@ -69,6 +69,7 @@ import { deleteTaskRequest } from '../../utils/taskDeleteError';
 import { placeCopiesBelow, copiedTask } from '../../utils/copyPlacement';
 import TaskCandidateCard from '../../components/Common/TaskCandidateCard';
 import { useMyCandidates } from '../../components/Candidates/useMyCandidates';
+import { useCandidateTrash } from '../../components/Candidates/useCandidateTrash';
 import i18nClient from '../../i18n';
 import { formatRRuleLabel } from '../../utils/recurrence';
 import WeeklyReviewModal from '../../components/QTask/WeeklyReviewModal';
@@ -651,7 +652,7 @@ const QTaskPage:React.FC=()=>{
   const[aiEstFlash,setAiEstFlash]=useState<Record<number,boolean>>({});
   const[requestedComments,setRequestedComments]=useState<CommentRow[]>([]);
   // 업무 후보 = «내가 정리할 것»(확인 필요·Q task 배지와 같은 서버 함수 · 2-C R10) + 실시간
-  const{candidates,setCandidates}=useMyCandidates(bizId??null,scope==='mine'&&tab==='all');
+  const{candidates,setCandidates,reloadCandidates}=useMyCandidates(bizId??null,scope==='mine'&&tab==='all');
   const[periodPickerOpen,setPeriodPickerOpen]=useState(false);
   const periodAnchorRef=React.useRef<HTMLButtonElement>(null);
   const[dailyProgress,setDailyProgress]=useState<{date:string;est_used:number;act_used:number}[]>([]);
@@ -1164,14 +1165,8 @@ const QTaskPage:React.FC=()=>{
       }
     }catch{reportSaveFail(t('candidate.registerWhat','업무 등록') as string);}
   };
-  // 운영 #46 — 채팅 후보 카드와 동일하게 거절도 지원 (공유 TaskCandidateCard 사용).
-  const rejectCandidate=async(candId:number,reason:string)=>{
-    try{
-      const r=await apiFetch(`${candidateBase(candId)}/reject`,{method:'POST',body:JSON.stringify({reason})});
-      if(r.ok||r.status===409||r.status===404)setCandidates(prev=>prev.filter(c=>c.id!==candId));
-      else reportSaveFail(t('candidate.rejectWhat','후보 거절') as string,r.status);
-    }catch{reportSaveFail(t('candidate.rejectWhat','후보 거절') as string);}
-  };
+  // 버리기 — 다섯 화면 공용(한 번 + 되돌리기). 옛 코드는 Content-Type 이 빠져 늘 400 이었다(2026-12-28)
+  const candTrash=useCandidateTrash({onRemoved:(ids)=>setCandidates(prev=>prev.filter(c=>!ids.includes(c.id))),onRestored:reloadCandidates});
 
   // 업무 종류별 선택 가능한 단계 목록
   // 드롭다운 옵션 라벨 — not_started 가 요청 업무면 task_requested 라벨 사용
@@ -3464,12 +3459,12 @@ const QTaskPage:React.FC=()=>{
                         candidate={{
                           id:c.id, title:c.title, description:c.description,
                           guessed_assignee:c.guessed_assignee?{user_id:c.guessed_assignee.id,name:c.guessed_assignee.name||''}:null,
-                          guessed_due_date:c.guessed_due_date,
+                          guessed_due_date:c.guessed_due_date,my_role:c.my_role,triage_basis:c.triage_basis,triage_owners:c.triage_owners,
                         }}
                         members={members.map(m=>({user_id:m.user_id,name:m.name}))}
                         myUserId={myId}
                         onRegister={(id,ov)=>registerCandidate(id,ov)}
-                        onReject={()=>undefined} onRejectReason={(id,r)=>rejectCandidate(id,r)} canAct={c.can_act}
+                        onDelete={candTrash.remove} busy={candTrash.busyIds.includes(c.id)} canAct={c.can_act}
                       />
                     </div>
                   ))}
@@ -3489,6 +3484,7 @@ const QTaskPage:React.FC=()=>{
               : <EmptyChart>{t('right.workspaceEmpty','아직 보여 줄 프로젝트 진척·이슈·메모가 없어요. 프로젝트에 연결된 업무가 생기면 여기에 모입니다.')}</EmptyChart>)}
             </>;
             })()}
+            {candTrash.toast}
           </RightScroll>
         </RightPanel>
       )}

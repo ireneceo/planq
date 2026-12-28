@@ -553,16 +553,18 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
                       id: c.id, title: c.title, description: c.description,
                       guessed_assignee: c.guessedAssignee ? { user_id: c.guessedAssignee.id, name: c.guessedAssignee.name } : null,
                       guessed_due_date: c.guessed_due_date, similar_task_id: c.similar_task_id,
+                      my_role: c.my_role, triage_basis: c.triage_basis, triage_owners: c.triage_owners,
                     };
                     return (
                       <TaskCandidateCard key={c.id} candidate={cd} members={noteTasks.members}
-                        onRegister={noteTasks.register} onReject={noteTasks.reject} busy={noteTasks.busy === c.id} />
+                        onRegister={noteTasks.register} onDelete={noteTasks.trash.remove} busy={noteTasks.busy === c.id || noteTasks.trash.busyIds.includes(c.id)} />
                     );
                   })}
                 </MemoTaskList>
               ) : (
                 !noteTasks.extracting && !noteTasks.notice && !noteTasks.error && <MemoSummaryHint>{t('page.tasks.emptyHint', '회의에서 실행할 업무를 Cue 가 찾아 후보로 제안합니다.')}</MemoSummaryHint>
               )}
+              {noteTasks.trash.toast}
               {/* 2026-10-15 — 음성 노트와 같은 «못 찾으면 한 줄로 Cue 에게» (메일 작업대 «한 줄 업무 등록» 과 같은 CueTaskBar) */}
               {businessId && (
                 <MemoTaskQuickAdd data-testid="qnote-task-quickadd">

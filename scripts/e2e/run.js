@@ -235,6 +235,7 @@ const SUITES = {
   attnswitchlabel: () => require('./canary-attn-switch-label'),   // 내 근태 스위치 3줄 — 글자를 눌러도 저장까지 되는가(2026-12-22)
   attnpromptroles: () => require('./canary-attn-prompt-roles'),   // 출근 묻기 창 역할별 — 대표 나만 끄기·설정 / 멤버 없음 / 플랫폼 관리 화면 없음(2026-12-07)
   candmerge: () => require('./canary-candidate-merge'),   // 업무 후보 합치기 — 체크·바·창·제안 띠·합친 뒤 DB (2026-12-07)
+  candowner: () => require('./canary-candidate-owner'),   // 업무 후보 — 왜 내 것·한 번에 버리기·되돌리기·남의 것은 개수만 (2026-12-28)
   chatfileextract: () => require('./canary-chat-file-extract'),   // 대화 내보내기 파일 «업무 찾기» 칸·창 3폭 · 대화 아닌 파일 대조군 (2026-12-17 · LLM 안 부름)
   landingfirst: () => require('./canary-landing-firstvisit'),   // 공개 페이지 캐시 없는 첫 방문 크래시(returnObjects 레이스)
   marketingtags: () => require('./canary-marketingtags'),   // 랜딩 마케팅 측정(GTM) — 랜딩·가입만 싣기·동의(한국 기본/그 밖 허용 전 0)·범위 밖 새로 읽기·가입 전환 1회·ID 스위치

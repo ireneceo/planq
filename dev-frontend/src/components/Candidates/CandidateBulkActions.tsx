@@ -1,7 +1,7 @@
 // 확인 필요 › 업무 후보 — 체크한 후보를 한꺼번에 정리 (2026-12-14 Irene «전체 삭제 수정 담당자지정 등 체크해서 설정하는 기능»)
 //
 //   합치기 바(CandidateMergeBar)의 선택 줄에 단추 두 개를 얹는다 — 바를 새로 그리지 않는다.
-//   - [버리기 ▾] 사유 4개 → 확인창(몇 개를 버리는지) → 후보마다 기존 POST /api/task-candidates/:id/reject
+//   - [삭제 N] 한 번 → 바로 지움 + 되돌리기 알림(useCandidateTrash · 2026-12-28 — 사유 메뉴·확인창을 없앴다)
 //   - [한꺼번에 등록] 창: 담당·기간을 «후보에 적힌 대로» 또는 하나로 정해 → 후보마다 기존 POST /:id/register
 //     (각각 업무 하나씩 — 하나로 합치기는 옆 [합쳐서 업무 만들기])
 //   ★ 새 서버 문은 없다 — 후보마다 같은 처리 문이라 권한·감사·알림·실시간 신호가 카드 한 장 처리와 같다.
@@ -15,10 +15,8 @@ import StandardModal from '../Common/StandardModal';
 import ModalActionButton from '../Common/ModalActionButton';
 import PlanQSelect from '../Common/PlanQSelect';
 import CalendarPicker from '../Common/CalendarPicker';
-import ConfirmDialog from '../Common/ConfirmDialog';
-import FloatingMenu from '../Common/FloatingMenu';
-import { REJECT_REASONS, hasTitleBlank } from '../Common/TaskCandidateCard';
-import type { CandidateMember, RejectReason } from '../Common/TaskCandidateCard';
+import { hasTitleBlank } from '../Common/TaskCandidateCard';
+import type { CandidateMember } from '../Common/TaskCandidateCard';
 import type { InboxCandidate } from './CandidateInbox';
 
 export interface BulkOutcome { done: number[]; gone: number[]; failed: number[] }
@@ -27,7 +25,10 @@ interface Props {
   selected: InboxCandidate[];
   members: CandidateMember[];
   /** 처리 끝 — 처리된 id(빼기)·사라진 id(남이 먼저 처리)·실패 id(남김) */
-  onFinished: (kind: 'reject' | 'delete' | 'register', out: BulkOutcome) => void;
+  onFinished: (out: BulkOutcome) => void;
+  /** 고른 후보 지우기 — 부모의 useCandidateTrash.remove */
+  onDelete: (ids: number[]) => void;
+  deleting?: boolean;
 }
 
 const KEEP = -1;          // 후보에 적힌 대로
@@ -48,12 +49,9 @@ async function runEach(ids: number[], path: string, body: (id: number) => unknow
   return out;
 }
 
-const CandidateBulkActions: React.FC<Props> = ({ selected, members, onFinished }) => {
+const CandidateBulkActions: React.FC<Props> = ({ selected, members, onFinished, onDelete, deleting }) => {
   const { t } = useTranslation('common');
   const [busy, setBusy] = useState(false);
-  const [reasonOpen, setReasonOpen] = useState(false);
-  const [confirmReason, setConfirmReason] = useState<RejectReason | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [regOpen, setRegOpen] = useState(false);
   const [assignee, setAssignee] = useState<number>(KEEP);
   const [dateMode, setDateMode] = useState<'keep' | 'set'>('keep');
@@ -61,8 +59,6 @@ const CandidateBulkActions: React.FC<Props> = ({ selected, members, onFinished }
   const [dueDate, setDueDate] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const dateRef = useRef<HTMLButtonElement | null>(null);
-
-  const reasonLabel = (r: RejectReason) => t(`candidate.rejectReason.${r}`, { defaultValue: { done: '이미 함', not_task: '업무 아님', duplicate: '중복', other: '기타' }[r] }) as string;
 
   const registrable = useMemo(() => selected.filter((c) => !hasTitleBlank(c.title)), [selected]);
   const blankCount = selected.length - registrable.length;
@@ -83,27 +79,6 @@ const CandidateBulkActions: React.FC<Props> = ({ selected, members, onFinished }
     if (startDate && dueDate && startDate !== dueDate) return `${fmt(startDate)} ~ ${fmt(dueDate)}`;
     return fmt(dueDate || startDate);
   })();
-
-  const doReject = async (reason: RejectReason) => {
-    setConfirmReason(null);
-    if (busy) return;
-    setBusy(true);
-    try {
-      const out = await runEach(selected.map((c) => c.id), 'reject', () => ({ reason }));
-      onFinished('reject', out);
-    } finally { setBusy(false); }
-  };
-
-  // 휴지통 — 카드의 휴지통과 같은 처리(사유 «기타» 로 바로 버림)를 고른 후보 전부에. 여러 개라 확인창 한 번(2026-12-21 Irene «등록·버리기 옆에도 통합 버리기 휴지통»)
-  const doDelete = async () => {
-    setConfirmDelete(false);
-    if (busy) return;
-    setBusy(true);
-    try {
-      const out = await runEach(selected.map((c) => c.id), 'reject', () => ({ reason: 'other' }));
-      onFinished('delete', out);
-    } finally { setBusy(false); }
-  };
 
   const openRegister = () => {
     setAssignee(KEEP); setDateMode('keep'); setStartDate(''); setDueDate('');
@@ -126,61 +101,19 @@ const CandidateBulkActions: React.FC<Props> = ({ selected, members, onFinished }
         };
       });
       setRegOpen(false);
-      onFinished('register', out);
+      onFinished(out);
     } finally { setBusy(false); }
   };
 
   return (
     <>
-      <ReasonWrap>
-        <BarBtn type="button" data-testid="candidate-bulk-reject" disabled={busy || !selected.length}
-          aria-haspopup="menu" aria-expanded={reasonOpen} onClick={() => setReasonOpen((v) => !v)}>
-          {t('candidate.discard', { defaultValue: '버리기' }) as string} ▾
-        </BarBtn>
-        {reasonOpen && (
-          <FloatingMenu onDismiss={() => setReasonOpen(false)}>
-            <ReasonMenu role="menu">
-              {REJECT_REASONS.map((r) => (
-                <ReasonItem key={r} type="button" role="menuitem" data-testid={`candidate-bulk-reject-${r}`}
-                  onClick={() => { setReasonOpen(false); setConfirmReason(r); }}>
-                  {reasonLabel(r)}
-                </ReasonItem>
-              ))}
-            </ReasonMenu>
-          </FloatingMenu>
-        )}
-      </ReasonWrap>
       <BarBtn type="button" data-testid="candidate-bulk-register" disabled={busy || !selected.length} onClick={openRegister}>
         {t('candidate.bulk.registerOpen', { defaultValue: '한꺼번에 등록' }) as string}
       </BarBtn>
-      <TrashBtn type="button" data-testid="candidate-bulk-delete" disabled={busy || !selected.length}
-        aria-label={t('candidate.bulk.quickDelete', { defaultValue: '고른 후보 한꺼번에 삭제' }) as string}
-        title={t('candidate.bulk.quickDelete', { defaultValue: '고른 후보 한꺼번에 삭제' }) as string}
-        onClick={() => setConfirmDelete(true)}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-        </svg>
-      </TrashBtn>
-
-      <ConfirmDialog
-        isOpen={confirmDelete}
-        onClose={() => setConfirmDelete(false)}
-        onConfirm={doDelete}
-        variant="danger"
-        title={t('candidate.bulk.quickDeleteTitle', { count: selected.length, defaultValue: '후보 {{count}}개를 삭제할까요?' }) as string}
-        message={t('candidate.bulk.quickDeleteMessage', { defaultValue: '사유를 묻지 않고 바로 버립니다.' }) as string}
-        confirmText={t('candidate.bulk.quickDeleteConfirm', { count: selected.length, defaultValue: '{{count}}개 삭제' }) as string}
-      />
-
-      <ConfirmDialog
-        isOpen={!!confirmReason}
-        onClose={() => setConfirmReason(null)}
-        onConfirm={() => confirmReason && doReject(confirmReason)}
-        variant="danger"
-        title={t('candidate.bulk.rejectTitle', { count: selected.length, defaultValue: '후보 {{count}}개를 버릴까요?' }) as string}
-        message={t('candidate.bulk.rejectMessage', { reason: confirmReason ? reasonLabel(confirmReason) : '', defaultValue: '사유 «{{reason}}» 로 버립니다. 버린 후보는 목록에서 빠지고 되돌릴 수 없어요.' }) as string}
-        confirmText={t('candidate.bulk.rejectConfirm', { count: selected.length, defaultValue: '{{count}}개 버리기' }) as string}
-      />
+      <DangerBtn type="button" data-testid="candidate-bulk-delete" disabled={busy || deleting || !selected.length}
+        onClick={() => onDelete(selected.map((c) => c.id))}>
+        {t('candidate.bulk.deleteN', { count: selected.length }) as string}
+      </DangerBtn>
 
       <StandardModal open={regOpen} onClose={() => !busy && setRegOpen(false)} size="md"
         title={t('candidate.bulk.registerTitle', { count: registrable.length, defaultValue: '후보 {{count}}개를 각각 업무로 등록' }) as string}
@@ -245,24 +178,9 @@ const BarBtn = styled.button`
   &:hover:not(:disabled) { background: #F8FAFC; } &:disabled { opacity: 0.5; cursor: not-allowed; }
   @media (max-width: 640px) { min-height: 44px; }
 `;
-// 카드 휴지통(TaskCandidateCard TrashBtn)과 같은 아이콘·색 — 높이는 같은 줄 버튼에 맞춰 늘린다(stretch), 테두리는 BarBtn 과 같게
-const TrashBtn = styled.button`
-  flex-shrink: 0; width: 30px; align-self: stretch; padding: 0; /* 높이는 같은 줄 BarBtn 에 맞춰 늘린다(stretch) — 따로 숫자를 두지 않는다(UI 규격 래칫) */ display: inline-flex; align-items: center; justify-content: center;
-  background: #FFF; border: 1px solid #CBD5E1; border-radius: 6px; color: #94A3B8; cursor: pointer;
-  &:hover:not(:disabled) { color: #EF4444; background: #FEF2F2; border-color: #FECACA; }
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
-  @media (max-width: 640px) { width: 44px; height: 44px; }
-`;
-const ReasonWrap = styled.span`position: relative; display: inline-flex;`;
-const ReasonMenu = styled.div`
-  min-width: 140px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12); padding: 4px; display: flex; flex-direction: column; z-index: 1000;
-`;
-const ReasonItem = styled.button`
-  text-align: left; padding: 8px 10px; min-height: 36px; background: transparent; border: none; border-radius: 6px;
-  font-size: 0.8125rem; color: #0F172A; cursor: pointer;
-  &:hover { background: #F1F5F9; }
-  @media (max-width: 640px) { min-height: 44px; }
+const DangerBtn = styled(BarBtn)`
+  color: #B91C1C;
+  &:hover:not(:disabled) { background: #FEF2F2; border-color: #FECACA; }
 `;
 const Hint = styled.div`font-size: 0.75rem; color: #64748B; line-height: 1.5; margin-bottom: 12px;`;
 const Row = styled.div`display: grid; grid-template-columns: 1fr 1fr; gap: 10px; @media (max-width: 480px) { grid-template-columns: 1fr; }`;

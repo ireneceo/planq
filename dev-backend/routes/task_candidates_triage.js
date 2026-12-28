@@ -3,11 +3,12 @@
 //   GET  /api/task-candidates?business_id=&scope=mine|all[&conversation_id|email_thread_id|qnote_session_id|project_id][&include_hidden=true]
 //        → { items, mine_count, all_count }  (scope=mine 의 수 = 확인 필요 todo 의 candidateCount — 같은 함수)
 //   POST /api/task-candidates/:id/register     { title?, assignee_id?, start_date?, due_date?, description? }
-//   POST /api/task-candidates/:id/reject       { reason: done|not_task|duplicate|other }
+//   POST /api/task-candidates/:id/reject       { reason? } — 한 번 눌러 버린다(사유는 선택 · 보내면 done|not_task|duplicate|other 만)
+//   POST /api/task-candidates/restore          { ids } — 내가 10분 안에 버린 것 되돌리기 → { restored, failed:[{id,code}] }
 //   POST /api/task-candidates/:id/merge-into   { task_id }  — 그 후보의 «비슷한 업무» 에만(임의 업무 합치기는 2-C 밖)
 //
 //   ★ 보기·처리 판정은 services/candidateAccess 한 곳(못 보면 404 · 볼 수 있지만 못 쓰면 403 · 이미 처리 409).
-//   ★ 정리 책임자는 배정이지 권한이 아니다 — 볼 수 있고 쓸 수 있으면 누구나 처리한다.
+//   ★ 처리는 권한자만(정리 책임자 · 뽑은 사람 · 대표·관리자·PM·메일함 책임자 — candidateAccess.authorityOf). 아니면 403 not_triage_owner (2026-12-28).
 //   ★ 처리 뒤 신호(candidate:updated + inbox:refresh)는 서비스(task_extractor)가 커밋 뒤에 한 번 쏜다.
 const express = require('express');
 const router = express.Router();
@@ -53,16 +54,18 @@ router.get('/', authenticateToken, async (req, res, next) => {
     const memo = ca.newMemo();
     const rows = await ca.listFor(req.user, businessId, { scope: 'all', filter, includeHidden: req.query.include_hidden === 'true', memo });
     const mineRows = rows.filter((c) => c._mine);
-    const pick = want === 'all' ? rows : mineRows;
-    const ids = new Set();
-    for (const c of pick) { if (c.guessed_assignee_user_id) ids.add(c.guessed_assignee_user_id); for (const o of c._owners || []) ids.add(o); }
-    const nm = await require('../services/displayName').getMemberNameMap(businessId, [...ids]);
-    const nameMap = new Map([...nm.entries()].map(([k, v]) => [Number(k), v.name || null]));
+    if (req.query.scope === 'others' && !Object.keys(filter).length) return errorResponse(res, 'source_required', 400);
+    // others = 개수만(출처 패널의 한 줄) · all = 내가 처리할 수 있는 것(볼 수만 있는 후보의 제목은 내보내지 않는다)
+    const pick = req.query.scope === 'others' ? [] : want === 'all' ? rows.filter((c) => c._role) : mineRows;
+    const others = rows.filter((c) => !c._role);
+    const nameMap = await ca.ownerNames(businessId, [...pick, ...others]);
+    // 권한 없는 후보 — 제목 없이 개수와 정리하는 사람 이름(최대 2명)만
+    const othersInfo = { others_count: others.length, others_owner_names: [...new Set(others.flatMap((c) => c._owners).map((id) => nameMap.get(Number(id))).filter(Boolean))].slice(0, 2) };
     const items = [];
     const adminLike = !!(scope.isOwner || scope.isAdmin || scope.isPlatformAdmin);
     for (const c of pick) items.push({ ...ca.serialize(c, nameMap, await similarOf(req.user, businessId, c)), auto_source: ca.autoSourceOf(c, req.user, { isAdmin: adminLike }) });
     await require('../services/cueAgent/candidateView').decorate(items, businessId);   // Cue 에이전트 표시 칸(S10) — 꺼지면 첫 줄에서 끝(DB 0)
-    return successResponse(res, { items, mine_count: mineRows.length, all_count: rows.length });
+    return successResponse(res, { items, mine_count: mineRows.length, all_count: rows.filter((c) => c._role).length, ...othersInfo });
   } catch (err) { next(err); }
 });
 
@@ -107,10 +110,35 @@ router.post('/:id/register', authenticateToken, async (req, res, next) => { // a
   } catch (err) { return fail(res, next, err); }
 });
 
+router.post('/restore', authenticateToken, async (req, res, next) => {
+  try {
+    const raw = (req.body || {}).ids;
+    const ids = Array.isArray(raw) ? [...new Set(raw.map(Number).filter((n) => Number.isInteger(n) && n > 0))] : [];
+    if (!ids.length || ids.length > 100) return errorResponse(res, 'candidate_count_invalid', 400);
+    const restored = [], failed = [];
+    for (const id of ids) {
+      try {
+        const cand = await TaskCandidate.findByPk(id);
+        const denied = await ca.actError(req.user, cand);
+        if (denied) { failed.push({ id, code: denied.message, status: denied.code }); continue; }
+        const out = await extractor.restoreCandidate(id, req.user.id);
+        logAudit(req, { action: 'task_candidate.restore', targetType: 'task_candidate', targetId: id, businessId: await ca.businessOf(cand), oldValue: { status: 'rejected', rejected_at: out.rejected_at }, newValue: { status: 'pending' } });
+        restored.push(id);
+      } catch (e) {
+        if (!e.http && e.message !== 'candidate_not_found') throw e;
+        failed.push({ id, code: e.message, status: e.http || 404 });
+      }
+    }
+    // 하나도 못 되돌렸으면 그 상태로 답한다 — 200 이면 «되돌렸다» 로 읽힌다
+    if (!restored.length) return res.status(failed[0].status).json({ success: false, message: failed[0].code, data: { restored, failed } });
+    return successResponse(res, { restored, failed });
+  } catch (err) { return next(err); }
+});
+
 router.post('/:id/reject', authenticateToken, async (req, res, next) => {
   try {
-    const reason = (req.body || {}).reason;
-    if (!extractor.REJECT_REASONS.includes(reason)) return errorResponse(res, 'invalid_reason', 400);
+    const reason = (req.body || {}).reason || null;
+    if (reason !== null && !extractor.REJECT_REASONS.includes(reason)) return errorResponse(res, 'invalid_reason', 400);
     const cand = await loadGated(req, res);
     if (!cand) return undefined;
     const out = await extractor.rejectCandidate(cand.id, req.user.id, reason);

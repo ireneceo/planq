@@ -2912,12 +2912,11 @@ router.get('/conversations/:convId/task-candidates', authenticateToken, async (r
     if (status !== 'all') where.status = status;
     // N+36 옵션 D — 기본은 hidden_at=null 만. ?include_hidden=true 시 모두 (이전 후보 보기 토글).
     if (req.query.include_hidden !== 'true') where.hidden_at = null;
-    const cands = await require('../services/candidateAccess').filterVisible(req.user, conversation.business_id, await TaskCandidate.findAll({
+    const candsJson = await require('../services/candidateAccess').authorizedJson(req.user, conversation.business_id, await TaskCandidate.findAll({
       where,
       include: [{ model: User, as: 'guessedAssignee', attributes: ['id', 'name', 'name_localized'], required: false }],
       order: [['extracted_at', 'DESC']],
     }));
-    const candsJson = cands.map((c) => c.toJSON());
     await applyMemberDisplayName(candsJson, conversation.business_id, ['guessedAssignee']);
     return successResponse(res, candsJson);
   } catch (err) { next(err); }
@@ -3007,17 +3006,16 @@ router.get('/:id/task-candidates', authenticateToken, async (req, res, next) => 
     if (error) return errorResponse(res, error.message, error.code);
     if (role === 'client') return errorResponse(res, 'forbidden', 403);
     const status = req.query.status || 'pending';
-    // 볼 수 있는 것만 — 대화 후보는 그 방 참여(access_scope), 노트는 뽑은 사람·주인, 메일은 계정(services/candidateAccess · 2-C R6)
+    // 내가 처리할 권한이 있는 것만(2026-12-28 — 남의 것은 화면이 개수만 따로 묻는다) — 대화 후보는 그 방 참여(access_scope), 노트는 뽑은 사람·주인, 메일은 계정(services/candidateAccess · 2-C R6)
     const where = { project_id: project.id };
     if (status !== 'all') where.status = status;
     // N+36 옵션 D — 기본 hidden_at=null. ?include_hidden=true 시 모두.
     if (req.query.include_hidden !== 'true') where.hidden_at = null;
-    const cands = await require('../services/candidateAccess').filterVisible(req.user, project.business_id, await TaskCandidate.findAll({
+    const candsJson = await require('../services/candidateAccess').authorizedJson(req.user, project.business_id, await TaskCandidate.findAll({
       where,
       include: [{ model: User, as: 'guessedAssignee', attributes: ['id', 'name', 'name_localized'] }],
       order: [['extracted_at', 'DESC']],
     }));
-    const candsJson = cands.map((c) => c.toJSON());
     await applyMemberDisplayName(candsJson, project.business_id, ['guessedAssignee']);
     return successResponse(res, candsJson);
   } catch (err) { next(err); }

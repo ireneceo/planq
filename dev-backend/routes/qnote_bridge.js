@@ -32,6 +32,11 @@ function broadcast(req, businessId, event, payload) {
 const noteAccess = require('../services/noteCandidateAccess');
 async function isNoteOwner(req, businessId, sid) { return noteAccess.isNoteOwner(req.user.id, businessId, sid); }
 async function canHandleNoteCandidate(req, businessId, sid, cand) { return noteAccess.canHandleNoteCandidate(req.user.id, cand); }
+// 처리 권한 한 곳(candidateAccess) — 뽑은 사람·주인이 모두 빈 옛 행만 위 q-note 주인 확인으로 끝낸다
+async function noteActError(req, cand) {
+  if (!cand.extracted_by_user_id && !cand.owner_user_id) return null;
+  return require('../services/candidateAccess').actError(req.user, cand);
+}
 
 // POST extract-tasks — Q Note 세션 text 에서 업무 후보 추출
 router.post('/:businessId/qnote-sessions/:sid/extract-tasks',
@@ -89,15 +94,21 @@ router.get('/:businessId/qnote-sessions/:sid/task-candidates',
       let ownerCache;
       const legacyOwner = async () => { if (ownerCache === undefined) ownerCache = await isNoteOwner(req, businessId, sid); return ownerCache; };
       const me = Number(req.user.id);
-      const items = [];
+      const mine = [];
       for (const r of rows) {
         let ok;
         if (Number(r.extracted_by_user_id) === me) ok = true;
         else if (r.owner_user_id) ok = Number(r.owner_user_id) === me;
         else if (r.extracted_by_user_id) ok = false;
-        else ok = await legacyOwner();
-        if (ok) items.push(r.toJSON());
+        else {
+          ok = await legacyOwner();
+          // 뽑은 사람·주인이 둘 다 빈 옛 행 — q-note 가 주인이라 확인했으면 적어 둔다. 안 적으면 공용 버리기 문이 주인을 403 으로 막는다(2026-12-28)
+          if (ok) await TaskCandidate.update({ owner_user_id: me }, { where: { id: r.id, owner_user_id: null, extracted_by_user_id: null } });
+        }
+        if (ok) mine.push(r);
       }
+      // «왜 내 것인가» 칸까지 다섯 화면이 같은 함수로 싣는다
+      const items = await require('../services/candidateAccess').authorizedJson(req.user, businessId, mine);
       await applyMemberDisplayName(items, businessId, ['guessedAssignee']);
       return successResponse(res, items);
     } catch (err) { next(err); }
@@ -114,6 +125,8 @@ router.post('/:businessId/qnote-sessions/:sid/task-candidates/:cid/register',
       // tenant 격리 — 후보가 이 워크스페이스 + 이 세션 소속인지 확인 (cross-tenant IDOR 차단)
       const cand = await TaskCandidate.findOne({ where: { id: Number(req.params.cid), qnote_session_id: sid, business_id: businessId } });
       if (!cand || !(await canHandleNoteCandidate(req, businessId, sid, cand))) return errorResponse(res, 'candidate_not_found', 404);
+      const denied = await noteActError(req, cand);
+      if (denied) return errorResponse(res, denied.message, denied.code);
       const extractor = require('../services/task_extractor');
       // broadcast·알림·감사는 행동 계층(createTask)이 소유한다 — 여기서 또 쏘면 중복이다.
       const out = await extractor.registerCandidate(cand.id, req.user.id, req.body || {});
@@ -136,6 +149,8 @@ router.post('/:businessId/qnote-sessions/:sid/task-candidates/:cid/reject',
       const sid = Number(req.params.sid);
       const cand = await TaskCandidate.findOne({ where: { id: Number(req.params.cid), qnote_session_id: sid, business_id: businessId } });
       if (!cand || !(await canHandleNoteCandidate(req, businessId, sid, cand))) return errorResponse(res, 'candidate_not_found', 404);
+      const denied = await noteActError(req, cand);
+      if (denied) return errorResponse(res, denied.message, denied.code);
       const extractor = require('../services/task_extractor');
       await extractor.rejectCandidate(cand.id, req.user.id);
       return successResponse(res, { id: cand.id, status: 'rejected' });

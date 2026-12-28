@@ -1,3 +1,4 @@
+import type { TriageFields } from '../components/Candidates/triage';
 import { apiFetch, getAccessToken } from '../contexts/AuthContext';
 import { deviceInfo, getDeviceId } from './recorderDevice';
 import type { RecorderDeviceKind, RecorderPlatform } from './recorderDevice';
@@ -362,7 +363,7 @@ export async function deleteNoteAsk(sessionId: number, askId: number): Promise<v
 }
 
 // ─── N+88 Q Note ↔ Q Task 브릿지 (Node API — /api/businesses) ───
-export interface NoteTaskCandidate {
+export interface NoteTaskCandidate extends TriageFields {
   id: number;
   title: string;
   description?: string | null;
@@ -394,12 +395,6 @@ export async function registerNoteCandidate(businessId: number, sessionId: numbe
   });
   const j = await r.json();
   if (!j.success) throw new Error(j.message || 'register_failed');
-}
-
-export async function rejectNoteCandidate(businessId: number, sessionId: number, candidateId: number): Promise<void> {
-  const r = await apiFetch(`/api/businesses/${businessId}/qnote-sessions/${sessionId}/task-candidates/${candidateId}/reject`, { method: 'POST' });
-  const j = await r.json();
-  if (!j.success) throw new Error(j.message || 'reject_failed');
 }
 
 export async function revokeSessionShareToken(sessionId: number): Promise<void> {

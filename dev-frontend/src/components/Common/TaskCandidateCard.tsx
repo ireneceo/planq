@@ -6,13 +6,10 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import PlanQSelect from './PlanQSelect';
 import CalendarPicker from './CalendarPicker';
-import FloatingMenu from './FloatingMenu';
+import { TriageLine } from '../Candidates/triage';
+import type { TriageFields } from '../Candidates/triage';
 
-// 버린 사유 — 서버 화이트리스트와 같은 순서(task_extractor.REJECT_REASONS · 2-C R9)
-export const REJECT_REASONS = ['done', 'not_task', 'duplicate', 'other'] as const;
-export type RejectReason = typeof REJECT_REASONS[number];
-
-export interface CandidateData {
+export interface CandidateData extends TriageFields {
   id: number;
   title: string;
   description?: string | null;
@@ -38,7 +35,8 @@ interface Props {
   myUserId?: number;
   onRegister: (id: number, overrides: RegisterOverrides) => void;
   onMerge?: (id: number) => void;
-  onReject: (id: number) => void;
+  /** 휴지통 — 한 번 누르면 바로 버린다(되돌리기는 useCandidateTrash 알림 · 2026-12-28 Irene «버리기 누르고 또 누르게 하니까 불편») */
+  onDelete: (id: number) => void;
   busy?: boolean; // 부모가 제출 중 표시
   // 합치기 체크박스(CandidateMergeBar 와 같이) — onToggleSelect 를 주면 제목 왼쪽에 체크박스가 생긴다
   selected?: boolean;
@@ -48,12 +46,8 @@ interface Props {
   header?: React.ReactNode;
   /** false 면 처리 버튼을 숨긴다(볼 수만 있는 사람 — 서버 can_act) */
   canAct?: boolean;
-  /** 주면 [버리기 ▾] 가 사유 4개 메뉴를 연다(고르면 즉시 버린다 — 메뉴가 한 단계 확인 역할) */
-  onRejectReason?: (id: number, reason: RejectReason) => void;
   /** 비슷한 업무 제목 — 주면 [기존 업무에 합치기] 와 그 제목 줄을 보인다 */
   similarTitle?: string | null;
-  /** 주면 제목 줄 오른쪽에 휴지통 아이콘 — 누르면 사유 묻지 않고 바로 버린다(2026-12-14 Irene «바로 누르면 삭제되는 아이콘») */
-  onQuickDelete?: (id: number) => void;
 }
 
 const NO_ASSIGNEE = 0;
@@ -62,7 +56,7 @@ const NO_ASSIGNEE = 0;
 //   (2026-12-14 Irene «[   ] 작성 이런 이름이 있어» — 빈칸이 그대로 업무 이름이 되던 것)
 export const hasTitleBlank = (title: string | null | undefined) => /\[\s*\]/.test(String(title || ''));
 
-const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRegister, onMerge, onReject, busy, selected, onToggleSelect, header, canAct = true, onRejectReason, similarTitle, onQuickDelete }) => {
+const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRegister, onMerge, onDelete, busy, selected, onToggleSelect, header, canAct = true, similarTitle }) => {
   const { t } = useTranslation('common');
   const [title, setTitle] = useState<string>(candidate.title || '');
   const [assigneeId, setAssigneeId] = useState<number | null>(candidate.guessed_assignee?.user_id ?? null);
@@ -71,7 +65,6 @@ const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRe
   const [pickerOpen, setPickerOpen] = useState(false);
   const dateAnchorRef = useRef<HTMLButtonElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [reasonOpen, setReasonOpen] = useState(false);
   const doneState = candidate.status && candidate.status !== 'pending' ? candidate.status : null;
 
   const assigneeOptions = useMemo(() => {
@@ -126,6 +119,7 @@ const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRe
   return (
     <Card $selected={!!selected}>
       {header}
+      <TriageLine row={candidate} />
       <TitleRow>
         {onToggleSelect && (
           <SelectBox type="checkbox" checked={!!selected} onChange={() => onToggleSelect(candidate.id)}
@@ -134,11 +128,11 @@ const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRe
         <TitleInput value={title} onChange={(e) => setTitle(e.target.value)} readOnly={!canAct} $blank={titleBlank}
           data-testid="candidate-title" aria-invalid={titleBlank || undefined}
           placeholder={t('candidate.titlePlaceholder', { defaultValue: '업무 제목' }) as string} spellCheck={false} />
-        {canAct && onQuickDelete && (
+        {canAct && (
           <TrashBtn type="button" data-testid="candidate-quick-delete" disabled={!!busy}
             aria-label={t('candidate.quickDelete', { defaultValue: '이 후보 바로 삭제' }) as string}
             title={t('candidate.quickDelete', { defaultValue: '이 후보 바로 삭제' }) as string}
-            onClick={() => onQuickDelete(candidate.id)}>
+            onClick={() => onDelete(candidate.id)}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
             </svg>
@@ -196,28 +190,6 @@ const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRe
             {similarTitle ? t('candidate.mergeInto', { defaultValue: '기존 업무에 합치기' }) as string : t('candidate.merge', { defaultValue: '내용 추가' }) as string}
           </SecondaryBtn>
         )}
-        {onRejectReason ? (
-          <ReasonWrap>
-            <GhostBtn type="button" data-testid="candidate-reject" aria-haspopup="menu" aria-expanded={reasonOpen}
-              onClick={() => setReasonOpen((v) => !v)}>
-              {t('candidate.discard', { defaultValue: '버리기' }) as string} ▾
-            </GhostBtn>
-            {reasonOpen && (
-              <FloatingMenu onDismiss={() => setReasonOpen(false)}>
-                <ReasonMenu role="menu" onMouseLeave={() => setReasonOpen(false)}>
-                  {REJECT_REASONS.map((r) => (
-                    <ReasonItem key={r} type="button" role="menuitem" data-testid={`candidate-reject-${r}`}
-                      onClick={() => { setReasonOpen(false); onRejectReason(candidate.id, r); }}>
-                      {t(`candidate.rejectReason.${r}`, { defaultValue: { done: '이미 함', not_task: '업무 아님', duplicate: '중복', other: '기타' }[r] }) as string}
-                    </ReasonItem>
-                  ))}
-                </ReasonMenu>
-              </FloatingMenu>
-            )}
-          </ReasonWrap>
-        ) : (
-          <GhostBtn type="button" onClick={() => onReject(candidate.id)} title={t('candidate.rejectHint', { defaultValue: '이 후보를 모두에게서 제거합니다 (개인 거절 아님)' }) as string}>{t('candidate.reject', { defaultValue: '삭제' }) as string}</GhostBtn>
-        )}
       </Actions>)}
     </Card>
   );
@@ -261,7 +233,7 @@ const TitleInput = styled.input<{ $blank?: boolean }>`
 `;
 const TrashBtn = styled.button`
   flex-shrink: 0; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
-  background: transparent; border: none; border-radius: 6px; color: #94A3B8; cursor: pointer;
+  background: transparent; border: none; border-radius: 6px; color: #64748B; cursor: pointer;
   &:hover:not(:disabled) { color: #EF4444; background: #FEF2F2; }
   &:disabled { opacity: 0.4; cursor: not-allowed; }
   @media (max-width: 640px) { width: 44px; height: 44px; }  /* 폰 터치 44 */
@@ -295,21 +267,4 @@ const SecondaryBtn = styled.button`
   font-size: 0.75rem; font-weight: 600; cursor: pointer; &:hover { background: #F8FAFC; }
 
   @media (max-width: 640px) { min-height: 44px; }  /* 폰 터치 44 (2-C R10) */
-`;
-const GhostBtn = styled.button`
-  padding: 6px 14px; background: transparent; color: #94A3B8; border: none; border-radius: 6px;
-  font-size: 0.75rem; font-weight: 500; cursor: pointer; &:hover { color: #EF4444; }
-
-  @media (max-width: 640px) { min-height: 44px; }  /* 폰 터치 44 (2-C R10) */
-`;
-const ReasonWrap = styled.span`position: relative; display: inline-flex;`;
-const ReasonMenu = styled.div`
-  min-width: 140px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12); padding: 4px; display: flex; flex-direction: column; z-index: 1000;
-`;
-const ReasonItem = styled.button`
-  text-align: left; padding: 8px 10px; min-height: 36px; background: transparent; border: none; border-radius: 6px;
-  font-size: 0.8125rem; color: #0F172A; cursor: pointer;
-  &:hover { background: #F1F5F9; }
-  @media (max-width: 640px) { min-height: 44px; }
 `;

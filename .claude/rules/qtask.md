@@ -11,6 +11,8 @@ paths:
   - "dev-frontend/src/components/QTask/**"
   - "dev-frontend/src/utils/taskLabel.ts"
   - "dev-frontend/src/pages/Todo/**"
+  - "dev-frontend/src/components/Candidates/**"
+  - "dev-backend/services/candidateAccess.js"
   - "dev-frontend/src/pages/QProject/**"
 ---
 
@@ -148,3 +150,8 @@ paths:
 > - 칸 폭: 값 0~1개 반 칸, 2개 이상(또는 내 시간 칸) 한 줄 전체. 새 드문 항목을 더하면 `OPT_ORDER`·`LABEL_KEY`·`detail.meta.add.*`·`optHas`·`optCanAdd` 를 같이 채운다.
 
 > **잘린 업무 제목은 말풍선으로 (2026-12-22, Irene)** — 목록·칸반·프로젝트 업무·팝아웃 제목에 `data-full-title` 만 단다(`Common/TitleHoverTip` 이 화면에 하나 · 잘렸을 때만 뜸). 브라우저 `title` 을 같이 달지 않는다(두 개가 겹친다).
+
+## 업무 후보 — 권한자에게만 · 한 번에 버리기 (2026-12-28 · D117 · `docs/CANDIDATE_OWNER_DESIGN.md`)
+- 누구 것인지·누가 처리하는지는 `services/candidateAccess`(`triageOf`·`authorityOf`) 한 곳. 담당은 **이름으로 한 사람이 확인될 때만** — 역할·말한 사람으로 짐작해 채우지 않는다. «볼 수 있는 전원» 단계를 다시 넣지 않는다.
+- 후보를 보이는 새 화면은 `TaskCandidateCard`(«왜 내 것» 줄 포함) + `useCandidateTrash`(한 번 + 되돌리기) + 권한 없는 것은 `OthersLine`(개수만).
+- 처리 문을 새로 내면 `candidateAccess.actError` 를 건다. 회귀 `dev-backend/scripts/check-candidate-owner.js` · `--suite candowner`.

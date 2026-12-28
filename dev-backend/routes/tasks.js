@@ -2633,9 +2633,9 @@ router.get('/extracted-candidates', authenticateToken, async (req, res, next) =>
     const candScope = await getScope(req.user.id, businessId, req.user.platform_role);
     if (!isMemberOrAbove(candScope)) return errorResponse(res, 'forbidden', 403);
     // 보기 판정은 services/candidateAccess 한 곳(2-C R1) — 프로젝트 없는 대화 후보도 나온다(R6: 옛 코드는 project_id 로 좁혀 빠뜨렸다).
-    //   새 화면은 GET /api/task-candidates?scope=mine 을 쓴다. 이 문은 옛 번들 호환(볼 수 있는 전부, 최신 20).
+    //   새 화면은 GET /api/task-candidates?scope=mine 을 쓴다. 이 문은 옛 번들 호환(처리 권한이 있는 것, 최신 20).
     const ca = require('../services/candidateAccess');
-    const rows = (await ca.listFor(req.user, businessId, { scope: 'all', includeHidden: req.query.include_hidden === 'true' })).slice(0, 20);
+    const rows = (await ca.listFor(req.user, businessId, { scope: 'all', includeHidden: req.query.include_hidden === 'true' })).filter((c) => c._role).slice(0, 20);
     const nm = await require('../services/displayName').getMemberNameMap(businessId, rows.map((c) => c.guessed_assignee_user_id));
     const candsJson = rows.map((c) => {
       const j = ca.serialize(c, new Map([...nm.entries()].map(([k, v]) => [Number(k), v.name || null])));

@@ -3591,6 +3591,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                       guessed_assignee: c.guessedAssignee ? { user_id: c.guessedAssignee.id, name: c.guessedAssignee.name } : null,
                       guessed_due_date: c.guessed_due_date,
                       similar_task_id: c.similar_task_id,
+                      my_role: c.my_role, triage_basis: c.triage_basis, triage_owners: c.triage_owners,
                     };
                     return (
                       <TaskCandidateCard
@@ -3599,8 +3600,8 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                         members={noteTasks.members}
                         myUserId={user?.id ? Number(user.id) : undefined}
                         onRegister={noteTasks.register}
-                        onReject={noteTasks.reject}
-                        busy={noteTasks.busy === c.id}
+                        onDelete={noteTasks.trash.remove}
+                        busy={noteTasks.busy === c.id || noteTasks.trash.busyIds.includes(c.id)}
                       />
                     );
                   })}
@@ -3608,6 +3609,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
               ) : (
                 !noteTasks.extracting && !noteTasks.notice && !noteTasks.error && <SummaryEmptyText>{t('page.tasks.emptyHint', '회의에서 실행할 업무를 Cue 가 찾아 후보로 제안합니다.')}</SummaryEmptyText>
               )}
+              {noteTasks.trash.toast}
               {!tasksCollapsed && businessId && (
                 <TaskQuickAdd data-testid="qnote-task-quickadd">
                   <TaskQuickAddHint>{t('page.tasks.quickAdd', '빠진 업무는 Cue 에게 한 줄로 말해 바로 추가하세요.')}</TaskQuickAddHint>

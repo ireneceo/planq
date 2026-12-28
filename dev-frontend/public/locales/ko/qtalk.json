@@ -333,8 +333,8 @@
     },
     "inProject": "소속",
     "banner": {
-      "candidatesPending_one": "업무 후보 1개가 확인 대기 중이에요 — 우측 패널에서 등록하거나 거절해주세요",
-      "candidatesPending_other": "업무 후보 {{count}}개가 확인 대기 중이에요 — 우측 패널에서 등록하거나 거절해주세요",
+      "candidatesPending_one": "업무 후보 1개가 확인 대기 중이에요 — 우측 패널에서 등록하거나 지워 주세요",
+      "candidatesPending_other": "업무 후보 {{count}}개가 확인 대기 중이에요 — 우측 패널에서 등록하거나 지워 주세요",
       "dismiss": "닫기"
     },
     "card": {

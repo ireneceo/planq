@@ -404,8 +404,8 @@
     },
     "inProject": "Project",
     "banner": {
-      "candidatesPending_one": "1 task candidate waiting — register or reject it in the right panel",
-      "candidatesPending_other": "{{count}} task candidates waiting — register or reject them in the right panel",
+      "candidatesPending_one": "1 task candidate waiting — register or delete it in the right panel",
+      "candidatesPending_other": "{{count}} task candidates waiting — register or delete them in the right panel",
       "dismiss": "Dismiss"
     },
     "card": {

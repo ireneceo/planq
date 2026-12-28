@@ -1666,6 +1666,11 @@ post_restart_backfills() {
     prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-signature-visibility-floor.js --apply 2>&1 | grep -E 'sig-vis-floor' | tail -4" \
       || warn "서명 공개 범위 바닥 적용 실패(남은 L1 있음) — node scripts/migrate-signature-visibility-floor.js --apply 수동 재실행"
   fi
+  # 2026-12-28 업무 후보 — 역할로 짐작한 옛 담당 비우기(대기 후보만 · 멱등 · docs/CANDIDATE_OWNER_DESIGN.md). 재시작 뒤 — 새 코드는 역할로 담당을 정하지 않는다.
+  if [ "$DRY_RUN" != true ]; then
+    prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/clear-candidate-role-guess.js --apply 2>&1 | grep -E 'cand-role-guess' | tail -4" \
+      || warn "업무 후보 역할 추정 비우기 실패 — node scripts/clear-candidate-role-guess.js --apply 수동 재실행"
+  fi
   # 남은 옛 부호화 0건 단언 — 운영엔 health-check 가 없어 노란 줄 하나로 묻히지 않게 빨간 줄로(Fable 권고 ③).
   [ "$DRY_RUN" = true ] && return 0
   local LEFT

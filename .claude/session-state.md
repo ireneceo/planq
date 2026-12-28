@@ -1,3 +1,10 @@
+### ✅ 업무 후보 — PM·관리자에게만 · «왜 내 것» 한 줄 · 한 번에 버리기 + 되돌리기 (방 01ee3f69 · 2026-12-28 · [Opus] 구현 · [Fable] 설계+완료 검증 PASS(3회차) · 결정 D117)
+- 정본 `docs/CANDIDATE_OWNER_DESIGN.md`. 판정 `services/candidateAccess`(triageOf·authorityOf) 한 곳 · 화면 `components/Candidates/triage`·`useCandidateTrash`
+- 검사: `node dev-backend/scripts/check-candidate-owner.js` 50 · `run.js --suite candowner`(한 폭씩 `OWNER_VP=390` — 같은 계정으로 둘을 동시에 돌리면 헛빨강) 40/31/33
+- 배포 때 `deploy-planq.sh` 가 옛 역할 추정 담당을 한 번 비운다(대기 후보만 · 이름으로 맞은 것도 섞여 비워질 수 있음 → PM·관리자에게 감 · 로그에 후보:담당)
+- 다음 할 일: 담당 인식률 7.5%(465건 중 35) — 이름 원문·매칭 실패를 2주 잰 뒤 따로 설계 · 목록 맨 끝 카드 «등록» 이 알림에 12초 가려짐(비차단) · Q mail·Q note 긴 목록 미측정
+- 확인용 후보 3건: ws6 대화방 8070 «[확인용] 후보 책임자»
+
 ### ✅ 추가 인원 요금 — 요금표에 표시 · Pro 3,900원 (방 16e5a1b4 · 2026-12-28 · [Opus] 구현 · [Fable] 단가 판정 + 완료 검증 FAIL→PASS · 결정 D116)
 - 한 것: 요금표·설정 비교표 칸마다 «6명째부터 4,900 · 11명째부터 3,900 · Starter 6,900(최대 3명)» · Pro 단가 4,900→3,900원($5→$4) · 요금제를 바꾸는 청구서는 쓰는 자리로 추가 인원을 다시 셈(Basic 10명→Pro 98,500→79,000). 검사 `check-starter-seats` 77 · `run.js --suite starterseats` 실패 0
 - 배포 때: 옛 단가가 실린 미결제 청구는 배포 스크립트의 `backfill-pending-addon-sync.js --apply` 가 저절로 새 금액으로 맞춘다(입금 통보한 청구는 그대로) — 배포 기록에서 바뀐 건수만 본다. 운영 DB 는 확인 못 함

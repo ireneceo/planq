@@ -14,6 +14,7 @@ import { useIsNarrow } from '../../hooks/useMediaQuery';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import TaskCandidateCard from '../../components/Common/TaskCandidateCard';
+import { OthersLine } from '../../components/Candidates/triage';
 import CandidateMergeBar from '../../components/Common/CandidateMergeBar';
 import type { RegisterCandidateOverrides, MergeRegisterResult } from '../../services/qtalk';
 import NoteThread from '../../components/Common/NoteThread';
@@ -48,6 +49,8 @@ interface Props {
   // 후보 여러 개 → 업무 하나로 합친 뒤 (CandidateMergeBar) — 주면 카드에 체크박스가 생긴다
   onMergedCandidates?: (candidateIds: number[], result: MergeRegisterResult) => void;
   onRejectCandidate: (id: number) => void;
+  rejectBusyIds?: number[];
+  candidateToast?: React.ReactNode;
   onAddIssue: (body: string) => void;
   onUpdateIssue: (id: number, body: string) => void;
   onDeleteIssue: (id: number) => void;
@@ -70,7 +73,7 @@ const RightPanel: React.FC<Props> = ({
   project, activeConversationId, conversations, tasks, notes, issues, candidates, collapsed, onToggleCollapsed,
   width, onResizeStart,
   showHiddenCandidates = false, onToggleHiddenCandidates,
-  onRegisterCandidate, onMergeCandidate, onRejectCandidate, onMergedCandidates,
+  onRegisterCandidate, onMergeCandidate, onRejectCandidate, rejectBusyIds, candidateToast, onMergedCandidates,
   onAddIssue, onUpdateIssue, onDeleteIssue, onAddNote,
   businessId = null, members = [], activeConv = null, extracting = false,
   onOpenExtract, onToggleAutoExtract, onOpenTask,
@@ -268,7 +271,7 @@ const RightPanel: React.FC<Props> = ({
           <WorkbenchSection
             title={t('right.candidates.title', '업무 후보') as string}
             count={candidates.length}
-            defaultOpen={candidates.length > 0}
+            /* 늘 펼쳐 연다(2026-12-28) — 목록보다 칸이 먼저 떠서 «처음 0개» 로 접힌 채 굳고, 그 안의 후보·«다른 사람이 정리할 N건» 이 안 보였다 */
             action={onOpenExtract ? (
               <AiAssistButton
                 onClick={onOpenExtract} cueAction="task_extraction"
@@ -299,9 +302,7 @@ const RightPanel: React.FC<Props> = ({
                 )}
               </AutoRow>
             )}
-            {candidates.length === 0 ? (
-              <WorkbenchEmptyRow>{t('right.candidates.empty', 'Cue 가 대화에서 할 일을 찾으면 여기에 나타납니다.') as string}</WorkbenchEmptyRow>
-            ) : (
+            {candidates.length > 0 && (
               <>
                 {onMergedCandidates && (
                   <CandidateMergeBar
@@ -320,15 +321,19 @@ const RightPanel: React.FC<Props> = ({
                     myUserId={myUserId}
                     onRegister={(id, o) => { onRegisterCandidate(id, o); setTasksKey((k) => k + 1); }}
                     onMerge={onMergeCandidate}
-                    onReject={onRejectCandidate}
+                    onDelete={onRejectCandidate}
+                    busy={rejectBusyIds?.includes(c.id)}
                     selected={mergeSel.includes(c.id)}
                     onToggleSelect={onMergedCandidates ? (id) => setMergeSel((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])) : undefined}
                   />
                 ))}
               </>
             )}
+            <OthersLine businessId={businessId} source={project?.id ? { project_id: project.id } : { conversation_id: activeConversationId }}
+              empty={candidates.length === 0 ? <WorkbenchEmptyRow>{t('right.candidates.empty', 'Cue 가 대화에서 할 일을 찾으면 여기에 나타납니다.') as string}</WorkbenchEmptyRow> : null} />
           </WorkbenchSection>
         )}
+        {candidateToast}
 
         {/* 업무 — 프로젝트 업무 / 내 할 일 / 요청한 업무 (Q mail 과 같은 컴포넌트) */}
         {!isClient && businessId && (project?.id || activeConversationId) && (

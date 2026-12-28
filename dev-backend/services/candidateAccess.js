@@ -80,7 +80,7 @@ async function visibleIn(memo, ctx, c) {
   return !!c.project_id && canSeeProject(ctx.scope, c.project_id);
 }
 
-// 처리할 수 있나(볼 수 있다는 전제) — 옛 처리 라우트 문턱과 같다(R5)
+// 메뉴·프로젝트 문턱(볼 수 있다는 전제 · R5) — 처리 권한 전체는 authorityOf
 function canActIn(ctx, c) {
   if (!ctx.member) return false;
   const src = sourceOf(c);
@@ -105,7 +105,7 @@ function liveThreadWhere(bid, id) {
   return { business_id: bid, status: { [Op.notIn]: ['archived', 'spam'] }, ...(id ? { id: Number(id) } : {}) };
 }
 
-async function loadPending(businessId, { includeHidden = false, filter = {}, statusAll = false } = {}) {
+async function loadPending(businessId, { includeHidden = false, filter = {}, statusAll = false, anyMail = false } = {}) {
   const { TaskCandidate, Conversation, EmailThread, EmailAccount, Project, Message } = require('../models');
   const bid = Number(businessId);
   const convs = await Conversation.findAll({
@@ -113,7 +113,8 @@ async function loadPending(businessId, { includeHidden = false, filter = {}, sta
     attributes: CONV_ATTRS, raw: true,
   });
   const threads = await EmailThread.findAll({
-    where: liveThreadWhere(bid, filter.email_thread_id),
+    // anyMail — 보관한 메일을 직접 열어 둔 패널·처리 문(모아 보는 목록에는 여전히 안 나온다)
+    where: anyMail || filter.email_thread_id ? { business_id: bid, ...(filter.email_thread_id ? { id: Number(filter.email_thread_id) } : {}) } : liveThreadWhere(bid),
     attributes: ['id', 'business_id', 'account_id', 'subject', 'status'], raw: true,
   });
   const projs = await Project.findAll({ where: { business_id: bid }, attributes: ['id', 'name'], raw: true });
@@ -215,52 +216,83 @@ async function firstEligible(memo, businessId, c, stages) {
   return [];
 }
 
-// 후보 하나의 정리 책임자 id 목록(빈 배열 = 아무에게도 안 감 — 검증 4 «0명 없음» 으로 잰다)
-async function triageOwnersOf(memo, businessId, c) {
+// 후보 하나의 정리 책임자 — { ids, basis }. basis = 왜 그 사람인가(화면 문구 candidate.basis.*).
+//   2026-12-28 Irene «담당 없으면 PM·관리자에게만 · 확실할 때만 당사자» (docs/CANDIDATE_OWNER_DESIGN.md · Fable 설계 2절)
+//   ★ «볼 수 있는 전원» 마지막 단계는 없앴다. 여럿에게 가는 것은 권한자가 구조상 없을 수 있는 두 곳뿐 —
+//     관리자가 참여하지 않은 사적 방(참여자) · 책임자도 관리자도 못 보는 공용 메일함(그 메일함 사용자).
+//   ★ 대표가 못 보는 사적 방의 후보를 대표에게 보내지 않는다(eligible 이 visibleIn 을 본다).
+async function pmIdsOf(memo, projectId) {
+  const key = `pm:${projectId}`;
+  if (!memo.users.has(key)) {
+    const { ProjectMember } = require('../models');
+    memo.users.set(key, ProjectMember.findAll({ where: { project_id: projectId, is_pm: true }, attributes: ['user_id'], raw: true })
+      .then((rows) => rows.map((r) => Number(r.user_id)).filter(Boolean)));
+  }
+  return memo.users.get(key);
+}
+const projectIdOf = (c) => c.project_id || c._conv?.project_id || null;
+
+async function triageOf(memo, businessId, c) {
   const staff = await wsStaff(memo, businessId);
   const src = c._source || sourceOf(c);
-  const stages = [[c.guessed_assignee_user_id]];
-  if (src === 'note') {
-    stages.push([c.extracted_by_user_id || c.owner_user_id]);
-  } else if (src === 'chatfile') {
-    stages.push([c.extracted_by_user_id]);   // 볼 수 있는 사람이 뽑은 사람 하나뿐 — 마지막 «전원» 단계도 결국 그 사람
+  const stages = [];
+  if (c.guessed_assignee_user_id) {
+    // 자기가 뽑아 자기 앞으로 둔 것(Cue 에이전트 제출 포함)은 «지목» 이 아니라 «내가 뽑음» 이다
+    const self = Number(c.guessed_assignee_user_id) === Number(c.extracted_by_user_id);
+    stages.push([self ? 'extractor' : 'assignee', [c.guessed_assignee_user_id]]);
+  }
+  if (src === 'note' || src === 'chatfile') {
+    stages.push(['extractor', [c.extracted_by_user_id || (src === 'note' ? c.owner_user_id : null)]]);
   } else if (src === 'mail') {
     const a = c._acct;
-    if (a && a.owner_user_id) stages.push([a.owner_user_id]);
+    if (a && a.owner_user_id) stages.push(['mailOwner', [a.owner_user_id]]);
     else {
-      if (a && a.responsible_user_id) stages.push([a.responsible_user_id]);
-      stages.push(staff.admins);
-    }
-  } else if (src === 'chat') {
-    const conv = c._conv;
-    const pid = c.project_id || conv?.project_id;
-    const { isPrivateConversation } = require('../middleware/access_scope');
-    if (pid) {
-      stages.push(async () => {
-        const { ProjectMember } = require('../models');
-        return (await ProjectMember.findAll({ where: { project_id: pid, is_pm: true }, attributes: ['user_id'], raw: true })).map((r) => r.user_id);
-      });
-      stages.push(staff.admins);
-    } else if (conv && (await isPrivateConversation(conv))) {
-      const { ConversationParticipant } = require('../models');
-      const parts = async () => (await ConversationParticipant.findAll({ where: { conversation_id: conv.id }, attributes: ['user_id'], raw: true })).map((r) => r.user_id);
-      stages.push(async () => {
-        const ps = (await parts()).map(Number);
-        return ps.includes(Number(c.extracted_by_user_id)) ? [c.extracted_by_user_id] : [];
-      });
-      stages.push(parts);
-    } else {
-      stages.push(staff.admins);   // 고객방(프로젝트 없음)
+      if (a && a.responsible_user_id) stages.push(['mailResponsible', [a.responsible_user_id]]);
+      stages.push(['admin', staff.admins]);
+      stages.push(['mailboxUsers', staff.all]);
     }
   } else {
-    stages.push(async () => {
-      const { ProjectMember } = require('../models');
-      return (await ProjectMember.findAll({ where: { project_id: c.project_id, is_pm: true }, attributes: ['user_id'], raw: true })).map((r) => r.user_id);
-    });
-    stages.push(staff.admins);
+    const conv = c._conv;
+    const pid = projectIdOf(c);
+    const { isPrivateConversation } = require('../middleware/access_scope');
+    if (pid) {
+      stages.push(['pm', () => pmIdsOf(memo, pid)]);
+      stages.push(['admin', staff.admins]);
+    } else if (conv && (await isPrivateConversation(conv))) {
+      const parts = async () => {
+        const { ConversationParticipant } = require('../models');
+        return (await ConversationParticipant.findAll({ where: { conversation_id: conv.id }, attributes: ['user_id'], raw: true })).map((r) => Number(r.user_id));
+      };
+      stages.push(['extractor', async () => (await parts()).filter((id) => id === Number(c.extracted_by_user_id))]);
+      stages.push(['admin', async () => (await parts()).filter((id) => staff.admins.includes(id))]);
+      stages.push(['participants', parts]);
+    } else {
+      stages.push(['admin', staff.admins]);   // 고객방(프로젝트 없음)
+    }
   }
-  stages.push(staff.all);   // 마지막: 볼 수 있고 처리할 수 있는 사람 전원
-  return firstEligible(memo, businessId, c, stages);
+  for (const [basis, people] of stages) {
+    const ids = await firstEligible(memo, businessId, c, [people]);
+    if (ids.length) return { ids, basis };
+  }
+  return { ids: [], basis: null };
+}
+async function triageOwnersOf(memo, businessId, c) { return (await triageOf(memo, businessId, c)).ids; }
+
+// 이 사람이 이 후보를 처리할 권한이 있나 (2026-12-28 — 옛 «볼 수 있으면 누구나 처리» 를 바꿈)
+//   = 볼 수 있고 메뉴 쓰기가 있고(canActIn) ∧ (정리 책임자 ∨ 직접 뽑은 사람 ∨ 윗단계 권한자).
+//   윗단계 권한자 = 대표·관리자 · 그 프로젝트 PM · 메일함 주인·책임자 · 노트 주인.
+//   → { owners, basis, role: 'owner' | 'oversee' | null }
+async function authorityOf(memo, businessId, ctx, c) {
+  const { ids: owners, basis } = await triageOf(memo, businessId, c);
+  const me = Number(ctx.userId);
+  if (!canActIn(ctx, c)) return { owners, basis, role: null };
+  if (owners.includes(me)) return { owners, basis, role: 'owner' };
+  const pid = projectIdOf(c);
+  const over = require('../middleware/access_scope').isWorkspaceAdmin(ctx.scope)
+    || Number(c.extracted_by_user_id) === me || Number(c.owner_user_id) === me
+    || (c._acct && [c._acct.owner_user_id, c._acct.responsible_user_id].map(Number).includes(me))
+    || (!!pid && (await pmIdsOf(memo, pid)).includes(me));
+  return { owners, basis, role: over ? 'oversee' : null };
 }
 
 // ── 공개 함수 ─────────────────────────────────────────────
@@ -273,30 +305,59 @@ async function listFor(user, businessId, { scope = 'mine', filter = {}, includeH
   const out = [];
   for (const c of rows) {
     if (!(await visibleIn(memo, me, c))) continue;
-    const owners = await triageOwnersOf(memo, bid, c);
-    const mine = owners.includes(Number(user.id));
+    const a = await authorityOf(memo, bid, me, c);
+    const mine = !!a.role && a.owners.includes(Number(user.id));
     if (scope === 'mine' && !mine) continue;
-    c._owners = owners;
+    c._owners = a.owners;
+    c._basis = a.basis;
+    c._role = a.role;
     c._mine = mine;
-    c._can_act = canActIn(me, c);
+    c._can_act = !!a.role;
     out.push(c);
   }
   return out;
 }
 
-// 이미 고른 행(출처 패널의 옛 목록 — 상태 무관)에서 «볼 수 있는 것» 만 남긴다. 옛 프로젝트 후보 목록이
-//   프로젝트 문만 보고 대화방 참여를 안 봐서, 그 방에 없는 멤버에게 방 후보가 보였다(R6 · dev member1 × 대화 3676 16건).
-async function filterVisible(user, businessId, rows, memo = newMemo()) {
+// 이미 고른 행(출처 패널의 목록 — 상태 무관)에서 «내가 처리할 권한이 있는 것» 만 남겨 JSON 으로(표시 칸 포함).
+//   남이 정리할 후보는 패널에 개수 한 줄로만 보인다(GET /api/task-candidates?scope=others · Fable 설계 3절).
+async function authorizedJson(user, businessId, rows, memo = newMemo()) {
   const bid = Number(businessId);
   const ctx = await userCtx(memo, Number(user.id), bid);
   if (!ctx.member || !rows.length) return [];
-  const loaded = new Map((await loadPending(bid, { includeHidden: true, statusAll: true, filter: { ids: rows.map((r) => r.id) } })).map((c) => [c.id, c]));
+  const loaded = new Map((await loadPending(bid, { includeHidden: true, statusAll: true, anyMail: true, filter: { ids: rows.map((r) => r.id) } })).map((c) => [c.id, c]));
   const out = [];
   for (const r of rows) {
     const c = loaded.get(r.id);
-    if (c && (await visibleIn(memo, ctx, c))) out.push(r);
+    if (!c || !(await visibleIn(memo, ctx, c))) continue;
+    const a = await authorityOf(memo, bid, ctx, c);
+    if (!a.role) continue;
+    c._owners = a.owners; c._basis = a.basis; c._role = a.role;
+    out.push([r, c]);
   }
+  const names = await ownerNames(bid, out.map(([, c]) => c));
+  return out.map(([r, c]) => ({ ...r.toJSON(), ...triageFields(c, names) }));
+}
+
+async function ownerNames(businessId, cands) {
+  const ids = new Set();
+  for (const c of cands) { if (c.guessed_assignee_user_id) ids.add(c.guessed_assignee_user_id); for (const o of c._owners || []) ids.add(o); }
+  if (!ids.size) return new Map();
+  const nm = await require('./displayName').getMemberNameMap(businessId, [...ids]);
+  const out = new Map([...nm.entries()].map(([k, v]) => [Number(k), v.name || null]));
+  // 워크스페이스 별명이 없는 사람은 계정 이름 — 비워 두면 «정리: OOO» 가 통째로 빠진다(2026-12-28 실측)
+  const miss = [...ids].map(Number).filter((id) => !out.get(id));
+  if (miss.length) for (const u of await require('../models').User.findAll({ where: { id: { [Op.in]: miss } }, attributes: ['id', 'name'], raw: true })) out.set(Number(u.id), u.name);
   return out;
+}
+// 카드 머리줄 «왜 내 것인가» 재료 — 문구는 화면(candidate.basis.*)이 고른다
+function triageFields(c, nameMap = new Map()) {
+  return {
+    my_role: c._role || null,
+    triage_basis: c._basis || null,
+    triage_owner_ids: c._owners || [],
+    triage_owner_names: (c._owners || []).map((id) => nameMap.get(Number(id))).filter(Boolean),
+    triage_owners: (c._owners || []).map((id) => ({ id: Number(id), name: nameMap.get(Number(id)) || null })),
+  };
 }
 
 async function mineFor(user, businessId, opts = {}) {
@@ -320,13 +381,14 @@ async function actError(user, cand, memo = newMemo()) {
   if (!cand) return { code: 404, message: 'candidate_not_found' };
   const bid = await businessOf(cand);
   if (!bid) return { code: 400, message: 'candidate_unowned' };
-  const rows = await loadPending(bid, { includeHidden: true, statusAll: true, filter: { ids: [cand.id] } });
+  const rows = await loadPending(bid, { includeHidden: true, statusAll: true, anyMail: true, filter: { ids: [cand.id] } });
   const c = rows[0];
   if (!c) return { code: 404, message: 'candidate_not_found' };
   const ctx = await userCtx(memo, Number(user.id), bid);
   if (!ctx.member) return ctx.scope?.isClient ? { code: 403, message: 'forbidden' } : { code: 404, message: 'candidate_not_found' };
   if (!(await visibleIn(memo, ctx, c))) return { code: 404, message: 'candidate_not_found' };
   if (!canActIn(ctx, c)) return { code: 403, message: 'menu_forbidden' };
+  if (!(await authorityOf(memo, bid, ctx, c)).role) return { code: 403, message: 'not_triage_owner' };
   return null;
 }
 
@@ -345,8 +407,7 @@ function serialize(c, nameMap = new Map(), similar = null) {
     project_name: c._project?.name || null,
     can_act: !!c._can_act,
     mine: !!c._mine,
-    triage_owner_ids: c._owners || [],
-    triage_owner_names: (c._owners || []).map((id) => nameMap.get(Number(id))).filter(Boolean),
+    ...triageFields(c, nameMap),
     guessed_assignee: c.guessed_assignee_user_id ? { id: c.guessed_assignee_user_id, name: nameMap.get(Number(c.guessed_assignee_user_id)) || null } : null,
     similar_task: similar,
   };
@@ -399,4 +460,4 @@ function autoSourceOf(c, user, { isAdmin = false } = {}) {
   return null;
 }
 
-module.exports = { liveConvWhere, liveThreadWhere, canSubmitFor, autoSourceOf, sourceOf, newMemo, loadPending, listFor, mineFor, filterVisible, actError, businessOf, triageOwnersOf, serialize, SAFE_CAP };
+module.exports = { liveConvWhere, liveThreadWhere, canSubmitFor, autoSourceOf, sourceOf, newMemo, loadPending, listFor, mineFor, authorizedJson, ownerNames, authorityOf, userCtx, visibleIn, actError, businessOf, triageOwnersOf, serialize, SAFE_CAP };
