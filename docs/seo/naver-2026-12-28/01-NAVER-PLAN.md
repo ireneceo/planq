@@ -102,13 +102,13 @@ Yeti 서로 다른 페이지 9(한국어 3/267 · 영어 6/267) · 제품 0/13 �
 | 서버에서 (끝났거나 이 저장소가 한다) | 네이버 계정에서 (Irene) |
 |---|---|
 | 2절 ①~⑦ — 끝남(다음 배포 때 운영) | **배포 전, 보기만**: 서치어드바이저 planq.kr 의 색인 수 · 수집 현황 · 사이트 진단 문구 · 콘텐츠 노출/클릭 · 제출된 사이트맵·RSS 상태 |
-| +7·+14·+28일 측정과 판정 | **배포 뒤**: `sitemap-ko.xml` 제출 · 수집 요청 10개(아래) · RSS 는 목록에 없을 때만 |
+| +7·+14·+28일 측정과 판정 | **배포 뒤**: `sitemap-ko.xml` 제출 · 수집 요청 9개(아래) · RSS 는 목록에 없을 때만 |
 | 2단계(제목·비교 모음·내부 연결·구분 문장) — `../multisite-2026-12-28/02` | lab: 등록·사이트맵·`/feed/` 제출 확인 (`02-LAB-NAVER.md`) |
 | | entry: 사이트 추가 → 확인 값 → 사이트맵 제출 (`03-ENTRY-NAVER.md`) |
 | | (정하면) 공식 블로그 열기 |
 소유확인·등록은 9-21 에 끝났다 — planq.kr 은 다시 하지 않는다.
 
-수집 요청 10개: `/compare/daouoffice-free-plan-alternatives/` · `/compare/planq-vs-naver-works/` · `/compare/client-work-tools-for-agencies/` · `/features/` · `/pricing/` · `/service/` · `/insights/agency-workflow/` · `/insights/dev-agency-workflow/` · `/insights/scattered-client-requests/` · `/insights/project-profitability/`
+수집 요청 9개: `/compare/daouoffice-free-plan-alternatives/` · `/compare/planq-vs-naver-works/` · `/compare/client-work-tools-for-agencies/` · `/features/` · `/pricing/` · `/service/` · `/insights/agency-workflow/` · `/insights/dev-agency-workflow/` · `/insights/project-profitability/`
 
 ## 8. Irene 이 정할 것 하나 — 공식 네이버 블로그
 (가) 연다 — 이미 있는 업종·문제·비교 글을 블로그용으로 **다시 써서**(복사하면 겹친 글로 본다) 주 1편, 8주. 8주 뒤 블로그 유입·가입으로 계속할지 정한다. **권고** — «업무관리 솔루션» 같은 말의 첫 화면에 닿는 길은 네이버에서 이것과 광고뿐이다.
