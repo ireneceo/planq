@@ -9,7 +9,7 @@
 //        전에는 확인 권장(답이 필요한지 모르는 안내·광고)까지 «답 못 받은 요청» 으로 세어 우리 회사가 «24시간 안 답 3%» 로 나왔다.
 //        뺀 수(unclear)는 숨기지 않고 화면에 같이 밝힌다.
 //   ②-a «답변 필요» — Q mail «답변 필요» 폴더와 **같은 술어**(folderWhere + folderOwnershipWhere) · «내 담당» 분모
-//   ②-b «그보다 오래된, 메일로 답한 기록이 없는 요청» — waitsOf 미답 ∧ reply_needed=0 ∧ needsReply(첫 가져오기 때 답 필요로 판정된 것)
+//   ②-b «최근 30일, 메일로 답한 기록이 없는 요청»(②-a 에 없는 것만) — waitsOf 미답 ∧ reply_needed=0 ∧ needsReply(첫 가져오기 때 답 필요로 판정된 것)
 // 진단 도구(scripts/diagnosis-report.js)와 waitsOf 를 공유한다 — 정본은 이 파일.
 const { Op, QueryTypes } = require('sequelize');
 const { sequelize } = require('../config/database');

@@ -128,7 +128,7 @@
 
 1. **«답 기다리는 요청» 두 줄로** — 백필은 reply_needed 를 끄고 `promoteBackfillReplies` 가 최근 14일만 올린다(emailImapCron.js:1074·1080, mailRetriage.js:197).
    - ②-a «답변 필요» = Q mail «답변 필요» 폴더와 **같은 where + `folderOwnershipWhere`** 를 그대로(triage·status 필터 덧붙이지 않음 — 폴더 수와 같아야 함).
-   - ②-b «그보다 오래된, 메일로 답한 기록이 없는 요청» = `waitsOf` 의 미답 ∧ `reply_needed = 0` ∧ `reply_needed_reason NOT IN ('dismissed','handled','replied')`.
+   - ②-b «그보다 오래된, 메일로 답한 기록이 없는 요청»(화면 제목은 2026-12-28 에 «최근 30일, 메일로 답한 기록이 없는 요청» 으로 바뀜 — 30일보다 오래된 것으로 읽혔다) = `waitsOf` 의 미답 ∧ `reply_needed = 0` ∧ `reply_needed_reason NOT IN ('dismissed','handled','replied')`.
    - triage='human'·status='open' 필터는 ①③(비율·중앙값)에만.
    - 첫 계산은 받은·보낸 첫 가져오기 **둘 다** + 올리기가 끝난 뒤(보낸편지함은 다른 틱에 올 수 있음).
 2. **[이미 답했어요] = 기존 dismiss-reply** — ②-b 에서는 reason 으로 빠진다(위). 부작용을 화면·설계에 적는다: 공용 메일함이면 모두에게 바뀜(안내 문구) · 열린 답변 업무 취소 · 응답의 학습 제안(`learning`)은 **자동 적용하지 않음**. workCheck API 에도 `requireMenu('qmail','read')`.
