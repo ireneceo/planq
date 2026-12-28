@@ -1,3 +1,7 @@
+### ✅ Q task — `/tasks?tab=workspace-*` 주소를 전체 업무의 그 탭으로 바로잡음 (방 213e72e6 · 2026-12-28 · [Opus] · 자체 검증 · Fable 안 씀 — 작은 화면 버그)
+- 범위·탭 ↔ 주소 판정은 `pages/QTask/useTaskTab.ts` 한 곳(권한 규칙 그대로 — 보고 권한 없으면 «전체 업무»). 앱 탭의 뒤로 가기는 `tabHistory` `addressFix`(state.pqFix) 가 칸을 갈아끼운다
+- 검사: `run.js --suite tasktaburl` 72 · 실패 0 — 나눠 돌리기 `TT_ONLY=desktop|phone TT_ROLE=owner|member|client node scripts/e2e/canary-task-tab-url.js`
+
 ### ✅ 확인 필요 — 메뉴가 «없음» 인 멤버에게 빈 탭 숨김 (방 3cfd1347 · 2026-12-28 · [Opus] · 자체 검증 · Fable 안 씀 — 작은 화면 버그)
 - 메일·영업·채팅·청구 같은 규칙(`TodoPage` `TAB_MENU`·`visibleTabs`) · 단 실제 항목이 있으면 탭을 남긴다 · 숨은 탭 주소는 «전체» · 권한이 바뀌면 새로고침 없이 따라감
 - 검사: `run.js --suite menuhide` 27/27(3폭) — 나눠 돌리기 `MH_VP=390 node scripts/e2e/canary-menu-hide.js`

@@ -34,6 +34,7 @@ export default function UrlMirror({ tabId, active }: { tabId: string; active: bo
       path, tabId, isActive: active, prevPath: prev.current,
       navType, windowPath: window.location.pathname + (window.location.search || ''),
       prevEntryPath: idx > 0 ? (trail[idx - 1] ?? null) : null,
+      addressFix: !!(loc.state as { pqFix?: boolean } | null)?.pqFix,
     });
     if (d.op === 'push') {
       const base = idx >= 0 ? idx : 0;

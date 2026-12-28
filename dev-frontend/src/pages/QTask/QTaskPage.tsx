@@ -7,6 +7,7 @@ import { useTableColumns } from '../../hooks/useTableColumns';
 import { cellStyle } from '../../components/Common/DataTable/columns';
 import { useTablePrefsStore } from '../../hooks/useTablePrefsStore';
 import { ColumnResizeHandle, ColumnSettingsButton } from '../../components/Common/DataTable/ColumnControls';
+import { useTaskTab, type Scope } from './useTaskTab';
 import { qtaskColumnDefs, QT_SORT, QT_SORT_ICON, QT_CENTER, QT_CELL_STYLE, type QtColKey } from './qtaskColumns';
 import { SkeletonList } from '../../components/Common/Skeleton';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -114,8 +115,6 @@ import { actsAsPlatformAdmin } from '../../utils/platformRole';
 const RIGHT_PANEL_INLINE_MIN = 1366;
 
 // ─── Types ───
-type Scope = 'mine' | 'workspace';
-type ListTab = 'today' | 'week' | 'all' | 'requested' | 'watching' | 'weekly-review' | 'workspace-tasks' | 'workspace-weekly' | 'workspace-monthly';
 type ViewMode = 'list' | 'kanban';
 // 목록 받는 상한 — 1,000건 × 5쪽. 상한 안내 문구도 이 두 값으로 센다(숫자를 두 곳에 적지 않는다).
 const TASK_LIST_PAGE = 1000;
@@ -267,42 +266,8 @@ const QTaskPage:React.FC=()=>{
 
   const location=useLocation();
   const navigate=useNavigate();
-  // pathname 기반 판정 (새로고침 시에도 안정적). useParams 는 라우트 매칭 변형에 취약해서 회피
-  const scope:Scope=location.pathname.endsWith('/tasks/workspace')?'workspace':'mine';
-
-  // 탭은 URL ?tab= 로 동기화 (리프레시 후 같은 탭 유지)
-  // useState lazy init — 첫 마운트 시 window.location.search 직접 읽어 SSR/hydration 영향 회피
-  const[tab,_setTab]=useState<ListTab>(() => {
-    const search = typeof window !== 'undefined' ? window.location.search : location.search;
-    const v = new URLSearchParams(search).get('tab');
-    const mineTabs: ListTab[] = ['today', 'week', 'all', 'requested', 'watching', 'weekly-review'];
-    const wsTabs: ListTab[] = ['workspace-tasks', 'workspace-weekly', 'workspace-monthly'];
-    const isWorkspace = (typeof window !== 'undefined' ? window.location.pathname : location.pathname).endsWith('/tasks/workspace');
-    if (!isWorkspace && mineTabs.includes(v as ListTab)) return v as ListTab;
-    if (isWorkspace && wsTabs.includes(v as ListTab)) return v as ListTab;
-    // 고객은 «요청하기» 탭으로 연다 (2026-11-06 Irene «권고대로») — 고객의 오늘/이번 주는 «고객이 할 차례(컨펌)» 만 올려
-    //   요청한 업무가 단계마다 나왔다 사라졌다. 진행 상황을 단계별로 다 보는 곳은 요청하기 탭이다(목록 기준은 안 바꾼다).
-    return isWorkspace ? 'workspace-tasks' : (isClient ? 'requested' : 'week');
-  });
-  const setTab=(t:ListTab)=>{
-    _setTab(t);
-    const sp = new URLSearchParams(window.location.search);
-    sp.set('tab', t);
-    sp.delete('task'); // 탭 변경 시 detail 패널도 같이 정리 (closeDetail race 회피)
-    navigate({ pathname: window.location.pathname, search: '?' + sp.toString() }, { replace: true });
-  };
-  const setScope=(s:Scope)=>{
-    // scope 변경 시 적절한 default tab 으로 reset
-    let nextTab = tab;
-    if(s==='workspace'&&!['workspace-tasks','workspace-weekly','workspace-monthly'].includes(tab))nextTab='workspace-tasks';
-    if(s==='mine'&&['workspace-tasks','workspace-weekly','workspace-monthly'].includes(tab))nextTab='week';
-    _setTab(nextTab);
-    const sp = new URLSearchParams(location.search);
-    sp.set('tab', nextTab);
-    navigate({ pathname: s==='workspace'?'/tasks/workspace':'/tasks', search: '?' + sp.toString() });
-  };
-  // 권한 없는 멤버가 URL 로 전체 보고서 탭 직접 진입 시 전체 업무로 폴백 (빈 화면 방지)
-  useEffect(()=>{ if((tab==='workspace-weekly'||tab==='workspace-monthly')&&!canManageReports) setTab('workspace-tasks'); },[tab,canManageReports]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // 범위·탭 ↔ 주소 — 판정은 useTaskTab 한 곳
+  const{scope,tab,setTab,setScope}=useTaskTab({isClient,canManageReports});
   const[weeklyReviewModalOpen,setWeeklyReviewModalOpen]=useState(false);
   // 우선순위: URL (?view=) > localStorage > 기본값 'list'
   const[viewMode,setViewMode]=useState<ViewMode>(()=>{
