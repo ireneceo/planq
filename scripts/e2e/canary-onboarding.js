@@ -463,7 +463,7 @@ async function run() {
         });
         // 상단에서 «시작 가이드» 에 닿는다 (2026-10-12 GNB 정리 — 데스크탑은 «리소스» 묶음 안, 폰·태블릿은 메뉴 시트 안)
         const visibleStart = () => page.evaluate(() => {
-          const a = [...document.querySelectorAll('header a[href="/start"]')].find((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+          const a = [...document.querySelectorAll('header a[href="/start/"]')].find((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
           if (!a) return false; const r = a.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!h && a.contains(h);
         });
         let how = null; let ok = false;
@@ -503,7 +503,7 @@ async function run() {
           return { found: true, hrefs, n: items.length, oneLine: Math.max(...mids) - Math.min(...mids) <= 2, clipped, hidden, docOverflow: document.documentElement.scrollWidth - window.innerWidth,
             nowrap: items.every((x) => x.getBoundingClientRect().height <= 37) };
         });
-        const want = ['/features', '/pricing', '/service', '/about'];
+        const want = ['/features/', '/pricing/', '/service/', '/about/'];
         push(`${w}px · ⑪ GNB 한 줄 · 메뉴 4+리소스 · 문의 버튼 · 잘림·가림·가로 넘침 없음`,
           g.found && want.every((h) => g.hrefs.includes(h)) && g.n >= 8 && g.oneLine && g.clipped === 0 && g.hidden === 0 && g.docOverflow <= 0 && g.nowrap, JSON.stringify(g));
       } catch (e) {

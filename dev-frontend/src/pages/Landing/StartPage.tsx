@@ -6,7 +6,7 @@
 // ★ 문구는 locales landing.json `startPage` 한 곳(검색·AI 가 읽는 프리렌더도 같은 키 — seo-pages.json sections).
 // ★ 껍데기는 기능·디테일 페이지와 공용(components/Landing/landingSections) — 새 디자인을 만들지 않는다.
 // ★ 홈 첫 문장·정의 문장은 건드리지 않는다(포지셔닝은 Irene 정본).
-import { Link } from 'react-router-dom';
+import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';

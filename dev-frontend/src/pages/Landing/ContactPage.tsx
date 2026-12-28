@@ -13,7 +13,8 @@
 // 첫 방문 업무설계 컨설팅 신청(`?type=visit`, 2026-11-23)도 같은 폼의 모드 — 혜택 카드가 폼 위에 서고,
 //   견적·화상 안내·일반 문의 폼 위에는 «처음이면 방문 컨설팅부터» 한 줄이 먼저 나온다.
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';

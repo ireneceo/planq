@@ -8,6 +8,7 @@ import { useCueAgentEnabled } from '../../hooks/useCueAgentEnabled';
 import { CueProfileLine } from '../../components/CueAgent/lazy';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { uiPublicPath } from '../../utils/uiPublicPath';
 import { apiFetch } from '../../contexts/AuthContext';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
@@ -143,7 +144,7 @@ const ConnectedAiAppsSection: React.FC<{ businessId: number }> = ({ businessId }
         </Steps>
         {/* 도구가 늘어도 서버는 요청마다 목록을 새로 준다 — 재연결은 새 scope 때만(설계서 부록 «다시 연결» 계약) */}
         <StepHint data-testid="ai-apps-update-hint">{t('aiApps.updateHint')}</StepHint>
-        <HelpLink href="/guide/a/connect-chatgpt-claude" target="_blank" rel="noopener noreferrer">{t('aiApps.helpLink')} ↗</HelpLink>
+        <HelpLink href={uiPublicPath('/guide/a/connect-chatgpt-claude')} target="_blank" rel="noopener noreferrer">{t('aiApps.helpLink')} ↗</HelpLink>
       </HowTo>
       <BriefBox data-testid="ai-apps-brief">
         <BriefTitle>{t('aiApps.briefTitle')}</BriefTitle>

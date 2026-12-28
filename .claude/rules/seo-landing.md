@@ -8,6 +8,9 @@ paths:
   - "dev-backend/routes/insights.js"
   - "dev-backend/routes/blog.js"
   - "dev-frontend/public/seo-pages.json"
+  - "dev-frontend/src/utils/englishPath.ts"
+  - "dev-frontend/src/utils/langPreference.ts"
+  - "dev-backend/services/adChannel.js"
   - "dev-frontend/index*.html"
   - "dev-frontend/src/pages/Landing/**"
   - "dev-frontend/src/components/Landing/**"
@@ -58,9 +61,15 @@ dev 에만 있는 글이 운영에 샌다(그래서 배포 rsync 가 생성물�
 서버 시작·매일 0시에 **바뀐 때만** 다시 만든다(`dev-backend/generated/brochure`, git 제외). ★ 공개 주소는 만들어 둔 파일만 읽는다 — 요청이 크롬·DB 를 부르게 하지 않는다.
 ★ 소개자료 문구에 금액을 글자로 적지 않는다(`{{basic.price}}` · 가드 plancopy). 한 쪽이라도 넘치면 새 파일을 버리고 옛 파일을 둔다 → 문구를 고친 뒤 `node dev-backend/scripts/check-brochure.js`.
 
-**★ 2026-12-25 — /en/… 는 저장값·브라우저·계정 언어와 상관없이 첫 프레임부터 영어다.** 주소로 바로 연 경우는 `src/i18n.ts`(`startInEnglish`), 화면 안에서 옮겨 온 경우는 `EnglishRoute` 가 영어가 준비될 때까지 한 번 기다린다.
-로그인한 사람도 /en 에서는 영어로 두고(`AuthContext` 계정 언어 맞춤이 건너뜀) 나갈 때 `EnglishRoute` 가 계정 언어로 되돌린다. «/en 인가» 는 `utils/englishPath.ts` 하나.
-새 공개 페이지를 만들면 `i18n.ts` `isPublicFirstPath` 목록에도 넣는다 — 빠지면 번역 37개를 다 받고서야 글자가 나온다(그 페이지만 쓰는 묶음은 `publicFirstNs`). 검사 `node scripts/e2e/run.js --suite enfirst`.
+**★ 2026-12-28 — 공개 주소는 «주소가 언어를 정한다»: `/en/…` = 영어, 그 밖의 검색 대상 공개 주소 = 한국어 (D127).** 브라우저 언어·저장값·계정 언어로 바꾸지 않는다 —
+브라우저 언어를 따르던 동안 구글봇(영어 브라우저)이 한국어 주소를 전부 영어로 보았다(15일간 번역 요청 en 943 · ko 0). 봇만 따로 대하지 않는다(사람과 봇에게 다른 것을 주는 일).
+- 판정은 `utils/englishPath.ts` 하나(`publicPathLang`·`publicPathFor`). 첫 화면 `i18n.ts`(`startLang`) · 화면 안 이동 `PathLanguage`(ShellApp Routes 를 감싼 한 곳 — 전의 EnglishRoute) · 제목 `useSeoHead`.
+- **주소 때문에 정한 언어는 저장하지 않는다.** 저장(i18nextLng)은 사람이 고른 때와 계정 언어뿐 — `utils/langPreference` `rememberLanguage`. 공개 화면을 나가면 계정 → 고른 언어 → 브라우저 언어로 되돌린다.
+- 공개 화면의 링크는 react-router `Link` 대신 `components/Landing/PublicLink`(언어 접두어 + 끝 «/»). 앱·로그인·공유 화면에서 공개 페이지를 열 때는 `utils/uiPublicPath`.
+- 언어가 다른 사람에게는 맨 위 띠(`LanguageBand`)로 권한다 — 자동으로 옮기지 않는다. 폰·데스크탑 앱과 팝아웃은 종전대로 앱 언어.
+- 새 공개 페이지를 만들면 `englishPath.ts` `PAIRED` 와 `i18n.ts` `isPublicFirstPath` 두 목록에 넣는다 — 앞이 빠지면 구글봇에게 영어로 보이고, 뒤가 빠지면 번역 37개를 다 받고서야 글자가 나온다(그 페이지만 쓰는 묶음은 `publicFirstNs`).
+- 검사 `node scripts/e2e/run.js --suite kofirst`(대조군 `KOFIRST_BASE=<고치기 전 서버> KOFIRST_ONLY=bot`) · `--suite enfirst`.
+- 방문 집계: 영어 주소·도움말 글(`/guide/a/`)도 센다. `lab.planq.kr`·`entry.planq.kr` 은 «사이트 안» 이 아니라 유입 `lab`·`entry`(`services/adChannel` 한 곳 — 방문·가입·문의 같은 판정).
 
 **★ 2026-12-25 — 공개 페이지 이동의 스크롤은 `components/Landing/PublicScrollManager` 한 곳.** 새 화면 = 맨 위 · 뒤로/앞으로 = 보던 자리(본문이 늦게 와도 다시 맞춤) ·
 주소의 `#id` = 그 항목 · 같은 화면의 거르기(`?q=`)와 언어(/en)만 바뀜 = 그대로. 페이지에 `window.scrollTo(0,0)` 을 넣지 않는다(뒤로 와도 맨 위로 튄다).

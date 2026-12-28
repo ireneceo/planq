@@ -2,7 +2,8 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import HttpBackend from 'i18next-http-backend';
 import LanguageDetector from 'i18next-browser-languagedetector';
-import { isEnglishPublicPath } from './utils/englishPath';
+import { publicPathLang } from './utils/englishPath';
+import { rememberLanguage } from './utils/langPreference';
 
 export const ALL_NS = ['common', 'auth', 'layout', 'profile', 'qnote', 'settings', 'qtalk', 'qtask', 'qproject', 'qdocs', 'qfile', 'clients', 'qcalendar', 'plan', 'legal', 'admin', 'dashboard', 'qbill', 'knowledge', 'insights', 'qtable', 'landing', 'errors', 'focus', 'qmail', 'qsale', 'wiki', 'org', 'appdownload', 'attendance', 'guest', 'payroll', 'cards', 'welcome', 'wspage', 'workcheck', 'setup'];
 
@@ -41,16 +42,17 @@ const publicFirstNs = [
   ...(/^\/(en\/)?(directory|w)(\/|$)/.test(startPath) ? ['wspage', 'guest'] : []),
   ...(/^\/(en\/)?guide(\/|$)/.test(startPath) ? ['wiki'] : []),
 ];
-// ★ 2026-12-25 — /en/… 로 바로 열면 저장값·브라우저 언어와 상관없이 처음부터 영어로 시작한다.
-//   전에는 한국어로 그린 뒤 EnglishRoute 가 바꿔 0.4~1.4초 한국어가 보였다. 앱 안은 제외 — /en 이 대개 앱 화면으로 넘어가 앱 언어가 영어로 남는다.
-const startInEnglish = !inNativeShell && isEnglishPublicPath(startPath);
+// ★ 2026-12-25 — 공개 주소로 바로 열면 저장값·브라우저 언어와 상관없이 처음부터 그 주소의 언어로 시작한다(/en/… = 영어).
+//   2026-12-28 한국어 주소도 같다 — 브라우저 언어를 따르던 동안 구글봇(영어 브라우저)이 한국어 주소를 전부 영어로 보았다.
+//   앱 안은 제외 — 공개 주소가 대개 앱 화면으로 넘어가 앱 언어가 그 언어로 남는다.
+const startLang = inNativeShell ? null : publicPathLang(startPath);
 
 i18n
   .use(HttpBackend)
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    ...(startInEnglish ? { lng: 'en' } : {}),
+    ...(startLang ? { lng: startLang } : {}),
     // ★ 2026-11-02 — 한국어 사용자는 영어 번역을 받지 않는다. 여태 «모자라면 영어로» 때문에 33개 이름공간을
     //   한국어·영어 두 벌(76개 요청) 받고 둘 다 해석했다(CPU ×4 실측 번역 처리 0.4초). ko/en 키는
     //   가드 `--category=parity` 가 0 차이로 막고 있어 한국어에 없는 키가 없다. 다른 언어는 종전대로 영어로 떨어진다.
@@ -68,7 +70,7 @@ i18n
 
     detection: {
       order: ['localStorage', 'navigator'],
-      caches: ['localStorage'],
+      caches: [],   // 자동 저장 안 함 — 주소 때문에 정한 언어가 사람의 언어로 남는다. 저장은 utils/langPreference rememberLanguage
       lookupLocalStorage: 'i18nextLng',
     },
 
@@ -131,7 +133,7 @@ if (isPublicFirstPath) {
     const { Device } = await import('@capacitor/device');
     const { value } = await Device.getLanguageTag();   // 예: 'ko-KR'
     const base = String(value || '').toLowerCase().split('-')[0];
-    if (base === 'ko' || base === 'en') await i18n.changeLanguage(base);
+    if (base === 'ko' || base === 'en') { rememberLanguage(base); await i18n.changeLanguage(base); }
   } catch { /* 실패하면 기존 감지 결과 그대로 — 회귀 0 */ }
 })();
 

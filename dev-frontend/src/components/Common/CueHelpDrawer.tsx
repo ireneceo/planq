@@ -12,6 +12,7 @@ import { useWorkspaceCue } from '../../hooks/useWorkspaceCue';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { uiPublicPath } from '../../utils/uiPublicPath';
 import { FEEDBACK_OPEN_EVENT, describeContext, type FeedbackOpenDetail, type FeedbackContext } from '../../utils/feedbackOpen';
 import { useChromeLocation, useChromeNav } from '../../hooks/useChromeNav';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
@@ -204,7 +205,8 @@ const CueHelpDrawer: React.FC<{
   //     Client 역할도 동일 — 워크스페이스에서 위키는 항상 새 탭.
   //   공개 표면(랜딩·위키) → 같은 탭 이동. 단 useChromeNav 는 TabMirror 부재로 no-op 이므로
   //     App.tsx 가 주입한 RR navigate 를 쓴다 (없으면 전체 로드로 폴백).
-  const openWikiPath = useCallback((path: string) => {
+  const openWikiPath = useCallback((rawPath: string) => {
+    const path = uiPublicPath(rawPath);
     const inWorkspaceCtx = !publicSurface && !isGuest;
     if (standalone || inWorkspaceCtx) {
       // 새 탭의 «뒤로» 가 공개 목록(사이트)이 아니라 있던 곳으로 가게 — 출발 화면을 싣는다(utils/helpReturn).

@@ -13,6 +13,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styled, { css } from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { uiPublicPath } from '../../utils/uiPublicPath';
 import { useNavigate } from 'react-router-dom';
 import { usePopoverAnchor } from '../Common/popoverAnchor';
 import { Panel as PopPanel } from '../Common/ChipPopover';
@@ -184,7 +185,7 @@ export default function FlowStrip({ data, variant, businessId, onIntent, onChang
       )}
       {(data.unlinked_contacts || 0) > 0 && <ExNote>{t('flow.unlinked', { count: data.unlinked_contacts })}</ExNote>}
       {compact && wonChip && <ExRow>{wonChip}</ExRow>}
-      <LinkBtn type="button" onClick={() => { pop.close(); navigate('/guide/a/customer-work-flow'); }} data-testid="flow-wiki">{t('flow.wiki')}</LinkBtn>
+      <LinkBtn type="button" onClick={() => { pop.close(); navigate(uiPublicPath('/guide/a/customer-work-flow')); }} data-testid="flow-wiki">{t('flow.wiki')}</LinkBtn>
     </PopPanel>,
     document.body,
   );

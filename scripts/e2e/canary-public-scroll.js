@@ -11,7 +11,7 @@ const CONTROL = process.env.PSCROLL_CONTROL === '1';
 const SIZES = [['데스크탑', 1440, 900, false], ['태블릿', 820, 1180, true], ['폰', 390, 844, true]].filter((x) => !process.env.PSCROLL_ONLY || x[0] === process.env.PSCROLL_ONLY);
 // [출발, 도착] — 신고된 다섯 이동 + 영어 + 글 목록→글
 const MOVES = [['/pricing', '/brochure'], ['/', '/brochure'], ['/features', '/brochure'], ['/pricing', '/features'], ['/brochure', '/pricing'],
-  ['/pricing', '/about'], ['/about', '/insights'], ['/en/pricing', '/brochure']];
+  ['/pricing', '/about'], ['/about', '/insights'], ['/en/pricing', '/en/brochure']];
 const y = (page) => page.evaluate(() => Math.round(window.scrollY));
 const path = (page) => page.evaluate(() => location.pathname.replace(/\/+$/, '') || '/');
 
@@ -69,7 +69,7 @@ async function run() {
       await go(page, '/insights');
       await page.evaluate(() => window.scrollTo(0, 900)); await sleep(500);
       const listY = await y(page); let old = await h1(page);
-      const slug = await page.evaluate(() => { const a = [...document.querySelectorAll('a[href^="/insights/"]')].find((x) => { const r = x.getBoundingClientRect(); return r.height && r.top > 80; }); if (!a) return null; const p = a.getAttribute('href'); a.click(); return p; });
+      const slug = await page.evaluate(() => { const a = [...document.querySelectorAll('a[href^="/insights/"]')].find((x) => { const r = x.getBoundingClientRect(); return r.height && r.top > 80; }); if (!a) return null; const p = a.getAttribute('href').replace(/\/+$/, ''); a.click(); return p; });
       if (!slug) push(`${label} ③ 글 목록 → 글`, false, '글 링크가 없음 — 미측정');
       else {
         await waitPath(page, slug, old); await sleep(300); await settle(page);

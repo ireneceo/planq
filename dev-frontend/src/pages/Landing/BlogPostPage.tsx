@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react';
 import { wikiImageSrc } from '../../utils/wikiImageSrc';
 import { renderInlineBold } from '../../utils/inlineBold';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { useNoEnglishVersion } from '../../hooks/useLanguagePair';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import type { BlogPostCard } from './BlogPage';
 import YouTubeLite from '../../components/Common/YouTubeLite';
@@ -66,6 +68,8 @@ const BlogPostPage: React.FC = () => {
       .catch(() => { if (alive) setStatus('notfound'); });
     return () => { alive = false; };
   }, [slug, lang]);
+
+  useNoEnglishVersion(status === 'ok' && !(post?.title_en && post.body_en?.length));   // 영어 본문이 없는 글 — EN 은 영어 목록으로
 
   // SEO — 제목/설명 meta (랜딩 공개 페이지)
   useEffect(() => {

@@ -7,7 +7,7 @@
 //   로그인해야 열리는 글을 처음 온 사람에게 걸면 로그인 화면에 막힌다 — 없는 문을 안내하지 않는다.
 // ★ 껍데기는 기능 페이지와 공용(components/Landing/landingSections) — 새 디자인을 만들지 않는다.
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';

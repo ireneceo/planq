@@ -1,4 +1,8 @@
 {
+  "langBand": {
+    "go": "View this page in English",
+    "close": "Close"
+  },
   "nav": {
     "features": "기능",
     "pricing": "요금제",

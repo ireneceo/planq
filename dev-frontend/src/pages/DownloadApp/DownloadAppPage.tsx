@@ -4,6 +4,7 @@
 //   출시 전이면 "출시 준비 중". 네이티브 앱 안에서 열면 "이미 앱에서 실행 중".
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { isEnglishPublicPath, publicPathFor } from '../../utils/englishPath';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { usePwaInstall } from '../../contexts/PwaInstallContext';
@@ -156,7 +157,7 @@ export default function DownloadAppPage() {
         )}
 
         <NotifyNote>{t('notifyNote')}</NotifyNote>
-        <WebLink href="/">{t('webContinue')}</WebLink>
+        <WebLink href={publicPathFor('/', isEnglishPublicPath(window.location.pathname) ? 'en' : 'ko')}>{t('webContinue')}</WebLink>
       </Card>
     </Screen>
     </LandingLayout>

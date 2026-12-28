@@ -5,7 +5,8 @@
 // ★ 공개 회사가 6곳 미만이면 업종 칩의 숫자를 숨기고, 0곳 업종 칩은 보이지 않는다(빈 목록을 자랑하지 않는다).
 // ★ 업종 주소(/directory/design)는 같은 화면에 제목만 바뀐다. 검색어는 주소 쿼리(?q=) — 검색 결과 주소는 색인하지 않는다(서버 생성물에 없다).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom';
+import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import { KEEP_SCROLL } from '../../utils/publicSurface';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';

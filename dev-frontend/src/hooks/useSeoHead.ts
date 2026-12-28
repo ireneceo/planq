@@ -25,7 +25,7 @@ function setMeta(sel: string, attr: 'name' | 'property', key: string, value: str
 /** 영어 공개 페이지 접두어 — /en + 한국어 경로(라우트는 App.tsx 의 /en/* 가 같은 화면을 en 으로 연다) */
 const EN_PREFIX = '/en';
 
-export function useSeoHead(pathname: string, lang: string) {
+export function useSeoHead(pathname: string) {
   useEffect(() => {
     let alive = true;
     load().then((cfg) => {
@@ -35,7 +35,7 @@ export function useSeoHead(pathname: string, lang: string) {
       const base = isEn ? (pathname.replace(/^\/en/, '') || '/') : pathname;
       const page = cfg.pages.find((p) => norm(p.path) === norm(base));
       if (!page) return;
-      const l = isEn || lang.startsWith('en') ? 'en' : 'ko';
+      const l = isEn ? 'en' : 'ko';   // 제목·설명의 언어는 주소가 정한다(화면 언어가 아니다 · 2026-12-28)
       const url = cfg.origin + (isEn ? EN_PREFIX + page.path : page.path);
       document.title = page.title[l];
       setMeta('meta[name="description"]', 'name', 'description', page.description[l]);
@@ -57,5 +57,5 @@ export function useSeoHead(pathname: string, lang: string) {
       } else if (robots) robots.remove();
     });
     return () => { alive = false; };
-  }, [pathname, lang]);
+  }, [pathname]);
 }

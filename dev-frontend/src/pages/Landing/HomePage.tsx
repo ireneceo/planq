@@ -2,7 +2,7 @@
 // 라이트 (Problem/Value/Compare/Trust/Target). 8 섹션 + 하단 CTA.
 // 애니메이션: useReveal hook 으로 스크롤 시 fade+up.
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled, { keyframes, css } from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { compareLinks } from './compareLinks';
@@ -252,7 +252,7 @@ const HomePage: React.FC = () => {
           <CompareMore data-testid="home-compare-more">
             <span>{t('compare.more')}</span>
             {compareLinks(!String(i18n.language || '').startsWith('ko')).map(([slug, key]) => (
-              <CompareMoreLink key={slug} to={`${String(i18n.language || '').startsWith('ko') ? '' : '/en'}/compare/${slug}`}>{t(`comparePages.${key}.short`)} →</CompareMoreLink>
+              <CompareMoreLink key={slug} to={`/compare/${slug}`}>{t(`comparePages.${key}.short`)} →</CompareMoreLink>
             ))}
           </CompareMore>
         </Container>

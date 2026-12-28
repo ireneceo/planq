@@ -9,6 +9,7 @@ import ErrorBoundary from './components/Common/ErrorBoundary';
 import { isPopoutWindow, isAppSurface } from './utils/popout';
 import { isPublicSurfacePath, isPublicViewPath } from './utils/publicSurface';
 import PublicScrollManager from './components/Landing/PublicScrollManager';
+import PathLanguage from './components/Landing/PathLanguage';
 import { useAppI18nReady } from './hooks/useAppI18nReady';
 import { isNonAppPath } from './utils/nonAppPath';
 import TabMirror from './components/Tab/TabMirror';
@@ -186,7 +187,6 @@ const LandingAdLanding = lazyRetry(() => import('./pages/Landing/AdLandingPage')
 const LandingStart = lazyRetry(() => import('./pages/Landing/StartPage'));
 const LandingBrochure = lazyRetry(() => import('./pages/Landing/BrochurePage'));
 const LandingEnterprise = lazyRetry(() => import('./pages/Landing/EnterprisePage'));   // 구축형 안내 (2026-12-25)
-const EnglishRoute = lazyRetry(() => import('./components/Landing/EnglishRoute'));
 const LandingService = lazyRetry(() => import('./pages/Landing/ServicePage'));
 const LandingDiagnosis = lazyRetry(() => import('./pages/Landing/DiagnosisPage'));
 const LandingWorkCheck = lazyRetry(() => import('./pages/Landing/WorkCheckLandingPage'));
@@ -328,6 +328,8 @@ function ShellApp() {
       <Suspense fallback={null}><MarketingTags /></Suspense>
       <PublicScrollManager />
       <Suspense fallback={<PageLoadingFallback />}>
+      {/* 공개 주소는 주소가 언어를 정한다(/en = 영어 · 그 밖 = 한국어) — utils/englishPath */}
+      <PathLanguage fallback={<PageLoadingFallback />}>
       <Routes>
         {/* Public routes */}
         <Route path="/login" element={<I18nReady ns={['auth', 'errors', 'common']}><LoginPage /></I18nReady>} />
@@ -335,7 +337,7 @@ function ShellApp() {
             이 라우트가 없으면 catch-all 이 잡아 랜딩으로 가고 일회용 code 가 사라진다. */}
         <Route path="/oauth/native-return" element={<NativeReturnPage />} />
         <Route path="/app" element={<DownloadAppPage />} />
-        <Route path="/en/app" element={<EnglishRoute><DownloadAppPage /></EnglishRoute>} />
+        <Route path="/en/app" element={<DownloadAppPage />} />
         <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
         <Route path="/dev-login" element={<DevLoginPage />} />
         <Route path="/oauth/connect-confirm" element={<OauthConnectConfirmPage />} />
@@ -361,8 +363,8 @@ function ShellApp() {
         <Route path="/guide" element={<WikiShell><WikiPage /></WikiShell>} />
         <Route path="/guide/a/:slug" element={<WikiShell><WikiArticlePage /></WikiShell>} />
         {/* 영어 도움말·업무 가이드 (2026-12-08 해외 영어권 먼저) — 같은 화면을 en 으로. 검색용 영어 HTML 은 seoArtifacts */}
-        <Route path="/en/guide" element={<EnglishRoute><WikiShell><WikiPage /></WikiShell></EnglishRoute>} />
-        <Route path="/en/guide/a/:slug" element={<EnglishRoute><WikiShell><WikiArticlePage /></WikiShell></EnglishRoute>} />
+        <Route path="/en/guide" element={<WikiShell><WikiPage /></WikiShell>} />
+        <Route path="/en/guide/a/:slug" element={<WikiShell><WikiArticlePage /></WikiShell>} />
         {/* 옛 주소 — 개명 전 링크·색인을 살린다 (위 WikiSlugRedirect 주석) */}
         <Route path="/wiki" element={<Navigate to="/guide" replace />} />
         <Route path="/wiki/a/:slug" element={<WikiSlugRedirect />} />
@@ -883,7 +885,7 @@ function ShellApp() {
         <Route path="/c/:token" element={<PublicCardPage />} />
         {/* 공개 회사 페이지 — 공개를 켜고 PlanQ 가 승인한 워크스페이스만(서버 404 = 없는 주소). 앱 안에서도 열린다(요금 표면 아님) */}
         <Route path="/w/:slug" element={<PublicWorkspacePage />} />
-        <Route path="/en/w/:slug" element={<EnglishRoute><PublicWorkspacePage /></EnglishRoute>} />
+        <Route path="/en/w/:slug" element={<PublicWorkspacePage />} />
         <Route path="/public/invoices/:token" element={<PublicInvoicePage />} />
         <Route path="/public/qnote-sessions/:token" element={<PublicQNoteSessionPage />} />
         <Route path="/public/report/:token" element={<PublicReportPage />} />
@@ -897,7 +899,7 @@ function ShellApp() {
         <Route path="/features" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingFeatures />} />
         <Route path="/pricing" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingPricing />} />
         <Route path="/enterprise" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingEnterprise />} />
-        <Route path="/en/enterprise" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingEnterprise /></EnglishRoute>} />
+        <Route path="/en/enterprise" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingEnterprise />} />
         <Route path="/details" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingDetails />} />
         {/* 보안·데이터 정책 (2026-10-23, docs/TRUST_SERVICES_DESIGN.md D2) */}
         <Route path="/security" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingSecurity />} />
@@ -909,20 +911,20 @@ function ShellApp() {
         <Route path="/start" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingStart />} />
         <Route path="/brochure" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingBrochure />} />
         {/* 영어 공개 페이지 /en/… — 같은 화면을 언어만 en 으로(검색·AI 용 영어 HTML 은 seoArtifacts 가 만든다) */}
-        <Route path="/en" element={isNativeApp() || isDesktopApp() ? <NativeMarketingRedirect /> : <EnglishRoute><RootRoute /></EnglishRoute>} />
-        <Route path="/en/features" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingFeatures /></EnglishRoute>} />
-        <Route path="/en/details" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingDetails /></EnglishRoute>} />
-        <Route path="/en/security" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingSecurity /></EnglishRoute>} />
-        <Route path="/en/compare/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingCompare /></EnglishRoute>} />
-        <Route path="/en/for/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingAdLanding /></EnglishRoute>} />
-        <Route path="/en/start" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingStart /></EnglishRoute>} />
-        <Route path="/en/brochure" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingBrochure /></EnglishRoute>} />
-        <Route path="/en/pricing" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingPricing /></EnglishRoute>} />
-        <Route path="/en/service" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingService /></EnglishRoute>} />
-        <Route path="/en/service/diagnosis" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingDiagnosis /></EnglishRoute>} />
-        <Route path="/en/service/check" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingWorkCheck /></EnglishRoute>} />
-        <Route path="/en/about" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingAbout /></EnglishRoute>} />
-        <Route path="/en/contact" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingContact /></EnglishRoute>} />
+        <Route path="/en" element={isNativeApp() || isDesktopApp() ? <NativeMarketingRedirect /> : <RootRoute />} />
+        <Route path="/en/features" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingFeatures />} />
+        <Route path="/en/details" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingDetails />} />
+        <Route path="/en/security" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingSecurity />} />
+        <Route path="/en/compare/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingCompare />} />
+        <Route path="/en/for/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingAdLanding />} />
+        <Route path="/en/start" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingStart />} />
+        <Route path="/en/brochure" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingBrochure />} />
+        <Route path="/en/pricing" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingPricing />} />
+        <Route path="/en/service" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingService />} />
+        <Route path="/en/service/diagnosis" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingDiagnosis />} />
+        <Route path="/en/service/check" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingWorkCheck />} />
+        <Route path="/en/about" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingAbout />} />
+        <Route path="/en/contact" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingContact />} />
         {/* 서비스 — 업무체계 설계·시스템 구축 (2026-08-24) */}
         <Route path="/service" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingService />} />
         {/* #426 무료 업무체계 자가진단 — 공개 */}
@@ -931,13 +933,13 @@ function ShellApp() {
         {/* 회사 찾기 — 랜딩(요금 CTA 가 있어 앱에서는 막는다) */}
         <Route path="/directory" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingDirectory />} />
         <Route path="/directory/:category" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingDirectory />} />
-        <Route path="/en/directory" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingDirectory /></EnglishRoute>} />
-        <Route path="/en/directory/:category" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingDirectory /></EnglishRoute>} />
+        <Route path="/en/directory" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingDirectory />} />
+        <Route path="/en/directory/:category" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingDirectory />} />
         <Route path="/insights" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingBlog />} />
         <Route path="/insights/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingBlogPost />} />
         {/* 영어 인사이트 (2026-12-08) — 글은 이미 title_en·body_en 이 있다. 주소가 없어 한국어 홈으로 떨어지던 것 */}
-        <Route path="/en/insights" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingBlog /></EnglishRoute>} />
-        <Route path="/en/insights/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingBlogPost /></EnglishRoute>} />
+        <Route path="/en/insights" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingBlog />} />
+        <Route path="/en/insights/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingBlogPost />} />
         {/* 옛 /blog URL → /insights 영구 이전 (SEO·외부 링크 보존) */}
         <Route path="/blog" element={<Navigate to="/insights" replace />} />
         <Route path="/blog/:slug" element={<BlogSlugRedirect />} />
@@ -949,6 +951,7 @@ function ShellApp() {
         {/* Default fallback — 웹은 랜딩 홈, 네이티브는 마케팅 봉쇄 redirect */}
         <Route path="*" element={isNativeApp() ? <NativeMarketingRedirect /> : <Navigate to="/" replace />} />
       </Routes>
+      </PathLanguage>
       </Suspense>
       {/*
         사이클 N+17 — 전역 overlay/banner 컴포넌트 lazy 일괄 wrap.

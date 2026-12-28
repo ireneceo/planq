@@ -1,6 +1,6 @@
 // 홈 «보안 신뢰 띠» — 한 줄 3칸 + 보안 정책 링크 (2026-12-15 · docs/PLATFORM_SECURITY_DESIGN.md §7-3).
 //   문구는 운영에 반영된 사실만 — 암호화 범위가 바뀌면 /security «보관 기준» 과 같이 고친다.
-import { Link } from 'react-router-dom';
+import { PublicLink as Link } from './PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 

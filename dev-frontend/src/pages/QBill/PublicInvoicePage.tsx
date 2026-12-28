@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { uiPublicPath } from '../../utils/uiPublicPath';
 import { useParams, useNavigate } from 'react-router-dom';
 import { PublicToolbar, PublicBtn } from '../../components/Layout/PublicPageShell';
 import ExpiredShareLink from '../../components/Common/ExpiredShareLink';
@@ -787,7 +788,7 @@ const PublicInvoicePage: React.FC = () => {
 
         <Footer>
           <FooterText>{t('public.footer', '이 페이지는 PlanQ 를 통해 제공됩니다.')}</FooterText>
-          <FooterContact href="/contact" target="_blank" rel="noopener noreferrer">
+          <FooterContact href={uiPublicPath('/contact')} target="_blank" rel="noopener noreferrer">
             {t('public.contact', '문의하기')}
           </FooterContact>
         </Footer>

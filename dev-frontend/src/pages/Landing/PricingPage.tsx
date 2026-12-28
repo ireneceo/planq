@@ -1,6 +1,6 @@
 // 요금제 페이지 — Free / Starter / Basic / Pro 4 plan + Addon + FAQ.
 // 2026-11-25 무료 재도입(docs/FREE_PLAN_PROPOSAL_2026-11-25.md) — 0원 칸 + «팀이라면 30일 팀 체험» + «무료 한도는 조정될 수 있음».
-import { Link } from 'react-router-dom';
+import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';

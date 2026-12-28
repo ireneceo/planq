@@ -4,6 +4,7 @@
 //   지금은 로그인 뒤 내 컴퓨터(localhost·127.0.0.1)로 돌아오는 프로그램만. 허용목록을 넓히면 이 문구와 도움말 «connect-your-own-app» 을 같이 고친다.
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { uiPublicPath } from '../../utils/uiPublicPath';
 import { Section, SectionTitle, SectionSub } from './integrationStyles';
 import { HowTo, Steps, StepHint } from '../../components/Common/setupSteps';
 import { UrlRow, HelpLink, Url, CopyBtn, agentServerUrl } from './connectUrlKit';
@@ -52,7 +53,7 @@ const DevConnectSection: React.FC = () => {
         </Steps>
         <StepHint>{t('devConnect.works')}</StepHint>
         <StepHint>{t('devConnect.notYet')}</StepHint>
-        <HelpLink href="/guide/a/connect-your-own-app" target="_blank" rel="noopener noreferrer">{t('aiApps.helpLink')} ↗</HelpLink>
+        <HelpLink href={uiPublicPath('/guide/a/connect-your-own-app')} target="_blank" rel="noopener noreferrer">{t('aiApps.helpLink')} ↗</HelpLink>
       </HowTo>
     </Section>
   );

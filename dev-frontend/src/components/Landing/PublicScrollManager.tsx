@@ -104,6 +104,12 @@ const PublicScrollManager: React.FC = () => {
       });
       return;
     }
+    // 언어만 바꾼 것(KO·EN 은 짝 주소로 간다) — 보던 자리. 글은 본문을 다시 받아 문서가 잠깐 짧아지므로 붙잡아 둔다.
+    if (samePage && from.pathname !== location.pathname && location.search === from.search && location.hash === from.hash) {
+      const y = positions.current.get(entryKey(from)) ?? window.scrollY;
+      if (y > 0) hold(() => { if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y); return Math.abs(window.scrollY - y) <= 1; });
+      return;
+    }
     if (samePage && (!location.hash || location.hash === from.hash)) return;
     if (!samePage && (location.state as { keepScroll?: boolean } | null)?.keepScroll) return;
     if (!samePage) { window.scrollTo(0, 0); positions.current.set(key, 0); }

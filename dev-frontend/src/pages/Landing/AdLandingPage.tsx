@@ -6,7 +6,7 @@
 // ★ 폰 첫 화면(360×640)에 눈썹·H1·서브·[무료로 시작하기]·«신용카드 없이» 가 스크롤 없이 보여야 한다 — 이 페이지만 위 여백을 줄인다.
 // ★ CTA 클릭은 MarketingTags 가 링크 주소로 잡는다 — 위치는 data-pq-cta 로 가른다(top·mid·bottom).
 import { Navigate, useParams } from 'react-router-dom';
-import { Link } from 'react-router-dom';
+import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
@@ -95,7 +95,7 @@ const AdLandingPage: React.FC = () => {
           <CtaSub>{t('adLanding.ctaSub')}</CtaSub>
           <BottomCta data-pq-cta="adlp_bottom">
             <CtaBtn to="/register" data-testid="adlp-cta-bottom">{t('adLanding.start')}</CtaBtn>
-            <PriceLink to={`${pre}/pricing`}>{t('adLanding.pricing')}</PriceLink>
+            <PriceLink to="/pricing">{t('adLanding.pricing')}</PriceLink>
           </BottomCta>
         </Container>
       </CtaBand>

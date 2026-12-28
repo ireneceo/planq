@@ -27,7 +27,8 @@ const adTouch = require('../services/adTouch');
 
 const BOT_RE = /bot|crawl|spider|slurp|yeti|daum(oa)?|bingpreview|facebookexternalhit|embedly|headless|lighthouse|pagespeed|curl|wget|python|axios|node-fetch|go-http|java\//i;
 const MOBILE_RE = /mobi|android|iphone|ipad|ipod/i;
-const ARTICLE_RE = /^\/(insights\/[a-z0-9][a-z0-9-]{0,120}|wiki\/a\/[a-z0-9][a-z0-9-]{0,120})\/$/;
+// 글 주소 — /guide/a/ 가 지금 도움말 주소(/wiki/a/ 는 2026-09-25 전 옛 주소)
+const ARTICLE_RE = /^\/(insights\/[a-z0-9][a-z0-9-]{0,120}|(?:guide|wiki)\/a\/[a-z0-9][a-z0-9-]{0,120})\/$/;
 
 // 랜딩 주소 목록 — 빌드에 실린 seo-pages.json(정본). 10분 캐시.
 let pagesCache = { at: 0, set: new Set() };
@@ -52,9 +53,11 @@ function normPath(p) {
 function allowedPath(p) {
   const n = normPath(p);
   if (!n) return null;
+  // 영어 주소는 /en 을 벗겨 같은 목록으로 판정하되 저장은 /en/… 그대로 — 전에는 영어 방문을 한 번도 세지 않았다(2026-12-28)
+  const base = n.replace(/^\/en(?=\/)/, '');
   const pages = landingPaths();
-  if (pages.has(n) || pages.has(n.replace(/\/$/, ''))) return n;
-  if (ARTICLE_RE.test(n)) return n;
+  if (pages.has(base) || pages.has(base.replace(/\/$/, ''))) return n;
+  if (ARTICLE_RE.test(base)) return n;
   return null;
 }
 // 리퍼러 → 유입 종류 — services/adChannel.sourceOf 한 곳(가입·문의 귀속도 같은 함수)
@@ -63,10 +66,8 @@ const { sourceOf } = adChannel;
 //   비교가 거짓이 된다. utm_source 가 있으면 그것이 우선(링크에 직접 붙인 표식이 referrer 보다 정확하다).
 const UTM_RE = /^[a-z0-9._-]{1,40}$/i;
 function signupSourceOf({ r, utm } = {}) {
-  const u = String(utm || '').trim();
-  if (u && UTM_RE.test(u)) return `utm:${u.toLowerCase()}`;
-  const s = sourceOf(r);
-  return s === 'internal' ? 'direct' : s;
+  const u = String(utm || '').trim().toLowerCase();
+  return adChannel.channelOf({ utm: { source: UTM_RE.test(u) ? u : null }, referrer: r });
 }
 const SIGNUP_SOURCE_WINDOW_MS = 24 * 3600 * 1000;
 
@@ -85,8 +86,9 @@ router.post('/', visitLimiter, async (req, res) => {
     const date = kstDate();
     // 광고/자연 판정 — services/adChannel 한 곳(가입 귀속과 같은 함수). 진입 방문만 utm·클릭 종류를 싣는다(사이트 안 이동은 'internal').
     const utm = adChannel.cleanUtm(b.u);
-    const cls = b.r === 'internal' ? { channel: null, paid: false } : adChannel.classify({ utm, referrer: b.r, clickKind: b.c });
-    const source = cls.channel || sourceOf(b.r);
+    const inside = b.r === 'internal';
+    const cls = inside ? { channel: null, paid: false } : adChannel.classify({ utm, referrer: b.r, clickKind: b.c });
+    const source = inside ? 'internal' : adChannel.visitSourceOf({ utm, referrer: b.r, clickKind: b.c });
     const device = MOBILE_RE.test(ua) ? 'mobile' : 'desktop';
     // 나라 — IP 로 추정한 두 글자만 남긴다(IP 는 저장하지 않음). 모르면 'ZZ'. countryOf 는 throw 하지 않는다.
     const country = countryOf(req.ip);

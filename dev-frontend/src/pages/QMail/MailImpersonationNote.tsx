@@ -4,6 +4,7 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { uiPublicPath } from '../../utils/uiPublicPath';
 import { useAuth } from '../../contexts/AuthContext';
 import { trustMailDomain } from '../../services/mail';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
@@ -53,7 +54,7 @@ const MailImpersonationNote: React.FC<Props> = ({ thread, businessId, onChanged 
         ))}
       </ul>
       {imp.known && <span>{t('impersonation.knownHint') as string} </span>}
-      <a href="/guide/a/qmail-spam-impersonation" target="_blank" rel="noopener noreferrer">
+      <a href={uiPublicPath('/guide/a/qmail-spam-impersonation')} target="_blank" rel="noopener noreferrer">
         {t('impersonation.learnMore') as string}
       </a>
       {cand && canManage && (

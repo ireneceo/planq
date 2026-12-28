@@ -10,6 +10,10 @@ const UNREGISTERED = '(unregistered)';
 const SOURCE_RE = /^[a-z0-9._-]{1,60}$/;      // utm_source 만 점 허용 — ChatGPT 가 인용 링크에 utm_source=chatgpt.com 을 붙인다
 const FIELD_RE = /^[a-z0-9_-]{1,60}$/;
 const CLICK_KINDS = ['oppref', 'gclid', 'gbraid', 'wbraid', 'fbclid'];
+// 자매 사이트 — planq.kr 과 따로 운영되는 lab·entry. «사이트 안» 이 아니라 자기 이름의 유입이다
+//   (2026-12-28 · 정의 정본 docs/seo/multisite-2026-12-28/05-CONVERSION-FLOW.md §3). 표식(utm_source)이 없어도 온 곳으로 가른다.
+const SISTER_SITES = { 'lab.planq.kr': 'lab', 'entry.planq.kr': 'entry' };
+const SISTER_NAMES = new Set(Object.values(SISTER_SITES));
 const PAID_CLICK = new Set(['gclid', 'gbraid', 'wbraid']);   // Google 은 유료 클릭에만 붙인다. fbclid 는 자연 공유에도 붙는다 → 판정에 안 씀
 
 function cleanField(v, re = FIELD_RE) {
@@ -58,6 +62,7 @@ function sourceOf(ref) {
   let host = '';
   try { host = new URL(r).hostname.toLowerCase().replace(/^www\./, ''); } catch { return 'other'; }
   if (!host) return 'direct';
+  if (SISTER_SITES[host]) return SISTER_SITES[host];
   if (host === 'planq.kr' || host.endsWith('.planq.kr')) return 'internal';
   if (host.includes('naver')) return 'naver';
   if (host.includes('google')) return 'google';
@@ -71,7 +76,7 @@ const isPaidMedium = (m) => !!m && m !== INVALID && m.startsWith('paid_');
 /**
  * 유입 판정.
  * @returns {{ channel: string, paid: boolean, suspect: boolean }}
- *   channel: 'paid:<source>' | 'chatgpt.com'(자연 AI 인용) | null(→ 호출부의 기존 리퍼러 판정을 쓴다)
+ *   channel: 'paid:<source>' | 'chatgpt.com'(자연 AI 인용) | 'lab'·'entry'(자매 사이트) | null(→ 호출부의 기존 리퍼러 판정을 쓴다)
  *   suspect: OpenAI 클릭 id 만 있고 UTM 이 없는 경우(광고 링크에 UTM 을 빠뜨린 것으로 의심 — 표에 경고)
  */
 function classify({ utm, referrer, clickKind } = {}) {
@@ -85,19 +90,26 @@ function classify({ utm, referrer, clickKind } = {}) {
   if (u.source === 'chatgpt.com' || host === 'chatgpt.com' || host.endsWith('.chatgpt.com')) {
     return { channel: 'chatgpt.com', paid: false, suspect: ck === 'oppref' && !u.medium };
   }
+  const sister = SISTER_NAMES.has(u.source) ? u.source : SISTER_SITES[host];
+  if (sister) return { channel: sister, paid: false, suspect: false };
   return { channel: null, paid: false, suspect: ck === 'oppref' };
 }
 
-/** 접점 한 줄의 유입 이름 — 광고·ChatGPT 자연이면 classify, 아니면 utm:<source> 또는 리퍼러 종류(사이트 안은 direct). */
-function channelOf({ utm, referrer, clickKind } = {}) {
+/** 방문 한 줄의 유입 이름 — 광고·ChatGPT·자매 사이트면 classify, 아니면 utm:<source>, 없으면 온 곳의 종류('internal' 포함). */
+function visitSourceOf({ utm, referrer, clickKind } = {}) {
   const c = classify({ utm, referrer, clickKind });
   if (c.channel) return c.channel;
   if (utm && utm.source && utm.source !== INVALID) return `utm:${utm.source}`.slice(0, 80);
-  const s = sourceOf(referrer);
+  return sourceOf(referrer);
+}
+
+/** 접점(가입·문의) 한 줄의 유입 이름 — 방문과 같은 판정, 사이트 안만 direct 로 읽는다. */
+function channelOf(touch = {}) {
+  const s = visitSourceOf(touch);
   return s === 'internal' ? 'direct' : s;
 }
 
 module.exports = {
   INVALID, UNREGISTERED, CLICK_KINDS,
-  sourceOf, cleanField, cleanUtm, cleanClickKind, splitContent, classify, channelOf, isPaidMedium,
+  sourceOf, cleanField, cleanUtm, cleanClickKind, splitContent, classify, visitSourceOf, channelOf, isPaidMedium,
 };

@@ -58,7 +58,7 @@ async function run() {
     });
     // 언어 단추를 누른 뒤 제목이 그 언어가 될 때까지(번역 37개를 받는 시간이 서버 형편에 따라 다르다)
     const waitLast = async (page, ko) => { await page.waitForFunction((k) => /[가-힣]/.test(window.__seen.at(-1) || '') === k, { timeout: 20000 }, ko).catch(() => {}); await sleep(500); };
-    const clickLang = (page, l) => page.evaluate((x) => { const e = [...document.querySelectorAll('button')].find((n) => n.innerText.trim() === x && n.getClientRects().length); if (e) e.click(); return !!e; }, l);
+    const clickLang = (page, l) => page.evaluate((x) => { const e = [...document.querySelectorAll('[data-testid^="landing-lang-"]')].find((n) => n.innerText.trim() === x && n.getClientRects().length); if (e) e.click(); return !!e; }, l);
     jobs.unshift(async () => {
       const { ctx, page } = await open(browser, 1440, null);
       await page.goto(b.BASE + '/en/pricing', { waitUntil: 'domcontentloaded' }); await waitH1(page);

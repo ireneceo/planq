@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { uiPublicPath } from '../../utils/uiPublicPath';
 import { apiFetch } from '../../contexts/AuthContext';
 import { formatDay } from '../../utils/dateFormat';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
@@ -81,7 +82,7 @@ const ReferralCard: React.FC<{ businessId: number }> = ({ businessId }) => {
         {canShare && (
           <SubBtn type="button" onClick={() => { void share(); }} data-testid="referral-share">{t('referral.share', '공유')}</SubBtn>
         )}
-        <TermsLink href="/pricing#referral" target="_blank" rel="noopener noreferrer" data-testid="referral-terms">{t('referral.terms', '조건 보기')}</TermsLink>
+        <TermsLink href={uiPublicPath('/pricing#referral')} target="_blank" rel="noopener noreferrer" data-testid="referral-terms">{t('referral.terms', '조건 보기')}</TermsLink>
       </ShareRow>
       <Hint>{t('referral.codeHint', { code: data.code, defaultValue: '추천 코드 {{code}} — 시작하기 화면의 «추천 코드» 칸에 넣어도 됩니다.' })}</Hint>
       <Stats data-testid="referral-stats">

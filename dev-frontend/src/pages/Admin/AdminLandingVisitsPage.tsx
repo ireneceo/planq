@@ -52,7 +52,7 @@ export default function AdminLandingVisitsPage() {
 
   const dayOptions: PlanQSelectOption[] = [7, 30, 90, 180].map((d) => ({ value: String(d), label: t('landingVisits.lastDays', { count: d }) as string }));
   const max = Math.max(1, ...(data?.daily || []).map((d) => d.views));
-  const srcLabel = (k: string) => (['direct', 'naver', 'google', 'daum/kakao', 'bing'].includes(k) ? t(`landingVisits.src.${k.replace('/', '_')}`) as string : k);
+  const srcLabel = (k: string) => (['direct', 'naver', 'google', 'daum/kakao', 'bing', 'lab', 'entry'].includes(k) ? t(`landingVisits.src.${k.replace('/', '_')}`) as string : k);
   const signupLabel = (k: string | null) => (k === null
     ? t('landingVisits.signupUnknown') as string
     : k.startsWith('utm:') ? `UTM · ${k.slice(4)}` : srcLabel(k));
@@ -120,7 +120,7 @@ export default function AdminLandingVisitsPage() {
             </Card>
             <Card>
               <CardTitle>{t('landingVisits.sources')}</CardTitle>
-              <Table>{data.sources.map((r) => <TRow key={r.key}><TKey title={r.key}>{srcLabel(r.key)}</TKey><TNum>{r.views}</TNum></TRow>)}</Table>
+              <Table>{data.sources.map((r) => <TRow key={r.key}><TKey title={r.key}>{signupLabel(r.key)}</TKey><TNum>{r.views}</TNum></TRow>)}</Table>
               <CardTitle $gap>{t('landingVisits.devices')}</CardTitle>
               <Table>{data.devices.map((r) => <TRow key={r.key}><TKey>{t(`landingVisits.dev.${r.key}`)}</TKey><TNum>{r.views}</TNum></TRow>)}</Table>
             </Card>

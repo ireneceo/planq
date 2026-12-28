@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { uiPublicPath } from '../../utils/uiPublicPath';
 import { useNavigate } from 'react-router-dom';
 import ActionButton from '../../components/Common/ActionButton';
 import { Section, SectionTitle, SectionSub } from '../Profile/integrationStyles';
@@ -202,7 +203,7 @@ const WorkCheckResult: React.FC<Props> = ({ businessId, data, reload }) => {
           <PaidTitle>{t('result.paidTitle')}</PaidTitle>
           <PaidBody>{t('result.paidBody')}</PaidBody>
         </div>
-        <ActionButton tone="primary" size="sm" onClick={() => window.open('/contact?type=quote&scope=audit', '_blank', 'noopener')}>
+        <ActionButton tone="primary" size="sm" onClick={() => window.open(uiPublicPath('/contact?type=quote&scope=audit'), '_blank', 'noopener')}>
           {t('result.paidBtn')}
         </ActionButton>
       </Paid>

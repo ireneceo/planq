@@ -2,7 +2,7 @@
 //   디테일 페이지(/details/)가 같은 머리·섹션·카드·하단 띠를 써야 해서 옮겼다. 베끼면 한쪽만 고쳐진다
 //   (CLAUDE.md «껍데기는 빼서 같이 쓴다»). 값은 옮기면서 바꾸지 않았다.
 import styled from 'styled-components';
-import { Link } from 'react-router-dom';
+import { PublicLink as Link } from './PublicLink';
 
 export const Container = styled.div`max-width: 1080px; margin: 0 auto; padding: 0 24px; @media (max-width: 640px) { padding: 0 16px; }`;
 export const SubHero = styled.section`

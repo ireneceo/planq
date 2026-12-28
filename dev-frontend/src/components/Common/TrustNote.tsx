@@ -5,6 +5,7 @@
 import React from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { uiPublicPath } from '../../utils/uiPublicPath';
 
 export type TrustSpot = 'signup' | 'mailConnect' | 'integrations' | 'clientInvite' | 'memberRemove' | 'dataExport' | 'chat';
 
@@ -19,7 +20,7 @@ const TrustNote: React.FC<{ spot: TrustSpot; className?: string }> = ({ spot, cl
       </Icon>
       <span>
         {t(`trust.${spot}`)}{' '}
-        <a href="/security" target="_blank" rel="noopener noreferrer">{t('trust.policyLink', '보안 정책 보기')}</a>
+        <a href={uiPublicPath('/security')} target="_blank" rel="noopener noreferrer">{t('trust.policyLink', '보안 정책 보기')}</a>
       </span>
     </Note>
   );

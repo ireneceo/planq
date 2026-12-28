@@ -1,7 +1,7 @@
 // 랜딩 서브 페이지 공용 조각 — 서비스 페이지와 자가진단(#426)이 같은 폭·버튼·머리말을 쓴다.
 //   베끼면 한쪽만 바뀐다(CLAUDE.md «껍데기는 빼서 같이 쓴다»).
 import styled from 'styled-components';
-import { Link } from 'react-router-dom';
+import { PublicLink as Link } from './PublicLink';
 
 export const Container = styled.div`max-width: 1080px; margin: 0 auto; padding: 0 24px; @media (max-width: 640px) { padding: 0 16px; }`;
 export const Eyebrow = styled.div`

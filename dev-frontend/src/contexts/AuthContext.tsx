@@ -6,7 +6,8 @@ import { purgeRecentOf } from '../stores/recentVisits';
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import type { ReactNode } from 'react';
 import i18n from '../i18n';
-import { isEnglishPublicPath } from '../utils/englishPath';
+import { publicPathLang } from '../utils/englishPath';
+import { rememberLanguage } from '../utils/langPreference';
 import { detectClientKind, isNativeApp } from '../services/native';
 import { setDatePrefs, type DateFormatPref, type TimeFormatPref, type WeekStartPref } from '../utils/dateFormat';
 import { clearPageCache } from '../lib/pageCache';
@@ -1184,10 +1185,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     if (!user?.language) return;
     const lng = String(user.language).toLowerCase();
     if (lng !== 'ko' && lng !== 'en') return;
-    // /en/… 은 계정 언어와 상관없이 영어 화면 — 다음에 열 때의 언어만 남긴다(나갈 때 EnglishRoute 가 되돌린다).
-    if (isEnglishPublicPath(window.location.pathname)) { i18n.services.languageDetector?.cacheUserLanguage?.(lng); return; }
+    rememberLanguage(lng);
+    // 공개 주소는 계정 언어와 상관없이 주소의 언어 — 다음에 열 때의 언어만 남긴다(나갈 때 PathLanguage 가 되돌린다).
+    if (publicPathLang(window.location.pathname)) return;
     if (i18n.language === lng) return;
-    i18n.changeLanguage(lng);  // i18next-browser-languagedetector 가 localStorage 도 자동 갱신
+    i18n.changeLanguage(lng);
   }, [user?.language]);
 
   // 멀티 롤 체크: platform_role 과 business_role 은 독립 권한. 하나라도 일치하면 통과.

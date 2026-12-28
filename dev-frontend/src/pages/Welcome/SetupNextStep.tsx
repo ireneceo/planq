@@ -4,6 +4,7 @@
 //   ★ 외부 발송 확인(CLAUDE.md «외부 발송은 확인을 받는다») — dry_run 으로 받은 «보낼 주소» 를 ConfirmDialog 문구에 전부 적고, 확인 뒤에만 보낸다.
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { uiPublicPath } from '../../utils/uiPublicPath';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import PlanQSelect from '../../components/Common/PlanQSelect';
 import { inviteMembersBulk, type BulkInviteRow } from '../../services/workspace';
@@ -138,7 +139,7 @@ const SetupNextStep: React.FC<{ businessId: number; size: SetupSize; suggestedRo
       {size === 's51' && (
         <Card data-testid="setup-next-big">
           <Notice>{t('done.big')}</Notice>
-          <LinkBtn href="/contact">{t('done.bigLink')}</LinkBtn>
+          <LinkBtn href={uiPublicPath('/contact')}>{t('done.bigLink')}</LinkBtn>
         </Card>
       )}
       {invites && (

@@ -4,7 +4,8 @@
 //   확인 안 된 칸은 쓰지 않는다 — 틀린 비교는 신뢰를 잃고, 바뀌면 낡는다. 바꿀 때 `checkedOn` 날짜도 같이 고친다.
 // ★ 문구는 landing.json `comparePages.<slug>` 한 곳 — 검색·AI 용 HTML(seo-pages.json sections·faq)이 같은 키를 읽는다.
 // ★ 껍데기는 랜딩 공용(components/Landing/landingSections) — 새 디자인을 만들지 않는다.
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
+import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
@@ -95,7 +96,7 @@ const ComparePage: React.FC = () => {
             <Others>
               <span>{t('comparePages.othersTitle')}</span>
               {compareLinks(isEn).filter(([s]) => s !== slug).map(([s, otherKey]) => (
-                <OtherLink key={s} to={`${pre}/compare/${s}`}>{t(`comparePages.${otherKey}.short`)} →</OtherLink>
+                <OtherLink key={s} to={`/compare/${s}`}>{t(`comparePages.${otherKey}.short`)} →</OtherLink>
               ))}
             </Others>
           </Container>

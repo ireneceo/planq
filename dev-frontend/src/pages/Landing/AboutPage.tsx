@@ -3,7 +3,7 @@
 //   첫 방문자가 창업자 에세이부터 읽고 제품을 못 읽던 순서를 바꿨다. **새 문장은 쓰지 않는다** —
 //   정의·슬로건(hero.*)·기능 한 줄(features.q.*)·미션·가치·타임라인·에세이는 기존 문구 그대로 옮겼고,
 //   새로 생긴 것은 섹션 소제목(라벨)뿐이다. 포지셔닝 문장은 Irene 만 정한다(memory feedback_positioning_needs_explicit_decision).
-import { Link } from 'react-router-dom';
+import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { i18nArray } from '../../utils/i18nArray';

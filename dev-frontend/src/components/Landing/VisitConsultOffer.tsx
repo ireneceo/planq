@@ -4,7 +4,7 @@
 // 수행 주체는 워프로랩 스튜디오 — 제품(PlanQ) 요금표(PricingPage)에는 가격을 넣지 않는다(2026-10-12 Fable 판정 그대로).
 // 문구는 전부 landing 네임스페이스 `visitConsult.*` 한 곳 — 서비스 페이지·문의 페이지가 같은 약속을 말해야 한다.
 import styled from 'styled-components';
-import { Link } from 'react-router-dom';
+import { PublicLink as Link } from './PublicLink';
 import { useTranslation } from 'react-i18next';
 
 export const VISIT_URL = '/contact?type=visit';

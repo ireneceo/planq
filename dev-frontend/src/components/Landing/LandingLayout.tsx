@@ -1,7 +1,11 @@
 // 랜딩페이지 공용 레이아웃 — Hero 가 다크일 때는 transparent GNB,
 // scroll 후엔 white sticky GNB 로 자연스럽게 전환.
 import { useState, useEffect, useRef } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { PublicLink as Link, PublicNavLink as NavLink } from './PublicLink';
+import LanguageBand from './LanguageBand';
+import { useLanguagePair } from '../../hooks/useLanguagePair';
+import { stripEn } from '../../utils/englishPath';
 import { useSeoHead } from '../../hooks/useSeoHead';
 import { useLandingBeacon } from '../../hooks/useLandingBeacon';
 import { CONSENT_OPEN_EVENT } from '../../services/marketingTags';
@@ -86,7 +90,7 @@ const ResourceMenu: React.FC<{ light: boolean }> = ({ light }) => {
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [open]);
   useEffect(() => () => { if (closeTimer.current) window.clearTimeout(closeTimer.current); }, []);
-  const active = RESOURCE_ITEMS.some(i => isUnder(location.pathname, i.to));
+  const active = RESOURCE_ITEMS.some(i => isUnder(stripEn(location.pathname).replace(/\/+$/, ''), i.to));
   const enter = () => {
     if (closeTimer.current) window.clearTimeout(closeTimer.current);
     if (!open) openedByHover.current = true;
@@ -155,7 +159,7 @@ const LandingLayout: React.FC<Props> = ({ children, transparentTop = true, pill 
     return () => { ro?.disconnect(); root.style.removeProperty('--pq-landing-gnb-h'); };
   }, [ready, scrolled]);   // ready 전엔 머리줄이 없다 · 알약(≥1024)은 스크롤에 자리가 바뀐다
   // 공개 페이지 제목·설명·대표 주소 — public/seo-pages.json (워크스페이스 화면은 대상 아님)
-  useSeoHead(location.pathname, i18n.language || 'ko');
+  useSeoHead(location.pathname);
   // 랜딩 방문 집계(쿠키 없음) — 로그인 사용자는 세지 않는다
   useLandingBeacon(location.pathname, !!user);
 
@@ -190,15 +194,19 @@ const LandingLayout: React.FC<Props> = ({ children, transparentTop = true, pill 
   //   (같은 platform_settings 값 하나를 읽어 같은 스토어로 보낸다). 메뉴가 둘이면
   //   사용자는 뭐가 다른지 찾다가 둘 다 눌러 본다. /beta 주소는 /app 으로 보낸다(App.tsx).
 
-  // #196 — 게스트가 언어를 바꿀 수단이 랜딩에 없었다. i18n detection 은 localStorage → navigator 라
-  //   브라우저가 한국어면 영어 사용자가 영어 랜딩에 닿을 방법이 아예 없다. LegalPage 의 KO·EN
-  //   토글과 같은 형태를 GNB 에 둔다(changeLanguage 가 localStorage 도 갱신 — 앱 진입 후에도 유지).
+  // #196 — KO·EN. 2026-12-28 부터 글자만 바꾸는 단추가 아니라 **짝 주소로 가는 진짜 링크**다(검색엔진이 따라가고,
+  //   뒤로 가기·공유가 그 언어로 된다). 고른 언어는 기억해 가입·앱까지 이어진다(hooks/useLanguagePair).
   const isKo = !(i18n.language || '').startsWith('en');
+  const { hrefFor, choose } = useLanguagePair();
+  const langLink = (l: 'ko' | 'en', label: string, active: boolean, light: boolean) => (
+    <LangBtn $active={active} $light={light} href={hrefFor(l)} hrefLang={l} lang={l} aria-current={active ? 'true' : undefined} data-testid={`landing-lang-${l}`}
+      onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); choose(l); }}>{label}</LangBtn>
+  );
   const langSwitch = (light: boolean) => (
     <Lang>
-      <LangBtn $active={isKo} $light={light} type="button" onClick={() => i18n.changeLanguage('ko')}>KO</LangBtn>
+      {langLink('ko', 'KO', isKo, light)}
       <LangDiv $light={light}>·</LangDiv>
-      <LangBtn $active={!isKo} $light={light} type="button" onClick={() => i18n.changeLanguage('en')}>EN</LangBtn>
+      {langLink('en', 'EN', !isKo, light)}
     </Lang>
   );
 
@@ -206,6 +214,7 @@ const LandingLayout: React.FC<Props> = ({ children, transparentTop = true, pill 
 
   return (
     <Page>
+      <LanguageBand />
       <Gnb $transparent={isTransparent} $solid={!isTransparent} $pill={pill && pillOn && !mobileOpen} data-testid="landing-gnb" data-pill={pill && pillOn && !mobileOpen ? '1' : '0'}>
         <GnbInner ref={gnbInnerRef} data-testid="landing-gnb-inner">
           <Brand to="/" aria-label="PlanQ">
@@ -504,8 +513,8 @@ const Lang = styled.div`
   /* 모바일 시트에서 KO 글자 시작점이 MobileNavItem(padding-left 14px)과 맞도록 6px 보정 */
   padding-left: 6px;
 `;
-const LangBtn = styled.button<{ $active: boolean; $light: boolean }>`
-  background: none; border: none; padding: 4px 8px;
+const LangBtn = styled.a<{ $active: boolean; $light: boolean }>`
+  text-decoration: none; padding: 4px 8px;
   font-size: 0.75rem; font-weight: ${p => (p.$active ? 700 : 500)};
   color: ${p => (p.$light
     ? (p.$active ? '#5EEAD4' : 'rgba(255,255,255,0.65)')

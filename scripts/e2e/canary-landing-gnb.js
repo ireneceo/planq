@@ -12,11 +12,12 @@
 const b = require('./lib/browser');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CONTROL = process.env.LGNB_CONTROL === '1';
-const CONTROL_CSS = '[data-testid="landing-gnb-contact"]{visibility:hidden!important} [data-testid="landing-gnb-resources-panel"]{display:none!important} [data-testid="landing-mobile-sheet"] a[href="/app"]{display:none!important} [data-testid="landing-gnb-app"]{visibility:hidden!important} header nav > a[href="/insights"]{visibility:hidden!important}';
+const CONTROL_CSS = '[data-testid="landing-gnb-contact"]{visibility:hidden!important} [data-testid="landing-gnb-resources-panel"]{display:none!important} [data-testid="landing-mobile-sheet"] a[href="/app/"]{display:none!important} [data-testid="landing-gnb-app"]{visibility:hidden!important} header nav > a[href="/insights/"]{visibility:hidden!important}';
 const WIDTHS = [390, 820, 1024, 1440];
 // 리소스 3 — 회사 찾기(/directory)가 2026-11-20 공개 페이지 P3 에서 리소스 첫 줄로 들어왔다(LandingLayout RESOURCE_ITEMS).
 //   소개자료(/brochure)는 2026-12-24 에 도움말 앞으로 들어왔다.
-const RES = ['/directory', '/start', '/brochure', '/guide'];
+//   ★ 2026-12-28 — 공개 링크는 대표 주소 모양(끝 «/»)이고 KO·EN 도 링크다(components/Landing/PublicLink).
+const RES = ['/directory/', '/start/', '/brochure/', '/guide/'];
 
 // 요소가 실제로 그려져 손가락/마우스가 닿는가 — 페이지에 함수로 심는다(CSP 가 문자열 eval 을 막는 페이지가 있다)
 const VIS_FN = 'window.__pqVis';
@@ -63,14 +64,14 @@ async function run() {
           }, VIS_FN);
           const hrefs = g.links.map((x) => x.href).join(',');
           push(`${w}px · ① 메뉴 = 기능·요금제·컨설팅·인사이트·브랜드스토리·앱 다운로드(맨 끝) + 리소스 · 우측 문의·로그인·무료로 시작 · 한 줄 · 넘침 0`,
-            hrefs === '/features,/security,/pricing,/service,/insights,/about,/app' && g.links.every((x) => x.v) && g.res && g.right.every(Boolean) && g.oneLine && g.tall === 0 && g.overflow <= 0, JSON.stringify(g));
+            hrefs === '/features/,/security/,/pricing/,/service/,/insights/,/about/,/app/' && g.links.every((x) => x.v) && g.res && g.right.every(Boolean) && g.oneLine && g.tall === 0 && g.overflow <= 0, JSON.stringify(g));
           // ② 리소스 — 마우스를 올리면 열리고, 네 항목이 보이고, 누르면 같은 창으로 간다
           await page.hover('[data-testid="landing-gnb-resources"]');
           await sleep(300);
           const r = await page.evaluate((vis, RES) => { const V = window.__pqVis; const p = document.querySelector('[data-testid="landing-gnb-resources-panel"]');
             return { open: !!p, items: RES.map((h) => V(p && p.querySelector(`a[href="${h}"]`))) }; }, VIS_FN, RES);
-          const appInPanel = await page.evaluate(() => !!document.querySelector('[data-testid="landing-gnb-resources-panel"] a[href="/app"]'));
-          const insInPanel = await page.evaluate(() => !!document.querySelector('[data-testid="landing-gnb-resources-panel"] a[href="/insights"]'));
+          const appInPanel = await page.evaluate(() => !!document.querySelector('[data-testid="landing-gnb-resources-panel"] a[href="/app/"]'));
+          const insInPanel = await page.evaluate(() => !!document.querySelector('[data-testid="landing-gnb-resources-panel"] a[href="/insights/"]'));
           push(`${w}px · ② 리소스 열림 · 시작 가이드·도움말 보임 · 인사이트·앱 다운로드는 묶음 밖`,
             r.open && r.items.every(Boolean) && !appInPanel && !insInPanel, JSON.stringify({ ...r, appInPanel, insInPanel }));
           // ②b 앱 다운로드 — 패널을 열지 않아도 상단에 보이고, 누르면 같은 창 /app
@@ -79,7 +80,7 @@ async function run() {
           let went = null;
           if (appVis) { await page.click('[data-testid="landing-gnb-app"]'); await sleep(800); went = await page.evaluate(() => location.pathname); }
           const pages = (await ctx.pages()).length;
-          push(`${w}px · ②b 앱 다운로드가 상단에 바로 보임 · 눌러 같은 창 /app`, appVis && went === '/app' && pages === 1, JSON.stringify({ appVis, went, pages }));
+          push(`${w}px · ②b 앱 다운로드가 상단에 바로 보임 · 눌러 같은 창 /app`, appVis && went === '/app/' && pages === 1, JSON.stringify({ appVis, went, pages }));
           await page.goto(`${b.BASE}/features`, { waitUntil: 'domcontentloaded' }); await sleep(1200);
           if (CONTROL) await page.addStyleTag({ content: CONTROL_CSS });
           // ③ 스크롤 뒤(흰 GNB)에도 문의가 보인다 · Esc 로 패널이 닫힌다
@@ -96,12 +97,12 @@ async function run() {
         } else {
           // ① 좁은 폭 — 메뉴 버튼 → 시트 안에 전부. 앱 다운로드는 가입 버튼 바로 아래 — 스크롤 없이 보인다
           await page.click('header button[aria-label]'); await sleep(400);
-          const appFirst = await page.evaluate(() => window.__pqVis(document.querySelector('[data-testid="landing-mobile-sheet"] a[href="/app"]')));
+          const appFirst = await page.evaluate(() => window.__pqVis(document.querySelector('[data-testid="landing-mobile-sheet"] a[href="/app/"]')));
           push(`${w}px · ①a 메뉴 시트를 연 첫 화면에 앱 다운로드 보임(스크롤 없이)`, appFirst, JSON.stringify({ appFirst }));
-          const want = ['/register', '/login', '/app', '/features', '/security', '/pricing', '/service', '/insights', '/about', ...RES, '/contact'];
+          const want = ['/register', '/login', '/app/', '/features/', '/security/', '/pricing/', '/service/', '/insights/', '/about/', ...RES, '/contact/'];
           const s = await page.evaluate(async (vis, want) => { const V = window.__pqVis;
             const sheet = document.querySelector('[data-testid="landing-mobile-sheet"]'); if (!sheet) return { sheet: false };
-            const order = [...sheet.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+            const order = [...sheet.querySelectorAll('a:not([data-testid^="landing-lang-"])')].map((a) => a.getAttribute('href'));
             const seen = {};
             for (const h of want) { const a = sheet.querySelector(`a[href="${h}"]`); if (a) { a.scrollIntoView({ block: 'center' }); await new Promise((ok) => setTimeout(ok, 60)); } seen[h] = V(a); }
             return { sheet: true, order, seen, overflow: document.documentElement.scrollWidth - innerWidth };
@@ -117,7 +118,7 @@ async function run() {
       try {
         await sleep(1200);   // 히어로 등장 애니메이션
         const h = await page.evaluate((vis) => { const a = document.querySelector('[data-testid="home-start-guide-link"]'); return { vis: window.__pqVis(a), href: a && a.getAttribute('href'), overflow: document.documentElement.scrollWidth - innerWidth }; }, VIS_FN);
-        push(`${w}px · ④ 홈 첫 화면에 «시작 가이드» 한 줄 · 넘침 0`, h.vis && h.href === '/start' && h.overflow <= 0, JSON.stringify(h));
+        push(`${w}px · ④ 홈 첫 화면에 «시작 가이드» 한 줄 · 넘침 0`, h.vis && h.href === '/start/' && h.overflow <= 0, JSON.stringify(h));
       } catch (e) { push(`${w}px · ④ 오류`, false, e.message.slice(0, 200)); }
       finally { await page.close().catch(() => {}); await ctx.close().catch(() => {}); }
 
@@ -126,7 +127,7 @@ async function run() {
       try {
         const p = await page.evaluate(async (vis) => { const band = document.querySelector('[data-testid="pricing-consulting-band"]'); if (!band) return { band: false };
           band.scrollIntoView({ block: 'center' }); await new Promise((ok) => setTimeout(ok, 900));
-          const a = band.querySelector('a[href="/service"]'); return { band: true, vis: window.__pqVis(a), overflow: document.documentElement.scrollWidth - innerWidth }; }, VIS_FN);
+          const a = band.querySelector('a[href="/service/"]'); return { band: true, vis: window.__pqVis(a), overflow: document.documentElement.scrollWidth - innerWidth }; }, VIS_FN);
         push(`${w}px · ⑤ 요금제 하단 → 컨설팅 한 줄 보임 · 넘침 0`, p.band && p.vis && p.overflow <= 0, JSON.stringify(p));
       } catch (e) { push(`${w}px · ⑤ 오류`, false, e.message.slice(0, 200)); }
       finally { await page.close().catch(() => {}); await ctx.close().catch(() => {}); }
@@ -148,7 +149,7 @@ async function run() {
           const order = feat && story ? !!(feat.compareDocumentPosition(story) & Node.DOCUMENT_POSITION_FOLLOWING) : false;
           const cards = feat ? feat.parentElement.querySelectorAll('div > div > div').length : 0;
           let featVis = false; if (feat) { feat.scrollIntoView({ block: 'center' }); await new Promise((ok) => setTimeout(ok, 900)); featVis = V(feat); }
-          const consult = document.querySelector('main a[href="/service"]');
+          const consult = document.querySelector('main a[href="/service/"]');
           let consultVis = false; if (consult) { consult.scrollIntoView({ block: 'center' }); await new Promise((ok) => setTimeout(ok, 900)); consultVis = V(consult); }
           return { h1, order, cards, featVis, consultVis, overflow: document.documentElement.scrollWidth - innerWidth };
         }, VIS_FN);

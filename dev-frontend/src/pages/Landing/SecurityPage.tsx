@@ -10,7 +10,7 @@
 //   «보관 기준» 문구는 그 단계가 운영에 반영된 만큼만 쓴다(§7-2 표 «사실이 되는 때»). 연락처 카드는 4단계(90일 삭제) 뒤에 더한다.
 //   문구 키 ↔ 기준표(config/dataClassification) 대응은 가드 --category=dataclass 가 본다 — 문구가 실제보다 앞서 나가면 빨강.
 //   상단 메뉴 «보안»(2026-12-15 Irene «아예 상단에 따로 메뉴 있어도 될 이슈»).
-import { Link } from 'react-router-dom';
+import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';

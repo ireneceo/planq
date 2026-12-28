@@ -93,7 +93,7 @@ async function run() {
         s.script && s.reqs > 0 && s.banner && pv && pv.page_type === 'features' && /utm_source=naver/.test(pv.page_location) && !/SECRET123/.test(JSON.stringify(s.events)),
         JSON.stringify({ script: s.script, reqs: s.reqs, banner: s.banner, pv }));
       // ② SPA 이동 → 요금제: 페이지뷰·요금제 보기 · 가입 링크 클릭 = CTA
-      await page.evaluate(() => { const a = document.querySelector('header a[href="/pricing"]'); if (a) a.click(); });
+      await page.evaluate(() => { const a = document.querySelector('header a[href="/pricing/"]'); if (a) a.click(); });
       await sleep(2000);
       await page.evaluate(() => { const a = [...document.querySelectorAll('main a[href^="/register"]')][0]; if (a) a.click(); });
       await sleep(2500);

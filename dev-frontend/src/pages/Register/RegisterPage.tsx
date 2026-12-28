@@ -3,6 +3,7 @@ import LangSwitch from '../../components/Common/LangSwitch';
 import { useNavigate, useLocation, Link, Navigate } from 'react-router-dom';
 import { isNativeApp, isDesktopApp } from '../../services/native';
 import { useTranslation } from 'react-i18next';
+import { uiPublicPath } from '../../utils/uiPublicPath';
 import TrustNote from '../../components/Common/TrustNote';
 import { startAuthRedirect } from '../../services/oauth';
 import { finishSignup } from '../../services/marketingTags';
@@ -528,7 +529,7 @@ const RegisterPage: React.FC = () => {
           {referralCode && !add.active && (
             <ReferralBand data-testid="register-referral-band">
               <span>{t('register.referralBand', { months: REFERRAL_PUBLIC.invitee_bonus_months, defaultValue: '소개로 오셨어요 — 가입하고 첫 결제 때 {{months}}개월을 무료로 더 받아요.' })}</span>
-              <ReferralTerms href="/pricing#referral" target="_blank" rel="noopener noreferrer">{t('register.referralTerms', '조건 보기')}</ReferralTerms>
+              <ReferralTerms href={uiPublicPath('/pricing#referral')} target="_blank" rel="noopener noreferrer">{t('register.referralTerms', '조건 보기')}</ReferralTerms>
             </ReferralBand>
           )}
 

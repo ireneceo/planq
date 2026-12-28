@@ -9,7 +9,7 @@
 // 견적 문의는 새 폼을 만들지 않는다 — 기존 /contact 를 `?type=quote` 로 재사용한다
 //   (문의 접수 경로가 둘로 갈라지면 admin 장부도 둘로 갈라진다).
 import styled from 'styled-components';
-import { Link } from 'react-router-dom';
+import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, Eyebrow, PrimaryCta, SecondaryCta } from '../../components/Landing/landingShell';

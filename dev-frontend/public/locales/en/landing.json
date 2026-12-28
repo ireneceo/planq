@@ -1,4 +1,8 @@
 {
+  "langBand": {
+    "go": "이 페이지를 한국어로 보기",
+    "close": "닫기"
+  },
   "nav": {
     "features": "Features",
     "pricing": "Pricing",

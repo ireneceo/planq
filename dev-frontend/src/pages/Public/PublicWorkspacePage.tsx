@@ -7,9 +7,11 @@
 // ★ 건네받은 창구 링크(/g/)와 달리 여기는 «회사 찾기» 에서 온 사람도 있다 — 경로 줄과 «같은 업종 다른 회사» 가 있다.
 // ★ 공개(무인증) 화면 — 소켓 대신 usePublicRevalidate(탭 복귀·보이는 동안 60초 재조회, 실패는 보던 내용 유지).
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useParams, useLocation } from 'react-router-dom';
+import { useParams, useLocation } from 'react-router-dom';
+import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
+import LanguageBand from '../../components/Landing/LanguageBand';
 import EntryInfoView from '../Guest/EntryInfoView';
 import { useWorkspaceMembers } from '../Guest/WorkspaceMembers';
 import type { EntryInfo } from '../Guest/GuestWorkspacePage';
@@ -126,7 +128,7 @@ const Inner = styled.div`padding:16px 20px 40px;box-sizing:border-box;
   display:flex;flex-direction:column;gap:14px;max-width:1120px;margin:0 auto;
   @media (max-width:640px){ padding:12px 14px 32px; }`;
 // 배경은 화면 전체, 본문은 가운데 1120
-const Shell = ({ children }: { children: React.ReactNode }) => <Page><Inner>{children}</Inner></Page>;
+const Shell = ({ children }: { children: React.ReactNode }) => <Page><LanguageBand /><Inner>{children}</Inner></Page>;
 const Crumbs = styled.nav`display:flex;flex-wrap:wrap;gap:6px;font-size:0.75rem;color:#64748B;
   a{color:#64748B;text-decoration:none;&:hover{color:#0D9488;}}`;
 const Sep = styled.span`color:#CBD5E1;`;
