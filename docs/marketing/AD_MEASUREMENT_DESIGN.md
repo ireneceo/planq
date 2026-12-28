@@ -241,6 +241,19 @@ L3 이 정본이려면 **귀속 커버리지**(§5-2)로 빠지는 양을 같이
 - **12-28 바뀜(Irene «권고대로»)** — 12-21~12-28 캠페인이 «초안»(게시 안 됨 · 예산 ₩0 표시)이라 방문 0 · 지출 0. 크레딧(₩300,000 지출 → ₩300,000) 배너 기한이 **12-31**(01-03 아님). 새 일정: 12-28 게시(시작일 오늘) · **12-31 까지 하루 ₩100,000** · 01-01 부터 ₩25,000 으로 내리거나 끝냄(종료 01-03 21:32 그대로) · 담당자 메일(thread 4814)에 «지출 마감이 12-31 인지» 확인 — 01-03 이면 그날 예산을 바로 낮춘다.
   - 판단 날짜도 당긴다: **12-30 아침** 광고별 비교(클릭 50 넘은 것만 · Ads Manager CTR 함께) · **01-01 아침** 크레딧 지출 점검 + 예산 내리기 · **01-03·01-04** 그룹별 가입·문의(가입 20 전엔 방향만). 짧은 기간에 돈이 몰려 소재 비교는 거칠다 — 문턱은 그대로 둔다.
   - 광고비(`ad_spend`)는 관리자 «광고 성과» › «광고비 입력» 에 날짜×그룹으로 넣어야 가입 단가가 나온다(Ads Manager 숫자 그대로).
+- **12-28 23:48 접음(Irene)** — 크레딧을 쫓지 않고 ChatGPT 광고는 접는다. Ads Manager 초안은 그대로 둔다(게시 안 함 · 지출 0). 하루 예산 일정·아침 요약 예약은 지웠다. 대장 6줄(chatgpt/planq_campaign)·`ad-campaign-brief.js`·픽셀 코드는 남긴다(다시 켤 때 그대로). 픽셀은 OpenAI AAM 이 true 인 동안 안 실린다 — 다시 켤 계획이 없으면 관리자 › 광고 측정 관리 › 픽셀 ID 를 비워 둔다(AAM 이 나중에 꺼져도 안 실리게).
+
+### 5-7. Google 검색광고로 넘기는 측정 자산 (2026-12-28 · 다음 방)
+매체가 바뀌어도 바탕(A)은 그대로 쓴다 — 새로 만들 것은 Google 쪽 연결(§7 E)뿐이다.
+- **유입 판정** `dev-backend/services/adChannel.js` `classify` — `utm_medium` 이 `paid_` 로 시작 + `utm_source` → `paid:<source>`. **gclid·gbraid·wbraid 만 있고 UTM 이 없어도 `paid:google`** 로 이미 잡는다(값은 받지 않고 종류만). 화면 쪽 같은 목록 `dev-frontend/src/services/firstTouch.ts`.
+- **방문 집계** `POST /api/landing-visits`(`routes/landing_visits.js` · 화면 `hooks/useLandingBeacon.ts`) → `landing_visits`·`landing_ad_visits`·`landing_ad_visitors`. 허용 경로 목록에 없는 랜딩은 안 센다 — 새 랜딩은 등록 세 곳(`seo-pages.json`·`marketingTags.LANDING_PAGES`·서버 허용 경로).
+- **가입·문의 귀속** `signup_attributions`·문의 귀속(같은 `classify`).
+- **캠페인 대장** `ad_campaigns`(source·campaign·adgroup·creative · `utm_content=<광고그룹>__<소재>` · 없으면 `(unregistered)`) — 관리자 › 랜딩 방문 › 광고 측정 관리. 시드 예 `dev-backend/scripts/seed-chatgpt-campaign.js`(멱등 · Google 용은 source 만 바꿔 같은 모양).
+- **광고 성과 표** `services/adPerformanceStats.adPerformance` → 관리자 `/admin/landing-visits` «광고 성과»(캠페인·그룹·소재별 방문·가입·문의·단가) · 광고비는 «광고비 입력»(날짜×source/campaign/adgroup).
+- **아침 한 줄** `dev-backend/scripts/ad-campaign-brief.js <from> <to> <source> <campaign>` — Google 이면 source=`google`. 운영 실행법은 파일 머리말.
+- **랜딩 3개**(noindex) `/for/client-requests` · `/for/project-management` · `/for/quotes-invoices` — 검색광고 최종 URL 로 그대로 쓸 수 있다(noindex 는 광고 품질과 무관).
+- **운영 시험 방문 방법** — 광고 URL 그대로 진짜 브라우저로 1번씩 → `landing_ad_visits` 로 확인 → 시험 줄 지움(12-21 ChatGPT 때 한 그대로 · 이 방 작업기록).
+- **남은 Google 쪽(§7 E)**: Ads ↔ GA4 연결 · 전환 가져오기(가입·문의) · 브랜드/비브랜드 캠페인 분리 · 최종 URL 에 UTM(`utm_source=google&utm_medium=paid_search&utm_campaign=…&utm_content=<그룹>__<소재>`) 또는 자동 태그(gclid)만 — 둘 다면 UTM 이 이긴다. GTM Google 태그·처리방침은 이미 GA4 로 있음(새 처리방침 항목 필요 여부는 그 방에서 확인).
 
 ## 6. 결정이 필요한 것 (Irene)
 
