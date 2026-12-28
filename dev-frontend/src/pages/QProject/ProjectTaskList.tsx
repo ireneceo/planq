@@ -550,7 +550,7 @@ const ProjectTaskList: React.FC<Props> = ({
               </>),
             };
             return ptColumns.columns.map(c => (
-              <TCell key={c.key} $flex={!!c.flex} $center={PT_CENTER.has(c.key)} data-col={c.key}
+              <TCell key={c.key} $flex={!!c.flex} $center={PT_CENTER.has(c.key)} $chipsBelow={c.key === 'title' && !!task.baton_state} data-col={c.key}
                 style={{ ...cellStyle(c, { phone: ptColumns.phone, titleMinW: 240 }), ...PT_CELL_STYLE[c.key] }}>{cells[c.key]}</TCell>
             ));
           })()}

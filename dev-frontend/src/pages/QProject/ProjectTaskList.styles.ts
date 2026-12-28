@@ -1,6 +1,6 @@
 // ProjectTaskList 의 styled 정의 절출 (god-file 래칫 — 컴포넌트 파일 800줄 상한).
 // Q Mail(MailPage.styles.ts)과 같은 패턴. 스타일 값은 Q Task 리스트와 동일해야 한다 — 한쪽만 바꾸지 말 것.
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 
 // 좌우 패딩은 TRow(본문 행)와 같아야 한다 — 2px 만 달라도 라벨이 컬럼과 어긋난다 (#236 후속)
 export const ColRow = styled.div`display:flex;align-items:center;gap:6px;padding:6px 12px;border-bottom:1px solid #E2E8F0;background:#F8FAFC;position:sticky;top:0;z-index:1;min-width:520px;@media(max-width:640px){display:none;}`;
@@ -22,10 +22,29 @@ export const TRow = styled.div<{$done?:boolean;$delayed?:boolean;$selected?:bool
   ${p=>p.$selected?'background:#FFF1F2;box-shadow:inset 3px 0 0 #F43F5E;':p.$delayed&&!p.$done?'box-shadow:inset 3px 0 0 #DC2626;':''}
   &:hover{background:${p=>p.$selected?'#FFE4E6':p.$delayed&&!p.$done?'#FEF2F2':'#FAFBFC'};}
 `;
-export const TCell = styled.div<{$flex?:boolean;$center?:boolean}>`
+// 이어지는 업무 딱지가 있는 업무명 칸(폰은 아래 PhoneLine2 가 맡는다) — 칸이 좁으면 딱지를 제목 아래 줄로 내린다.
+//   한 줄에 두면 딱지가 상태 글자만 남고 까닭·앞 업무 이름이 1px 로 잘렸다(2026-12-28, 1280·1440). 줄이면 제목이 눌린다(12-22).
+//   기준은 화면이 아니라 칸 폭 — 타임라인을 펴거나 열 폭을 끌면 같은 화면에서도 칸이 다르다. 679 = 딱지·칩이 다 붙어도 제목이 읽히는 하한.
+const chipsBelowTitle = css`
+  @media (min-width: 641px) {
+    container: pttitle / inline-size; flex-wrap: wrap; row-gap: 2px;
+    ${() => TaskTitle} { flex: 1000 1 0; max-width: max-content; }
+    @container pttitle (max-width: 679px) {
+      ${() => PhoneBreak} { display: block; order: 1; flex: 0 0 100%; height: 0; }
+      ${() => PhoneLine2} > * { order: 2; }
+      ${() => PhoneLine2} > [data-testid^="baton-chip-"] { margin-left: 54px; max-width: calc(100% - 54px); }
+    }
+    @container pttitle (max-width: 330px) {
+      ${() => TaskTitle} { min-width: 0; max-width: none; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: keep-all; overflow-wrap: anywhere; }
+      ${() => Spacer} { display: none; }
+    }
+  }
+`;
+export const TCell = styled.div<{$flex?:boolean;$center?:boolean;$chipsBelow?:boolean}>`
   box-sizing:border-box;
   ${p=>p.$flex ? 'display:flex;align-items:center;gap:6px;overflow:hidden;@media (max-width: 640px){flex-wrap:wrap;row-gap:4px;}' : 'overflow:hidden;'}
   ${p=>p.$center&&'display:flex;justify-content:center;align-items:center;'}
+  ${p=>p.$chipsBelow&&chipsBelowTitle}
 `;
 export const Spacer = styled.div`flex:1;min-width:8px;@media (max-width: 640px){display:none;}`;
 // 폰(≤640) 행 둘째 줄 — 데스크탑은 display:contents 라 칩 배치가 그대로다. 폰에서는 줄을 끊고(PhoneBreak)

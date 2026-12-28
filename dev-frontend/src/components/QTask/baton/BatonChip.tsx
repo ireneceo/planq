@@ -34,7 +34,7 @@ const BatonChip: React.FC<Props> = ({ task, compact, onClick }) => {
     <Chip $s={state as BatonState} $compact={!!compact} title={hint} data-testid={`baton-chip-${state}`}
       as={onClick ? 'button' : 'span'} type={onClick ? 'button' : undefined}
       onClick={onClick}>
-      <ChipState>{label}</ChipState>{more && <ChipMore>· {more}</ChipMore>}
+      <ChipState>{label}</ChipState>{more && <ChipMore data-testid="baton-chip-more">· {more}</ChipMore>}
     </Chip>
   );
 };

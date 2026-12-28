@@ -79,6 +79,29 @@ const seen = (page, sel) => page.evaluate((s) => {
 const SHOT_DIR = process.env.E2E_SHOT_DIR || null;
 const shot = (page, name) => (SHOT_DIR ? page.screenshot({ path: `${SHOT_DIR}/${name}.png` }) : null);
 
+/** ⑥ (2026-12-28) 프로젝트 업무 목록 딱지의 까닭·앞 업무 이름이 «글자로» 읽힌다 — textContent 만 보면 1px 로 잘려도 초록이다.
+ *   폭마다: 까닭은 끝까지 · 앞 업무 이름은 40px 넘게(긴 이름은 말줄임) · 제목 110px 이상 또는 두 줄 · › 단추가 칸 안 */
+const CHIPS_ONLY = process.env.BATON_ONLY === 'chips';   // 딱지 글자만 빨리 — 목록 모양을 고칠 때
+const CHIP_WIDTHS = [820, 1024, 1280, 1366, 1440, 1536, 1680, 1920];
+const chipRead = (page, key, words) => page.evaluate(({ key, words }) => {
+  const title = [...document.querySelectorAll('[data-testid=project-task-row-title]')].find((e) => words.every((w) => e.textContent.includes(w)));
+  const cell = title && title.closest('[data-col=title]'); const chip = cell && cell.querySelector(`[data-testid=baton-chip-${key}]`); const more = chip && (chip.querySelector('[data-testid=baton-chip-more]') || chip.children[1]);
+  if (!more) return { found: false };
+  title.scrollIntoView({ block: 'center' });
+  const m = more.getBoundingClientRect(); const c = cell.getBoundingClientRect(); const tr = title.getBoundingClientRect(); const last = cell.lastElementChild.getBoundingClientRect();
+  const h = document.elementFromPoint(m.right - 3, m.top + m.height / 2);
+  return { found: true, cell: Math.round(c.width), more: `${more.clientWidth}/${more.scrollWidth}`, full: more.scrollWidth <= more.clientWidth + 1, moreW: more.clientWidth, seen: !!h && chip.contains(h),
+    title: Math.round(tr.width), lines: Math.round(tr.height / 20), btnIn: last.right <= c.right + 1 && last.left >= c.left };
+}, { key, words });
+async function checkChips(page, tag) {
+  for (const [key, name] of [['slip', '뒤 업무'], ['locked', '끝나면 시작할']]) {
+    let r = null;
+    for (let i = 0; i < 12 && !(r && r.found); i++) { r = await chipRead(page, key, [`카나리 ${tag.split(' ')[0]}`, name]); if (!r.found) await b.sleep(500); }
+    const ok = r.found && r.seen && r.btnIn && (key === 'slip' ? r.full : r.full || r.moreW > 40) && (r.title >= 110 || r.lines >= 2);
+    out(ok, `${tag} 딱지 ${key} 글자 읽힘 ${JSON.stringify(r)}`);
+  }
+}
+
 /** ⑤ 어긋남 카드 · 프로젝트 띠 · 끝낸 직후 한 줄 · 확인할 일 — 한 폭 */
 async function runFix(browser, vp, ctx) {
   const tag = vp.name; const { o, m2, projectId } = ctx;
@@ -97,6 +120,12 @@ async function runFix(browser, vp, ctx) {
     out(band.found && band.visible && /순서 어긋남 \d+건/.test(band.text), `${tag} 프로젝트 띠 ${JSON.stringify(band)}`);
     await page.evaluate(() => document.querySelector('[data-testid=baton-slip-band] button')?.click());
     await b.sleep(400);
+    // 딱지 글자 — 어긋남이 살아 있을 때(미루기 전) 잰다. 데스크탑 창은 노트북 폭들로 줄여 가며
+    if (vp.name === 'desktop') {
+      for (const w of CHIP_WIDTHS) { await page.setViewport({ ...vp, width: w }); await b.sleep(500); await checkChips(page, `desktop ${w}`); await shot(page, `chip-${w}`); }
+      await page.setViewport(vp); await b.sleep(400);
+    } else { await checkChips(page, vp.name); await shot(page, `chip-${vp.name}`); }
+    if (CHIPS_ONLY) { await page.close(); return; }
     const card = `[data-testid=baton-slip-${N}]`;
     const reason = await seen(page, `${card} [data-testid=baton-slip-reason]`);
     out(reason.visible && /안 끝났는데 시작일/.test(reason.text), `${tag} 띠를 펴면 까닭 ${JSON.stringify(reason)}`);
@@ -155,7 +184,7 @@ async function run() {
   const B_ID = fx.B; const E_ID = fx.E;
   const { browser } = await b.launch();
   try {
-    for (const vp of WIDTHS) {
+    for (const vp of CHIPS_ONLY ? [] : WIDTHS) {
       const tag = vp.name;
       // ① 알림 주소로 상세
       const page = await open(browser, vp, 'owner', `/tasks?task=${B_ID}&baton_from=${fx.A}`);
@@ -214,6 +243,10 @@ async function run() {
     const ctx = { o: await apiLogin('owner'), m2: await apiLogin('member2') };
     const [[pj]] = await sequelize.query("SELECT p.id FROM projects p JOIN project_members pm ON pm.project_id=p.id AND pm.user_id=? WHERE p.business_id=6 AND p.status='active' ORDER BY p.id DESC LIMIT 1", { replacements: [ctx.o.id] });
     ctx.projectId = pj.id;
+    if (CHIPS_ONLY) {
+      await Promise.all(WIDTHS.map((vp) => runFix(browser, vp, ctx)));
+      return [{ name: '이어지는 업무 딱지 글자', fail, details: fail ? details : ['폰·태블릿·데스크탑 8폭 통과'] }];
+    }
     for (const vp of WIDTHS) await runFix(browser, vp, ctx);
     // ④ 고객 음성 대조 — 흐름 줄 없음
     const cp = await open(browser, WIDTHS[2], 'client', `/tasks?task=${B_ID}`);
