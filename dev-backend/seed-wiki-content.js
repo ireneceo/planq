@@ -2016,7 +2016,7 @@ const ARTICLES = [
       p('네. 고객 3명 · 진행 중 프로젝트 2개까지는 무료 플랜으로 계속 쓸 수 있고, 유료 요금제는 신용카드 없이 체험(혼자 14일 · 팀 30일)으로 먼저 써 볼 수 있습니다. 체험이 끝나도 잠기지 않고 무료 플랜으로 바뀝니다.',
         'Yes. The Free plan covers up to 3 clients and 2 active projects, and paid plans come with a free trial, no credit card needed (14 days solo, 30 days for a team). When a trial ends nothing locks — you move to the Free plan.'),
       h('요금제는 어떻게 되나요?', 'What are the plans?'),
-      p('Free 무료(1명 · 고객 3명 · 진행 중 프로젝트 2개), Starter 월 9,900원(1명, 3명까지 추가 · 고객 10명 · 프로젝트 무제한), Basic 월 39,000원(5명 · 고객 20명 · 프로젝트 무제한), Pro 월 79,000원(10명 · 고객 100명 · 프로젝트 무제한)입니다. 더 큰 팀은 따로 협의합니다.',
+      p('Free 무료(1명 · 고객 3명 · 진행 중 프로젝트 2개), Starter 월 9,900원(1명, 2명 더 추가 가능 · 고객 10명 · 프로젝트 무제한), Basic 월 39,000원(5명 · 고객 20명 · 프로젝트 무제한), Pro 월 79,000원(10명 · 고객 100명 · 프로젝트 무제한)입니다. 더 큰 팀은 따로 협의합니다.',
         'Free is $0 (1 person · 3 clients · 2 active projects), Starter $9/month (1 person, up to 3 · 10 clients · unlimited projects), Basic $39/month (5 people · 20 clients · unlimited projects) and Pro $79/month (10 people · 100 clients · unlimited projects), billed in USD by card. Businesses based in Korea pay in KRW. Larger teams are arranged separately.'),
       h('인원이나 용량이 더 필요하면 어떻게 하나요?', 'What if we need more seats or capacity?'),
       p('유료 요금제(Starter·Basic·Pro)에서 필요한 만큼 추가할 수 있습니다. 멤버 1명 월 4,900원(Basic·Pro), Starter 는 1명 월 6,900원(최대 2명 · Cue 150회와 녹음 60분이 같이 늘어남), 고객 10명 월 2,900원, 스토리지 5GB 월 4,900원은 매달 함께 결제되고, 회의 녹음 5시간 5,000원·Cue 200회 5,000원은 모자란 달에만 한 번 충전합니다(산 달의 다음 달 말일까지 사용, 자동 결제 없음).',
