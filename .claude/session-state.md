@@ -1158,7 +1158,10 @@
 
 **마지막 업데이트:** 2026-12-19 (방 cfbfe573 · 이어지는 업무(바통) 1차 구현)
 
-### ✅ 운영 SNS 자동 운영 켜짐 — 한국어 Threads·Instagram·Facebook + Instagram English (방 881df350 · 2026-12-23)
+### ⏸ 답 기다림: LinkedIn 한국어 연결·시험·준비됨 (방 881df350 · 2026-12-28)
+- 원인: LinkedIn Community Management API 가 12-21 승인(Development Tier, 메일 미읽음)됐는데 연결을 안 해서 안 나감. 코드 문제 아님(스코프 w_organization_social 등 = 이 API 몫).
+- 답이 오면: 101(ko 글, Fable 통과) 시험 확인 → 준비됨 → 다음 계획 때 LinkedIn 영상 게시물 품질 검사. 영어는 영어 회사 페이지가 있어야 English 자리 연결(129 대기).
+### (이전) ✅ 운영 SNS 자동 운영 켜짐 — 한국어 Threads·Instagram·Facebook + Instagram English (방 881df350 · 2026-12-23)
 - 시험 끝: Facebook ko(Irene) · Instagram en 130 sent https://www.instagram.com/p/DhRmd6NnbaC/ (12-23 11:54 KST) · 준비됨 켜짐.
 - 일정(inventory 12-23): 12-24 글 103 ig·104 threads · 12-29 영상 41 threads·48 ig · 12-31 47·54 · 01-05 53·60.
 - 다음(계획 방이 매주): Facebook 영상 게시물 품질 검사·기록(아직 0건이라 Facebook 은 글 자리부터) · 남은 영상 28건 · 영어 글 매주.
