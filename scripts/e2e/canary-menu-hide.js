@@ -10,7 +10,8 @@ const b = require('./lib/browser');
 const crypto = require('crypto');
 
 const API = (process.env.E2E_BASE || 'https://dev.planq.kr') + '/api';
-const WIDTHS = [{ w: 1440, h: 900, mobile: false }, { w: 820, h: 1100, mobile: false }, { w: 390, h: 800, mobile: true }];
+const WIDTHS = [{ w: 1440, h: 900, mobile: false }, { w: 820, h: 1100, mobile: false }, { w: 390, h: 800, mobile: true }]
+  .filter((x) => !process.env.MH_VP || Number(process.env.MH_VP) === x.w);   // MH_VP=390 한 폭만(나눠 돌리기)
 const results = [];
 const P = (name, ok, msg) => results.push({ name, fail: ok ? 0 : 1, details: [msg], hasCanary: true });
 
@@ -29,6 +30,21 @@ const PROBE = `(() => {
   return { side, path: location.pathname };
 })()`;
 
+/** «확인 필요» 탭 줄 — 화면에 실제로 그려진 탭 key 와 고른 탭 (2026-12-28 · 메뉴 «없음» 이면 빈 탭도 없다) */
+const TABS = `(() => {
+  const t = [...document.querySelectorAll('[data-testid^="todo-tab-"]')].filter((e) => e.getClientRects().length);
+  const k = (e) => e.dataset.testid.slice('todo-tab-'.length);
+  return { keys: t.map(k).join(','), on: t.filter((e) => e.getAttribute('aria-selected') === 'true').map(k).join(',') };
+})()`;
+async function inboxTabs(page, path) {
+  await b.goto(page, path);
+  await page.waitForSelector('[data-testid="todo-tab-all"]', { timeout: 20000 }).catch(() => null);
+  await b.sleep(1800);
+  const r = await page.evaluate(TABS);
+  if (process.env.MH_SHOTS) await page.screenshot({ path: `${process.env.MH_SHOTS}/inbox-${page.viewport().width}-${r.keys.split(',').length}.png` });
+  return r;
+}
+
 async function run() {
   const M = require('/opt/planq/dev-backend/models');
   const bcrypt = require('/opt/planq/dev-backend/node_modules/bcryptjs');
@@ -36,16 +52,16 @@ async function run() {
   const bizId = owner && owner.active_business_id;
   if (!bizId) { P('픽스처 — 검사 계정 워크스페이스 (판정 불가)', false, '검사 계정의 활성 워크스페이스가 없다'); return { name: 'menuhide', results }; }
   const pw = `Ha!${crypto.randomBytes(6).toString('hex')}`;
-  const email = `ha-menuhide-${Date.now().toString(36)}@hm.invalid`;
+  const email = `ha-menuhide-${Date.now().toString(36)}-${process.pid}@hm.invalid`;
   const member = await M.User.create({
     email, password_hash: await bcrypt.hash(pw, 10), name: '[canary] 숨김 멤버', status: 'active', active_business_id: bizId,
     terms_accepted_at: new Date(), privacy_accepted_at: new Date(),
   }, { hooks: false });
   await M.BusinessMember.create({ business_id: bizId, user_id: member.id, role: 'member', joined_at: new Date() });
   const ownerToken = await apiLogin(b.CREDS.email, b.CREDS.password);
-  const setLevel = async (level) => {
+  const setLevel = async (level, menuKey = 'qmail') => {
     const r = await fetch(`${API}/businesses/${bizId}/members/${member.id}/permissions`, {
-      method: 'PUT', headers: { Authorization: `Bearer ${ownerToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ menu_key: 'qmail', level }),
+      method: 'PUT', headers: { Authorization: `Bearer ${ownerToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ menu_key: menuKey, level }),
     });
     return r.status;
   };
@@ -91,6 +107,18 @@ async function run() {
         P(`${tag} ② /mail 직접 진입 — «숨겨진 메뉴» 안내가 보인다`, v.found && v.mine && v.w > 0,
           v.found ? `${v.w}×${v.h} · 좌표 명중 ${v.mine} · "${v.text}"` : '🔴 안내가 없다(빈 화면/본문이 그대로)');
 
+        // ⑥ 확인 필요 — 메일 탭이 없고, ?tab=mail 로 들어와도 «전체» 가 골라져 있다. 다른 메뉴도 같은 규칙
+        const t6 = await inboxTabs(m.page, '/inbox?tab=mail');
+        P(`${tag} ⑥ 확인 필요에 메일 탭이 없고 ?tab=mail 은 «전체»`, t6.keys === 'all,work,sale,chat,signature,billing' && t6.on === 'all', JSON.stringify(t6));
+        for (const k of ['qsale', 'qtalk', 'qbill']) await setLevel('none', k);
+        const t7 = await inboxTabs(m.page, '/inbox?tab=billing');
+        P(`${tag} ⑦ 영업·대화·청구도 «없음» 이면 그 탭이 없다`, t7.keys === 'all,work,signature' && t7.on === 'all', JSON.stringify(t7));
+        for (const k of ['qsale', 'qtalk', 'qbill']) await setLevel('default', k);
+        await setLevel('write'); await b.sleep(2500);
+        const t8 = await m.page.evaluate(TABS);
+        P(`${tag} ⑧ 권한을 돌리면 새로고침 없이 탭이 다 돌아온다`, t8.keys === 'all,work,mail,sale,chat,signature,billing' && t8.on === 'billing', JSON.stringify(t8));
+        await setLevel('none'); await b.sleep(800);
+
         // ④ 권한을 되돌리면 새로고침 없이 메뉴가 돌아온다(소켓 permissions:updated → /me)
         await b.goto(m.page, '/dashboard'); await b.sleep(1500);
         const t0 = Date.now();
@@ -109,6 +137,8 @@ async function run() {
         await b.goto(o.page, '/dashboard'); await b.sleep(1800);
         const p5 = await o.page.evaluate(PROBE);
         P(`${tag} ⑤ 오너는 Q mail 이 보인다(음성 대조군)`, p5.side > 0, `Q mail 링크 ${p5.side}`);
+        const t9 = await inboxTabs(o.page, '/inbox?tab=mail');
+        P(`${tag} ⑨ 오너는 메일 탭이 있고 ?tab=mail 이 그대로 열린다(음성 대조군)`, t9.keys === 'all,work,mail,sale,chat,signature,billing' && t9.on === 'mail', JSON.stringify(t9));
       } finally { await o.browser.close().catch(() => {}); }
     }
   } finally {

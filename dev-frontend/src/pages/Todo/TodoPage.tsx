@@ -67,6 +67,9 @@ const TYPE_TO_TAB: Record<string, Exclude<InboxTab, 'all'>> = {
   planq_subscription: 'billing',  // PlanQ 구독 청구 (owner 가 받는 플랫폼 청구)
 };
 const TAB_LIST: InboxTab[] = ['all', 'work', 'mail', 'sale', 'chat', 'signature', 'billing'];
+// 탭이 기대는 메뉴 — 그 메뉴가 «없음» 인 멤버에게는 빈 탭을 세우지 않는다(2026-12-28).
+//   업무·서명은 메뉴와 상관없이 나에게 직접 온 것이라 여기 없다.
+const TAB_MENU: Partial<Record<InboxTab, string>> = { mail: 'qmail', sale: 'qsale', chat: 'qtalk', billing: 'qbill' };
 
 const TodoPage: React.FC = () => {
   const { t } = useTranslation('dashboard');
@@ -77,11 +80,6 @@ const TodoPage: React.FC = () => {
   const myId = user ? Number(user.id) : -1;
   const todayStr = new Date().toISOString().slice(0, 10);
 
-  // URL 싱크 — ?tab=work|signature|billing (없으면 'all')
-  const activeTab: InboxTab = useMemo(() => {
-    const q = new URLSearchParams(location.search).get('tab') as InboxTab | null;
-    return q && TAB_LIST.includes(q) ? q : 'all';
-  }, [location.search]);
   // 맨 위 두 갈래 — «당장 할 일»(기본) / «업무 후보» (2-C · PHASE2_2C_CANDIDATES_DESIGN.md R10). URL ?seg=candidates.
   //   고객 역할은 갈래 자체가 없다(후보는 내부 자산).
   const isClientRole = user?.business_role === 'client';
@@ -107,6 +105,26 @@ const TodoPage: React.FC = () => {
   const [data, setData] = useState<TodoResponse | null>(() => readCache<TodoResponse>(inboxKey) ?? null);
   const [loading, setLoading] = useState(() => !hasCache(inboxKey));
   const [err, setErr] = useState<string | null>(null);
+
+  const items = useMemo(() => data?.items || [], [data]);
+  const counts = useMemo(() => {
+    const c: Record<InboxTab, number> = { all: items.length, work: 0, mail: 0, sale: 0, chat: 0, signature: 0, billing: 0 };
+    items.forEach((it) => { const grp = TYPE_TO_TAB[it.type]; if (grp) c[grp] += 1; });
+    return c;
+  }, [items]);
+  // 보이는 탭 — 고객에게는 메일·영업이 없고(2026-11-03 첫 길 점검 · Fable), 메뉴가 «없음» 인 멤버에게는 그 탭이 없다.
+  //   단 서버가 실제로 준 항목이 있으면(예: 나에게 온 상담 신청) 남긴다 — 센 숫자가 갈 곳을 잃지 않게.
+  const menuLevels = user?.menu_levels;
+  const visibleTabs = useMemo(() => TAB_LIST.filter((tab) => {
+    if (isClientRole) return tab !== 'mail' && tab !== 'sale';
+    const menu = TAB_MENU[tab];
+    return !(menu && menuLevels?.[menu] === 'none') || counts[tab] > 0;
+  }), [isClientRole, menuLevels, counts]);
+  // URL 싱크 — ?tab=work|mail|… (없거나 안 보이는 탭이면 'all')
+  const activeTab: InboxTab = useMemo(() => {
+    const q = new URLSearchParams(location.search).get('tab') as InboxTab | null;
+    return q && visibleTabs.includes(q) ? q : 'all';
+  }, [location.search, visibleTabs]);
 
   const [taskDrawerW, setTaskDrawerW] = useTaskDrawerWidth();
   const [members, setMembers] = useState<MemberOpt[]>([]);
@@ -180,6 +198,7 @@ const TodoPage: React.FC = () => {
       onSocket('event:deleted', debouncedReload),
       // Phase D — 서명/결제알림/세금계산서/PATCH 통합 신호
       onSocket('inbox:refresh', debouncedReload),
+      onSocket('permissions:updated', debouncedReload),   // 내 메뉴 권한이 바뀌면 목록·탭도 새로고침 없이
       onSocket('conversation:care', debouncedReload),   // 내가 담당인 응대 중 문의(docs/QTALK_CARE_DESIGN.md)
     ];
     // N+35 — 같은 탭 안 안전망 (socket 지연/끊김 시 즉시 sync).
@@ -391,21 +410,14 @@ const TodoPage: React.FC = () => {
           onOpenTask={(taskId) => { setSelectedTaskId(taskId); setSelectedTaskBizId(bizId); }}
         />
       ) : (() => {
-        const items = data?.items || [];
-        const counts: Record<InboxTab, number> = { all: items.length, work: 0, mail: 0, sale: 0, chat: 0, signature: 0, billing: 0 };
-        items.forEach((it) => {
-          const grp = TYPE_TO_TAB[it.type];
-          if (grp) counts[grp] += 1;
-        });
         const filtered = activeTab === 'all'
           ? items
           : items.filter((it) => TYPE_TO_TAB[it.type] === activeTab);
         return (
           <>
             <TabBar role="tablist">
-              {/* 고객에게는 메일·영업 탭이 없다 — 고객이 쓰지 않는 메뉴라 늘 0 인 칸이었다(2026-11-03 첫 길 점검 · Fable) */}
-              {TAB_LIST.filter((tab) => user?.business_role !== 'client' || (tab !== 'mail' && tab !== 'sale')).map((tab) => (
-                <TabBtn key={tab} role="tab" type="button" aria-selected={activeTab === tab}
+              {visibleTabs.map((tab) => (
+                <TabBtn key={tab} role="tab" type="button" data-testid={`todo-tab-${tab}`} aria-selected={activeTab === tab}
                   $active={activeTab === tab} onClick={() => setActiveTab(tab)}>
                   <span>{t(`todo.tab.${tab}`, {
                     all: '전체', work: '업무', mail: '메일', sale: '영업', chat: '채팅', signature: '서명', billing: '청구',
