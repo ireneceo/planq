@@ -1,7 +1,7 @@
 ### 나중에 — 홈택스 실제 올리기 확인 · 이 기능이 운영에 나간 뒤 · 통과면 모두에게 열기 (방 012e4b20 · 2026-12-28 · [Opus] 구현 · [Fable] 설계+완료 검증 FAIL→PASS)
 - 한 것: Q bill 회계용 엑셀(모두에게) + 홈택스 일괄발급 파일(운영은 대표가 플랫폼 관리자인 워크스페이스에만). 설계·고친 것 `docs/HOMETAX_ACCOUNTING_EXPORT_DESIGN.md` 10·11절 · 결정 D111 · 검사 `scripts/check-hometax-bulk.js` 64
 - 새 표 `tax_invoice_exports` 는 배포의 sync-database 가 만든다
-- 그때 할 일: Irene 카드 «홈택스에 파일 올려 보기» → 읽힘 = `services/hometaxBulk.js` `OPEN_TO_ALL = true` · 검사 «운영은 우리 회사만» 기대값 고침 · 배포 / 오류 문구 = 설계 9절(공식 양식을 틀로 채우기)
+- 그때 할 일: Irene 이 홈택스에 파일 1건을 올려 본 결과를 이 방에 답하면(상황판은 확인 일을 카드로 받지 않아 보고 «확인할 곳» 에만 적음) → 읽힘 = `services/hometaxBulk.js` `OPEN_TO_ALL = true` · 검사 «운영은 우리 회사만» 기대값 고침 · 배포 / 오류 문구 = 설계 9절(공식 양식을 틀로 채우기)
 - 운영에서 Irene 화면에 단추가 안 보이면: 대표 계정이 플랫폼 관리자가 아닌 것 → `isOpenFor` 판정을 바꾼다
 - 다음 단계: ③ 비용 입력·매입 수집·입금 대조(2/3 · 대기열) → ④ 이카운트 보내기(쓰는 고객 확인 뒤)
 
