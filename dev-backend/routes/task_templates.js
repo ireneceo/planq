@@ -21,6 +21,7 @@ const { recomputeTemplateEmbedding } = require('../services/templateEmbedding');
 
 // AI 추천 매칭 임계값 — text-embedding-3-small 코사인 보정값.
 // 의미 유사 문장도 0.3~0.6 대라 0.80(raw)은 비현실적. 실 프롬프트로 보정 (docs/TASK_TEMPLATE_AI_RECOMMEND_DESIGN.md §4).
+//   0.45~0.60 에는 빗나간 추천도 섞인다 — 화면 문구는 «거의 같아요» 가 아니라 «이 템플릿과 비슷해요»(2026-12-28 실측).
 const RECOMMEND_MIN_SIM = 0.45;
 
 // 워크스페이스 멤버 권한 확인
@@ -79,7 +80,7 @@ router.get('/', authenticateToken, async (req, res, next) => {
 // POST /api/task-templates/recommend
 // body: { business_id, prompt, project_id? }
 // 자연어 프롬프트 ↔ 저장 템플릿 임베딩 코사인 매칭. 임계 이상 1순위 1개만 반환.
-// AI 업무 추가 모달에서 호출 — "이 템플릿과 거의 같아요" 보조 신호 (강제 아님).
+// AI 업무 추가 모달에서 호출 — "이 템플릿과 비슷해요" 보조 신호 (강제 아님).
 // ==========================================
 router.post('/recommend', authenticateToken, recommendLimiter, async (req, res, next) => {
   try {

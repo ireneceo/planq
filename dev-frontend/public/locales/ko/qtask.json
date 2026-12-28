@@ -1366,7 +1366,7 @@
       "editInForm": "자세히 편집"
     },
     "recommend": {
-      "title": "저장된 '{{name}}' 템플릿과 거의 같아요",
+      "title": "'{{name}}' 템플릿과 비슷해요",
       "meta": "업무 {{n}}개",
       "use": "이 템플릿 쓰기",
       "dismiss": "추천 닫기"

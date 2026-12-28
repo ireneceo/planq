@@ -38,7 +38,7 @@ interface Props {
   projects?: Project[];
   members: Member[];
   onCreated: (createdTasks: Array<{ id: number; title: string }>) => void;
-  // AI 분해 전 "이 템플릿이랑 거의 같아요" 추천 → 클릭 시 부모가 템플릿 적용 모달 열기.
+  // AI 분해 전 "이 템플릿과 비슷해요" 추천 → 클릭 시 부모가 템플릿 적용 모달 열기.
   // 미제공 시 추천 배너 자체를 숨김 (graceful).
   onUseTemplate?: (templateId: number) => void;
   /** 열 때 채워 둘 글 — 상담 기록에서 «업무 추출» 할 때 그 기록 본문(#382). 사람이 고친 뒤 분해한다. */
@@ -477,7 +477,7 @@ export default function AiTaskCreateModal({ open, onClose, businessId, projectId
                   </RecIcon>
                   <RecBody>
                     <RecTitle>
-                      {t('ai.recommend.title', '저장된 \'{{name}}\' 템플릿과 거의 같아요', { name: recMatch.name, defaultValue: `저장된 '${recMatch.name}' 템플릿과 거의 같아요` })}
+                      {t('ai.recommend.title', { name: recMatch.name, defaultValue: '\'{{name}}\' 템플릿과 비슷해요' })}
                     </RecTitle>
                     <RecMeta>
                       {t('ai.recommend.meta', '업무 {{n}}개', { n: recMatch.task_count || 0, defaultValue: `업무 ${recMatch.task_count || 0}개` })}
@@ -705,7 +705,8 @@ const RecIcon = styled.span`
 const RecBody = styled.div`flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;`;
 const RecTitle = styled.div`
   font-size: 0.75rem; font-weight: 600; color: #0F766E; line-height: 1.4;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  /* 폰에서 한 줄로 자르면 정작 틀 이름이 안 보인다 — 세 줄까지 내려 쓴다 */
+  overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere;
 `;
 const RecMeta = styled.div`font-size: 0.6875rem; color: #64748B;`;
 const RecUseBtn = styled.button`

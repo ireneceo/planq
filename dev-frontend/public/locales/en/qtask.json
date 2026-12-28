@@ -1366,7 +1366,7 @@
       "editInForm": "Edit in form"
     },
     "recommend": {
-      "title": "Almost the same as your saved '{{name}}' template",
+      "title": "Similar to the '{{name}}' template",
       "meta": "{{n}} {{n, plural(one: task; other: tasks)}}",
       "use": "Use this template",
       "dismiss": "Dismiss"

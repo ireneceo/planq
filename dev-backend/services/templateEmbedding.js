@@ -33,4 +33,13 @@ async function recomputeTemplateEmbedding(templateId) {
   }
 }
 
-module.exports = { buildTemplateText, recomputeTemplateEmbedding };
+// 시스템 틀 중 비교 값이 빈 것만 채운다 — 시드(scripts/seed-setup-templates.js)가 매 배포 끝에 부른다.
+//   비어 있으면 추천에서 조용히 빠지고 엉뚱한 틀이 1등이 된다(2026-12-28 새 틀 15개). 실패한 것은 다음 배포가 다시 채운다.
+async function fillMissingSystemEmbeddings() {
+  const rows = await TaskTemplate.findAll({ where: { is_system: true, business_id: null, embedding: null }, attributes: ['id', 'name'] });
+  const failed = [];
+  for (const r of rows) if (!(await recomputeTemplateEmbedding(r.id))) failed.push(r.name);
+  return { filled: rows.length - failed.length, failed };
+}
+
+module.exports = { buildTemplateText, recomputeTemplateEmbedding, fillMissingSystemEmbeddings };

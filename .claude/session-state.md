@@ -1,3 +1,7 @@
+### ✅ 템플릿 추천 — 새 기본 틀 15개의 비교 값 채움 · 문구 «'이름' 템플릿과 비슷해요» (방 5e928793 · 2026-12-28 · [Opus] · 자체 검증 · Fable 안 씀 — 작은 버그·문구)
+- `seed-setup-templates.js` 가 매 배포 끝에 빈 시스템 틀을 채운다(글이 바뀐 틀만 다시 계산) — 배포 보고에 «추천 비교 값 채움 N · ⚠ 못 채움» 줄을 적는다. 운영이 비어 있는지는 확인 못 함
+- 임계값 0.45 는 그대로(문장 51개 실측 · `docs/TASK_TEMPLATE_AI_RECOMMEND_DESIGN.md` §4). 알려진 한계: 짧은 말(«디자이너 한 명 채용» 0.318)은 추천이 안 뜬다
+
 ### ✅ 회계 연결 2단계 — 비용 탭·고정비·매입 자료 가져오기·통장 입금 대조 (방 45bd3ac2 · 2026-12-28 · [Opus] 구현 · [Fable] 설계+완료 검증 PASS · 결정 D119~D121)
 - 정본 `docs/EXPENSE_BANK_MATCH_DESIGN.md` · 규칙 `.claude/rules/qbill.md` · 검사 `node scripts/check-expense-bank.js` · `run.js --suite expensebank`
 - 배포 때 `migrate-expenses.js`(배포 스크립트에 실림)가 옛 비용 행 수를 찍는다 — 보고에 적는다. 운영 옛 행 수는 확인 못 함

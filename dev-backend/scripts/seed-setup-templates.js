@@ -1,11 +1,13 @@
 // 세팅 초안용 시스템 틀·양식 — 2026-12-21 · docs/WORKSPACE_SETUP_DRAFT_DESIGN.md §7 (Irene 12-21 «권고대로» 승인한 내용)
 //   ① 기존 시스템 틀 9개·양식에 seed_key 를 붙인다(이름으로 찾아 한 번 — 이미 있으면 그대로)
 //   ② 새 업무 틀 15개 · 문서 양식 3개를 seed_key 로 멱등 넣는다(있으면 이름·설명·항목을 이 파일 값으로 맞춘다)
+//   ③ 추천용 비교 값(embedding)이 빈 시스템 틀을 채운다 — 글이 바뀐 틀은 ②에서 비워 두므로 여기서 다시 계산된다
 //   묶음 파일(config/setupBundles)은 이름이 아니라 seed_key 로 찾는다. 매 배포 실행 안전.
 //   ★ migrate-setup-draft.js 다음에(seed_key 칸이 있어야 한다). 사용: node scripts/seed-setup-templates.js [--dry]
 require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const { TaskTemplate, TaskTemplateItem, DocumentTemplate } = require('../models');
 const { sequelize } = require('../config/database');
+const { buildTemplateText, fillMissingSystemEmbeddings } = require('../services/templateEmbedding');
 const DRY = process.argv.includes('--dry');
 const TAG = '[seed-setup-templates]';
 
@@ -244,8 +246,13 @@ async function main() {
     if (DRY) { console.log(`${TAG} (dry) ${p.key} ${p.items.length}개`); continue; }
     await sequelize.transaction(async (transaction) => {
       let tpl = await TaskTemplate.findOne({ where: { seed_key: p.key }, transaction });
-      if (tpl) { await tpl.update(fields, { transaction }); n.updated++; await TaskTemplateItem.destroy({ where: { template_id: tpl.id }, transaction }); }
-      else { tpl = await TaskTemplate.create({ ...fields, usage_count: 0 }, { transaction }); n.created++; }
+      if (tpl) {
+        // 이름·설명·항목 글이 바뀌었으면 옛 비교 값을 비운다(③ 이 다시 채운다). 그대로면 두어 매 배포 비용 0.
+        const old = await TaskTemplateItem.findAll({ where: { template_id: tpl.id }, order: [['order_index', 'ASC']], transaction });
+        const same = buildTemplateText(tpl, old) === buildTemplateText(fields, p.items.map((i) => ({ title: i.t })));
+        await tpl.update(same ? fields : { ...fields, embedding: null }, { transaction });
+        n.updated++; await TaskTemplateItem.destroy({ where: { template_id: tpl.id }, transaction });
+      } else { tpl = await TaskTemplate.create({ ...fields, usage_count: 0 }, { transaction }); n.created++; }
       for (let i = 0; i < p.items.length; i++) {
         const it = p.items[i];
         await TaskTemplateItem.create({ template_id: tpl.id, order_index: i, title: it.t, start_offset_days: it.off,
@@ -260,6 +267,11 @@ async function main() {
     const row = await DocumentTemplate.findOne({ where: { seed_key: key } });
     if (row) { await row.update({ ...rest, is_system: true, business_id: null }); n.updated++; }
     else { await DocumentTemplate.create({ ...rest, seed_key: key, is_system: true, business_id: null }); n.created++; }
+  }
+  // ③ 비교 값 — 못 채워도 배포는 계속(그 틀은 추천에만 안 나온다). 배포 기록에 이름이 남는다.
+  if (!DRY) {
+    const e = await fillMissingSystemEmbeddings();
+    console.log(`${TAG} 추천 비교 값 채움 ${e.filled}${e.failed.length ? ` · ⚠ 못 채움 ${e.failed.length}: ${e.failed.join(', ')}` : ''}`);
   }
   console.log(`${TAG} OK — 열쇠 붙임 ${n.keyed} · 새로 ${n.created} · 맞춤 ${n.updated} (틀 ${NEW_TASK.length} · 양식 ${NEW_DOC.length})`);
 }
