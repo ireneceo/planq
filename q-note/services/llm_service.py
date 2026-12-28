@@ -502,7 +502,11 @@ def _build_translate_system(
   base = base.replace('{translation_lang_name}', _lang_name_for_translation(translate_to, language))
   if not translate:
     base += '\n\n[중요] 이 요청은 번역이 필요 없다. "translation" 은 위 2번 항목을 무시하고 항상 빈 문자열 ""로 응답한다. 1·3·4번 항목은 그대로 수행한다.\n'
-  return base + CORE_QUESTION_ADDENDUM
+  tail = CORE_QUESTION_ADDENDUM
+  if translate and translate_to:
+    # 맨 끝에 한 번 더 — 목적 언어가 중간(2번)에만 있으면 한국어 자리에 일본어가 왔다(2026-12-28 실측 30번 중 7번)
+    tail += f'"translation" MUST be written in {_lang_name_for_translation(translate_to, language)} only, never in any other language.\n'
+  return base + tail
 
 
 # 질문 정리 (2026-11-11 · Fable 설계 DESIGN-FIX) — 같은 정제 호출에 두 필드만 더한다(호출·지연 추가 없음).
@@ -792,10 +796,14 @@ async def _translate_single(
       detected = data.get('detected_language', 'unknown')
       translation = (data.get('translation') or '').strip()
       # 번역해야 하는데 빈 칸으로 온 줄 — 번역만 한 번 더. 그래도 비면 실패로 알린다(조용히 원문만 남기지 않는다).
-      if translate and translate_to and not translation and detected != translate_to:
+      # 다른 언어로 온 번역도 같다(detected 는 안 본다 — 모델이 그것도 틀리면 빠져나간다).
+      off = translation_off_target(translation, formatted, translate_to) if translate else None
+      if off:
+        logger.warning(f'translation off target, retrying (to={translate_to}, {off}, chars={input_chars})')
+      if translate and translate_to and (off or (not translation and detected != translate_to)):
         translation = await translate_text(formatted, translate_to)
         if not translation:
-          return _ai_error(formatted, ValueError('empty translation after retry'))
+          return _ai_error(formatted, ValueError('empty or off-target translation after retry'))
       return {
         'formatted_original': formatted,
         'translation': translation,
@@ -1640,6 +1648,56 @@ _LANG_NAMES = {
 }
 
 
+# ── 번역문이 고른 언어로 왔는가 — 글자 종류로만 가른다(AI 호출 없음) ──
+# 2026-12-28: 번역 «한국어» 인 영어 회의에서 가끔 일본어 번역이 와서 그대로 저장됐다.
+# 라틴 글자끼리(영어 자리에 스페인어 등)는 글자로 못 가른다.
+_SCRIPTS = {
+  'hangul': re.compile('[\uac00-\ud7a3]'), 'kana': re.compile('[\u3041-\u3096\u30a1-\u30fa]'),
+  'han': re.compile('[\u4e00-\u9fff]'), 'cyrillic': re.compile('[\u0400-\u04ff]'),
+  'arabic': re.compile('[\u0600-\u06ff]'), 'hebrew': re.compile('[\u0590-\u05ff]'),
+  'thai': re.compile('[\u0e01-\u0e5b]'), 'devanagari': re.compile('[\u0900-\u097f]'),
+  'latin': re.compile('[A-Za-z\u00c0-\u024f\u1e00-\u1eff]'),
+}
+_OWN_SCRIPTS = {
+  'ko': {'hangul'}, 'ja': {'kana', 'han'}, 'zh': {'han'}, 'ru': {'cyrillic'}, 'uk': {'cyrillic'},
+  'ar': {'arabic'}, 'he': {'hebrew'}, 'th': {'thai'}, 'hi': {'devanagari'},
+}
+_LATIN_WORD = re.compile('[A-Za-z\u00c0-\u024f\u1e00-\u1eff]+')
+
+
+def translation_off_target(translation: str, source: str, target: Optional[str]) -> Optional[str]:
+  """번역문이 목적 언어가 아니면 'sure'(확실) · 'maybe'(의심), 정상이면 None.
+
+  고유명사·숫자·원문 그대로인 짧은 말·외국어가 조금 섞인 문장은 정상이다.
+  """
+  if not translation or not target:
+    return None
+  lang = target.split('-')[0].lower()
+  own = _OWN_SCRIPTS.get(lang, {'latin'})
+  n = {k: len(p.findall(translation)) for k, p in _SCRIPTS.items()}
+  mine = sum(n[k] for k in own)
+  foreign = sum(v for k, v in n.items() if k not in own and k != 'latin')
+  if lang == 'zh' and n['kana'] >= 2 and n['kana'] * 4 >= n['han']:
+    return 'sure'
+  if foreign >= 2 and foreign > mine:
+    return 'sure'
+
+  def norm(v: str) -> str:
+    return re.sub(r'[\W_]+', '', v or '').lower()
+  if lang == 'ja' and n['han'] >= 6 and not n['kana']:   # 중국어일 수 있다
+    return None if norm(translation) == norm(source) else 'maybe'
+  if 'latin' not in own and mine == 0:
+    words = len(_LATIN_WORD.findall(translation))
+    if words < 3 or (words <= 4 and norm(translation) == norm(source)):
+      return None
+    # 원문이 이미 목적 언어면 그 번역은 호출부가 버린다 — 다시 부르지 않는다
+    src_mine = sum(len(_SCRIPTS[k].findall(source or '')) for k in own)
+    if src_mine and src_mine >= len(_SCRIPTS['latin'].findall(source or '')):
+      return None
+    return 'maybe'
+  return None
+
+
 def _lang_name(code: Optional[str]) -> str:
   if not code:
     return 'the same language as the question'
@@ -1812,24 +1870,33 @@ async def translate_text(text: str, target_language: str) -> str:
   """
   단순 번역. 답변 텍스트를 대상 언어로 번역.
   실시간 정제(LLM_MODEL)로 빠르게 처리.
+  다른 언어로 오면 한 번 더 — 그래도 확실히 다른 언어면 ''(번역 실패), 의심만 가면 그 결과를 쓴다.
   """
   if not text or not text.strip():
     return ''
   target_name = _lang_name(target_language)
   client = get_client()
-  try:
-    response = await client.chat.completions.create(
-      model=LLM_MODEL,  # 실시간 모델(속도 우선)
-      messages=[
-        {'role': 'system', 'content': f'Translate the following text to {target_name}. Output ONLY the translation, nothing else.'},
-        {'role': 'user', 'content': text},
-      ],
-      max_completion_tokens=500,
-    )
-    return (response.choices[0].message.content or '').strip()
-  except Exception as e:
-    logger.error(f'translate_text failed: {e}')
-    return ''
+  system = f'Translate the following text to {target_name}. Output ONLY the translation, nothing else.'
+  out = ''
+  for attempt in range(2):
+    try:
+      response = await client.chat.completions.create(
+        model=LLM_MODEL,  # 실시간 모델(속도 우선)
+        messages=[
+          {'role': 'system', 'content': system},
+          {'role': 'user', 'content': text},
+        ],
+        max_completion_tokens=500,
+      )
+      out = (response.choices[0].message.content or '').strip() or out
+    except Exception as e:
+      logger.error(f'translate_text failed: {e}')
+      break
+    if not translation_off_target(out, text, target_language):
+      return out
+    logger.warning(f'translate_text off target (to={target_language}, attempt={attempt + 1}, chars={len(text)})')
+    system += f' The output MUST be written in {target_name} only, not in any other language.'
+  return '' if translation_off_target(out, text, target_language) == 'sure' else out
 
 
 async def translate_interim(text: str, target_language: str) -> str:
@@ -1857,7 +1924,9 @@ async def translate_interim(text: str, target_language: str) -> str:
       ],
       max_completion_tokens=200,
     )
-    return (response.choices[0].message.content or '').strip()
+    out = (response.choices[0].message.content or '').strip()
+    # 임시 표시라 다시 부르지 않는다 — 다른 언어면 안 보여 주고 최종 번역을 기다린다
+    return '' if translation_off_target(out, text, target_language) == 'sure' else out
   except AIBudgetBlocked:
     raise
   except Exception as e:

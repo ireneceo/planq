@@ -71,6 +71,7 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 **번역 실패는 «번역 없음» 이 아니다 (2026-12-23 · Irene «어떤 문장들은 번역이 안돼. 너무 많아» — 운영 AI 잔액 0 동안 빈 번역이 정상처럼 쌓였다):**
 - `llm_service._translate_single` 은 실패를 던지지 않고 `error`·`error_kind`(`ai_unavailable` 잔액·한도 / `failed`)를 **돌려준다** — 호출부는 반드시 본다. 실패면 `translated_text` 는 NULL 그대로 · 표지 `original_language='error'` · 질문 표시 안 덮음 · 화면에 `enrichment {error, reason}`.
 - «번역이 빠졌다» 판정은 `services/retranslate.missing_ids` 한 곳(세션 응답 `untranslated_ids` · `POST /sessions/:id/retranslate` · 녹음 중 자동 채우기 `_heal_translations`). 화면은 그 목록만 보고 `TranslationGapBar` 를 그린다 — 화면에서 다시 판정하지 않는다.
+- **다른 언어로 온 번역도 실패다 (2026-12-28 — 한국어 자리에 일본어, 실측 약 16%)** — 판정은 `llm_service.translation_off_target` 한 곳(글자 종류, AI 0). 정제·`translate_text` 는 한 번 더 번역하고 그래도 확실히 다르면 빈칸(=실패), 말하는 중 번역은 안 보인다. 지시문 맨 끝 «MUST be written in …» 줄을 지우지 않는다. 라틴 글자끼리(영어 자리에 스페인어)는 못 가른다. 검사 `q-note/scripts/check_translation_language.py`.
 
 **말하는 중 번역 — 임시 번역은 버리는 것, 최종본은 enrichment (2026-12-08 · Irene «번역도 바로 바로 인지되게 나오다가 최종본은 마지막에서 수정 … 조금의 미스는 열어두는 걸로» · Fable DESIGN-READY):**
 - 08-29 «부분 번역 안 쏨» 을 **부분만** 뒤집었다 — 강제 commit 은 그대로, 최종 번역·DB 저장은 여전히 commit → `_enrich_and_persist` 한 벌. 그 위에 화면 전용 `interim_translation {channel_index, gen, translation}`(저장·질문 판정·감사 없음).
