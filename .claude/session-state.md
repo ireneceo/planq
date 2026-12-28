@@ -1203,7 +1203,11 @@
 
 **마지막 업데이트:** 2026-12-19 (방 cfbfe573 · 이어지는 업무(바통) 1차 구현)
 
-### ⏸ 답 기다림: LinkedIn 한국어 연결·시험·준비됨 (방 881df350 · 2026-12-28)
+### 🕓 나중에 — 12-29 10:00 KST 첫 발송 확인 (방 881df350 · 2026-12-28)
+- Irene 확인 12-28 22:14 KST: LinkedIn ko·Facebook ko 연결됨 + 준비됨 켜짐. 이제 한국어 4곳 + Instagram English.
+- 12-29 01:00Z 자리: 41 threads · 48 instagram · 55 facebook · 56 linkedin (모두 품질 통과). 12-31: 47·54·156 fb·167 li·162 ig en. 01-05·01-07 도 잡힘.
+- 12-29 01:23Z 에 이 방이 inventory 로 4건이 나갔는지 확인(세션 안 예약) — 세션이 꺼졌으면 새 방이 같은 확인을 한다.
+### (이전) ⏸ 답 기다림: LinkedIn 한국어 연결·시험·준비됨 (방 881df350 · 2026-12-28)
 - 원인: LinkedIn Community Management API 가 12-21 승인(Development Tier, 메일 미읽음)됐는데 연결을 안 해서 안 나감. 코드 문제 아님(스코프 w_organization_social 등 = 이 API 몫).
 - 답이 오면: 101(ko 글, Fable 통과) 시험 확인 → 준비됨 → 다음 계획 때 LinkedIn 영상 게시물 품질 검사. 영어는 영어 회사 페이지가 있어야 English 자리 연결(129 대기).
 ### (이전) ✅ 운영 SNS 자동 운영 켜짐 — 한국어 Threads·Instagram·Facebook + Instagram English (방 881df350 · 2026-12-23)
