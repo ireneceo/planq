@@ -51,12 +51,19 @@ const PricingPage: React.FC = () => {
                   <PlanSub>{t(`pricingPage.plans.${p}.sub`)}</PlanSub>
                   <PlanDivider />
                   <PlanList>
-                    {[0, 1, 2, 3, 4, 5].map(idx => (
+                    {(p === 'free' ? [0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, 5]).map(idx => (
                       <PlanItem key={idx}>
                         <Check viewBox="0 0 24 24" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></Check>
                         <span>{t(`pricingPage.plans.${p}.features.${idx}`)}</span>
                       </PlanItem>
                     ))}
+                    {/* 체험 안내는 체험이 있는 유료 카드에만 — 무료에는 체험이 없다 */}
+                    {p !== 'free' && (
+                      <PlanItem data-testid={`pricing-trial-keep-${p}`}>
+                        <Check viewBox="0 0 24 24" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></Check>
+                        <span>{t('pricingPage.trialKeep')}</span>
+                      </PlanItem>
+                    )}
                   </PlanList>
                   <PlanCta data-testid={`pricing-cta-${p}`} to={`/register?plan=${SIGNUP_PLAN[p]}`} $featured={p === 'basic'}>{t(`pricingPage.plans.${p}.cta`)}</PlanCta>
                 </PlanCard>

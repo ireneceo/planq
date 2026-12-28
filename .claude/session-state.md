@@ -1,3 +1,6 @@
+### ✅ 요금제 화면 — «체험이 끝나도 잠기지 않음 · 기록 그대로» 를 Free 에서 Starter·Basic·Pro 카드로 (방 e35cd18d · 2026-12-28 · [Opus] · 자체 검증 · Fable 안 씀 — 문구 자리)
+- `pricingPage.trialKeep` 한 줄(ko/en) · `PricingPage.tsx`. 화면 6곳(3폭×ko/en) OK · 영어 브라우저로 /pricing 을 재면 영어로 열린다(i18nextLng 고정)
+
 ### ✅ 업무 후보 — PM·관리자에게만 · «왜 내 것» 한 줄 · 한 번에 버리기 + 되돌리기 (방 01ee3f69 · 2026-12-28 · [Opus] 구현 · [Fable] 설계+완료 검증 PASS(3회차) · 결정 D117)
 - 정본 `docs/CANDIDATE_OWNER_DESIGN.md`. 판정 `services/candidateAccess`(triageOf·authorityOf) 한 곳 · 화면 `components/Candidates/triage`·`useCandidateTrash`
 - 검사: `node dev-backend/scripts/check-candidate-owner.js` 50 · `run.js --suite candowner`(한 폭씩 `OWNER_VP=390` — 같은 계정으로 둘을 동시에 돌리면 헛빨강) 40/31/33
