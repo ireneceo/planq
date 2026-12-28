@@ -1,0 +1,192 @@
+{
+  "title": "고객 안내 메일",
+  "loading": "불러오는 중…",
+  "cancel": "취소",
+  "back": "뒤로",
+  "steps": "보내는 순서",
+  "tab": {
+    "new": "새 안내",
+    "history": "보낸 기록"
+  },
+  "step": {
+    "to": "받는 사람",
+    "write": "내용",
+    "check": "확인"
+  },
+  "blocked": {
+    "free": "고객 안내 메일은 유료 요금제에서 보낼 수 있어요.",
+    "freeGo": "요금제 보기",
+    "reply_to": "고객이 답장할 주소가 없어요. 회신 주소를 먼저 정해 주세요.",
+    "reply_toGo": "회신 주소 설정",
+    "disabled": "지금은 안내 메일을 보낼 수 없어요. 잠시 후 다시 열어 주세요.",
+    "blocked": "이 워크스페이스는 안내 메일을 보낼 수 없어요. PlanQ 에 문의해 주세요."
+  },
+  "to": {
+    "optedOut": "수신 거부 — 보낼 수 없어요",
+    "next": "다음 · {{n}}명",
+    "quota": "이번 달 {{left}}통 더 보낼 수 있어요 (한도 {{limit}}통)",
+    "overSend": "한 번에 {{max}}명까지 보낼 수 있어요.",
+    "overMonth": "이번 달에 남은 {{left}}통을 넘어요.",
+    "overDay": "오늘 보낼 수 있는 {{left}}통을 넘어요.",
+    "trialNoDirect": "체험 중에는 등록된 고객에게만 보낼 수 있어요."
+  },
+  "write": {
+    "onlyNotice": "일정·변경·이용 방법 같은 안내만 보낼 수 있어요. 할인·이벤트·구매 권유는 넣을 수 없어요.",
+    "lang": "메일 언어",
+    "ko": "한국어",
+    "en": "English",
+    "aiPh": "Cue 에게 부탁하기 — 예: 12월 31일 휴무 안내 써 줘",
+    "aiAgain": "고칠 점을 적어 주세요 — 예: 더 짧게",
+    "aiSend": "Cue 에게 부탁",
+    "aiDone": "Cue가 쓴 글이에요. 날짜·이름이 맞는지 확인해 주세요.",
+    "promoRemoved": "홍보 문장은 빼고 썼어요. 날짜·이름이 맞는지 확인해 주세요.",
+    "subject": "제목",
+    "body": "내용",
+    "next": "미리보기",
+    "badProject": "프로젝트 버튼을 열 수 없는 사람이 있어요: {{list}}. 그 프로젝트에 연결되고 계정이 있는 고객만 열 수 있어요.",
+    "dropPeople": "이 사람들 빼기",
+    "dropButton": "프로젝트 버튼 빼기"
+  },
+  "button": {
+    "title": "버튼 (선택 · 2개까지)",
+    "kind": {
+      "post": "문서",
+      "project": "프로젝트",
+      "url": "직접 입력한 주소"
+    },
+    "defaultLabel": {
+      "post": "문서 보기",
+      "project": "프로젝트 열기",
+      "url": "자세히 보기"
+    },
+    "remove": "빼기",
+    "label": "버튼 글자 (30자까지)",
+    "url": "버튼 주소",
+    "pickPost": "문서 고르기",
+    "pickProject": "프로젝트 고르기",
+    "projectHint": "고객이 로그인해야 열려요. 그 프로젝트에 연결된 고객에게만 보낼 수 있어요.",
+    "postNoLink": "공유 링크 없음",
+    "postSecurity": "보안등급이 있어 보낼 수 없음",
+    "postsFailed": "문서 목록을 불러오지 못했어요.",
+    "askLink": "«{{title}}» 문서의 공유 링크를 만들어요. 링크를 가진 사람은 누구나 이 문서를 볼 수 있어요.",
+    "makeLink": "링크 만들고 넣기",
+    "linkFailed": "공유 링크를 만들지 못했어요."
+  },
+  "check": {
+    "from": "보낸 사람",
+    "replyTo": "답장 받는 주소",
+    "preview": "메일 미리보기",
+    "addresses": "보낼 주소 {{n}}개",
+    "excluded": "오늘 안내를 이미 여러 통 받아 빠지는 주소: {{list}}",
+    "post_expires": "«{{label}}» 링크는 {{at}}까지 열려요.",
+    "post_password": "«{{label}}» 문서에는 비밀번호가 걸려 있어요. 비밀번호는 메일에 적히지 않아요.",
+    "promo": "이 단어가 들어 있어요: {{list}}. 홍보·권유 메일은 보낼 수 없어요.",
+    "promoAck": "홍보가 아닌 거래 안내입니다",
+    "send": "보내기 · {{n}}명"
+  },
+  "confirm": {
+    "title": "안내 메일을 보낼까요?",
+    "message": "{{n}}명에게 한 통씩 보내요. 보낸 뒤에는 되돌릴 수 없어요.\n\n{{list}}",
+    "messageMore": "{{n}}명에게 한 통씩 보내요. 보낸 뒤에는 되돌릴 수 없어요.\n\n{{list}}\n외 {{more}}명 (창에 전부 적혀 있어요)"
+  },
+  "history": {
+    "empty": "아직 보낸 안내가 없어요.",
+    "closeOk": "보내는 중이에요. 창을 닫아도 계속 나가요.",
+    "sending": "{{sent}} / {{total}} 보냄",
+    "sentN": "{{total}}명 중 {{sent}}명에게 보냄",
+    "count": {
+      "failed": "실패 {{n}}",
+      "unknown": "확인 못 함 {{n}}",
+      "skipped": "제외 {{n}}"
+    },
+    "status": {
+      "queued": "차례 기다림",
+      "sending": "보내는 중",
+      "sent": "보냄",
+      "failed": "실패",
+      "unknown": "확인 못 함",
+      "skipped": "제외"
+    },
+    "reason": {
+      "smtp": "메일 서버가 받지 않았어요",
+      "link_closed": "버튼의 링크가 닫혀 있었어요",
+      "expired": "시간이 지나 보내지 않았어요",
+      "stopped": "발송이 멈춰 보내지 않았어요",
+      "opted_out": "받는 사람이 수신을 거부했어요",
+      "too_frequent": "하루에 받는 안내가 너무 많아요",
+      "interrupted": "보내다 끊겨 나갔는지 알 수 없어요",
+      "reply_to_required": "회신 주소가 없었어요",
+      "dev_suppressed": "개발서버라 실제로는 나가지 않았어요",
+      "blocked": "보낼 수 없는 워크스페이스예요",
+      "default": "보내지 못했어요"
+    },
+    "stop": {
+      "send_fail": "메일이 잇달아 나가지 않아 멈췄어요. 잠시 후 다시 보내 주세요.",
+      "platform_paused": "지금은 PlanQ 전체 발송량이 많아 멈췄어요. 내일 다시 보내 주세요.",
+      "expired": "오래 기다려 보내지 않았어요. 필요하면 다시 보내 주세요.",
+      "default": "발송이 멈췄어요."
+    },
+    "resendFailed": "실패한 {{n}}명에게 다시 보내기",
+    "resendOne": "다시 보내기",
+    "resendTitle": "다시 보낼까요?",
+    "resendMsg": "{{n}}명에게 다시 보내요.",
+    "resendUnknownMsg": "이미 받았을 수도 있어요. 그래도 다시 보내요."
+  },
+  "stop": {
+    "title": "{{ws}}의 안내 메일을 그만 받을까요?",
+    "hint": "{{email}} 주소로 오는 안내 메일만 멈춰요. 청구서·서명 요청 같은 메일은 계속 와요.",
+    "stop": "더 받지 않기",
+    "doneTitle": "{{ws}}의 안내 메일을 보내지 않을게요",
+    "doneHint": "{{email}} 주소에 적용됐어요. 청구서·서명 요청 같은 메일은 계속 와요.",
+    "resume": "다시 받기",
+    "notFound": "링크를 찾을 수 없어요",
+    "notFoundHint": "메일에 있는 링크를 다시 눌러 주세요.",
+    "failed": "처리하지 못했어요. 잠시 후 다시 눌러 주세요.",
+    "retry": "다시 시도"
+  },
+  "err": {
+    "generic": "처리하지 못했어요. 잠시 후 다시 시도해 주세요.",
+    "too_many_requests": "요청이 너무 잦아요. 잠시 후 다시 시도해 주세요.",
+    "forbidden": "대표·관리자만 안내 메일을 보낼 수 있어요.",
+    "plan_required": "유료 요금제에서 보낼 수 있어요.",
+    "reply_to_required": "고객이 답장할 주소가 없어요. 설정에서 회신 주소를 정해 주세요.",
+    "notice_disabled": "지금은 안내 메일을 보낼 수 없어요.",
+    "notice_blocked": "이 워크스페이스는 안내 메일을 보낼 수 없어요.",
+    "quota_exceeded": "이번 달 한도 {{limit}}통을 넘어요. 이번 달에 {{current}}통을 보냈어요.",
+    "daily_quota": "오늘은 {{left}}통까지 더 보낼 수 있어요.",
+    "platform_busy": "지금은 PlanQ 전체 발송량이 많아 보낼 수 없어요. 내일 다시 보내 주세요.",
+    "no_recipients": "보낼 사람이 없어요.",
+    "too_many_recipients": "한 번에 {{max}}명까지 보낼 수 있어요.",
+    "direct_not_allowed": "체험 중에는 등록된 고객에게만 보낼 수 있어요.",
+    "client_no_email": "이메일이 없는 고객이 섞여 있어요.",
+    "client_archived": "보관된 고객이 섞여 있어요.",
+    "client_not_in_workspace": "이 워크스페이스에 없는 고객이 섞여 있어요.",
+    "invalid_email": "보낼 수 없는 주소가 있어요: {{list}}",
+    "recipient_opted_out": "수신을 거부한 주소가 있어요: {{list}}",
+    "subject_required": "제목을 적어 주세요.",
+    "subject_reserved": "제목을 «PlanQ» 로 시작할 수 없어요.",
+    "subject_too_long": "제목은 {{max}}자까지예요.",
+    "body_required": "내용을 적어 주세요.",
+    "body_too_long": "내용은 {{max}}자까지예요.",
+    "too_many_buttons": "버튼은 {{max}}개까지예요.",
+    "button_invalid": "버튼이 여는 곳을 다시 골라 주세요.",
+    "button_label_required": "버튼 글자를 적어 주세요.",
+    "button_label_too_long": "버튼 글자는 {{max}}자까지예요.",
+    "button_label_looks_like_url": "버튼 글자에 인터넷 주소를 쓸 수 없어요.",
+    "button_url_invalid": "버튼 주소는 https:// 로 시작하는 인터넷 주소여야 해요.",
+    "guest_link_invalid": "그 PlanQ 링크는 닫혔거나 이 워크스페이스 것이 아니에요.",
+    "guest_link_personal": "고객 한 사람의 대화 링크라 여러 명에게 보낼 수 없어요.",
+    "post_not_found": "문서를 찾을 수 없어요.",
+    "post_forbidden": "이 문서를 밖으로 보낼 권한이 없어요.",
+    "post_not_openable": "문서의 공유 링크가 열려 있지 않아요.",
+    "post_security": "보안등급이 «일반» 이 아닌 문서는 보낼 수 없어요.",
+    "project_not_found": "프로젝트를 찾을 수 없어요.",
+    "project_closed": "끝난 프로젝트는 넣을 수 없어요.",
+    "promo_ack_required": "홍보 단어가 있어요: {{list}}. 거래 안내가 맞는지 확인해 주세요.",
+    "attempt_limit": "세 번까지 다시 보낼 수 있어요.",
+    "too_frequent": "오늘 안내를 이미 여러 통 받은 주소예요: {{list}}",
+    "usage_limit_exceeded": "이번 달 Cue 사용량을 다 썼어요. 직접 적어 보낼 수 있어요.",
+    "llm_unavailable": "Cue가 지금 답하지 못해요. 잠시 후 다시 부탁해 주세요.",
+    "ai_empty": "Cue가 글을 쓰지 못했어요. 조금 더 자세히 적어 주세요."
+  }
+}

@@ -1422,6 +1422,8 @@
     "searchClient": "Search by name, company or email",
     "pickProject": "Fill with a project's clients",
     "noClients": "No clients. You can type emails below.",
+    "noClientsOnly": "No clients.",
+    "selectAll": "Select all ({{n}})",
     "noEmail": "No email — can't send",
     "addEmail": "Add email",
     "add": "Add",

@@ -132,6 +132,7 @@
     "mailThreads": "{{n}} {{n, plural(one: email; other: emails)}} from this person — tap to see the history"
   },
   "action": {
+    "noticeMail": "Notice email",
     "addInquiry": "+ Add inquiry",
     "saveAsClient": "Save as customer",
     "linkedExisting": "Linked to existing customer {{name}}",

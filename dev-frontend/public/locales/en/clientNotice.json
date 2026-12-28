@@ -1,0 +1,192 @@
+{
+  "title": "Client notice email",
+  "loading": "Loading…",
+  "cancel": "Cancel",
+  "back": "Back",
+  "steps": "Steps",
+  "tab": {
+    "new": "New notice",
+    "history": "Sent"
+  },
+  "step": {
+    "to": "Recipients",
+    "write": "Message",
+    "check": "Review"
+  },
+  "blocked": {
+    "free": "Client notice emails are available on paid plans.",
+    "freeGo": "See plans",
+    "reply_to": "There is no address for clients to reply to. Set a reply address first.",
+    "reply_toGo": "Set reply address",
+    "disabled": "Notice emails can't be sent right now. Please try again later.",
+    "blocked": "This workspace can't send notice emails. Please contact PlanQ."
+  },
+  "to": {
+    "optedOut": "Opted out — can't send",
+    "next": "Next · {{n}}",
+    "quota": "{{left}} more emails this month (limit {{limit}})",
+    "overSend": "You can send to up to {{max}} people at once.",
+    "overMonth": "That's more than the {{left}} left this month.",
+    "overDay": "That's more than the {{left}} you can send today.",
+    "trialNoDirect": "During the trial you can only send to registered clients."
+  },
+  "write": {
+    "onlyNotice": "Only notices such as schedules, changes and how-tos. No discounts, events or sales offers.",
+    "lang": "Email language",
+    "ko": "한국어",
+    "en": "English",
+    "aiPh": "Ask Cue — e.g. Write a notice that we're closed on Dec 31",
+    "aiAgain": "What should change? — e.g. Make it shorter",
+    "aiSend": "Ask Cue",
+    "aiDone": "Written by Cue. Please check dates and names.",
+    "promoRemoved": "Promotional sentences were left out. Please check dates and names.",
+    "subject": "Subject",
+    "body": "Message",
+    "next": "Preview",
+    "badProject": "Some people can't open the project button: {{list}}. Only clients linked to that project with an account can open it.",
+    "dropPeople": "Remove these people",
+    "dropButton": "Remove project button"
+  },
+  "button": {
+    "title": "Buttons (optional · up to 2)",
+    "kind": {
+      "post": "Document",
+      "project": "Project",
+      "url": "Custom link"
+    },
+    "defaultLabel": {
+      "post": "View document",
+      "project": "Open project",
+      "url": "Learn more"
+    },
+    "remove": "Remove",
+    "label": "Button text (up to 30 characters)",
+    "url": "Button link",
+    "pickPost": "Choose a document",
+    "pickProject": "Choose a project",
+    "projectHint": "Clients need to sign in. It can only go to clients linked to that project.",
+    "postNoLink": "no share link",
+    "postSecurity": "restricted, can't be sent",
+    "postsFailed": "Couldn't load documents.",
+    "askLink": "This creates a share link for “{{title}}”. Anyone with the link can view the document.",
+    "makeLink": "Create link and add",
+    "linkFailed": "Couldn't create the share link."
+  },
+  "check": {
+    "from": "From",
+    "replyTo": "Replies go to",
+    "preview": "Email preview",
+    "addresses": "{{n}} addresses",
+    "excluded": "Left out because they already got several notices today: {{list}}",
+    "post_expires": "The “{{label}}” link opens until {{at}}.",
+    "post_password": "“{{label}}” is password protected. The password is not in the email.",
+    "promo": "These words are in your message: {{list}}. Promotional emails can't be sent.",
+    "promoAck": "This is a service notice, not a promotion",
+    "send": "Send · {{n}}"
+  },
+  "confirm": {
+    "title": "Send this notice?",
+    "message": "One email each to {{n}} people. This can't be undone.\n\n{{list}}",
+    "messageMore": "One email each to {{n}} people. This can't be undone.\n\n{{list}}\nand {{more}} more (all listed in the window)"
+  },
+  "history": {
+    "empty": "No notices sent yet.",
+    "closeOk": "Sending. You can close this window and it will continue.",
+    "sending": "{{sent}} / {{total}} sent",
+    "sentN": "Sent to {{sent}} of {{total}}",
+    "count": {
+      "failed": "{{n}} failed",
+      "unknown": "{{n}} unconfirmed",
+      "skipped": "{{n}} left out"
+    },
+    "status": {
+      "queued": "Waiting",
+      "sending": "Sending",
+      "sent": "Sent",
+      "failed": "Failed",
+      "unknown": "Unconfirmed",
+      "skipped": "Left out"
+    },
+    "reason": {
+      "smtp": "the mail server didn't accept it",
+      "link_closed": "the button link was closed",
+      "expired": "it waited too long",
+      "stopped": "sending was stopped",
+      "opted_out": "the recipient opted out",
+      "too_frequent": "too many notices in one day",
+      "interrupted": "interrupted, so we can't tell if it was sent",
+      "reply_to_required": "there was no reply address",
+      "dev_suppressed": "development server, not actually sent",
+      "blocked": "this workspace can't send",
+      "default": "couldn't be sent"
+    },
+    "stop": {
+      "send_fail": "Stopped because several emails failed in a row. Please try again later.",
+      "platform_paused": "Stopped because PlanQ is sending a lot of email right now. Please try again tomorrow.",
+      "expired": "Not sent because it waited too long. Send again if you still need it.",
+      "default": "Sending was stopped."
+    },
+    "resendFailed": "Resend to {{n}} failed",
+    "resendOne": "Resend",
+    "resendTitle": "Send again?",
+    "resendMsg": "This sends again to {{n}} people.",
+    "resendUnknownMsg": "They may have already received it. This sends it again."
+  },
+  "stop": {
+    "title": "Stop notice emails from {{ws}}?",
+    "hint": "This only stops notices to {{email}}. Invoices, signature requests and similar emails will still arrive.",
+    "stop": "Stop these emails",
+    "doneTitle": "You won't get notice emails from {{ws}}",
+    "doneHint": "Applied to {{email}}. Invoices, signature requests and similar emails will still arrive.",
+    "resume": "Get them again",
+    "notFound": "Link not found",
+    "notFoundHint": "Please open the link in the email again.",
+    "failed": "Something went wrong. Please try again in a moment.",
+    "retry": "Try again"
+  },
+  "err": {
+    "generic": "Something went wrong. Please try again in a moment.",
+    "too_many_requests": "Too many requests. Please try again in a moment.",
+    "forbidden": "Only the owner or an admin can send notices.",
+    "plan_required": "Available on paid plans.",
+    "reply_to_required": "There is no address for clients to reply to. Set a reply address in settings.",
+    "notice_disabled": "Notice emails can't be sent right now.",
+    "notice_blocked": "This workspace can't send notice emails.",
+    "quota_exceeded": "That's over this month's limit of {{limit}}. You've sent {{current}} this month.",
+    "daily_quota": "You can send {{left}} more today.",
+    "platform_busy": "PlanQ is sending a lot of email right now. Please try again tomorrow.",
+    "no_recipients": "There is no one to send to.",
+    "too_many_recipients": "You can send to up to {{max}} people at once.",
+    "direct_not_allowed": "During the trial you can only send to registered clients.",
+    "client_no_email": "Some clients have no email.",
+    "client_archived": "Some clients are archived.",
+    "client_not_in_workspace": "Some clients are not in this workspace.",
+    "invalid_email": "Some addresses can't receive email: {{list}}",
+    "recipient_opted_out": "Some addresses opted out: {{list}}",
+    "subject_required": "Please enter a subject.",
+    "subject_reserved": "The subject can't start with “PlanQ”.",
+    "subject_too_long": "The subject can be up to {{max}} characters.",
+    "body_required": "Please enter a message.",
+    "body_too_long": "The message can be up to {{max}} characters.",
+    "too_many_buttons": "Up to {{max}} buttons.",
+    "button_invalid": "Please choose again what the button opens.",
+    "button_label_required": "Please enter button text.",
+    "button_label_too_long": "Button text can be up to {{max}} characters.",
+    "button_label_looks_like_url": "Button text can't be a web address.",
+    "button_url_invalid": "The link must be a web address starting with https://.",
+    "guest_link_invalid": "That PlanQ link is closed or belongs to another workspace.",
+    "guest_link_personal": "That link is one client's chat, so it can't go to several people.",
+    "post_not_found": "Document not found.",
+    "post_forbidden": "You don't have permission to send this document outside.",
+    "post_not_openable": "The document's share link isn't open.",
+    "post_security": "Only documents with the “General” level can be sent.",
+    "project_not_found": "Project not found.",
+    "project_closed": "Closed projects can't be added.",
+    "promo_ack_required": "Promotional words found: {{list}}. Please confirm this is a service notice.",
+    "attempt_limit": "You can resend up to three times.",
+    "too_frequent": "These addresses already got several notices today: {{list}}",
+    "usage_limit_exceeded": "You've used this month's Cue allowance. You can still write it yourself.",
+    "llm_unavailable": "Cue can't answer right now. Please try again shortly.",
+    "ai_empty": "Cue couldn't write it. Please add a little more detail."
+  }
+}

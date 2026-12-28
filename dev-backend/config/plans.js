@@ -30,6 +30,7 @@ const PLANS = {
       qnote_minutes_monthly: 60,  // 회의 한 번을 끝까지 담는 최소(클로바 300분은 따라가지 않는다)
       // 설문 발송 월 한도(받는 사람 1명 = 1건) — Fable «설문 월 3개» × 고객 3명 ≈ 10건
       survey_sends_monthly: 10,
+      client_notice_monthly: 0,   // 고객 안내 메일(받는 사람 1명 = 1통) — 체험 중은 services/clientNoticeQuota 가 30 으로 낮춘다
       trash_retention_days: 30,   // 0-D: 휴지통 하한 30일(services/retentionPolicy TRASH_MIN_DAYS 래칫과 두 겹)
       audit_log_retention_days: 30,
     },
@@ -66,6 +67,7 @@ const PLANS = {
       qnote_minutes_monthly: 180,
       // 설문 발송 월 한도(받는 사람 1명 = 1건, 수동·자동 공통 — 2026-10-12 Irene «권고대로», docs/SURVEY_V2_DESIGN.md §7.4)
       survey_sends_monthly: 20,
+      client_notice_monthly: 100,   // 고객 안내 메일(받는 사람 1명 = 1통) — 체험 중은 services/clientNoticeQuota 가 30 으로 낮춘다
       trash_retention_days: 30,   // 0-D: 하한 30일
       audit_log_retention_days: 90,
     },
@@ -104,6 +106,7 @@ const PLANS = {
       qnote_minutes_monthly: 15 * 60,
       // 설문 발송 월 한도(받는 사람 1명 = 1건, 수동·자동 공통 — 2026-10-12 Irene «권고대로», docs/SURVEY_V2_DESIGN.md §7.4)
       survey_sends_monthly: 100,
+      client_notice_monthly: 300,   // 고객 안내 메일(받는 사람 1명 = 1통) — 체험 중은 services/clientNoticeQuota 가 30 으로 낮춘다
       trash_retention_days: 30,
       audit_log_retention_days: 365,
     },
@@ -138,6 +141,7 @@ const PLANS = {
       qnote_minutes_monthly: 30 * 60,     // 2026-12-24 60→30시간 (끝까지 쓰면 원가가 순수입의 110% → 76% · Irene «다 바꿔. 권고대로» · D90)
       // 설문 발송 월 한도(받는 사람 1명 = 1건, 수동·자동 공통 — 2026-10-12 Irene «권고대로», docs/SURVEY_V2_DESIGN.md §7.4)
       survey_sends_monthly: 500,
+      client_notice_monthly: 1000,   // 고객 안내 메일(받는 사람 1명 = 1통) — 체험 중은 services/clientNoticeQuota 가 30 으로 낮춘다
       trash_retention_days: 90,
       audit_log_retention_days: 3 * 365,
     },
@@ -172,6 +176,7 @@ const PLANS = {
       qnote_minutes_monthly: Infinity,
       // 설문 발송 월 한도(받는 사람 1명 = 1건, 수동·자동 공통 — 2026-10-12 Irene «권고대로», docs/SURVEY_V2_DESIGN.md §7.4)
       survey_sends_monthly: Infinity,
+      client_notice_monthly: 3000,   // 고객 안내 메일(받는 사람 1명 = 1통) — 체험 중은 services/clientNoticeQuota 가 30 으로 낮춘다
       trash_retention_days: 365,
       audit_log_retention_days: 7 * 365,
     },

@@ -58,33 +58,13 @@ router.get('/:recordId/issues', authenticateToken, async (req, res, next) => {
 router.get('/:recordId/candidates', authenticateToken, async (req, res, next) => {
   try {
     const ctx = await loadManaged(req, res); if (!ctx) return undefined;
-    const { Client, ProjectClient, Project, User } = require('../models');
-    const { primaryEmailOf, displayNameOf } = require('../services/clientContact');
     const bizId = ctx.record.business_id;
-    let clientIds = null;
-    const pid = Number(req.query.project_id);
-    if (Number.isInteger(pid) && pid > 0) {
-      const p = await Project.findOne({ where: { id: pid, business_id: bizId }, attributes: ['id'] });
-      if (!p || !(await require('../middleware/access_scope').userCanSeeProject(req.user.id, bizId, p.id, req.user.platform_role))) return errorResponse(res, 'invalid project_id', 400);
-      const pcs = await ProjectClient.findAll({ where: { project_id: pid, client_id: { [Op.ne]: null } }, attributes: ['client_id'] });
-      clientIds = [...new Set(pcs.map((x) => x.client_id))];
-    }
-    const where = { business_id: bizId, status: { [Op.ne]: 'archived' } };
-    if (clientIds) where.id = clientIds;
-    const clients = await Client.findAll({ where, order: [['id', 'DESC']], limit: 1000 });
-    const users = await User.findAll({ where: { id: clients.map((c) => c.user_id).filter(Boolean) }, attributes: ['id', 'email'] });
-    const uById = new Map(users.map((u) => [u.id, u]));
-    const out = [];
-    for (const c of clients) {
-      // eslint-disable-next-line no-await-in-loop
-      const email = await primaryEmailOf(c, null, c.user_id ? (uById.get(c.user_id) || null) : null);
-      out.push({ id: c.id, name: displayNameOf(c) || `#${c.id}`, company: c.company_name || null, email, status: c.status });
-    }
-    // 보이는 프로젝트만(2026-10-16 프로젝트 가시성 — access_scope 한 곳)
-    const { getUserScope, projectScopeWhere } = require('../middleware/access_scope');
-    const visP = projectScopeWhere(await getUserScope(req.user.id, bizId, req.user.platform_role), 'id');
-    const projects = await Project.findAll({ where: { business_id: bizId, status: { [Op.ne]: 'closed' }, ...(visP ? { [Op.and]: [visP] } : {}) }, attributes: ['id', 'name'], order: [['id', 'DESC']], limit: 300 });
-    return successResponse(res, { clients: out, projects: projects.map((p) => ({ id: p.id, name: p.name })), quota: await quotaOf(bizId) });
+    const r = await require('../services/recipientCandidates').listRecipientCandidates(req.user, bizId, req.query.project_id);
+    if (!r) return errorResponse(res, 'invalid project_id', 400);
+    return successResponse(res, {
+      clients: r.clients.map((c) => ({ id: c.id, name: c.name, company: c.company, email: c.email, status: c.status })),
+      projects: r.projects, quota: await quotaOf(bizId),
+    });
   } catch (e) { return next(e); }
 });
 

@@ -8,53 +8,13 @@
 const crypto = require('crypto');
 const { Op } = require('sequelize');
 const { newToken } = require('./survey');
-const { primaryEmailOf, displayNameOf, cleanEmail } = require('./clientContact');
+// 받는 사람 정리는 고객 안내 메일(services/clientNotice)과 같은 한 벌 — 여기서는 이름만 이어 준다
+const { RecipientError: IssueError, MAX_RECIPIENTS, resolveRecipients } = require('./recipientResolve');
 const { appUrl } = require('../utils/appUrl');
 
-const MAX_RECIPIENTS = 500;   // 한 회차 받는 사람 상한
 const SYNC_SEND_MAX = 20;     // 이 이하면 응답 전에 다 보내고, 넘으면 응답 뒤 이어서 보낸다(HTTP 를 오래 붙잡지 않게)
 const APP_URL = () => appUrl();
 
-class IssueError extends Error {
-  constructor(code, status, extra) { super(code); this.code = code; this.status = status; this.extra = extra || null; }
-}
-
-/**
- * 받는 사람 정리 — client_ids(이 워크스페이스 고객만) + 직접 적은 emails. 이메일 기준으로 겹치면 하나.
- * @returns {Promise<Array<{client_id:number|null,email:string,display_name:string|null}>>}
- */
-async function resolveRecipients(businessId, { clientIds = [], emails = [] } = {}) {
-  const { Client } = require('../models');
-  const ids = [...new Set((Array.isArray(clientIds) ? clientIds : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
-  const out = []; const seen = new Set();
-  if (ids.length) {
-    const clients = await Client.findAll({ where: { id: ids } });
-    if (clients.length !== ids.length || clients.some((c) => c.business_id !== businessId)) {
-      throw new IssueError('client_not_in_workspace', 400);
-    }
-    const noEmail = [];
-    for (const c of clients) {
-      const email = await primaryEmailOf(c);
-      if (!email) { noEmail.push(c.id); continue; }
-      const key = email.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({ client_id: c.id, email, display_name: displayNameOf(c) || null });
-    }
-    if (noEmail.length) throw new IssueError('client_no_email', 400, { client_ids: noEmail });
-  }
-  for (const raw of (Array.isArray(emails) ? emails : [])) {
-    const email = cleanEmail(raw);
-    if (!email) throw new IssueError('invalid_email', 400, { email: String(raw).slice(0, 254) });
-    const key = email.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ client_id: null, email, display_name: null });
-  }
-  if (!out.length) throw new IssueError('no_recipients', 400);
-  if (out.length > MAX_RECIPIENTS) throw new IssueError('too_many_recipients', 400, { max: MAX_RECIPIENTS });
-  return out;
-}
 
 /** 받는 사람 1명에게 메일 1통 — 결과로 상태·EmailLog 를 남긴다. */
 async function sendOne(recipient, { issue, post, business, initiatedBy }) {

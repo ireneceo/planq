@@ -635,6 +635,8 @@ app.use('/api/survey', require('./routes/survey_public'));   // #460 설문 무�
 app.use('/api/name-cards/public', require('./routes/name_cards_public'));   // 내 명함 무인증 표면 — 읽기·사진·vcf 만 (2026-10-17). 인증 라우터보다 앞
 app.use('/api/name-cards', require('./routes/name_cards'));                  // 내 명함·받은 명함(인증, 본인 것만)
 app.use('/api/surveys', require('./routes/survey_manage'));   // 설문 v2 «발행» 관리(인증) — 회차·보내기·다시 보내기·회수·미리보기. 무인증 /api/survey 와 다른 접두어
+app.use('/api/notice-optout', require('./routes/client_notice_public'));   // 안내 메일 «더 받지 않기» 무인증 표면 — GET 은 아무것도 안 바꾼다
+app.use('/api/client-notices', require('./routes/client_notices'));   // 고객 안내 메일(인증, 대표·관리자) — docs/CLIENT_NOTICE_MAIL_DESIGN.md
 // 게스트 링크 **관리** (멤버용, 인증 필수) — 공개 표면과 파일을 나눠 둔다.
 app.use('/api/conversations', require('./routes/guest_admin'));
 // Q talk 문의 응대 상태·담당자 바꾸기(직원만, PUT …/:businessId/:id/care) — docs/QTALK_CARE_DESIGN.md
@@ -1065,6 +1067,8 @@ setInterval(() => {
 }, 60 * 60 * 1000);
 setInterval(() => { invoiceDelivery.sweepStaleDeliveries().catch(e => console.warn('[invoiceDelivery sweep]', e.message)); }, 5 * 60 * 1000);
 
+// 고객 안내 메일 — 3초에 1통씩(대기 줄이 없으면 DB 한 번 읽고 끝)
+require('./services/clientNoticeWorker').init();
 // AI 가 우리 쪽 문제로 멈춘 사건 — 5분마다 풀렸나 확인·다시 알림(열린 사건이 없으면 DB 한 번 읽고 끝)
 require('./services/aiOutage').init();
 

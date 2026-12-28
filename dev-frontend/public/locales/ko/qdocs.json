@@ -1422,6 +1422,8 @@
     "searchClient": "고객 이름·회사·이메일로 찾기",
     "pickProject": "프로젝트 고객으로 채우기",
     "noClients": "고객이 없어요. 아래에 이메일을 직접 적을 수 있어요.",
+    "noClientsOnly": "고객이 없어요.",
+    "selectAll": "모두 고르기 ({{n}}명)",
     "noEmail": "이메일 없음 — 보낼 수 없어요",
     "addEmail": "이메일 직접 추가",
     "add": "추가",

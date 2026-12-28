@@ -11,6 +11,9 @@ paths:
   - "dev-frontend/src/components/Clients/**"
   - "dev-frontend/src/components/Common/UserInfoPopover.tsx"
   - "dev-frontend/src/pages/Settings/Mail*"
+  - "dev-frontend/src/components/ClientNotice/**"
+  - "dev-frontend/src/components/Common/RecipientPicker.tsx"
+  - "dev-backend/services/recipient*"
 ---
 
 <!-- CLAUDE.md 에서 옮긴 규칙 (2026-10-23). 이 경로의 파일을 읽거나 고칠 때 자동으로 실린다. 문장은 옮기기만 했다. -->
@@ -125,3 +128,11 @@ paths:
 - 목록·숫자는 `services/saleCandidates.listCandidates` 한 곳(한 줄 = 한 사람 · 90일은 최신 메일 기준 `CANDIDATE_RECENT_DAYS` · 검색은 묶은 뒤). **`candidateIds` 를 이 탭에 넣지 않는다.** 메일 줄 만들기는 상담과 같은 `services/saleMailRows`.
 - 후보 [문의 아님] = `dismiss {from:'candidate'}` — **메일 분류·답변 필요를 바꾸지 않는다**(휴지통 «영구히 빼기» 도 — 최신 판단의 `scope:'candidate'` 를 본다). 이미 올린 메일이면 409. 직후 되돌리기 = `restore {to:'candidate'}`(`sale_inbox_reset` = 판단 없음). 상담 탭 ✕·휴지통 되돌리기는 종전대로.
 - 줄 모양은 `components/QSale/saleRowStyles` 한 벌(상담·후보). 회귀 `dev-backend/scripts/check-sale-candidates.js` · `--suite salecandidates`.
+
+## 고객 안내 메일 — 거래 안내만 (2026-12-28 · D112 · `docs/CLIENT_NOTICE_MAIL_DESIGN.md` · Fable 설계)
+> Irene: *"워크스페이스에서 공식메일 보낼 수 없을까? … 유저가 자기 워크스페이스를 통해 메일 공지하는 거지."* → *"권고대로"*(거래 안내만, 작게)
+- 문은 하나 — Q sales 고객 탭 [안내 메일](`components/ClientNotice`), **대표·관리자만**, 유료·체험만. 홍보·할인·이벤트는 보내지 않는다(D56) — 단어 검사 `services/clientNoticePromo` 는 막지 않고 확인을 받는다.
+- **요청 안에서 메일을 보내지 않는다.** 줄(`client_notice_recipients`)만 만들고 `clientNoticeWorker` 가 한 통씩 — 집기는 조건부 UPDATE, **`unknown`(보내다 끊김)은 자동으로 다시 보내지 않는다**(이미 나갔을 수 있다 — 사람이 한 명씩).
+- 받는 사람 검증은 `services/recipientResolve`·고르는 화면은 `Common/RecipientPicker` — 설문과 한 벌. 한도(월·하루·한 번·플랫폼 상한)는 `clientNoticeQuota` 한 곳, 버튼 주소 검사는 `clientNoticeUrl` 한 곳. 문서 공유 링크를 대신 만들지 않는다(사람이 누를 때만).
+- **수신 거부는 워크스페이스×주소**, 이 메일에만 걸린다(청구·서명은 계속 간다). `/notice/stop/:token` 은 **여는 것만으로 아무것도 바꾸지 않는다**(메일 보안 장치가 먼저 연다). 고객 화면·API 로 우리 쪽에서 거부를 풀 수 없다 — 받는 사람만 푼다.
+- 끄기 = `.env CLIENT_NOTICE_DISABLED=1`(전체) · `CLIENT_NOTICE_BLOCKED_WS=<번호,…>`(한 곳). 검사 `dev-backend/scripts/check-client-notice.js` · `--suite clientnotice`.

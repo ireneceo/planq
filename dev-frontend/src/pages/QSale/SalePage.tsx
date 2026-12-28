@@ -23,6 +23,7 @@ import { usePopoverAnchor } from '../../components/Common/popoverAnchor';
 import { FilterBar, FilterSlot, FilterSearchSlot, ToggleFilter, CheckFilter, axisOption, FilterCollapsible, FilterMoreToggle } from '../../components/Common/filterBar';
 import SearchBox from '../../components/Common/SearchBox';
 import { HeaderCta, CtaPlus } from '../../components/Common/headerCta';
+import NoticeMailButton from '../../components/ClientNotice/NoticeMailButton';
 import { ChipRow, FilterChip, ChipDivider, ChipRight } from '../../components/Common/filterChip';
 import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmentedToggle';
 import ActionButton from '../../components/Common/ActionButton';
@@ -334,6 +335,7 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
               setClientAddOpen(true);
             }} />
           )}
+          {tab === 'clients' && <NoticeMailButton businessId={businessId} place="head" />}
           {tab === 'clients' && canManage ? (
             <HeaderCta data-testid="sale-add-client" $collapseOnPhone
               aria-label={t('clients:addClient') as string} title={t('clients:addClient') as string} onClick={() => { setClientAddPrefill(null); setClientAddFromCard(null); setClientAddFromMail(null); setClientAddFromPhoto(null); setClientAddOpen(true); }}>
@@ -418,6 +420,7 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
           onToggle={() => setFiltersOpen((v) => { const n = !v; try { localStorage.setItem('planq.sale.filtersOpen', n ? '1' : '0'); } catch { /* private mode */ } return n; })}
           activeCount={(stage ? 1 : 0) + (access ? 1 : 0) + (assignee ? 1 : 0) + (tab === 'clients' && statusAxis ? 1 : 0) + (tab === 'inbox' && replyOnly ? 1 : 0) + (tab === 'inbox' && !hideClosed ? 1 : 0)}
           label={t('list.filters', { defaultValue: '필터' }) as string} />
+        {tab === 'clients' && <NoticeMailButton businessId={businessId} place="list" />}
         {/* 폰에서는 접힌다(#447) — 데스크탑·태블릿은 이 상자가 레이아웃에 끼어들지 않는다 */}
         <FilterCollapsible $open={filtersOpen}>
         <FilterSlot width={130} testId="sale-stage-filter">

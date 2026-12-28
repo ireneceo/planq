@@ -52,8 +52,9 @@ export function isPublicSurfacePath(pathname: string): boolean {
  *   도크·메모 단추까지 붙었다(2026-10-12 Irene: «서명하기 페이지는 웹으로 보기처럼 … 우측하단 채팅버튼 없고»).
  */
 // ★ '/c/' — 내 명함 공개 페이지(2026-10-17). 받는 사람은 대개 비회원이고, 로그인한 회원이 열어도 같은 단독 화면이다.
+// '/notice/' — 안내 메일 «더 받지 않기»(2026-12-28). 메일 받은 사람이 여는 단독 화면.
 export function isPublicViewPath(pathname: string): boolean {
-  return pathname.startsWith('/public/') || pathname.startsWith('/sign/') || pathname.startsWith('/c/');
+  return pathname.startsWith('/public/') || pathname.startsWith('/sign/') || pathname.startsWith('/c/') || pathname.startsWith('/notice/');
 }
 
 /**

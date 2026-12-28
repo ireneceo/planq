@@ -127,6 +127,7 @@ const PublicFolderPage = lazyRetry(() => import('./pages/Public/PublicFolderPage
 const PublicKbDocumentPage = lazyRetry(() => import('./pages/Public/PublicKbDocumentPage'));
 const PublicKbBundlePage = lazyRetry(() => import('./pages/Public/PublicKbBundlePage'));
 const PublicCalendarEventPage = lazyRetry(() => import('./pages/Public/PublicCalendarEventPage'));
+const NoticeStopPage = lazyRetry(() => import('./pages/Public/NoticeStopPage'));   // 안내 메일 더 받지 않기 (무로그인)
 const PublicSurveyPage = lazyRetry(() => import('./pages/Public/PublicSurveyPage'));   // #460 설문 응답 (무로그인)
 const PublicCardPage = lazyRetry(() => import('./pages/Public/PublicCardPage'));
 // 공개 회사 페이지 /w/:slug · 회사 찾기 /directory (2026-11-20 · docs/WORKSPACE_PUBLIC_PAGE_DESIGN.md P3)
@@ -877,6 +878,7 @@ function ShellApp() {
         <Route path="/public/kb-bundle/:token" element={<PublicKbBundlePage />} />
         <Route path="/public/calendar/:token" element={<PublicCalendarEventPage />} />
         <Route path="/public/survey/:token" element={<PublicSurveyPage />} />
+        <Route path="/notice/stop/:token" element={<NoticeStopPage />} />
         {/* 내 명함 — 주소를 짧게(QR 밀도). 색인 차단은 서버(nginx location ^~ /c/ · ogMeta) — docs/BUSINESS_CARD_DESIGN.md */}
         <Route path="/c/:token" element={<PublicCardPage />} />
         {/* 공개 회사 페이지 — 공개를 켜고 PlanQ 가 승인한 워크스페이스만(서버 404 = 없는 주소). 앱 안에서도 열린다(요금 표면 아님) */}

@@ -425,6 +425,8 @@ const deliverEmail = async ({
   template, businessId, relatedEntityType, relatedEntityId, initiatedBy,
 }, internal = {}) => {
   const humanReply = internal.humanReply === true;
+  // 고객 안내 메일(services/clientNoticeWorker)만 — 메일 앱의 «수신 거부» 단추(RFC 8058). 임의 머리글을 받는 인자는 열지 않는다.
+  const unsubUrl = typeof internal.listUnsubscribeUrl === 'string' && /^https?:\/\/[^\s<>]+$/.test(internal.listUnsubscribeUrl) ? internal.listUnsubscribeUrl : null;
   // 제목 공백 정규화 — **단일 지점**. subjectPrefix 가 빈 문자열을 돌려주면 호출부의
   //   `${subjectPrefix(ws)} ${title}` 이 앞쪽 공백을 남긴다. 호출부 14곳을 고치는 대신
   //   여기서 한 번 정리한다(새 호출부가 생겨도 자동으로 적용된다).
@@ -510,6 +512,7 @@ const deliverEmail = async ({
         //   여태 발신 **도메인**으로 판정해, 같은 주소(help@irenewp.com)를 쓰는 다른 시스템(POS·Plesk) 알림까지
         //   «PlanQ 알림» 으로 확인 권장을 덮었다(운영 30일 137건 중 PlanQ 것 ~10).
         'X-PlanQ-Notice': String(template || 'generic').replace(/[^\w.-]/g, '').slice(0, 60) || 'generic',
+        ...(unsubUrl ? { 'List-Unsubscribe': `<${unsubUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : {}),
       },
       ...(allAtt.length > 0 ? { attachments: allAtt } : {}),
       ...(replyTo ? { replyTo } : {}),
@@ -526,6 +529,12 @@ const deliverEmail = async ({
 
 // 공용 발송 — 예전 그대로 true/false 만 돌려준다(호출부 수십 곳 불변).
 const sendEmail = async (opts) => (await deliverEmail(opts)).status === 'sent';
+
+/** 고객 안내 메일 1통 — {status,error}. 거부 주소가 없으면 보내지 않는다(docs/CLIENT_NOTICE_MAIL_DESIGN.md §5.4). */
+const deliverClientNotice = async (opts, listUnsubscribeUrl) => {
+  if (!listUnsubscribeUrl) return { status: 'failed', error: 'notice_secret_missing' };
+  return deliverEmail({ ...opts, template: 'client_notice', relatedEntityType: 'client_notice_recipient' }, { listUnsubscribeUrl });
+};
 
 /** 이 서버가 메일을 실제로 보내지 않는가(dev — ① 발송 정지와 같은 판정). 화면이 «안 나갔다» 를 정직하게 말할 때 쓴다. */
 const emailSendingDisabled = () => String(process.env.EMAIL_SENDING_ENABLED ?? 'true').toLowerCase() === 'false';
@@ -2255,6 +2264,7 @@ module.exports = {
   sendTrialRefundDoneEmail,
   MAIL_FONT_STACK, emailWrap, escapeHtml, mailLang,   // 따로 둔 메일 모듈(loginCodeMail)이 같은 껍데기를 쓴다
   sendEmail, emailSendingDisabled, isSingleAddress,
+  deliverClientNotice, ctaButton,
   sendEventInviteEmail,
   sendInviteEmail, normalizeInviteMessage, sendPostShareEmail, sendEntityShareEmail, sendSignatureRequestEmail, sendSignatureOtpEmail,
   sendSurveyInviteEmail,

@@ -617,6 +617,39 @@ async function generateEmailComposeDraft(businessId, { businessName, instruction
   return { content: result.content, usage: await checkUsageLimit(businessId) };
 }
 
+// 2026-12-28 — **고객 안내 메일** 초안(제목·본문·버튼 문구). 결과는 화면 칸에 채우기만 한다 — 저장·발송 없음(routes/client_notices.js).
+//   ★ 거래 안내만(D56) — 권유 문장은 쓰지 않고, 부탁에 있으면 빼고 promo_removed 로 알린다. 고객 이름·주소는 넣지 않는다.
+//   설계 docs/CLIENT_NOTICE_MAIL_DESIGN.md §7·§9
+async function generateClientNoticeDraft({ businessId, userId }, { businessName, instruction, language = 'ko', current = null }) {
+  const usage = await checkUsageLimit(businessId);
+  if (usage.over) return { error: 'usage_limit_exceeded', usage };
+  const lang = language === 'en' ? 'English' : 'Korean';
+  const systemPrompt = `You write ONE service notice email that "${businessName || 'our company'}" sends to several of its existing customers. Write in ${lang}. `
+    + `It is a transactional notice only: schedule, change, how to use, preparation, closing days. `
+    + `NEVER write promotion: no discounts, offers, benefits, price proposals, urgency, or invitations to buy or sign up. `
+    + `If the instruction asks for promotion, leave that part out and set promo_removed to true. `
+    + `Use ONLY facts in the instruction and the current draft. Do NOT invent dates, times, prices, places, contacts or links; if a needed detail is unknown write a blank "( )". `
+    + `The same text goes to every recipient: no personal names, no "Dear [name]" placeholder. No signature or company name at the end — it is added automatically. `
+    + `Plain text only, no markdown. Subject at most 60 characters. Body at most 1200 characters, short paragraphs. `
+    + `button_label: a short label (at most 15 characters) only if the reader needs to open a page, otherwise "". `
+    + `Return ONLY JSON: {"subject":string,"body":string,"button_label":string,"promo_removed":boolean}`
+    + (current ? '\nThe user already has a draft. Revise it according to the instruction, keeping what still applies.' : '');
+  const userPrompt = `Instruction from the user:\n${String(instruction || '').slice(0, 1000)}`
+    + (current ? `\n\nCurrent subject: ${String(current.subject || '').slice(0, 120)}\nCurrent body:\n${String(current.body || '').slice(0, 3000)}` : '');
+  const result = await callLLM(MODEL_MINI, [
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt },
+  ], { temperature: 0.4, maxTokens: 1500, json: true, businessId });
+  if (result.fallback) return { error: 'llm_unavailable', fallback: true };
+  await recordUsage(businessId, 'email_compose', MODEL_MINI, result.input_tokens, result.output_tokens, { userId });
+  let j = null;
+  try { j = JSON.parse(result.content); } catch { /* 아래에서 빈 결과로 본다 */ }
+  const text = (v, max) => (typeof v === 'string' ? Array.from(v.trim()).slice(0, max).join('') : '');
+  const draft = j ? { subject: text(j.subject, 120), body: text(j.body, 3000), button_label: text(j.button_label, 30), promo_removed: j.promo_removed === true } : null;
+  if (!draft || !draft.subject || !draft.body) return { error: 'ai_empty', usage: await checkUsageLimit(businessId) };
+  return { draft, usage: await checkUsageLimit(businessId) };
+}
+
 // 2026-12-14 — **채팅** 메시지 AI 작성·다듬기 (Irene «채팅할 때도 AI로 보내기 … email 처럼 말 대충해도 제대로 보내지게»).
 //   메일 작성(generateEmailComposeDraft)과 같은 골격 — 결과는 입력칸에 채우기만 하고 보내기는 사람이 한다(routes/conversation_cue.js).
 //   recentLines = 그 방에서 **고객에게도 보이는** 최근 메시지만(라우트가 거른다) — 자료이지 지시가 아니다.
@@ -765,6 +798,7 @@ module.exports = {
   generateEmailReplyDraft,
   looksLikeEcho,
   generateEmailComposeDraft,
+  generateClientNoticeDraft,
   generateChatComposeDraft,
   summarizeThread,
   fixTodoDirection,

@@ -32,6 +32,8 @@ export const DRAFT_KINDS = {
   //   원문(base)이 그 사이 바뀌면 버린다(D-C1d). 반복 업무 설명이 남아 있으면 로그아웃 전에 확인한다(LeaveDecisionGuard).
   'task-description': { ttlMs: 7 * DAY, mode: 'edit', owners: ['components/QTask/TaskDetailDrawer.tsx', 'services/draftStore.ts'] },
   'task-body': { ttlMs: 7 * DAY, mode: 'edit', owners: ['components/QTask/TaskDetailDrawer.tsx'] },
+  // 고객 안내 메일 — 제목·본문·버튼(받는 사람은 남기지 않는다: 옛 명단으로 보내지 않게)
+  'client-notice': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/ClientNotice/NoticeCompose.tsx'] },
   // Q sale — 상담 기록 메모(전화·미팅 내용은 길다)와 종결 사유 메모. 둘 다 모달 안에서 쓰다 닫으면 사라지던 값이다.
   'sale-interaction-body': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/QSale/RecordModal.tsx'] },
   // 플랫폼 관리자 손님 문의 회신 초안 — 서버에 저장하지 않고 메일 앱으로 넘기는 글. 문의마다 따로(2026-10-29).

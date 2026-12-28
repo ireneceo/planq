@@ -111,7 +111,7 @@ const CLIENT_REF_TABLES = {
   client_subscriptions: 'block', conversations: 'block', documents: 'block', email_threads: 'block', files: 'block',
   guest_links: 'block', intake_cases: 'block', invoices: 'block', kb_documents: 'block', post_billing_terms: 'block',
   project_clients: 'block', project_notes: 'block', quotes: 'block', survey_recipients: 'block', tasks: 'block',
-  workspace_inquiries: 'block', client_stage_history: 'block', survey_issues: 'block',
+  workspace_inquiries: 'block', client_stage_history: 'block', survey_issues: 'block', client_notice_recipients: 'block',
   work_events: 'allow',
   agent_clients: 'unrelated', agent_grants: 'unrelated',
 };
@@ -161,7 +161,7 @@ async function clientFootprint(businessId, client, transaction = null, { failClo
   const id = client.id;
   const simple = ['calendar_event_attendees', 'client_contacts', 'client_interactions', 'client_subscriptions', 'conversations', 'documents',
     'email_threads', 'files', 'guest_links', 'intake_cases', 'invoices', 'kb_documents', 'post_billing_terms', 'project_notes', 'quotes',
-    'survey_recipients', 'tasks', 'workspace_inquiries'];
+    'survey_recipients', 'client_notice_recipients', 'tasks', 'workspace_inquiries'];
   for (const t of simple) {
     const n = await q(t, `SELECT COUNT(*) n FROM \`${t}\` WHERE client_id = ?`, [id]);
     if (n) out[t] = n;

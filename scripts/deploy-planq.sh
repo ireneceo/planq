@@ -851,6 +851,9 @@ sync_database() {
   # 2026-10-12 설문 v2(docs/SURVEY_V2_DESIGN.md) — posts.kind +'survey' · q_record_rows 회차·받는 사람 칸 · survey_issues/recipients/rules 표 ·
   #   clients.survey_opt_out_at. 멱등. ★ 순서: migrate-survey.js 뒤, PM2 reload 보다 먼저 — 모델이 이 칸을 SELECT 하므로 없으면 문서·표·고객 조회가 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-survey-v2.js 2>&1 | tail -12"
+  # 2026-12-28 고객 안내 메일(docs/CLIENT_NOTICE_MAIL_DESIGN.md) — client_notices·recipients·optouts 표 3개. 멱등.
+  #   ★ 순서: PM2 reload 보다 먼저 — 작업자(clientNoticeWorker)가 켜지자마자 3초마다 이 표를 읽는다.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-client-notices.js 2>&1 | tail -5"
   # 2026-10-09 체험 중 결제 환불 요청(docs/TRIAL_REFUND_DESIGN.md) — payments 컬럼 6개 + 인덱스. 멱등.
   #   ★ 순서: PM2 reload 보다 먼저 — Payment 모델이 이 칸을 SELECT 하므로 없으면 결제 조회 전부 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-trial-refund.js 2>&1 | tail -10"

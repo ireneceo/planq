@@ -132,6 +132,7 @@
     "mailThreads": "이 분의 메일 {{n}}건 — 눌러서 이력 보기"
   },
   "action": {
+    "noticeMail": "안내 메일",
     "addInquiry": "+ 문의 추가",
     "saveAsClient": "고객으로 저장",
     "linkedExisting": "기존 고객 {{name}}에 연결했어요",

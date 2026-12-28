@@ -170,6 +170,10 @@ const QRecordRow = require('./QRecordRow');
 // 설문 v2 — 회차·받는 사람·자동 규칙(docs/SURVEY_V2_DESIGN.md)
 const SurveyIssue = require('./SurveyIssue');
 const SurveyRecipient = require('./SurveyRecipient');
+// 고객 안내 메일(docs/CLIENT_NOTICE_MAIL_DESIGN.md)
+const ClientNotice = require('./ClientNotice');
+const ClientNoticeRecipient = require('./ClientNoticeRecipient');
+const ClientNoticeOptout = require('./ClientNoticeOptout');
 const SurveyRule = require('./SurveyRule');
 const QRecordAudit = require('./QRecordAudit');
 // ─── 주간 보고 (Weekly Review) ───
@@ -954,6 +958,9 @@ module.exports = {
   QRecordRow,
   SurveyIssue,
   SurveyRecipient,
+  ClientNotice,
+  ClientNoticeRecipient,
+  ClientNoticeOptout,
   SurveyRule,
   QRecordAudit,
   // P6 — 사용자 피드백
@@ -993,6 +1000,8 @@ QRecord.hasMany(QRecordRow, { as: 'rows', foreignKey: 'q_record_id', onDelete: '
 SurveyIssue.belongsTo(QRecord, { foreignKey: 'q_record_id' });
 SurveyIssue.hasMany(SurveyRecipient, { as: 'recipients', foreignKey: 'issue_id' });
 SurveyRecipient.belongsTo(SurveyIssue, { as: 'issue', foreignKey: 'issue_id' });
+ClientNotice.hasMany(ClientNoticeRecipient, { as: 'recipients', foreignKey: 'notice_id' });
+ClientNoticeRecipient.belongsTo(ClientNotice, { as: 'notice', foreignKey: 'notice_id' });
 SurveyRule.belongsTo(QRecord, { foreignKey: 'q_record_id' });
 // Post (kind='table') ↔ QRecord 1:1
 Post.belongsTo(QRecord, { as: 'qrecord', foreignKey: 'q_record_id' });
