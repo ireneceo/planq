@@ -158,6 +158,11 @@ function syncGuard() {
   }
 }
 
+/** 읽는 쪽 = utils/reloadSafety 한 곳 */
+function markOpening(on: boolean) {
+  try { if (on) document.body.dataset.recordingOpening = '1'; else delete document.body.dataset.recordingOpening; } catch { /* noop */ }
+}
+
 function clearRetry() {
   if (retryTimer) { window.clearTimeout(retryTimer); retryTimer = null; }
   waitingVisible = false;
@@ -345,7 +350,10 @@ export function startRecorder(opts: StartOpts): Promise<void> {
   // 다른 노트를 녹음 중(또는 여는 중)이면 그것을 먼저 멈춘다(녹음은 한 번에 하나)
   stopRecorder();
   const seq = ++startSeq;
-  const promise = openRecorder(opts, seq).finally(() => { if (seq === startSeq) starting = null; });
+  // 여는 중에도 자동 새로고침을 막는다 (2026-12-28 Irene «버튼을 여러 번 눌러서 겨우 열렸어요») — 새 버전 직후 노트로 옮겨 가는 순간
+  //   화면이 새로 열려 녹음이 죽고, 막 잡은 잠금이 12초 남아 다시 눌러도 거절됐다. 다 열리면 recordingActive 가 이어받는다.
+  markOpening(true);
+  const promise = openRecorder(opts, seq).finally(() => { if (seq === startSeq) { starting = null; markOpening(false); } });
   starting = { sessionId: opts.sessionId, promise };
   return promise;
 }
@@ -389,6 +397,7 @@ async function openRecorder(opts: StartOpts, seq: number): Promise<void> {
 export function stopRecorder() {
   startSeq += 1;
   starting = null;
+  markOpening(false);
   if (!state && !live) return;
   teardown({ release: true });
 }

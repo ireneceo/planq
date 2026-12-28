@@ -7,7 +7,7 @@ paths:
 <!-- CLAUDE.md 에서 옮긴 규칙 (2026-10-23). 이 경로의 파일을 읽거나 고칠 때 자동으로 실린다. 문장은 옮기기만 했다. -->
 # 운영 안정성 — 화면 쪽(자동 새로고침·SW·청크 복구·측정)
 
-2. **PWA 자동 reload 안전** — 새 빌드 감지로 사용자 모르게 reload 시 **입력 도중 데이터 손실 위험**. 정본 가드는 `components/Common/BuildVersionGuard.tsx` 의 `isReloadSafe()`: input/textarea/contentEditable focus + `body.dataset.formDirty='1'` + `[data-form-dirty="1"]` + `body.dataset.pipActive='1'`(핀 PiP) + `body.dataset.recordingActive='1'`(Q Note 녹음) 를 모두 통과한 idle 일 때만 reload, 아니면 **다음 navigation 까지 보류**. 자동 reload 가 다시 들어가는 신규 코드는 같은 가드 재사용. (옛 `version.json` 폴링 + socket `server:build` + `<UpdateBanner>` 토스트 시스템은 사이클 N+3 에 제거됐고 2026-08-14 에 잔존 파일까지 삭제 — 배너로 되돌리려면 새로 만들어야 한다.)
+2. **PWA 자동 reload 안전** — 새 빌드 감지로 사용자 모르게 reload 시 **입력 도중 데이터 손실 위험**. 정본 가드는 `components/Common/BuildVersionGuard.tsx` 의 `isReloadSafe()`: input/textarea/contentEditable focus + `body.dataset.formDirty='1'` + `[data-form-dirty="1"]` + `body.dataset.pipActive='1'`(핀 PiP) + `body.dataset.recordingActive='1'`(Q Note 녹음) + `body.dataset.recordingOpening='1'`(녹음 여는 중, 2026-12-28) 를 모두 통과한 idle 일 때만 reload, 아니면 **다음 navigation 까지 보류**. 자동 reload 가 다시 들어가는 신규 코드는 같은 가드 재사용. (옛 `version.json` 폴링 + socket `server:build` + `<UpdateBanner>` 토스트 시스템은 사이클 N+3 에 제거됐고 2026-08-14 에 잔존 파일까지 삭제 — 배너로 되돌리려면 새로 만들어야 한다.)
 
 3. **사운드/효과 debounce** — `playPing()` 같은 audio/효과 함수는 짧은 시간 연속 호출 시 중첩 재생 → UX 짜증. 200ms 이내 중복 skip 패턴 (lastTime ref). NotificationToaster.tsx 참조.
 

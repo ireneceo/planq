@@ -5,7 +5,8 @@
 //     T2 여는 중 버튼이 «시작하는 중» 으로 바뀌고 눌리지 않는다 · 켜진 직후 [중지]·[종료] 는 받아넘긴다
 //     L1 여는 중 노트를 떠나면 마이크·연결 0                                   D1 마이크 거부 → 준비 상태 + 까닭 + 큰 버튼
 //     S1 폰: 버튼 44px·글자·가려짐 없음 · 번역 글씨 > 원문 / 데스크탑: 번역 13px 그대로
-//   만든 노트는 끝에 지운다. RECSTART_ONLY=폰 처럼 폭을 고를 수 있다.
+//     V1 새 버전이 나온 직후 «바로 녹음» → 여는 중에 화면이 새로고침되지 않는다(2026-12-28 Irene «버튼을 여러 번 눌러서 겨우 열렸어요»)
+//   만든 노트는 끝에 지운다. RECSTART_CASE=V1 이면 그것만. RECSTART_ONLY=폰 처럼 폭을 고를 수 있다.
 require('./lib/mem-slot');
 require('./lib/quiet-banners');
 require('./lib/gate-header');
@@ -44,6 +45,7 @@ async function run() {
         const F = window.fetch;
         window.fetch = async function (...a) {
           const u = String((a[0] && a[0].url) || a[0]);
+          if (window.__newBuild && u.includes('/api/build-version')) return new Response(JSON.stringify({ success: true, data: { version: 'canary-new-build' } }), { headers: { 'Content-Type': 'application/json' } });
           if (/\/recorder\/acquire/.test(u)) { window.__locks.push(u); if (window.__lockDelay) await new Promise((r) => setTimeout(r, window.__lockDelay)); }
           return F.apply(this, a);
         };
@@ -73,6 +75,16 @@ async function run() {
         return { x, y, w: Math.round(r.width), h: Math.round(r.height), seen: !!h && (h === e || e.contains(h)), label: label ? label.textContent : null, inside: r.left >= 0 && r.right <= innerWidth }; }, sel);
       const openMenuItem = async (id) => { await page.waitForSelector('[data-testid="qnote-new"]', { visible: true, timeout: 20000 }); await page.click('[data-testid="qnote-new"]'); await sleep(400); await page.click(`[data-testid="${id}"]`); };
       const newNote = async (extra) => { const s = await api('POST', '/qnote/api/sessions', { business_id: biz, title: '[확인용] 녹음 켜기', capture_mode: 'microphone', meeting_languages: ['ko'], ...extra }); made.add(s.id); return s.id; };
+
+      // V1 — 새 버전 안내가 뜬 상태에서 켠다. 새로고침되면 창의 표식(__sameDoc)이 사라지고 옛 잠금이 남아 다시 눌러도 거절된다
+      await fresh('/notes');
+      await page.evaluate(() => { window.__sameDoc = true; window.__newBuild = true; window.dispatchEvent(new Event('focus')); });
+      await sleep(2000);
+      await openMenuItem('qnote-quick-record');
+      const v = await until((x) => x.status === 'recording' && x.bytes > 0, 12000);
+      const same = await page.evaluate(() => window.__sameDoc === true);
+      push('V1 새 버전 직후에도 한 번에 녹음(새로고침 없음)', same && v.status === 'recording' && v.locks === 1, { same, ...v });
+      if (process.env.RECSTART_CASE === 'V1') continue;
 
       // Q1
       await fresh('/notes');
