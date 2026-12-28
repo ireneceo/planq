@@ -1,3 +1,8 @@
+### 답 기다림: SEO 원인 분석·3개 사이트 구조 — 결정 3건 + 1단계 착수 (방 ef41cbe0 · 2026-12-28 · [Opus] 실측 · [Fable] 원인 판정·설계)
+- 문서 `docs/seo/multisite-2026-12-28/` 00~05(사실·원인·수정 계획·lab 지시서·entry 지시서·전환 구조). 코드는 아직 안 고침
+- 가장 큰 원인: 구글봇이 한국어 주소를 영어로 그린다(`i18n.ts` 가 브라우저 언어를 따름 · 15일 번역 요청 en 943 / ko 0)
+- 묻는 것: ① 그룹웨어라 부르지 않음 유지 ② 비교 3장 4주 판정을 1단계 운영 반영일부터 다시 셈 ③ lab·entry 는 utm+자체 집계로 잼 — 모두 권고. 답이 오면 `02` 3절 1단계를 개발서버에서 구현(검사 `kofirst` + 대조군)
+
 ### ✅ 묶음 2건 — Q note 질문 뒤에 말이 붙으면 카드가 사라지던 것 · 플랜 비교표 찌그러짐 (방 43480db2 · 2026-12-28 · [Opus] 구현 · [Fable] 질문 판정 설계+완료 검증 PASS)
 - Q note: 정제가 «아님» 이라 한 «질문? + 뒷말» 줄은 짧은 확인 호출을 한 번 더 한다 — 규칙 `.claude/rules/qnote.md` · 검사 `q-note/scripts/check_question_split.py`(`--ai` 1분). 신고 문장 정제 단독 2~7/30 → 30/30
 - 비교표: `PlanCompareTable.tsx` · 규칙 `.claude/rules/billing.md` · `run.js --suite plancompare` 실패 0 (화면이라 자체 검증)
