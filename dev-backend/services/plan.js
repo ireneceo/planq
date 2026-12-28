@@ -568,7 +568,7 @@ async function changePlan(businessId, { toPlan, reason, changedBy = null, note =
   if (graceEndsAt !== null) patch.grace_ends_at = graceEndsAt;
   if (scheduledPlan !== null) patch.scheduled_plan = scheduledPlan;
   if (subscriptionStatus !== null) patch.subscription_status = subscriptionStatus;   // 관리자 보정이 잠금을 풀 수 있게(FIX_0AB A-② 변경 5)
-  // Starter 를 오가면 추가 인원 수를 다시 정한다(services/memberSeats 한 곳). 결제 확정(billing.markPaymentPaid)은 «낸 만큼» 이라 따로다.
+  // 요금제가 바뀌면 추가 인원 수를 다시 정한다(services/memberSeats 한 곳). 결제 확정(billing.markPaymentPaid)은 «낸 만큼» 이라 따로다.
   const units = await require('./memberSeats').memberUnitsAfterChange({
     businessId, fromPlan, toPlan, trialing: (subscriptionStatus || biz.subscription_status) === 'trialing', transaction,
   });

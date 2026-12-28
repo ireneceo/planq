@@ -22,7 +22,8 @@ async function run() {
       await M.Subscription.create({ business_id: z.id, plan_code: plan, cycle: 'monthly', status: 'active', price: plan === 'basic' ? 39000 : 9900, currency: 'KRW', bonus_months: 0, started_at: new Date(Date.now() - 15 * DAY), current_period_start: new Date(Date.now() - 15 * DAY), current_period_end: new Date(Date.now() + 15 * DAY), next_billing_at: new Date(Date.now() + 15 * DAY) });
       return z.id;
     };
-    const ids = { s1: await mk('starter', 1), s3: await mk('starter', 3, { addon_members: 2 }), b3: await mk('basic', 3), b4: await mk('basic', 4) };
+    const ids = { s1: await mk('starter', 1), s3: await mk('starter', 3, { addon_members: 2 }), b3: await mk('basic', 3), b4: await mk('basic', 4), p12: await mk('pro', 4, { addon_members: 2 }) };
+    for (let i = 0; i < 8; i += 1) await M.BusinessMember.create({ business_id: ids.p12, user_id: null, role: 'member', invite_email: `ss-${ids.p12}-${i}@test.planq.kr`, invite_token: `ss${ids.p12}x${i}`, invited_at: new Date(), invite_expires_at: new Date(Date.now() + 5 * DAY) });
     const { browser, page } = await b.launch();
     let n429 = 0; page.on('response', (r) => { if (r.status() === 429) n429 += 1; });   // 같은 시험 계정을 동시에 쓰면 «로딩에 멈춤» 헛빨강
     const shot = async (n) => { if (process.env.SS_SHOTS) await page.screenshot({ path: `${process.env.SS_SHOTS}/${n}.png` }); };
@@ -68,14 +69,20 @@ async function run() {
           await shot(`cancel-${lng}-${w}`); await page.evaluate(() => document.querySelector('[data-testid="plan-change-cancel"]')?.click()); await b.sleep(500);
           await page.evaluate((x) => [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === x && e.getClientRects().length)?.click(), ko ? '청구서 취소하기' : 'Cancel the bill'); await b.sleep(2000);
           const left = await page.evaluate(() => !!document.querySelector('#pay-due')); push(`바꾸지 않기 ${at}`, cs === 'ok' && !left, `단추 ${cs} · 청구 남음 ${left} · 429 ${n429}`);
-          for (const [k, re, dis] of [['b3', /23,700/, false], ['b4', ko ? /1명 줄인/ : /remove 1/, true]]) {
-            await open(ids[k]); await cta('starter'); await page.waitForSelector('[data-testid="plan-change-note"]', { timeout: 10000 }).catch(() => null); await b.sleep(500);
+          for (const [k, re, dis] of [['b3', /23,700/, false], ['b4', ko ? /1명 줄인/ : /remove 1/, true], ['p12', /4,900.*73,300/, false]]) {
+            await open(ids[k]); await cta(k === 'p12' ? 'basic' : 'starter'); await page.waitForSelector('[data-testid="plan-change-note"]', { timeout: 10000 }).catch(() => null); await b.sleep(500);
             const n = await text('[data-testid="plan-change-note"]'); const d = await page.evaluate(() => document.querySelector('[data-testid="plan-downgrade-confirm"]')?.disabled);
             push(`내리기 ${k} ${at}`, !!n && re.test(n) && d === dis && (await seen('[data-testid="plan-change-note"]')) === 'ok' && (await seen('[data-testid="plan-downgrade-confirm"]')) === 'ok', `${n} · 확인 막힘 ${d}`); await shot(`down-${k}-${lng}-${w}`);
           }
+          await open(ids.s1);   // 앞 확인 창이 비교표를 덮는다 — 새로 연다
+          for (const [c, re] of [['starter', /6,900/], ['basic', /4,900/], ['pro', /3,900/]]) {   // 비교표 «멤버 추가 1명당» (D116)
+            const s = `[data-testid="plan-extra-member-${c}"]`; const v = await text(s); const o = await seen(s); const h2 = await page.evaluate((q) => { const e = [...document.querySelectorAll(q)].find((x) => x.getClientRects().length); return e ? Math.round(e.getBoundingClientRect().height) : 0; }, s);
+            push(`비교표 ${c} ${at}`, !!v && re.test(v) && o === 'ok' && h2 > 0 && h2 < 30, `${v} · ${o} · 높이 ${h2}(한 줄 < 30)`);
+          }
+          await shot(`compare-${lng}-${w}`);
           await page.goto(`${b.BASE}${ko ? '' : '/en'}/pricing`, { waitUntil: 'domcontentloaded' }); await b.sleep(2500);
           const pr = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
-          push(`요금표 ${at}`, (ko ? /모두 3명까지 \(추가 1명당 월 ₩6,900\).*월 300 액션/ : /add up to 2 more \(\$7\/mo each\).*300 actions/).test(pr) && (await wide()) <= 1 && !(await crushedText(page)).length, `가로 넘침 ${await wide()} · 눌림 ${JSON.stringify(await crushedText(page))}`);
+          push(`요금표 ${at}`, (ko ? /2명째부터 1명당 월 ₩6,900 \(최대 3명\).*월 300 액션.*6명째부터 1명당 월 ₩4,900.*11명째부터 1명당 월 ₩3,900/ : /\$7\/mo per extra member \(up to 3 total\).*300 actions.*\$5\/mo each from the 6th.*\$4\/mo each from the 11th/).test(pr) && (await wide()) <= 1 && !(await crushedText(page)).length, `가로 넘침 ${await wide()} · 눌림 ${JSON.stringify(await crushedText(page))}`);
           await shot(`pricing-${lng}-${w}`);
         }
       }

@@ -674,7 +674,12 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
                 </PlanColHead>
 
                 <FeatureList>
-                  <FeatItem><FK>{t('features.members')}</FK><FV>{formatLimit(p.limits.members_max)}</FV></FeatItem>
+                  <FeatItem><FK>{t('features.members')}</FK><FV>{p.extra_member?.max_units
+                    ? t('features.membersUpTo', { n: p.limits.members_max, max: (p.limits.members_max ?? 0) + p.extra_member.max_units })
+                    : formatLimit(p.limits.members_max)}</FV></FeatItem>
+                  <FeatItem data-testid={`plan-extra-member-${p.code}`}><FK>{t('features.extraMember', '1명 추가마다')}</FK><FV $nowrap>{p.extra_member
+                    ? t('features.extraMemberValue', { price: formatPrice(p.extra_member.price_monthly[currency], currency) })
+                    : '—'}</FV></FeatItem>
                   <FeatItem><FK>{t('features.clients')}</FK><FV>{formatLimit(p.limits.clients_max)}</FV></FeatItem>
                   <FeatItem><FK>{t('features.projects')}</FK><FV>{formatLimit(p.limits.projects_max)}</FV></FeatItem>
                   <FeatItem><FK>{t('features.conversations')}</FK><FV>{formatLimit(p.limits.conversations_max)}</FV></FeatItem>
@@ -851,8 +856,8 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
                 const target = catalog.find(p => p.code === actionPlan);
                 if (!target) return null;
                 const exceeds: string[] = [];
-                // Starter 인원은 PlanChangeNote 가 말한다 — 추가 인원까지 3명이라 플랜 표의 1명으로 «초과» 라 하면 거짓이다
-                if (target.code !== 'starter' && target.limits.members_max != null && usage.members > target.limits.members_max)
+                // 추가 인원을 파는 요금제의 인원은 PlanChangeNote 가 말한다(넘는 만큼 함께 청구) — 기본 인원으로 «초과» 라 하면 거짓이다
+                if (!target.extra_member && target.limits.members_max != null && usage.members > target.limits.members_max)
                   exceeds.push(`${t('features.members')}: ${usage.members} / ${target.limits.members_max}`);
                 if (target.limits.clients_max != null && usage.clients > target.limits.clients_max)
                   exceeds.push(`${t('features.clients')}: ${usage.clients} / ${target.limits.clients_max}`);
@@ -1144,7 +1149,7 @@ const FeatItem = styled.div<{ $hl?: boolean }>`
     : 'padding:2px 10px;'}
 `;
 const FK = styled.span`color:#64748B;`;
-const FV = styled.span`color:#0F172A;font-weight:600;`;
+const FV = styled.span<{ $nowrap?: boolean }>`color:#0F172A;font-weight:600;${p => p.$nowrap ? 'white-space:nowrap;' : ''}`;
 const ColCta = styled.div`display:flex;flex-direction:column;gap:6px;padding-top:8px;`;
 const BtnPrimary = styled.button`
   height:36px;background:#14B8A6;color:#fff;border:none;border-radius:8px;

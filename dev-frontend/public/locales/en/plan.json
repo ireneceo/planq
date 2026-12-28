@@ -166,6 +166,9 @@
   },
   "features": {
     "members": "Members",
+    "extraMember": "Extra member",
+    "extraMemberValue": "{{price}}/mo",
+    "membersUpTo": "{{n}} (up to {{max}})",
     "clients": "Clients",
     "projects": "Projects",
     "conversations": "Conversations",
@@ -358,6 +361,7 @@
   "changeNote": {
     "blocked": "Starter allows up to {{max}} people, including open invitations. You have {{used}}, so remove {{over}} first.",
     "withMembers": "{{used}} people use this workspace, so {{units}} extra {{units, plural(one: member; other: members)}} at {{unit}}/month each will be billed with your plan. Starter comes to {{monthly}} a month, or {{yearly}} billed yearly.",
+    "withExtra": "{{plan}} includes {{included}} people. {{used}} use this workspace, so {{units}} extra {{units, plural(one: member; other: members)}} at {{unit}}/month each will be billed with your plan. That comes to {{monthly}} a month, or {{yearly}} billed yearly.",
     "alone": "Starter comes to {{monthly}} a month, or {{yearly}} billed yearly. Each person after the first is {{unit}}/month, up to {{max}} people.",
     "released": "Your {{n}} extra {{n, plural(one: member is; other: members are)}} covered by the new plan and won't be billed separately.",
     "noCarryover": "The time left on your current plan and extra members is not refunded or carried over to the new plan."

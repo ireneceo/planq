@@ -166,6 +166,9 @@
   },
   "features": {
     "members": "멤버",
+    "extraMember": "1명 추가마다",
+    "extraMemberValue": "월 {{price}}",
+    "membersUpTo": "{{n}} (최대 {{max}}명)",
     "clients": "고객",
     "projects": "프로젝트",
     "conversations": "대화방",
@@ -358,6 +361,7 @@
   "changeNote": {
     "blocked": "Starter 는 보낸 초대까지 모두 {{max}}명이 쓸 수 있어요. 지금 {{used}}명이라 멤버나 초대를 {{over}}명 줄인 뒤 바꿀 수 있어요.",
     "withMembers": "지금 {{used}}명이 쓰고 있어 추가 인원 {{units}}명(1명당 월 {{unit}})이 함께 청구돼요. Starter 로 바꾸면 월 {{monthly}}, 연 결제는 {{yearly}}이에요.",
+    "withExtra": "{{plan}} 요금제에는 {{included}}명이 포함돼요. 지금 {{used}}명이 쓰고 있어 추가 인원 {{units}}명(1명당 월 {{unit}})이 함께 청구돼요. 바꾸면 월 {{monthly}}, 연 결제는 {{yearly}}이에요.",
     "alone": "Starter 로 바꾸면 월 {{monthly}}, 연 결제는 {{yearly}}이에요. 2명째부터는 1명당 월 {{unit}}이 더해지고 모두 {{max}}명까지 쓸 수 있어요.",
     "released": "추가 인원 {{n}}명은 새 요금제 인원에 들어가 따로 청구되지 않아요.",
     "noCarryover": "지금 요금제와 추가 인원의 남은 기간은 환불되거나 새 요금제로 이어지지 않아요."

@@ -28,7 +28,7 @@ const { roundMoney } = require('./money');
 
 // 갱신 청구에 실을 애드온 줄들 — Business.addon_* 현재값 기준(해지하면 즉시 0 이므로 «다음 결제부터 빠짐» 이 성립)
 //   수량 = ceil(필드값 / unit) — 관리자 수기로 unit 배수가 아닌 값이면 올림.
-//   단가는 «청구서의 플랜»(planCode) 으로 정한다. 멤버 수는 Starter 를 오갈 때 다시 센다(memberSeats.invoiceMemberUnits — memberSeatsUsed).
+//   단가는 «청구서의 플랜»(planCode) 으로 정한다. 멤버 수는 요금제가 바뀌는 청구서면 다시 센다(memberSeats.invoiceMemberUnits — memberSeatsUsed).
 function renewalAddonLines(biz, cycle, currency = 'KRW', { planCode, memberSeatsUsed } = {}) {
   if (!planCode) throw new Error('plan_code_required');
   const mult = cycle === 'yearly' ? 12 : 1;
@@ -120,11 +120,11 @@ function assertWithinMax(addon, biz, qty) {
   const current = Math.ceil(Number(biz[addon.field] || 0) / addon.unit);
   if (current + qty > max) { const e = new Error('addon_max_exceeded'); e.code = 'addon_max_exceeded'; e.data = { max, current }; throw e; }
 }
-// Starter ↔ 다른 요금제로 바꾸는 미결제 청구가 있으면 멤버 추가를 받지 않는다 — 단가가 둘이라 접을 금액을 정할 수 없다(해지는 된다)
-async function assertNoStarterMove(addon, biz, pendingPay, transaction) {
+// 다른 요금제로 바꾸는 미결제 청구가 있으면 멤버 추가를 받지 않는다 — 단가가 둘이라 접을 금액을 정할 수 없다(해지는 된다)
+async function assertNoPlanMove(addon, biz, pendingPay, transaction) {
   if (addon.code !== 'member' || !pendingPay || !pendingPay.subscription_id) return;
   const psub = await Subscription.findByPk(pendingPay.subscription_id, { attributes: ['id', 'plan_code'], transaction });
-  if (psub && memberSeats.crossesStarter(psub.plan_code, biz.plan)) { const e = new Error('plan_change_pending'); e.code = 'plan_change_pending'; throw e; }
+  if (psub && memberSeats.movesPlan(psub.plan_code, biz.plan)) { const e = new Error('plan_change_pending'); e.code = 'plan_change_pending'; throw e; }
 }
 
 // 신청 전 미리보기 — GET /addons 항목의 quote. 읽기만 한다(잠금·쓰기 없음).
@@ -138,7 +138,7 @@ async function quoteAddon({ businessId, addonCode, quantity = 1, biz = null }) {
   if (!b || !addon.available_in.includes(b.plan)) return null;
   const { currency, running, pendingPay } = await addonCurrencyContext(businessId);
   assertWithinMax(addon, b, qty);
-  await assertNoStarterMove(addon, b, pendingPay);
+  await assertNoPlanMove(addon, b, pendingPay);
   const unitPrice = addonUnitPrice(addon, b.plan, currency);
   const d = decideAddonCharge({ running, pendingPay, frozen: !!(pendingPay && pendingPay.notify_paid_at), unitPrice, qty, currency });
   return {
@@ -195,7 +195,7 @@ async function requestAddonOnce({ businessId, addonCode, quantity = 1, userId, t
     if (!addon.available_in.includes(biz.plan)) throw new Error('addon_not_available_for_plan');
     if (trialBlocksAddon(biz)) throw trialBlockedError();
     assertWithinMax(addon, biz, qty);
-    await assertNoStarterMove(addon, biz, pendingPay, t);
+    await assertNoPlanMove(addon, biz, pendingPay, t);
 
     const now = new Date();
     const running = await runningPaidPeriod(businessId, t, now);

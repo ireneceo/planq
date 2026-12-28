@@ -45,7 +45,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     eq([await amt('starter', {}, { cycle: 'yearly' }), await amt('starter', { addon_members: 1 }, { cycle: 'yearly' }), await amt('starter', { addon_members: 2 }, { cycle: 'yearly' })], [99000, 181800, 264600], 'Starter 연');
     eq([await amt('starter', { billing_country: 'US' }, { currency: 'USD' }), await amt('starter', { addon_members: 1, billing_country: 'US' }, { currency: 'USD' }), await amt('starter', { addon_members: 2, billing_country: 'US' }, { currency: 'USD' })], [9, 16, 23], '달러 월');
     eq([await amt('starter', { addon_members: 1, billing_country: 'US' }, { currency: 'USD', cycle: 'yearly' }), await amt('starter', { addon_members: 2, billing_country: 'US' }, { currency: 'USD', cycle: 'yearly' })], [174, 258], '달러 연');
-    eq([await amt('basic', { addon_members: 1 }), await amt('pro', { addon_members: 1 })], [43900, 83900], 'Basic·Pro +1 은 그대로');
+    eq([await amt('basic', { addon_members: 1 }), await amt('pro', { addon_members: 1 })], [43900, 82900], 'Basic +1 4,900 · Pro +1 3,900');
+    eq([await amt('basic', { addon_members: 5 }), await amt('pro', { addon_members: 5 }), await amt('pro', { addon_members: 15 }), await amt('basic', { addon_members: 20 }), await amt('pro', { addon_members: 16 }), await amt('basic', { addon_members: 21 })], [63500, 98500, 137500, 137000, 141400, 141900], 'Basic 10명 · Pro 15명 · 25명·26명 견줌');
+    eq([await amt('pro', { addon_members: 1 }, { cycle: 'yearly' }), await amt('pro', { addon_members: 3, billing_country: 'US' }, { currency: 'USD' }), await amt('basic', { addon_members: 3, billing_country: 'US' }, { currency: 'USD' })], [836800, 91, 54], 'Pro 연 +1 · 달러 Pro·Basic +3');
     eq(await amt('starter', { addon_members: 2, referral_discount_until: new Date(Date.now() + 60 * DAY) }), 21720, '추천 20%(플랜 값에만)');
 
     console.log('— 추가 신청');
@@ -100,6 +102,34 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     eq(Number((await up('basic', { addon_clients: 10 })).r.d.amount), 41900, '+ 고객 10');
     eq([Number((await up('pro')).r.d.amount), Number((await up('basic', {}, 'yearly')).r.d.amount)], [79000, 390000], 'Pro 월 · Basic 연');
     const pvu = (await P(one, 'GET', '/change/preview?to_plan=basic')).d; eq([pvu.monthly_total, pvu.no_carryover], [39000, true], '올리기 미리보기');
+
+    console.log('— Basic ↔ Pro (D116)');
+    const guests = async (b, n) => { for (let i = 0; i < n; i += 1) await M.BusinessMember.create({ business_id: b.id, user_id: null, role: 'member', invite_email: mail(`g${b.id}-${i}`), invite_token: `chk${stamp}${b.id}x${i}`, invited_at: new Date(), invite_expires_at: new Date(Date.now() + 5 * DAY) }); };
+    const team = async (code, n, addon, left = 15) => { const b = await make({ plan: code, addon_members: addon }); await guests(b, n - 1); const s = await sub(b, code, { left }); return { b, s }; };
+    for (const [n, addon, want, units] of [[10, 5, 79000, 0], [13, 8, 90700, 3]]) {
+      const x = await team('basic', n, addon); const pv2 = (await P(x.b, 'GET', '/change/preview?to_plan=pro')).d;
+      const r = await P(x.b, 'POST', '/checkout', { plan_code: 'pro', cycle: 'monthly' }); const add = await reqAddon(x.b, 1);
+      eq([pv2.members_used, pv2.monthly_total, pv2.released_member_units, pv2.no_carryover, Number(r.d && r.d.amount), add.s, add.m], [n, want, addon - units, true, want, 409, 'plan_change_pending'], `Basic ${n}명 → Pro 미리보기·청구 · 그동안 추가 거절`);
+      if (n === 10) { eq((await P(x.b, 'POST', '/change/cancel')).s, 200, '바꾸지 않기'); const again2 = await reqAddon(x.b, 1); eq([again2.s, again2.d && again2.d.charge_amount], [200, 2450], '그 뒤 Basic 단가로 추가(15일)'); await M.Business.update({ addon_members: 5 }, { where: { id: x.b.id } }); const r2 = await P(x.b, 'POST', '/checkout', { plan_code: 'pro', cycle: 'monthly' }); r.d = r2.d; }
+      await pay(r.d.payment_id); const z = await biz(x.b); eq([z.plan, z.addon_members, (await lim(x.b))[0]], ['pro', units, 10 + units], '입금 → 추가 인원·한도');
+    }
+    const pd = await team('pro', 12, 2, 3); const ppv = (await P(pd.b, 'GET', '/change/preview?to_plan=basic')).d;
+    eq([ppv.member_units, ppv.unit_price, ppv.monthly_total, ppv.released_member_units, ppv.no_carryover], [7, 4900, 73300, 0, false], 'Pro 12명 → Basic 미리보기');
+    eq((await P(pd.b, 'POST', '/change', { to_plan: 'basic' })).s, 200, '예약');
+    const pdr = await billing.ensureRenewalPayment(await M.Subscription.findByPk(pd.s.id)); await pay(pdr.payment.id); const pdb = await biz(pd.b);
+    eq([Number(pdr.payment.amount), pdb.plan, pdb.addon_members, (await lim(pd.b))[0]], [73300, 'basic', 7, 12], '갱신 입금 → Basic 12명');
+    const lateIn = async (b, n) => { for (let i = 0; i < n; i += 1) await M.BusinessMember.create({ business_id: b.id, user_id: null, role: 'member', invite_email: mail(`late${b.id}-${i}`), invite_token: `lt${stamp}${b.id}x${i}`, invited_at: new Date(), invite_expires_at: new Date(Date.now() + 5 * DAY) }); };
+    const nextBill = async (b, code) => { const s = await M.Subscription.findOne({ where: { business_id: b.id, plan_code: code, status: 'active' } }); await s.update({ status: 'past_due', current_period_start: new Date(Date.now() - 32 * DAY), current_period_end: new Date(Date.now() - 2 * DAY) }); return Number((await billing.ensureRenewalPayment(s)).payment.amount); };
+    const la = await team('basic', 11, 10); const lr = await P(la.b, 'POST', '/checkout', { plan_code: 'pro', cycle: 'monthly' }); await lateIn(la.b, 4); await pay(lr.d.payment_id);
+    eq([Number(lr.d.amount), (await biz(la.b)).addon_members, (await lim(la.b))[0], await nextBill(la.b, 'pro')], [82900, 5, 15, 98500], 'Basic 11명 → Pro 청구 뒤 4명 초대 → 정원 15 · 다음 갱신 98,500');
+    const ld = await team('pro', 7, 0, 3); await P(ld.b, 'POST', '/change', { to_plan: 'basic' }); const lp = await billing.ensureRenewalPayment(await M.Subscription.findByPk(ld.s.id)); await lateIn(ld.b, 3); await pay(lp.payment.id);
+    eq([Number(lp.payment.amount), (await biz(ld.b)).addon_members, (await lim(ld.b))[0], await nextBill(ld.b, 'basic')], [48800, 5, 10, 63500], 'Pro 7명 → Basic 청구 뒤 3명 초대 → 정원 10 · 다음 갱신 63,500');
+    const pa = await team('pro', 3, 0); const q2 = await quote(pa.b, 2); eq([q2.d.charge_amount, q2.d.monthly_amount], [3900, 7800], 'Pro 15일 남음 2명 일할');
+    const pc = (await P(pa.b, 'GET', '/addons')).d.catalog.find((e) => e.code === 'member'); eq([pc.price_monthly, pc.max_units], [{ KRW: 3900, USD: 4 }, null], 'Pro 추가 구매 화면 값');
+    const cu = await team('pro', 3, 3); const cup = await billing.createPendingSubscription({ businessId: cu.b.id, planCode: 'pro', cycle: 'monthly', userId: owner.id, currency: 'KRW' });
+    const c1 = Number(cup.payment.amount); await P(cu.b, 'DELETE', '/addons/member', { quantity: 1 }); eq([c1, Number((await M.Payment.findByPk(cup.payment.id)).amount)], [90700, 86800], '같은 요금제 청구 · 1명 해지');
+    const pub = (await call(H, 'GET', '/api/plan/catalog')).d; eq(pub.map((e) => e.extra_member && [e.extra_member.price_monthly.KRW, e.extra_member.max_units]), [null, [6900, 2], [4900, null], [3900, null], null], '요금제 비교표 단가');
+    const ab = await team('pro', 12, 2); const abr = await call(A, 'PUT', `/api/admin/businesses/${ab.b.id}/plan`, { to_plan: 'basic' }); eq([abr.s, (await biz(ab.b)).addon_members], [200, 7], '관리자 Pro → Basic');
 
     console.log('— 요금제 내리기');
     const down = async (n) => { const b = await make({ plan: 'basic' }); await seats(b, n); const s = await sub(b, 'basic', { left: 3 }); return { b, s }; };

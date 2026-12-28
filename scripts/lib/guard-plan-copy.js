@@ -24,7 +24,11 @@ function expected(P) {
     const l = L(c); const k = `pricingPage.plans.${c}`; const free = c === 'free'; const inf = l.projects_max === Infinity;
     add('ko', `${k}.price`, free ? '₩0' : `${krw(pl[c].price_monthly.KRW)}/월`);
     add('en', `${k}.price`, free ? '$0' : `$${pl[c].price_monthly.USD}/mo`);
-    const who = ['basic', 'pro'].includes(c) ? ['0', '0'] : ['0', '1'];   // 멤버 줄 · 고객 줄
+    const who = ['0', '1'];   // 멤버 줄 · 고객 줄
+    if (['basic', 'pro'].includes(c)) {   // «N명째부터 1명당» — 기본 인원 + 1 과 그 요금제 단가(D116)
+      add('ko', `${k}.features.0`, `${l.members_max + 1}명째부터 1명당 월 ${krw(seat(c, 'KRW'))}`); add('en', `${k}.features.0`, `$${seat(c, 'USD')}/mo each from the ${l.members_max + 1}th`);
+      add('ko', 'pricingPage.addon.items.0.desc', `${pl[c].name} ${krw(seat(c, 'KRW'))}(${l.members_max + 1}명째부터)`); add('en', 'pricingPage.addon.items.0.desc', `${pl[c].name} $${seat(c, 'USD')} (from the ${l.members_max + 1}th`);
+    }
     add('ko', `${k}.features.${who[0]}`, `멤버 ${l.members_max}명`);
     add('en', `${k}.features.${who[0]}`, `${l.members_max} member`);
     add('ko', `${k}.features.${who[1]}`, `고객 ${l.clients_max}명`);
@@ -55,22 +59,23 @@ function expected(P) {
   add('ko', 'pricingPage.currencyNote', `$${pl.starter.price_monthly.USD} · $${pl.basic.price_monthly.USD} · $${pl.pro.price_monthly.USD}`);
   add('en', 'pricingPage.currencyNote', `${krw(pl.starter.price_monthly.KRW)} · ${krw(pl.basic.price_monthly.KRW)} · ${krw(pl.pro.price_monthly.KRW)}`);
   add('ko', 'pricingPage.faq.items.cancel.a', `${T.starter}일`, `${T.basic}일`); add('en', 'pricingPage.faq.items.cancel.a', `${T.starter} days`, `${T.basic} days`);
-  add('ko', 'pricingPage.faq.items.team.a', `Basic은 ${L('basic').members_max}명`, `Pro는 ${L('pro').members_max}명`, `${T.basic}일`, krw(seat('basic', 'KRW')), `${stMax}명까지`, krw(seat('starter', 'KRW')), krw(st.KRW + seat('starter', 'KRW')), krw(st.KRW + 2 * seat('starter', 'KRW')));
-  add('en', 'pricingPage.faq.items.team.a', `Basic ${L('basic').members_max}`, `Pro ${L('pro').members_max}`, `${T.basic} days`, `$${seat('basic', 'USD')}/seat`, `up to ${stMax} people`, `$${seat('starter', 'USD')}/mo`, `$${st.USD + seat('starter', 'USD')}`, `$${st.USD + 2 * seat('starter', 'USD')}`);
-  add('ko', 'pricingPage.plans.starter.features.0', `${stMax}명까지`, krw(seat('starter', 'KRW'))); add('en', 'pricingPage.plans.starter.features.0', `up to ${stMax - 1} more`, `$${seat('starter', 'USD')}/mo`);
-  add('ko', 'pricingPage.addon.items.0.desc', krw(seat('starter', 'KRW')), `최대 ${stMax - 1}명`, `Cue ${ai.cue}회·녹음 ${ai.qnote}분`); add('en', 'pricingPage.addon.items.0.desc', `$${seat('starter', 'USD')}/mo`, `up to ${stMax - 1}`, `${ai.cue} Cue actions and ${ai.qnote} recording minutes`);
+  add('ko', 'pricingPage.faq.items.team.a', `Basic은 ${L('basic').members_max}명`, `Pro는 ${L('pro').members_max}명`, `${T.basic}일`, `6명째부터 1명당 월 ${krw(seat('basic', 'KRW'))}`, `11명째부터 1명당 월 ${krw(seat('pro', 'KRW'))}(15명이면 월 ${krw(pl.pro.price_monthly.KRW + 5 * seat('pro', 'KRW'))})`, `${stMax}명까지`, krw(seat('starter', 'KRW')), krw(st.KRW + seat('starter', 'KRW')), krw(st.KRW + 2 * seat('starter', 'KRW')));
+  add('en', 'pricingPage.faq.items.team.a', `Basic ${L('basic').members_max}`, `Pro ${L('pro').members_max}`, `${T.basic} days`, `$${seat('basic', 'USD')}/mo each on Basic from the 6th`, `$${seat('pro', 'USD')}/mo each on Pro from the 11th (15 people on Pro is $${pl.pro.price_monthly.USD + 5 * seat('pro', 'USD')}/mo)`, `up to ${stMax} people`, `$${seat('starter', 'USD')}/mo`, `$${st.USD + seat('starter', 'USD')}`, `$${st.USD + 2 * seat('starter', 'USD')}`);
+  add('ko', 'pricingPage.plans.starter.features.0', `최대 ${stMax}명`, `2명째부터 1명당 월 ${krw(seat('starter', 'KRW'))}`); add('en', 'pricingPage.plans.starter.features.0', `up to ${stMax} total`, `$${seat('starter', 'USD')}/mo`);
+  add('ko', 'pricingPage.addon.items.0.desc', krw(seat('starter', 'KRW')), `최대 ${stMax - 1}명`, `Cue ${ai.cue}회·녹음 ${ai.qnote}분`); add('en', 'pricingPage.addon.items.0.desc', `Starter $${seat('starter', 'USD')}`, `up to ${stMax - 1}`, `${ai.cue} Cue actions and ${ai.qnote} recording minutes`);
   add('ko', 'startPage.closingSub', `고객 ${L('free').clients_max}명`, `${T.starter}일`, `${T.basic}일`); add('en', 'startPage.closingSub', `${L('free').clients_max} customers`, `${T.starter} days`, `${T.basic} days`);
   for (const k of ['featuresPage.cta.sub', 'blogPage.cta.sub', 'aboutPage.cta.sub', 'pricingPage.cta.title']) add('ko', k, `고객 ${L('free').clients_max}명`);
   add('ko', 'detailsPage.closingSub', `고객 ${L('free').clients_max}명`, `${T.basic}일`); add('en', 'detailsPage.closingSub', `${L('free').clients_max} customers`, `${T.basic} days`);
   add('ko', 'adLanding.smallPrint', `고객 ${L('free').clients_max}명`, `${T.basic}일`); add('en', 'adLanding.smallPrint', `${L('free').clients_max} clients`, `${T.basic}-day`);
-  const addon = [[0, { KRW: seat('basic', 'KRW'), USD: seat('basic', 'USD') }], [1, A.storage_5gb.price_monthly], [2, U.cue_200_once.price], [3, A.clients_10.price_monthly], [4, U.qnote_5h.price]];
+  const addon = [[1, A.storage_5gb.price_monthly], [2, U.cue_200_once.price], [3, A.clients_10.price_monthly], [4, U.qnote_5h.price]];
   for (const [i, p] of addon) { add('ko', `pricingPage.addon.items.${i}.price`, `${krw(p.KRW)}/`); add('en', `pricingPage.addon.items.${i}.price`, `$${p.USD}/`); }
 
+  add('ko', 'pricingPage.addon.items.0.price', `${krw(Math.min(...['starter', 'basic', 'pro'].map((c) => seat(c, 'KRW'))))}부터`); add('en', 'pricingPage.addon.items.0.price', `From $${Math.min(...['starter', 'basic', 'pro'].map((c) => seat(c, 'USD')))}/`);
   const rec = (c) => (L(c).qnote_minutes_monthly > 180 ? `${L(c).qnote_minutes_monthly / 60} recording hours` : `${L(c).qnote_minutes_monthly} recording minutes`);
   const llms = [`- Free: $0 — ${L('free').members_max} person, ${L('free').clients_max} clients, ${L('free').projects_max} active projects, ${rec('free')} a month`,
     `- Starter: $${pl.starter.price_monthly.USD}/month — ${L('starter').members_max} person (up to ${stMax} at $${seat('starter', 'USD')} per extra person), ${L('starter').clients_max} clients, ${L('starter').projects_max === Infinity ? 'unlimited' : L('starter').projects_max} projects, ${rec('starter')} · ${T.starter}-day free trial`,
     ...['basic', 'pro'].map((c) => `- ${pl[c].name}: $${pl[c].price_monthly.USD}/month — up to ${L(c).members_max} people, ${L(c).clients_max} clients, unlimited projects, ${rec(c)} · ${T[c]}-day free trial`),
-    `- Add-ons: $${seat('basic', 'USD')} per extra member (Basic, Pro), $${A.clients_10.price_monthly.USD} per ${A.clients_10.unit} clients, $${A.storage_5gb.price_monthly.USD} per ${size(A.storage_5gb.unit)} storage (monthly)`,
+    `- Add-ons: extra members $${seat('basic', 'USD')} each on Basic (from the ${L('basic').members_max + 1}th), $${seat('pro', 'USD')} each on Pro (from the ${L('pro').members_max + 1}th), $${A.clients_10.price_monthly.USD} per ${A.clients_10.unit} clients, $${A.storage_5gb.price_monthly.USD} per ${size(A.storage_5gb.unit)} storage (monthly)`,
     `- One-time top-ups: $${U.qnote_5h.price.USD} per ${U.qnote_5h.units / 60} recording hours, $${U.cue_200_once.price.USD} per ${U.cue_200_once.units} AI actions (no auto-renewal)`,
     `무료 플랜(${L('free').members_max}명) · 무료 체험(혼자 ${T.starter}일 · 팀 ${T.basic}일)`];
   return { cells, llms };

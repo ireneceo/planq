@@ -65,6 +65,7 @@ const PricingPage: React.FC = () => {
           </PlansGrid>
           <PlansFoot>
             <TeamTrialLink to="/register?plan=basic" data-testid="pricing-team-trial">{t('pricingPage.teamTrialCta', '팀이라면 30일 동안 다 같이 먼저 써 보세요')} →</TeamTrialLink>
+            <FreeNote data-testid="pricing-seat-note">{t('pricingPage.seatNote')}</FreeNote>
             <FreeNote data-testid="pricing-free-note">{t('pricingPage.freeNote', '무료 플랜의 한도는 서비스 운영에 따라 조정될 수 있습니다.')}</FreeNote>
           </PlansFoot>
           {/* 구축형 — 맞는 요금제가 없는 큰 회사가 멈추는 자리(2026-12-25 · docs/ENTERPRISE_BUILD_PLAN.md A7). 가격은 쓰지 않는다 */}

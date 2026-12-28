@@ -36,6 +36,8 @@ export interface PlanDef {
   };
   support: string;
   sla: string | null;
+  // 기본 인원을 넘는 1명당 월 요금 · max_units null = 상한 없음. 팔지 않는 요금제(무료·Enterprise)는 null
+  extra_member?: { price_monthly: { KRW: number; USD: number }; max_units: number | null } | null;
 }
 
 export interface PlanUsage {
@@ -281,7 +283,7 @@ export async function cancelPendingChange(businessId: number): Promise<string | 
 
 /** 요금제를 바꾸기 전 확인 창이 보일 값 — 인원·단가·금액을 서버(memberSeats.changePreview)가 계산한다. 화면은 읽기만 */
 export interface ChangePreview {
-  to_plan: PlanCode; currency: Currency; members_used: number; members_limit: number | null;
+  to_plan: PlanCode; currency: Currency; members_used: number; members_included: number; members_limit: number | null;
   member_units: number; unit_price: number; monthly_total: number | null; yearly_total: number | null;
   released_member_units: number; no_carryover: boolean; blocked: boolean;
 }

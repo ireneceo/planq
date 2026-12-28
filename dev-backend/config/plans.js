@@ -222,7 +222,7 @@ const PLAN_ORDER = ['free', 'starter', 'basic', 'pro', 'enterprise'];
 // 가격은 월 단위 (1개월분). 자동 갱신/차감은 별도 cron (현재는 수동 적용 + 추후 자동화).
 //
 // 단가 책정 원칙:
-//   - 멤버 1인 추가: Basic·Pro ₩4,900/월 (Slack ₩9,500 / Notion ₩12,000 의 절반 가격) · Starter ₩6,900/월(AI 몫 포함, 최대 2명)
+//   - 멤버 1인 추가: Basic ₩4,900/월 · Pro ₩3,900/월(2026-12-28 D116) · Starter ₩6,900/월(AI 몫 포함, 최대 2명)
 //   - 고객 슬롯 10명: ₩2,900/월 (인당 ₩290)
 //   - Q Note 10시간·Cue 200회: 2026-12-24 부터 매달 갱신형으로 팔지 않는다(sellable:false) → 아래 TOPUPS 한 번 충전. 이미 가진 곳은 해지할 때까지 그대로 청구·적용
 //   - Cue 액션 1,000회: ₩25,000/월 (최악 원가 약 ₩9,800 — 2026-12-06 ₩4,900 에서 올림, §10)
@@ -248,6 +248,8 @@ const ADDONS = {
         cancel_needs_free_seat: true,   // 쓰는 중인 자리는 해지하지 못한다 — 며칠치만 내고 초대한 뒤 해지해 9,900원으로 3명이 쓰는 길
         paid_only: true,                // 체험 Starter 는 혼자
       },
+      // 11명째부터 — 2026-12-28 Irene «프로는 3900원» · Fable «그대로 진행»(D116). 자리는 AI·녹음·저장 한도를 늘리지 않아 한도 기준 원가 0
+      pro: { price_monthly: { KRW: 3_900, USD: 4 } },
     },
   },
   clients_10: {
@@ -548,6 +550,11 @@ function toPublicJson(code) {
     features: p.features,
     support: p.support,
     sla: p.sla,
+    // 기본 인원을 넘는 1명당 월 요금 — 요금제 비교표가 읽는다(D116). 팔지 않는 요금제는 null
+    extra_member: ADDONS.member.available_in.includes(p.code) ? {
+      price_monthly: { KRW: addonUnitPrice(ADDONS.member, p.code, 'KRW'), USD: addonUnitPrice(ADDONS.member, p.code, 'USD') },
+      max_units: addonMaxUnits(ADDONS.member, p.code),
+    } : null,
   };
 }
 

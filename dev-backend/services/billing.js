@@ -193,7 +193,7 @@ function planLine(sub) {
     : Number(getPlanPrice(sub.plan_code, sub.cycle, sub.currency || 'KRW') || 0);
   return { kind: 'plan', code: sub.plan_code, label: (plan && (plan.name_ko || plan.name)) || sub.plan_code, cycle: sub.cycle, amount };
 }
-//   ★ 추가 인원 줄은 청구서의 플랜으로 단가·수를 정한다 — Starter 로 가는 청구서면 memberSeatsUsed(쓰는 자리 · memberSeats.seatsForInvoice)를 넘겨야 한다.
+//   ★ 추가 인원 줄은 청구서의 플랜으로 단가·수를 정한다 — 요금제가 바뀌는 청구서면 memberSeatsUsed(쓰는 자리 · memberSeats.seatsForInvoice)를 넘겨야 한다.
 function buildRenewalLines(sub, biz, { keepReferralDiscount = false, surveyOffer = null, memberSeatsUsed } = {}) {
   const { renewalAddonLines } = require('./addonBilling');   // lazy — addonBilling 이 plan 엔진을 끌어온다
   const plan = planLine(sub);
@@ -505,10 +505,10 @@ async function createPendingSubscription({ businessId, planCode, cycle, userId, 
     //   옛: 플랜 줄 하나 → 애드온이 있는 채 업그레이드·재결제하면 새 기간 애드온이 통째로 빠졌다.
     const addonFields = Object.values(PLANS.ADDONS || {}).map((a) => a.field);
     const lineBiz = await Business.findByPk(businessId, { attributes: ['id', 'plan', 'referral_discount_until', ...addonFields], transaction: t });
-    // 다른 요금제에서 Starter 로 — 지금 쓰는 자리만큼 추가 인원을 실어 청구한다. 3명을 넘으면 청구서를 만들지 않는다
+    // 다른 요금제로 — 새 요금제 기본 인원을 넘는 자리만큼 추가 인원을 실어 청구한다. Starter 는 3명을 넘으면 청구서를 만들지 않는다
     const seats = require('./memberSeats');
     const memberSeatsUsed = await seats.seatsForInvoice(sub, lineBiz, { transaction: t });
-    if (memberSeatsUsed > seats.starterSeatLimit()) throw seats.overLimitError(memberSeatsUsed);
+    if (seats.exceedsSeatLimit(planCode, memberSeatsUsed)) throw seats.overLimitError(memberSeatsUsed);
     const surveyOffer = await require('./signupSurvey').offerForInvoice(businessId, { transaction: t });
     const lines = buildRenewalLines(sub, lineBiz, { surveyOffer, memberSeatsUsed });
     const { roundMoney } = require('./money');
@@ -684,9 +684,9 @@ async function markPaymentPaid({ paymentId, markedByUserId, payerName, payerMemo
 
     // Business.plan 동기화 + 이력 기록
     const fromPlan = biz.plan;
-    // 요금제가 바뀌는 결제 — 추가 인원은 «낸 만큼»(Starter 로) 또는 0(Starter 에서 올림). 같은 요금제 갱신이면 그대로(memberSeats.memberUnitsPaid)
+    // 요금제가 바뀌는 결제 — 추가 인원은 청구서에 실린 «낸 만큼»(그 뒤 들어온 사람이 더 많으면 그만큼). 같은 요금제 갱신이면 그대로(memberSeats.memberUnitsPaid)
     const memberUnitsBefore = Number(biz.addon_members || 0);
-    const memberUnits = require('./memberSeats').memberUnitsPaid({ fromPlan, toPlan: sub.plan_code, lineItems: pay.line_items });
+    const memberUnits = await require('./memberSeats').memberUnitsPaid({ businessId: sub.business_id, fromPlan, toPlan: sub.plan_code, lineItems: pay.line_items, transaction: t });
     // ★ 만료일이 새 끝과 다르면 같은 플랜·active 여도 맞춘다 — 갱신을 기간 안에 미리 내면(D57) 플랜·상태는 그대로라
     //   plan_expires_at 이 옛 끝에 남아 옛 끝부터 무료 한도로 판정됐다(planActive.subscriptionState · Fable 완료 검증 2차 차단).
     const expiresStale = !biz.plan_expires_at || Math.abs(new Date(biz.plan_expires_at) - periodEnd) > 1000;
@@ -893,6 +893,7 @@ async function ensureRenewalPayment(sub, { early = false } = {}) {
       targetPlan = sub.plan_code;
     }
   }
+  if (seatsUsed === undefined) seatsUsed = await seats.seatsForInvoice({ plan_code: targetPlan }, biz);   // Pro → Basic 예약도 쓰는 자리로 다시 센다(D116)
   let targetSub = sub;
   if (targetPlan !== sub.plan_code) {
     const cur = sub.currency || 'KRW';

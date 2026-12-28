@@ -48,7 +48,7 @@ function planFacts(lang, P = require('../../config/plans')) {
   out['free.projects'] = num(P.PLANS.free.limits.projects_max);
   out['basic.perSeat'] = money(P.PLANS.basic.price_monthly[cur] / P.PLANS.basic.limits.members_max, lang);
   out['trial.team'] = num(P.TRIAL_DAYS_BY_PLAN.basic);
-  out['addon.member'] = money(P.addonUnitPrice(P.ADDONS.member, 'pro', cur), lang);   // «더 큰 팀» 줄 — Basic·Pro 단가
+  for (const c of ['basic', 'pro']) out[`addon.member.${c}`] = money(P.addonUnitPrice(P.ADDONS.member, c, cur), lang);   // «더 큰 팀» 줄 — 요금제마다 다르다
   out['addon.memberStarter'] = money(P.addonUnitPrice(P.ADDONS.member, 'starter', cur), lang);
   out['starter.maxMembers'] = num(P.PLANS.starter.limits.members_max + P.addonMaxUnits(P.ADDONS.member, 'starter'));
   return out;
