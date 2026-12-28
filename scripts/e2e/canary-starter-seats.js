@@ -75,7 +75,7 @@ async function run() {
           }
           await page.goto(`${b.BASE}${ko ? '' : '/en'}/pricing`, { waitUntil: 'domcontentloaded' }); await b.sleep(2500);
           const pr = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
-          push(`요금표 ${at}`, (ko ? /3명까지 추가 \(1명당 월 ₩6,900\).*월 300 액션/ : /add up to 2 more \(\$7\/mo each\).*300 actions/).test(pr) && (await wide()) <= 1 && !(await crushedText(page)).length, `가로 넘침 ${await wide()} · 눌림 ${JSON.stringify(await crushedText(page))}`);
+          push(`요금표 ${at}`, (ko ? /모두 3명까지 \(추가 1명당 월 ₩6,900\).*월 300 액션/ : /add up to 2 more \(\$7\/mo each\).*300 actions/).test(pr) && (await wide()) <= 1 && !(await crushedText(page)).length, `가로 넘침 ${await wide()} · 눌림 ${JSON.stringify(await crushedText(page))}`);
           await shot(`pricing-${lng}-${w}`);
         }
       }
