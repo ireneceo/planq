@@ -42,6 +42,7 @@ function turnTime(t) {
 function cardExpired(turn, card, now = Date.now()) {
   if (!turn || !card || card.status !== 'pending') return false;
   const tool = card.proposal && card.proposal.tool;
+  if (tool === 'open_screen') return false;   // 실행이 아니라 화면 이동 — 오래돼도 누르면 열린다(권한은 그 화면이 다시 본다)
   const ttl = highTools().has(tool) ? CARD_TTL_HIGH_MS : CARD_TTL_MS;
   const at = turnTime(turn);
   if (!Number.isFinite(at)) return true;   // 시각을 모르면 실행 쪽으로 열지 않는다
@@ -150,7 +151,7 @@ async function saveTurn(req, o) {
     const m = meta.find((x) => Number(x && x.id) === Number(id));
     return { id: Number(id), name: String((m && m.name) || `#${id}`).slice(0, 200) };
   });
-  const actions = (o.proposals || []).slice(0, 4).map((p) => ({ proposal: p, status: 'pending' }));
+  const actions = (o.proposals || []).slice(0, 5).map((p) => ({ proposal: p, status: 'pending' }));
   try {
     let created = false;
     const out = await sequelize.transaction(async (t) => {

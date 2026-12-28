@@ -367,7 +367,7 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
     const purpose = finalMode === 'qhelper' ? 'kb_help' : 'kb_answer'; const llmOpts = { ctx: { businessId: workspaceBizId || req.workspaceId }, purpose, temperature: 0.3, fallback: '', cacheKey: `planq-cue-${finalMode}${inApp ? '-app' : ''}`, ...cueFiles.llmOptsFor(fileCtx, purpose) };   // maxTokens 는 덮지 않는다(services/llm.js kb_answer 단일 원천)
     let content; let fallback; let blocked; let usedModel; let input_tokens; let output_tokens; let cached_tokens = 0; let proposedAction = null; let proposedActions = []; let supersedes = null;
     if (useTools) {
-      const conv = await cueTools.converse({ p: await cueTools.principalOf(req.user.id, workspaceBizId, req.user.platform_role), messages, callLLM, llmOpts, guard, draft: taskDraft,
+      const conv = await cueTools.converse({ p: await cueTools.principalOf(req.user.id, workspaceBizId, req.user.platform_role), messages, callLLM, llmOpts, guard, draft: taskDraft, canOpen: !!req.body?.can_open,
         ...(sse ? { onEvent: sse.onEvent, isCanceled: sse.gone } : {}) });
       ({ content = '', fallback = false, blocked } = conv); supersedes = conv.supersedes || null; proposedAction = conv.proposal || null; proposedActions = conv.proposals || (proposedAction ? [proposedAction] : []);
       ({ model: usedModel, input_tokens, output_tokens, cached_tokens = 0 } = conv.usage || {});

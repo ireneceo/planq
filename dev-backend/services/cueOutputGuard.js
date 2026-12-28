@@ -12,6 +12,7 @@
 
 /** 도구 이름 → 사람 말. 쓰기 도구는 화면 카드 이름(common.json qhelper.tool)과 같은 글(가드가 대조). */
 const LABELS = {
+  open_screen: ['화면 열기', 'Open a screen'],
   create_task: ['업무 추가', 'Add task'], update_task: ['업무 수정', 'Edit task'], reschedule_task: ['업무 일정 변경', 'Change task dates'],
   complete_task: ['업무 완료', 'Complete task'], assign_task: ['담당자 변경', 'Change assignee'], submit_review: ['검토 요청', 'Request review'],
   add_task_note: ['업무 댓글', 'Task comment'], add_task_reviewers: ['컨펌자 지정', 'Add reviewers'], add_task_watchers: ['참조 추가', 'Add watchers'],

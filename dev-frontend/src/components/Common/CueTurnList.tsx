@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { cueGcalText } from './cueGcalText';
 import { isEnterAction } from '../../utils/imeKey';
 import CueActionCard from './CueActionCard';
+import CueOpenCard from './CueOpenCard';
 import CueTaskBatch, { isTaskBatch } from '../QTask/CueTaskBatch';
 import CueMeetingLink from './CueMeetingLink';
 import CueConvertResult from './CueConvertResult';
@@ -140,6 +141,8 @@ export default function CueTurnList({
                     </ActionNote>
                   )}
                 </>
+              ) : act.proposal.tool === 'open_screen' ? (
+                <CueOpenCard target={String(act.proposal.params?.target || '')} autoAt={act.autoAt} onOpen={onOpenResult} />
               ) : isTaskBatch(act.proposal) ? (
                 /* 업무 2개 이상 = 후보 목록 한 덩이(Cue 바와 같은 카드) — Fable 2026-10-12 (다) */
                 <CueTaskBatch

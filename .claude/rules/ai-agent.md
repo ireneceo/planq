@@ -134,3 +134,12 @@ paths:
 - 버튼·칸 이름은 «Cue»(«Cue 에게 묻기/말하기» 를 새로 쓰지 않는다 — «맡기기» 는 업무를 넘기는 다른 일이라 그대로 · 에이전트도 이름은 «Cue» 하나 — «내 AI»·«Claude 로그인»·«내 구독» 을 쓰지 않는다(D93 을 바꿈)). 메일·채팅 우측 패널은 `[정보 | Cue]` 탭(`Common/PanelCueTabs`), 입력줄 `CueComposer` · 대화 `CueTurnList` · 빈 화면 단추 `CueStarters` 를 드로어와 같이 쓴다.
 - 시작 단추는 **대상이 정해진 것만 바로 보낸다**(이 메일·이 대화·오늘). 내용이 필요하면 입력칸에 머리말만.
 - 패널 입력줄이 보이는 동안 우하단 떠 있는 버튼은 숨는다(`body[data-cue-input]` — RightDock).
+
+---
+
+## Cue «○○ 열어 줘» — 화면을 여는 단추 (2026-12-28 박제)
+
+- 도구 `open_screen` 은 앱 안 Cue 전용이다(`services/cueOpenScreen` — 외부 AI 목록·실행 문에 없음). 서버는 **정해진 키 + 메뉴 권한**만 보고, 여는 일은 화면 `utils/cueOpenTarget`(우하단 버튼·사이드바와 같은 함수)이 한다. 주소를 모델이 쓰게 하지 않는다.
+- 메뉴를 더하거나 역할·권한 키를 바꾸면 `SCREENS` 도 같이 — 가드 `--category=menuname` 이 `navMenus.ts` 와 대조한다.
+- 저절로 여는 것은 **방금 받은 답 한 번**뿐(기록에서 읽은 턴은 단추만). 브라우저가 새 창을 막을 수 있어 답에 «열었어요» 라고 쓰지 않는다.
+- 검사: `node dev-backend/scripts/check-cue-open-screen.js` · 실제 화면 `node scripts/e2e/cue-open-screen-canary.js`(AI 3회).

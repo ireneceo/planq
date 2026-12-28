@@ -45,6 +45,8 @@ export interface CueTurnAction {
   expired?: boolean;
   /** 이 카드로 만든 업무 번호 전부 — 서버가 적는다(일부만 추가된 묶음이면 지금까지 만든 것) */
   created_ids?: number[];
+  /** 방금 받은 «화면 열기» — 받은 시각. 기록에서 불러온 턴에는 없다(저절로 열지 않는다) */
+  autoAt?: number;
 }
 
 /** 대화 기록 옵션 — 없으면(게스트 등) 종전 동작(화면 메모리만). */
@@ -257,6 +259,7 @@ export function useCueChat(opts: Options) {
             mode,
             history: prior,
             app,
+            can_open: 1,   // 이 화면은 «○○ 열어 줘» 의 여는 단추를 그릴 줄 안다(CueOpenCard)
             ...(files.length ? { file_ids: files.map((f) => f.id), file_meta: files.map((f) => ({ id: f.id, name: f.name })) } : {}),
             // 대화 기록 — 서버가 답을 끝낼 때 저장한다(D3). 패널은 그 대상 대화 하나.
             ...(histOn ? {
@@ -305,7 +308,7 @@ export function useCueChat(opts: Options) {
       const raw: unknown[] = Array.isArray(data?.proposed_actions) ? data.proposed_actions : (data?.proposed_action ? [data.proposed_action] : []);
       const actions: CueTurnAction[] = raw
         .filter((pa): pa is CueProposal => !!pa && typeof pa === 'object' && !!(pa as CueProposal).tool && !!(pa as CueProposal).card)
-        .map((proposal) => ({ proposal, status: 'pending' as const }));
+        .map((proposal) => ({ proposal, status: 'pending' as const, ...(proposal.tool === 'open_screen' ? { autoAt: Date.now() } : {}) }));
       // 새 업무 목록은 앞 초안을 대신한다(서버가 앞 카드를 닫는다) — 받기가 끝나면 한 번 다시 읽어 맞춘다
       if (histOn && data?.turn_id && actions.some((x) => x.proposal.tool === 'task_batch')) pendingSignalRef.current = true;
       if (histOn && data?.thread_id && hSurface === 'drawer') { threadIdRef.current = data.thread_id; setThreadId(data.thread_id); }

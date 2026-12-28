@@ -270,6 +270,16 @@
     "replyAndClose": "답변 달고 완료"
   },
   "qhelper": {
+    "open": {
+      "button": "{{name}} 열기",
+      "again": "{{name}} 다시 열기",
+      "blocked": "브라우저가 새 창을 바로 열지 못하게 했어요. 버튼을 눌러 열어 주세요.",
+      "unavailable": "지금은 볼 수 없는 화면이에요. 메뉴가 꺼져 있거나 권한이 없어요.",
+      "popout_task": "오늘 내 업무 창",
+      "popout_talk": "Q talk 창",
+      "popout_note": "Q note 창",
+      "popout_mail": "Q mail 창"
+    },
     "action": {
       "proposeBy": "Cue 제안",
       "hdrTask": "업무 추가",
@@ -3118,5 +3128,10 @@
   },
   "cueAuto": {
     "viewAll": "Cue 가 알아서 하는 일 전체 보기"
+  },
+  "emptyFiltered": {
+    "title": "조건에 맞는 것이 없어요",
+    "desc": "검색어나 필터를 바꿔 보세요.",
+    "clear": "검색·필터 지우기"
   }
 }

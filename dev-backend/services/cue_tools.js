@@ -35,6 +35,8 @@ const cueHigh = require('./cue_high_actions');
 const TL = require('./cueTaskList');
 const Count = require('./cueTaskCount');
 const Sched = require('./cueScheduleRequest');
+const Open = require('./cueOpenScreen');   // «○○ 열어 줘» — 화면을 여는 단추만(실행·데이터 변경 없음)
+const LOCAL_TOOLS = new Set([...TL.LOCAL_TOOLS, Open.OPEN_TOOL]);
 
 // ── Cue 가 쓸 수 있는 도구(허용목록) ─────────────────────────
 //   쓰기: 업무·일정·문서·프로젝트·메모·상담·Q info·메일 답장 초안. 파일 올리기(upload_file)는 외부 URL 을 받는 문이라 빼둔다.
@@ -81,7 +83,7 @@ function schemaOf(tool) {
   delete js.$schema;
   return { type: 'function', function: { name: tool.name, description: tool.description.slice(0, 1000), parameters: js } };
 }
-const TOOL_SCHEMAS = [...TOOLS.filter((t) => WRITE_TOOLS.has(t.name) || READ_TOOLS.has(t.name)).map(schemaOf), ...cueHigh.TOOL_SCHEMAS, ...TL.SCHEMAS];
+const TOOL_SCHEMAS = [...TOOLS.filter((t) => WRITE_TOOLS.has(t.name) || READ_TOOLS.has(t.name)).map(schemaOf), ...cueHigh.TOOL_SCHEMAS, ...TL.SCHEMAS, Open.SCHEMA];
 
 // ─────────────────────────────────────────────
 // principal — 로그인 세션이 동의다. scopes 는 «표면»: 묶음 전부 + 메일은 동의 화면과 같은 술어(워크스페이스 스위치 ∧ qmail 메뉴)일 때만.
@@ -262,7 +264,7 @@ function toolRulesText({ voice = false } = {}) {   // voice — 말로 한 메�
     // 2026-12-23 — 스캔본 메일에서 이름이 비슷한 다른 계약서 내용으로 문서를 만들고, 글자 PDF 도 ①→1. 로 고쳐 썼다(실측)
     + `파일·메일 첨부의 **내용**은 read_file 로 읽은 것만 근거로 한다(메일의 첨부는 «첨부 #번호»). 못 읽었으면(readable:false) 왜 못 읽었는지 말하고, 이름이 비슷한 다른 파일이나 추측으로 대신하지 않는다. `
     + `파일을 **그대로 문서로 옮기거나 서명받게 만드는** 요청(«이 계약서를 서명하게 문서로 만들어줘»)은 convert_file_to_document 만 쓴다(먼저 읽지 않아도 된다) — create_document 본문에 파일 내용을 옮겨 쓰지 않는다. 못 옮긴다고 나오면 이유와 대안을 말하고 카드를 내지 않는다. 서명 요청은 카드를 실행한 뒤 사용자가 [서명 받기] 로 보낸다. 첨부가 여럿이라 어느 것인지 모르면 이름을 들어 묻는다.\n`
-    + (voice ? '' : `[예약] «매주 월요일에 ○○ 보내 줘»·«매일 아침 ○○ 알려 줘» 처럼 **너에게** 때마다 해 달라는 부탁은 아직 안 된다 — ${TL.SCHEDULE_TOOL} 를 부른다(답은 화면이 낸다). 해 주겠다고 하거나 대신 한 번만 하지 않는다.\n`)
+    + (voice ? '' : `[예약] «매주 월요일에 ○○ 보내 줘»·«매일 아침 ○○ 알려 줘» 처럼 **너에게** 때마다 해 달라는 부탁은 아직 안 된다 — ${TL.SCHEDULE_TOOL} 를 부른다(답은 화면이 낸다). 해 주겠다고 하거나 대신 한 번만 하지 않는다.\n${Open.RULE}`)
     + `못 하는 일(고객 보관·삭제 밖의 삭제·메일 발송·청구/결제·권한·워크스페이스 설정·반복 일정 시리즈 편집)만 «못 한다» 고 말하고 어느 화면에서 하는지 알려 준다.\n`
     + NO_INTERNAL_NAMES_RULE;
 }
@@ -659,7 +661,7 @@ async function buildProposedAction(businessId, toolCalls, userId = null, platfor
 //   쓰기 도구가 나오면 그 자리에서 멈추고 그 라운드의 쓰기를 **제안**으로 만든다(실행 X, 최대 3장). 거절분은 이유를 모델에 돌려준다.
 // ─────────────────────────────────────────────
 const MAX_ROUNDS = 4; const MAX_READS = 6; const MAX_MS = 12000;
-const WRITE_ONLY_CHOICE = { type: 'allowed_tools', allowed_tools: { mode: 'auto', tools: [...WRITE_TOOLS, ...TL.LOCAL_TOOLS].map((name) => ({ type: 'function', function: { name } })) } };
+const WRITE_ONLY_CHOICE = { type: 'allowed_tools', allowed_tools: { mode: 'auto', tools: [...WRITE_TOOLS, ...LOCAL_TOOLS].map((name) => ({ type: 'function', function: { name } })) } };
 const RESULT_CHARS = 6000;
 const FILE_RESULT_CHARS = 16000; const MAX_FILE_READS = 2;   // read_file 만 — 핸들러가 12,000자로 맞춘다(중간에서 자르면 울타리 끝이 사라진다)
 const TASK_ONLY_CHOICE = { type: 'allowed_tools', allowed_tools: { mode: 'required', tools: [{ type: 'function', function: { name: 'create_task' } }] } };
@@ -683,7 +685,7 @@ function proposalKey(pr) {
 // onEvent(type, arg) — 흘려 보낼 때만(docs/CUE_STREAMING_DESIGN.md §2): 'delta'(글 조각) · 'reset'(흘린 글 지움) · 'status'('searching').
 //   라운드 판정은 그대로이고 신호만 더한다. isCanceled() 가 참이면 다음 라운드를 시작하지 않는다(지금 라운드는 끝까지 받아 토큰을 센다).
 //   guard(cueOutputGuard) — 도구가 돌려준 실패 코드를 알려 답 글에서 막게 한다.
-async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, isCanceled = null, guard = null, draft = null }) {
+async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, isCanceled = null, guard = null, draft = null, canOpen = false }) {
   const started = Date.now();
   const msgs = [...messages];
   // 사용자가 한 말 — 업무 담당자를 모델 추측이 아니라 이 말로 맞춘다(settleTaskAssignee)
@@ -711,12 +713,14 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
   let seenText = messages.filter((m) => m.role === 'system' && typeof m.content === 'string' && m.content.startsWith('[컨텍스트]')).map((m) => m.content).join('\n');
   const noMoney = (a) => ({ ...a, ...Object.fromEntries(['title', 'description'].filter((k) => a[k]).map((k) => [k, TL.stripSeenMoney(a[k], userTexts.join('\n'), seenText)])) });
   if (saidCount >= 8) llmOpts = { ...llmOpts, maxTokens: 6000 };   // 긴 목록이 답 상한에서 잘리지 않게(상한일 뿐 — 짧으면 비용 그대로)
+  let opened = null;   // 화면 열기({ proposal, line }) — 다른 카드·찾기와 같이 부탁하면 그 답 끝에 단추로 붙는다
   const superseded = () => (draft && (mergeFrom || tasksIn().length >= 2) ? { supersedes: { turnId: draft.turnId, cardIdx: draft.cardIdx } } : {});
   const done = async (content) => {
     const n = tasksIn().length;
     const out = accepted.length ? await finalizeProposals(p, accepted, { goal: list.goal, want: n ? want() : null, lang, mergeFrom: n ? mergeFrom : null }) : [];
+    if (opened?.proposal) out.push(opened.proposal);
     const batch = out.find((x) => x.tool === 'task_batch');
-    return { content: content || (batch ? TL.readyLine(batch.candidates.length, lang) : ''), usage, reads, ...(out.length ? { proposal: out[0], proposals: out, ...superseded() } : {}) };
+    return { content: content || (batch ? TL.readyLine(batch.candidates.length, lang) : opened?.proposal && accepted.length ? Open.line('withCards', lang) : opened?.line || ''), usage, reads, ...(out.length ? { proposal: out[0], proposals: out, ...superseded() } : {}) };
   };
   // «전부 추가해 줘» — 저장된 목록을 서버가 그대로 올린다(AI 0회)
   if (TL.canRepost(draft, lastText)) return { ...TL.repost(draft, lang), usage, reads };
@@ -740,8 +744,8 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
     usage = { input_tokens: usage.input_tokens + (r.input_tokens || 0), cached_tokens: usage.cached_tokens + (r.cached_tokens || 0),
       output_tokens: usage.output_tokens + (r.output_tokens || 0), model: r.model || usage.model, rounds: usage.rounds + 1,
       round_ms: [...usage.round_ms, Date.now() - roundStarted] };
-    if (r.fallback) return accepted.length ? await done(r.content) : { fallback: true, blocked: r.blocked, usage, reads };
-    const calls = Array.isArray(r.tool_calls) ? r.tool_calls : [];
+    if (r.fallback) return accepted.length || opened ? await done(r.content) : { fallback: true, blocked: r.blocked, usage, reads };
+    let calls = Array.isArray(r.tool_calls) ? r.tool_calls : [];
     if (!calls.length) {
       // «OO에게 ~ 요청해줘» 인데 카드 없이 «메시지는 못 보낸다·누구 말씀인가요» 로 답했다(2026-11-27 dev 실측 «대표님께 계약서 검토 요청해줘»).
       //   한 번만 되돌려 create_task 를 부르게 한다 — 담당자는 settleTaskAssignee 가 사용자 말로 맞춘다. 흘린 글은 지운다.
@@ -769,6 +773,18 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
       return await done(r.content);
     }
     forceTask = false; const wasForcedList = forceList; forceList = false;
+
+    // 화면 열기 — 이것만 부탁했으면 정해진 한 줄 + 단추로 끝. 다른 부탁이 같이 있으면 단추를 들고 그 일을 이어서 한다.
+    const openCall = calls.find((c) => c?.function?.name === Open.OPEN_TOOL);
+    if (openCall) {
+      opened = await Open.propose(p, openCall, { lang, canOpen });
+      calls = calls.filter((c) => c?.function?.name !== Open.OPEN_TOOL);
+      if (!calls.length) {
+        if (onEvent && streamed) onEvent('reset');
+        return await done(accepted.length || reads.length ? [r.content, opened.line].filter(Boolean).join('\n\n') : opened.line);
+      }
+      msgs.push({ role: 'system', content: `[화면 열기] ${opened.proposal ? '여는 버튼은 답 아래에 이미 붙는다' : opened.line} — ${Open.OPEN_TOOL} 를 다시 부르지 않고 나머지 부탁만 답한다. «열었다» 고 말하지 않는다.` });
+    }
 
     // 아직 안 되는 예약 요청 — 정해진 답 + 종류만 기록. 같은 말에 다른 부탁(카드)이 있으면 그 카드는 살린다.
     if (calls.some((c) => c?.function?.name === TL.SCHEDULE_TOOL)) {
@@ -953,7 +969,7 @@ module.exports = {
   WRITE_TOOLS,
   READ_TOOLS,
   HIGH_TOOLS: cueHigh.HIGH_TOOLS,
-  LOCAL_TOOLS: TL.LOCAL_TOOLS,
+  LOCAL_TOOLS,
   ALIASES,
   principalOf,
   buildToolSystemContext,

@@ -270,6 +270,16 @@
     "replyAndClose": "Reply & close"
   },
   "qhelper": {
+    "open": {
+      "button": "Open {{name}}",
+      "again": "Open {{name}} again",
+      "blocked": "Your browser held back the new window. Press the button to open it.",
+      "unavailable": "This screen isn’t available to you right now — it’s turned off or you don’t have access.",
+      "popout_task": "My tasks today window",
+      "popout_talk": "Q talk window",
+      "popout_note": "Q note window",
+      "popout_mail": "Q mail window"
+    },
     "action": {
       "proposeBy": "Cue suggestion",
       "hdrTask": "Add task",
@@ -3118,5 +3128,10 @@
   },
   "cueAuto": {
     "viewAll": "See everything Cue does on its own"
+  },
+  "emptyFiltered": {
+    "title": "Nothing matches",
+    "desc": "Try a different search or filter.",
+    "clear": "Clear search & filters"
   }
 }

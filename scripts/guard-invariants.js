@@ -2532,6 +2532,23 @@ function checkMenuName() {
     });
   }
 
+  // ④ Cue «○○ 열어 줘»(cueOpenScreen.SCREENS) ↔ 화면 메뉴 표(WORKSPACE_MENUS) — 키·역할·권한 키가 같은가.
+  //    메뉴를 더하고 여기를 빠뜨리면 Cue 가 그 화면을 못 열고, 권한 키가 갈라지면 못 보는 화면의 단추가 나간다.
+  try {
+    const { SCREENS } = require(`${ROOT}/dev-backend/services/cueOpenScreen.js`);
+    const src = fs.readFileSync(`${ROOT}/dev-frontend/src/config/navMenus.ts`, 'utf8');
+    const block = src.slice(src.indexOf('export const WORKSPACE_MENUS'), src.indexOf('export const ADMIN_MENUS'));
+    const nav = {};
+    for (const x of block.matchAll(/\{ key: '([^']+)'[^\n]*?roles: ('any'|\[[^\]]*\])([^\n]*)\}/g)) {
+      nav[x[1]] = `${(x[2].match(/'(\w+)'/g) || []).join('').replace(/''/g, ',').replace(/'/g, '')}|${(/permKey: '(\w+)'/.exec(x[3]) || [])[1] || ''}`;
+    }
+    const cue = Object.fromEntries(Object.entries(SCREENS).map(([k, [r, p]]) => [k, `${[].concat(r).join(',')}|${p || ''}`]));
+    if (Object.keys(nav).length < 20) bad.push(`navMenus.ts WORKSPACE_MENUS 를 못 읽음(${Object.keys(nav).length}개) — 대조 무효`);
+    for (const k of new Set([...Object.keys(nav), ...Object.keys(cue)])) {
+      if (nav[k] !== cue[k]) bad.push(`cueOpenScreen '${k}': 화면 메뉴 표='${nav[k] ?? '없음'}' vs Cue='${cue[k] ?? '없음'}'`);
+    }
+  } catch (e) { bad.push(`cueOpenScreen 대조 실패: ${e.message}`); }
+
   report('menuname', `LLM 프롬프트 메뉴 이름 ↔ 화면 라벨 (메뉴 ${menus.CUE_MENUS.length}개 × ko/en)`, bad.length === 0, bad);
 }
 
