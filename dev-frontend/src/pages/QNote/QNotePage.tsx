@@ -657,6 +657,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
   // 입력 글자는 ManualQuestionComposer 안에 있다(글자마다 이 화면 전체를 다시 그리지 않게 — 2026-12-08).
   const [manualSubmitting, setManualSubmitting] = useState(false);
   const manualSubmittingRef = useRef(false);
+  const showAnswerRef = useRef<(blockId: string) => void>(() => {});   // «말할 답» 이 오면 그 답 첫 줄로 — useTranscriptFollow
   const manualIdRef = useRef(-1);
   // 수동 질문 카드의 [다시 시도] — 시간 제한·오류로 멈춘 카드만 들어 있다(virtualId → 다시 찾기).
   const manualRetryRef = useRef<Record<number, () => void>>({});
@@ -2167,6 +2168,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
           collapsed: false,
         },
       }));
+      showAnswerRef.current(syntheticBlock.id);
     } catch (err) {
       manualRetryRef.current[virtualId] = () => { void runFind(); };
       setAnswerData((prev) => ({
@@ -2179,6 +2181,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
             : mapApiError(err, tErr),
         },
       }));
+      showAnswerRef.current(syntheticBlock.id);
     }
     };
     await runFind();
@@ -2326,6 +2329,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
   // 녹음 중·멈춤·다른 기기 녹음 보기 — 녹취 맨 끝 따라가기 + «맨 아래로»
   const follow = useTranscriptFollow(phase === 'recording' || phase === 'paused' || watching, `${activeSession?.id ?? ''}:${phase}`,
     blocks.reduce((n, b) => n + b.segments.length, 0));
+  showAnswerRef.current = follow.showAnswer;
 
   // 번역이 빠진 줄을 다시 채운 결과 — 저장된 노트(utterances)와 화면 블록에 같이 넣는다.
   const applyRetranslated = (rows: RetranslatedRow[]) => {
@@ -2747,7 +2751,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                 <AnswerTierBadge $tier={ad.tier || 'general'}>
                   {ad.tier === 'priority' ? t('page.question.tier.priority') : ad.tier === 'custom' ? t('page.question.tier.custom') : ad.tier === 'session_reuse' ? t('page.question.tier.sessionReuse') : ad.tier === 'generated' ? t('page.question.tier.generated') : ad.tier === 'rag' ? t('page.question.tier.rag') : ad.tier === 'transcript' ? t('page.question.tier.transcript') : ad.tier === 'none' ? t('page.question.tier.none') : t('page.question.tier.general')}
                 </AnswerTierBadge>
-                <AnswerText>{ad.answer}</AnswerText>
+                <AnswerText data-say-answer-text>{ad.answer}</AnswerText>
                 <CardTranslation as={AnswerTranslation} sessionId={activeSession?.id} text={ad.answer || ''}
                   translation={ad.answer_translation} enabled={translateOn && ad.tier !== 'none'} onTranslated={storeAnswerTranslation} />
               </AnswerPanel>
@@ -3498,7 +3502,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                 여태 요약(약 300px)·업무(최대 320px) 밴드는 고정 높이로 서 있고 녹취만 스스로 스크롤했다 — 요약이 길면
                 녹취 칸이 안쪽 여백 높이(144px)까지 눌리고(태블릿·폰은 그것마저 화면 밖, 바깥은 overflow:hidden) 어디를 굴려도
                 안 움직였다. 이제 요약·업무는 내리면 위로 지나가고, 직접 질문 줄만 바닥에 남는다. */}
-            <ReviewScroll data-testid="qnote-review-scroll">
+            <ReviewScroll data-testid="qnote-review-scroll" data-answer-scroll>
             {/* N+88 — 인라인 영속 요약. 항상 표시, 비었으면 생성 CTA. */}
             <SummarySection>
               <SummaryHead>

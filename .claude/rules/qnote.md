@@ -100,7 +100,7 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 - `internal/read`(Cue·외부 AI 앱의 get_meeting_note)도 같은 글(`services/note_read`) — 화자 이름이 붙고 메모는 글자만.
 - 회귀 `--suite qnotecueask`(누구에게 실리나 10 + 화면 4 × 5 · AI 호출 0).
 
-**녹취 맨 끝 따라가기 (2026-12-24 · Irene «내가 뭘 하면 그냥 가려지잖아»):** `pages/QNote/useTranscriptFollow.tsx` 한 곳. 끄는 것은 **사용자가 위로 올렸을 때만**(바닥 거리로 판정하지 않는다) · 다시 붙이기는 크기 감시(ResizeObserver — 상자와 내용) · 꺼지면 «맨 아래로»/«새 내용 보기» 단추. 회귀 `--suite qnotefollow`(대조군 포함).
+**녹취 맨 끝 따라가기 (2026-12-24 · Irene «내가 뭘 하면 그냥 가려지잖아»):** `pages/QNote/useTranscriptFollow.tsx` 한 곳. 끄는 것은 **사용자가 위로 올렸을 때만**(바닥 거리로 판정하지 않는다) · 다시 붙이기는 크기 감시(ResizeObserver — 상자와 내용) · 꺼지면 «맨 아래로»/«새 내용 보기» 단추. 회귀 `--suite qnotefollow`(대조군 포함). «말할 답» 이 오면 바닥 대신 **답 첫 줄**에 멈춘다(`showAnswer` · 끝난 노트도 `[data-answer-scroll]` 상자를 그 답으로) — 새 문장이 오면 다시 바닥. 보내면 «내 질문» 목록은 접힌다(2026-12-28 · 회귀 `--suite qnotenoteask` ⑤).
 
 **«녹음 중» 상시 표시 + 노트 새 창 (2026-12-11 · Irene «위에 녹음중 표시가 명확히 … 자꾸 까먹어 · 우측 상단 아니면 좌측 메뉴 큐노트 옆» · «새창으로 열기 … 열어두고 다른 곳 가는 건 본체 앱»):**
 - 표시는 `components/QNote/RecordingPill.tsx` 한 곳 — 폰 머리줄 알약(종전) · 탭 모드 탭바 오른쪽 `TabStripRecordingPill`(누르면 녹음 탭/그 창) · 좌측 메뉴 Q note 옆 `NoteNavRecording`(접힌 메뉴는 점). 탭의 빨간 점은 그대로.

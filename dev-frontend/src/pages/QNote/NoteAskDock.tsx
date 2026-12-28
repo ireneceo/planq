@@ -61,7 +61,11 @@ const NoteAskDock: React.FC<Props> = ({ sessionId, title, isOwner, inProgress, l
   }, [lastId, pending, open]);
 
   const submit = (text: string): boolean => {
-    if (mode === 'say') return onSaySubmit(text);
+    if (mode === 'say') {
+      const sent = onSaySubmit(text);
+      if (sent) setOpen(false);   // 답은 위 녹취 카드에 뜬다 — 펼친 목록이 그 자리를 막지 않게(제목줄은 남는다)
+      return sent;
+    }
     const okd = ask(text);
     if (okd) setOpen(true);
     return okd;
