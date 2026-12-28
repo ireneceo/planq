@@ -4906,3 +4906,7 @@
 
 - [Claude Code] 2026-12-16 배포 뒤 완료 답장: fb#480 — 운영 v1.70.34 에 4c108d63d 포함 확인(종 목록 안 읽은 것만 · 피드백 글 열면 알림 읽음) → 진행대기→반영중(단계만)→완료 답장 적용(feedback-reply.js dry-run→--apply). 상태 done.
 
+### ✅ Cue 사용량 설명 · Cue «○○ 열어 줘» · 빈 화면 버튼 (방 a59e79b1 · 2026-12-28 · [Opus] · 자체 검증 · Fable 안 씀 — 데이터 안 바꾸는 화면 일)
+- 커밋 12538ad8f · d40fec5b5 · f94239de1. 규칙 `.claude/rules/ai-agent.md`(화면 여는 단추) · `ui-components.md`(빈 화면). 운영 반영: 다음 배포 때(DB 변경 없음)
+- 검사: `node dev-backend/scripts/check-cue-open-screen.js` 23/23 · `node scripts/e2e/cue-open-screen-canary.js`(AI 3회 · 컴퓨터·폰)
+- 알려진 것: 답이 늦으면 브라우저가 새 창을 막는다 — «눌러서 열기» 단추가 남는다. Cue 창의 «PlanQ 사용법» 탭은 여는 기능이 없다(«내 워크스페이스» 탭만)
