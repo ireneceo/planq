@@ -79,6 +79,7 @@
   "onboarding_slot_duplicate": "The same preferred time was entered twice.",
   "ai_patch_invalid": "Could not read Cue's response. Your list is unchanged — rephrase and try again.",
   "end_before_start": "The end date is before the start date.",
+  "cue_staff_only": "Cue in this workspace is for team members only.",
   "ai_unavailable": "Cue is unavailable right now. Please try again shortly.",
   "ai_budget_blocked": "You've reached today's limit. Please try again tomorrow.",
   "cue_quota_exceeded": "Not enough Cue uses left this month.",

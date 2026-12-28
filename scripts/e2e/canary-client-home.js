@@ -140,6 +140,30 @@ async function run() {
     const rc = await call(ownerTok, `/api/calendar/booking/${st.biz}/${evId}/recipient`);
     push('서버: 받는 주소 = 고객 계정 이메일(게스트 링크 없음)', rc.body?.data?.email === cred.email, JSON.stringify(rc.body?.data));
 
+    // ── 고객에게는 워크스페이스 AI 가 없다 (D124) — 전부 AI 를 부르기 전에 거절되므로 비용 0
+    {
+      const H = { 'X-Workspace-Id': String(st.biz), 'X-Workspace-Pinned': '1' };
+      const usage = async () => Number((await sql('SELECT COUNT(*) n FROM cue_usage WHERE business_id=?', [st.biz]))[0].n);
+      const u0 = await usage();
+      const ask = (tok, headers, body) => call(tok, '/api/cue/help', { method: 'POST', headers, body: JSON.stringify(body) });
+      const q = { mode: 'workspace', question: '이번 주 업무 알려줘' };
+      const r = {
+        help: await ask(cTok, H, q),
+        sse: await ask(cTok, { ...H, Accept: 'text/event-stream' }, q),
+        act: await call(cTok, '/api/cue/execute-action', { method: 'POST', headers: H, body: JSON.stringify({ tool: 'create_task', params: { title: 'x' } }) }),
+        est: await call(cTok, '/api/tasks/estimate-preview', { method: 'POST', headers: H, body: JSON.stringify({ title: '시안 만들기' }) }),
+      };
+      const got = Object.entries(r).map(([k, v]) => `${k}=${v.status}/${v.body?.message}`).join(' ');
+      push('서버: 고객의 워크스페이스 AI 4길 → 403 cue_staff_only', Object.values(r).every((v) => v.status === 403 && v.body?.message === 'cue_staff_only'), got);
+      const none = await ask(cTok, {}, q);
+      push('서버: 워크스페이스를 안 밝혀도 AI 를 부르지 않는다(400)', none.status === 400, `${none.status} ${none.body?.message}`);
+      const u1 = await usage();
+      push('서버: 고객 거절 뒤 회사 Cue 사용 기록 증가 0', u1 === u0, `${u0}→${u1}`);
+      // 음성 대조 — 같은 문이 직원은 막지 않는다(제목 없는 업무라 만들어지지 않는다)
+      const st2 = await call(ownerTok, '/api/cue/execute-action', { method: 'POST', headers: H, body: JSON.stringify({ tool: 'create_task', params: {} }) });
+      push('서버 대조: 직원은 cue_staff_only 가 아니다', st2.body?.message !== 'cue_staff_only' && st2.status !== 403, `${st2.status} ${st2.body?.message}`);
+    }
+
     // ── 화면
     ({ browser } = await launch());
     {
@@ -169,6 +193,24 @@ async function run() {
         for (const k of ['home-tab-info', 'home-tab-book', 'home-tab-mine', 'home-go-projects', 'home-go-bills']) tabs[k] = await visible(page, `[data-testid="${k}"]`);
         const ok = Object.values(tabs).every((v) => v && v.ok) && !tabs['home-tab-info'].hscroll;
         push(`화면@${vp.w}: 홈 탭 5개가 보이고 가로 넘침 없음`, ok, JSON.stringify(Object.fromEntries(Object.entries(tabs).map(([k, v]) => [k, v && v.ok]))));
+        {
+          // 고객 화면에 «Cue» 라는 이름의 버튼이 없고, 도움 창은 사용법·문의 두 탭
+          await page.goto(`${BASE}/tasks`, { waitUntil: 'networkidle2', timeout: 45000 });
+          await sleep(1500);
+          const cueBtns = () => page.evaluate(() => [...document.querySelectorAll('button,[role="button"],[role="tab"]')]
+            .filter((e) => e.getClientRects().length && /\bCue\b/.test(`${e.innerText || ''} ${e.getAttribute('aria-label') || ''} ${e.title || ''}`))
+            .map((e) => (e.innerText || e.getAttribute('aria-label') || e.title).trim().slice(0, 40)));
+          const seen = await cueBtns();
+          push(`화면@${vp.w}: 고객 /tasks 에 Cue 버튼 0`, seen.length === 0, JSON.stringify(seen));
+          await page.evaluate(() => window.dispatchEvent(new CustomEvent('planq:open-tool', { detail: { tool: 'qhelper' } })));
+          await page.waitForSelector('[data-testid="qhelper-drawer"]', { timeout: 6000 }).catch(() => null);
+          const d = await page.evaluate(() => { const el = document.querySelector('[data-testid="qhelper-drawer"]'); return el ? {
+            name: el.getAttribute('aria-label'), cue: !!el.querySelector('[data-testid="qhelper-tab-cue"]'), wiki: !!el.querySelector('[data-testid="qhelper-tab-wiki"]'),
+            tabs: el.querySelectorAll('[role="tab"]').length, word: /\bCue\b/.test(el.innerText || '') } : null; });
+          push(`화면@${vp.w}: 도움 창 = «도움말» · 탭 2개 · Cue 글자 0`, !!d && !d.cue && d.wiki && d.tabs === 2 && !d.word && /도움말|Help/.test(d.name || ''), JSON.stringify(d));
+          await page.goto(`${BASE}/home`, { waitUntil: 'networkidle2', timeout: 45000 });
+          await page.waitForSelector('[data-testid="home-tab-book"]', { timeout: 15000 }).catch(() => null);
+        }
         if (vp.w === 1440) {
           const nav = await visible(page, '[data-testid="nav-home"]');
           push('화면@1440: 사이드바 «홈» 이 보인다', !!nav?.ok, JSON.stringify(nav));

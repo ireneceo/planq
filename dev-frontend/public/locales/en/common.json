@@ -143,6 +143,7 @@
   "helpDot": {
     "ariaLabel": "Help",
     "askCue": "Ask Cue for details",
+    "askHelp": "Ask in Help",
     "askQhelper": "Ask Cue for details"
   },
   "tour": {
@@ -441,6 +442,8 @@
     "guestEmptyHint": "Ask anything about PlanQ's features, pricing, or how it fits your team. To reach a person directly, use the \"Contact us\" tab.",
     "guestEmptyTitle": "Ask PlanQ anything",
     "guestInputPh": "Enter to send, Shift+Enter for a new line",
+    "helpTitle": "Help",
+    "openFloatingHelp": "Help — how-to & questions",
     "guestTitle": "About PlanQ",
     "guideLabel": "Cue",
     "inputPh": "Enter to send, Shift+Enter for a new line",

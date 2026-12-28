@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import CueHelpDrawer from '../../components/Common/CueHelpDrawer';
 import PopoutPinButton from '../../components/Common/PopoutPinButton';
 import PinHolderView from '../../components/Common/PinHolderView';
+import { useWorkspaceCue } from '../../hooks/useWorkspaceCue';
 import { usePinHost } from '../../utils/pinHost';
 import { markPopoutWindow } from '../../utils/popout';
 import { useAppShellLock } from '../../hooks/useAppShellLock';
@@ -15,16 +16,17 @@ import { useAppShellLock } from '../../hooks/useAppShellLock';
 const HelpStandalonePage: React.FC = () => {
   useAppShellLock();
   const { t } = useTranslation('common');
-  const pin = usePinHost({ tool: 'qhelper', title: 'Cue' });
+  const title = (useWorkspaceCue() ? t('qhelper.title', 'Cue') : t('qhelper.helpTitle')) as string;   // 고객은 «도움말»(D124)
+  const pin = usePinHost({ tool: 'qhelper', title });
 
   useEffect(() => {
-    document.title = t('qhelper.title', 'Cue') as string;
+    document.title = title;
     document.body.dataset.popout = '1';
     markPopoutWindow(); // #84 — 창 단위 영속(내부 /guide 이동에도 팝아웃 유지)
     return () => { delete document.body.dataset.popout; };
-  }, [t]);
+  }, [title]);
 
-  if (pin.mode === 'holder') return <PinHolderView host={pin} label="Cue" />;
+  if (pin.mode === 'holder') return <PinHolderView host={pin} label={title} />;
 
   return <CueHelpDrawer standalone pinSlot={<PopoutPinButton host={pin} />} />;
 };

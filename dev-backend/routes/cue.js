@@ -80,12 +80,13 @@ function guestQuestionHash(q) {
 //     ① 워크스페이스가 살아있을 것 (deleted_at IS NULL)
 //        — switch-workspace 는 쓰기 시점만 막고, cue 라우트는 body 에 business_id 를 안 실어
 //          authenticateToken 의 workspaceAliveCheck 도 걸리지 않는다. 여기가 유일한 관문.
-//     ② 그 워크스페이스에 살아있는 멤버십 또는 활성 Client 자격이 있을 것
+//     ② 그 워크스페이스에 살아있는 멤버십이 있을 것 — 고객은 안 된다(2026-12-28 D124) → denied
 //     (③ 첫 멤버십 폴백은 2026-12-24 에 지웠다 — 창이 워크스페이스를 밝히지 않으면 추측하지 않는다)
 // ★ 2026-09-11 (WORKSPACE_SCOPE_DESIGN 단계 5) — 정본을 기본값으로 쓰지 않는다. 창의 워크스페이스(X-Workspace-Id)로
 //   채우고, 창이 옛 워크스페이스면 `{ stale }` 을 돌려 호출부가 409 로 답한다(다른 창에서 막 전환했는데
 //   이 창의 Cue 가 새 워크스페이스에 업무를 만들고 과금하던 구멍). 클라 business_id 는 여전히 받지 않는다.
-// @returns {Promise<{ businessId: number|null, stale?: object }>}
+// @returns {Promise<{ businessId: number|null, stale?: object, denied?: boolean }>}  denied = 창이 밝힌 워크스페이스를 쓸 수 없다
+//   ★ 부르는 쪽은 denied 를 **거절**해야 한다. null 로만 두면 한도 확인을 건너뛰고 문맥 없이 AI 를 부른다.
 async function resolveBusinessId(req) {
   // ② 은 대화 기록 저장·읽기와 같은 술어 한 벌(services/cueWorkspaceAccess — 2026-12-14)
   const usable = (bizId) => require('../services/cueWorkspaceAccess').workspaceUsable(req.user.id, bizId);
@@ -93,7 +94,7 @@ async function resolveBusinessId(req) {
   const wsScope = requestScope(req, undefined);
   if (wsScope.stale) return { businessId: null, stale: wsScope };
   if (wsScope.businessId && await usable(wsScope.businessId)) return { businessId: wsScope.businessId };
-  return { businessId: null };
+  return { businessId: null, denied: !!wsScope.businessId };
 }
 
 router.post('/help-public', async (req, res, next) => {
@@ -189,14 +190,15 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
     //     resolveBusinessId 로 실제 워크스페이스를 잡으면서 비로소 작동한다.
     const finalModeForGate = mode === 'workspace' ? 'workspace' : 'qhelper';
     if (finalModeForGate === 'workspace') {
-      const { businessId: bizId, stale } = await resolveBusinessId(req);
+      const { businessId: bizId, stale, denied } = await resolveBusinessId(req);
       if (stale) return staleResponse(res, stale);
-      if (bizId) {
-        const planEngine = require('../services/plan');
-        const planCan = await planEngine.can(bizId, 'use_cue', { actions: 1, actionType: 'help' });   // 무게 3 — 기록과 같은 표(config/plans.cueWeight)
-        if (!planCan.ok) {
-          return res.status(422).json(planEngine.buildQuotaError(planCan, bizId));
-        }
+      if (denied) return errorResponse(res, 'cue_staff_only', 403);
+      // 워크스페이스를 안 밝힌 요청도 거절 — 여태는 한도 확인을 건너뛰고 문맥 없는 AI 를 불렀다(헤더만 빼면 고객도 통과)
+      if (!bizId) return errorResponse(res, 'no_workspace', 400);
+      const planEngine = require('../services/plan');
+      const planCan = await planEngine.can(bizId, 'use_cue', { actions: 1, actionType: 'help' });   // 무게 3 — 기록과 같은 표(config/plans.cueWeight)
+      if (!planCan.ok) {
+        return res.status(422).json(planEngine.buildQuotaError(planCan, bizId));
       }
     }
 
@@ -449,8 +451,9 @@ router.post('/execute-action', authenticateToken, ...helpLimiter, async (req, re
 
     // businessId 는 인증 컨텍스트에서 서버가 도출 (클라 business_id 불신). 행동 계층이 멤버십 재검증.
     //   ★ 여태 active 가 안 실려 **첫 멤버십 워크스페이스에 생성·과금**되고 있었다 — 전환해도 그대로.
-    const { businessId, stale } = await resolveBusinessId(req);
+    const { businessId, stale, denied } = await resolveBusinessId(req);
     if (stale) return staleResponse(res, stale);
+    if (denied) return errorResponse(res, 'cue_staff_only', 403);
     if (!businessId) return errorResponse(res, 'no_workspace', 400);
 
     // 한도는 이 카드를 낸 /help 턴이 이미 1회 셌다(2026-10-12 턴 과금) — 실행은 계량·한도 게이트 없음(executeTool 이 meter:false).

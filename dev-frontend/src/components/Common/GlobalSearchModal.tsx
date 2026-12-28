@@ -10,6 +10,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
+import { useWorkspaceCue } from '../../hooks/useWorkspaceCue';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import { visibleNavMenus, SECTION_LABEL_KEY, type NavMenuEntry } from '../../config/navMenus';
 import Spinner from './Spinner';
@@ -122,6 +123,7 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
   const { formatDate } = useTimeFormat();
   const { t: tNav } = useTranslation('layout');   // #210 — 메뉴 라벨은 사이드바와 같은 layout ns 키
   const { user } = useAuth();
+  const canCue = useWorkspaceCue();   // 고객에게는 없다(D124)
   const navigate = useChromeNav();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
@@ -363,7 +365,7 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
               **아무 일도 안 일어난다**(Fable 실측: POST +0). 자기치유되는 좁은 창이지만
               "오류 없이 산출물만 0" 계열이라 애초에 누를 수 없게 한다. */}
           {/* 관리자 범위에는 워크스페이스 Cue 가 없다(10-22 결정 · 12-17) */}
-          {scope !== 'admin' && query.trim() && cue.turns.length === 0 && !cue.submitting && (
+          {scope !== 'admin' && canCue && query.trim() && cue.turns.length === 0 && !cue.submitting && (
             <Hit type="button" data-testid="search-ask-cue"
               // ★ 질문을 **인자로** 넘긴다. setInput 후 곧바로 submit() 하면 빈 클로저를 읽어
               //   조용히 아무 일도 안 일어난다(Fable 적발 — 두 번 눌러야 발화했다).

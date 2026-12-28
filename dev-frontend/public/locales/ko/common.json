@@ -143,6 +143,7 @@
   "helpDot": {
     "ariaLabel": "도움말",
     "askCue": "Cue 에게 자세히 묻기",
+    "askHelp": "도움말에서 자세히 묻기",
     "askQhelper": "Cue 에게 자세히 묻기"
   },
   "tour": {
@@ -441,6 +442,8 @@
     "guestEmptyHint": "PlanQ 의 기능·가격·도입 효과를 편하게 물어보세요. 사람에게 직접 묻고 싶으면 \"문의 남기기\" 탭으로 이동하세요.",
     "guestEmptyTitle": "PlanQ, 무엇이든 물어보세요",
     "guestInputPh": "Enter 로 보내기, Shift+Enter 줄바꿈",
+    "helpTitle": "도움말",
+    "openFloatingHelp": "도움말 — 사용 안내 + 문의",
     "guestTitle": "PlanQ 안내",
     "guideLabel": "Cue",
     "inputPh": "Enter 로 보내기, Shift+Enter 줄바꿈",

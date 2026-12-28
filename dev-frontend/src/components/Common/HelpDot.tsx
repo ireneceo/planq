@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { askCue as askCueTo } from '../../utils/cueAsk';
+import { useIsClientHere } from '../../hooks/useWorkspaceCue';
 import { useFloatingPanel } from './popoverAnchor';
 
 export interface HelpDotProps {
@@ -35,6 +36,7 @@ const POPOVER_GAP = 8;
 
 const HelpDot: React.FC<HelpDotProps> = ({ children, askCue, askTab = 'wiki', placement = 'auto', className }) => {
   const { t } = useTranslation('common');
+  const isClient = useIsClientHere();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const hoverOpenedRef = useRef(false);   // 지금 열린 것이 «올려서» 열린 것인가 — 바로 뒤 누름이 닫지 않게
@@ -108,7 +110,7 @@ const HelpDot: React.FC<HelpDotProps> = ({ children, askCue, askTab = 'wiki', pl
           <Body>{children}</Body>
           {askCue && (
             <AskCueLink type="button" onClick={handleAskCue}>
-              <span>{t('helpDot.askQhelper', 'Cue 에게 자세히 묻기')}</span>
+              <span>{isClient ? t('helpDot.askHelp') : t('helpDot.askQhelper', 'Cue 에게 자세히 묻기')}</span>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6"/></svg>
             </AskCueLink>
           )}

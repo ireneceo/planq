@@ -8,6 +8,7 @@
 //   - guide: PlanQ 사용법·기능 안내 (LLM 답변, 마지막 5턴)
 //   - feedback: 운영팀에 버그·개선·기능요청 제출 (POST /api/feedback)
 import { useEscapeStack } from '../../hooks/useEscapeStack';
+import { useWorkspaceCue } from '../../hooks/useWorkspaceCue';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -102,7 +103,10 @@ const CueHelpDrawer: React.FC<{
   const tz = (user as { workspace_timezone?: string } | null)?.workspace_timezone || 'Asia/Seoul';
   // N+93 — 비즈니스 멤버는 RightDock 통합 런처가 Q helper 진입을 제공 → 자체 floating FAB 숨김.
   // 게스트/Client 는 런처가 없으므로 기존 floating FAB 유지.
-  const dockManaged = !!user?.business_id && ['owner', 'admin', 'member'].includes(user.business_role || '');
+  const dockManaged = useWorkspaceCue();
+  // 고객에게는 워크스페이스 Cue 가 없다(D124) — 사용법·문의 두 탭, 이름은 «도움말». 피드백·내 문의는 그대로라 guestView 로 묶지 않는다.
+  const canCue = !guestView && dockManaged;
+  const helpOnly = !guestView && !isLoading && !canCue;
   const [open, setOpen] = useState(standalone); // standalone(/help-popout)은 항상 열림으로 시작
   useEscapeStack(open, () => setOpen(false));
   const openRef = useRef(open);
@@ -111,7 +115,9 @@ const CueHelpDrawer: React.FC<{
   // 같은 술어. 효과 안에서 최신 경로를 읽으려고 ref 로 둔다(12-17 «플랫폼관리자에서 Cue 열었는데 지메이트 Cue 가 나와»).
   const adminScopeRef = useRef(false);
   adminScopeRef.current = !standalone && isAdminContext(location.pathname);
-  const [mode, setMode] = useState<Mode>('workspace'); // N+93 — 첫 탭(워크스페이스 안내)이 디폴트 (Irene)
+  const [rawMode, setMode] = useState<Mode>('workspace'); // N+93 — 첫 탭(워크스페이스 안내)이 디폴트 (Irene)
+  // 여는 길이 여럿(단축키·머리줄·도구·되돌아가기·워크스페이스 전환)이라 길마다 막지 않고 읽는 자리 한 곳에서 돌린다
+  const mode: Mode = helpOnly && rawMode === 'workspace' ? 'qhelper' : rawMode;
   // #293 — 피드백에서 "안내로 돌아가기" 는 **왔던 탭**으로 돌아가야 한다.
   //   여태 무조건 qhelper(Q위키) 로 보내서, Cue 에서 들어간 사용자는 "Q위키로 갔는데
   //   화면엔 아까 Cue 에게 물어본 대화가 남아있는" 상태를 봤다(대화는 정상, 탭이 틀렸던 것).
@@ -133,7 +139,7 @@ const CueHelpDrawer: React.FC<{
     onAfterSend: () => { if (inputRef.current) inputRef.current.style.height = ''; },
     businessId: curBizId,
   };
-  const cueChat = useCueChat({ ...chatOpts, location: askLocation, mode: 'workspace', history: guestView ? undefined : { kind: 'workspace' } });
+  const cueChat = useCueChat({ ...chatOpts, location: askLocation, mode: 'workspace', history: canCue ? { kind: 'workspace' } : undefined });
   const helpChat = useCueChat({ ...chatOpts, mode: 'qhelper', history: guestView ? undefined : { kind: 'help' } });
   const chat = mode === 'workspace' ? cueChat : helpChat;
   const {
@@ -172,7 +178,7 @@ const CueHelpDrawer: React.FC<{
   const [inqAttachError, setInqAttachError] = useState<string | null>(null);
   const businessId = user?.business_id ? Number(user.business_id) : null;
   // 2026-12-07 Cue 질문에 파일 붙이기 — 워크스페이스 모드 · 멤버 이상만(고객은 서버도 무시한다). docs/CUE_FILE_ATTACH_DESIGN.md
-  const canAttach = !isGuest && !publicSurface && !!businessId && ['owner', 'admin', 'member'].includes(user?.business_role || '');
+  const canAttach = canCue;
   const [fbAttachError, setFbAttachError] = useState<string | null>(null);
 
   // 문의 모드 폼 상태 (게스트 전용 — 랜딩 /contact 와 동일 백엔드)
@@ -389,13 +395,14 @@ const CueHelpDrawer: React.FC<{
     if (adminScopeRef.current) return;
     if (from) setAbout(from);
     if (tab === 'wiki') setMode('qhelper');
-    else if (tab === 'cue' && !guestView) setMode('workspace');
+    else if (tab === 'cue' && canCue) setMode('workspace');
+    else if (tab === 'cue' && helpOnly) setMode('qhelper');
     setOpen(true);
     // 질문은 그 탭의 대화(훅)에 넣는다 — 탭이 둘로 갈렸다(대화 기록)
-    if (prefill) (tab === 'wiki' ? helpChat : tab === 'cue' && !guestView ? cueChat : chat).setInput(prefill);
+    if (prefill) (tab === 'wiki' || helpOnly ? helpChat : tab === 'cue' && canCue ? cueChat : chat).setInput(prefill);
     // 팝아웃 창이면 사용자가 그 창을 보고 있어야 질문이 전달된 것이다.
     if (standalone) { try { window.focus(); } catch { /* 제스처 밖이면 브라우저가 무시 */ } }
-  }, [guestView, standalone, cueChat, helpChat, chat, setAbout]);
+  }, [canCue, helpOnly, standalone, cueChat, helpChat, chat, setAbout]);
 
   useEffect(() => {
     const onAsk = (e: Event) => {
@@ -618,6 +625,8 @@ const CueHelpDrawer: React.FC<{
   // 이라 채팅 입력란과 분리. 표시 유지.
   const FAB_HIDDEN_PATHS: string[] = [];
   // 플랫폼 관리자 범위에는 띄우지 않는다 — RightDock 과 같은 판정(2026-10-22).
+  const headTitle = (guestView ? t('qhelper.guestTitle', 'PlanQ 안내') : helpOnly ? t('qhelper.helpTitle') : t('qhelper.title', 'Cue')) as string;
+  const openLabel = (helpOnly ? t('qhelper.openFloatingHelp') : t('qhelper.openFloating', 'Cue — 사용 안내 + 피드백')) as string;
   const fabHidden = FAB_HIDDEN_PATHS.some(p => location.pathname === p || location.pathname.startsWith(`${p}/`))
     || isAdminContext(location.pathname);
 
@@ -629,8 +638,8 @@ const CueHelpDrawer: React.FC<{
           type="button"
           data-testid="qhelper-fab"
           onClick={() => { setMode(guestView ? 'qhelper' : 'workspace'); setOpen(true); }}
-          aria-label={t('qhelper.openFloating', 'Cue — 사용 안내 + 피드백') as string}
-          title={t('qhelper.openFloating', 'Cue — 사용 안내 + 피드백') as string}
+          aria-label={openLabel}
+          title={openLabel}
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
@@ -642,7 +651,7 @@ const CueHelpDrawer: React.FC<{
           배경 딤은 두지 않는다 — 랜딩을 가리지 않고 옆에 뜨는 느낌(#188). 바깥 클릭은 닫기. */}
       {!standalone && !publicSurface && <Backdrop onClick={() => setOpen(false)} />}
       {!standalone && publicSurface && <PopoverBackdrop onClick={() => setOpen(false)} />}
-      <Drawer ref={drawerRef} data-testid="qhelper-drawer" $standalone={standalone} $popover={!standalone && publicSurface} role="dialog" aria-label={t('qhelper.title', 'Cue') as string}>
+      <Drawer ref={drawerRef} data-testid="qhelper-drawer" $standalone={standalone} $popover={!standalone && publicSurface} role="dialog" aria-label={headTitle}>
         <Header $safeTop={standalone}>
           <HeaderTitle>
             {/* N+93 — 타이틀은 탭과 무관하게 항상 'Q helper' 고정 (Irene). Sparkle 도 항상 민트. */}
@@ -650,7 +659,7 @@ const CueHelpDrawer: React.FC<{
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z"/></svg>
             </Sparkle>
             <span>
-              {guestView ? t('qhelper.guestTitle', 'PlanQ 안내') : t('qhelper.title', 'Cue')}
+              {headTitle}
             </span>
           </HeaderTitle>
           <HeaderActions>
@@ -676,11 +685,11 @@ const CueHelpDrawer: React.FC<{
         {mode !== 'feedback' && !guestView && (
           // N+93 — 3탭: {워크스페이스명} 안내 → PlanQ 안내 → 문의 남기기 (피드백은 상단 빨간 버튼)
           <ModeSwitch role="tablist">
-            <ModeBtn type="button" $active={mode === 'workspace'} $variant="workspace"
+            {canCue && <ModeBtn type="button" $active={mode === 'workspace'} $variant="workspace"
               onClick={() => setMode('workspace')} role="tab" aria-selected={mode === 'workspace'} data-testid="qhelper-tab-cue">
               <ModeDot $variant="cue" />
               {tw('drawer.tabCue')}
-            </ModeBtn>
+            </ModeBtn>}
             <ModeBtn type="button" $active={mode === 'qhelper'} $variant="qhelper"
               onClick={() => setMode('qhelper')} role="tab" aria-selected={mode === 'qhelper'} data-testid="qhelper-tab-wiki">
               <ModeDot $variant="wiki" />
@@ -855,6 +864,7 @@ const CueHelpDrawer: React.FC<{
               <CueTurnList
                 turns={turns}
                 mode={mode}
+                guideLabel={helpOnly ? headTitle : undefined}
                 businessId={user?.business_id ?? null}
                 tasks={chat.tasks} onAsk={(q) => { void chat.submit(q); }} onFeedback={sendAnswerFeedback}
                 onCorrect={sendCorrection}

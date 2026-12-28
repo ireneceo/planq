@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import styled from 'styled-components';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
+import { useIsClientHere } from '../../hooks/useWorkspaceCue';
 import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
 import TaskCreateForm from '../../components/QTask/TaskCreateForm';
 import ProjectTaskList from './ProjectTaskList';
@@ -57,6 +58,7 @@ const TasksTab: React.FC<Props> = ({ projectId, businessId, projectName, tasks, 
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
+  const isClient = useIsClientHere(businessId);
   const { t: tp } = useTranslation('qproject');
   const myId = user ? Number(user.id) : -1;
   const wsTz = user?.workspace_timezone || detectBrowserTz();
@@ -227,12 +229,13 @@ const TasksTab: React.FC<Props> = ({ projectId, businessId, projectName, tasks, 
             label={tp('ai.btnShort', 'Cue 업무 추가')}
             title={tp('ai.btnHint', '자연어 한 줄로 여러 업무 자동 생성') as string}
           />
-          <TemplateBtn type="button" data-testid="project-tpl-open" onClick={() => setTplOpen(true)} title={tp('tpl.btnHint', '시스템 preset 또는 워크스페이스 템플릿에서 시작') as string}>
+          {/* 템플릿은 서버가 직원만 받는다 — 고객에게는 누르면 403 인 단추였다(2026-12-28) */}
+          {!isClient && <><TemplateBtn type="button" data-testid="project-tpl-open" onClick={() => setTplOpen(true)} title={tp('tpl.btnHint', '시스템 preset 또는 워크스페이스 템플릿에서 시작') as string}>
             {tp('tpl.btn', '템플릿')}
           </TemplateBtn>
           <TemplateBtn type="button" data-testid="project-tpl-save" onClick={() => setTplSaveOpen(true)} title={tp('tpl.saveHint', '현재 프로젝트의 일정을 템플릿으로 저장') as string}>
             {tp('tpl.saveBtn', '템플릿으로 저장')}
-          </TemplateBtn>
+          </TemplateBtn></>}
           {/* 폰에서 «업무 추가» 는 + 아이콘만(phoneIconOnly) — «취소» 는 뜻이 달라 글자 그대로 둔다 */}
           <AddTaskBtn type="button" data-testid="project-task-add-btn" $phoneIcon={adding !== 'top'}
             aria-label={(adding === 'top' ? tp('addTask.cancel', '취소') : tp('addTask.addLabel', '업무 추가')) as string}

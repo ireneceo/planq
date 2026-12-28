@@ -32,7 +32,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useNavPressFeedback, useNavWidthVar } from '../../hooks/useNavPressFeedback';
 import { useAuthedImageSrc } from '../../hooks/useAuthedImageSrc';
 import FocusWidget from '../Focus/FocusWidget';
-import { useCueAgentEnabled } from '../../hooks/useCueAgentEnabled';
+import { useCueAgentEnabled } from '../../hooks/useCueAgentEnabled'; import { useWorkspaceCue } from '../../hooks/useWorkspaceCue';
 import { CueSidebarRow } from '../CueAgent/lazy';
 import AttendanceWidget from '../Attendance/AttendanceWidget';   // #208 출퇴근
 import AttendancePromptHost from '../Attendance/AttendancePromptHost';   // «출근하셨어요?» 묻는 창 — 위젯은 여러 벌이라 메인 창 한 곳(AnnouncementBanner 아래)
@@ -70,6 +70,7 @@ import {
   IconInfo, IconVault, IconSignature, IconAttendance, IconPayroll, IconFeedback,
   IconStatsProfit, IconStatsTeam, IconStatsFinance, IconStatsReports, IconStatsOverview, IconChevronLeft,
   IconChevronRight, IconLogout, IconClose, IconPayrollSettings, IconActivity, IconSignatureManage, IconPublicPage,
+  IconHelpMark,
 } from './navIcons';
 import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
@@ -1028,6 +1029,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
   // 관리자 범위(경로) — RightDock·CueHelpDrawer 와 같은 술어. 관리자 범위에는 워크스페이스 도구(Cue·워크스페이스 검색)가 없다
   // (10-22 결정 · 12-17 «플랫폼관리자에서 Cue 열었는데 워크스페이스 Cue 가 나와»).
   const adminScope = isAdminContext(location.pathname);
+  const workspaceCue = useWorkspaceCue();   // 고객이면 같은 자리가 «도움말»(D124)
   const inboxCounts = useInboxCount(user?.business_id ? Number(user.business_id) : null);
   const inboxCount = inboxCounts.total;
   const taskMenuCount = inboxCounts.task;  // Q Task 메뉴 뱃지 — 받은 요청·수정 요청·내가 컨펌·보낸 요청
@@ -1341,11 +1343,11 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
               /* 메뉴에서 Cue 를 열면 메뉴는 닫는다 — 열린 채로 두면 헤더에 X(메뉴 닫기)가 남은 채
                  Cue 창이 떠서 무엇을 닫는 버튼인지 알 수 없었다 (#441). */
               onClick={() => { setSidebarOpen(false); launchDockTool('qhelper'); }}
-              title={t('nav.askCue', 'Cue') as string}
-              aria-label={t('nav.askCue', 'Cue') as string}
+              title={(workspaceCue ? t('nav.askCue', 'Cue') : t('nav.helpShort')) as string}
+              aria-label={(workspaceCue ? t('nav.askCue', 'Cue') : t('nav.helpShort')) as string}
             >
-              <CueStar size={16} />
-              <CueLabel>{t('nav.cue', 'Cue')}</CueLabel>
+              {workspaceCue ? <CueStar size={16} /> : <IconHelpMark size={16} />}
+              <CueLabel>{workspaceCue ? t('nav.cue', 'Cue') : t('nav.helpShort')}</CueLabel>
             </CueTrigger>
             </>)}
           </QuickRow>

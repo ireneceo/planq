@@ -2195,7 +2195,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                           onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if ((v === null || !isNaN(v)) && isAssignee && !sameHours(e.target.value, e.target.defaultValue)) saveField('estimated_hours', v); }} />
                         <MetaUnit>h</MetaUnit>
                         {isAssignee && (
-                          <CueEstimateButton taskId={detailTask.id} onApply={(v) => {
+                          <CueEstimateButton taskId={detailTask.id} businessId={bizId} onApply={(v) => {
                             setDetailTask(prev => prev ? { ...prev, estimated_hours: v } as TaskDetail : prev);
                             onPatch?.({ id: detailTask.id, estimated_hours: v });
                             saveField('estimated_hours', v);

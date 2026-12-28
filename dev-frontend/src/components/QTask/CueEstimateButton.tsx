@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
 import CueStar from '../Common/CueStar';
 import FloatingMenu from '../Common/FloatingMenu';
+import { useIsClientHere } from '../../hooks/useWorkspaceCue';
 import { useCueButton } from '../../hooks/useCueCost';
 import { formatHours } from '../../utils/hours';
 
@@ -17,12 +18,14 @@ export interface CueEstimateTriggerProps {
 }
 interface Props {
   taskId: number;
+  /** 업무의 워크스페이스 — 지금 보는 곳과 다를 수 있다(상세) */
+  businessId?: number | null;
   onApply: (hours: number) => void;
   /** 단추 모양은 화면이 정한다(목록 = 작은 별 · 상세 = 글자 단추) */
   children: (p: CueEstimateTriggerProps) => ReactNode;
 }
 
-export default function CueEstimateButton({ taskId, onApply, children }: Props) {
+export default function CueEstimateButton({ taskId, businessId, onApply, children }: Props) {
   const { t } = useTranslation('qtask');
   const [loading, setLoading] = useState(false);
   const [got, setGot] = useState<{ hours: number; reason: string } | null>(null);
@@ -31,6 +34,7 @@ export default function CueEstimateButton({ taskId, onApply, children }: Props) 
   const idRef = useRef(taskId);
   idRef.current = taskId;
   const { tip } = useCueButton({ action: 'task_estimate', title: t('estPreview.button') as string });
+  const hidden = useIsClientHere(businessId);   // 담당자인 고객에게도 안 보인다(D124 · 서버 403)
   const open = !!got || failed;
   const close = () => { setGot(null); setFailed(false); };
   useEffect(() => { setGot(null); setFailed(false); setLoading(false); }, [taskId]);   // 다른 업무로 옮기면 앞 업무 답을 남기지 않는다
@@ -59,6 +63,7 @@ export default function CueEstimateButton({ taskId, onApply, children }: Props) 
     finally { if (idRef.current === asked) setLoading(false); }
   };
 
+  if (hidden) return null;
   return (
     <>
       {children({ onClick: (e) => { e.stopPropagation(); void run(); }, disabled: loading, loading, tip })}

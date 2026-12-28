@@ -79,6 +79,7 @@
   "onboarding_slot_duplicate": "같은 희망 시간이 두 번 들어갔어요.",
   "ai_patch_invalid": "Cue 답을 읽지 못했어요. 목록은 그대로예요 — 요청을 조금 바꿔 다시 시도해 주세요.",
   "end_before_start": "끝날짜가 시작일보다 앞이에요.",
+  "cue_staff_only": "이 워크스페이스의 Cue 는 직원만 쓸 수 있어요.",
   "ai_unavailable": "지금은 Cue 를 쓸 수 없어요. 잠시 후 다시 시도해 주세요.",
   "ai_budget_blocked": "오늘은 더 쓸 수 없어요. 내일 다시 해 주세요.",
   "cue_quota_exceeded": "이번 달 Cue 사용 횟수가 모자라요.",

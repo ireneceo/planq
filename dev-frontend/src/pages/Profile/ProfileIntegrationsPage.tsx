@@ -23,6 +23,7 @@ import GoogleLinkNotice from './GoogleLinkNotice';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { useOauthPopupDone } from '../../hooks/useOauthPopupDone';
+import { useIsClientHere } from '../../hooks/useWorkspaceCue';
 
 interface ExternalConnection {
   id: number | string;
@@ -147,6 +148,7 @@ const ProfileIntegrationsPage: React.FC = () => {
   const navigate = useNavigate();
   const { formatDate, formatDateTime } = useTimeFormat();
   const { user } = useAuth();
+  const isClient = useIsClientHere();   // AI 앱 연결은 직원만(서버 canConnect) — 고객에게 빈 칸을 보이지 않는다(D124)
   const businessId = user?.business_id ? Number(user.business_id) : null;
   const [personalConns, setPersonalConns] = useState<ExternalConnection[]>([]);
   const [oauthConns, setOauthConns] = useState<OauthConnectionRow[]>([]);
@@ -478,7 +480,7 @@ const ProfileIntegrationsPage: React.FC = () => {
       </Section>
 
       {/* ─── 연결된 AI 앱 (#439) — ChatGPT·Claude 에 준 연결 보기·끊기 ─── */}
-      {businessId && <ConnectedAiAppsSection businessId={businessId} />}
+      {businessId && !isClient && <ConnectedAiAppsSection businessId={businessId} />}
       {/* 같은 주소를 다른 프로그램·개발에서 쓰는 법 */}
       {businessId && <DevConnectSection />}
 

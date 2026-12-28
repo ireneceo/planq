@@ -2158,6 +2158,8 @@ const ARTICLES = [
     body: [
       p('Cue 는 PlanQ 의 AI 입니다. 사람 팀원처럼 업무 담당자로 지정하거나 대화에 부를 수 있어요.',
         'Cue is the AI in PlanQ. Assign it as a task owner or bring it into a conversation, just like a person.'),
+      note('Cue 는 워크스페이스 직원만 씁니다. 고객 계정에는 Cue 버튼이 보이지 않고, 대신 «도움말» 에서 PlanQ 사용법을 묻거나 문의를 남길 수 있습니다.',
+        'Only workspace staff can use Cue. Client accounts do not see the Cue button; they get «Help» instead, to ask how PlanQ works or send an inquiry.'),
       p('일반 AI 채팅과 다른 점은 <strong>우리 워크스페이스의 맥락</strong>을 안다는 것입니다. 지금 보고 있는 대화방, 메일 스레드, 업무와 Q info 에 정리해 둔 지식을 근거로 답하기 때문에, 매번 배경을 설명하지 않아도 됩니다. 그리고 Cue 가 할 수 있는 일은 <strong>부탁한 사람의 권한 안</strong>으로 제한됩니다 — 내가 못 보는 자료를 Cue 가 대신 보여 주지 않습니다.',
         'What sets it apart from a generic AI chat is that it knows <strong>your workspace context</strong>. It answers from the conversation, email thread, task or Q info knowledge you have, so you do not have to explain the background each time. And Cue only acts <strong>within the permissions of the person asking</strong> — it never shows you material you could not see yourself.'),
       h('Cue 가 하는 일', 'What Cue does'),

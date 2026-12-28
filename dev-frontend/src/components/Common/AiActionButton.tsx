@@ -14,6 +14,7 @@
 import styled, { keyframes } from 'styled-components';
 import CueStar from './CueStar';
 import { useCueButton, type CueUnit } from '../../hooks/useCueCost';
+import { useIsClientHere } from '../../hooks/useWorkspaceCue';
 
 interface Props {
   onClick: () => void;
@@ -33,6 +34,8 @@ export default function AiActionButton({
   onClick, label, title, disabled, loading, size = 'sm', className, testId, cueAction, cueUnit,
 }: Props) {
   const cue = useCueButton({ action: cueAction, unit: cueUnit, title, loading });
+  // 고객에게는 워크스페이스 AI 가 없다(D124) — 화면마다 조건을 달지 않고 단추 한 곳에서 안 그린다
+  if (useIsClientHere()) return null;
   return (
     <Btn
       type="button"

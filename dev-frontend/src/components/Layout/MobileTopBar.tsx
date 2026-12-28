@@ -16,7 +16,8 @@ import { useTranslation } from 'react-i18next';
 import ChromeLink from '../Tab/ChromeLink';
 import RecordingPill from '../QNote/RecordingPill';
 import { mediaTablet } from '../../theme/breakpoints';
-import { IconHamburger, IconTalkRound, IconMailRound } from './navIcons';
+import { useWorkspaceCue } from '../../hooks/useWorkspaceCue';
+import { IconHelpMark, IconHamburger, IconTalkRound, IconMailRound } from './navIcons';
 import CueStar from '../Common/CueStar';
 
 interface Props {
@@ -35,6 +36,8 @@ const fmt = (n: number) => (n > 99 ? '99+' : String(n));
 
 export default function MobileTopBar({ tabMode, onMenu, showCue, onCue, recording, showTalk, showMail, talkCount, mailCount }: Props) {
   const { t } = useTranslation('layout');
+  const helpOnly = !useWorkspaceCue();   // 고객 — Cue 가 아니라 «도움말»(D124)
+  const cueLabel = (helpOnly ? t('nav.helpShort') : t('nav.cue', 'Cue')) as string;
   const mailLabel = t('nav.qmail', 'Q mail') as string;
   const talkLabel = t('nav.talk') as string;
   return (
@@ -45,9 +48,9 @@ export default function MobileTopBar({ tabMode, onMenu, showCue, onCue, recordin
         </HamburgerButton>
         {showCue && (
           <CueButton type="button" onClick={onCue} data-testid="topbar-cue"
-            title={t('nav.askCue', 'Cue') as string} aria-label={t('nav.askCue', 'Cue') as string}>
-            <CueStar size={18} />
-            <CueText>{t('nav.cue', 'Cue')}</CueText>
+            title={cueLabel} aria-label={cueLabel}>
+            {helpOnly ? <IconHelpMark size={18} /> : <CueStar size={18} />}
+            <CueText>{cueLabel}</CueText>
           </CueButton>
         )}
       </Left>

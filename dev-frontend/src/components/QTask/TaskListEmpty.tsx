@@ -13,7 +13,8 @@ interface Props {
   watching: boolean;
   requesting: boolean;
   onAdd: () => void;
-  onAddWithCue: () => void;
+  /** 없으면 단추를 안 그린다(고객 — D124) */
+  onAddWithCue?: () => void;
 }
 
 const TaskListEmpty: React.FC<Props> = ({ filtered, onClearFilter, watching, requesting, onAdd, onAddWithCue }) => {
@@ -38,7 +39,7 @@ const TaskListEmpty: React.FC<Props> = ({ filtered, onClearFilter, watching, req
       )}
       onCta={onAdd}
       ctaTestId="qtask-empty-add"
-      secondaryCtaLabel={t('ai.btnShort') as string}
+      secondaryCtaLabel={onAddWithCue ? t('ai.btnShort') as string : undefined}
       onSecondaryCta={onAddWithCue}
     />
   );

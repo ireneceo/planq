@@ -22,6 +22,7 @@ import styled from 'styled-components';
 import { mediaPhone } from '../../theme/breakpoints';
 import { useTranslation } from 'react-i18next';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
+import { useIsClientHere } from '../../hooks/useWorkspaceCue';
 import { fetchMembers } from '../../services/memberList';
 import { applyTaskCreateFollowups } from './taskCreateFollowups';
 import CreateDrawer from '../Common/CreateDrawer';
@@ -169,6 +170,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
   const secLabel = useSecurityLevelLabel();
   const myWsRoleForForm = (user?.workspaces || []).find((w) => w.business_id === Number(bizId))?.role
     || (user?.business_id === Number(bizId) ? user?.business_role : null);
+  const isClientHere = useIsClientHere(Number(bizId));   // 고객에게는 Cue 예측이 없다(D124)
   const canPickSecurity = actsAsPlatformAdmin(user)
     || myWsRoleForForm === 'owner' || myWsRoleForForm === 'admin' || myWsRoleForForm === 'member';
   const [startDate, setStartDate] = useState<string>(initial?.startDate ?? '');
@@ -605,12 +607,12 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
             <AddEstWrap>
               <AddEstNumberInput type="number" step="0.5" min="0" placeholder="—"
                 value={estHours} onChange={(e) => { setEstHours(e.target.value); setAiEstReason(''); }} />
-              <AddEstAiBtn type="button" disabled={!title.trim() || aiEstimating} onClick={handleAiEstimate}
+              {!isClientHere && <AddEstAiBtn type="button" disabled={!title.trim() || aiEstimating} onClick={handleAiEstimate}
                 title={!title.trim()
                   ? (t('add.estAiNeedTitle', '제목 입력 후 클릭하면 Cue 가 예측합니다') as string)
                   : (t('add.estAiHint', 'Cue 가 제목·설명으로 시간을 예측합니다') as string)}>
                 {aiEstimating ? '…' : (estHours ? t('add.estAiAgain', '다시 만들기') : t('add.estAi', 'Cue 예측'))}
-              </AddEstAiBtn>
+              </AddEstAiBtn>}
             </AddEstWrap>
             {aiEstReason && <AddEstReason title={aiEstReason}>{aiEstReason}</AddEstReason>}
           </AddOptField>

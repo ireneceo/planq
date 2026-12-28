@@ -1909,7 +1909,7 @@ const QTaskPage:React.FC=()=>{
       watching={scope==='mine'&&tab==='watching'}
       requesting={scope==='mine'&&tab==='requested'}
       onAdd={()=>openAddForm(false,{assigneeId:tab==='requested'?null:myId})}
-      onAddWithCue={()=>setAiOpen(true)}
+      onAddWithCue={isClient?undefined:()=>setAiOpen(true)}
     />
   );
   const addActions=(<>
@@ -2075,7 +2075,7 @@ const QTaskPage:React.FC=()=>{
         )}
 
         {/* Cue에게 말하기 바 — 캐주얼 한마디 → AI 업무 즉시 생성 (리스트 탭에서만, 요청하기 제외) */}
-        {bizId && !phonePopout && ((scope==='mine'&&(tab==='week'||tab==='today'||tab==='all')) || (scope==='workspace'&&tab==='workspace-tasks')) && (
+        {bizId && !isClient && !phonePopout && ((scope==='mine'&&(tab==='week'||tab==='today'||tab==='all')) || (scope==='workspace'&&tab==='workspace-tasks')) && (
           <CueTaskBar
             businessId={bizId}
             projectId={null}

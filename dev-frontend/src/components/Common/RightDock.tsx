@@ -12,7 +12,7 @@ import styled from 'styled-components';
 import CueStar from './CueStar';
 import { useChromeLocation, useChromeNav } from '../../hooks/useChromeNav';
 import { useTranslation } from 'react-i18next';
-import { useAuth } from '../../contexts/AuthContext';
+import { useWorkspaceCue } from '../../hooks/useWorkspaceCue';
 import { isPublicSurfacePath } from '../../utils/publicSurface';
 import { isPopoutWindow, canOpenSeparateWindow } from '../../utils/popout';
 import { openPopout, type PinTool } from '../../utils/pinHost';
@@ -71,7 +71,6 @@ const clampBottom = (bottom: number, size: number) =>
 const RightDock: React.FC = () => {
   const { t } = useTranslation('common');
   const [voiceOpen, setVoiceOpen] = useState(false);
-  const { user } = useAuth();
   const location = useChromeLocation();
   const navigate = useChromeNav();
   const [expanded, setExpanded] = useState(false);
@@ -90,7 +89,7 @@ const RightDock: React.FC = () => {
   // ★ 여기서 여는 것은 **언제나 그냥 일반 창**이다 (Irene 지시 2026-08-20:
   //   "그냥 열리는 건 그냥 열리는 거야"). 자동 고정도, 확인 팝업도 없다.
   //   고정은 팝아웃 창 위의 핀 아이콘이 한다(utils/pinHost.usePinHost).
-  const isBusinessMember = !!user?.business_id && ['owner', 'admin', 'member'].includes(user.business_role || '');
+  const isBusinessMember = useWorkspaceCue();
   const pathHidden = FAB_HIDDEN_PREFIXES.some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`))
     || (typeof document !== 'undefined' && document.body.dataset.popout === '1')
     || isPopoutWindow() // #84 — 팝아웃 창 내부 이동에도 FAB 숨김 유지

@@ -7,6 +7,7 @@ const { Task, TaskEstimation, Project, Business, BusinessMember } = require('../
 const { authenticateToken } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { perUserDaily } = require('../middleware/costGuard');
+const { requestScope, staleResponse } = require('../middleware/workspaceContext');
 
 // LLM 호출은 게이트웨이 단일 지점을 지난다 (services/llm.js) — 모델·타임아웃·재시도·입력상한이 거기 있다.
 const { callLLM, isEnabled, modelFor } = require('../services/llm');
@@ -106,10 +107,14 @@ router.post('/estimate-preview', authenticateToken, ...aiEstimateLimiter, async 
     if (!title || !String(title).trim()) {
       return errorResponse(res, 'title_required', 400);
     }
-    // 비용폭탄 C2 — 클라이언트 business_id 무검증 시 타 워크스페이스 최근 task 제목이 few-shot 프롬프트로
-    //   유출(cross-tenant). 멤버 검증 통과한 경우만 패턴 학습 활성, 아니면 null(추정은 하되 few-shot 없음).
-    const effectiveBiz = business_id && await assertMembership(req.user.id, Number(business_id)) ? Number(business_id) : null;
-    const ai = await callAiEstimate(String(title).trim().slice(0, 300), String(description || ''), effectiveBiz, req.user.id);
+    // 비용폭탄 C2 — business_id 를 검증 없이 쓰면 남의 워크스페이스 업무 제목이 사례로 샌다. 2026-12-28(D124) 부터는
+    //   **그 워크스페이스 직원이 아니면 거절**한다 — 여태는 회사만 비우고 AI 를 불러 고객도 쓸 수 있었다.
+    //   화면은 business_id 를 안 싣는다 → 창이 밝힌 워크스페이스(X-Workspace-Id)로 채운다.
+    const sc = requestScope(req, business_id);
+    if (sc.stale) return staleResponse(res, sc);
+    if (!sc.businessId) return errorResponse(res, 'no_workspace', 400);
+    if (!(await assertMembership(req.user.id, Number(sc.businessId)))) return errorResponse(res, 'cue_staff_only', 403);
+    const ai = await callAiEstimate(String(title).trim().slice(0, 300), String(description || ''), Number(sc.businessId), req.user.id);
     if (!ai) return errorResponse(res, 'ai_unavailable', 503);
     return successResponse(res, { value: ai.hours, reason: ai.reason, model: AI_MODEL });
   } catch (e) { next(e); }

@@ -23,6 +23,8 @@ interface Props {
   turns: CueTurn[];
   /** 'workspace' 면 Cue(실행 제안 카드 노출), 'qhelper' 면 Q위키(근거 링크 노출) */
   mode: string;
+  /** 사용법 답의 머리글 — 고객에게는 «Cue» 라 쓰지 않는다(D124) */
+  guideLabel?: string;
   businessId: number | null;
   onFeedback: (turnIdx: number, feedback: 'helpful' | 'not_helpful') => void;
   onActionExecuted: (turnIdx: number, cardIdx: number, r: CueActionResult) => void;
@@ -49,7 +51,7 @@ function madeIds(act: CueTurnAction): number[] {
 }
 
 export default function CueTurnList({
-  turns, mode, businessId, onFeedback, onActionExecuted, onActionDismiss, onOpenResult, onOpenSource, onCorrect, tasks, onAsk,
+  turns, mode, guideLabel, businessId, onFeedback, onActionExecuted, onActionDismiss, onOpenResult, onOpenSource, onCorrect, tasks, onAsk,
 }: Props) {
   const { t } = useTranslation('common');
   const { t: tw } = useTranslation('wiki');
@@ -66,7 +68,7 @@ export default function CueTurnList({
           </Q>
           <A $variant="qhelper">
             <ALabel $variant="qhelper">
-              {mode === 'workspace' ? t('qhelper.cueLabel', 'Cue') : t('qhelper.guideLabel', 'Cue')}
+              {mode === 'workspace' ? t('qhelper.cueLabel', 'Cue') : (guideLabel || t('qhelper.guideLabel', 'Cue'))}
             </ALabel>
             {/* 답이 흘러오는 중이면 글을 바로 그린다(docs/CUE_STREAMING_DESIGN.md) — 카드·출처·피드백은 끝난 뒤에만.
                 오류가 글 뒤에 오면 흘린 글은 남기고 오류 한 줄을 붙인다. */}

@@ -61,6 +61,10 @@ router.post('/:id/ai-edit/propose', authenticateToken, proposeLimiter, async (re
     const chk = await require('../services/actions/post_actions').checkEditable(actor, { businessId: head.business_id, postId: head.id });
     if (!chk.ok) return errorResponse(res, chk.code, chk.http);
     const post = chk.data.post;
+    // 고객도 자기가 쓴 문서는 고칠 수 있지만 AI 수정은 회사 Cue 횟수를 쓴다 — 직원만(2026-12-28 D124). 손으로 고치는 권한은 그대로.
+    const { workspaceUsable } = require('../services/cueWorkspaceAccess');
+    const { bypass } = require('../services/platformRole');
+    if (!(await workspaceUsable(req.user.id, post.business_id)) && !(await bypass(req.user.platform_role, req.user.id, post.business_id))) return errorResponse(res, 'cue_staff_only', 403);
     // 본문 칸 + 표 문서면 표 칸 — 반영(applyAiEdit)과 같은 함수로 뽑는다(id 가 어긋나지 않게).
     const target = await require('../services/actions/post_actions').aiEditTarget(post);
     if (!target) return errorResponse(res, 'doc_not_structured', 409);
