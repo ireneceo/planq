@@ -29,6 +29,10 @@ const eq = (got, want, msg) => { n++; const ok = JSON.stringify(got) === JSON.st
     for (const a of [all, list, own]) {
       await M.EmailThread.create({ business_id: b.id, account_id: a.id, subject: '[확인용] 비밀 제목', from_email: 'a@example.invalid', status: 'open', reply_needed: true, reply_needed_at: new Date(), last_message_at: new Date(), last_message_preview: '비밀 본문' });
     }
+    // 진행 프로젝트 3개 중 고객이 붙은 것은 1개
+    const P = await Promise.all([1, 2, 3].map((i) => M.Project.create({ business_id: b.id, name: `[확인용] ${i}`, status: 'active', owner_user_id: owner.id })));
+    const cRow = await M.Client.findOne({ where: { business_id: b.id, user_id: cl.id } });
+    await M.ProjectClient.create({ project_id: P[0].id, client_id: cRow.id, contact_user_id: cl.id });
     const get = async (u, p) => {
       const r = await fetch(API + p, { headers: { Authorization: `Bearer ${generateAccessToken(u)}`, 'X-Workspace-Id': String(b.id) } });
       const text = await r.text(); let j = null; try { j = JSON.parse(text); } catch { /* 숫자만 */ }
@@ -46,6 +50,7 @@ const eq = (got, want, msg) => { n++; const ok = JSON.stringify(got) === JSON.st
         eq([r.s, (r.d.items || []).filter((i) => i.type === 'email').length, r.text.includes('비밀')], [200, todo, todo > 0], `${name}: 확인 필요 메일·글자`);
         const t = await get(u, `/api/dashboard/today-review?business_id=${b.id}`);
         eq([t.s, t.text.includes('비밀')], [200, todo > 0], `${name}: 오늘 리뷰에 메일`);
+        eq(t.d.counts.projects_active, name === '고객' ? 1 : 3, `${name}: 오늘 리뷰 진행 프로젝트 수`);
       }
       eq((await get(u, `/api/businesses/${b.id}/email-threads`)).s, st, `${name}: 메일 목록`);
     }

@@ -89,9 +89,16 @@ router.get('/today-review', authenticateToken, async (req, res, next) => {
     const since = new Date(todayStart.getTime() - 86400000);
     const reach = await require('../services/clientTaskReach').namedTaskReachWhere(userId, bizIds);   // 고객 — 빠진 프로젝트의 업무는 빼고(D98)
 
+    // 고객은 자기가 붙은 프로젝트만 센다 — 회사 전체 진행 수가 고객 화면에 떴다(2026-12-28 · D118 과 같은 누출). 합산 모드(범위 없음)는 멤버인 곳만 모은다.
+    let clientProjects = {};
+    if (oneBusinessId) {
+      const scope = await require('../middleware/access_scope').getUserScope(userId, oneBusinessId);
+      if (scope.isClient) clientProjects = { id: { [Op.in]: await require('../services/clientTaskReach').liveProjectIds(scope) } };
+    }
+
     // ── 숫자 ────────────────────────────────────────────────
     const [projectsActive, todayTasks, approvals, dueSoon] = await Promise.all([
-      Project.count({ where: { business_id: { [Op.in]: bizIds }, status: { [Op.notIn]: ['completed', 'canceled', 'archived'] } } }),
+      Project.count({ where: { business_id: { [Op.in]: bizIds }, status: { [Op.notIn]: ['completed', 'canceled', 'archived'] }, ...clientProjects } }),
       // 오늘 처리 필요 = 이번 주 내 담당 집합 중 마감이 오늘 이하(지연 포함) — 매일 아침 요약과 같은 함수(services/todayBrief)
       todayTaskCount(userId, bizIds, today),
       // 승인 필요 = 내가 pending 컨펌자인 확인요청 업무 (외부컨펌으로 넘어간 것 포함 — services/reviewStage)

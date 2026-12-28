@@ -48,7 +48,8 @@
 ### ✅ 고객에게 회사 메일이 «확인 필요»·«오늘 리뷰» 에 뜨던 것 — 막음 (방 63bfcad7 · 2026-12-28 · [Opus] · Fable gate PASS · D118 · 운영 반영: 다음 배포 때)
 - 원인: 공용 «모든 멤버» 메일함 판정이 멤버인지 안 봄. 고침 `services/mailViewers.js`(qmailOffBusinessIds·qmailOffSql) · 검사 `dev-backend/scripts/check-mail-members-only.js` 23/23(고치기 전 8 빨강)
 - 운영 실측(고치기 전): ws1 고객 5명 각 5건 · ws17 아이린 25건 계산됨
-- Fable 비차단 3: `today_review.js:94` 고객에게 워크스페이스 전체 프로젝트 «수» · 비소속 플랫폼 관리자의 Q file 메일 첨부 · 나간 주인의 개인 메일함 새 메일 알림(운영 0건)
+- 추가로 막음: 고객 «오늘 리뷰» 의 진행 프로젝트 수가 회사 전체(253)였다 → 자기 프로젝트만(`today_review.js` · 검사 26/26)
+- Fable 비차단(남음): 비소속 플랫폼 관리자의 Q file 메일 첨부 · 나간 주인의 개인 메일함 새 메일 알림(운영 0건)
 
 ### ✅ 기율법률(ws17) 아이린 멤버 → 고객, 인원 2명 — 운영 적용함 (방 63bfcad7 · 2026-12-28 · [Opus] · Irene «그냥 우리가 하라고» · Fable 미검증(자체 검증))
 - 한 것(`dev-backend/scripts/member-to-client.js` · 개발 재현 뒤 운영 적용 · 메일·알림 0): 멤버 43 해제 · 고객 54 · 프로젝트 26·59·22 고객 연결 · 26·59 책임자/기본담당/PM → 대표(user 8) · 방 역할 client. 되돌릴 값 `logs/prod-ws17-irene-member-to-client-2026-12-28.log`
