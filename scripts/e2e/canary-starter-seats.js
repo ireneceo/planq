@@ -56,12 +56,22 @@ async function run() {
           const card = await page.evaluate(() => { const e = document.querySelector('[data-testid="addon-ai-member"]'); return e ? e.parentElement.innerText.replace(/\s+/g, ' ') : null; });
           push(`추가 카드 ${at}`, !!card && (ko ? /1명마다/ : /Each member/).test(card) && /6,900/.test(card) && /150/.test(card) && /60/.test(card) && (await seen('[data-testid="addon-limit-member"]')) === 'ok' && (await wide()) <= 1 && !(await crushedText(page)).length, card || '미측정');
           await shot(`card-${lng}-${w}`);
+          const FULL = ko ? /3명까지.*4명부터는 Basic.*5명까지 월 39,000원 · Cue 월 1,500회 · 녹음 월 15시간/ : /up to 3 people.*From 4 people.*5 members for .*39,000.*1,500 Cue actions and 15h of recording/;
+          const setQty = async (n) => { await page.evaluate((v) => { const i = document.querySelector('[data-testid="addon-request-member"]').parentElement.querySelector('input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, String(v)); i.dispatchEvent(new Event('input', { bubbles: true })); }, n); await b.sleep(300); return page.evaluate(() => ({ off: document.querySelector('[data-testid="addon-request-member"]').disabled, t: document.querySelector('[data-testid="addon-over-member"]')?.innerText || null, btn: !!document.querySelector('[data-testid="addon-see-basic"]') })); };
+          const q3 = await setQty(3); const vis3 = await seen('[data-testid="addon-over-member"]'); await shot(`over-${lng}-${w}`); const q2 = await setQty(2);
+          push(`3명 더 고르면 막음 ${at}`, q3.off && !!q3.t && FULL.test(q3.t.replace(/\s+/g, ' ')) && q3.btn && vis3 === 'ok' && !q2.off && !q2.t, { q3, vis3, q2 });
           await page.evaluate(() => window.dispatchEvent(new CustomEvent('planq:limit-reached', { detail: { code: 'members_quota_exceeded', limit: 1, current: 1 } })));
           await b.sleep(1800); const hint = await text('[data-testid="limit-addon-hint"]');
           push(`멤버 한도 창 ${at}`, !!hint && /6,900/.test(hint) && /150/.test(hint) && (await seen('[data-testid="limit-addon-hint"]')) === 'ok', hint || '미측정'); await shot(`limit-${lng}-${w}`);
-          await open(ids.s3); await page.waitForSelector('[data-testid="addon-limit-member"]', { timeout: 15000 }).catch(() => null);
-          const full = await page.evaluate(() => { const e = document.querySelector('[data-testid="addon-limit-member"]'); return e ? { t: e.innerText, inputs: e.parentElement.querySelectorAll('input,button').length } : null; });
-          push(`2명 다 삼 ${at}`, !!full && /Basic/.test(full.t) && full.inputs === 0, full || '미측정');
+          await open(ids.s3); await page.waitForSelector('[data-testid="addon-over-member"]', { timeout: 15000 }).catch(() => null);
+          const full = await page.evaluate(() => { const e = document.querySelector('[data-testid="addon-over-member"]'); return e ? { t: e.innerText, inputs: e.parentElement.querySelectorAll('input,button').length } : null; });
+          push(`2명 다 삼 ${at}`, !!full && FULL.test(full.t) && full.inputs === 1 && (await seen('[data-testid="addon-over-member"]')) === 'ok', full || '미측정'); await shot(`full-${lng}-${w}`);
+          await page.evaluate(() => document.querySelector('[data-testid="addon-see-basic"]')?.click()); await b.sleep(1200);
+          const went = await page.evaluate(() => { const c = document.querySelector('[data-plan="basic"]'); const r = document.activeElement.getBoundingClientRect(); return { onBasic: c.contains(document.activeElement), inView: r.top >= 0 && r.bottom <= innerHeight, bill: !!document.querySelector('#pay-due') }; });
+          push(`Basic 보기 ${at}`, went.onBasic && went.inView && !went.bill, went);
+          await page.evaluate(() => window.dispatchEvent(new CustomEvent('planq:limit-reached', { detail: { code: 'members_quota_exceeded', limit: 3, current: 3 } }))); await b.sleep(1800);
+          const dlg = await page.evaluate(() => { const h = document.querySelector('[data-testid="limit-addon-hint"]'); const d = h?.closest('[role="dialog"]'); return d ? { hint: h.innerText, all: d.innerText.replace(/\s+/g, ' ') } : null; });
+          push(`한도 창 다 참 ${at}`, !!dlg && FULL.test(dlg.hint) && (ko ? /Basic 요금제 보기/ : /See the Basic plan/).test(dlg.all) && !/1명씩|one at a time/.test(dlg.all), dlg || '미측정'); await shot(`limitfull-${lng}-${w}`); await open(ids.s3);
           await cta('basic'); await page.waitForSelector('[data-testid="plan-change-note"]', { timeout: 10000 }).catch(() => null); await b.sleep(500);
           const upN = await text('[data-testid="plan-change-note"]');
           push(`올리기 안내 ${at}`, !!upN && (ko ? /환불되거나/ : /not refunded/).test(upN) && (await seen('[data-testid="plan-change-note"]')) === 'ok', upN || '미측정'); await shot(`up-${lng}-${w}`);
@@ -75,14 +85,14 @@ async function run() {
             push(`내리기 ${k} ${at}`, !!n && re.test(n) && d === dis && (await seen('[data-testid="plan-change-note"]')) === 'ok' && (await seen('[data-testid="plan-downgrade-confirm"]')) === 'ok', `${n} · 확인 막힘 ${d}`); await shot(`down-${k}-${lng}-${w}`);
           }
           await open(ids.s1);   // 앞 확인 창이 비교표를 덮는다 — 새로 연다
-          for (const [c, re] of [['starter', /6,900/], ['basic', /4,900/], ['pro', /3,900/]]) {   // 비교표 «멤버 추가 1명당» (D116)
-            const s = `[data-testid="plan-extra-member-${c}"]`; const v = await text(s); const o = await seen(s); const h2 = await page.evaluate((q) => { const e = [...document.querySelectorAll(q)].find((x) => x.getClientRects().length); return e ? Math.round(e.getBoundingClientRect().height) : 0; }, s);
+          for (const [c, re] of [['starter', ko ? /월 6,900원 2명까지/ : /6,900원?\/mo up to 2/], ['basic', /4,900/], ['pro', /3,900/]]) {   // 비교표 «멤버 추가 1명당» (D116)
+            const s = `[data-testid="plan-extra-member-${c}"]`; const v = await text(s); const o = await seen(s); const h2 = await page.evaluate((q) => { const e = [...document.querySelectorAll(q)].find((x) => x.getClientRects().length); return e ? Math.round(e.querySelector('span > span').getBoundingClientRect().height) : 0; }, s);   // 금액 글자 자체의 높이 — 폰은 옆 칸(Starter 상한)이 두 줄이면 줄 전체가 늘어난다
             push(`비교표 ${c} ${at}`, !!v && re.test(v) && o === 'ok' && h2 > 0 && h2 < 30, `${v} · ${o} · 높이 ${h2}(한 줄 < 30)`);
           }
           await shot(`compare-${lng}-${w}`);
           await page.goto(`${b.BASE}${ko ? '' : '/en'}/pricing`, { waitUntil: 'domcontentloaded' }); await b.sleep(2500);
           const pr = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
-          push(`요금표 ${at}`, (ko ? /2명째부터 1명당 월 ₩6,900 \(최대 3명\).*월 300 액션.*6명째부터 1명당 월 ₩4,900.*11명째부터 1명당 월 ₩3,900/ : /\$7\/mo per extra member \(up to 3 total\).*300 actions.*\$5\/mo each from the 6th.*\$4\/mo each from the 11th/).test(pr) && (await wide()) <= 1 && !(await crushedText(page)).length, `가로 넘침 ${await wide()} · 눌림 ${JSON.stringify(await crushedText(page))}`);
+          push(`요금표 ${at}`, (ko ? /멤버 1명 · 2명까지 추가 \(1명당 월 ₩6,900\).*월 300회.*6명째부터 1명당 월 ₩4,900.*11명째부터 1명당 월 ₩3,900/ : /add up to 2 more at \$7\/mo each.*300 actions.*\$5\/mo each from the 6th.*\$4\/mo each from the 11th/).test(pr) && (await wide()) <= 1 && !(await crushedText(page)).length, `가로 넘침 ${await wide()} · 눌림 ${JSON.stringify(await crushedText(page))}`);
           await shot(`pricing-${lng}-${w}`);
         }
       }

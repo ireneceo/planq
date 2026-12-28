@@ -1346,7 +1346,10 @@
       "desc_native": "This workspace has reached its member limit. Please contact your workspace admin.",
       "addon": "Extra member: {{price}}/month each — available right away",
       "addonStarter": "Extra member: {{price}}/month each, with {{cue}} Cue actions and {{minutes}} recording minutes — {{left}} more available",
-      "starterFull": "Starter covers up to 3 people. From 4 people, Basic (5 members) is the right fit."
+      "starterFull": "Starter covers up to {{max}} people. From {{next}} people it's the Basic plan — {{included}} members for {{price}}/mo, with {{cue}} Cue actions and {{rec}} of recording a month.",
+      "starterFullShort": "Starter covers up to {{max}} people. From {{next}} people it's the Basic plan.",
+      "starterFullDesc": "Everyone this plan allows is already in.",
+      "toBasic": "See the Basic plan"
     },
     "clients": {
       "title": "Client limit reached",

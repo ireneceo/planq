@@ -9,6 +9,7 @@ import styled from 'styled-components';
 import { canPurchaseInApp, purchaseCopyKeys } from '../../utils/purchase';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { fetchStatus, fetchAddons, fetchMemberUsage, type MemberUsageRow, type AddonItem, type Currency } from '../../services/plan';
+import { useStarterFullCopy } from './useStarterFullCopy';
 import { useAddonCopy } from './useAddonCopy';
 import { useTopupCopy } from './useTopupCopy';
 import LimitApproveAction from './LimitApproveAction';
@@ -67,6 +68,8 @@ const LimitReachedDialog: React.FC = () => {
   const [buyable, setBuyable] = useState<Set<string> | null>(null);
   const [memberAddon, setMemberAddon] = useState<{ item: AddonItem; currency: Currency; planCode: string } | null>(null);   // 멤버 추가 단가·남은 수(서버 값)
   const { money } = useAddonCopy();
+  const starterFull = canPurchaseInApp() && detail?.code === 'members_quota_exceeded' && memberAddon?.item.remaining_units === 0;
+  const starterFullText = useStarterFullCopy(starterFull);
   // «해결 방법» 카드가 읽는 서버 값(2026-12-15 · docs/LIMIT_HELP_DESIGN.md §5) — 플랜·고객 자리 남은 수·월 몫 갱신 시각 · 회사 Drive 연결 여부.
   //   화면이 스스로 세지 않는다: /status(usage·effective_limits·usage_resets_at) · /api/cloud/status 만 본다.
   const [helpInfo, setHelpInfo] = useState<{ planCode: string | null; clientsLeft: number | null; resetsAt: string | null } | null>(null);
@@ -152,6 +155,7 @@ const LimitReachedDialog: React.FC = () => {
   const desc = (code === 'cue_quota_exceeded' && detail.needed && left > 0
     ? t('limit.cue.descNeeds', { n: detail.needed, left, defaultValue: '이 작업은 Cue {{n}}회가 필요한데 이번 달 {{left}}회 남았어요.' })
     : myCap ? t(capOff ? 'limit.member.offDesc' : 'limit.member.desc')
+    : starterFull ? t('limit.members.starterFullDesc')
     : t(purchaseCopyKeys(map.descKey), { defaultValue: detail.message_en || '' })) as string;
   // App Store 3.1.1 — add-on 안내 문구는 가격·구매 방법을 담고 있어 네이티브에선 숨긴다.
   // "구매를 웹으로 안내하는 문구도 두지 않는다"(utils/purchase) 원칙과 정렬.
@@ -160,7 +164,7 @@ const LimitReachedDialog: React.FC = () => {
   if (code === 'members_quota_exceeded' && canPurchaseInApp() && memberAddon) {
     const { item, currency, planCode } = memberAddon;
     const price = money(item.price_monthly[currency], currency);
-    if (item.remaining_units === 0) addonHint = t('limit.members.starterFull') as string;
+    if (item.remaining_units === 0) addonHint = starterFullText(item.max_units ?? 0, currency);
     else if (planCode === 'starter') addonHint = t('limit.members.addonStarter', { price, left: item.remaining_units ?? 0, cue: item.ai_per_unit?.cue_actions_monthly ?? 0, minutes: item.ai_per_unit?.qnote_minutes_monthly ?? 0 }) as string;
     else addonHint = t('limit.members.addon', { price }) as string;
   }
@@ -321,7 +325,7 @@ const LimitReachedDialog: React.FC = () => {
             </PrimaryBtn>
           ) : canPurchaseInApp() && !detail.exempt && !myCap && (
             <PrimaryBtn type="button" onClick={() => { close(); navigate(upgradeUrl); }}>
-              {t('limit.cta', '플랜·Add-on 보기')}
+              {starterFull ? t('limit.members.toBasic') : t('limit.cta', '플랜·Add-on 보기')}
             </PrimaryBtn>
           )}
         </Actions>

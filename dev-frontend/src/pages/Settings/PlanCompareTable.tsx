@@ -35,11 +35,9 @@ const PlanCompareTable: React.FC<Props> = ({ plans, currentCode, scheduledCode, 
   const { t, i18n } = useTranslation('plan');
   const flag = (on: boolean) => (on ? <CheckIcon size={14} /> : '—');
   const rows: Row[] = [
-    { key: 'members', label: t('features.members'), value: p => (p.extra_member?.max_units
-      ? t('features.membersUpTo', { n: p.limits.members_max, max: (p.limits.members_max ?? 0) + p.extra_member.max_units })
-      : formatLimit(p.limits.members_max)) },
-    { key: 'extraMember', label: t('features.extraMember', '1명 추가마다'), nowrap: true, testId: p => `plan-extra-member-${p.code}`,
-      value: p => (p.extra_member ? t('features.extraMemberValue', { price: formatPrice(p.extra_member.price_monthly[currency], currency) }) : '—') },
+    { key: 'members', label: t('features.members'), value: p => formatLimit(p.limits.members_max) },
+    { key: 'extraMember', label: t('features.extraMember', '1명 추가마다'), testId: p => `plan-extra-member-${p.code}`,
+      value: p => (p.extra_member ? <><NoWrap>{t('features.extraMemberValue', { price: formatPrice(p.extra_member.price_monthly[currency], currency) })}</NoWrap>{p.extra_member.max_units ? <> <Cap>{t('features.extraMemberCap', { max: p.extra_member.max_units })}</Cap></> : null}</> : '—') },
     { key: 'clients', label: t('features.clients'), value: p => formatLimit(p.limits.clients_max) },
     { key: 'projects', label: t('features.projects'), value: p => formatLimit(p.limits.projects_max) },
     { key: 'conversations', label: t('features.conversations'), value: p => formatLimit(p.limits.conversations_max) },
@@ -117,6 +115,9 @@ const Wrap = styled.div`
   container: plancmp / inline-size;
   ${mediaPhone} { margin: 0 -12px; }
 `;
+/** 추가 상한 — 칸이 좁으면 금액 아래 줄로 통째로 내려간다 */
+const NoWrap = styled.span`white-space:nowrap;`;
+const Cap = styled.span`display:inline-block;white-space:nowrap;font-size:0.92em;font-weight:500;color:#64748B;`;
 const PlanGrid = styled.div<{ $count: number; $rows: number }>`
   display:grid;grid-template-columns:repeat(${p => p.$count}, minmax(0, 1fr));gap:14px;
   ${TABLE} { grid-template-columns:repeat(2, minmax(0, 1fr)); }

@@ -168,10 +168,10 @@
     "vatUsd": "USD · VAT 별도 없음"
   },
   "features": {
-    "members": "멤버",
+    "members": "기본 멤버",
     "extraMember": "1명 추가마다",
     "extraMemberValue": "월 {{price}}",
-    "membersUpTo": "{{n}} (최대 {{max}}명)",
+    "extraMemberCap": "{{max}}명까지",
     "clients": "고객",
     "projects": "프로젝트",
     "conversations": "대화방",

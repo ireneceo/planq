@@ -3,8 +3,9 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { fetchAddons, requestAddon, fetchAddonQuote, type AddonItem, type AddonStatus, type AddonField, type AddonQuote, type LimitKind, formatBytes, formatMinutes } from '../../services/plan';
+import { fetchAddons, requestAddon, fetchAddonQuote, type AddonItem, type AddonStatus, type AddonField, type AddonQuote, type LimitKind, type PlanCode, formatBytes, formatMinutes } from '../../services/plan';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
+import { useStarterFullCopy } from '../../components/Common/useStarterFullCopy';
 import { useAddonCopy } from '../../components/Common/useAddonCopy';
 import { mapApiError } from '../../utils/apiError';
 import TopupDialog from '../../components/Common/TopupDialog';
@@ -16,11 +17,14 @@ interface Props {
   isOwner: boolean;
   // 신청 뒤 위쪽 «결제가 필요한 청구» 카드 금액을 다시 읽게(서버가 미결제 청구에 애드온을 더한다)
   onChanged?: () => void;
+  // 비교표의 그 요금제로 데려간다 — 결제 창은 여는 순간 청구서가 생기므로 여기서 바로 열지 않는다
+  onSeePlan?: (code: PlanCode) => void;
 }
 
-const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
+const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged, onSeePlan }) => {
   const { t } = useTranslation('settings');
   const { t: tErr } = useTranslation('errors');
+  const { t: tc } = useTranslation('common');
   const [data, setData] = useState<AddonStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -49,13 +53,16 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
 
   useEffect(() => { reload(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [businessId]);
 
-  // 한 번에 살 수 있는 수 — 요금제 상한이 있으면 남은 수까지(서버 remaining_units)
-  const maxQty = (item: AddonItem) => Math.max(1, Math.min(100, item.remaining_units ?? 100));
+  const starterFull = useStarterFullCopy(!!data?.catalog.some((x) => x.max_units != null));
+  // 요금제 상한을 넘게 고르면 조용히 자르지 않고 신청을 막고 Basic 을 안내한다(D134)
+  const MAX_QTY = 100;
+  const overMax = (item: AddonItem, n: number) => item.remaining_units != null && n > item.remaining_units;
 
   // 1) 미리보기 → 확인 창
   const openConfirm = async (item: AddonItem) => {
     if (requestingCode) return;
-    const quantity = Math.max(1, Math.min(maxQty(item), Number(qty[item.code]) || 1));
+    const quantity = Math.max(1, Math.min(MAX_QTY, Number(qty[item.code]) || 1));
+    if (overMax(item, quantity)) return;
     setRequestingCode(item.code);
     setResultMsg(null);
     try {
@@ -166,8 +173,9 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
 
       <Grid>
         {data.catalog.map((item) => {
-          const q = Math.min(maxQty(item), Number(qty[item.code]) || 1);
+          const q = Math.min(MAX_QTY, Number(qty[item.code]) || 1);
           const full = item.remaining_units === 0;
+          const blocked = !data.trial_blocked && item.max_units != null && overMax(item, q);
           const cur = data.currency || 'KRW';   // 청구 통화(서버 addonCurrencyContext — 미리보기·신청과 같은 판정)
           const unit = Number((item.price_monthly as Record<string, number> | undefined)?.[cur] ?? 0);
           const total = unit * q;
@@ -181,22 +189,26 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
               {item.ai_per_unit && (
                 <Left data-testid={`addon-ai-${item.code}`}>{t('addon.aiIncluded', { cue: item.ai_per_unit.cue_actions_monthly, minutes: item.ai_per_unit.qnote_minutes_monthly })}</Left>
               )}
-              {item.max_units != null && (
-                <Limit data-testid={`addon-limit-${item.code}`}>{full
-                  ? t('addon.maxReached', { max: item.max_units })
-                  : t('addon.maxLeft', { max: item.max_units, left: item.remaining_units ?? 0 })}</Limit>
+              {item.max_units != null && !full && !data.trial_blocked && (
+                <Limit data-testid={`addon-limit-${item.code}`}>{t('addon.maxLeft', { left: item.remaining_units ?? 0 })}</Limit>
               )}
               {isOwner && !data.trial_blocked && !full && (
                 <BuyRow>
                   <QtyInput
-                    type="number" min={1} max={maxQty(item)} value={q}
-                    onChange={(e) => setQty({ ...qty, [item.code]: Math.max(1, Math.min(maxQty(item), Number(e.target.value) || 1)) })}
+                    type="number" min={1} max={MAX_QTY} value={q}
+                    onChange={(e) => setQty({ ...qty, [item.code]: Math.max(1, Math.min(MAX_QTY, Number(e.target.value) || 1)) })}
                   />
-                  <BuyBtn type="button" disabled={!!requestingCode} onClick={() => openConfirm(item)} data-testid={`addon-request-${item.code}`}>
+                  <BuyBtn type="button" disabled={!!requestingCode || blocked} onClick={() => openConfirm(item)} data-testid={`addon-request-${item.code}`}>
                     {requestingCode === item.code ? t('addon.requesting', '신청 중...') : t('addon.requestBuy', '신청하기')}
                   </BuyBtn>
-                  <TotalPrice>{money(total, cur)}</TotalPrice>
+                  {!blocked && <TotalPrice>{money(total, cur)}</TotalPrice>}
                 </BuyRow>
+              )}
+              {blocked && (
+                <OverBox role="status" data-testid={`addon-over-${item.code}`}>
+                  {starterFull(item.max_units ?? 0, cur)}
+                  {isOwner && onSeePlan && <OverBtn type="button" data-testid="addon-see-basic" onClick={() => onSeePlan('basic')}>{tc('limit.members.toBasic')}</OverBtn>}
+                </OverBox>
               )}
             </Card>
           );
@@ -260,6 +272,15 @@ const SubHead = styled.div`font-size: 0.8125rem; font-weight: 700; color: #0F172
 const SubDesc = styled.div`font-size: 0.75rem; font-weight: 400; color: #64748B; line-height: 1.5; margin-top: 2px;`;
 const Left = styled.div`font-size: 0.75rem; color: #0F766E; line-height: 1.5;`;
 const Limit = styled.div`font-size: 0.75rem; color: #64748B; line-height: 1.5; word-break: keep-all;`;
+const OverBox = styled.div`
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px 12px;
+  background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; color: #92400E; font-size: 0.75rem; line-height: 1.55; word-break: keep-all;
+`;
+const OverBtn = styled.button`
+  min-height: 32px; padding: 0 12px; border: 1px solid #14B8A6; border-radius: 6px; background: #fff; color: #0F766E;
+  font-size: 0.75rem; font-weight: 600; cursor: pointer;
+  &:hover { background: #F0FDFA; }
+`;
 const CardName = styled.div`font-size: 0.8125rem; font-weight: 700; color: #0F172A;`;
 const CardPrice = styled.div`font-size: 1.125rem; font-weight: 800; color: #0F766E; line-height: 1.1;`;
 const PriceUnit = styled.span`font-size: 0.6875rem; font-weight: 500; color: #94A3B8; margin-left: 4px;`;

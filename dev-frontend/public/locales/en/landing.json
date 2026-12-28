@@ -640,9 +640,9 @@
       "starter": {
         "name": "Starter",
         "price": "$9/mo",
-        "sub": "Solo and small teams (1–3 people) · 14-day solo trial",
+        "sub": "Solo professionals and small teams",
         "features": [
-          "1 member · $7/mo per extra member (up to 3 total)",
+          "1 member · add up to 2 more at $7/mo each",
           "10 customers / Unlimited projects and chats",
           "2GB storage",
           "Cue (AI teammate) — 300 actions/mo",
@@ -654,10 +654,10 @@
       "basic": {
         "name": "Basic",
         "price": "$39/mo",
-        "sub": "Small business · teams of 1–5",
+        "sub": "Small businesses and teams",
         "features": [
           "5 members · $5/mo each from the 6th",
-          "20 customers / Unlimited projects",
+          "20 customers / Unlimited projects and chats",
           "5GB storage",
           "Cue — 1,500 actions/mo",
           "Q note — 15 hours/mo",
@@ -668,10 +668,10 @@
       "pro": {
         "name": "Pro",
         "price": "$79/mo",
-        "sub": "Agencies · studios (5–10 members)",
+        "sub": "Agencies and studios",
         "features": [
           "10 members · $4/mo each from the 11th",
-          "100 customers / Unlimited projects",
+          "100 customers / Unlimited projects and chats",
           "20GB storage",
           "Cue — 3,000 actions/mo",
           "Q note — 30 hours/mo",
@@ -734,7 +734,7 @@
         },
         "team": {
           "q": "How many teammates can I invite?",
-          "a": "Free covers 1 person, Basic 5 and Pro 10. Starter includes 1 and you can add 2 more, up to 3 people ($7/mo each — $16 for two, $23 for three). Beyond that you add members one at a time: $5/mo each on Basic from the 6th, $4/mo each on Pro from the 11th (15 people on Pro is $99/mo). Teams can try it together for 30 days without paying."
+          "a": "Free is for one person. Starter includes 1 member and you can add up to 2 more ($7/mo each — $16 for two people, $23 for three). From 4 people, choose Basic: it covers 5 people for $39/mo, then $5/mo each from the 6th. Pro covers 10 for $79/mo, then $4/mo each from the 11th (15 people is $99/mo). Over 50, we arrange terms separately. The 14-day Starter trial is for one person — to try it together, start the free 30-day team trial instead."
         },
         "data": {
           "q": "Can I bring over my existing chat and email data?",
@@ -768,7 +768,7 @@
       "text": "Need help setting it up? Experts can design and build your operating system with you (WOR-PRO Lab Studio)",
       "link": "See consulting →"
     },
-    "seatNote": "Extra members on Basic and Pro don't add Cue, recording or storage allowance. For teams of more than 50, we arrange terms separately.",
+    "seatNote": "Each extra member on Starter adds 150 Cue actions and 60 recording minutes a month. Extra members on Basic and Pro don't add Cue, recording or storage allowance. For teams of more than 50, we arrange terms separately.",
     "freeNote": "Free plan limits may be adjusted as the service evolves. Clients always join for free on every plan — only clients who accept your invite count toward your client limit.",
     "teamTrialCta": "Working as a team? Try it together for 30 days first",
     "referral": {
@@ -2558,7 +2558,7 @@
           },
           {
             "q": "How many people can use it?",
-            "a": "Free: 1, Starter: up to 3 ($7 a month for each person after the first), Basic: 5, Pro: 10. Beyond that, extra members are $5 a month each on Basic and $4 on Pro, and teams can try it free for 30 days."
+            "a": "Free is for one person; Starter takes up to 3 ($7 a month for each person after the first). Basic includes 5 and Pro 10 — add more at $5 a month each on Basic or $4 on Pro. Teams can try it free for 30 days."
           }
         ]
       },
@@ -2820,13 +2820,13 @@
         "lead": "{{basic.members}} people for {{basic.price}} a month — {{basic.perSeat}} per person",
         "per": "/mo",
         "basic": [
-          "Up to {{basic.members}} people · {{basic.clients}} clients",
+          "{{basic.members}} members · {{basic.clients}} clients",
           "Unlimited projects · {{basic.storage}} storage",
           "{{basic.cue}} Cue actions a month",
           "{{basic.qnoteHours}} recording hours a month"
         ],
         "pro": [
-          "Up to {{pro.members}} people · {{pro.clients}} clients",
+          "{{pro.members}} members · {{pro.clients}} clients",
           "Unlimited projects · {{pro.storage}} storage",
           "{{pro.cue}} Cue actions a month",
           "{{pro.qnoteHours}} recording hours a month · priority support"

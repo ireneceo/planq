@@ -11,8 +11,8 @@ PlanQ keeps client work in one place: client chat, internal team chat, tasks wit
 Pricing (USD, billed monthly by card; businesses based in Korea pay in KRW):
 - Free: $0 — 1 person, 3 clients, 2 active projects, 60 recording minutes a month
 - Starter: $9/month — 1 person (up to 3 at $7 per extra person), 10 clients, unlimited projects, 180 recording minutes · 14-day free trial
-- Basic: $39/month — up to 5 people, 20 clients, unlimited projects, 15 recording hours · 30-day free trial
-- Pro: $79/month — up to 10 people, 100 clients, unlimited projects, 30 recording hours · 30-day free trial
+- Basic: $39/month — 5 people included, 20 clients, unlimited projects, 15 recording hours · 30-day free trial
+- Pro: $79/month — 10 people included, 100 clients, unlimited projects, 30 recording hours · 30-day free trial
 - Add-ons: extra members $5 each on Basic (from the 6th), $4 each on Pro (from the 11th), $3 per 10 clients, $5 per 5GB storage (monthly)
 - One-time top-ups: $5 per 5 recording hours, $5 per 200 AI actions (no auto-renewal)
 - Only clients who accepted an invite count toward the client limit. No credit card is needed for the trial.

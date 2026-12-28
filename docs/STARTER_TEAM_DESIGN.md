@@ -305,7 +305,7 @@ member: {
 
 - **`docs/DECISIONS.md` 새 항목**: «Starter 는 1~3명 — 추가 1명 6,900원(최대 2명, AI 몫 Cue 150·녹음 60분 포함) · Cue 300 · 프로젝트·대화방 무제한 · Basic·Pro 추가 인원에는 AI 몫 없음 · 혼자 체험 150 유지». 2026-11-29 «Starter 는 혼자»(D 번호 없이 `config/plans.js` 주석에만 있다)를 바꿨다고 적고, 그 주석도 고친다.
 - **`.claude/rules/billing.md`**: B2 표와 B5·B6 확정 규칙을 «추가 구매는 칸 하나에 파는 것 하나» 절 아래에 박제한다.
-- **ko/en 문구**: 요금표(Starter 대상 «1~3명»·Cue 300·무제한·추가 인원 줄), 자주 묻는 질문, 한도 창(Starter 에서 멤버 한도에 걸리면 3명 미만은 «1명 추가 6,900원», 3명이면 «Basic»), 추가 구매 화면(남은 수·AI 몫·상한 사유), 올리기·내리기 확인 창, 도움말(위키), Cue 요금 안내(`planSummaryForPrompt`·`trialSummaryForPrompt` 생성값), 소개서(`brochure/content.js`).
+- **ko/en 문구**: 요금표(Starter 대상 줄 — «1~3명» 은 D134 로 뺌·Cue 300·무제한·추가 인원 줄), 자주 묻는 질문, 한도 창(Starter 에서 멤버 한도에 걸리면 3명 미만은 «1명 추가 6,900원», 3명이면 «Basic»), 추가 구매 화면(남은 수·AI 몫·상한 사유), 올리기·내리기 확인 창, 도움말(위키), Cue 요금 안내(`planSummaryForPrompt`·`trialSummaryForPrompt` 생성값), 소개서(`brochure/content.js`).
 - 체험 고르기의 «혼자(Starter)» 문구는 그대로 둔다(체험은 혼자).
 
 VERDICT: DESIGN-READY

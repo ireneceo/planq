@@ -248,6 +248,12 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
     return planOrder.indexOf(target) > planOrder.indexOf(currentPlan.code);
   };
 
+  // 비교표의 그 요금제로 스크롤하고 버튼에 초점을 준다(결제 창은 열지 않는다 — 여는 순간 청구서가 생긴다)
+  const showPlanColumn = (code: PlanCode) => {
+    const col = document.querySelector<HTMLElement>(`[data-testid="plan-compare-grid"] [data-plan="${code}"]`);
+    const el = [...(col?.querySelectorAll<HTMLElement>('button') || [])].pop() || col;
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.focus({ preventScroll: true });
+  };
   const handleAction = async (target: PlanCode) => {
     if (target === 'enterprise') {
       // Enterprise 는 표에서 제외되었으므로 이 분기는 실행되지 않지만,
@@ -721,7 +727,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
           네이티브에서 노출하면 안 된다. 플랜 CTA 와 같은 게이트. */}
       {canPurchaseInApp() && currentPlan.code !== 'free' && currentPlan.code !== 'enterprise' && businessId && (
         <Section>
-          <AddonSection key={`${currentPlan.code}:${status.in_trial}`} businessId={businessId} isOwner={user?.business_role === 'owner' || user?.business_role === 'admin' || actsAsPlatformAdmin(user)} onChanged={load} />
+          <AddonSection key={`${currentPlan.code}:${status.in_trial}`} businessId={businessId} isOwner={user?.business_role === 'owner' || user?.business_role === 'admin' || actsAsPlatformAdmin(user)} onChanged={load} onSeePlan={showPlanColumn} />
         </Section>
       )}
 

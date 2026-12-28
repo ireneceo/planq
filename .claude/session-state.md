@@ -1,3 +1,8 @@
+### ✅ 요금제 인원 안내 — 범위 표시 빼고 넘겨 고르면 막고 Basic 안내 (방 e95293ab · 2026-12-28 · [Opus] 구현 · [Fable] 설계 · 완료는 자체 검증 · 결정 D134)
+- 대상 줄 «1~3명» 류·멤버 칸 «최대 3명» 삭제, 상한은 추가 단가 옆 «2명까지» 한 번. 안내 문장 `useStarterFullCopy`, 규칙 `rules/billing.md`, 가드 plancopy BANNED
+- 남겨 둔 것(급하지 않음): `limit.clients.addon`·`limit.storage.addon` 금액이 글자로 박힘 · ko 에 Addon/추가 구매/추가 슬롯 섞임 · 한꺼번에 초대 창은 Starter 가 꽉 차도 «자리를 늘리거나» 라고만 말함
+- 운영 반영: 다음 배포 때
+
 ### ⏸ 답 기다림 — PlanQ 공식 네이버 블로그를 열어 주 1편씩 8주 운영할까요? (방 293e6958 · 2026-12-28 · [Opus] 실측·구현 · [Fable] 설계+완료 PASS · D133)
 - 답이 오면: «연다» → `docs/seo/naver-2026-12-28/01-NAVER-PLAN.md` 8절대로 개설 순서 카드 + 첫 글 초안(업종·비교 글을 다시 써서, 링크 표식 5절). «안 연다» → 8절에 결정만 적고 끝.
 - 끝난 것: 네이버 진단(막힌 게 아니라 거의 안 읽음 — 15일 9쪽) · 서버 수정 7가지(같은 문서 2절) · lab·entry 지시서 02·03. 검사 `node dev-backend/scripts/check-seo-feeds.js`.
@@ -1097,7 +1102,7 @@
 - 12-21 Irene: 한국 계정은 Ads Manager 에서 AAM 을 못 끔(도움말 20001409) → Fable decision **(c)**: OpenAI 에 끄기 요청(Irene 메일) · 그동안 안 실음(코드 그대로) · (a) 기각 · (b) 보류 · 2027-01-03 까지 안 되면 D 단계. D69 · 설계 §4-2. 처리방침·공지·관리자 문구를 «AAM 꺼져 있을 때만» 으로.
 - 운영 반영 확인(12-21): 배포됨 · 공지 시작 기록 → 운영 시행일 2026-12-28(/info) · 운영 nginx 적용(Irene) — /for/ 3개+/en noindex, follow · 홈 없음 · CSP bzrcdn. 운영 nginx 카드 끝.
 ### ✅ ChatGPT 광고 접음 (방 d805b9d6 · 2026-12-28 23:48 Irene) — 아래는 기록 (이전: 나중에 — OpenAI 답(AAM 끄기))
-- 접음: 크레딧 안 쫓음 · Ads Manager 초안 보존 · 아침 요약 크론 972d5051 지움 · 게시 카드 todomy71u1d9 뺌 · 설계 §5-6 «접음» · §5-7 Google 검색광고로 넘길 측정 자산. AAM 대기·«꺼졌대요» 4단계는 더 안 함(다시 켜면 그때). 권고: 관리자 › 광고 측정 관리 › 픽셀 ID 비우기.
+- 접음: 크레딧 안 쫓음 · Ads Manager 초안 보존 · 아침 요약 크론 972d5051 지움 · 게시 카드 todomy71u1d9 뺌 · 설계 §5-6 «접음» · §5-7 Google 검색광고로 넘길 측정 자산. AAM 대기·«꺼졌대요» 4단계는 더 안 함(다시 켜면 그때). 12-29 02:35 KST 운영 픽셀 ID 비움(Irene 크롬) — 확인: platform_settings.openai_pixel_id NULL · 감사 기록 admin.openai_pixel 4BWG…→null · 공개 /api/platform/info 픽셀 null. 다시 켜려면 같은 ID 를 넣으면 됨(공지는 이미 지남). Google 검색광고는 새 방(대기열) — 설계 §5-7.
 - 12-21 21:05 KST Irene 가 OpenAI 담당자에게 메일 보냄(PlanQ 메일 thread 4814) — AAM 끄기 요청 + 테스트 크레딧 문의. 답이 오면 Irene 가 이 방에 «꺼졌대요».
 - 그때 할 일(같은 변경): ① 운영 설정 파일 false 실측 ② Q helper 비로그인 문의 모드 열 때 픽셀 실려 있으면 문서 새로 읽기 또는 /contact 로(2차 방어) ③ 문의 칸 입력 시 em/ph/fn/ln 전송 0 실측 ④ 가입·문의·진단 제외 재확인.
 - 운영 nginx·배포·대장 시드·공지 시작 모두 끝남(12-21). 운영 /info effective 2026-12-28 — 그 뒤라도 AAM 이 true 면 안 실림. 전환 API 키는 D 단계에서.

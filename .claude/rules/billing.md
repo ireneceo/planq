@@ -214,6 +214,7 @@ paths:
 - **화면은 금액을 계산하지 않는다** — `GET /api/plan/:biz/change/preview`(청구서와 같은 내역 함수)를 `PlanChangeNote` 가 보인다.
 - **대화방 한도 = 열려 있는 방만**(`conversationLifecycle.countedWhere` — 사용량 표시·게이트 같은 술어). 보관 풀기와 끝난 프로젝트 다시 열기는
   한도를 확인하고, **고객이 써서 저절로 열리는 것은 막지 않는다**(#240).
+- **인원 안내(D134)** — 대상 줄에 인원 범위 금지 · 멤버 칸은 기본 인원만 · 상한은 추가 단가 옆 한 번. 상한을 넘게 고르면 수량을 자르지 말고 신청을 막고 `useStarterFullCopy` 문장 + «Basic 요금제 보기»(비교표로 이동 — 결제 창은 여는 순간 청구서가 생겨 바로 열지 않는다). «더 저렴» 금지(가드 plancopy).
 - 검사 `cd dev-backend && node scripts/check-starter-seats.js` — 기대 금액을 손으로 적었다. 요금을 바꾸면 같이 고친다.
 
 ## 관리자 할인 · 관리자 추가 옵션 (2026-12-28 박제 · D122·D123 · Fable 설계 · `docs/ADMIN_DISCOUNT_OPTIONS_DESIGN.md`)

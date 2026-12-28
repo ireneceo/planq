@@ -168,10 +168,10 @@
     "vatUsd": "USD · no VAT added"
   },
   "features": {
-    "members": "Members",
+    "members": "Members included",
     "extraMember": "Extra member",
     "extraMemberValue": "{{price}}/mo",
-    "membersUpTo": "{{n}} (up to {{max}})",
+    "extraMemberCap": "up to {{max}}",
     "clients": "Clients",
     "projects": "Projects",
     "conversations": "Conversations",

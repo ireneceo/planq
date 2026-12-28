@@ -1346,7 +1346,10 @@
       "desc_native": "멤버 한도에 도달했습니다. 워크스페이스 관리자에게 문의해 주세요.",
       "addon": "멤버 추가: 1명당 월 {{price}} — 바로 추가할 수 있어요",
       "addonStarter": "멤버 추가: 1명당 월 {{price}} (Cue {{cue}}회·녹음 {{minutes}}분 포함) — {{left}}명 더 추가할 수 있어요",
-      "starterFull": "Starter 는 모두 3명까지예요. 4명부터는 Basic(5명)이 맞아요."
+      "starterFull": "Starter 는 모두 {{max}}명까지예요. {{next}}명부터는 Basic 요금제예요 — {{included}}명까지 월 {{price}} · Cue 월 {{cue}}회 · 녹음 월 {{rec}}.",
+      "starterFullShort": "Starter 는 모두 {{max}}명까지예요. {{next}}명부터는 Basic 요금제예요.",
+      "starterFullDesc": "지금 요금제에서 쓸 수 있는 인원을 모두 쓰고 있어요.",
+      "toBasic": "Basic 요금제 보기"
     },
     "clients": {
       "title": "고객 수 한도 도달",

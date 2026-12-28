@@ -51,8 +51,8 @@ const PLANS = {
     name_ko: '스타터',
     price_monthly: { KRW: 9_900,  USD: 9 },
     price_yearly:  { KRW: 99_000, USD: 90 },  // 2달 무료
-    target: 'Solo professionals and small teams (1–3 people)',
-    target_ko: '1인 사업자·작은 팀 (1~3명)',
+    target: 'Solo professionals and small teams',
+    target_ko: '1인 사업자·작은 팀',
     // 2026-11-25 무료 재도입과 함께 가격 그대로 한도만 올림(고객 5→10 · 프로젝트 5→10 · Q Note 60→180분 · PlanQ 표시 없음).
     //   올리지 않으면 무료와의 차이가 고객 2명뿐이라 살 이유가 사라진다.
     // 2026-12-28 1~3명이 답답하지 않게(D115 · Fable 설계 판정 docs/STARTER_TEAM_DESIGN.md): 프로젝트·대화방 무제한 · Cue 150→300.
@@ -94,8 +94,8 @@ const PLANS = {
     //   프로(79,000)와 정확히 2배 간격 → 업그레이드 설득선 정리.
     price_monthly: { KRW: 39_000,  USD: 39 },
     price_yearly:  { KRW: 390_000, USD: 390 },  // 2달 무료
-    target: 'Small teams (1–5 people)',
-    target_ko: '소상공인·팀 (1~5명)',
+    target: 'Small businesses and teams',
+    target_ko: '소상공인·팀',
     limits: {
       members_max: 5,
       clients_max: 20,
@@ -129,8 +129,8 @@ const PLANS = {
     name_ko: '프로',
     price_monthly: { KRW: 79_000,  USD: 79 },
     price_yearly:  { KRW: 790_000, USD: 790 },
-    target: 'Agencies and studios (5–10 people)',
-    target_ko: '에이전시·스튜디오 (5~10명)',
+    target: 'Agencies and studios',
+    target_ko: '에이전시·스튜디오',
     limits: {
       members_max: 10,
       clients_max: 100,
