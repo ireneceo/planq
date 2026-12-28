@@ -1,7 +1,7 @@
 // platform_admin 감사 로그 조회 — 누가 언제 뭘 바꿨나 추적
 // 라우트: /admin/audit-logs?action=<액션> — 액션 필터는 주소가 정본이다(링크·새로고침이 같은 목록을 연다)
-// 백엔드: GET /api/admin/audit-logs?user_id=&action=&target_type=&from=&to=&tz=&limit=
-import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+// 백엔드: GET /api/admin/audit-logs?user_id=&action=&target_type=&from=&to=&tz=&limit=&offset=
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +11,8 @@ import SingleDateField from '../../components/Common/SingleDateField';
 import DetailDrawer from '../../components/Common/DetailDrawer';
 import EmptyState from '../../components/Common/EmptyState';
 import { FilterBar } from '../../components/Common/filterBar';
-import { apiFetch } from '../../contexts/AuthContext';
+import AdminMoreRow from '../../components/Admin/AdminMoreRow';
+import { useAdminPagedList } from '../../hooks/useAdminPagedList';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 
@@ -98,8 +99,6 @@ const COMMON_TARGET_TYPES = [
 const AdminAuditLogsPage = () => {
   const { t } = useTranslation('common');
   const tf = useTimeFormat();
-  const [rows, setRows] = useState<AuditRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [params, setParams] = useSearchParams();
   const filterAction = params.get('action')?.trim() || 'all';
   const setFilterAction = (action: string) => setParams((prev) => {
@@ -115,41 +114,20 @@ const AdminAuditLogsPage = () => {
   const [filterTo, setFilterTo] = useState<string>('');
   const [detailId, setDetailId] = useState<number | null>(null);
 
-  // 사이클 N+59 — auto-paginate (N+55 패턴). 5 페이지 × 500 = 2500 audit row 까지 누적.
-  // 사이클 N+62 — target_type filter 추가
-  // 여러 쪽을 이어 읽는 동안 필터가 바뀌면 먼저 시작한 읽기는 버린다(늦게 끝난 옛 목록이 새 목록을 덮지 않게)
-  const loadSeq = useRef(0);
-  const load = useCallback(async () => {
-    const seq = ++loadSeq.current;
-    setLoading(true);
-    try {
-      const baseParams = new URLSearchParams();
-      if (filterAction !== 'all') baseParams.set('action', filterAction);
-      if (filterTargetType !== 'all') baseParams.set('target_type', filterTargetType);
-      if (filterUserId.trim()) baseParams.set('user_id', filterUserId.trim());
-      if (filterFrom) baseParams.set('from', filterFrom);
-      if (filterTo) baseParams.set('to', filterTo);
-      // 날짜는 이 화면이 시각을 그리는 시간대의 하루다 — 서버가 같은 시간대로 잘라야 보이는 날짜와 맞는다
-      if (filterFrom || filterTo) baseParams.set('tz', tf.tz);
-      const collected: AuditRow[] = [];
-      const MAX_PAGES = 5;
-      const LIMIT = 500;
-      for (let page = 1; page <= MAX_PAGES; page++) {
-        const p = new URLSearchParams(baseParams);
-        p.set('page', String(page));
-        p.set('limit', String(LIMIT));
-        const r = await apiFetch(`/api/admin/audit-logs?${p.toString()}`);
-        const j = await r.json();
-        if (seq !== loadSeq.current) return;
-        if (!j.success) break;
-        collected.push(...((j.data || []) as AuditRow[]));
-        if (!j.pagination || !j.pagination.has_more) break;
-      }
-      setRows(collected);
-    } finally { if (seq === loadSeq.current) setLoading(false); }
+  // 조건이 바뀌면 첫 쪽부터 다시 받고, 나머지는 «더 보기» 로 잇는다. 제목 숫자는 받은 줄 수가 아니라 서버가 센 전체 건수
+  //   (2026-12-28: 2,500건에서 멈추고 그것이 전부처럼 보였다).
+  const listQuery = useMemo(() => {
+    const p = new URLSearchParams();
+    if (filterAction !== 'all') p.set('action', filterAction);
+    if (filterTargetType !== 'all') p.set('target_type', filterTargetType);
+    if (filterUserId.trim()) p.set('user_id', filterUserId.trim());
+    if (filterFrom) p.set('from', filterFrom);
+    if (filterTo) p.set('to', filterTo);
+    // 날짜는 이 화면이 시각을 그리는 시간대의 하루다 — 서버가 같은 시간대로 잘라야 보이는 날짜와 맞는다
+    if (filterFrom || filterTo) p.set('tz', tf.tz);
+    return p.toString();
   }, [filterAction, filterTargetType, filterUserId, filterFrom, filterTo, tf.tz]);
-
-  useEffect(() => { void load(); }, [load]);
+  const { items: rows, total, remaining, loading, loadingMore, failed, loadMore } = useAdminPagedList<AuditRow>({ path: '/api/admin/audit-logs', query: listQuery, pageSize: 200 });
 
   const detail = useMemo(() => rows.find(r => r.id === detailId) || null, [rows, detailId]);
 
@@ -193,16 +171,19 @@ const AdminAuditLogsPage = () => {
     </FilterRow>
   );
 
+  const loadError = <LoadError role="alert">{t('adminAudit.loadFailed', '목록을 불러오지 못했습니다')}</LoadError>;
+
   return (
     <PageShell
       title={t('adminAudit.title', '감사 로그') as string}
-      count={rows.length}
+      count={total}
       actions={filtersInHeader ? filters : undefined}
     >
       {!filtersInHeader && filters}
+      {failed && !loading && loadError}
       {loading ? (
         <Loading>{t('common.loading', '불러오는 중...')}</Loading>
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 ? (failed ? null :
         <EmptyState icon={<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>} title={t('adminAudit.empty', '조건에 맞는 로그가 없습니다') as string} />
       ) : (
         <Table>
@@ -228,6 +209,9 @@ const AdminAuditLogsPage = () => {
           </tbody>
         </Table>
       )}
+      {/* 이어 받기가 실패하면 맨 위 안내는 화면 밖이다 — 누른 단추 옆에도 보인다 */}
+      {failed && !loading && remaining > 0 && loadError}
+      {!loading && <AdminMoreRow remaining={remaining} loading={loadingMore} onMore={() => { void loadMore(); }} testId="admin-audit-more" />}
 
       {detail && (
         <DetailDrawer open={!!detail} onClose={() => setDetailId(null)} ariaLabel={t('adminAudit.detail', '로그 상세') as string}>
@@ -302,6 +286,7 @@ const SmallInput = styled.input`
   &:focus { outline: none; border-color: #14B8A6; }
 `;
 const Loading = styled.div`padding: 40px; text-align: center; color: #64748B;`;
+const LoadError = styled.div`margin-top: 12px; padding: 10px 12px; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; color: #B91C1C; font-size: 0.8125rem;`;
 const Table = styled.table`
   width: 100%; border-collapse: collapse; margin-top: 12px;
   font-size: 0.8125rem;

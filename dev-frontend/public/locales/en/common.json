@@ -872,6 +872,7 @@
     "targetTypeAll": "All targets",
     "userIdPh": "user ID",
     "empty": "No logs match the filter",
+    "loadFailed": "Could not load the list",
     "retainNone": "No end date — never deleted automatically",
     "detail": "Log detail",
     "group": {

@@ -872,6 +872,7 @@
     "targetTypeAll": "전체 대상",
     "userIdPh": "user ID",
     "empty": "조건에 맞는 로그가 없습니다",
+    "loadFailed": "목록을 불러오지 못했습니다",
     "retainNone": "기한 없음 — 자동으로 지우지 않음",
     "detail": "로그 상세",
     "group": {

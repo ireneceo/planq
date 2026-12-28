@@ -914,7 +914,7 @@ router.get('/audit-logs', async (req, res, next) => {
     const { rows, count } = await AuditLog.findAndCountAll({
       where,
       include: [{ model: User, attributes: ['id', 'name', 'email'], required: false }],
-      order: [['created_at', 'DESC']],
+      order: [['created_at', 'DESC'], ['id', 'DESC']],   // 같은 초에 여러 건 — 쪽 경계에서 겹치거나 빠지지 않게
       limit, offset,
       distinct: true,
     });
