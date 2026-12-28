@@ -136,3 +136,5 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 - 여는 중 중복 누름은 **엔진이** 막는다 — `startRecorder` 는 같은 노트면 같은 약속을 돌려주고, 여는 동안 `getRecorderState()` 는 null(다 열리기 전엔 «녹음 중» 이라고 하지 않는다). 여는 중 멈춤 = `RecorderCancelledError`(화면은 말하지 않는다).
 - 켜진 뒤 0.8초 안의 [중지]·[종료] 는 받아넘긴다(`RecordControls.notLateTap`) — [시작] 자리에 둘 중 하나가 온다.
 - 폰(≤640): 녹음 버튼 44px + 글자 · 번역 17px 진하게, 원문은 색만 흐리게(크기 고정). 검사 `--suite recstart`(`RECSTART_ONLY=폰`).
+
+**받아쓰기 비교(그림자 · 2026-12-28 · `docs/QNOTE_STT_SHADOW.md`):** 우리 내부 회의 소리를 Soniox 로도 보내는 시험. 나가는 문은 `services/stt_shadow.gate` 한 곳(확인 못 하면 닫힘 — 고객·프로젝트·일정 연결, 상담, 멤버 아닌 참석자면 0바이트). `live.py` 는 `offer` 만 부르고 기다리지 않는다. 비교 글은 별도 파일에만 — 어떤 응답에도 싣지 않는다. 고치면 `scripts/check_stt_shadow.py` 를 다시 돌린다. 2027-01-31 에 저절로 닫히고 02-14 에 파일이 지워진다.

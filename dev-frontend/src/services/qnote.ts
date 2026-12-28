@@ -65,6 +65,13 @@ export async function getMultilangEnabled(businessId: number): Promise<boolean> 
   return !!d?.enabled;
 }
 
+// 받아쓰기 비교 스위치를 보일지 — 서버의 문과 같은 판정(q-note services/stt_shadow)
+export async function getSttCompareEnabled(businessId: number): Promise<boolean> {
+  const res = await apiFetch(`${BASE}/live/stt-shadow?business_id=${businessId}`);
+  const d = await handle<{ enabled: boolean }>(res);
+  return !!d?.enabled;
+}
+
 // 화자 팝오버 «사람 고르기» — 이 회의의 워크스페이스 멤버 + 연결된 고객(생성자만)
 export async function getSpeakerCandidates(sessionId: number) {
   const res = await apiFetch(`${BASE}/sessions/${sessionId}/speaker-candidates`);
@@ -181,6 +188,8 @@ export interface QNoteSession {
   purpose?: string | null;
   // «내 역할» answer|listen — NULL = answer (utils/qnotePurpose.myRoleOf)
   my_role?: string | null;
+  // 받아쓰기 비교를 켠 노트(만든 사람에게만 온다)
+  stt_shadow?: number | null;
 }
 
 /**
@@ -508,6 +517,7 @@ export interface CreateSessionPayload {
   purpose?: string;
   // «내 역할» answer|listen
   my_role?: 'answer' | 'listen';
+  stt_shadow?: boolean;
   // 미팅 준비 — 일정·고객·프로젝트에서 들어온 노트(서버가 소속·열람을 확인한다)
   event_id?: number | null;
   project_id?: number | null;

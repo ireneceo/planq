@@ -399,6 +399,12 @@
     "share": "Share"
   },
   "startModal": {
+    "sttCompare": {
+      "title": "Transcription comparison test (Soniox)",
+      "notice": "Audio from this meeting is also streamed in real time to Soniox (US) to compare transcription quality. No audio file is stored, and the comparison text is deleted by 2027-02-14. Turn this on only for internal meetings.",
+      "limit": "Not available for notes linked to a client, project or event. Turning it off in settings stops the streaming right away.",
+      "told": "Everyone attending is from our company and has been told in advance"
+    },
     "header": "Start New Note",
     "editHeader": "Edit Note Settings",
     "closeLabel": "Close",

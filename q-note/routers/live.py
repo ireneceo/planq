@@ -21,6 +21,7 @@ from services.billing_client import (
 from services.database import DB_PATH, connect as db_connect
 from services import live_registry as reg
 from services import quota_grace
+from services import stt_shadow
 from services.llm_service import (
   translate_and_detect_question, detect_question_fast, guard_core_question, is_incomplete_question,
   _DEMONSTRATIVE_RE, translate_interim, AIUnavailable,
@@ -1349,6 +1350,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
   merge_tick_task = None
   bytes_received = 0
   chunks_received = 0
+  shadow = None
   window_peak = 0
   heard_sound = False
   silent_warned = False
@@ -1464,6 +1466,8 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
 
     async def _reload_settings():
       nonlocal translate_enabled, translation_language, allowed_languages, meeting_context, session_keywords
+      if shadow:
+        shadow.recheck()   # 녹음 중에 비교를 껐거나 고객이 붙었으면 끊는다
       try:
         async with db_connect() as _db:
           _db.row_factory = aiosqlite.Row
@@ -1677,6 +1681,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
     async with db_connect() as _dbt:
       _row = await (await _dbt.execute('SELECT MAX(end_time) FROM utterances WHERE session_id = ?', (session_id,))).fetchone()
     time_base = max(reg.audio_so_far(session_id), float((_row and _row[0]) or 0.0))
+    shadow = stt_shadow.open_tap(session_id, session_business_id, user['user_id'], stt_langs or [dg_language], is_multichannel)
 
     # 'ready' 는 예약·연결 확정 후 최초 신호 — 이 try 안이라 전송 중 클라이언트 이탈도 finally 가 커버.
     await websocket.send_json({'type': 'ready', 'language': dg_language})
@@ -1775,6 +1780,8 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
         else:
           audio_buf.append(chunk)
         await dg.send(chunk)
+        if shadow:
+          shadow.offer(chunk)   # 받아쓰기 비교(services/stt_shadow) — 기다리지 않는다
       elif 'text' in message and message['text'] is not None:
         try:
           control = json.loads(message['text'])
@@ -1884,6 +1891,8 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
       await websocket.close()
     except Exception:
       pass
+    if shadow:
+      await shadow.close()   # 맨 끝 — 제품 쪽 마무리가 모두 끝난 뒤(길어도 3초)
 
 
 # ─────────────────────────────────────────────────────────
@@ -1960,3 +1969,9 @@ async def websocket_watch(websocket: WebSocket, session_id: int = Query(...)):
 async def live_multilang(business_id: int, user: dict = Depends(get_current_user)):
   """설정 창이 언어 칩을 2개까지 열지 — 서버 받아쓰기와 같은 판정(services/multilang_gate)."""
   return {'success': True, 'data': {'enabled': multilang_enabled(business_id)}}
+
+
+@router.get('/api/live/stt-shadow')
+async def live_stt_shadow(business_id: int, user: dict = Depends(get_current_user)):
+  """설정 창에 «받아쓰기 비교» 스위치를 보일지 — 서버의 문(services/stt_shadow)과 같은 판정."""
+  return {'success': True, 'data': {'enabled': stt_shadow.workspace_open(business_id)}}

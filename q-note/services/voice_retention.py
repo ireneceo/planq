@@ -89,6 +89,12 @@ async def loop() -> None:
   await asyncio.sleep(60)
   while True:
     try:
+      from services import stt_shadow
+      if stt_shadow.purge_if_due():
+        logger.info('[stt-shadow] 비교용 글 파일 삭제(기한)')
+    except Exception as e:
+      logger.error(f'[stt-shadow] purge failed: {e}')
+    try:
       await run_once()
     except Exception as e:
       logger.warning(f'[voice-retention] run failed: {e}')

@@ -17,6 +17,7 @@ import {
   BookIcon,
 } from '../../components/Common/Icons';
 import { CaptureModeBar, SettingCard, MoreSectionTitle, StartFooter } from './startMeetingCards';
+import SttCompareField from './SttCompareField';
 import { LANGUAGES, getDefaultLanguageFromBrowser } from '../../constants/languages';
 import { webConferenceCapability } from '../../services/audio';
 import type { CaptureMode } from '../../services/audio';
@@ -100,6 +101,8 @@ export interface StartConfig {
   purpose: string;
   // «내 역할» — answer(답하는 쪽·기본) / listen(듣는 쪽 — 질문은 표시만, 자동 답 안 함). 서버 sessions.my_role (2026-12-08 Fable)
   myRole: QNoteMyRole;
+  // 받아쓰기 비교(SttCompareField) — 초안에 남기지 않는다: 회의마다 새로 켠다
+  sttCompare?: boolean;
   // NOTE: STT 보정용 어휘 사전은 서버가 세션 생성 시 자동 추출 (UI 노출 없음)
 }
 
@@ -143,6 +146,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
   const [brief, setBrief] = useState('');
   const [purpose, setPurpose] = useState<string>('');
   const [myRole, setMyRole] = useState<QNoteMyRole>('answer');
+  const [sttCompare, setSttCompare] = useState(false);
   // 역할 칩을 직접 누른 뒤에는 목적을 바꿔도 따라가지 않는다(Fable D3)
   const myRoleTouchedRef = useRef(false);
   const [voiceRegistered, setVoiceRegistered] = useState<boolean | null>(null);
@@ -263,6 +267,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
     setDocuments([]);
     setPriorityCsv(null);
     setOpenCards(new Set());
+    setSttCompare(!!(editMode && initialConfig?.sttCompare));
 
     // 편집 모드 — initialConfig 로 채우고 초안 복원 건너뜀
     if (editMode && initialConfig) {
@@ -828,6 +833,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
       meetingAnswerLength,
       purpose,
       myRole,
+      sttCompare,
     };
     if (!editMode) { void onStart(config, { record }); return; }
     setSaving(true); setSaveError(null);
@@ -985,6 +991,8 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
               </div>
             )}
           </Field>
+
+          <SttCompareField businessId={businessId} value={sttCompare} onChange={setSttCompare} />
 
           <MoreSectionTitle />
           <SettingCard id="people" icon={<UserIcon size={16} />} title={t('startModal.card.people.title')} benefit={t('startModal.card.people.benefit')}

@@ -367,6 +367,13 @@ preflight_check() {
     fi
     success "운영 .env 에 DEV_LOGIN_SECRET 없음"
 
+    # 받아쓰기 비교(docs/QNOTE_STT_SHADOW.md) — 개발서버에서만 하는 시험이다. 운영에 열쇠·목록이 있으면 회의 소리가 Soniox 로 나갈 수 있다.
+    if ssh $SSH_OPTS "$PROD_HOST" "[ -f $PROD_QNOTE/.env ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?(SONIOX_API_KEY|QNOTE_STT_SHADOW_WORKSPACES)[[:space:]]*=' $PROD_QNOTE/.env"; then
+      error "운영 q-note .env 에 받아쓰기 비교(Soniox) 값 있음 — 고객에게 켜는 결정·개인정보처리방침 고침 전이다. 그 줄을 지우고 다시 배포"
+      exit 1
+    fi
+    success "운영 q-note .env 에 받아쓰기 비교 값 없음"
+
     # Cue 에이전트(docs/cue-agent/CUE_AGENT_DESIGN.md §4-0·§5-3) — 공개 결정(Irene) 전에는 운영 .env 에 켜는 값·스테이징 스위치가 없어야 한다.
     #   공개 때는 이 점검을 고치는 커밋이 같이 나간다(조용히 켜지는 길을 두지 않는다).
     if ssh $SSH_OPTS "$PROD_HOST" "[ -f $PROD_BE/.env ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?(CUE_AGENT_[A-Z0-9_]*|PLANQ_CRON_DISABLED|PLANQ_OUTBOUND_DISABLED)[[:space:]]*=' $PROD_BE/.env"; then

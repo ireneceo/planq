@@ -18,6 +18,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from middleware.auth import get_current_user
+from services import stt_shadow
 from services.database import DB_PATH, connect as db_connect
 from services.ingest import ingest_document, log_task_exception
 from services.speaker_clustering import cluster_and_merge_speakers
@@ -514,6 +515,7 @@ async def internal_purge_user(
     await db.execute(
       "UPDATE speakers SET matched_user_id = NULL, matched_kind = NULL WHERE matched_user_id = ?", (int(user_id),))
     await db.commit()
+  await stt_shadow.forget(user_id=int(user_id))
   # 물리 파일 삭제 — data/uploads/{business_id}/{session_id}/ 디렉토리 (개인 문서 내용, Fable 🟠).
   import shutil
   uploads_root = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'uploads')
@@ -565,6 +567,7 @@ async def internal_purge_business(
     await db.execute("DELETE FROM documents WHERE business_id = ?", (business_id,))
     await db.execute("DELETE FROM sessions WHERE business_id = ?", (business_id,))
     await db.commit()
+  await stt_shadow.forget(business_id=int(business_id))
   import shutil
   uploads_root = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'uploads')
   d = os.path.join(uploads_root, str(business_id))
@@ -639,6 +642,7 @@ class CreateSessionRequest(BaseModel):
   tags: Optional[List[str]] = None                       # 운영 #54 — 태그
   purpose: Optional[str] = Field(None, max_length=20)   # 시작 창 «목적» — 상담일 때만 [상담 저장]
   my_role: Optional[str] = Field(None, max_length=20)   # «내 역할» answer|listen — listen 이면 질문 자동 답 안 함
+  stt_shadow: Optional[bool] = None   # 받아쓰기 비교(우리 내부 회의만) — services/stt_shadow
   # ★ 2026-09-13 — 만들 때 바로 붙이는 연결.
   #   여태 이 두 필드가 **스키마에 없어서** 화면이 보내도 조용히 버려졌다(pydantic 이 무시한다).
   #   MemoView 는 사이클 N+17 부터 `project_id` 를 보내고 있었고 주석에는 "prefill 반영" 이라고
@@ -684,6 +688,7 @@ class UpdateSessionRequest(BaseModel):
   tags: Optional[List[str]] = None                       # 운영 #54 — 태그
   purpose: Optional[str] = Field(None, max_length=20)   # 시작 창 «목적» — 상담일 때만 [상담 저장]
   my_role: Optional[str] = Field(None, max_length=20)   # «내 역할» answer|listen — listen 이면 질문 자동 답 안 함
+  stt_shadow: Optional[bool] = None   # 받아쓰기 비교(우리 내부 회의만) — services/stt_shadow
   # N+42 — 정리하기 모달이 트랜스크립트를 외부 자산(업무/지식/문서/공유) 으로 변환할 때 timestamp 기록
   mark_summarized: Optional[bool] = None
 
@@ -1135,7 +1140,8 @@ def _validate_extension(filename: str) -> str:
 
 
 # 녹음 중인 연결이 들고 있는 설정(live.py _reload_settings 가 다시 읽는 것) — 답변 언어·스타일은 답할 때마다 DB 를 읽어 필요 없다
-_LIVE_SETTING_FIELDS = ('meeting_languages', 'translate_enabled', 'translation_language', 'brief', 'participants', 'pasted_context')
+_LIVE_SETTING_FIELDS = ('meeting_languages', 'translate_enabled', 'translation_language', 'brief', 'participants', 'pasted_context',
+                        'stt_shadow', 'project_id', 'client_id', 'purpose')
 
 
 def _build_field_updates(body: UpdateSessionRequest):
@@ -1215,7 +1221,17 @@ def _build_field_updates(body: UpdateSessionRequest):
     fields.append('purpose = ?'); values.append(_clean_purpose(body.purpose))
   if body.my_role is not None:
     fields.append('my_role = ?'); values.append(_clean_my_role(body.my_role))
+  if body.stt_shadow is not None:
+    fields.append('stt_shadow = ?'); values.append(1 if body.stt_shadow else 0)
   return fields, values
+
+
+async def _check_stt_shadow(business_id, user_id, linked, purpose, participants) -> None:
+  """받아쓰기 비교를 켜도 되는 노트인가 — 녹음이 시작될 때 같은 판정(stt_shadow.gate)을 한 번 더 한다."""
+  why = await stt_shadow.customer_reason(business_id, user_id, linked, purpose, participants) \
+    if stt_shadow.workspace_open(business_id) else 'workspace_closed'
+  if why:
+    raise HTTPException(status_code=400, detail=f'stt_shadow_{why}')
 
 
 def _sanitize_keywords(raw: Optional[List[str]]) -> List[str]:
@@ -1423,6 +1439,9 @@ async def create_session(body: CreateSessionRequest, user: dict = Depends(get_cu
     raise HTTPException(status_code=403, detail='project_not_in_workspace')
   if body.client_id is not None and not await _belongs_to_business('client', body.client_id, body.business_id):
     raise HTTPException(status_code=403, detail='client_not_in_workspace')
+  if body.stt_shadow:
+    await _check_stt_shadow(body.business_id, user['user_id'], (body.project_id, body.client_id, body.event_id), purpose_val,
+                            [p.model_dump() for p in body.participants or []])
   # 미팅 준비 — 일정은 «지금 내가 볼 수 있는 이 워크스페이스 일정» 만(docs/QNOTE_MEETING_PREP_DESIGN.md §6)
   if body.event_id is not None:
     if is_text:
@@ -1456,8 +1475,8 @@ async def create_session(body: CreateSessionRequest, user: dict = Depends(get_cu
             user_name, user_bio, user_expertise, user_organization, user_job_title,
             user_language_levels, user_expertise_level, meeting_answer_style, meeting_answer_length,
             keywords, input_type, translate_enabled, linked_voice_session_id, body, category, tags,
-            project_id, client_id, purpose, my_role, event_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+            project_id, client_id, purpose, my_role, event_id, stt_shadow)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
       (
         body.business_id, user['user_id'], body.title, language, initial_status,
         body.brief, participants_json, languages_json,
@@ -1468,7 +1487,7 @@ async def create_session(body: CreateSessionRequest, user: dict = Depends(get_cu
         keywords_json,
         input_type, translate_enabled_int, body.linked_voice_session_id, body.body,
         category_val, tags_json,
-        body.project_id, body.client_id, purpose_val, my_role_val, body.event_id,
+        body.project_id, body.client_id, purpose_val, my_role_val, body.event_id, 1 if body.stt_shadow else 0,
       )
      )
     except sqlite3.IntegrityError:
@@ -1814,6 +1833,16 @@ async def update_session(
           or body.capture_mode not in ('microphone', 'web_conference'):
         raise HTTPException(status_code=400, detail='capture_mode_locked')
 
+    if body.stt_shadow:
+      def _eff(k):
+        v = getattr(body, k)
+        return row[k] if v is None else v
+      await _check_stt_shadow(
+        biz_id, user['user_id'],
+        (None if body.unlink_project else _eff('project_id'), None if body.unlink_client else _eff('client_id'), row['event_id']),
+        _eff('purpose'),
+        [p.model_dump() for p in body.participants] if body.participants is not None else json.loads(row['participants'] or '[]'))
+
     fields, values = _build_field_updates(body)
     if fields:
       fields.append("updated_at = datetime('now')")
@@ -1868,7 +1897,8 @@ async def delete_session(session_id: int, user: dict = Depends(get_current_user)
     await db.execute('DELETE FROM prep_notes WHERE session_id = ?', (session_id,))
     await db.execute('DELETE FROM sessions WHERE id = ?', (session_id,))
     await db.commit()
-    return success({'id': session_id})
+  await stt_shadow.forget(session_id=session_id)
+  return success({'id': session_id})
 
 
 # ─────────────────────────────────────────────────────────

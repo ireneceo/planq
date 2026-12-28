@@ -1619,6 +1619,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       // 목적 — 빈 문자열이면 서버가 해제(NULL). 설정에서 «상담» 으로 바꾸면 [상담 저장] 이 생긴다.
       purpose: cfg.purpose ?? '',
       my_role: cfg.myRole || 'answer',
+      ...(!!cfg.sttCompare !== !!activeSession.stt_shadow ? { stt_shadow: !!cfg.sttCompare } : {}),
     });
     setShowStartModal(false);
     setEditingSession(false);
@@ -1804,6 +1805,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
         ...(cfg.purpose ? { purpose: cfg.purpose } : {}),
         // «내 역할» — 듣는 쪽이면 서버가 질문 자동 답을 찾지 않는다
         my_role: cfg.myRole || 'answer',
+        ...(cfg.sttCompare ? { stt_shadow: true } : {}),
         // keywords 는 서버가 자동 추출 — 프론트에서 전달하지 않음
         // ★ 프로젝트 안(embedded)에서 시작한 노트는 **그 프로젝트의 것**이다.
         //   여태 메모(createMemoSession)만 이 값을 실었고 음성메모·음성 노트·녹음 파일은 안 실어
@@ -3736,6 +3738,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
           meetingAnswerLength: (activeSession.meeting_answer_length as 'short'|'medium'|'long') || 'medium',
           purpose: activeSession.purpose || '',
           myRole: myRoleOf(activeSession),
+          sttCompare: !!activeSession.stt_shadow,
         } : undefined}
         onClose={() => { setShowStartModal(false); setEditingSession(false); }}
         onStart={handleSaveSessionEdit}

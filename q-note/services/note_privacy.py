@@ -14,6 +14,7 @@ OWNER_ONLY_FIELDS = (
   'brief', 'pasted_context', 'keywords',
   'user_name', 'user_bio', 'user_expertise', 'user_organization', 'user_job_title',
   'user_language_levels', 'user_expertise_level', 'meeting_answer_style', 'meeting_answer_length',
+  'stt_shadow',
 )
 # 상세에 붙는 목록 — 붙인 자료 이름 · 자료와 등록 답으로 만든 AI 답 · AI 가 정리한 질문
 OWNER_ONLY_LISTS = ('documents', 'detected_questions', 'question_interpretations')
