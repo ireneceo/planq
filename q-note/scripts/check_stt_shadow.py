@@ -71,11 +71,11 @@ X.fetch_candidates = _people
 main.app.dependency_overrides[get_current_user] = lambda: {'user_id': USER}
 os.environ.update(SONIOX_API_KEY='fake', SONIOX_WS_URL=f'ws://127.0.0.1:{SPORT}', QNOTE_STT_SHADOW_WORKSPACES=str(WS), QNOTE_MULTILANG_WORKSPACES='')
 MARK = 'ZQSHADOW'
-sox = {'mode': 'ok', 'conns': 0, 'open': 0, 'bytes': 0, 'cfg': []}
+sox = {'mode': 'ok', 'conns': 0, 'open': 0, 'bytes': 0, 'cfg': [], 'gen': 0}
 
 
 async def fake_soniox(ws):
-  mode = sox['mode']
+  mode, gen = sox['mode'], sox['gen']   # 앞 단계의 «안 읽는·늦는» 서버는 끝까지 남는다 — 뒤 단계의 연결·바이트로 세지 않는다
   sox['conns'] += 1; sox['open'] += 1
   try:
     sox['cfg'].append(json.loads(await ws.recv()))
@@ -90,7 +90,8 @@ async def fake_soniox(ws):
           await ws.send(json.dumps({'tokens': [], 'finished': True})); return
         continue
       if mode == 'late': await asyncio.sleep(10)
-      got += len(m); sox['bytes'] += len(m)
+      got += len(m)
+      if gen == sox['gen']: sox['bytes'] += len(m)
       if mode == 'drop' and got > 32000: ws.transport.abort(); return
       if got % 32000 < len(m):
         s = got // 32000
@@ -98,7 +99,7 @@ async def fake_soniox(ws):
   except Exception:
     pass
   finally:
-    sox['open'] -= 1
+    if gen == sox['gen']: sox['open'] -= 1
 
 
 async def note(*a, **k): return await asyncio.to_thread(_note, *a, **k)   # 루프를 붙잡으면 제품 쪽 쓰기와 서로 기다린다
@@ -151,7 +152,7 @@ async def rec(sid, sec=3, mc=False, speed=1.0, during=None, kill=False, tok=None
 
 
 def reset(mode='ok'):
-  sox.update(mode=mode, conns=0, bytes=0, cfg=[])
+  sox.update(mode=mode, conns=0, bytes=0, cfg=[], open=0, gen=sox['gen'] + 1)
   if os.path.exists(X.db_path()): os.remove(X.db_path())
 
 
