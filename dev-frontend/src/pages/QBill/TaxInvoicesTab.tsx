@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
-import { invoiceViewerOf } from './invoiceCaps';
+import { invoiceViewerOf, invoiceCapsOf } from './invoiceCaps';
+import { HometaxSection } from './HometaxBatchCard';
 import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import {
@@ -34,6 +35,7 @@ export default function TaxInvoicesTab() {
   const [rows, setRows] = useState<ReceiptDueRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
+  const [fileDays, setFileDays] = useState<Record<string, string>>({});   // 홈택스 파일에 담긴 단위 → 받은 날
 
   useEffect(() => {
     if (!businessId) { setLoading(false); return; }
@@ -101,6 +103,12 @@ export default function TaxInvoicesTab() {
         <OverdueBanner>
           {t('taxInvoices.overdueBanner', { count: overdueCount, defaultValue: '발행기한이 지난 증빙이 {{count}}건 있습니다. 가산세가 발생할 수 있으니 우선 발행해주세요.' }) as string}
         </OverdueBanner>
+      )}
+
+      {/* 홈택스 일괄발급 파일 — 발행 표시와 같은 권한(대표만) */}
+      {businessId && invoiceCapsOf(invoiceViewerOf(user)).canMarkReceipt && (
+        <HometaxSection businessId={businessId} reloadKey={reloadKey} onChanged={reload} onFiles={setFileDays}
+          pendingCount={loading && !rows.length ? -1 : rows.filter(r => r.kind === 'tax' && r.status === 'pending').length} />
       )}
 
       <ChipBar role="tablist">
@@ -175,7 +183,9 @@ export default function TaxInvoicesTab() {
                           </UnpaidWarn>
                         )}
                       </>
-                    ) : <Pending>{t('taxInvoices.misc.pending', '대기')}</Pending>}
+                    ) : fileDays[`${r.invoice_id}:${r.installment_id || 0}`] && r.kind === 'tax'
+                      ? <PrePaySub data-testid="tax-row-in-file">{t('exports.hometax.inFile', { date: fileDays[`${r.invoice_id}:${r.installment_id || 0}`] }) as string}</PrePaySub>
+                      : <Pending>{t('taxInvoices.misc.pending', '대기')}</Pending>}
               </Cell>
               <Cell style={{ width: 92, textAlign: 'right' }}>
                 {/* 발행·정정은 발행자 액션이다. 고객에겐 상태 문구만 보여준다. */}

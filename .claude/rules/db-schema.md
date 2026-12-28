@@ -38,6 +38,8 @@ paths:
 
 **Q Bill 증빙 정정 (1):** **receipt_corrections** (2026-06-13 신규 — 수정세금계산서·증빙 취소 이력. 원 발행은 invoices/installments에 보존, 정정을 참조 이벤트로 기록. kind(tax/cash)·reason(부가세법 §70 6사유: clerical/amount_change/return/cancel/duplicate/other)·corrected_no·written_at·amount_delta. 유효상태(corrected/amended/canceled/correction_pending)는 receiptsDue에서 파생. 설계 docs/RECEIPT_CORRECTION_DESIGN.md. PlanQ는 홈택스/팝빌 자동발행 X — 외부 발행 후 마킹 추적)
 
+**Q Bill 홈택스 파일 (1):** **tax_invoice_exports** (2026-12-28 신규 — 홈택스 일괄발급 엑셀에 담은 세금계산서 한 단위 = 한 줄. batch_key·invoice_id·installment_id·open_key(UNIQUE, 풀면 NULL)·written_date·supply·vat·receipt_code·cells(59칸 사본)·released_at. FK 없음 — 청구서를 지워도 남는다. 상태는 `services/hometaxBulk` 가 파생. 새 표는 sync-database 가 모델로 만든다)
+
 > **Q Bill 청구서 ↔ 출처 연결 (2026-04-27):** `invoices.source_post_id INT FK posts(id)` — 계약/견적/SOW/제안 post 참조 (1:N, 한 출처로 여러 회차 청구 가능). `Invoice.belongsTo(Post, as: 'sourcePost')` association.
 >
 > **Q Bill 워크스페이스 청구 설정 (2026-04-27):** `businesses.default_due_days INT default 14`, `businesses.default_currency VARCHAR(3) default 'KRW'` — 청구서 발행 모달에서 자동 prefill. PUT `/api/businesses/:id/billing` 으로 인라인 편집 (`/business/settings/billing` 통합 설정).

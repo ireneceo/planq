@@ -33,8 +33,9 @@ router.patch('/:businessId/:id/receipt-issue-mode', authenticateToken, checkBusi
     if (invoice.status === 'canceled') return errorResponse(res, 'invoice_closed', 400);
     const cur = receiptIssueModeOf(invoice, invoice.installments || []);
     if (!cur) return errorResponse(res, 'not_applicable — 분할 + 세금계산서 청구서만 고를 수 있습니다', 400);
-    const lock = receiptIssueLockOf(invoice, invoice.installments || [], 'issuer');
-    if (lock && mode !== cur) return res.status(409).json({ success: false, code: 'receipt_issue_locked', locked_reason: lock, message: 'receipt_issue_locked' });
+    const lock = receiptIssueLockOf(invoice, invoice.installments || [], 'issuer')
+      || (mode !== cur && await require('../services/hometaxBulk').hasOpenLine(invoice.id) ? 'in_hometax_file' : null);   // 파일에 담겨 번호를 기다리는 중
+    if (lock && mode !== cur) return res.status(409).json({ success: false, code: 'receipt_issue_locked', locked_reason: lock, message: lock === 'in_hometax_file' ? 'receipt_issue_in_hometax_file' : 'receipt_issue_locked' });
     const prev = (invoice.meta && invoice.meta.receipt_issue) || null;
     const meta = { ...(invoice.meta || {}), receipt_issue: { mode, by: 'issuer', at: new Date().toISOString() } };
     await invoice.update({ meta });

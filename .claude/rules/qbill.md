@@ -3,6 +3,8 @@ paths:
   - "dev-backend/routes/invoices.js"
   - "dev-backend/services/invoice*"
   - "dev-backend/services/receipt*"
+  - "dev-backend/services/hometaxBulk.js"
+  - "dev-backend/services/accountingExport.js"
   - "dev-frontend/src/pages/QBill/**"
   - "dev-frontend/src/components/QBill/**"
 ---
@@ -75,3 +77,14 @@ paths:
 - 회차 행 status 에는 overdue 를 쓰지 않는다 — 결제 추적 화면이 회차 기한으로 «연체» 를 그린다.
 - `due_date` 를 직접 비교해 연체를 새로 세지 않는다.
 - 반대 방향도 있다: 청구서 전체 기한은 미래여도 회차 기한이 지났으면 연체(대표에게 «독촉할까요»). 운영에서 «연체» 가 풀리는 것은 배포 순간이 아니라 다음 연체 cron(매일 00:00 UTC) 때다.
+
+## 홈택스 일괄발급 파일·회계용 엑셀 (2026-12-28 · `docs/HOMETAX_ACCOUNTING_EXPORT_DESIGN.md` · D111)
+- **PlanQ 는 발행하지 않는다** — 홈택스 양식(59칸, 6줄 머리글, 100건) 엑셀을 만들고, 대표가 홈택스에 올려 발급한 뒤 승인번호를 적는다. 화면·소개서에 «자동 발행» 이라고 쓰지 않는다.
+- 무엇을 발행할지·공급가·세액은 **증빙 큐와 한 원천**(`receiptsDue` 의 행), 품목 나눔은 `services/taxBreakdown`(발행 내역 창과 같은 함수). 파일 쪽에 새 판정·새 계산식을 만들지 않는다.
+- **두 번 발행을 막는 것은 셋이 같이**다(홈택스는 중복을 안 막는다): `tax_invoice_exports.open_key` UNIQUE · 총액↔회차 겹침 제외(`loadUnits` 의 `overlaps`, 청구서 행을 잠그고 다시 읽음) · 파일에 담긴 동안 발행 방식 변경 잠금(`hasOpenLine` → 409 `in_hometax_file`). 발행 방식을 바꾸는 문을 새로 만들면 `hasOpenLine` 을 부른다.
+- **운영에서는 우리 회사(대표가 플랫폼 관리자)에만 열려 있다** — `hometaxBulk.isOpenFor`, 서버가 403 `hometax_not_open`. 홈택스 실제 올리기 확인 뒤 `OPEN_TO_ALL = true`.
+- 풀기(«올리지 않았어요») 때만 NULL. 다시 받은 파일에는 «번호 대기» 줄만 들어간다 — 발행됨·달라짐·풀린 줄을 다시 넣지 않는다.
+- 상태(번호 대기·발행됨·달라짐·풀림)는 저장하지 않고 파생(`hometaxBulk.listBatches`). 청구서와 외래 키로 묶지 않는다 — 청구서를 지워도 «올리지 마세요» 를 알려야 한다.
+- 번호 저장은 기존 `mark-tax-invoice` 를 줄마다(`notify_customer:false` — 홈택스가 고객에게 직접 메일). 6문 전부 대표 전용.
+- 엑셀은 `services/xlsxWriter`(archiver, 쓰기 전용). exceljs 는 딸려 오는 unzipper 가 높음 등급 취약이라 쓰지 않는다. DATEONLY 는 `dateOnlyOf` 를 거친다.
+- 고치면 `node scripts/check-hometax-bulk.js`(검산 15사례 + 실호출, 개발 DB, 끝에 지움). 양식이 바뀌면 `services/hometax/form-normal.json` 을 공식 파일에서 다시 뽑는다.

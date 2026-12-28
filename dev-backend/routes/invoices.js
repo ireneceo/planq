@@ -29,7 +29,7 @@ const { successResponse, errorResponse } = require('../middleware/errorHandler')
 const { sequelize } = require('../config/database');
 // 금액 반올림(통화별) · 청구서 번호 · 테넌트 참조 검증 — 각각 한 곳 (docs/FIX_0AB_MONEY_DESIGN.md B-①②③)
 const { roundMoney } = require('../services/money');
-const { splitTax, taxInputError, allocate } = require('../services/taxCalc');
+const { splitTax, taxInputError } = require('../services/taxCalc');
 const { withInvoiceNumber } = require('../services/invoiceNumber');
 const { assertClientInBusiness, assertProjectInBusiness, assertClientInProject, isClientInProject } = require('../services/tenantRef');
 const { Op } = require('sequelize');
@@ -577,7 +577,7 @@ router.post('/public/:token/receipt-request', publicReceiptLimiter, async (req, 
       || (receiptType === 'tax_invoice' && b.timing !== undefined);
     const insts = needInsts ? await taxMarksOf(invoice) : [];
     if (wantMode && receiptType === 'tax_invoice' && invoice.installment_mode === 'split') {
-      if (receiptIssueLockOf(invoice, insts, 'client')) issueModeIgnored = true;
+      if (receiptIssueLockOf(invoice, insts, 'client') || await require('../services/hometaxBulk').hasOpenLine(invoice.id)) issueModeIgnored = true;
       else nextMeta = { ...(invoice.meta || {}), receipt_issue: { mode: wantMode, by: 'client', at: new Date().toISOString() } };
     }
     const issueChosen = nextMeta ? nextMeta.receipt_issue.mode : null;
@@ -1178,30 +1178,13 @@ router.get('/:businessId/:id/tax-breakdown', authenticateToken, attachWorkspaceS
       biz_item: (p && p.biz_item) || c?.biz_item || null,
       tax_email: (p && p.tax_email) || c?.tax_invoice_email || c?.billing_contact_email || inv.recipient_email || null,
     };
-    const items = (inv.items || []).map((it) => ({
-      description: it.description, detail: it.detail || null,
-      quantity: Number(it.quantity || 0), unit_price: Number(it.unit_price || 0), amount: Number(it.amount || 0),
-    }));
-    const grand = Number(inv.grand_total || 0);
-    const vatRate = Number(inv.vat_rate ?? 0.1);   // `||` 는 0% 를 10% 로 보였다(Fable 고칠 점 2)
-    // subtotal(공급가액) 우선 컬럼, 없으면 합계에서 역산(taxCalc 한 함수)
-    const supply = inv.subtotal != null ? Number(inv.subtotal) : splitTax({ amount: grand, rate: vatRate, mode: 'inclusive', currency: inv.currency }).subtotal;
-    const vat = inv.tax_amount != null ? Number(inv.tax_amount) : (grand - supply);
-    // 항목별 공급가·세액 — 홈택스·팝빌에 줄마다 넣는 값. 세금 포함 청구서는 항목 금액이 포함가라 «항목 합 = 합계 ≠ 공급가액».
-    //   공급가(포함가) 또는 세액(별도가)을 큰 나머지 방식으로 나눠 합이 정확히 맞게 한다(Fable 고칠 점 6).
-    const inclusive = inv.tax_mode === 'inclusive';
-    const weights = items.map((it) => it.amount);
-    const alloc = allocate(inclusive ? supply : vat, weights, inv.currency);
-    items.forEach((it, i) => {
-      it.supply = inclusive ? alloc[i] : it.amount;
-      it.vat = inclusive ? roundMoney(it.amount - alloc[i], inv.currency) : alloc[i];
-    });
+    const { items, amounts } = require('../services/taxBreakdown').taxBreakdownOf(inv);   // 홈택스 파일과 같은 함수(2026-12-28)
     return successResponse(res, {
       invoice_number: inv.invoice_number,
       currency: inv.currency,
       supply_date: inv.issued_at || inv.created_at,
       supplier, recipient, items,
-      amounts: { supply, vat, vat_rate: vatRate, total: grand },
+      amounts,
       tax_mode: inv.tax_mode || 'exclusive',   // inclusive 면 items[].amount·unit_price 는 세금 포함가 — 줄마다 supply·vat 를 쓴다
     });
   } catch (err) { next(err); }

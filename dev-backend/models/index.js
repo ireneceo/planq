@@ -240,6 +240,7 @@ const ProjectStatusHistory = require('./ProjectStatusHistory');
 const CalendarEventGcalLink = require('./CalendarEventGcalLink');
 const InvoiceStatusHistory = require('./InvoiceStatusHistory');
 const ReceiptCorrection = require('./ReceiptCorrection');
+const TaxInvoiceExport = require('./TaxInvoiceExport');   // 홈택스 일괄발급 파일에 담은 줄(2026-12-28)
 const ClientSubscription = require('./ClientSubscription');
 // ─── Q sale (docs/Q_SALE_DESIGN.md §3.2·§3.3) ───
 const ClientStageHistory = require('./ClientStageHistory');
@@ -970,6 +971,7 @@ module.exports = {
   CalendarEventGcalLink,
   InvoiceStatusHistory,
   ReceiptCorrection,
+  TaxInvoiceExport,
   RefreshToken,
   EphemeralToken,
   LoginCode,

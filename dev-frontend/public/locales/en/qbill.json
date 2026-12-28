@@ -1355,6 +1355,7 @@
     "cannotCancelPaid": "A paid installment cannot be canceled. Undo the payment first.",
     "useInstallmentMarkPaid": "Split invoices are marked paid per installment.",
     "receiptIssueOnce": "This invoice issues one tax invoice after full payment, so installments cannot take a number.",
+    "receiptIssueInFile": "This invoice is in a Hometax file, so the issue method cannot be changed. Enter the approval number in the card at the top of the Receipts tab, or choose “I did not upload it”, then change it.",
     "invoiceTaxIssued": "A tax invoice has already been issued for the whole invoice."
   },
   "tax": {
@@ -1486,5 +1487,100 @@
     "unmarkInstMsg": "Undo the paid mark on installment #{{no}} ({{amount}}). It will also be removed from received payments (revenue).",
     "unmarkMsg": "Undo the paid mark ({{amount}}). It will also be removed from received payments (revenue).",
     "unmarkTaxWarn": "A tax invoice ({{no}}) was already issued. Issue an amended tax invoice separately if needed."
+  },
+  "exports": {
+    "cancel": "Cancel",
+    "accounting": {
+      "button": "Accounting Excel",
+      "download": "Download Excel",
+      "desc": "Get invoices, payments, receipts and clients for the chosen period in one Excel file. Send it to your accountant or move it into your accounting software.",
+      "hint": "Invoices use the issue date, payments the payment date, receipts the issue date (Korean dates). Foreign currencies are not converted; each has its own rows.",
+      "preset": {
+        "thisMonth": "This month",
+        "lastMonth": "Last month",
+        "thisQuarter": "This quarter",
+        "custom": "Custom"
+      }
+    },
+    "hometax": {
+      "button": "Hometax bulk file",
+      "barDesc": "Turn tax invoices waiting to be issued into one Excel file for Hometax.",
+      "nonePending": "No tax invoices are waiting to be issued, so there is nothing to put in a Hometax file.",
+      "step1": "Choose the tax invoices and download the file.",
+      "step2": "Sign in to Hometax, upload the file under electronic tax invoice bulk issue, and issue (certificate required, up to 50 at a time).",
+      "step3": "Paste the approval numbers into the card at the top of the Receipts tab.",
+      "total": "{{n}} selected · Supply {{supply}} · Tax {{vat}}",
+      "create": "Create file",
+      "empty": "There are no tax invoices that can go in the file.",
+      "blocked": {
+        "none": "Choose at least one.",
+        "tooMany": "One file holds up to {{max}}.",
+        "future": "The written date cannot be later than today."
+      },
+      "supplierMissing": "Your company details are incomplete, so the file cannot be created: {{items}}",
+      "supplier": {
+        "tax_id": "business number (10 digits)",
+        "legal_name": "business name",
+        "representative": "representative"
+      },
+      "fixSupplier": "Complete company details",
+      "fixClient": "Edit client details",
+      "writtenDate": "Written date",
+      "datePer": "Each payment date",
+      "dateOne": "Same date for all",
+      "selectAll": "Select all",
+      "code": "Type",
+      "codes": {
+        "01": "Receipt",
+        "02": "Claim"
+      },
+      "emailBlank": "No recipient email",
+      "excluded": "{{n}} that cannot go in this file",
+      "reason": {
+        "foreign_currency": "Not in KRW, so it cannot be included.",
+        "zero_rate": "The tax is 0. Please issue it directly in Hometax.",
+        "no_tax_id": "The client's business number is missing or not 10 digits.",
+        "no_name": "The client's business name is missing.",
+        "no_ceo": "The client's representative name is missing.",
+        "amount_mismatch": "Supply plus tax does not match the total. Please issue it directly in Hometax.",
+        "no_paid_date": "There is no payment date to use as the written date. Please issue it directly in Hometax.",
+        "already_exported": "Already in a downloaded file. Enter its approval number in the card above."
+      },
+      "cardTitle": "Hometax file · {{n}} waiting for approval numbers",
+      "cardCount": "{{n}} in file",
+      "cardChanged": "{{n}} changed",
+      "pasteHint": "Copy the approval number column from the Hometax list and paste it into the first box to fill the rest in order. The Hometax order may differ, so check the client, amount and the invoice number in the remarks before saving. Hometax emails your clients, so PlanQ does not send a notice.",
+      "noPlaceholder": "Approval number",
+      "dupNo": "The same number was entered twice.",
+      "save": "Save {{n}}",
+      "redownload": "Download again",
+      "release": "I did not upload it",
+      "releaseAsk": "This returns {{n}} to the waiting list. If you already issued them in Hometax, they could be issued twice, so enter the approval numbers instead.",
+      "releaseYes": "I did not issue them",
+      "state": {
+        "issued": "Issued",
+        "changed": "The invoice has changed. Do not upload this line. If you already did, check it in Hometax.",
+        "released": "Not uploaded"
+      },
+      "inFile": "In file · {{date}}"
+    },
+    "err": {
+      "failed": "Something went wrong. Please try again shortly.",
+      "failedCode": "Something went wrong ({{code}}).",
+      "invalid_range": "Please check the start and end dates.",
+      "range_too_long": "You can download up to one year at a time.",
+      "too_many_rows": "Too much data (over 5,000 rows). Please split the period.",
+      "changed": "An invoice changed after you opened this window. The list has been refreshed; please check and try again.",
+      "units_changed": "Some of the selected items can no longer be included. The list has been refreshed.",
+      "already_exported": "Some items are already in another file. The list has been refreshed.",
+      "supplier_incomplete": "Please complete your company details first.",
+      "future_date": "The written date cannot be later than today.",
+      "old_date": "The written date can be up to one year ago.",
+      "invalid_date": "Please check the written date.",
+      "nothing_waiting": "Nothing to download again. All lines are issued or changed.",
+      "nothing_to_release": "Nothing to return.",
+      "unit_count": "You can include 1 to 100.",
+      "not_found": "The file was not found."
+    }
   }
 }

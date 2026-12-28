@@ -1,5 +1,5 @@
 {
-  "_generated": "2026-12-27",
+  "_generated": "2026-12-28",
   "_db": "planq_dev_db",
   "_note": "스키마 변경 후 `node scripts/dump-schema.js` 로 갱신할 것. guard-invariants schemacol 이 읽는다.",
   "tables": {
@@ -4219,6 +4219,24 @@
       "reminder_minutes",
       "reminder_sent_at",
       "reminder_set_by"
+    ],
+    "tax_invoice_exports": [
+      "id",
+      "business_id",
+      "batch_key",
+      "invoice_id",
+      "installment_id",
+      "open_key",
+      "written_date",
+      "supply",
+      "vat",
+      "receipt_code",
+      "cells",
+      "released_at",
+      "released_by",
+      "created_by",
+      "created_at",
+      "updated_at"
     ],
     "teams": [
       "id",

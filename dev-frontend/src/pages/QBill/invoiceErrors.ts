@@ -21,6 +21,7 @@ const CODE_KEY: Record<string, string> = {
   cannot_cancel_paid: 'errors.cannotCancelPaid',
   use_installment_mark_paid: 'errors.useInstallmentMarkPaid',
   receipt_issue_once: 'errors.receiptIssueOnce',
+  receipt_issue_in_hometax_file: 'errors.receiptIssueInFile',
   invoice_tax_issued: 'errors.invoiceTaxIssued',
 };
 

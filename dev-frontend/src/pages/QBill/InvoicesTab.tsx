@@ -16,6 +16,7 @@ import InvoiceDetailDrawer from './InvoiceDetailDrawer';
 import DetailFallbackDrawer from '../../components/Common/DetailFallbackDrawer';
 import { useDirectDetail } from '../../hooks/useDirectDetail';
 import NewInvoiceModal from './NewInvoiceModal';
+import AccountingExportButton from './AccountingExportButton';
 import { ChipBar, Chip, ChipCount } from '../../components/QBill/FilterChips';
 import HighlightText from '../../components/Common/HighlightText';
 import { phoneIconOnly } from '../../components/Common/headerCta';
@@ -191,6 +192,7 @@ export default function InvoicesTab() {
             </ClearBtn>
           )}
         </SearchInputWrap>
+        {caps.canMarkReceipt && businessId && <AccountingExportButton businessId={businessId} />}
         {!isClient && (
           <NewBtn data-testid="bill-new-invoice" $phoneIcon aria-label={t('invoices.newInvoice') as string} title={t('invoices.newInvoice') as string}
             onClick={() => { setEditInvoiceId(null); setShowNew(true); }}>
