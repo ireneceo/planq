@@ -599,6 +599,20 @@ def is_incomplete_question(text: str) -> bool:
   return len(words) <= 3
 
 
+def question_head(text: str) -> Optional[str]:
+  """«질문? 뒤에 다른 말.» 꼴이면 마지막 물음표까지의 앞부분, 아니면 None.
+  마지막 질문이 한 낱말(«How?»·«그래요?»)이면 반응·혼잣말이라 None. 띄어 쓰지 않는 일본어·중국어는 글자 4개부터."""
+  t = (text or '').strip()
+  i = max(t.rfind('?'), t.rfind('？'))
+  if i < 0 or not re.search(r'\w', t[:i]) or not re.search(r'\w', t[i + 1:]):
+    return None
+  last = re.split(r'[.!?？。…！]', t[:i].rstrip('?？ '))[-1]
+  words = [w for w in last.split() if re.search(r'\w', w)]
+  if len(words) < 2 and len(re.findall(r'[\u3040-\u30ff\u4e00-\u9fff]', last)) < 4:
+    return None
+  return t[:i + 1]
+
+
 # 번역 목적지 이름 — 명시 목적지가 없으면 옛 동작(회의 언어의 반대말)을 유지해
 # 프롬프트가 빈 자리로 남지 않게 한다. 실제 번역 여부는 호출부 술어가 정한다.
 def _lang_name_for_translation(translate_to: Optional[str], language: Optional[str]) -> str:
@@ -950,6 +964,41 @@ async def detect_question_fast(text: str, language: Optional[str] = None) -> boo
   except Exception as e:
     logger.warning(f'detect_question_fast failed: {e}')
     return False
+
+
+# 정제가 «아님» 이라 한 «질문? + 뒷말» 줄에만 쓴다 — 실측에서 정제는 그런 진짜 질문을 30번 중 25번까지 놓쳤다(2026-12-28 Fable DESIGN-READY).
+#   ★ 예시 문장에 실제 녹취를 넣지 않는다(판정이 그 문장 쪽으로 끌려간다 — rules/qnote.md).
+QUESTION_OPEN_SYSTEM = """An utterance from a live meeting (any language) contains a question followed by more words from the SAME speaker.
+Decide whether, after the whole utterance, the speaker is still waiting for the listener to answer that question with information.
+
+true: the question asks for real information (what, when, who, where, how, why, how much, whether something is so), and the words after it only add a reason, background, or urge the listener to answer.
+false: the speaker answers or resolves the question themselves, moves on to another topic, or the question is only a greeting, a sound/screen check, a confirmation tag, a reaction, a suggestion, a rhetorical question, or a request to do something.
+When in doubt, false.
+
+Respond with 1 JSON field only: {"q": true|false}"""
+
+QUESTION_OPEN_TIMEOUT_SEC = 3.0
+
+
+async def question_still_open(text: str) -> Optional[bool]:
+  """질문 뒤에 말이 더 붙은 줄 — 화자가 아직 그 답을 기다리는가.
+  실패·시간 초과는 None(모름) — 그때는 부르는 쪽이 빠른 판정을 따른다. 재시도하지 않는다(번역 표시가 늦어진다)."""
+  async def _ask() -> bool:
+    resp = await get_client().chat.completions.create(
+      model=LLM_MODEL,
+      messages=[
+        {'role': 'system', 'content': QUESTION_OPEN_SYSTEM},
+        {'role': 'user', 'content': text[-500:]},
+      ],
+      response_format={'type': 'json_object'},
+      max_completion_tokens=20,
+    )
+    return bool(json.loads(resp.choices[0].message.content or '')['q'])
+  try:
+    return await asyncio.wait_for(_ask(), QUESTION_OPEN_TIMEOUT_SEC)
+  except Exception as e:
+    logger.warning(f'question_still_open failed: {type(e).__name__} {e}')
+    return None
 
 
 # ─────────────────────────────────────────────────────────

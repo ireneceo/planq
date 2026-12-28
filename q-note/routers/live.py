@@ -24,6 +24,7 @@ from services import quota_grace
 from services import stt_shadow
 from services.llm_service import (
   translate_and_detect_question, detect_question_fast, guard_core_question, is_incomplete_question,
+  question_head, question_still_open,
   _DEMONSTRATIVE_RE, translate_interim, AIUnavailable,
 )
 from services import ai_usage
@@ -282,6 +283,93 @@ async def _heal_translations(session_id: int, websocket: WebSocket, failed: set[
     logger.warning(f'heal translations failed session={session_id}: {e}')
 
 
+class QuestionVerdict:
+  """한 발화의 질문 판정 두 개(빠름·정제)를 한 결과로 모은다(2026-12-28 Fable DESIGN-READY).
+  ★ 두 쪽 모두 «내 값 쓰기 → 상대 값 읽기» 사이에 await 를 두지 않는다 — 그래야 갈린 줄을 정리하는 쪽이 정확히 하나다.
+  규칙: 정제가 최종. 단 정제가 «아님» 이라 한 «질문? 뒷말» 꼴은 question_still_open 에 한 번 더 묻는다.
+  그 확인이 실패했을 때만 빠른 판정을 따른다. 늦게 온 빠른 판정은 정제를 뒤집지 못한다."""
+
+  def __init__(self):
+    self.fast = False                     # 빠른 판정이 «질문»
+    # None = 아직/정제 실패 · 'q' · 'no' · 'blocked'(내 발화·언어 밖) · 'checking'(확인 중) · 'unconfirmed'(확인 실패·빠른 판정 대기)
+    self.refined: str | None = None
+    self.heard = ''                       # 정제된 녹취 글
+    self.recent: list[str] | None = None
+    self.vocabulary: list[str] | None = None
+    self.lock = asyncio.Lock()            # 두 쪽의 DB 쓰기·화면 전송이 엇갈리지 않게
+
+
+def _question_head_interpretation(v: QuestionVerdict) -> tuple[str | None, str]:
+  """정제가 정리문을 안 준 줄 — 꼬리만 뗀 앞부분을 정리문 후보로 같은 가드에 넣는다."""
+  return guard_core_question(v.heard, question_head(v.heard), 'ok', recent_utterances=v.recent, vocabulary=v.vocabulary)
+
+
+async def _save_question_row(db, session_id: int, utterance_id: int, heard: str,
+                             interpreted: str | None, status: str | None) -> str | None:
+  """발화당 1행(uq_questions_session_utt) — 빠른 경로가 만든 원문 행이 있으면 그 행을 고친다. 이미 있는 답의 basis 를 돌려준다."""
+  await db.execute(
+    '''INSERT INTO detected_questions
+         (session_id, utterance_id, question_text, question_interpreted, interpret_status)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(session_id, utterance_id) DO UPDATE SET
+         question_text = excluded.question_text,
+         question_interpreted = excluded.question_interpreted,
+         interpret_status = excluded.interpret_status''',
+    (session_id, utterance_id, heard, interpreted, status)
+  )
+  cur = await db.execute(
+    '''SELECT answer_text, answer_basis FROM detected_questions
+       WHERE session_id = ? AND utterance_id = ?''',
+    (session_id, utterance_id),
+  )
+  r = await cur.fetchone()
+  return (r[1] or 'raw') if r and (r[0] or '').strip() else None
+
+
+def _start_question_answer(session_id: int, utterance_id: int, heard: str, interpreted: str | None, status: str | None,
+                           prior_answer_basis: str | None, meeting_context: dict | None, websocket: WebSocket):
+  """답 찾기 — 한 번만, 정리문으로(ok) · 아니면 들린 그대로. 불완전 질문은 자동으로 찾지 않는다(누르면 찾는다)."""
+  incomplete = status == 'unclear' and is_incomplete_question(heard)
+  search_text = interpreted if status == 'ok' and interpreted else heard
+  basis = 'interpreted' if status == 'ok' else 'raw'
+  fired = (session_id, utterance_id) in _raw_fallback_fired
+  _raw_fallback_fired.discard((session_id, utterance_id))
+  if incomplete:
+    return
+  # 뒤 조건: 2.5초 안전망이 원문으로 먼저 찾았는데 정리문이 다르다 → 1회만 다시 찾는다.
+  if (prior_answer_basis is None and not (fired and basis == 'raw')) or (prior_answer_basis == 'raw' and basis == 'interpreted'):
+    asyncio.create_task(
+      _prefetch_answer(session_id, utterance_id, search_text, meeting_context, websocket, basis=basis, heard_text=heard)
+    )
+
+
+async def _send_question_interpreted(websocket: WebSocket, utterance_id: int, heard: str, interpreted: str | None, status: str | None):
+  await websocket.send_json({
+    'type': 'question_interpreted',
+    'utterance_id': utterance_id,
+    'interpreted': interpreted,
+    'status': status,
+    'incomplete': bool(status == 'unclear' and is_incomplete_question(heard)),
+  })
+
+
+async def _promote_late_question(session_id: int, websocket: WebSocket, utterance_id: int, v: QuestionVerdict,
+                                 meeting_context: dict | None):
+  """확인 호출이 실패해 판정을 못 낸 줄에 빠른 판정이 늦게 «질문» 이라 답했다 — 그 한 경우만 켠다."""
+  interpreted, status = _question_head_interpretation(v)
+  async with v.lock:
+    async with db_connect() as db:
+      await db.execute('UPDATE utterances SET is_question = 1 WHERE id = ?', (utterance_id,))
+      prior = await _save_question_row(db, session_id, utterance_id, v.heard, interpreted, status)
+      await db.commit()
+    _start_question_answer(session_id, utterance_id, v.heard, interpreted, status, prior, meeting_context, websocket)
+    try:
+      await websocket.send_json({'type': 'quick_question', 'utterance_id': utterance_id, 'transcript': v.heard})
+      await _send_question_interpreted(websocket, utterance_id, v.heard, interpreted, status)
+    except Exception:
+      pass
+
+
 async def _enrich_and_persist(
   session_id: int,
   websocket: WebSocket,
@@ -295,6 +383,7 @@ async def _enrich_and_persist(
   translate_enabled: bool = True,
   translation_language: str | None = None,
   fixed_language: bool = False,
+  verdict: QuestionVerdict | None = None,
 ):
   """
   Background task: translate + question-detect, then update DB and notify client.
@@ -345,91 +434,71 @@ async def _enrich_and_persist(
         translation = ''
         is_question = False
 
+    v = verdict or QuestionVerdict()
+    v.heard, v.recent, v.vocabulary = formatted_original, recent, vocabulary
     async with db_connect() as db:
       is_self = await _is_self_speaker(db, speaker_row_id)
-
-      final_is_question = bool(is_question and not is_self and not out_of_scope)
-      # 질문 정리(Fable DESIGN-FIX) — 녹취는 formatted_original(들린 그대로), 답 찾기는 정리문.
-      interpreted: str | None = None
-      interpret_status: str | None = None
-      if final_is_question:
-        interpreted, interpret_status = guard_core_question(
-          formatted_original, enriched.get('core_question'), enriched.get('clarity'),
-          recent_utterances=recent, vocabulary=vocabulary,
-        )
-      # original_text 를 formatted_original 로 덮어씀 (한국어 띄어쓰기 교정 반영)
-      await db.execute(
-        '''UPDATE utterances
-           SET original_text = ?, translated_text = ?, is_question = ?,
-               original_language = COALESCE(?, original_language)
-           WHERE id = ?''',
-        (formatted_original, translation, 1 if final_is_question else 0,
-         None if fixed_language else detected_language, utterance_id)
+    rescued = False
+    if is_self or out_of_scope:
+      v.refined = 'blocked'
+    elif is_question:
+      v.refined = 'q'
+    elif not question_head(formatted_original):
+      v.refined = 'no'
+    else:
+      # 질문 뒤에 다른 말이 붙은 줄 — 정제가 자주 놓친다. 최종값으로 한 번만 쓰려고 확인을 기다린다.
+      v.refined = 'checking'
+      still_open = await question_still_open(formatted_original)
+      # ↓ 상대 값(v.fast) 읽기와 내 값 쓰기 사이에 await 금지(QuestionVerdict)
+      rescued = v.fast if still_open is None else still_open
+      v.refined = 'q' if rescued else ('unconfirmed' if still_open is None else 'no')
+    final_is_question = v.refined == 'q'
+    # 질문 정리(Fable DESIGN-FIX) — 녹취는 formatted_original(들린 그대로), 답 찾기는 정리문.
+    interpreted: str | None = None
+    interpret_status: str | None = None
+    if rescued:
+      interpreted, interpret_status = _question_head_interpretation(v)
+    elif final_is_question:
+      interpreted, interpret_status = guard_core_question(
+        formatted_original, enriched.get('core_question'), enriched.get('clarity'),
+        recent_utterances=recent, vocabulary=vocabulary,
       )
-      prior_answer_basis: str | None = None
-      if final_is_question:
-        # 발화당 1행(uq_questions_session_utt) — 빠른 경로가 만든 원문 행이 있으면 그 행을 고친다.
+
+    async with v.lock:
+      async with db_connect() as db:
+        # original_text 를 formatted_original 로 덮어씀 (한국어 띄어쓰기 교정 반영)
         await db.execute(
-          '''INSERT INTO detected_questions
-               (session_id, utterance_id, question_text, question_interpreted, interpret_status)
-             VALUES (?, ?, ?, ?, ?)
-             ON CONFLICT(session_id, utterance_id) DO UPDATE SET
-               question_text = excluded.question_text,
-               question_interpreted = excluded.question_interpreted,
-               interpret_status = excluded.interpret_status''',
-          (session_id, utterance_id, formatted_original, interpreted, interpret_status)
+          '''UPDATE utterances
+             SET original_text = ?, translated_text = ?, is_question = ?,
+                 original_language = COALESCE(?, original_language)
+             WHERE id = ?''',
+          (formatted_original, translation, 1 if final_is_question else 0,
+           None if fixed_language else detected_language, utterance_id)
         )
-        cur = await db.execute(
-          '''SELECT answer_text, answer_basis FROM detected_questions
-             WHERE session_id = ? AND utterance_id = ?''',
-          (session_id, utterance_id),
-        )
-        r = await cur.fetchone()
-        if r and (r[0] or '').strip():
-          prior_answer_basis = r[1] or 'raw'
-      await db.commit()
+        prior_answer_basis: str | None = None
+        if final_is_question:
+          prior_answer_basis = await _save_question_row(
+            db, session_id, utterance_id, formatted_original, interpreted, interpret_status)
+        await db.commit()
 
-    # 답 찾기 — 한 번만, 정리문으로(ok) · 아니면 들린 그대로. 불완전 질문은 자동으로 찾지 않는다(누르면 찾는다).
-    if final_is_question:
-      incomplete = interpret_status == 'unclear' and is_incomplete_question(formatted_original)
-      search_text = interpreted if interpret_status == 'ok' and interpreted else formatted_original
-      basis = 'interpreted' if interpret_status == 'ok' else 'raw'
-      fired = (session_id, utterance_id) in _raw_fallback_fired
-      _raw_fallback_fired.discard((session_id, utterance_id))
-      if incomplete:
-        pass
-      elif prior_answer_basis is None and not (fired and basis == 'raw'):
-        asyncio.create_task(
-          _prefetch_answer(session_id, utterance_id, search_text, meeting_context, websocket, basis=basis,
-                           heard_text=formatted_original)
-        )
-      elif prior_answer_basis == 'raw' and basis == 'interpreted':
-        # 2.5초 안전망이 원문으로 먼저 찾았는데 정리문이 다르다 → 1회만 다시 찾는다.
-        asyncio.create_task(
-          _prefetch_answer(session_id, utterance_id, search_text, meeting_context, websocket, basis=basis,
-                           heard_text=formatted_original)
-        )
-
-    try:
-      await websocket.send_json({
-        'type': 'enrichment',
-        'utterance_id': utterance_id,
-        'formatted_original': formatted_original,
-        'translation': translation,
-        'is_question': final_is_question,
-        'detected_language': detected_language,
-        'out_of_scope': out_of_scope,
-      })
       if final_is_question:
+        _start_question_answer(session_id, utterance_id, formatted_original, interpreted, interpret_status,
+                               prior_answer_basis, meeting_context, websocket)
+
+      try:
         await websocket.send_json({
-          'type': 'question_interpreted',
+          'type': 'enrichment',
           'utterance_id': utterance_id,
-          'interpreted': interpreted,
-          'status': interpret_status,
-          'incomplete': bool(interpret_status == 'unclear' and is_incomplete_question(formatted_original)),
+          'formatted_original': formatted_original,
+          'translation': translation,
+          'is_question': final_is_question,
+          'detected_language': detected_language,
+          'out_of_scope': out_of_scope,
         })
-    except Exception:
-      pass
+        if final_is_question:
+          await _send_question_interpreted(websocket, utterance_id, formatted_original, interpreted, interpret_status)
+      except Exception:
+        pass
     if session_id in _heal_sessions and want_translate:
       failed = _heal_sessions.pop(session_id)
       asyncio.create_task(_heal_translations(session_id, websocket, failed))
@@ -448,6 +517,72 @@ async def _enrich_and_persist(
 FAST_PREFETCH_FALLBACK_SEC = 2.5
 # 안전망이 원문으로 이미 찾기 시작한 발화 — 정제가 늦게 끝나 정리문이 원문과 같으면 또 찾지 않는다.
 _raw_fallback_fired: set[tuple[int, int]] = set()
+
+
+async def _fast_question_path(session_id: int, websocket: WebSocket, utterance_id: int, transcript_text: str,
+                              dg_language: str | None, meeting_context: dict | None, verdict: QuestionVerdict, fast_t0: float):
+  """빠른 질문 판정 — 질문이면 카드를 바로 띄운다. 정제가 먼저 끝났으면 정제의 답을 따른다."""
+  try:
+    is_q = await detect_question_fast(transcript_text, language=dg_language)
+    if is_q:
+      # ↓ 두 줄 사이에 await 금지(QuestionVerdict)
+      verdict.fast = True
+      if verdict.refined is not None:
+        if verdict.refined == 'unconfirmed':
+          await _promote_late_question(session_id, websocket, utterance_id, verdict, meeting_context)
+        return
+      async with verdict.lock:
+        if verdict.refined is not None:
+          return   # 기다리는 사이 정제가 끝났다 — 내 값을 이미 본 정제가 정리한다
+        # DB 에 임시 is_question 마킹 + detected_questions row 생성
+        async with db_connect() as dbx:
+          await dbx.execute(
+            'UPDATE utterances SET is_question = 1 WHERE id = ? AND is_question = 0',
+            (utterance_id,),
+          )
+          # detected_questions 에 중복 방지 INSERT (발화당 1행 — 정제가 먼저 만들었으면 무시)
+          await dbx.execute('''
+            INSERT OR IGNORE INTO detected_questions (session_id, utterance_id, question_text)
+            SELECT ?, ?, ?
+            WHERE NOT EXISTS (
+              SELECT 1 FROM detected_questions
+              WHERE session_id = ? AND utterance_id = ?
+            )
+          ''', (session_id, utterance_id, transcript_text, session_id, utterance_id))
+          await dbx.commit()
+        # 프론트에 빠른 질문 카드 표시 (카드는 즉시)
+        try:
+          await websocket.send_json({
+            'type': 'quick_question',
+            'utterance_id': utterance_id,
+            'transcript': transcript_text,
+          })
+        except Exception:
+          pass
+      # 답 찾기는 정제(질문 정리)가 한다. 2.5초 안에 정리가 안 끝나면(느림·실패) 들린 그대로 찾는다 — 안전망.
+      await asyncio.sleep(max(0.0, FAST_PREFETCH_FALLBACK_SEC - (time.monotonic() - fast_t0)))
+      async with db_connect() as dbx:
+        cur = await dbx.execute(
+          '''SELECT interpret_status, answer_text FROM detected_questions
+             WHERE session_id = ? AND utterance_id = ?''',
+          (session_id, utterance_id),
+        )
+        r = await cur.fetchone()
+      # 안전망도 불완전 질문(짧음 + 지시어)에는 자동 답을 붙이지 않는다(Fable 완료 검증 비차단 지적).
+      #   «Will.» 처럼 한 낱말짜리도 막는다(Fable 2차 비차단 ③).
+      incomplete_raw = is_incomplete_question(transcript_text) and (
+        bool(_DEMONSTRATIVE_RE.search(transcript_text)) or len(transcript_text.split()) <= 1
+      )
+      if r and r[0] is None and not (r[1] or '').strip() and not incomplete_raw:
+        logger.info(f'fast_question_path: interpretation not ready in {FAST_PREFETCH_FALLBACK_SEC}s — raw prefetch utt={utterance_id}')
+        if len(_raw_fallback_fired) > 5000:
+          _raw_fallback_fired.clear()
+        _raw_fallback_fired.add((session_id, utterance_id))
+        asyncio.create_task(
+          _prefetch_answer(session_id, utterance_id, transcript_text, meeting_context, websocket, basis='raw')
+        )
+  except Exception as e:
+    logger.warning(f'fast_question_path failed utt={utterance_id}: {e}')
 
 
 async def _prefetch_answer(
@@ -1028,64 +1163,13 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
     # 상대 발화는 finalized 와 동시에 fast-path 실행 → 질문이면 카드만 즉시 띄운다.
     # 답 찾기는 enrichment(정제+번역+정확 판정+질문 정리)가 정리문으로 1회 — 2.5초 안에 안 끝나면 여기서 원문으로(안전망).
     fast_started = False
+    verdict = QuestionVerdict()
     try:
       # 실제 is_self 는 _commit 에서 이미 finalized_is_self 로 계산됨
       if not finalized_is_self:
         fast_t0 = time.monotonic()
-        async def _fast_question_path():
-          try:
-            is_q = await detect_question_fast(transcript_text, language=dg_language)
-            if is_q:
-              # DB 에 임시 is_question 마킹 + detected_questions row 생성
-              async with db_connect() as dbx:
-                await dbx.execute(
-                  'UPDATE utterances SET is_question = 1 WHERE id = ? AND is_question = 0',
-                  (utterance_id,),
-                )
-                # detected_questions 에 중복 방지 INSERT (발화당 1행 — 정제가 먼저 만들었으면 무시)
-                await dbx.execute('''
-                  INSERT OR IGNORE INTO detected_questions (session_id, utterance_id, question_text)
-                  SELECT ?, ?, ?
-                  WHERE NOT EXISTS (
-                    SELECT 1 FROM detected_questions
-                    WHERE session_id = ? AND utterance_id = ?
-                  )
-                ''', (session_id, utterance_id, transcript_text, session_id, utterance_id))
-                await dbx.commit()
-              # 프론트에 빠른 질문 카드 표시 (카드는 즉시)
-              try:
-                await websocket.send_json({
-                  'type': 'quick_question',
-                  'utterance_id': utterance_id,
-                  'transcript': transcript_text,
-                })
-              except Exception:
-                pass
-              # 답 찾기는 정제(질문 정리)가 한다. 2.5초 안에 정리가 안 끝나면(느림·실패) 들린 그대로 찾는다 — 안전망.
-              await asyncio.sleep(max(0.0, FAST_PREFETCH_FALLBACK_SEC - (time.monotonic() - fast_t0)))
-              async with db_connect() as dbx:
-                cur = await dbx.execute(
-                  '''SELECT interpret_status, answer_text FROM detected_questions
-                     WHERE session_id = ? AND utterance_id = ?''',
-                  (session_id, utterance_id),
-                )
-                r = await cur.fetchone()
-              # 안전망도 불완전 질문(짧음 + 지시어)에는 자동 답을 붙이지 않는다(Fable 완료 검증 비차단 지적).
-              #   «Will.» 처럼 한 낱말짜리도 막는다(Fable 2차 비차단 ③).
-              incomplete_raw = is_incomplete_question(transcript_text) and (
-                bool(_DEMONSTRATIVE_RE.search(transcript_text)) or len(transcript_text.split()) <= 1
-              )
-              if r and r[0] is None and not (r[1] or '').strip() and not incomplete_raw:
-                logger.info(f'fast_question_path: interpretation not ready in {FAST_PREFETCH_FALLBACK_SEC}s — raw prefetch utt={utterance_id}')
-                if len(_raw_fallback_fired) > 5000:
-                  _raw_fallback_fired.clear()
-                _raw_fallback_fired.add((session_id, utterance_id))
-                asyncio.create_task(
-                  _prefetch_answer(session_id, utterance_id, transcript_text, meeting_context, websocket, basis='raw')
-                )
-          except Exception as e:
-            logger.warning(f'fast_question_path failed utt={utterance_id}: {e}')
-        asyncio.create_task(_fast_question_path())
+        asyncio.create_task(_fast_question_path(
+          session_id, websocket, utterance_id, transcript_text, dg_language, meeting_context, verdict, fast_t0))
         fast_started = True
     except Exception as e:
       logger.warning(f'fast path schedule failed: {e}')
@@ -1098,6 +1182,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
         translate_enabled=translate_enabled,
         translation_language=translation_language,
         fixed_language=bool(n_mode and language),
+        verdict=verdict,
       )
 
     new_task = asyncio.create_task(_delayed_enrich())

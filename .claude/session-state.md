@@ -1,3 +1,10 @@
+### ✅ 묶음 2건 — Q note 질문 뒤에 말이 붙으면 카드가 사라지던 것 · 플랜 비교표 찌그러짐 (방 43480db2 · 2026-12-28 · [Opus] 구현 · [Fable] 질문 판정 설계+완료 검증 PASS)
+- Q note: 정제가 «아님» 이라 한 «질문? + 뒷말» 줄은 짧은 확인 호출을 한 번 더 한다 — 규칙 `.claude/rules/qnote.md` · 검사 `q-note/scripts/check_question_split.py`(`--ai` 1분). 신고 문장 정제 단독 2~7/30 → 30/30
+- 비교표: `PlanCompareTable.tsx` · 규칙 `.claude/rules/billing.md` · `run.js --suite plancompare` 실패 0 (화면이라 자체 검증)
+- Fable PASS 는 Q note 네 파일만 본 것이라 게이트 마커는 안 남겼다(다른 방 미검증 커밋까지 통과로 찍힌다)
+- 알려진 것(안 고침): 화면 빌드 타입 검사 정점 4,021MB(상한 4,096) — 곧 막힌다 · 정제가 스스로 질문이라 하는 오탐(«How are you? …»)은 그대로
+- 확인용 노트 100004036(ws6 owner)
+
 ### ✅ 관리자 — 워크스페이스에 할인·추가 옵션 넣기 (방 839320fa · 2026-12-28 · [Opus] 구현 · [Fable] 설계+완료 검증 PASS · 결정 D122·D123)
 - 정본 `docs/ADMIN_DISCOUNT_OPTIONS_DESIGN.md` · 규칙 `.claude/rules/billing.md` · 검사 `node dev-backend/scripts/check-admin-discount.js` · `run.js --suite admindiscount`
 - 배포 때 `migrate-admin-discount.js`(배포 스크립트에 실림 · PM2 reload 전). 옛 `POST /api/plan/:id/addons/apply` 는 없앴다
