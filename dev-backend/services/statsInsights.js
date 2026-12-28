@@ -59,9 +59,24 @@ const EXPENSE_CATEGORIES = {
   other:     { ko: '기타',     en: 'Other' },
 };
 
+// 비용(expenses) 분류 10종 — 코드는 `exp_` 접두(services/expenseLedger). 화면 이름은 qbill:expense.category 와 같은 말.
+const SPEND_CATEGORIES = {
+  outsourcing: { ko: '외주', en: 'Outsourcing' },
+  supplies: { ko: '소모품·사무용품', en: 'Supplies' },
+  software: { ko: '소프트웨어·구독', en: 'Software' },
+  rent: { ko: '임대·관리비', en: 'Rent & facilities' },
+  marketing: { ko: '광고·마케팅', en: 'Marketing' },
+  travel: { ko: '출장·교통', en: 'Travel' },
+  meals: { ko: '식대·접대', en: 'Meals' },
+  fees: { ko: '수수료·세무·법무', en: 'Fees' },
+  tax: { ko: '세금·공과금', en: 'Taxes & dues' },
+  other: { ko: '기타', en: 'Other' },
+};
+
 function expenseCategoryLabel(code, lang) {
   const L = pickLang(lang);
   const raw = String(code || '');
+  if (raw.startsWith('exp_')) return `${L === 'en' ? 'Expense' : '비용'} · ${SPEND_CATEGORIES[raw.slice(4)]?.[L] || raw.slice(4)}`;
   const isProject = raw.startsWith('project_');
   const key = isProject ? raw.slice('project_'.length) : raw;
   const base = EXPENSE_CATEGORIES[key]?.[L];

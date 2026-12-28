@@ -777,6 +777,50 @@
       "created_at",
       "updated_at"
     ],
+    "client_notice_optouts": [
+      "id",
+      "business_id",
+      "email_norm",
+      "source",
+      "cleared_at",
+      "created_at",
+      "updated_at"
+    ],
+    "client_notice_recipients": [
+      "id",
+      "notice_id",
+      "business_id",
+      "client_id",
+      "email",
+      "email_norm",
+      "display_name",
+      "status",
+      "reason",
+      "attempt",
+      "queued_at",
+      "claimed_at",
+      "sent_at",
+      "email_log_id",
+      "created_at",
+      "updated_at"
+    ],
+    "client_notices": [
+      "id",
+      "business_id",
+      "created_by",
+      "idempotency_key",
+      "subject",
+      "body",
+      "buttons",
+      "lang",
+      "status",
+      "stop_reason",
+      "recipient_count",
+      "promo_flag",
+      "finished_at",
+      "created_at",
+      "updated_at"
+    ],
     "client_stage_history": [
       "id",
       "business_id",
@@ -1747,6 +1791,28 @@
       "updated_at",
       "attempts"
     ],
+    "expenses": [
+      "id",
+      "business_id",
+      "project_id",
+      "incurred_on",
+      "vendor_name",
+      "vendor_biz_no",
+      "description",
+      "category",
+      "supply_amount",
+      "vat_amount",
+      "total_amount",
+      "currency",
+      "counted",
+      "exclude_reason",
+      "source",
+      "source_key",
+      "created_by",
+      "updated_by",
+      "created_at",
+      "updated_at"
+    ],
     "export_jobs": [
       "id",
       "user_id",
@@ -2137,7 +2203,8 @@
       "refunded_at",
       "recorded_by",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "bank_ref"
     ],
     "invoice_status_history": [
       "id",

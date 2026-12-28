@@ -1,3 +1,9 @@
+### ✅ 회계 연결 2단계 — 비용 탭·고정비·매입 자료 가져오기·통장 입금 대조 (방 45bd3ac2 · 2026-12-28 · [Opus] 구현 · [Fable] 설계+완료 검증 PASS · 결정 D119~D121)
+- 정본 `docs/EXPENSE_BANK_MATCH_DESIGN.md` · 규칙 `.claude/rules/qbill.md` · 검사 `node scripts/check-expense-bank.js` · `run.js --suite expensebank`
+- 배포 때 `migrate-expenses.js`(배포 스크립트에 실림)가 옛 비용 행 수를 찍는다 — 보고에 적는다. 운영 옛 행 수는 확인 못 함
+- 다음 할 일: 실제 은행·홈택스 엑셀을 한 번 써 본 뒤 칸 이름 사전 보태기(못 알아보면 칸 맞추기 화면이 뜬다) · ④ 이카운트 보내기는 쓰는 고객이 확인되기 전에는 하지 않는다
+- 확인용 자료: ws6 비용 3건 · 고정비 1건 · 청구서 INV-CHECK-7788(은하상사 770,000원)
+
 ### ✅ 요금제 화면 — «체험이 끝나도 잠기지 않음 · 기록 그대로» 를 Free 에서 Starter·Basic·Pro 카드로 (방 e35cd18d · 2026-12-28 · [Opus] · 자체 검증 · Fable 안 씀 — 문구 자리)
 - `pricingPage.trialKeep` 한 줄(ko/en) · `PricingPage.tsx`. 화면 6곳(3폭×ko/en) OK · 영어 브라우저로 /pricing 을 재면 영어로 열린다(i18nextLng 고정)
 

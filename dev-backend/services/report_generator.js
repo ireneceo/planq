@@ -88,7 +88,8 @@ async function collectTabs(businessId, period) {
   }
   const tasksTab = stats.buildTasksTab({ tasks, aiByTask, period: fullPeriod, prevAgg: null });
 
-  return { overview, tasks: tasksTab, profit, team, finance };
+  // 저장·공유되는 보고서는 보는 사람을 모른다 — 분류별 지출(인건비·임대료)은 싣지 않는다(대표 화면에만)
+  return { overview, tasks: tasksTab, profit, team, finance: require('./expenseLedger').hideExpenseDetail(finance) };
 }
 
 async function ensureReportsDir(businessId) {

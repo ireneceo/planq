@@ -458,7 +458,7 @@
     "dev-backend/routes/files.js": 1,
     "dev-backend/routes/invoice_cc.js": 1,
     "dev-backend/routes/invoice_chat.js": 1,
-    "dev-backend/routes/invoices.js": 4,
+    "dev-backend/routes/invoices.js": 3,
     "dev-backend/routes/join_admin.js": 1,
     "dev-backend/routes/kb.js": 1,
     "dev-backend/routes/mail_aliases.js": 1,
@@ -505,6 +505,7 @@
     "dev-backend/middleware/maintenance.js": 1,
     "dev-backend/middleware/permissions.js": 2,
     "dev-backend/middleware/visibility.js": 1,
-    "dev-backend/middleware/workspaceAlive.js": 1
+    "dev-backend/middleware/workspaceAlive.js": 1,
+    "dev-backend/utils/moneyOwner.js": 1
   }
 }

@@ -138,6 +138,7 @@ const WorkspaceTemplatePick = require('./WorkspaceTemplatePick');
 const BillEvent = require('./BillEvent');
 const OverheadItem = require('./OverheadItem');
 const ProjectExpense = require('./ProjectExpense');
+const Expense = require('./Expense');   // 나간 돈 한 건 — project_expenses 를 대신한다(2026-12-28)
 const Report = require('./Report');
 const ReportShare = require('./ReportShare');
 // ─── 플랫폼 문의 ───
@@ -902,6 +903,7 @@ module.exports = {
   BillEvent,
   OverheadItem,
   ProjectExpense,
+  Expense,
   Report,
   ReportShare,
   // 플랫폼 문의
@@ -1212,6 +1214,10 @@ Business.hasMany(OverheadItem, { as: 'overheadItems', foreignKey: 'business_id' 
 ProjectExpense.belongsTo(Project, { foreignKey: 'project_id', onDelete: 'CASCADE' });
 ProjectExpense.belongsTo(User, { as: 'creator', foreignKey: 'created_by' });
 Project.hasMany(ProjectExpense, { as: 'expenses', foreignKey: 'project_id' });
+
+// Expense — 비용(프로젝트 없으면 공통). 프로젝트를 지워도 쓴 돈은 남는다(공통으로)
+Expense.belongsTo(Business, { foreignKey: 'business_id' });
+Expense.belongsTo(Project, { foreignKey: 'project_id', onDelete: 'SET NULL' });
 
 // Report — 시점 고정 경영 보고서
 Report.belongsTo(Business, { foreignKey: 'business_id' });

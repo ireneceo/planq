@@ -12,6 +12,8 @@ import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { invoiceViewerOf, invoiceCapsOf } from './invoiceCaps';
 import InvoiceDetailDrawer from './InvoiceDetailDrawer';
 import InvoiceQuickButtons from './InvoiceQuickButtons';
+import BankMatchModal from './BankMatchModal';
+import ActionButton from '../../components/Common/ActionButton';
 import { useInvoicePayActions } from './useInvoicePayActions';
 import {
   listInvoices, formatMoney, installmentStatusColor,
@@ -42,6 +44,7 @@ export default function PaymentsTab() {
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+  const [bankOpen, setBankOpen] = useState(false);
 
   useEffect(() => {
     if (!businessId) { setLoading(false); return; }
@@ -93,6 +96,10 @@ export default function PaymentsTab() {
 
   return (
     <Wrap>
+      {viewer === 'owner' && businessId && (
+        <BankRow><ActionButton tone="secondary" size="sm" data-testid="bank-match-open" onClick={() => setBankOpen(true)}>{t('expense.bank.open')}</ActionButton></BankRow>
+      )}
+      {bankOpen && businessId && <BankMatchModal businessId={businessId} onClose={() => setBankOpen(false)} onDone={reload} />}
       <TabBar role="tablist">
         {(['upcoming', 'completed', 'all'] as PaymentTab[]).map(k => {
           const cnt = k === 'all' ? allRows.length :
@@ -215,6 +222,7 @@ function buildRows(invoices: ApiInvoice[]): FlatRow[] {
 }
 
 const Wrap = styled.div`display: flex; flex-direction: column; gap: 14px;`;
+const BankRow = styled.div`display: flex; justify-content: flex-end;`;
 const TabBar = styled.div`display: flex; gap: 4px; border-bottom: 1px solid #E2E8F0; padding: 0 4px;`;
 const TabBtn = styled.button<{ $active: boolean }>`
   display: inline-flex; align-items: center; gap: 6px;

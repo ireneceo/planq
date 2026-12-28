@@ -16,9 +16,8 @@ const { logAudit } = require('../services/auditService');
 const { XLSX_MIME } = require('../services/xlsxWriter');
 const hometax = require('../services/hometaxBulk');
 const { buildAccountingFile } = require('../services/accountingExport');
-const { assertInvoiceMutationOwner } = require('./invoices');
+const { moneyOwnerOnly: ownerOnly } = require('../utils/moneyOwner');
 
-const ownerOnly = (req, res, next) => { if (assertInvoiceMutationOwner(req, res)) next(); };
 const guard = (level) => [authenticateToken, checkBusinessAccess, requireMenu('qbill', level), ownerOnly];
 const run = (fn) => async (req, res, next) => {
   try { await fn(req, res, Number(req.params.businessId)); } catch (e) {

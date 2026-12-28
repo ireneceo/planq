@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import styled from 'styled-components';
 import { BarChart, Bar, LineChart, Line, Legend, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { fetchTab, type RangePreset, type StatsSegment } from '../../../services/insights';
 import {
@@ -22,6 +23,7 @@ interface Data {
   // category 는 내부 코드(rent·project_travel…), category_label 은 서버가 요청자 언어로 붙인 라벨.
   // 코드를 그대로 그리면 화면에 `project_saas` 가 보인다 — 표시는 언제나 label 우선.
   expenses_by_category: { category: string; amount: number; category_label?: string }[];
+  expenses_hidden?: boolean;   // 분류별 지출은 대표에게만 — 서버가 비워 보낸다
   insights: { severity: string; title: string; value: string; hint?: string; action_label?: string; action_link?: string }[];
 }
 
@@ -98,7 +100,10 @@ const FinanceTab: React.FC<{ businessId: number; range: RangePreset; segment?: S
       <SectionLabel style={{ marginTop: 24 }}>{t('finance.chart.expenses.title', '카테고리별 지출')}</SectionLabel>
       <ChartCard>
         {data.expenses_by_category.length === 0 ? (
-          <ChartEmpty>{t('finance.chart.expenses.empty', '비용·고정비를 등록하면 표시됩니다')}</ChartEmpty>
+          <ChartEmpty>
+            {data.expenses_hidden ? t('finance.chart.expenses.hidden') : t('finance.chart.expenses.empty', '비용·고정비를 등록하면 표시됩니다')}
+            {!data.expenses_hidden && <ExpenseLink type="button" data-testid="finance-add-expense" onClick={() => navigate('/bills?tab=expenses')}>{t('finance.chart.expenses.add')}</ExpenseLink>}
+          </ChartEmpty>
         ) : (
           <ResponsiveContainer width="100%" height={320}>
             <BarChart data={expenseRows.slice(0, 10)} margin={{ top: 16, right: 24, bottom: 8, left: 8 }}>
@@ -123,7 +128,7 @@ const FinanceTab: React.FC<{ businessId: number; range: RangePreset; segment?: S
         </DownloadBtn>
       </SectionRow>
       {data.expenses_by_category.length === 0 ? (
-        <ChartCard><ChartEmpty>{t('finance.table.empty', '데이터가 없습니다')}</ChartEmpty></ChartCard>
+        <ChartCard><ChartEmpty>{data.expenses_hidden ? t('finance.chart.expenses.hidden') : t('finance.table.empty', '데이터가 없습니다')}</ChartEmpty></ChartCard>
       ) : (
         <TableWrap>
           <Table>
@@ -149,3 +154,5 @@ const FinanceTab: React.FC<{ businessId: number; range: RangePreset; segment?: S
 };
 
 export default FinanceTab;
+
+const ExpenseLink = styled.button`display: block; margin: 8px auto 0; border: none; background: none; padding: 0; color: #0F766E; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer;`;

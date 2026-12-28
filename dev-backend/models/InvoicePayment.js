@@ -29,6 +29,8 @@ InvoicePayment.init({
   // 환불
   refunded_amount: { type: DataTypes.DECIMAL(14, 2), defaultValue: 0 },
   refunded_at: { type: DataTypes.DATE, allowNull: true },
+  // 통장 입금 줄의 지문 — 같은 입금을 두 청구에 쓰지 않게(services/bankMatch). 결제 취소로 이 행이 지워지면 다시 제안된다.
+  bank_ref: { type: DataTypes.STRING(40), allowNull: true },
   recorded_by: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'users', key: 'id' } },
 }, {
   sequelize,
@@ -39,6 +41,7 @@ InvoicePayment.init({
     { fields: ['invoice_id'] },
     { fields: ['installment_id'] },
     { fields: ['pg_transaction_id'] },
+    { fields: ['bank_ref'], name: 'idx_invoice_payments_bank_ref' },
   ],
 });
 

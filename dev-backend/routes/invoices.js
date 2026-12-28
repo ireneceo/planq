@@ -65,15 +65,7 @@ function invoiceSignal(inv) {
 // 사이클 N+5 — PERMISSION_MATRIX §5.10 재무 mutation 가드.
 // invoice 발행·결제 마킹·세금계산서·환불·삭제는 owner OR platform_admin 만. member 차단.
 // (draft 생성/편집은 별개 — checkBusinessAccess 통과한 member 도 허용)
-function assertInvoiceMutationOwner(req, res) {
-  const ok = req.businessRole === 'owner' || req.user?.platform_role === 'platform_admin';
-  if (!ok) {
-    // 코드만 보낸다 — 문장을 실으면 화면이 그대로 띄워 한국어 설정에서도 영어가 나왔다(2026-10-16). 화면이 qbill:errors.ownerOnly 로 옮긴다.
-    errorResponse(res, 'owner_only', 403);
-    return false;
-  }
-  return true;
-}
+const { assertInvoiceMutationOwner } = require('../utils/moneyOwner');   // 비용·입금 대조와 같은 술어
 
 // #77 — 발행 증빙 첨부 파일 검증. 워크스페이스 소유 + 미삭제 File 만 허용(cross-tenant 차단).
 // body.file_id 없으면 undefined 반환(update 미포함 → 재마킹 시 기존 파일 보존).

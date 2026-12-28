@@ -5,6 +5,11 @@ paths:
   - "dev-backend/services/receipt*"
   - "dev-backend/services/hometaxBulk.js"
   - "dev-backend/services/accountingExport.js"
+  - "dev-backend/services/expenseLedger.js"
+  - "dev-backend/services/bankMatch.js"
+  - "dev-backend/services/purchaseImport.js"
+  - "dev-backend/services/tableImport.js"
+  - "dev-backend/routes/expenses.js"
   - "dev-frontend/src/pages/QBill/**"
   - "dev-frontend/src/components/QBill/**"
 ---
@@ -88,3 +93,12 @@ paths:
 - 번호 저장은 기존 `mark-tax-invoice` 를 줄마다(`notify_customer:false` — 홈택스가 고객에게 직접 메일). 6문 전부 대표 전용.
 - 엑셀은 `services/xlsxWriter`(archiver, 쓰기 전용). exceljs 는 딸려 오는 unzipper 가 높음 등급 취약이라 쓰지 않는다. DATEONLY 는 `dateOnlyOf` 를 거친다.
 - 고치면 `node scripts/check-hometax-bulk.js`(검산 15사례 + 실호출, 개발 DB, 끝에 지움). 양식이 바뀌면 `services/hometax/form-normal.json` 을 공식 파일에서 다시 뽑는다.
+
+## 비용·매입 가져오기·통장 입금 대조 (2026-12-28 · `docs/EXPENSE_BANK_MATCH_DESIGN.md` · D119~D121)
+- **비용을 세는 식은 `services/expenseLedger` 한 곳** — 개요·수익성·재무 탭이 같은 함수를 쓴다. 통계 쪽에 새 합계 식을 만들지 않는다. 금액은 부가세 포함, `counted=false` 는 세지 않는다.
+- 비용·고정비·가져오기·통장 대조 문은 전부 대표 전용(`utils/moneyOwner.moneyOwnerOnly`). 분류별 지출은 대표가 아니면 `hideExpenseDetail` 로 비운다(화면·PDF 둘 다, 메일 보고서는 항상).
+- **통장 내역은 어디에도 저장·기록하지 않는다** — 표는 multipart 로만 받는다(JSON 본문이면 공용 글자 검사가 앞부분을 로그에 남긴다). 붙여 넣는 칸에 초안 저장을 붙이지 않는다.
+- 입금 확정은 손으로 [결제 완료]와 같은 길(`services/invoicePayments`)만. 같은 입금 줄은 `invoice_payments.bank_ref` 로 두 번 반영을 막는다. 전액일 때만 — 부분 입금은 «금액 다름».
+- «확실» 만 미리 고른다. 후보·묶음은 사람이 고른다.
+- 홈택스에서 가져온 줄의 금액·날짜·거래처는 못 고친다. 은행·홈택스 칸 이름은 실물로 확인하지 못했다 — 칸 맞추기 화면을 빼지 않는다.
+- 고치면 `node scripts/check-expense-bank.js`(검산 + 실호출) · `node scripts/e2e/run.js --suite expensebank`(3폭).

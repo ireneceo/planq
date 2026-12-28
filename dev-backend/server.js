@@ -747,7 +747,9 @@ app.use('/api/invoices', require('./routes/invoice_cc'));            // 꼬리 /
 app.use('/api/invoices', require('./routes/invoice_dates'));         // 꼬리 /dates 만(보낸 청구서 날짜 고치기) — invoices.js 보다 먼저
 app.use('/api/invoices', require('./routes/invoice_receipt_settings')); // 꼬리 /receipt-issue-mode·/receipt-timing·/payer-label 만 — invoices.js 보다 먼저
 app.use('/api/invoices', require('./routes/invoice_exports'));       // /exports/… 만(회계용 엑셀·홈택스 일괄발급 파일) — invoices.js 보다 먼저
+app.use('/api/invoices', require('./routes/invoice_bank_match'));    // /bank-match/… 만(통장 입금 대조) — invoices.js 보다 먼저
 app.use('/api/invoices', require('./routes/invoices'));
+app.use('/api/expenses', require('./routes/expenses'));              // 비용·고정비·매입 가져오기(대표 전용)
 app.use('/api/client-subscriptions', require('./routes/client_subscriptions'));
 app.use('/api/docs', require('./routes/docs'));
 app.use('/api/api-tokens', require('./routes/api_tokens'));   // #D-4 — MCP 외부 토큰 관리

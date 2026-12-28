@@ -982,6 +982,9 @@ sync_database() {
   #   + 세율 칸 DECIMAL(4,3)→(5,4) 넓히기(따로) + 월정액 세율 백필(지금 청구되는 세율). 멱등. 청구서·회차 금액 해시 전후 같지 않으면 멈춘다.
   #   ★ 코드보다 먼저 — 모델이 새 칸을 SELECT 한다(docs/TAX_SETTINGS_DESIGN.md §5).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-tax-mode.js 2>&1 | tail -8"
+  # 2026-12-28 비용·입금 대조 — expenses 표 + invoice_payments.bank_ref + 옛 project_expenses 복사(멱등, docs/EXPENSE_BANK_MATCH_DESIGN.md §2.4).
+  #   ★ 코드보다 먼저 — 결제 원장 모델이 bank_ref 를 SELECT 한다(없으면 결제·통계 500). 배포 보고에 «옛 n행 · 옮긴 것 n행» 을 적는다.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-expenses.js 2>&1 | tail -4"
   # 2026-10-23 사람별 즐겨찾기·직접 정렬 — user_entity_prefs 표(멱등, 백필 없음, docs/PROJECT_PREFS_DESIGN.md).
   #   ★ 코드보다 먼저 — 프로젝트 목록(GET /api/projects)이 이 표를 읽는다(없으면 목록 500).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-user-entity-prefs.js 2>&1 | tail -4"

@@ -8,7 +8,8 @@
       "invoices": "Invoices",
       "payments": "Payments",
       "taxInvoices": "Receipts",
-      "settings": "Settings"
+      "settings": "Settings",
+      "expenses": "Expenses"
     }
   },
   "overview": {
@@ -1582,5 +1583,219 @@
       "unit_count": "You can include 1 to 100.",
       "not_found": "The file was not found."
     }
+  },
+  "expense": {
+    "add": "Add expense",
+    "edit": "Edit expense",
+    "delete": "Delete",
+    "deleteAsk": "Delete the expense {{name}} {{amount}}? This cannot be undone.",
+    "date": "Date",
+    "total": "Amount paid (total)",
+    "vatIncluded": "Includes 10% VAT",
+    "vat": "VAT",
+    "supplyPart": "Net {{amount}}",
+    "vatPart": "VAT {{amount}}",
+    "vendor": "Vendor",
+    "description": "Description",
+    "categoryLabel": "Category",
+    "project": "Project",
+    "noProject": "No project",
+    "countIt": "Count as an expense",
+    "importedLocked": "Amounts and dates imported from Hometax can't be edited",
+    "search": "Search vendor or description",
+    "filter": "Filters",
+    "onlyExcluded": "Excluded only ({{n}})",
+    "summary": "Total {{amount}} · {{n}} items",
+    "noMatch": "No expenses match",
+    "more": "Show {{n}} more",
+    "tooMany": "{{n}} items in total. Narrow the period or category.",
+    "empty": "No expenses this month yet",
+    "emptyDesc": "Adding expenses brings the profit in Insights closer to reality",
+    "vatBasis": "Revenue and expenses both include VAT.",
+    "fromHometax": "Hometax",
+    "view": {
+      "expenses": "Expenses",
+      "overheads": "Fixed costs"
+    },
+    "period": {
+      "month": "This month",
+      "prev": "Last month",
+      "year": "This year",
+      "all": "All time"
+    },
+    "excluded": {
+      "overhead": "Already in fixed costs",
+      "not_expense": "Not an expense"
+    },
+    "category": {
+      "outsourcing": "Outsourcing",
+      "supplies": "Supplies",
+      "software": "Software",
+      "rent": "Rent & facilities",
+      "marketing": "Marketing",
+      "travel": "Travel",
+      "meals": "Meals",
+      "fees": "Fees",
+      "tax": "Taxes & dues",
+      "other": "Other"
+    },
+    "overhead": {
+      "add": "Add fixed cost",
+      "edit": "Edit fixed cost",
+      "deleteAsk": "Delete the fixed cost {{name}}? It will also drop out of past profit figures. For a cost that has ended, set an end date instead.",
+      "hint": "Costs that repeat monthly, quarterly or yearly. Insights spreads them by day.",
+      "empty": "No fixed costs yet",
+      "emptyDesc": "Enter repeating costs such as rent, subscriptions and payroll once",
+      "monthly": "Monthly total {{amount}}",
+      "ended": "Ended",
+      "payrollHint": "Enter payroll as one line with the total amount.",
+      "name": "Name",
+      "amount": "Amount",
+      "amountHint": "What you actually pay, including VAT",
+      "cycleLabel": "Cycle",
+      "from": "Start date",
+      "to": "End date",
+      "fromAny": "From the beginning",
+      "toAny": "Ongoing",
+      "clearDates": "Clear dates",
+      "cycle": {
+        "monthly": "Monthly",
+        "quarterly": "Quarterly",
+        "yearly": "Yearly"
+      },
+      "category": {
+        "payroll": "Payroll",
+        "rent": "Rent",
+        "saas": "Subscriptions",
+        "legal": "Tax & legal",
+        "benefits": "Benefits",
+        "marketing": "Marketing",
+        "other": "Other"
+      }
+    },
+    "table": {
+      "paste": "Paste",
+      "file": "Excel file",
+      "pastePlaceholder": "Copy the table in Excel and paste it here, including the row with column names",
+      "pickFile": "Choose an Excel file (.xlsx)",
+      "read": "Read",
+      "back": "Back",
+      "close": "Close",
+      "none": "None",
+      "line": "Row {{n}}",
+      "header": "Row with column names",
+      "mapHint": "We couldn't recognize the columns. Tell us which column is which. The same table will be read as is next time.",
+      "stillNot": "Couldn't read it with the chosen columns. Please check again.",
+      "guide": {
+        "purchase": "Download your purchase tax invoice list from Hometax as Excel, then paste the table or choose the file.",
+        "bank": "Download the transaction history from your bank as Excel, then paste the table or choose the file."
+      },
+      "role": {
+        "purchase": {
+          "date": "Issue date",
+          "approval": "Approval no.",
+          "vendor_no": "Supplier business no.",
+          "vendor_name": "Supplier name",
+          "supply": "Net amount",
+          "vat": "VAT",
+          "total": "Total",
+          "item": "Item"
+        },
+        "bank": {
+          "date": "Date",
+          "time": "Time",
+          "deposit": "Deposit",
+          "withdraw": "Withdrawal",
+          "amount": "Amount (single column)",
+          "kind": "Deposit/withdrawal type",
+          "balance": "Balance",
+          "text": "Payer or memo"
+        }
+      }
+    },
+    "import": {
+      "open": "Import purchases",
+      "title": "Import purchases",
+      "nothing": "Nothing new to save.",
+      "sameAsManual": "Looks like a manual entry",
+      "asLast": "Same as last time",
+      "totalDiffers": "Total differs",
+      "save": "Save {{n}}",
+      "result": "Saved as expenses {{created}} · Saved as excluded {{excluded}} · Already saved {{exists}} · Skipped {{skipped}}",
+      "action": {
+        "add": "Add as expense",
+        "overhead": "Already in fixed costs",
+        "not_expense": "Not an expense",
+        "skip": "Skip"
+      },
+      "count": {
+        "read": "Read {{n}}",
+        "fresh": "New {{n}}",
+        "exists": "Already saved {{n}}",
+        "same": "Looks like a manual entry {{n}}",
+        "bad": "Unreadable {{n}}",
+        "zero": "Zero {{n}}",
+        "remembered": "Same as last time {{n}}"
+      }
+    },
+    "bank": {
+      "open": "Match bank deposits",
+      "title": "Match bank deposits",
+      "privacy": "Your bank history is not stored. Only deposits are read, and only the payer name of confirmed deposits is kept as a memo.",
+      "counts": "{{n}} deposits · {{out}} withdrawals ignored · {{bad}} unreadable",
+      "nothing": "No deposits found.",
+      "choose": "Choose the invoice",
+      "due": "Due {{date}}",
+      "duplicate": "Two or more deposits fit this invoice",
+      "diff": "Difference {{amount}}",
+      "clash": "The same invoice is chosen for two deposits. Keep only one.",
+      "apply": "Confirm {{n}} · {{amount}}",
+      "confirm": "Confirm payments",
+      "ask": "Confirm {{n}} payments, {{amount}} in total.\nInvoices will be marked as paid and the invoice cards in client chats will change. No email is sent.",
+      "result": "Confirmed {{n}} payments, {{amount}}.",
+      "group": {
+        "sure": "Certain",
+        "candidate": "Needs a check",
+        "bundle": "Combined payment",
+        "amount_differs": "Amount differs",
+        "none": "Not found",
+        "paid": "Already paid",
+        "used": "Already matched"
+      },
+      "groupHint": {
+        "sure": "Number or name and the amount all match",
+        "candidate": "The amount matches but it isn't certain",
+        "bundle": "Looks like several invoices paid at once",
+        "amount_differs": "Only full payments can be confirmed",
+        "none": "No matching invoice",
+        "paid": "You already confirmed this payment by hand",
+        "used": "Confirmed on this screen before"
+      },
+      "skip": {
+        "changed": "The invoice changed in the meantime",
+        "already_paid": "This invoice is already paid",
+        "already_used": "This deposit was already confirmed",
+        "partial": "Only part of the combined payment was confirmed. Please check the invoices",
+        "failed": "Couldn't be processed"
+      }
+    },
+    "err": {
+      "failed": "Something went wrong. Please try again shortly.",
+      "failedCode": "Something went wrong ({{code}})",
+      "invalid_amount": "Check the amount. KRW can't have decimals, and VAT can't exceed the total.",
+      "invalid_date": "Check the date.",
+      "invalid_category": "Choose a category.",
+      "invalid_project": "That project can't be found.",
+      "name_required": "Enter a name.",
+      "not_found": "This item was already deleted.",
+      "too_large": "The data is too large. Split the period and try again (up to 5,000 rows).",
+      "unreadable_file": "This file can't be read. Open it in Excel, copy the table and paste it.",
+      "empty_input": "There is nothing to read.",
+      "looks_like_sales": "This looks like a sales list. Please use the purchase list.",
+      "krw_only": "Available only for workspaces whose base currency is KRW.",
+      "busy": "Payments are being confirmed in another window. Please try again shortly.",
+      "invalid_items": "No rows were chosen, or there are too many."
+    },
+    "save": "Save"
   }
 }

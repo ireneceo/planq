@@ -110,9 +110,10 @@ async function notifyOwnerCardPaid({ invoice, label, amount, io }) {
  * @param {number} markedByUserId  수동=요청자 / 카드결제(webhook)=null(system)
  * @param {'bank_transfer'|'stripe'} method
  * @param {string|null} pgTransactionId  Stripe PaymentIntent id (installment 에 기록)
+ * @param {string|null} bankRef  통장 입금 줄 지문(입금 대조로 확인한 건만) · ledgerMemo — 원장에만 적는 메모(회차의 payer_memo 는 안 건드림)
  * @param {object|null} io  socket.io 인스턴스 (business room broadcast)
  */
-async function markInstallmentPaid({ businessId, invoiceId, installmentId, paidAt, payerMemo, markedByUserId = null, method = 'bank_transfer', pgTransactionId = null, io = null, source = 'manual', actor = null }) {
+async function markInstallmentPaid({ businessId, invoiceId, installmentId, paidAt, payerMemo, markedByUserId = null, method = 'bank_transfer', pgTransactionId = null, io = null, source = 'manual', actor = null, bankRef = null, ledgerMemo = null }) {
   const t = await sequelize.transaction();
   let invoice, inst, prevStatus, newStatus, paidSum, totalSum;
   try {
@@ -167,7 +168,8 @@ async function markInstallmentPaid({ businessId, invoiceId, installmentId, paidA
       paid_at: paidAt || new Date(),
       currency: invoice.currency || 'KRW',
       recorded_by: markedByUserId,
-      memo: payerMemo || null,
+      memo: ledgerMemo || payerMemo || null,
+      bank_ref: bankRef || null,
       ...toPaymentFields(method, pgTransactionId),
     }, { transaction: t });
 
@@ -179,7 +181,7 @@ async function markInstallmentPaid({ businessId, invoiceId, installmentId, paidA
       newValue: {
         invoice_id: invoice.id, installment_no: inst.installment_no, method,
         pg_provider: pgTransactionId ? 'stripe' : null, pg_transaction_id: pgTransactionId || null,
-        amount: Number(inst.amount), source, invoice_status: newStatus,
+        amount: Number(inst.amount), source, invoice_status: newStatus, ...(bankRef ? { bank_ref: bankRef } : {}),
       },
     }, { transaction: t });
 
@@ -215,7 +217,7 @@ async function markInstallmentPaid({ businessId, invoiceId, installmentId, paidA
  *   분할은 markInstallmentPaid, 단일은 이 함수. 멱등(이미 paid 면 alreadyPaid).
  *   부작용은 PATCH /:id/status(paid) 라우트와 동일.
  */
-async function markInvoicePaid({ businessId, invoiceId, paidAt, markedByUserId = null, method = 'bank_transfer', pgTransactionId = null, io = null, source = 'manual', actor = null }) {
+async function markInvoicePaid({ businessId, invoiceId, paidAt, markedByUserId = null, method = 'bank_transfer', pgTransactionId = null, io = null, source = 'manual', actor = null, bankRef = null, ledgerMemo = null }) {
   // ★ 트랜잭션 신설(R1) — 원래는 트랜잭션이 없어 invoice.update 와 payment.create 를 원자화할 수 없었다.
   //   FOR UPDATE 락(R2)으로 Stripe 2이벤트 동시 도착 시 payment 이중 생성 방지.
   const t = await sequelize.transaction();
@@ -242,6 +244,8 @@ async function markInvoicePaid({ businessId, invoiceId, paidAt, markedByUserId =
       paid_at: paidAt || new Date(),
       currency: invoice.currency || 'KRW',
       recorded_by: markedByUserId,
+      memo: ledgerMemo || null,
+      bank_ref: bankRef || null,
       ...toPaymentFields(method, pgTransactionId),
     }, { transaction: t });
 
@@ -251,7 +255,7 @@ async function markInvoicePaid({ businessId, invoiceId, paidAt, markedByUserId =
       ipAddress: (actor && actor.ip) || null,
       newValue: {
         from: prevStatus, method, pg_provider: pgTransactionId ? 'stripe' : null,
-        pg_transaction_id: pgTransactionId || null, amount: Number(invoice.grand_total), source,
+        pg_transaction_id: pgTransactionId || null, amount: Number(invoice.grand_total), source, ...(bankRef ? { bank_ref: bankRef } : {}),
       },
     }, { transaction: t });
 

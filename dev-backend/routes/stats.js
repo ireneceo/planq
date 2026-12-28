@@ -20,6 +20,13 @@ const stats = require('../services/stats');
 // 인사이트 카드 문구는 서버가 **수신자 언어로** 해석한다 (services/statsInsights.js 헤더 참조).
 // stats.js 는 코드+원시값만 담고, 문자열이 되는 곳은 여기 한 곳이다.
 const { localizeTab } = require('../services/statsInsights');
+const { hideExpenseDetail } = require('../services/expenseLedger');
+const { isMoneyOwner } = require('../utils/moneyOwner');
+// 분류별 지출은 대표에게만(화면·PDF 같은 문) — 합계·이익은 종전대로
+const financeTab = async (req, period) => {
+  const full = await stats.buildFinanceTab(req.businessId, period, parseSegment(req.query));
+  return isMoneyOwner(req) ? full : hideExpenseDetail(full);
+};
 const { getMemberNameMap } = require('../services/displayName');
 const { requireMenu } = require('../middleware/menu_permission');
 const { buildEntryFunnel } = require('../services/entryFunnel');
@@ -218,7 +225,7 @@ router.get('/:businessId/team', authenticateToken, checkBusinessAccess, requireM
 router.get('/:businessId/finance', authenticateToken, checkBusinessAccess, requireMenu('insights', 'read'), async (req, res, next) => {
   try {
     const period = parsePeriod(req.query);
-    const data = await stats.buildFinanceTab(req.businessId, period, parseSegment(req.query));
+    const data = await financeTab(req, period);
     return sendTab(req, res, data);
   } catch (err) { next(err); }
 });
@@ -344,7 +351,7 @@ router.get('/:businessId/:tab/pdf', authenticateToken, checkBusinessAccess, requ
     else if (tab === 'overview') data = await stats.buildOverviewTab(businessId, period);
     else if (tab === 'profit') data = await stats.buildProfitTab(businessId, period, segment);
     else if (tab === 'team') data = await stats.buildTeamTab(businessId, period, segment);
-    else if (tab === 'finance') data = await stats.buildFinanceTab(businessId, period, segment);
+    else if (tab === 'finance') data = await financeTab(req, period);
     else data = await buildEntryFunnel(businessId, period);
     const meta = data && data._meta;
     data = localizeTab(data, lang);

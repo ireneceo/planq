@@ -8,13 +8,17 @@ import OverviewTab from './OverviewTab';
 import InvoicesTab from './InvoicesTab';
 import PaymentsTab from './PaymentsTab';
 import TaxInvoicesTab from './TaxInvoicesTab';
+import ExpensesTab from './ExpensesTab';
+import { invoiceViewerOf } from './invoiceCaps';
 import { apiFetch } from '../../contexts/AuthContext';
 import { onSocket } from '../../services/socket';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 
-type Tab = 'overview' | 'invoices' | 'payments' | 'tax-invoices';
+type Tab = 'overview' | 'invoices' | 'payments' | 'tax-invoices' | 'expenses';
 
 const ALL_TABS: Tab[] = ['overview', 'invoices', 'payments', 'tax-invoices'];
+// 비용(임대료·급여 총액·거래처)은 대표에게만 — 서버도 대표 전용이다(routes/expenses)
+const OWNER_TABS: Tab[] = [...ALL_TABS, 'expenses'];
 // client 시점에는 owner 의 운영 메트릭 탭(overview)을 숨기고 받은 청구서 위주.
 const CLIENT_TABS: Tab[] = ['invoices', 'payments', 'tax-invoices'];
 
@@ -29,7 +33,8 @@ export default function QBillPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isClient = user?.business_role === 'client';
-  const TABS = useMemo<Tab[]>(() => (isClient ? CLIENT_TABS : ALL_TABS), [isClient]);
+  const isOwner = invoiceViewerOf(user) === 'owner';
+  const TABS = useMemo<Tab[]>(() => (isClient ? CLIENT_TABS : isOwner ? OWNER_TABS : ALL_TABS), [isClient, isOwner]);
 
   // 레거시 ?tab=settings 진입 → 통합 설정으로 자동 redirect
   useEffect(() => {
@@ -112,6 +117,7 @@ export default function QBillPage() {
         {tab === 'invoices' && <InvoicesTab />}
         {tab === 'payments' && <PaymentsTab />}
         {tab === 'tax-invoices' && <TaxInvoicesTab />}
+        {tab === 'expenses' && <ExpensesTab />}
       </Body>
     </PageShell>
   );

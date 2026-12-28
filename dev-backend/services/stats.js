@@ -10,6 +10,7 @@ const { getMemberCostMap, computeLaborCost } = require('./memberCost');
 // 인사이트 카드 문구는 **여기서 만들지 않는다** — 코드+원시값만 담고
 // 응답 경계(routes/stats.js · report_generator.js)가 수신자 언어로 해석한다.
 // 이유와 계약은 services/statsInsights.js 헤더 참조.
+const ledger = require('./expenseLedger');
 const { ins, money, num, hours: hoursFmt, expenseCat } = require('./statsInsights');
 
 // MAPE = mean of |est - actual| / actual (0 < actual)
@@ -532,8 +533,7 @@ async function buildDashboardKpis(businessId, period, prevPeriod) {
 }
 
 async function buildOverviewTab(businessId, period) {
-  const { Invoice, OverheadItem } = require('../models');
-
+  const { Invoice } = require('../models');
   const fromDt = new Date(period.from + ' 00:00:00');
   const toDt = new Date(period.to + ' 23:59:59');
   const home = await getHomeCurrency(businessId);
@@ -552,22 +552,9 @@ async function buildOverviewTab(businessId, period) {
   const overdue = issuedInvoices.filter((i) => i.status === 'overdue' && (i.currency || 'KRW') === home)
     .reduce((s, i) => s + (Number(i.grand_total || 0) - Number(i.paid_amount || 0)), 0);
 
-  // 고정비 추정 — 월정 OverheadItem 합계 × (기간/30일)
-  const overheads = await OverheadItem.findAll({
-    where: { business_id: businessId, [Op.or]: [{ ends_at: null }, { ends_at: { [Op.gte]: period.from } }] },
-    attributes: ['amount', 'cycle'],
-  });
-  const monthly = overheads.reduce((s, o) => {
-    const a = Number(o.amount || 0);
-    if (o.cycle === 'yearly') return s + a / 12;
-    if (o.cycle === 'quarterly') return s + a / 3;
-    return s + a;
-  }, 0);
-  const days = Math.max(1, (toDt - fromDt) / 86400000);
-  const overheadAlloc = (monthly / 30) * days;
-
-  // 영업이익 = 매출 − 고정비 (단순 모델, 노동비는 hourly_rate 미입력 시 0)
-  const profit = revenue - overheadAlloc;
+  // 이익 = 매출 − 총비용(고정비 몫 + 비용). 식은 services/expenseLedger 한 곳 — 재무 탭과 같은 값(노동비는 여기서 안 셈)
+  const costs = await ledger.costSummary(businessId, { from: period.from, to: period.to, home });
+  const profit = revenue - costs.total;
 
 
   // 가동률 / 실현율 — Tasks 데이터 재사용 (단순화: 모든 task 의 actual_hours 합계 / 가용시간 합계)
@@ -599,11 +586,9 @@ async function buildOverviewTab(businessId, period) {
   const utilization = availableHours > 0 ? (actualHours / availableHours) * 100 : null;
 
   // 12개월 매출/이익 추이 — 월별 (대시보드 그래프와 같은 함수)
-  const trend = (await monthlyRevenueSeries(businessId, home, 12)).map((m) => ({
-    month: m.month,
-    revenue: m.revenue,
-    profit: m.revenue - (monthly / 30) * m.days,
-  }));
+  const series = await monthlyRevenueSeries(businessId, home, 12);
+  const trendCosts = await ledger.monthlyCosts(businessId, { months: ledger.monthsBack(new Date().toISOString().slice(0, 10), 12), home });
+  const trend = series.map((m) => ({ month: m.month, revenue: m.revenue, profit: m.revenue - (trendCosts[m.month] || 0) }));
 
   const insights = [];
   if (overdue > 0) insights.push(ins('overview_overdue', { amount: money(overdue, home) }));
@@ -639,7 +624,7 @@ async function buildOverviewTab(businessId, period) {
 // ──────────────────────────────────────────────
 // segment: 'client'(고객 프로젝트 P&L, 기본) | 'internal'(내부 투자 시간·원가 뷰) | 'all'(둘 다, 단 수익성 KPI 는 고객만)
 async function buildProfitTab(businessId, period, segment = 'client') {
-  const { Project, Invoice, InvoicePayment, Task, ProjectExpense, OverheadItem } = require('../models');
+  const { Project, Invoice, InvoicePayment, Task } = require('../models');
   const fromDt = new Date(period.from + ' 00:00:00');
   const toDt = new Date(period.to + ' 23:59:59');
   const home = await getHomeCurrency(businessId);
@@ -743,15 +728,8 @@ async function buildProfitTab(businessId, period, segment = 'client') {
   // 멤버별 시간당 원가 — services/memberCost.js 단일 원천 (월급 환산도 거기서, memberCapacity 재사용)
   const costMap = await getMemberCostMap(businessId);
 
-  // 직접비 (ProjectExpense)
-  const expenses = await ProjectExpense.findAll({
-    where: { project_id: { [Op.in]: projectIds }, incurred_at: { [Op.between]: [period.from, period.to] } },
-    attributes: ['project_id', 'amount'],
-  });
-  const directCostByProject = {};
-  for (const e of expenses) {
-    directCostByProject[e.project_id] = (directCostByProject[e.project_id] || 0) + Number(e.amount || 0);
-  }
+  // 직접비 — 그 프로젝트에 붙은 비용(부가세 포함). 공통 비용은 프로젝트에 나누지 않는다.
+  const directCostByProject = await ledger.directByProject(businessId, { from: period.from, to: period.to, home });
 
   // 행 빌드
   const rows = projects.map((p) => {
@@ -1189,13 +1167,9 @@ async function buildTeamTab(businessId, period, segment = 'client') {
 // Finance (비용·재무) 탭
 // ──────────────────────────────────────────────
 async function buildFinanceTab(businessId, period, segment = 'client') {
-  const { Invoice, InvoicePayment, OverheadItem, ProjectExpense } = require('../models');
+  const { Invoice, InvoicePayment } = require('../models');
   const fromDt = new Date(period.from + ' 00:00:00');
   const toDt = new Date(period.to + ' 23:59:59');
-  // 직접비 프로젝트 kind 필터 — 기본(client) 이면 내부 프로젝트 직접비 제외(매출0인데 원가만 잡혀 마진 왜곡 차단).
-  const expenseProjKind = segment === 'client' ? { kind: 'client' }
-    : segment === 'internal' ? { kind: 'internal' } : {};
-
   const home = await getHomeCurrency(businessId);
   const payments = await InvoicePayment.findAll({
     where: { paid_at: { [Op.between]: [fromDt, toDt] } },
@@ -1209,46 +1183,13 @@ async function buildFinanceTab(businessId, period, segment = 'client') {
   // 미수금 (current overdue) — 홈 통화만, 외화는 분리 · 대시보드와 한 함수(computeReceivable)
   const { rows: overdueInvoices, receivable, receivableForeign } = await computeReceivable(businessId, home);
 
-  // 고정비 (월정 기준 기간 분배)
-  const overheads = await OverheadItem.findAll({
-    where: { business_id: businessId, [Op.or]: [{ ends_at: null }, { ends_at: { [Op.gte]: period.from } }] },
-    attributes: ['category', 'name', 'amount', 'cycle'],
-  });
-  const days = Math.max(1, (toDt - fromDt) / 86400000);
-  const overheadAlloc = overheads.reduce((s, o) => {
-    const a = Number(o.amount || 0);
-    const monthly = o.cycle === 'yearly' ? a / 12 : o.cycle === 'quarterly' ? a / 3 : a;
-    return s + (monthly / 30) * days;
-  }, 0);
-
-  // 직접비 (프로젝트 kind 세그먼트 반영)
-  const directs = await ProjectExpense.findAll({
-    include: [{ model: require('../models').Project, where: { business_id: businessId, ...expenseProjKind }, attributes: ['id'] }],
-    where: { incurred_at: { [Op.between]: [period.from, period.to] } },
-    attributes: ['category', 'amount', 'incurred_at'],
-  });
-  const directCost = directs.reduce((s, e) => s + Number(e.amount || 0), 0);
-
-  const totalCost = overheadAlloc + directCost;
+  // 비용 — services/expenseLedger 한 곳(고정비 몫 + 비용). 세그먼트가 고객이면 내부 프로젝트 비용은 뺀다(매출 0 인데 원가만 잡혀 마진이 틀어진다).
+  const costs = await ledger.costSummary(businessId, { from: period.from, to: period.to, segment, home });
+  const totalCost = costs.total;
   const profit = revenue - totalCost;
   const margin = revenue > 0 ? (profit / revenue) * 100 : null;
 
-  // 카테고리별 지출 (overhead category + project expense category 합계)
-  const categoryMap = {};
-  for (const o of overheads) {
-    const a = Number(o.amount || 0);
-    const monthly = o.cycle === 'yearly' ? a / 12 : o.cycle === 'quarterly' ? a / 3 : a;
-    const alloc = (monthly / 30) * days;
-    const k = o.category || 'other';
-    categoryMap[k] = (categoryMap[k] || 0) + alloc;
-  }
-  for (const e of directs) {
-    const k = `project_${e.category || 'other'}`;
-    categoryMap[k] = (categoryMap[k] || 0) + Number(e.amount || 0);
-  }
-  const expensesByCategory = Object.entries(categoryMap).map(([category, amount]) => ({
-    category, amount: Math.round(amount),
-  })).sort((a, b) => b.amount - a.amount);
+  const expensesByCategory = costs.by_category;
 
   const insights = [];
   if (margin != null && margin < 0) insights.push(ins('finance_negative_margin', { pct: margin.toFixed(1) }));
@@ -1264,32 +1205,20 @@ async function buildFinanceTab(businessId, period, segment = 'client') {
 
   // 12개월 매출·비용·이익 추이 (Overview 매출추이와 상보 — Finance 는 비용 분해 강조)
   const ym = (x) => new Date(x).toISOString().slice(0, 7);
-  const monthlyOverhead = overheads.reduce((s, o) => {
-    const a = Number(o.amount || 0);
-    return s + (o.cycle === 'yearly' ? a / 12 : o.cycle === 'quarterly' ? a / 3 : a);
-  }, 0);
-  const trendStart = new Date(toDt.getFullYear(), toDt.getMonth() - 11, 1);
-  const [trendPays, trendDirects] = await Promise.all([
+  const months = ledger.monthsBack(period.to, 12);
+  const [trendPays, monthCosts] = await Promise.all([
     InvoicePayment.findAll({
-      where: { paid_at: { [Op.gte]: trendStart } },
+      where: { paid_at: { [Op.between]: [new Date(months[0].from + ' 00:00:00'), toDt] } },
       include: [{ model: Invoice, where: { business_id: businessId }, attributes: ['currency'] }],
       attributes: ['amount', 'refunded_amount', 'paid_at'],
     }),
-    ProjectExpense.findAll({
-      include: [{ model: require('../models').Project, where: { business_id: businessId }, attributes: [] }],
-      where: { incurred_at: { [Op.gte]: trendStart.toISOString().slice(0, 10) } },
-      attributes: ['amount', 'incurred_at'],
-    }),
+    ledger.monthlyCosts(businessId, { months, segment, home }),
   ]);
-  const costTrend = [];
-  for (let i = 11; i >= 0; i--) {
-    const m = new Date(toDt.getFullYear(), toDt.getMonth() - i, 1);
-    const key = m.toISOString().slice(0, 7);
-    const rev = trendPays.filter(p => ym(p.paid_at) === key && (p.Invoice?.currency || 'KRW') === home).reduce((s, p) => s + netPay(p), 0);
-    const dc = trendDirects.filter(e => ym(e.incurred_at) === key).reduce((s, e) => s + Number(e.amount || 0), 0);
-    const cost = monthlyOverhead + dc;
-    costTrend.push({ month: key, revenue: Math.round(rev), cost: Math.round(cost), profit: Math.round(rev - cost) });
-  }
+  const costTrend = months.map(({ month }) => {
+    const rev = trendPays.filter((p) => ym(p.paid_at) === month && (p.Invoice?.currency || 'KRW') === home).reduce((sum, p) => sum + netPay(p), 0);
+    const cost = monthCosts[month];
+    return { month, revenue: Math.round(rev), cost: Math.round(cost), profit: Math.round(rev - cost) };
+  });
 
   return {
     period: { from: period.from, to: period.to, label: period.label },
@@ -1301,7 +1230,7 @@ async function buildFinanceTab(businessId, period, segment = 'client') {
       profit: { value: Math.round(profit), prev: null, delta_pct: null },
       margin_pct: { value: margin == null ? null : Number(margin.toFixed(1)), prev: null, delta_pct: null },
       receivable: { value: Math.round(receivable), prev: null, delta_pct: null, by_currency: receivableForeign },
-      overhead: { value: Math.round(overheadAlloc), prev: null, delta_pct: null },
+      overhead: { value: Math.round(costs.overhead), prev: null, delta_pct: null },
     },
     expenses_by_category: expensesByCategory,
     insights: insights.slice(0, 3),

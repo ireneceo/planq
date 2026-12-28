@@ -40,6 +40,8 @@ paths:
 
 **Q Bill 홈택스 파일 (1):** **tax_invoice_exports** (2026-12-28 신규 — 홈택스 일괄발급 엑셀에 담은 세금계산서 한 단위 = 한 줄. batch_key·invoice_id·installment_id·open_key(UNIQUE, 풀면 NULL)·written_date·supply·vat·receipt_code·cells(59칸 사본)·released_at. FK 없음 — 청구서를 지워도 남는다. 상태는 `services/hometaxBulk` 가 파생. 새 표는 sync-database 가 모델로 만든다)
 
+
+**Q Bill 비용 (1):** **expenses** (2026-12-28 신규 — 나간 돈 한 건 = 한 줄. 부가세 포함 total_amount = supply + vat · counted(통계에 세는가)·exclude_reason(overhead|not_expense) · source(manual|hometax|legacy)+source_key UNIQUE(같은 매입 자료 두 번 방지) · 옛 project_expenses 는 더 읽지 않는다, `migrate-expenses.js` 가 옮김) · invoice_payments.bank_ref(통장 줄 열쇠 — 같은 입금 두 번 반영 방지)
 > **Q Bill 청구서 ↔ 출처 연결 (2026-04-27):** `invoices.source_post_id INT FK posts(id)` — 계약/견적/SOW/제안 post 참조 (1:N, 한 출처로 여러 회차 청구 가능). `Invoice.belongsTo(Post, as: 'sourcePost')` association.
 >
 > **Q Bill 워크스페이스 청구 설정 (2026-04-27):** `businesses.default_due_days INT default 14`, `businesses.default_currency VARCHAR(3) default 'KRW'` — 청구서 발행 모달에서 자동 prefill. PUT `/api/businesses/:id/billing` 으로 인라인 편집 (`/business/settings/billing` 통합 설정).
