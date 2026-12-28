@@ -1,3 +1,8 @@
+### ✅ 개발완료 12-29 — 12/27 밤~12/28 묶음 (방 ef41cbe0 · [Opus])
+- 새 소식 1.70.42 ↔ 도움말·소개 문장 대조 끝(고칠 것 없음, 이유는 `dev-backend/wiki-freshness.json`) · 배포 게이트 미리보기 통과 · 테넌트 검사 실패 0
+- 게이트 마커는 안 썼다 — 되돌리기 어려운 변경은 방마다 따로 Fable 판정(`docs/FABLE_GATE_QUEUE.md`), 전체를 한 번에 본 판정은 없다
+- 다음 할 일: 배포(처리방침 1.8 때문에 1/4 전) → 구글봇 한국어 확인 → SEO 2단계(아래 «나중에»)
+
 ### ✅ SEO 1단계 — 공개 주소는 주소가 언어를 정한다 + lab·entry·영어·도움말 방문 집계 (방 ef41cbe0 · 2026-12-28 · [Opus] 구현 · [Fable] 설계 · Fable 완료 검증 안 함(설계가 «기계로 갈림» 판정) — 자체 검증)
 - Irene «권고대로»: D127(주소가 언어)·D128(그룹웨어라 안 부름 · 비교 글 4주는 운영 반영일부터)·D129(lab·entry 는 표식+집계)
 - 검사 `run.js --suite kofirst`(대조군 KOFIRST_BASE=https://planq.kr KOFIRST_ONLY=bot = 10곳 전부 빨강). 규칙 rules/seo-landing.md
