@@ -1,0 +1,112 @@
+{
+  "version": "1.70.42",
+  "date": "2026-12-28",
+  "_auto": true,
+  "_range": "9e8274a4..325e213b",
+  "summary": {
+    "ko": "Q bill 회계용 엑셀·Q sales 문의 후보 탭·메일·Drive·통계 등 사용성을 전반적으로 다듬었습니다.",
+    "en": "Added accounting Excel in Q bill, a new lead candidate tab in Q sale, and improved email, Drive, and analytics usability across PlanQ."
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "Q bill에서 회계용 엑셀·홈택스 파일 내려받기",
+        "body": "Q bill 청구 목록에서 회계용 엑셀과 홈택스 일괄발급용 무료 파일을 바로 내려받을 수 있습니다. 회계 정리와 신고 준비를 한 번에 처리하세요."
+      },
+      "en": {
+        "title": "Download accounting Excel and Hometax batch files in Q bill",
+        "body": "From the Q bill billing list, you can now download an accounting-ready Excel file and a free Hometax batch-issuing file. Handle bookkeeping and tax filing prep in one place."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q sales «문의 후보» 탭으로 상담할 메일만 골라 관리",
+        "body": "Q sales에 «문의 후보» 탭이 생겼습니다. 확인한 메일만 상담·고객으로 이어지고, 90일이 지난 사람은 자동으로 접어 둡니다. 후보에서 빼도 메일 원본은 그대로 남습니다."
+      },
+      "en": {
+        "title": "Manage only qualified inquiries with the new Q sales “Lead candidates” tab",
+        "body": "Q sales now has a “Lead candidates” tab. Only reviewed emails move on to consultation or customer stages, and people older than 90 days are folded away. Removing a candidate does not delete the original email."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q mail 임시저장 여러 개, 초안별로 AI 보내기",
+        "body": "Q mail에서 새 메일 임시저장을 여러 개 둘 수 있습니다. AI로 메일을 보낼 때도 각 초안별로 선택해 보낼 수 있어, 내용이 섞이지 않습니다."
+      },
+      "en": {
+        "title": "Multiple drafts in Q mail and AI sending per draft",
+        "body": "Q mail now supports multiple drafts for a new email. When using AI to send, you can choose which draft to use so different versions stay separate and organized."
+      }
+    },
+    {
+      "ko": {
+        "title": "문서·업무·메일·지식·PDF 글 모양을 한 번에 통일",
+        "body": "문서·업무·메일·지식·공개 화면·PDF의 제목, 줄간격, 문단 간격을 하나의 서식으로 맞췄습니다. 메일을 보낼 때 사라지던 빈 줄도 그대로 유지됩니다."
+      },
+      "en": {
+        "title": "Unified text styling across docs, tasks, mail, knowledge, and PDFs",
+        "body": "Titles, line spacing, and paragraph spacing are now consistent across documents, tasks, mail, knowledge pages, public views, and PDFs. Blank lines in outgoing emails are preserved instead of disappearing."
+      }
+    },
+    {
+      "ko": {
+        "title": "Cue가 한 번에 여러 업무 만들고 진행 상황을 보여줍니다",
+        "body": "Cue에게 요청한 개수만큼 업무를 한 번에 목록으로 만들고, 생성된 업무 상태를 대화 안에서 바로 볼 수 있습니다. 아직은 예약 생성 요청은 지원하지 않고 기록만 남깁니다."
+      },
+      "en": {
+        "title": "Cue creates multiple tasks at once and shows their status in chat",
+        "body": "Cue can now create as many tasks as you request in one go and show their current status directly in the conversation. Scheduling future task creation is not yet available and is only recorded for now."
+      }
+    },
+    {
+      "ko": {
+        "title": "«내 AI» 이름과 Cue 패널에서의 실행 선택",
+        "body": "직원마다 자기 전용 «내 AI» 이름을 쓸 수 있고, «Cue에게 맡기기» 창에서 Cue 대신 «내 AI로 실행»을 두 번째 선택지로 고를 수 있습니다. 기본값은 꺼진 상태입니다."
+      },
+      "en": {
+        "title": "Personal “My AI” name and execution choice in the Cue panel",
+        "body": "Each member can now have a personal “My AI” name, and in the “Ask Cue” panel you can choose “Run with My AI” as an alternative to Cue. This option is off by default."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q mail·Drive 첨부 안정성 개선",
+        "body": "보낸메일에서 헤더가 없는 메일에 마우스를 올려도 멈추지 않고, PlanQ 발송용 메일함에서도 직접 쓴 메일을 가져옵니다. Drive 첨부는 파일 이름과 아이콘이 보이고 여러 개를 골라도 빠지지 않으며, 연결이 끊기면 «다시 연결» 안내로 바로 복구할 수 있습니다."
+      },
+      "en": {
+        "title": "More reliable Q mail and Drive attachments",
+        "body": "Sent mail no longer freezes when hovering over messages without headers, and even in sending mailboxes, manually written emails are imported. Drive attachments now show file names and icons, keep all selected files, and clearly prompt “Reconnect” when the Drive link is broken."
+      }
+    },
+    {
+      "ko": {
+        "title": "통계·보고서 수치와 화면 표시를 일치",
+        "body": "업무 통계에서 생성 개수와 리드타임이 비어 보이던 문제를 고치고, «평균 리드타임 (p50)»을 «리드타임 중앙값 (p50)»으로 바꿨습니다. 첫 응답 중앙값도 실제 화면과 PDF에서 같은 값으로 보입니다."
+      },
+      "en": {
+        "title": "Consistent numbers and labels in analytics and reports",
+        "body": "Task analytics now correctly show created counts and lead time instead of empty values, and “Average lead time (p50)” is renamed to “Lead time median (p50).” First-response medians now match between the screen and exported PDFs."
+      }
+    },
+    {
+      "ko": {
+        "title": "그 밖의 개선: 앱·업무·노트 사용성 다듬기",
+        "body": "데스크탑 앱에서 안 풀리던 «전환 중» 표식과 하위 메뉴 표시를 고치고, 프로젝트·업무 화면의 잘리던 제목과 지표 배치를 정리했습니다. Q note 공개 노트에서는 적은 글·자료·답이 만든 사람에게만 보이도록 조정했습니다."
+      },
+      "en": {
+        "title": "Other improvements: app, task, and note usability",
+        "body": "The desktop app no longer gets stuck on “Switching” and now shows submenus correctly, while project and task views have cleaner titles and metric layouts. In Q note, small pieces of content in public notes are now visible only to the creator for a clearer shared view."
+      }
+    },
+    {
+      "ko": {
+        "title": "보안과 안정성 강화",
+        "body": "데이터를 더 안전하게 지키도록 보안과 안정성을 강화했습니다."
+      },
+      "en": {
+        "title": "Security and stability improvements",
+        "body": "We strengthened security and stability to keep your data safer."
+      }
+    }
+  ]
+}
