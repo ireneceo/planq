@@ -594,7 +594,7 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
             events={viewEvents}
             onSelectEvent={selectFromView}
             onSelectDate={handleSelectDate}
-            onCreateAt={handleCreateAt}
+            onCreateAt={handleCreateAt} onCreate={handleOpenNew}
             loading={loading}
           />
         )}

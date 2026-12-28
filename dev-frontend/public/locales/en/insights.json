@@ -314,7 +314,7 @@
     "recent": "Recent reports",
     "empty": {
       "title": "No reports yet",
-      "hint": "Use the buttons below to generate one immediately, or wait for the monthly auto-generation."
+      "hint": "Use the buttons above to generate one immediately, or wait for the monthly auto-generation."
     },
     "gen": {
       "btnMonthly": "Generate last month",

@@ -368,6 +368,7 @@ const MailPage: React.FC = () => {
       : t('folders.badgePending', { n, defaultValue: '처리할 것 {{n}}건' }) as string
   ), [t]);
   const [accounts, setAccounts] = useState<MailAccount[]>([]);
+  const [accountsReady, setAccountsReady] = useState(false);   // 받기 전·실패를 «연결된 계정 없음» 으로 읽지 않는다
   // 좌측 리스트 폭 — 우측 패널처럼 드래그로 조절 (제목이 길면 300px 는 답답하다)
   // 훅은 콜백(IIFE) 안에서 부르지 않는다 — 동작은 같지만 eslint rules-of-hooks 위반이고,
   //   나중에 그 IIFE 에 조건이 붙는 순간 훅 순서가 깨진다(React #310). 직접 호출로 편다.
@@ -880,12 +881,14 @@ const MailPage: React.FC = () => {
   }, [businessId, folder, addressMode, accountFilter, qDebounced, filterQuery, loadingMore, hasMore, listKey, unreadOnly]);
 
   // 메일 계정 목록 (회사/개인 그룹 + unread)
+  const noMailAccount = accountsReady && accounts.length === 0;
+  const openMailAccounts = () => goMainOr('/business/settings/mail-accounts', navigate);
   const loadAccounts = useCallback(async () => {
     if (!businessId) return;
     try {
       const r = await apiFetch(`/api/businesses/${businessId}/mail-accounts`);
       const j = await r.json();
-      if (j.success) setAccounts(j.data || []);
+      if (j.success) { setAccounts(j.data || []); setAccountsReady(true); }
     } catch { /* silent — 계정 그룹은 부가 */ }
   }, [businessId]);
 
@@ -2852,7 +2855,7 @@ const MailPage: React.FC = () => {
               <Spinner />
               {t('loading', { defaultValue: '불러오는 중…' }) as string}
             </Loading>
-          ) : (accounts.length === 0 && !qDebounced) ? (
+          ) : (noMailAccount && !qDebounced) ? (
             /* 운영 #55 — 연결된 메일 계정이 없을 때: 어디서·어떻게 가져오는지 명확히 안내 + 연결 CTA */
             <EmptyList>
               <EmptyIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -2860,7 +2863,7 @@ const MailPage: React.FC = () => {
               </EmptyIcon>
               <EmptyText>{t('noAccount.title', { defaultValue: '아직 연결된 메일 계정이 없어요' }) as string}</EmptyText>
               <NoAcctHint>{t('noAccount.desc', { defaultValue: 'Gmail 또는 IMAP 메일 계정을 연결하면 Q mail에서 받은 메일을 함께 보고 답장할 수 있어요. 여러 계정을 연결하면 주소별로도 볼 수 있어요.' }) as string}</NoAcctHint>
-              <NoAcctBtn type="button" onClick={() => goMainOr('/business/settings/mail-accounts', navigate)}>
+              <NoAcctBtn type="button" onClick={openMailAccounts}>
                 {t('noAccount.cta', { defaultValue: '메일 계정 연결하기' }) as string}
               </NoAcctBtn>
             </EmptyList>
@@ -3095,16 +3098,12 @@ const MailPage: React.FC = () => {
                   <rect x="2" y="4" width="20" height="16" rx="2" /><path d="M22 6l-10 7L2 6" />
                 </svg>
               )}
-              title={t('empty.title', { defaultValue: '메일에서 시작해 보세요' }) as string}
-              /* #204 — 좁은 화면에는 "왼쪽 목록" 이 없다(리스트가 오버레이 드로어). 문구가 거짓이
-                 되지 않도록 뷰포트별로 안내를 나눈다. */
-              description={`${t('empty.line1', { defaultValue: '고객 문의 · 견적 요청 · 계약 회신 — 대화의 절반은 메일에서 옵니다.' }) as string}\n${
-                viewportNarrow
-                  ? (t('empty.line2Narrow', { defaultValue: '위 목록 열기 버튼으로 메일을 선택하거나, 새 메일을 보내보세요.' }) as string)
-                  : (t('empty.line2', { defaultValue: '왼쪽 목록에서 메일을 선택하거나, 새 메일을 보내보세요.' }) as string)
-              }`}
-              ctaLabel={accounts.length > 0 ? (t('compose.new', { defaultValue: '새 메일' }) as string) : undefined}
-              onCta={accounts.length > 0 ? openNewCompose : undefined}
+              title={t(noMailAccount ? 'noAccount.title' : 'empty.title') as string}
+              /* #204 — 좁은 화면에는 "왼쪽 목록" 이 없다(리스트가 오버레이 드로어). 문구가 거짓이 되지 않도록 뷰포트별로 나눈다. */
+              description={noMailAccount ? t('noAccount.desc') as string
+                : `${t('empty.line1') as string}\n${t(viewportNarrow ? 'empty.line2Narrow' : 'empty.line2') as string}`}
+              ctaLabel={noMailAccount ? t('noAccount.cta') as string : accounts.length > 0 ? t('compose.new') as string : undefined}
+              onCta={noMailAccount ? openMailAccounts : openNewCompose}
             />
           ) : (
             <>

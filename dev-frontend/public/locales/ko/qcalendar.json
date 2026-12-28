@@ -253,7 +253,7 @@
   },
   "agenda": {
     "empty": "이 달에는 일정이 없습니다",
-    "emptyHint": "새 일정 버튼으로 일정을 추가해 보세요",
+    "emptyHint": "미팅·마감·개인 일정을 여기에 모아 보세요",
     "todayDivider": "오늘",
     "addOnDay": "이 날짜에 일정 추가",
     "noneToday": "일정 없음",

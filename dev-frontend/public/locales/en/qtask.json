@@ -485,7 +485,8 @@
     "title": "Start your first task",
     "line1": "Receive requests, assign, and deliver results —",
     "line2": "all connected in one screen.",
-    "askCue": "Cue"
+    "watchingTitle": "No tasks you're following",
+    "watchingDesc": "Tasks where someone added you as a watcher appear here."
   },
   "candidate": {
     "missingTitle": "Couldn't find this task candidate in the current workspace",

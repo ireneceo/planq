@@ -54,6 +54,7 @@ import TemplateSelectModal from '../../components/QTask/TemplateSelectModal';
 import CueTaskBar from '../../components/QTask/CueTaskBar';
 import AiActionButton from '../../components/Common/AiActionButton';
 import EmptyState from '../../components/Common/EmptyState';
+import TaskListEmpty from '../../components/QTask/TaskListEmpty';
 import { StatusGlyph } from '../../components/Common/Icons';
 import SearchBox from '../../components/Common/SearchBox';
 import HighlightText from '../../components/Common/HighlightText';
@@ -89,7 +90,6 @@ import OpenTaskPopoutButton from '../../components/QTask/OpenTaskPopoutButton';
 import { useMenuReset } from '../../hooks/useMenuReset';
 import TagManageModal from '../../components/QTask/TagManageModal';
 import { usePanelStack } from '../../hooks/usePanelStack';
-import { askCue } from '../../utils/cueAsk';
 import { isEnterAction } from '../../utils/imeKey';
 import { afterPress } from '../../utils/afterPress';
 import ImportanceChip from '../../components/QTask/ImportanceChip';
@@ -399,6 +399,7 @@ const QTaskPage:React.FC=()=>{
   const[statusFilter,setStatusFilter]=useState('');
   // Cue 에이전트(내 PC) — 꺼지면 아래 셋은 쓰이지 않는다(조각도 안 실림)
   const cueAgentOn=useCueAgentEnabled();
+  const[cueFilterKey,setCueFilterKey]=useState(0);   // «필터 지우기» 가 Cue 필터를 처음으로 되돌린다
   const[cueIds,setCueIds]=useState<Set<number>|null>(null);   // 필터 «Cue» 가 고른 업무 id(null = 거르지 않음)
   const cueHandoff=useCueHandoff(bizId,{onDone:({taskId,task})=>{ if(task) setAllTasks(prev=>prev.map(x=>x.id===taskId?{...x,...task}:x) as never[]); }});
   // #250 — 태그 필터. ★ 이 값은 `filtered`(보기 옵션) 에만 들어간다.
@@ -1901,6 +1902,16 @@ const QTaskPage:React.FC=()=>{
                 </Chip>
               )}
   </>);
+  const taskListEmpty=(
+    <TaskListEmpty
+      filtered={!!search.trim()||!!statusFilter||!!cueIds||tagFilter!=null||(scope==='workspace'&&assigneeFilter!=null)}
+      onClearFilter={()=>{setSearch('');setStatusFilter('');setTagFilter(null);setAssigneeFilter(null);setCueFilterKey(k=>k+1);}}
+      watching={scope==='mine'&&tab==='watching'}
+      requesting={scope==='mine'&&tab==='requested'}
+      onAdd={()=>openAddForm(false,{assigneeId:tab==='requested'?null:myId})}
+      onAddWithCue={()=>setAiOpen(true)}
+    />
+  );
   const addActions=(<>
             <AiActionButton
               testId="qtask-ai-open"
@@ -2103,7 +2114,7 @@ const QTaskPage:React.FC=()=>{
               );
             })()}
             <FilterGroup $open={phoneFiltersOpen} data-testid="qtask-filter-group">
-            {cueAgentOn && <CueTaskFilter onIdsChange={setCueIds} />}
+            {cueAgentOn && <CueTaskFilter key={cueFilterKey} onIdsChange={setCueIds} />}
             <div style={{minWidth:140}}>
               <PlanQSelect size="sm" isClearable
                 placeholder={t('filter.allStatus','All status')}
@@ -2791,30 +2802,7 @@ const QTaskPage:React.FC=()=>{
           )}
           {!loadError&&filtered.length===0&&!(tab==='week'&&myHoldCount>0)&&!(isClient&&scope==='mine'&&(tab==='today'||tab==='week'))&&(
             <EmptyCenterWrap>
-            <EmptyState
-              icon={
-                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9 11l3 3L22 4" />
-                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-                </svg>
-              }
-              title={t('empty.title','업무를 시작해 보세요')}
-              description={<>
-                {t('empty.line1','요청을 받고, 배정하고, 결과까지')}
-                <br />
-                {t('empty.line2','한 화면에서 실행으로 연결됩니다.')}
-              </>}
-              ctaLabel={scope==='mine'&&tab==='requested'?t('add.reqBtn','요청 추가'):t('add.btn','업무 추가')}
-              ctaIcon={
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                  <line x1="12" y1="5" x2="12" y2="19" />
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                </svg>
-              }
-              onCta={()=>openAddForm(false,{assigneeId:tab==='requested'?null:myId})}
-              secondaryCtaLabel={t('empty.askCue','Cue')}
-              onSecondaryCta={()=>askCue(t('help.cuePrefill') as string)}
-            />
+            {taskListEmpty}
             </EmptyCenterWrap>
           )}
           {filtered.length>0&&!addingTask&&<BottomAddLink type="button" data-testid="task-add-below"
@@ -2840,19 +2828,7 @@ const QTaskPage:React.FC=()=>{
                 if(visibleCols.length===0){
                   return (
                     <KanbanEmptyBoard>
-                      <EmptyState
-                        icon={
-                          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M9 11l3 3L22 4" />
-                            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-                          </svg>
-                        }
-                        title={t('empty.title','업무를 시작해 보세요')}
-                        description={<>{t('empty.line1','요청을 받고, 배정하고, 결과까지')}<br />{t('empty.line2','한 화면에서 실행으로 연결됩니다.')}</>}
-                        ctaLabel={scope==='mine'&&tab==='requested'?t('add.reqBtn','요청 추가'):t('add.btn','업무 추가')}
-                        ctaIcon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>}
-                        onCta={()=>openAddForm(false,{assigneeId:tab==='requested'?null:myId})}
-                      />
+                      {taskListEmpty}
                     </KanbanEmptyBoard>
                   );
                 }

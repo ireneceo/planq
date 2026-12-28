@@ -176,6 +176,7 @@
     "system": "Default"
   },
   "empty": {
+    "listTitle": "No documents yet",
     "clientTitle": "No shared documents yet",
     "clientLine": "Documents shared with you appear here",
     "title": "Start a document",

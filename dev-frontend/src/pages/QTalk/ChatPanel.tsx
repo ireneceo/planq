@@ -1552,8 +1552,11 @@ const ChatPanel: React.FC<Props> = ({
               <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
             </svg>
           }
-          title={t('chat.noChannel', '대화 채널이 없습니다')}
-          description={t('chat.noChannelDesc', '좌측에서 채널을 선택하거나 새 채널을 만드세요.')}
+          title={t('chat.noChannel', '아직 대화방이 없어요')}
+          description={onOpenNewChat ? t('chat.noChannelDesc', '이 프로젝트에서 이야기할 대화방을 만들어 보세요.') : t('chat.noChannelDescClient', '대화방이 생기면 여기에 보여요.')}
+          ctaLabel={onOpenNewChat ? t('chat.noProjectCta', '새 대화 시작') : undefined}
+          onCta={onOpenNewChat}
+          ctaTestId="chat-empty-new"
         />
       </Container>
     );

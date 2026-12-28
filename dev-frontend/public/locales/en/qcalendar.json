@@ -253,7 +253,7 @@
   },
   "agenda": {
     "empty": "No events this month",
-    "emptyHint": "Add one with the New event button",
+    "emptyHint": "Keep meetings, deadlines and personal events together here",
     "todayDivider": "Today",
     "addOnDay": "Add event on this day",
     "noneToday": "No events",

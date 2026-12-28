@@ -35,7 +35,7 @@ import { fetchLinkedPosts } from '../../services/projectRefs';
 import OverflowMenu, { type OverflowItem } from '../Common/OverflowMenu';
 import AttachmentField from '../Common/AttachmentField';
 import CategoryCombobox from '../Common/CategoryCombobox';
-import EmptyState from '../Common/EmptyState';
+import { NewDocMenu, DocsEmpty, type NewDocKind } from './newDocMenu';
 import { uploadMyFile, uploadProjectFile, updateFileVisibility } from '../../services/files';
 import { TrashedAttachmentRow, HiddenAttachNote } from './TrashedAttachmentRow';
 import { LinkedPdfBtn, DlIcon, OpenIcon, AttachText } from './LinkedDocPdfBtn';
@@ -102,7 +102,7 @@ import { useDocWebView } from './DocWebView';   // 페이지 블록 문서 «웹
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { BP } from '../../theme/breakpoints';
 import {
-  PrintOnlyTitle, Layout, Sidebar, TitleGroup, HeaderBtnRow, NewBtn, NewBtnWrap, NewDropdown, NewItem, NewItemTitle, NewItemDesc, ModalBackdrop, ModalDialog, ModalHead, ModalTitle, ModalClose, ModalBody, ModalSub, TplGrid, TplCard, TplCardIcon, TplBadgeSys, TplSearchInput, PinDot, ParentLink, SaveTplField, SaveTplLabel, SaveTplError, ModalFooter, TplCardBody, TplCardName, TplCardDesc, Empty, SearchWrap, FilterSection, FilterGroupLabel, Chip, Count, ColorDot, AddCatBtn, NewCatInput, RowList, RowItem, RowPinBtn, RowTitle, RowPreview, CardPreview, CardAuthor, RowVisChip, SectionGap, AiRegenRow, KindToggle, KindBtn, ShareMini, RowMeta, Dim, Content, StickyBands, StickyPanelHeader, Body, EditBody, TitleInput, AutoSaveMark, WideOnly, PhoneOnly, AutoSaveText, DraftTag, SignTag, ViewMeta, MetaLeft, MetaRight, AiEditDoneBar, AiEditUndoBtn, AiEditCloseBtn, MetaActions, HeaderActions, PinTag, ProjectTag, CategoryTag, MetaField, MetaRow, VisibilityChip, ShareTag, CategoryMini, AttachSection, AttachTitle, AttachScopeHint, AttachList, AttachRow, RemoveBtn, CatActions, CatIconBtn, ErrorBar, DescAddBtn, DescToggleHeader, DescBoxLabel, DescChevron, PrimaryBtn, LeaveBlockedNote, SecondaryBtn, TitleRow, MobileBackBtn, KnowledgeToast, SignedBody,
+  PrintOnlyTitle, Layout, Sidebar, TitleGroup, HeaderBtnRow, NewBtn, NewBtnWrap, ModalBackdrop, ModalDialog, ModalHead, ModalTitle, ModalClose, ModalBody, ModalSub, TplGrid, TplCard, TplCardIcon, TplBadgeSys, TplSearchInput, PinDot, ParentLink, SaveTplField, SaveTplLabel, SaveTplError, ModalFooter, TplCardBody, TplCardName, TplCardDesc, Empty, SearchWrap, FilterSection, FilterGroupLabel, Chip, Count, ColorDot, AddCatBtn, NewCatInput, RowList, RowItem, RowPinBtn, RowTitle, RowPreview, CardPreview, CardAuthor, RowVisChip, SectionGap, AiRegenRow, KindToggle, KindBtn, ShareMini, RowMeta, Dim, Content, StickyBands, StickyPanelHeader, Body, EditBody, TitleInput, AutoSaveMark, WideOnly, PhoneOnly, AutoSaveText, DraftTag, SignTag, ViewMeta, MetaLeft, MetaRight, AiEditDoneBar, AiEditUndoBtn, AiEditCloseBtn, MetaActions, HeaderActions, PinTag, ProjectTag, CategoryTag, MetaField, MetaRow, VisibilityChip, ShareTag, CategoryMini, AttachSection, AttachTitle, AttachScopeHint, AttachList, AttachRow, RemoveBtn, CatActions, CatIconBtn, ErrorBar, DescAddBtn, DescToggleHeader, DescBoxLabel, DescChevron, PrimaryBtn, LeaveBlockedNote, SecondaryBtn, TitleRow, MobileBackBtn, KnowledgeToast, SignedBody,
 } from './PostsPage.styles';
 import { pickableMembers } from '../../utils/pickableMembers';
 import HideExistenceToggle from '../AccessRequest/HideExistenceToggle';
@@ -1777,6 +1777,15 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
     return [...sorted.filter(r => r.is_pinned), ...sorted.filter(r => !r.is_pinned)];
   }, [rows, listSort, refFilter, hasLinked]);
 
+  // 만드는 네 가지 방법 — ＋ 메뉴와 빈 화면이 같은 문을 쓴다(목록은 newDocMenu)
+  const startNewKind = (kind: NewDocKind) => {
+    if (kind === 'blank') { void startNew(); return; }
+    if (kind === 'template') { void openTemplateModal(); return; }
+    setAiIntent('manual'); setAiDefaultMode(kind); setAiOpen(true);
+  };
+  const clearListFilter = query.trim() || filter.kind !== 'all' || (hasLinked && refFilter !== 'all')
+    ? () => { setQuery(''); setFilter({ kind: 'all' }); setRefFilter('all'); } : undefined;
+  const listOnly = useMediaQuery('(max-width: 900px)');   // Layout 이 한 칸이 되는 폭 — 옆 칸 안내가 없다
   const isEditing = mode === 'new' || (mode === 'edit' && !!detail);
   // 못 연 문서의 안내도 «상세» 다 — 안 넣으면 폰·태블릿 세로에서 상세 자리가 숨어 목록만 뜨고 왜 안 열렸는지 말이 없다(2026-12-28)
   const hasDetail = !!detail || isEditing || (scope.type !== 'project' && (detailStatus === 'not_found' || detailStatus === 'forbidden' || detailStatus === 'error'));
@@ -1903,24 +1912,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                 <span data-cta-label>{t('btn.new', '새 문서') as string}</span>
               </NewBtn>
               {newDropdownOpen && (
-                <NewDropdown onMouseLeave={() => setNewDropdownOpen(false)}>
-                  <NewItem type="button" data-testid="docs-new-blank" onClick={() => { setNewDropdownOpen(false); startNew(); }}>
-                    <NewItemTitle>{t('newDropdown.blankLabel', { defaultValue: '빈 문서' }) as string}</NewItemTitle>
-                    <NewItemDesc>{t('newDropdown.blankDesc', { defaultValue: '빈 본문으로 즉시 시작' }) as string}</NewItemDesc>
-                  </NewItem>
-                  <NewItem type="button" onClick={() => { setNewDropdownOpen(false); setAiIntent('manual'); setAiDefaultMode('table'); setAiOpen(true); }}>
-                    <NewItemTitle>{t('newDropdown.tableLabel', { defaultValue: '표' }) as string}</NewItemTitle>
-                    <NewItemDesc>{t('newDropdown.tableDesc', { defaultValue: '계정·자산 등 행/열 데이터' }) as string}</NewItemDesc>
-                  </NewItem>
-                  <NewItem type="button" data-testid="docs-new-survey" onClick={() => { setNewDropdownOpen(false); setAiIntent('manual'); setAiDefaultMode('survey'); setAiOpen(true); }}>
-                    <NewItemTitle>{t('newDropdown.surveyLabel', { defaultValue: '설문' }) as string}</NewItemTitle>
-                    <NewItemDesc>{t('newDropdown.surveyDesc', { defaultValue: '질문을 만들고 고객에게 보내 응답을 모아요' }) as string}</NewItemDesc>
-                  </NewItem>
-                  <NewItem type="button" data-testid="docs-new-template" onClick={() => { setNewDropdownOpen(false); openTemplateModal(); }}>
-                    <NewItemTitle>{t('newDropdown.templateLabel', { defaultValue: '템플릿에서 시작' }) as string}</NewItemTitle>
-                    <NewItemDesc>{t('newDropdown.templateDesc', { defaultValue: '견적·NDA·계약·SOW·회의록 양식' }) as string}</NewItemDesc>
-                  </NewItem>
-                </NewDropdown>
+                <NewDocMenu onPick={startNewKind} onClose={() => setNewDropdownOpen(false)} />
               )}
             </NewBtnWrap>
             </>}
@@ -2013,20 +2005,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
               {loading ? (
                 <Dim>{t('loading', '로딩 중…') as string}</Dim>
               ) : filtered.length === 0 ? (
-                <EmptyState
-                  icon={(
-                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                      <polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
-                    </svg>
-                  )}
-                  title={isClientViewer ? t('empty.clientTitle', '아직 공유받은 문서가 없어요') as string : t('empty.title', '문서를 시작하세요') as string}
-                  description={isClientViewer ? t('empty.clientLine', '공유받은 문서가 여기에 보여요') as string : t('empty.line1', '매뉴얼 · 가이드 · 공지 · 회의록 — 팀이 함께 읽는 문서를 만들어 보세요.') as string}
-                  ctaLabel={isClientViewer ? undefined : t('newDropdown.blankLabel', { defaultValue: '빈 문서' }) as string}
-                  onCta={isClientViewer ? undefined : startNew}
-                  secondaryCtaLabel={isClientViewer ? undefined : t('newDropdown.tableLabel', { defaultValue: '표' }) as string}
-                  onSecondaryCta={isClientViewer ? undefined : () => { setAiIntent('manual'); setAiDefaultMode('table'); setAiOpen(true); }}
-                />
+                <DocsEmpty isClient={isClientViewer} onPick={startNewKind} onClearFilter={clearListFilter} />
               ) : (
                 <AtGrid>
                   {filtered.map(r => (
@@ -2110,24 +2089,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                 </svg>
               </NewBtn>
               {newDropdownOpen && (
-                <NewDropdown onMouseLeave={() => setNewDropdownOpen(false)}>
-                  <NewItem type="button" data-testid="docs-new-blank" onClick={() => { setNewDropdownOpen(false); startNew(); }}>
-                    <NewItemTitle>{t('newDropdown.blankLabel', { defaultValue: '빈 문서' }) as string}</NewItemTitle>
-                    <NewItemDesc>{t('newDropdown.blankDesc', { defaultValue: '빈 본문으로 즉시 시작' }) as string}</NewItemDesc>
-                  </NewItem>
-                  <NewItem type="button" onClick={() => { setNewDropdownOpen(false); setAiIntent('manual'); setAiDefaultMode('table'); setAiOpen(true); }}>
-                    <NewItemTitle>{t('newDropdown.tableLabel', { defaultValue: '표' }) as string}</NewItemTitle>
-                    <NewItemDesc>{t('newDropdown.tableDesc', { defaultValue: '계정·자산 등 행/열 데이터' }) as string}</NewItemDesc>
-                  </NewItem>
-                  <NewItem type="button" data-testid="docs-new-survey" onClick={() => { setNewDropdownOpen(false); setAiIntent('manual'); setAiDefaultMode('survey'); setAiOpen(true); }}>
-                    <NewItemTitle>{t('newDropdown.surveyLabel', { defaultValue: '설문' }) as string}</NewItemTitle>
-                    <NewItemDesc>{t('newDropdown.surveyDesc', { defaultValue: '질문을 만들고 고객에게 보내 응답을 모아요' }) as string}</NewItemDesc>
-                  </NewItem>
-                  <NewItem type="button" data-testid="docs-new-template" onClick={() => { setNewDropdownOpen(false); openTemplateModal(); }}>
-                    <NewItemTitle>{t('newDropdown.templateLabel', { defaultValue: '템플릿에서 시작' }) as string}</NewItemTitle>
-                    <NewItemDesc>{t('newDropdown.templateDesc', { defaultValue: '견적·NDA·계약·SOW·회의록 양식' }) as string}</NewItemDesc>
-                  </NewItem>
-                </NewDropdown>
+                <NewDocMenu onPick={startNewKind} onClose={() => setNewDropdownOpen(false)} />
               )}
             </NewBtnWrap>
             </>}
@@ -2266,27 +2228,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
           {loading ? (
             <Dim data-testid="posts-loading">{t('loading', '로딩 중…')}</Dim>
           ) : filtered.length === 0 ? (
-            <EmptyState
-              icon={(
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                  <polyline points="14 2 14 8 20 8"/>
-                  <line x1="16" y1="13" x2="8" y2="13"/>
-                  <line x1="16" y1="17" x2="8" y2="17"/>
-                </svg>
-              )}
-              title={isClientViewer ? t('empty.clientTitle', '아직 공유받은 문서가 없어요') as string : t('empty.title') as string}
-              description={isClientViewer ? t('empty.clientLine', '공유받은 문서가 여기에 보여요') as string : t('empty.line1') as string}
-              ctaLabel={isClientViewer ? undefined : t('newDropdown.blankLabel', { defaultValue: '빈 문서' }) as string}
-              ctaIcon={(
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-                  <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-                </svg>
-              )}
-              onCta={isClientViewer ? undefined : startNew}
-              secondaryCtaLabel={isClientViewer ? undefined : t('newDropdown.tableLabel', { defaultValue: '표' }) as string}
-              onSecondaryCta={isClientViewer ? undefined : () => { setAiIntent('manual'); setAiDefaultMode('table'); setAiOpen(true); }}
-            />
+            <DocsEmpty isClient={isClientViewer} onPick={startNewKind} onClearFilter={clearListFilter} compact={!listOnly} />
           ) : (
             filtered.map(r => (
               <RowItem
@@ -3099,35 +3041,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
             onBack={pinned ? undefined : () => setActiveId(null)}
           />
         ) : (
-          <EmptyState
-            icon={(
-              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                <polyline points="14 2 14 8 20 8"/>
-                <line x1="16" y1="13" x2="8" y2="13"/>
-                <line x1="16" y1="17" x2="8" y2="17"/>
-                <polyline points="10 9 9 9 8 9"/>
-              </svg>
-            )}
-            title={isClientViewer ? t('empty.clientTitle', '아직 공유받은 문서가 없어요') as string : t('empty.title', '문서를 시작하세요') as string}
-            description={isClientViewer ? t('empty.clientLine', '공유받은 문서가 여기에 보여요') as string : (
-              <>
-                {t('empty.line1', '매뉴얼 · 가이드 · 공지 · 회의록 — 팀이 함께 읽는 문서를 만들어 보세요.')}
-                <br />
-                {t('empty.line2', '왼쪽 목록에서 기존 문서를 선택하거나, 새로 작성할 수 있습니다.')}
-              </>
-            )}
-            ctaLabel={isClientViewer ? undefined : t('newDropdown.blankLabel', { defaultValue: '빈 문서' }) as string}
-            ctaIcon={(
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-                <line x1="12" y1="5" x2="12" y2="19"/>
-                <line x1="5" y1="12" x2="19" y2="12"/>
-              </svg>
-            )}
-            onCta={isClientViewer ? undefined : startNew}
-            secondaryCtaLabel={isClientViewer ? undefined : t('newDropdown.tableLabel', { defaultValue: '표' }) as string}
-            onSecondaryCta={isClientViewer ? undefined : () => { setAiIntent('manual'); setAiDefaultMode('table'); setAiOpen(true); }}
-          />
+          <DocsEmpty isClient={isClientViewer} onPick={startNewKind} besideList={rows.length > 0} />
         )}
       </Content>
       )}

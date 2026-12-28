@@ -126,3 +126,13 @@ paths:
 - 조각은 **글 블록의 바로 위 부모**에 붙인다(간격이 `> * + *`).
 - 짝(숫자를 바꾸면 넷을 같이): 화면 `styles/richTextCss.ts` · 받은 메일 `QMail/mailSrcDoc.ts` · 보내는 메일 `services/emailHtmlInline.inlineMailTextStyles` · PDF `utils/richTextCss.js`. 가드 `--category=richtext`.
 - 보내는 메일에는 **우리 편집기로 쓴 글과 서명에만** 인라인을 입힌다 — 전달 원문·인용문·완성 문서(뉴스레터)는 손대지 않는다. 글자색은 싣지 않는다(받는 쪽 어두운 화면).
+
+---
+
+## 빈 화면의 만들기 버튼은 ＋ 메뉴와 같은 표에서 나온다 (2026-12-28 박제)
+
+> Irene: *"이거 지금 메뉴에 맞지 않아. 버튼이 … 다른 페이지들도 이 형태 부분 다 옛날 기준이라 기능에 맞게 수정 안된 거 있을거야."*
+
+- 빈 화면에 만들기 버튼을 **따로 적지 않는다** — ＋ 메뉴 표를 그대로 쓴다(`components/QNote/newNoteMenu` `useNewNoteChoices` · `components/Docs/newDocMenu` `DocsEmpty`). 종류가 여럿이면 `EmptyState choices`(카드), 하나면 `ctaLabel`.
+- **자료가 없는 것과 검색 결과 0건은 다르다** — 0건이면 `Common/FilteredEmpty`(«검색·필터 지우기»). 목록을 받기 전에는 «없다» 를 그리지 않는다.
+- 만들 수 없는 사람(고객·읽기 전용)에게는 만들기 버튼을 보이지 않는다.

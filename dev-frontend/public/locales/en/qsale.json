@@ -360,7 +360,8 @@
   },
   "empty": {
     "title": "No customers in progress yet",
-    "body": "Save a guest chat or email sender as a customer, or add an inquiry."
+    "body": "Add a client yourself, or use \"Save as client\" on a guest chat or email.",
+    "bodyMember": "Clients appear here once registered. Log new inquiries in the Consultations tab."
   },
   "error": {
     "loadFailed": "Couldn't load. Please try again.",

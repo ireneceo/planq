@@ -25,7 +25,7 @@ import SaveToSaleModal from './SaveToSaleModal';
 import CueTaskBar from '../../components/QTask/CueTaskBar';
 import AiAssistButton from '../../components/Common/AiAssistButton';
 // 새 노트 메뉴·＋ 버튼은 Q sale 과 **같은 한 벌**이다 — 여기서 다시 그리지 않는다
-import { NewNoteMenu, NewSessionWrap, NewSessionBtn, resolveVoiceKind, type NewNoteKind } from '../../components/QNote/newNoteMenu';
+import { NewNoteMenu, NewSessionWrap, NewSessionBtn, resolveVoiceKind, useNewNoteChoices, type NewNoteKind } from '../../components/QNote/newNoteMenu';
 import { usePopoverAnchor } from '../../components/Common/popoverAnchor';
 import FloatingMenu from '../../components/Common/FloatingMenu';
 import { getDefaultLanguageFromBrowser } from '../../constants/languages';
@@ -69,11 +69,11 @@ import type { LiveEvent } from '../../services/qnoteLive';
 import { mapApiError } from '../../utils/apiError';
 import {
   MicIcon,
-  PlusIcon,
   SettingsIcon,
   UserIcon,
 } from '../../components/Common/Icons';
 import SharedEmptyState from '../../components/Common/EmptyState';
+import FilteredEmpty from '../../components/Common/FilteredEmpty';
 import DetailFallback from '../../components/Common/DetailFallback';
 import { isOtherWorkspace } from '../../utils/workspaceMatch';
 import { canSaveToSale, myRoleOf, QNOTE_MY_ROLES, type QNoteMyRole } from '../../utils/qnotePurpose';
@@ -363,6 +363,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
   const SESSION_PAGE = 50;
   const [sessionPage, setSessionPage] = useState(1);
   const [sessionsHasMore, setSessionsHasMore] = useState(false);
+  const [sessionsLoaded, setSessionsLoaded] = useState(false);   // 받기 전에 «노트가 없다» 를 그리지 않는다
   const [sessionsLoadingMore, setSessionsLoadingMore] = useState(false);
   const [sessionDeleteConfirmId, setSessionDeleteConfirmId] = useState<number | null>(null);
   const [sessionDeleting, setSessionDeleting] = useState(false);
@@ -744,7 +745,9 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       setSessions(sorted);
     } catch (err) {
       console.error('Failed to load sessions:', err);
+      return;
     }
+    setSessionsLoaded(true);
   }, [businessId, embedProjectId]);
 
   useEffect(() => {
@@ -2813,19 +2816,31 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
   //     사이드바를 안 그리므로 **버튼이 눌려도 아무 일이 없는 죽은 컨트롤**이 됐다(Fable 실측:
   //     aria-expanded 는 true 인데 항목이 0개). 프로젝트 안에서 노트를 만들 방법이 사라진
   //     2026-09-13 신고로 그대로 되돌아간 회귀다. memory `feedback_ui_control_sends_nothing`.
+  // 고른 종류로 시작 — ＋ 메뉴·빈 화면 카드가 같이 쓴다. 녹음 중 새 노트 생성은 activeSession 을 바꿔 심박을 흔든다 → 확인 후에만.
+  const pickNewNote = (kind: NewNoteKind) => {
+    setNewNoteDropdownOpen(false);
+    guardRecording(() => {
+      if (kind === 'memo') void createMemoSession();
+      else if (kind === 'quick') handleQuickStart();
+      else if (kind === 'upload') setAudioUploadOpen(true);
+      else openNewMeeting(kind);
+    });
+  };
+  const newNoteChoices = useNewNoteChoices(pickNewNote);
+  const startNoteEmpty = (
+    <SharedEmptyState
+      icon={<MicIcon size={36} />}
+      title={t('page.empty.title')}
+      description={<>{t('page.empty.line1')}<br />{t('page.empty.line2')}</>}
+      choices={newNoteChoices}
+    />
+  );
   const newNoteMenu = newNoteDropdownOpen ? (
     <NewNoteMenu
       pos={noteAnchor.pos}
       panelRef={noteAnchor.panelRef}
       onMouseLeave={() => setNewNoteDropdownOpen(false)}
-      onPick={(kind) => {
-        setNewNoteDropdownOpen(false);
-        // 녹음 중 새 노트 생성은 activeSession 을 바꿔 심박을 흔든다 → 확인 후에만.
-        if (kind === 'memo') guardRecording(() => { void createMemoSession(); });
-        else if (kind === 'quick') guardRecording(() => { handleQuickStart(); });
-        else if (kind === 'upload') guardRecording(() => setAudioUploadOpen(true));
-        else guardRecording(() => openNewMeeting(kind));
-      }}
+      onPick={pickNewNote}
     />
   ) : null;
 
@@ -2912,7 +2927,8 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
         )}
 
         <SessionList>
-          {sessions.length === 0 && <EmptySessionMsg>{t('page.emptySessionList')}</EmptySessionMsg>}
+          {sessions.length === 0 && (viewportNarrow && sessionsLoaded ? startNoteEmpty : <EmptySessionMsg>{t('page.emptySessionList')}</EmptySessionMsg>)}
+          {sessions.length > 0 && filteredSessions.length === 0 && <FilteredEmpty size="sm" onClear={() => { setSessionQuery(''); setCategoryFilter('all'); }} />}
           {filteredSessions.map((session) => {
             const isActive = activeSession?.id === session.id;
             const isTextMemo = session.input_type === 'text';
@@ -3057,7 +3073,8 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
             </AtToolbarRight>
           </AtToolbar>
           {filteredSessions.length === 0 ? (
-            <ProjEmpty>{t('page.emptySessionList', { defaultValue: '아직 노트가 없습니다' }) as string}</ProjEmpty>
+            sessions.length > 0 ? <FilteredEmpty onClear={() => { setSessionQuery(''); setCategoryFilter('all'); }} />
+              : sessionsLoaded ? startNoteEmpty : null
           ) : (
             <AtGrid>
               {filteredSessions.map((session) => (
@@ -3093,36 +3110,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
           <DetailFallback status="other_workspace" businessId={otherWsBizId} />
         )}
         {phase === 'empty' && !composingMemo && !otherWsBizId && activeSession?.input_type !== 'text' && (
-          <SharedEmptyState
-            icon={<MicIcon size={36} />}
-            title={t('page.empty.title')}
-            description={<>{t('page.empty.line1')}<br />{t('page.empty.line2')}</>}
-            ctaLabel={t('page.empty.ctaMemo', { defaultValue: '새 메모' }) as string}
-            ctaIcon={<PlusIcon size={16} />}
-            onCta={async () => {
-              try {
-                const emptyDoc = { type: 'doc', content: [{ type: 'paragraph' }] };
-                const created = await createSession({
-                  business_id: Number(businessId),
-                  title: 'Untitled',
-                  input_type: 'text',
-                  body: JSON.stringify(emptyDoc),
-                } as any);
-                setActiveSession(created);
-                setComposingMemo(false);
-                setSessions(prev => [created, ...prev]);
-                goNote(`/notes/${created.id}`, { replace: true });
-              } catch (e) {
-                console.warn('[QNote] preCreate failed, falling back to lazy create', e);
-                setActiveSession(null);
-                setComposingPrefill({ project_id: embedProjectId, client_id: null });
-                setComposingMemo(true);
-                goNote('/notes', { replace: true });
-              }
-            }}
-            secondaryCtaLabel={t('page.empty.ctaVoice', { defaultValue: '새 음성노트' }) as string}
-            onSecondaryCta={() => openNewMeeting('voice')}
-          />
+          startNoteEmpty
         )}
 
         {/*
@@ -5415,9 +5403,4 @@ const InterimDot = styled.span`
     0%, 100% { opacity: 0.3; }
     50% { opacity: 1; }
   }
-`;
-
-// 프로젝트 탭 둘러보기의 빈 상태 — 문서 탭과 같은 톤.
-const ProjEmpty = styled.div`
-  padding: 28px 12px; text-align: center; color: #94A3B8; font-size: 0.8125rem;
 `;

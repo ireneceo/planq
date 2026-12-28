@@ -176,6 +176,7 @@
     "system": "기본"
   },
   "empty": {
+    "listTitle": "아직 문서가 없어요",
     "clientTitle": "아직 공유받은 문서가 없어요",
     "clientLine": "공유받은 문서가 여기에 보여요",
     "title": "문서를 시작하세요",

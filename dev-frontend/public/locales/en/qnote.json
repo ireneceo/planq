@@ -29,11 +29,8 @@
     "sidebarCollapse": "Collapse sidebar",
     "empty": {
       "title": "Start a note",
-      "line1": "Jot a quick memo, or record a voice note for meetings —",
-      "line2": "real-time transcription, translation, and Q&A detection do the rest.",
-      "cta": "New note",
-      "ctaMemo": "New memo",
-      "ctaVoice": "New voice note"
+      "line1": "Write a memo, record now, transcribe a meeting, or upload a recording.",
+      "line2": "What you record becomes text you can translate and summarize."
     },
     "newNoteDropdown": {
       "memoLabel": "Memo",

@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { anchorStyle, type AnchorPos } from '../Common/popoverAnchor';
+import type { EmptyChoice } from '../Common/EmptyState';
 import { listRowTitleCss } from '../../theme/tokens';
 import { tabStore } from '../../stores/tabStore';
 import { webConferenceCapability } from '../../services/audio';
@@ -62,6 +63,24 @@ function KindIcon({ kind }: { kind: MenuKind }) {
     case 'quick': return <BoltIcon size={16} />;
     case 'upload': return <FileIcon size={16} />;
   }
+}
+
+/** 빈 화면의 시작 카드 — 메뉴와 **같은 목록**(NEW_NOTE_KINDS)에서 만든다. 따로 적은 두 버튼은 메뉴가 바뀔 때 옛것으로 남았다(2026-12-28). */
+export function useNewNoteChoices(onPick: (kind: NewNoteKind) => void): EmptyChoice[] {
+  const { t } = useTranslation('qnote');
+  const onlineOk = onlineMeetingAvailable();
+  return NEW_NOTE_KINDS.map((it) => {
+    const disabled = it.kind === 'voice_online' && !onlineOk;
+    return {
+      key: it.kind,
+      label: t(it.titleKey) as string,
+      desc: t(disabled ? 'page.newNoteDropdown.onlineUnavailable' : it.descKey) as string,
+      icon: <NewNoteItemIcon $kind={it.kind}><KindIcon kind={it.kind} /></NewNoteItemIcon>,
+      disabled,
+      testId: `empty-${it.testId}`,
+      onPick: () => onPick(it.kind),
+    };
+  });
 }
 
 /** Q note 밖에서 부르는 기본 동작 — 그 종류로 Q note 를 새 탭에 연다.

@@ -12,6 +12,7 @@ import { bookingAttr, bookingCss, BookingTag } from './bookingLook';
 import { SourceDot, googleCalName } from './sourceLook';
 import { pastAttr, pastCss, pastDayAttr, PAST_DAY_TEXT } from './pastLook';
 import { isTaskEvent } from './taskToEvent';
+import EmptyState from '../../components/Common/EmptyState';
 
 interface Props {
   anchor: Date;
@@ -22,6 +23,8 @@ interface Props {
   onSelectEvent: (id: number | string, instanceDate?: string) => void;
   onSelectDate: (date: Date) => void;
   onCreateAt: (d: Date) => void;
+  /** 머리줄 «새 일정» 과 같은 문 — 빈 달에서도 바로 만든다 */
+  onCreate: () => void;
   loading: boolean;
 }
 
@@ -60,7 +63,7 @@ const fmtTime = (iso: string): string => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-const AgendaView: React.FC<Props> = ({ anchor, today, now, events, onSelectEvent, onSelectDate, onCreateAt, loading }) => {
+const AgendaView: React.FC<Props> = ({ anchor, today, now, events, onSelectEvent, onSelectDate, onCreateAt, onCreate, loading }) => {
   const { t, i18n } = useTranslation('qcalendar');
   const locale = i18n.language === 'en' ? 'en-US' : 'ko-KR';
   const eventMap = useMemo(() => indexByDayKey(events), [events]);
@@ -107,15 +110,18 @@ const AgendaView: React.FC<Props> = ({ anchor, today, now, events, onSelectEvent
 
   if (!loading && groups.length === 0) {
     return (
-      <Empty>
-        <EmptyIcon aria-hidden>
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <EmptyState
+        icon={(
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
             <rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
           </svg>
-        </EmptyIcon>
-        <EmptyTitle>{t('agenda.empty', '이 달에는 일정이 없습니다')}</EmptyTitle>
-        <EmptyHint>{t('agenda.emptyHint', '새 일정 버튼으로 일정을 추가해 보세요')}</EmptyHint>
-      </Empty>
+        )}
+        title={t('agenda.empty', '이 달에는 일정이 없습니다')}
+        description={t('agenda.emptyHint', '미팅·마감·개인 일정을 여기에 모아 보세요')}
+        ctaLabel={t('new') as string}
+        onCta={onCreate}
+        ctaTestId="agenda-empty-new"
+      />
     );
   }
 
@@ -282,10 +288,3 @@ const ExceptionMark = styled.span`
   padding: 0 4px; min-width: 14px; height: 14px; flex-shrink: 0;
   background: #FEF3C7; color: #92400E; border-radius: 4px; font-size: 0.625rem; font-weight: 700; line-height: 1;
 `;
-const Empty = styled.div`
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 8px; padding: 64px 20px; text-align: center; color: #94A3B8;
-`;
-const EmptyIcon = styled.div`color: #CBD5E1;`;
-const EmptyTitle = styled.div`font-size: 0.9375rem; font-weight: 600; color: #475569;`;
-const EmptyHint = styled.div`font-size: 0.8125rem; color: #94A3B8;`;

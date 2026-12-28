@@ -50,6 +50,7 @@ import {
 } from '../../services/sale';
 import { getCardIntake, type CardIntake } from '../../services/sale';
 import { ACCESS_KINDS, ACCESS_STYLE } from '../../utils/clientLabel';
+import SaleClientsEmpty from '../../components/QSale/SaleClientsEmpty';
 import { canPurchaseInApp } from '../../utils/purchase';
 
 const PAGE = 50;
@@ -278,6 +279,7 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
     ];
   }, [items, t]);
 
+  const openClientAdd = () => { setClientAddPrefill(null); setClientAddFromCard(null); setClientAddFromMail(null); setClientAddFromPhoto(null); setClientAddOpen(true); };
   const Shell = embedded ? EmbeddedShell : PageShell;
   const pageLinkDialog = businessId ? <PageLinkDialog open={pageLinkOpen} onClose={() => setPageLinkOpen(false)} businessId={businessId} /> : null;
   return (
@@ -338,7 +340,7 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
           {tab === 'clients' && <NoticeMailButton businessId={businessId} place="head" />}
           {tab === 'clients' && canManage ? (
             <HeaderCta data-testid="sale-add-client" $collapseOnPhone
-              aria-label={t('clients:addClient') as string} title={t('clients:addClient') as string} onClick={() => { setClientAddPrefill(null); setClientAddFromCard(null); setClientAddFromMail(null); setClientAddFromPhoto(null); setClientAddOpen(true); }}>
+              aria-label={t('clients:addClient') as string} title={t('clients:addClient') as string} onClick={openClientAdd}>
               <CtaPlus />
               {/* 폰은 + 아이콘만(phoneIconOnly) — 짧은 이름으로도 360 폭에서 줄이 넘쳤다(#445 · 2026-10-23) */}
               <span data-cta-label>{t('clients:addClient') as string}</span>
@@ -552,15 +554,8 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
       ) : error ? (
         <Center>{t('error.loadFailed') as string}</Center>
       ) : items.length === 0 ? (
-        <EmptyBox>
-          <EmptyTitle>{t('empty.title') as string}</EmptyTitle>
-          <EmptyDesc>{t('empty.body') as string}</EmptyDesc>
-          <StageGuide>
-            {SALE_STAGES.filter((s) => s !== 'none').map((s) => (
-              <GuideRow key={s}><GuideName>{t(`stage.${s}`) as string}</GuideName><GuideHint>{t(`stage.${s}_hint`) as string}</GuideHint></GuideRow>
-            ))}
-          </StageGuide>
-        </EmptyBox>
+        <SaleClientsEmpty filtered={!!(q.trim() || stage || access || assignee || statusAxis)} onAdd={canManage ? openClientAdd : undefined}
+          onClearFilter={() => { setQ(''); setStage(''); setAccess(''); setAssignee(''); setStatusAxis(''); }} />
       ) : (
         <>
           {/* 좁은 폭(태블릿·폰)에서는 표를 눌러 담지 않고 옆으로 민다 — 눌러 담으면 담당자 이름이 37px 로 3줄이 되고
@@ -769,13 +764,6 @@ const FootRow = styled.div`display: flex; align-items: center; justify-content: 
 const SaleTabs = styled(SegmentedToggle)`@media (max-width: 640px) { gap: 2px; & > button { padding-left: 7px; padding-right: 7px; } } @media (max-width: 380px) { & > button { padding-left: 4px; padding-right: 4px; } }`;
 const TabCount = styled.b`margin-left: 5px; font-weight: 600; color: #64748B; font-variant-numeric: tabular-nums;`;
 const Center = styled.div`display: flex; align-items: center; justify-content: center; padding: 60px 24px; font-size: 0.8125rem; color: #94A3B8;`;
-const EmptyBox = styled.div`display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 56px 24px; background: #fff; border: 1px solid #E2E8F0; border-radius: 12px;`;
-const EmptyTitle = styled.div`font-size: 0.9375rem; font-weight: 700; color: #334155;`;
-const EmptyDesc = styled.div`font-size: 0.8125rem; color: #94A3B8; text-align: center; max-width: 420px; line-height: 1.6;`;
-const StageGuide = styled.div`display: flex; flex-direction: column; gap: 4px; margin-top: 12px; width: 100%; max-width: 420px;`;
-const GuideRow = styled.div`display: flex; gap: 10px; font-size: 0.75rem;`;
-const GuideName = styled.span`width: 60px; flex-shrink: 0; font-weight: 700; color: #475569;`;
-const GuideHint = styled.span`color: #94A3B8;`;
 const ProceedBtn = styled.button`
   /* ★ 머리줄 컨트롤은 32px (필터줄이 36) — HeaderCta 와 같은 높이여야 줄이 들쭉날쭉하지 않는다.
      memory feedback_uiux_unified_master. */

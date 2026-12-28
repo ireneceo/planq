@@ -24,6 +24,7 @@ import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
 import PageShell from '../../components/Layout/PageShell';
 import HelpDot from '../../components/Common/HelpDot';
 import EmptyState from '../../components/Common/EmptyState';
+import FilteredEmpty from '../../components/Common/FilteredEmpty';
 import PlanQSelect, { type PlanQSelectOption } from '../../components/Common/PlanQSelect';
 import ListSortSelect, { sortRows, LIST_SORT_DEFAULT, type ListSortKey } from '../../components/Common/ListSortSelect';
 import SecurityLevelBadge, { useSecurityLevelLabel } from '../../components/Common/SecurityLevelBadge';
@@ -498,6 +499,12 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
     return [...legacy, ...custom];
   }, [categoryCounts]);
 
+  const filterOn = !!search.trim() || activeCat !== 'all' || activePolicy !== 'all' || !!activeTag
+    || (!projectMode && (activeScope !== 'all' || activeProject != null || activeClient != null));
+  const clearFilters = () => {
+    setSearch(''); setActiveCat('all'); setActivePolicy('all'); setActiveTag(null);
+    if (!projectMode) { setActiveScope('all'); setActiveProject(null); setActiveClient(null); }
+  };
   const filtered = useMemo(() => {
     let arr = activeCat === 'all' ? docs : docs.filter(d => docCats(d).includes(activeCat));
     if (activePolicy === 'all_members') arr = arr.filter(d => d.read_policy !== 'owner');
@@ -1002,6 +1009,7 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
                onCta={() => { void load(); }}
              />
            ) :
+           filtered.length === 0 && filterOn ? <FilteredEmpty onClear={clearFilters} /> :
            filtered.length === 0 ? (
              <EmptyState
                icon={<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 6.253v13"/><path d="M12 6.253C10.832 5.477 9.246 5 7.5 5 5.754 5 4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253"/><path d="M12 6.253C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18s-3.332.477-4.5 1.253"/></svg>}
@@ -1009,6 +1017,8 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
                description={t('empty.desc') as string}
                ctaLabel={t('empty.cta') as string}
                onCta={() => setModalOpen(true)}
+               secondaryCtaLabel={t('page.aiIngest') as string}
+               onSecondaryCta={() => setAiIngestOpen(true)}
              />
            ) : (
              <List>
