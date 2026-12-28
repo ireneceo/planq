@@ -25,6 +25,8 @@
     },
     "lineReferral": "Referral discount {{pct}}%",
     "lineSurvey": "Signup survey discount {{pct}}%",
+    "lineDiscountPct": "Discount {{pct}}%",
+    "lineDiscount": "Discount",
     "hintCard": "Pay by card now, or transfer to our bank account and press \"I've paid\". Card payments activate right away.",
     "hintCardOnly": "Your plan activates as soon as the card payment goes through.",
     "upcomingTitle": "Bill for your next period",
@@ -319,6 +321,7 @@
       "linesPlanOnly": "Plan {{plan}}",
       "referral": " · referral discount −{{amount}}",
       "survey": " · signup survey discount −{{amount}}",
+      "discount": " · discount −{{amount}}",
       "credit": "Messenger alert credits {{count}}"
     },
     "cycle": {

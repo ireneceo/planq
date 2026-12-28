@@ -1,6 +1,6 @@
 // Platform Admin 전용 API 래퍼 — 플랜 수동 조정 / 체험 연장 / 이력
 import { apiFetch } from '../contexts/AuthContext';
-import type { PlanCode, PlanDef } from './plan';
+import type { Currency, PaymentLineItem, PlanCode, PlanDef } from './plan';
 
 export interface AdminBusinessRow {
   id: number;
@@ -238,3 +238,36 @@ export async function fetchAdminPlanCatalog(): Promise<PlanDef[]> {
   if (!j.success) throw new Error(j.message || 'catalog failed');
   return j.data;
 }
+
+// ─── 워크스페이스 요금: 할인 · 추가 옵션 · 다음 정기 청구 (2026-12-28 · routes/admin_workspace_billing) ───
+//   금액은 전부 서버 계산 — 화면은 더하지 않는다.
+export type AdminDiscountType = 'percent' | 'amount';
+export interface AdminDiscountInput { type: AdminDiscountType | null; value?: number; until?: string | null; note?: string | null }
+export interface AdminBillingAddon {
+  code: string; units: number; unit_price: number; editable: boolean;
+  used?: number; base_limit?: number | null; min_units?: number; max_units?: number;
+}
+export interface AdminBillingPreview {
+  currency: Currency; max_pct: number; exempt: boolean;
+  discount: { type: AdminDiscountType; value: number; currency: Currency | null; until: string | null; note: string | null; expired: boolean } | null;
+  addons: AdminBillingAddon[];
+  recurring: { cycle: 'monthly' | 'yearly'; currency: Currency; amount: number; line_items: PaymentLineItem[] } | null;
+  recurring_reason: 'exempt' | 'enterprise' | 'free' | null;
+  billing_source: 'renewal' | 'trial' | 'manual' | null;
+  next_billing_at: string | null;
+  pending: { id: number; amount: number; amount_after: number; currency: Currency; frozen: boolean } | null;
+}
+export class AdminBillingError extends Error {
+  data: { max?: number; currency?: Currency; used?: number; limit_after?: number } | null;
+  constructor(code: string, data: AdminBillingError['data']) { super(code); this.data = data; }
+}
+async function billingCall<T>(id: number, path: string, method = 'GET', body?: unknown): Promise<T> {
+  const r = await apiFetch(`/api/admin/businesses/${id}/${path}`, method === 'GET' ? undefined : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!j.success) throw new AdminBillingError(j.message || 'failed', j.data || null);
+  return j.data;
+}
+export const fetchAdminBilling = (id: number) => billingCall<AdminBillingPreview>(id, 'billing-preview');
+export const previewAdminBilling = (id: number, draft: { discount?: AdminDiscountInput; addons?: Record<string, number> }) => billingCall<AdminBillingPreview>(id, 'billing-preview', 'POST', draft);
+export const adminSetDiscount = (id: number, body: AdminDiscountInput) => billingCall<unknown>(id, 'discount', 'PUT', body);
+export const adminSetAddon = (id: number, code: string, units: number) => billingCall<unknown>(id, 'addons', 'PUT', { code, units });

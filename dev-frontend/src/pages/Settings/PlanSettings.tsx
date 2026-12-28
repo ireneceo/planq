@@ -151,6 +151,8 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
               ? t('payDue.lineReferral', { pct: l.pct || 20, defaultValue: '추천 할인 {{pct}}%' })
               : l.kind === 'survey_discount'
               ? t('payDue.lineSurvey', { pct: l.pct || 20, defaultValue: '가입 설문 할인 {{pct}}%' })
+              : l.kind === 'admin_discount'
+              ? (l.pct ? t('payDue.lineDiscountPct', { pct: l.pct }) : t('payDue.lineDiscount'))
               : t('payDue.lineAddon', {
                 name: t(`payDue.addonName.${l.code}`, { defaultValue: l.label }),
                 qty: l.quantity || 1,

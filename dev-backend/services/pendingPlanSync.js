@@ -79,6 +79,17 @@ function isFrozen(pay) {
   return !!(pay.notify_paid_at || pay.stripe_session_id);
 }
 
+// 이미 만든 미결제 청구를 «지금 값» 으로 다시 낸 내역 — 맞추기(아래)와 관리자 미리보기(services/adminBilling)가 같이 쓴다
+async function invoiceLinesFor(pay, sub, biz, { transaction: t = null } = {}) {
+  // 이미 할인이 실린 청구는 그 할인을 유지한다(기간이 끝난 뒤 애드온을 바꿔도 금액이 오르지 않게) — 칸이 비면(지급 취소·할인 해제) 빠진다
+  const keepReferralDiscount = Array.isArray(pay.line_items) && pay.line_items.some((l) => l && l.kind === 'referral_discount');
+  const keepAdminDiscount = require('./adminDiscount').hasLine(pay.line_items);
+  // 가입 설문 할인 — 기한은 «이 청구서를 만든 시각» 기준(만든 뒤 입금이 늦어도 유지 · signupSurvey.offerForInvoice)
+  const surveyOffer = await require('./signupSurvey').offerForInvoice(biz.id, { transaction: t, at: pay.created_at || pay.createdAt || new Date() });
+  const memberSeatsUsed = await require('./memberSeats').seatsForInvoice(sub, biz, { transaction: t });   // 요금제가 바뀌는 청구서면 쓰는 자리로 다시 센다
+  return require('./billing').buildRenewalLines(sub, biz, { keepReferralDiscount, keepAdminDiscount, surveyOffer, memberSeatsUsed });
+}
+
 // 반환: { payment, changed, frozen, old_amount, new_amount } | { payment: null }
 //   payment 를 넘기면(lockPayablePending 로 잠근 것) 그것을, 아니면 직접 찾아 잠근다.
 async function syncPendingPlanAmount(businessId, { transaction: t, payment = undefined, userId = null } = {}) {
@@ -96,13 +107,7 @@ async function syncPendingPlanAmount(businessId, { transaction: t, payment = und
   //   보관 스탬프 없이(retain_until NULL = 영구 보관) 남았다 — health-check [retention] FAIL.
   if (!sub || !biz || biz.deleted_at) return { payment: pay, changed: false, frozen: false, old_amount: old, new_amount: old };
 
-  const billing = require('./billing');
-  // 이미 추천 할인이 실린 청구는 그 할인을 유지한다(기간이 끝난 뒤 애드온을 바꿔도 금액이 오르지 않게) — 지급 취소로 칸이 비면 빠진다
-  const keepReferralDiscount = Array.isArray(pay.line_items) && pay.line_items.some((l) => l && l.kind === 'referral_discount');
-  // 가입 설문 할인 — 기한은 «이 청구서를 만든 시각» 기준(만든 뒤 입금이 늦어도 유지 · signupSurvey.offerForInvoice)
-  const surveyOffer = await require('./signupSurvey').offerForInvoice(businessId, { transaction: t, at: pay.created_at || pay.createdAt || new Date() });
-  const memberSeatsUsed = await require('./memberSeats').seatsForInvoice(sub, biz, { transaction: t });   // 요금제가 바뀌는 청구서면 쓰는 자리로 다시 센다
-  const lines = billing.buildRenewalLines(sub, biz, { keepReferralDiscount, surveyOffer, memberSeatsUsed });
+  const lines = await invoiceLinesFor(pay, sub, biz, { transaction: t });
   const currency = sub.currency || pay.currency || 'KRW';
   const amount = roundMoney(lines.reduce((a, l) => a + Number(l.amount || 0), 0), currency);
   if (!(amount > 0)) return { payment: pay, changed: false, frozen: false, old_amount: old, new_amount: old };
@@ -139,4 +144,4 @@ function notifyIfChanged(result) {
   });
 }
 
-module.exports = { releaseStripeSession, expireReplaceableSessions, lockPayablePending, syncPendingPlanAmount, notifyIfChanged, isFrozen };
+module.exports = { releaseStripeSession, expireReplaceableSessions, lockPayablePending, invoiceLinesFor, syncPendingPlanAmount, notifyIfChanged, isFrozen };

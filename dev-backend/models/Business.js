@@ -218,6 +218,14 @@ Business.init({
   // ─── 리퍼럴(추천) — 추천한 워크스페이스의 요금 할인 끝 시각 (2026-12-08 · services/referral.js 만 쓴다) ───
   //   billing.buildRenewalLines 가 «청구를 만드는 지금 < 이 값» 이면 플랜 줄에 할인 줄(config REFERRAL_POLICY %)을 단다.
   referral_discount_until: { type: DataTypes.DATE, allowNull: true },
+  // ─── 관리자 할인 (2026-12-28 · 계산 services/adminDiscount · 쓰는 문 services/adminBilling.setDiscount 하나) ───
+  admin_discount_type: { type: DataTypes.ENUM('percent', 'amount'), allowNull: true },
+  admin_discount_value: { type: DataTypes.DECIMAL(12, 2), allowNull: true },        // % 또는 월 금액
+  admin_discount_currency: { type: DataTypes.CHAR(3), allowNull: true },             // 금액형만
+  admin_discount_until: { type: DataTypes.DATE, allowNull: true },                   // NULL = 무기한
+  admin_discount_note: { type: DataTypes.STRING(255), allowNull: true },             // 관리자 메모 — 고객 응답에서 뺀다(models/index)
+  admin_discount_set_by: { type: DataTypes.INTEGER, allowNull: true },
+  admin_discount_set_at: { type: DataTypes.DATE, allowNull: true },
   // ─── Cue 설정 ───
   // 'smart' 는 옛 값 — 2026-12-09 부터 'auto' 로 읽는다(services/cueReplyMode.normalizeWorkspaceMode · ENUM·데이터 그대로).
   cue_mode: {

@@ -281,6 +281,8 @@ const SECRET_HASH_KEYS = new Set([
   'portone_api_secret', 'portone_webhook_secret', 'popbill_secret_key',
   // 워크스페이스 참여 코드 — 알면 참여 신청을 낼 수 있는 열쇠. 읽는 문은 GET …/join-settings(대표) 하나(2026-11-06)
   'join_code',
+  // 플랫폼 관리자 메모 — 고객 응답(GET /businesses/:id 는 행을 통째로 낸다)에 싣지 않는다. 관리자 화면은 직접 골라 담는다(2026-12-28)
+  'admin_discount_note', 'admin_discount_set_by', 'billing_exempt_note', 'billing_exempt_set_by',
   // 파일 출처 열쇠(서명 완료 사본 'signed-post:<문서>:<회차 지문>') — 서버 내부 판정용. 문서 id·회차를 고객 응답에 싣지 않는다(2026-11-27 Fable 지적)
   'source_key',
   // 가입 나라·가입 출처(users) — 관리자 집계(GET /api/landing-visits/admin)가 SQL 로만 읽는다. 사람 응답(멤버 목록·프로필·/me)에

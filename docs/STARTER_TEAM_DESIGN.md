@@ -173,7 +173,7 @@ member: {
 
 - **신청** `requestAddonOnce`(biz 잠금 뒤)·`quoteAddon`: `addon_members + qty > max_units` 면 409 `addon_max_exceeded { max, current }`. 이미 산 수를 합쳐 본다.
 - **플랜이 바뀌는 미결제 청구가 있을 때**(미결제 청구의 플랜 ≠ 지금 플랜이고 한쪽이 starter): 멤버 추가 신청은 409 `plan_change_pending`. 단가가 두 개라 접을 금액을 정할 수 없다. 해지는 허용한다.
-- **관리자 수동 적용** `routes/plan.js addons/apply`: `addon_members` 이고 유효 플랜이 starter 면 결과값이 2를 넘을 때 400 `addon_max_exceeded`. 관리자도 못 넘긴다(넘기면 갱신 청구가 Basic 보다 비싸진다). 다른 칸·다른 플랜은 지금 그대로다.
+- **관리자 수동 적용** `services/adminBilling.setAddonUnits`(2026-12-28, 옛 `routes/plan.js addons/apply` 대신): `addon_members` 이고 유효 플랜이 starter 면 결과값이 2를 넘을 때 400 `addon_max_exceeded`. 관리자도 못 넘긴다(넘기면 갱신 청구가 Basic 보다 비싸진다). 다른 칸·다른 플랜은 지금 그대로다.
 - **해지** `cancelAddon`(member ∧ starter): `쓰는 자리 > 1 + (addon_members − qty)` 면 409 `members_in_use`. 멤버·초대를 먼저 내보내야 한다. 이게 없으면 일할 며칠치만 내고 초대한 뒤 해지해서 9,900원으로 3명이 쓴다. 관리자 환불 회수(`revokeUnitsInTx`)는 막지 않는다.
 
 #### B5. 올리기 (Starter → Basic·Pro)

@@ -565,6 +565,8 @@ function toPublicJson(code) {
 //     기존 «지금 결제하면 1개월 더»(prepay_1m_bonus)와 **더하지 않는다** — 둘 다 해당해도 최대 invitee_bonus_months.
 //   ★ 추천한 쪽 20% 는 추천받은 곳이 월 결제 qualify_monthly_payments 번(연간은 1번) + qualify_hold_days 일 뒤 시작.
 //     여러 건이면 % 를 더하지 않고 1건당 referrer_discount_months 개월씩 늘린다(지금부터 최대 referrer_max_months_ahead).
+// 관리자 할인 상한 — 정기 청구서의 90% 까지(0원 청구는 결제 면제로 · 계산 services/adminDiscount · D122)
+const ADMIN_DISCOUNT_POLICY = { max_pct: 90 };
 const REFERRAL_POLICY = {
   referrer_discount_pct: 20,
   referrer_discount_months: 12,
@@ -608,6 +610,7 @@ module.exports = {
   getTopup,
   MARGIN_POLICY,
   REFERRAL_POLICY,
+  ADMIN_DISCOUNT_POLICY,
   SIGNUP_SURVEY_POLICY,
   CUE_ACTION_WEIGHTS,
   cueWeight,

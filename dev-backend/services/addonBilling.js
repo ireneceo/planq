@@ -457,7 +457,7 @@ async function safeSendInstructionEmail({ biz, payment, addon, quantity, daysRem
   }
 }
 
-module.exports = { trialBlocksAddon,
+module.exports = { trialBlocksAddon, assertNoPlanMove,
   addonCurrencyContext,
   quoteAddon,
   catalogTerms,

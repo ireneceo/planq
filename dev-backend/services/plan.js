@@ -49,6 +49,7 @@ async function getBusinessPlan(businessId) {
       'scheduled_plan',
       // 리퍼럴 — 추천한 곳 할인 끝(/status recurring_charge 가 billing.buildRenewalLines 로 할인 줄을 보인다)
       'referral_discount_until',
+      ...require('./adminDiscount').FIELDS,   // 관리자 할인 — 청구 내역을 만드는 곳이 꼭 읽어야 하는 칸
     ],
   });
   if (!biz) {

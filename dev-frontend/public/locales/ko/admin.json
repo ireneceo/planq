@@ -2563,5 +2563,89 @@
       "revokeTitle": "상황판 연결을 끊을까요?",
       "revokeMsg": "끊으면 상황판이 더 이상 계획·초안·보고를 넣지 못하고, 이 열쇠로 받은 품질 통과로는 자동 승인되지 않습니다."
     }
+  },
+  "wsBilling": {
+    "discount": {
+      "title": "할인",
+      "set": "할인 설정",
+      "none": "없음",
+      "expired": "기간 지남",
+      "forever": "종료일 없음",
+      "untilDay": "{{date}} 까지",
+      "perMonth": "월 {{amount}}",
+      "exemptNote": "면제가 끝난 뒤 청구부터 적용됩니다.",
+      "status": "상태",
+      "note": "사유"
+    },
+    "addons": {
+      "title": "추가 옵션",
+      "set": "옵션 변경",
+      "value": "{{n}}개 · 개당 월 {{price}}",
+      "none": "이 요금제에서는 추가할 수 없습니다",
+      "retired": "지금은 팔지 않는 옵션 · 보기만"
+    },
+    "next": {
+      "title": "다음 정기 청구",
+      "total": "합계",
+      "monthly": "매월",
+      "yearly": "매년",
+      "exempt": "결제 면제 중이라 청구하지 않습니다.",
+      "enterprise": "협의 요금제라 자동 계산이 없습니다.",
+      "free": "무료 요금제라 청구가 없습니다.",
+      "manual": "자동으로 만들어지는 청구가 없습니다. 고객이 요금제 화면에서 결제를 시작하면 이 금액으로 청구됩니다.",
+      "trial": "체험이 끝나기 전에 이 금액으로 첫 청구서가 나갑니다.",
+      "pending": "미결제 청구",
+      "frozen": "입금 통보됨 (금액 그대로)",
+      "date": "이용 기간 끝",
+      "loadFailed": "요금 정보를 불러오지 못했습니다.",
+      "retry": "다시 불러오기"
+    },
+    "discountModal": {
+      "title": "할인 설정",
+      "desc": "정기 청구서(요금제 + 추가 옵션)에서 깎습니다. 0원으로 하려면 결제 면제를 쓰세요.",
+      "toggle": "할인",
+      "off": "할인 안 함",
+      "on": "할인 적용",
+      "type": "방식",
+      "percent": "비율 (%)",
+      "amount": "월 금액",
+      "valuePercent": "몇 % 할인할까요 (1~{{max}})",
+      "valueAmount": "매달 얼마를 깎을까요 ({{currency}})",
+      "amountHelp": "연 결제는 12개월치를 깎습니다.",
+      "until": "종료일",
+      "untilHelp": "비워 두면 계속 할인합니다. 그 날까지 만들어지는 청구서에 적용됩니다.",
+      "clear": "날짜 지우기",
+      "note": "사유 (관리자만 봄)",
+      "notePlaceholder": "예: 연간 계약 조건"
+    },
+    "addonsModal": {
+      "title": "추가 옵션 변경",
+      "desc": "한도는 저장하면 바로 바뀝니다. 이번 기간 남은 날은 청구하지 않고, 다음 청구부터 더해집니다.",
+      "price": "개당 월 {{price}}",
+      "used": "사용 중 {{used}} / 한도 {{limit}}",
+      "max": "최대 {{max}}개",
+      "min": "사용 중이라 {{min}}개 아래로 줄일 수 없습니다",
+      "minus": "{{name}} 줄이기",
+      "plus": "{{name}} 늘리기",
+      "count": "{{name}} 개수"
+    },
+    "preview": {
+      "title": "저장하면",
+      "recurring": "다음 정기 청구",
+      "pending": "미결제 청구",
+      "pendingFrozen": "미결제 청구는 입금 통보되어 {{amount}} 그대로입니다.",
+      "notify": "저장하면 대표에게 알림이 갑니다."
+    },
+    "err": {
+      "invalid_percent": "할인율은 1~{{max}} 사이의 정수로 넣어 주세요.",
+      "invalid_amount": "할인 금액을 확인해 주세요.",
+      "discount_too_large": "월 {{max}} 까지 할인할 수 있습니다.",
+      "invalid_until": "종료일은 오늘이거나 그 뒤여야 합니다.",
+      "addon_unavailable": "이 요금제(또는 체험)에서는 늘릴 수 없는 옵션입니다.",
+      "addon_max_exceeded": "이 요금제에서는 {{max}}개까지 추가할 수 있습니다.",
+      "in_use": "이미 사용 중이라 그만큼 줄일 수 없습니다.",
+      "plan_change_pending": "요금제를 바꾸는 청구가 진행 중이라 멤버를 늘릴 수 없습니다. 그 청구를 끝낸 뒤 다시 해 주세요.",
+      "unknown": "저장하지 못했습니다. 다시 시도해 주세요."
+    }
   }
 }

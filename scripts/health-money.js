@@ -636,6 +636,33 @@ const cases = {
     return `$0.04 = 165원 · 회사 키 차감 0·원가 합 제외 · ${base}원 소진 → 막힘(양성) → 1만원 충전 → 열림`;
   },
 
+  // ─── discount: 관리자 할인 — 실제 갱신 청구서로. 90% 상한·0원 없음·칸 안 읽은 호출은 던짐(양성)·화면이 새 줄을 안다 (D122) ───
+  async discount() {
+    const billing = require('/opt/planq/dev-backend/services/billing');
+    const bill = async (attrs) => {
+      const biz = await makeBiz({ plan: 'basic', subscription_status: 'past_due', ...attrs });
+      const sub = await M.Subscription.create({
+        business_id: biz.id, plan_code: 'basic', cycle: 'monthly', status: 'past_due', price: planPrice('basic'), currency: 'KRW', bonus_months: 0,
+        started_at: new Date(Date.now() - 40 * DAY), current_period_start: new Date(Date.now() - 31 * DAY), current_period_end: new Date(Date.now() - DAY), next_billing_at: new Date(Date.now() - DAY),
+      });
+      return (await billing.ensureRenewalPayment(sub)).payment;
+    };
+    const full = Number((await bill({})).amount);
+    const got = {};
+    for (const [k, attrs] of Object.entries({ pct20: { admin_discount_type: 'percent', admin_discount_value: 20 }, huge: { admin_discount_type: 'amount', admin_discount_value: 9e6, admin_discount_currency: 'KRW' } })) {
+      const p = await bill(attrs); const line = p.line_items.find((l) => l.kind === 'admin_discount');
+      const base = p.line_items.filter((l) => l.kind === 'plan' || l.kind === 'addon').reduce((a, l) => a + Number(l.amount), 0);
+      assert(line && -line.amount <= base * 0.9 + 0.01 && Number(p.amount) > 0 && Math.abs(base + line.amount - Number(p.amount)) < 0.01, `${k}: 줄 ${JSON.stringify(line)} · 합 ${p.amount} · 정가 ${base}`);
+      got[k] = Number(p.amount);
+    }
+    assert(got.pct20 < full, `할인이 안 들어갔다 ${got.pct20} / ${full}`);
+    let threw = false; try { billing.buildRenewalLines({ plan_code: 'basic', cycle: 'monthly', price: null }, { plan: 'basic' }); } catch (e) { threw = e.message === 'admin_discount_attrs_required'; }
+    assert(threw, '할인 칸을 안 읽은 호출이 조용히 정가로 간다');
+    const fs = require('fs');
+    for (const f of ['dev-frontend/src/pages/Settings/PlanSettings.tsx', 'dev-frontend/src/components/Settings/PaymentHistory.tsx', 'dev-frontend/src/pages/Admin/BusinessBillingSection.tsx', 'dev-backend/services/billing.js']) assert(fs.readFileSync(`/opt/planq/${f}`, 'utf8').includes("'admin_discount'"), `${f} 가 할인 줄을 모른다`);
+    return `정가 ${full} → 20% ${got.pct20} · 과한 금액형은 ${got.huge}원에서 멈춤 · 칸 누락 throw · 표시 4곳`;
+  },
+
   // ─── secrets-4: 공개 청구서 응답에 출처 문서 토큰이 없다 (B-④) ───
   async s4() {
     const biz = await makeBiz({}, { member: false });

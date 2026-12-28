@@ -16,6 +16,8 @@ import SearchBox from '../../components/Common/SearchBox';
 import DetailDrawer from '../../components/Common/DetailDrawer';
 import CalendarPicker from '../../components/Common/CalendarPicker';
 import BillingExemptModal from './BillingExemptModal';
+import BusinessBillingSection from './BusinessBillingSection';
+import { Dim, Section, SectionHead, SectionTitle, KV, KLabel, KValue } from './adminSectionKit';
 import { untilDay } from './untilDay';
 import AdminBusinessJourney from './AdminBusinessJourney';
 import {
@@ -398,6 +400,8 @@ export default function AdminBusinessesPage() {
                 )}
               </Section>
 
+              <BusinessBillingSection detail={detail} onChanged={() => loadDetail(detail.id)} />
+
               <Section>
                 <SectionHead>
                   <SectionTitle>{t('detail.usageSection')}</SectionTitle>
@@ -653,7 +657,6 @@ const PageDesc = styled.p`
 const InfoText = styled.div`font-size: 0.8125rem; color: #64748B; padding: 24px 4px;`;
 const ErrorText = styled.div`font-size: 0.8125rem; color: #DC2626; padding: 12px 4px;`;
 const Padded = styled.div`padding: 24px;`;
-const Dim = styled.span`color: #94A3B8; font-size: 0.75rem;`;
 
 const List = styled.div`
   display: flex; flex-direction: column; gap: 6px;
@@ -689,22 +692,6 @@ const StateBadge = styled.span<{ $tone: 'info' | 'warn' | 'danger' }>`
 // Drawer
 const DrawerTitle = styled.div`font-size: 1rem; font-weight: 700; color: #0F172A; overflow-wrap: anywhere;`;
 const DrawerSub = styled.div`overflow-wrap: anywhere; font-size: 0.75rem; color: #94A3B8; margin-top: 2px;`;
-
-const Section = styled.section`
-  padding: 0 0 16px; border-bottom: 1px solid #E2E8F0;
-  &:last-child { border-bottom: none; }
-`;
-const SectionHead = styled.div`
-  display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;
-`;
-const SectionTitle = styled.h3`
-  margin: 0; font-size: 0.8125rem; font-weight: 700; color: #0F172A; letter-spacing: -0.1px;
-`;
-const KV = styled.div`
-  display: flex; align-items: center; padding: 6px 0; gap: 8px;
-`;
-const KLabel = styled.div`width: 110px; font-size: 0.75rem; color: #64748B; flex-shrink: 0;`;
-const KValue = styled.div`flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.8125rem; color: #0F172A; display: flex; align-items: center; gap: 6px;`;
 
 // Usage
 const UsageGrid = styled.div`

@@ -5,9 +5,8 @@ const { BusinessPlanHistory, User, Business } = require('../models');
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const planEngine = require('../services/plan');
-const { PLANS, PLAN_ORDER, ADDONS, toPublicJson, planAtLeast, getAddon, listAddonsForPlan,
+const { PLANS, PLAN_ORDER, toPublicJson, planAtLeast, getAddon, listAddonsForPlan,
   bonusMonthsForTrialOption, trialDaysFor, CUE_ACTION_WEIGHTS } = require('../config/plans');
-const { sequelize } = require('../config/database');
 const { isWorkspaceAdminReq } = require('../middleware/access_scope');
 const { adminCheckoutDenial } = require('../services/adminCheckoutGuard');
 
@@ -148,15 +147,7 @@ router.get('/:businessId/status', authenticateToken, checkBusinessAccess, async 
       })),
       // 지금 플랜의 정기 요금 = 플랜 + 현재 애드온 — 미결제 청구와 같은 내역 함수(billing.buildRenewalLines).
       //   플랜 카드가 «39,000원» 만 보이면 멤버 추가로 낸 돈이 화면 어디에도 없다(Irene 2026-11-16 지메이트).
-      recurring_charge: (() => {
-        if (!plan || plan.code === 'free' || plan.code === 'enterprise' || exempt) return null;
-        const sub = (subscription && subscription.plan_code === plan.code)
-          ? subscription
-          : { plan_code: plan.code, cycle: 'monthly', currency: billingInfo.currency || 'KRW', price: null };   // 구독 전(체험) = 결제할 통화 — 해외 워크스페이스에 ₩ 가 뜨던 것(2026-12-09)
-        const lines = billing.buildRenewalLines(sub, biz);
-        const amount = lines.reduce((acc, l) => acc + Number(l.amount || 0), 0);
-        return { cycle: sub.cycle, currency: sub.currency || 'KRW', amount, line_items: lines };
-      })(),
+      recurring_charge: billing.recurringChargeFor({ planCode: plan && plan.code, exempt, subscription, biz, currency: billingInfo.currency }),
       recent_payments: recentPayments.map(p => ({
         id: p.id, subscription_id: p.subscription_id, kind: p.kind,
         amount: p.amount, currency: p.currency, cycle: p.cycle,
@@ -757,56 +748,6 @@ router.delete('/:businessId/addons/:addonCode', authenticateToken, checkBusiness
       if (e.code === 'members_in_use') return res.status(409).json({ success: false, message: e.code, data: e.data });
       throw e;
     }
-  } catch (err) { next(err); }
-});
-
-// POST /:businessId/addons/apply — platform_admin 만. 결제 확인 후 수동 적용
-//   body: { field, delta }   (field: addon_members | addon_clients | addon_qnote_minutes | addon_cue_actions | addon_storage_bytes)
-router.post('/:businessId/addons/apply', authenticateToken, checkBusinessAccess, async (req, res, next) => {
-  try {
-    if (!require('../services/platformRole').isPlatformStaff(req)) return errorResponse(res, 'admin_only', 403);
-    const businessId = Number(req.params.businessId);
-    const { field, delta } = req.body || {};
-    const allowed = ['addon_members', 'addon_clients', 'addon_qnote_minutes', 'addon_cue_actions', 'addon_storage_bytes'];
-    if (!allowed.includes(field)) return errorResponse(res, 'invalid_field', 400);
-    const d = Number(delta);
-    if (!Number.isFinite(d)) return errorResponse(res, 'invalid_delta', 400);
-
-    // 한도를 바꾸면 미결제 플랜 청구 금액도 같은 트랜잭션에서 맞춘다(애드온을 바꾸는 4문 공통 — Fable R4).
-    const { Business } = require('../models');
-    const pps = require('../services/pendingPlanSync');
-    await pps.releaseStripeSession(businessId);
-    let nextValue; let pendingSync = null;
-    // 상한 — 관리자도 넘기지 못한다(넘기면 갱신 청구가 Basic 보다 비싸진다). 유효 요금제로 본다
-    const { plan: effPlan } = await planEngine.getBusinessPlan(businessId);
-    const max = field === 'addon_members' ? require('../config/plans').addonMaxUnits(ADDONS.member, effPlan.code) : null;
-    const found = await sequelize.transaction(async (t) => {
-      const pendingPay = await pps.lockPayablePending(businessId, t);
-      const biz = await Business.findByPk(businessId, { transaction: t, lock: t.LOCK.UPDATE });
-      if (!biz) return false;
-      nextValue = Math.max(0, Number(biz[field] || 0) + d);
-      if (max !== null && d > 0 && nextValue > max) return 'over';
-      await biz.update({ [field]: nextValue }, { transaction: t });
-      if (pendingPay) pendingSync = await pps.syncPendingPlanAmount(businessId, { transaction: t, payment: pendingPay, userId: req.user.id });
-      return true;
-    });
-    if (!found) return errorResponse(res, 'business_not_found', 404);
-    if (found === 'over') return res.status(400).json({ success: false, message: 'addon_max_exceeded', data: { max } });
-    planEngine.invalidateBusinessCache(businessId);
-    pps.notifyIfChanged(pendingSync);
-
-    // 애드온 적용 audit — 옛 코드는 BillEvent.create 로 잘못된 스키마(entity_type='addon_apply',
-    // kind/payload_json = 미존재 필드)를 호출해 .catch 로 silent 실패했음(bill_events ENUM=quote|invoice).
-    // addon-apply 는 bill_events 대상이 아니므로 AuditLog 로 기록 (addon.cancel 과 동일 패턴).
-    require('../services/auditService').logAudit(req, {
-      action: 'addon.apply',
-      targetType: 'business',
-      targetId: businessId,
-      businessId,
-      newValue: { field, delta: d, new_value: nextValue },
-    });
-
-    return successResponse(res, { field, new_value: nextValue });
   } catch (err) { next(err); }
 });
 

@@ -1,3 +1,8 @@
+### ✅ 관리자 — 워크스페이스에 할인·추가 옵션 넣기 (방 839320fa · 2026-12-28 · [Opus] 구현 · [Fable] 설계 · 결정 D122·D123)
+- 정본 `docs/ADMIN_DISCOUNT_OPTIONS_DESIGN.md` · 규칙 `.claude/rules/billing.md` · 검사 `node dev-backend/scripts/check-admin-discount.js` · `run.js --suite admindiscount`
+- 배포 때 `migrate-admin-discount.js`(배포 스크립트에 실림 · PM2 reload 전). 옛 `POST /api/plan/:id/addons/apply` 는 없앴다
+- 알려진 것(안 고침): 유료인데 돌고 있는 구독이 없는 곳은 청구서가 저절로 안 만들어진다 — 화면에 그렇게 적음
+
 ### ✅ Q task — `/tasks?tab=workspace-*` 주소를 전체 업무의 그 탭으로 바로잡음 (방 213e72e6 · 2026-12-28 · [Opus] · 자체 검증 · Fable 안 씀 — 작은 화면 버그)
 - 범위·탭 ↔ 주소 판정은 `pages/QTask/useTaskTab.ts` 한 곳(권한 규칙 그대로 — 보고 권한 없으면 «전체 업무»). 앱 탭의 뒤로 가기는 `tabHistory` `addressFix`(state.pqFix) 가 칸을 갈아끼운다
 - 검사: `run.js --suite tasktaburl` 72 · 실패 0 — 나눠 돌리기 `TT_ONLY=desktop|phone TT_ROLE=owner|member|client node scripts/e2e/canary-task-tab-url.js`

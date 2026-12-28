@@ -120,7 +120,7 @@ export interface PendingPayment {
 
 // 결제 금액 내역 한 줄(FIX_0AB A-④) — 플랜 1줄 + 애드온 n줄
 export interface PaymentLineItem {
-  kind: 'plan' | 'addon' | 'referral_discount' | 'survey_discount' | 'credit' | 'topup';   // topup = 녹음·Cue 한 번 충전(2026-12-24) · credit = 메신저 알림 크레딧 충전(2026-12-19, credits 칸) · referral_discount = 추천 할인(음수, 2026-12-08) · survey_discount = 가입 설문 첫 결제 할인(음수, 2026-12-15)
+  kind: 'plan' | 'addon' | 'admin_discount' | 'referral_discount' | 'survey_discount' | 'credit' | 'topup';   // topup = 녹음·Cue 한 번 충전(2026-12-24) · credit = 메신저 알림 크레딧 충전(2026-12-19, credits 칸) · referral_discount = 추천 할인(음수, 2026-12-08) · survey_discount = 가입 설문 첫 결제 할인(음수, 2026-12-15)
   code: string;
   label: string;
   amount: number;
@@ -128,7 +128,7 @@ export interface PaymentLineItem {
   quantity?: number;
   unit_price?: number;
   months?: number;
-  pct?: number;     // referral_discount·survey_discount — 할인 %
+  pct?: number;     // referral_discount·survey_discount·admin_discount(% 할인일 때만) — 할인 %
   until?: string;   // referral_discount·survey_discount — 할인 끝
   credits?: number; // credit — 충전 크레딧 수
 }
@@ -373,7 +373,8 @@ export function formatPrice(value: number | null, currency: Currency): string {
   const en = (i18next.language || '').startsWith('en');
   if (value === null || value === undefined) return en ? 'Contact us' : '문의';
   if (currency === 'KRW') return en ? `₩${value.toLocaleString('en-US')}` : `${value.toLocaleString()}원`;
-  return `$${Number.isInteger(value) ? value : value.toFixed(2)}`;
+  const abs = Math.abs(value);
+  return `${value < 0 ? '-' : ''}$${Number.isInteger(abs) ? abs : abs.toFixed(2)}`;
 }
 
 export function formatLimit(value: number | null): string {

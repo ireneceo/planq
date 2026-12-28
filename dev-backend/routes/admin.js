@@ -21,6 +21,7 @@ const { isExemptNow, exemptBusinessIds } = require('../services/billingExemptVie
 router.use('/', require('./admin_billing'));
 router.use('/', require('./admin_refund'));   // 환불 요청 반려 — admin_billing god-file 상한으로 분리
 router.use('/', require('./admin_referral'));   // 리퍼럴 목록·보류 승인·무효·지급 취소(2026-12-08)
+router.use('/', require('./admin_workspace_billing'));   // 할인 · 추가 옵션 · 다음 정기 청구(2026-12-28)
 router.use('/', require('./admin_signup_survey'));   // 가입 설문 분석(2026-12-15)
 
 // 확인 필요 — 관리자가 처리할 일(입금 통보·세금계산서·문의·피드백). 사이드바 배지의 유일한 원천.
@@ -221,9 +222,10 @@ router.get('/businesses/:id', async (req, res, next) => {
     const biz = await Business.findByPk(id);
     if (!biz) return errorResponse(res, 'Business not found', 404);
 
-    const [{ plan }, usage] = await Promise.all([
+    const [{ plan }, usage, limits] = await Promise.all([
       planEngine.getBusinessPlan(id),
-      planEngine.getUsage(id)
+      planEngine.getUsage(id),
+      planEngine.getEffectiveLimits(id),
     ]);
 
     successResponse(res, {
@@ -245,7 +247,8 @@ router.get('/businesses/:id', async (req, res, next) => {
       billing_exempt_until: biz.billing_exempt_until,
       billing_exempt_note: biz.billing_exempt_note,
       billing_exempt_set_at: biz.billing_exempt_set_at,
-      effective_plan: toPublicJson(plan.code),
+      // 사용량 막대의 한도 = 추가 옵션·체험 한도까지 더한 실제 한도(고객 화면과 같은 값, 2026-12-28)
+      effective_plan: { ...toPublicJson(plan.code), limits: Object.fromEntries(Object.entries(limits).map(([k, v]) => [k, v === Infinity ? null : v])) },
       usage: {
         members: usage.members,
         clients: usage.clients,

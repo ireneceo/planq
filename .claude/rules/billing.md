@@ -3,10 +3,13 @@ paths:
   - "dev-backend/services/billing.js"
   - "dev-backend/services/trial.js"
   - "dev-backend/services/plan*.js"
+  - "dev-backend/services/admin{Billing,Discount}.js"
+  - "dev-backend/services/addonBilling.js"
   - "dev-backend/services/refund*.js"
   - "dev-backend/services/stripe*"
   - "dev-backend/routes/plan*.js"
   - "dev-backend/routes/admin_billing.js"
+  - "dev-backend/routes/admin_workspace_billing.js"
   - "dev-backend/routes/admin_refund.js"
   - "dev-backend/routes/auth*.js"
   - "dev-backend/routes/stripe*.js"
@@ -90,7 +93,7 @@ paths:
 > 애드온은 따로 «일할» 청구가 됐는데 기간 끝이 이미 지나 **1일치(163원)** 로 잡혔다. 그 청구는 화면 어디에도 안 보였다.
 
 - **불변식**: 얼지 않은 pending 플랜 결제의 금액 = `billing.buildRenewalLines(그 구독, 현재 biz)` 합. 맞추는 문은 **`services/pendingPlanSync.syncPendingPlanAmount` 하나**.
-- **애드온을 바꾸는 4문이 같은 트랜잭션에서 부른다** — 신청(`requestAddon`)·해지(`cancelAddon`)·환불 회수(`refund.refundPayment`)·관리자 `/addons/apply`.
+- **애드온을 바꾸는 4문이 같은 트랜잭션에서 부른다** — 신청(`requestAddon`)·해지(`cancelAddon`)·환불 회수(`refund.refundPayment`)·관리자 `services/adminBilling.setAddonUnits`(2026-12-28 — 옛 `/addons/apply` 는 없앴다).
   새로 `addon_*` 를 쓰는 문을 만들면 같이 부른다. 첫 체크아웃(`createPendingSubscription`)도 같은 내역 함수로 만든다.
 - **얼었다** = `notify_paid_at`(입금했어요) 또는 `stripe_session_id`(카드 결제창, 트랜잭션 전 `releaseStripeSession` 이 만료 시도). 얼면 금액을 안 바꾼다.
 - **신청 청구 = A(지금 기간 일할) + B(다음 기간)** 독립: A 는 active 구독 기간이 돌 때만(연간 상한 12개월·구독 통화) · B 는 pending 에 접기 /
@@ -212,3 +215,15 @@ paths:
 - **대화방 한도 = 열려 있는 방만**(`conversationLifecycle.countedWhere` — 사용량 표시·게이트 같은 술어). 보관 풀기와 끝난 프로젝트 다시 열기는
   한도를 확인하고, **고객이 써서 저절로 열리는 것은 막지 않는다**(#240).
 - 검사 `cd dev-backend && node scripts/check-starter-seats.js` — 기대 금액을 손으로 적었다. 요금을 바꾸면 같이 고친다.
+
+## 관리자 할인 · 관리자 추가 옵션 (2026-12-28 박제 · D122·D123 · Fable 설계 · `docs/ADMIN_DISCOUNT_OPTIONS_DESIGN.md`)
+
+> Irene: *"요금설정에서 플랫폼관리자가 옵션들은 추가를 못해 … 할인적용 기능이 없어. 얼마나 몇% 할인 같은 것도 면제처럼 적용해야지."*
+
+- **계산은 `services/adminDiscount.discountLine` 한 곳**, 붙이는 곳은 `billing.buildRenewalLines` 하나. 칸(`FIELDS`)을 안 읽고 부르면 던진다 — `attributes` 를 고르는 새 조회는 `...adminDiscount.FIELDS` 를 펼친다.
+- 플랜 + 매달 옵션 합에서 깎는다. 상한 90%(`config/plans.ADMIN_DISCOUNT_POLICY`) — 0원은 «결제 면제». 일할·충전 청구엔 안 붙는다. 금액형은 월 금액(연 결제 ×12)이고 저장한 통화의 청구서에만.
+- 추천·설문 할인과 **겹치지 않고 큰 쪽 하나**(같으면 관리자 할인). 종료일은 «청구서를 만드는 시각» 으로 본다 — 이미 할인된 미결제 청구는 날짜가 지나도 유지, 관리자가 풀면 정가로.
+- 쓰는 문은 `services/adminBilling` 의 `setDiscount`·`setAddonUnits` 둘뿐. 저장과 미결제 청구 맞추기가 한 트랜잭션, 입금 통보된 청구는 그대로.
+- 관리자가 넣은 옵션은 **한도 즉시 · 돈은 다음 정기 청구부터**(일할 없음). 상한·판매 요금제는 고객과 같다. 쓰는 양 아래로는 못 줄인다(409 `in_use`).
+- 사유(`admin_discount_note`)는 고객 응답에 싣지 않는다(`models/index.js` 직렬화 제외).
+- 검사 `cd dev-backend && node scripts/check-admin-discount.js`(기대 금액을 손으로 적음) · `run.js --suite admindiscount`.

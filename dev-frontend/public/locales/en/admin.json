@@ -2563,5 +2563,89 @@
       "revokeTitle": "Disconnect the board?",
       "revokeMsg": "The board will no longer be able to send plans, drafts or reports, and quality passes made with this key won't auto-approve anything."
     }
+  },
+  "wsBilling": {
+    "discount": {
+      "title": "Discount",
+      "set": "Set discount",
+      "none": "None",
+      "expired": "Expired",
+      "forever": "No end date",
+      "untilDay": "until {{date}}",
+      "perMonth": "{{amount}} per month",
+      "exemptNote": "Applies to bills issued after the exemption ends.",
+      "status": "Status",
+      "note": "Reason"
+    },
+    "addons": {
+      "title": "Add-ons",
+      "set": "Change add-ons",
+      "value": "{{n}} · {{price}} each per month",
+      "none": "Not available on this plan",
+      "retired": "No longer sold · view only"
+    },
+    "next": {
+      "title": "Next regular bill",
+      "total": "Total",
+      "monthly": "Monthly",
+      "yearly": "Yearly",
+      "exempt": "Billing-exempt, so nothing is billed.",
+      "enterprise": "Custom plan, so there is no automatic calculation.",
+      "free": "Free plan, so nothing is billed.",
+      "manual": "No bill is created automatically. This amount is billed when the customer starts checkout on the plan page.",
+      "trial": "The first bill goes out at this amount before the trial ends.",
+      "pending": "Unpaid bill",
+      "frozen": "Transfer reported (amount unchanged)",
+      "date": "Period ends",
+      "loadFailed": "Couldn't load billing details.",
+      "retry": "Reload"
+    },
+    "discountModal": {
+      "title": "Set discount",
+      "desc": "Taken off the regular bill (plan + add-ons). To charge nothing, use billing exemption.",
+      "toggle": "Discount",
+      "off": "No discount",
+      "on": "Apply discount",
+      "type": "Type",
+      "percent": "Percent (%)",
+      "amount": "Monthly amount",
+      "valuePercent": "Percent off (1–{{max}})",
+      "valueAmount": "Amount off each month ({{currency}})",
+      "amountHelp": "Yearly billing takes off 12 months' worth.",
+      "until": "End date",
+      "untilHelp": "Leave empty to keep it going. Applies to bills issued through that day.",
+      "clear": "Clear date",
+      "note": "Reason (admins only)",
+      "notePlaceholder": "e.g. annual contract terms"
+    },
+    "addonsModal": {
+      "title": "Change add-ons",
+      "desc": "Limits change as soon as you save. The rest of this period isn't billed; the price is added from the next bill.",
+      "price": "{{price}} each per month",
+      "used": "In use {{used}} / limit {{limit}}",
+      "max": "Up to {{max}}",
+      "min": "In use, so it can't go below {{min}}",
+      "minus": "Decrease {{name}}",
+      "plus": "Increase {{name}}",
+      "count": "{{name}} count"
+    },
+    "preview": {
+      "title": "After saving",
+      "recurring": "Next regular bill",
+      "pending": "Unpaid bill",
+      "pendingFrozen": "The unpaid bill stays at {{amount}} because a transfer was reported.",
+      "notify": "The owner is notified when you save."
+    },
+    "err": {
+      "invalid_percent": "Enter a whole number from 1 to {{max}}.",
+      "invalid_amount": "Check the discount amount.",
+      "discount_too_large": "You can take off up to {{max}} per month.",
+      "invalid_until": "The end date must be today or later.",
+      "addon_unavailable": "This add-on can't be increased on this plan or trial.",
+      "addon_max_exceeded": "This plan allows up to {{max}}.",
+      "in_use": "Already in use, so it can't be reduced that far.",
+      "plan_change_pending": "A plan-change bill is open, so members can't be added. Finish that bill first.",
+      "unknown": "Couldn't save. Please try again."
+    }
   }
 }

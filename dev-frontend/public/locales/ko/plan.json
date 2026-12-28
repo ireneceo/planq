@@ -25,6 +25,8 @@
     },
     "lineReferral": "추천 할인 {{pct}}%",
     "lineSurvey": "가입 설문 할인 {{pct}}%",
+    "lineDiscountPct": "할인 {{pct}}%",
+    "lineDiscount": "할인",
     "hintCard": "카드로 바로 결제하거나, 계좌이체 뒤 \"입금했어요\" 를 눌러 주세요. 카드 결제는 바로 활성화됩니다.",
     "hintCardOnly": "카드로 결제하면 바로 활성화됩니다.",
     "upcomingTitle": "다음 이용 기간 청구",
@@ -319,6 +321,7 @@
       "linesPlanOnly": "플랜 {{plan}}",
       "referral": " · 추천 할인 −{{amount}}",
       "survey": " · 가입 설문 할인 −{{amount}}",
+      "discount": " · 할인 −{{amount}}",
       "credit": "메신저 알림 크레딧 {{count}}"
     },
     "cycle": {

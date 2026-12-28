@@ -65,7 +65,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const y = await make({ plan: 'starter' }); await sub(y, 'starter', { cycle: 'yearly', left: 200 });
     eq((await quote(y, 1)).d.charge_amount, 46000, '연 결제 200일 남음 1명');
     const adm = await make({ plan: 'starter' });
-    const ap = await P(adm, 'POST', '/addons/apply', { field: 'addon_members', delta: 3 }, A); eq([ap.s, ap.m, (await biz(adm)).addon_members], [400, 'addon_max_exceeded', 0], '관리자 +3 거절');
+    const ap = await call(A, 'PUT', `/api/admin/businesses/${adm.id}/addons`, { code: 'member', units: 3 }); eq([ap.s, ap.m, (await biz(adm)).addon_members], [400, 'addon_max_exceeded', 0], '관리자 +3 거절');
     const tr = await make({ plan: 'starter', subscription_status: 'trialing', trial_ends_at: new Date(Date.now() + 9 * DAY) });
     const rt = await reqAddon(tr, 1); eq([rt.s, rt.m, await lim(tr)], [400, 'addon_trial_blocked', [1, 150, 60]], '체험 중 거절 · 체험 한도 그대로');
 
@@ -157,13 +157,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     eq([(await P(ae.b, 'GET', '/change/preview?to_plan=basic', null, tk(m1))).s, (await P(ad, 'GET', '/change/preview?to_plan=basic', null, tk(m1))).s, (await reqAddon(ae.b, 1, tk(m1))).s], [403, 403, 403], '멤버·남의 워크스페이스는 미리보기·신청 403');
     const race = await make({ plan: 'starter' }); await sub(race, 'starter'); const rr = await Promise.all([1, 2, 3].map(() => reqAddon(race, 1)));
     eq([rr.filter((x) => x.s === 200).length, (await biz(race)).addon_members], [1, 1], '동시에 세 번 눌러도 한 번');
-    const net = require('../services/marginAlert').monthlyNetUsd({ plan_code: 'starter', cycle: 'monthly', currency: 'KRW', price: 9900 }, { plan: 'starter', addon_members: 2 });
+    const net = require('../services/marginAlert').monthlyNetUsd({ plan_code: 'starter', cycle: 'monthly', currency: 'KRW', price: 9900 }, { admin_discount_type: null, plan: 'starter', addon_members: 2 });
     eq(net.toFixed(2), '15.39', '원가 경보 순수입(달러)');
 
     console.log('— 체험 → 첫 결제');
     const t3 = await make({ plan: 'basic', subscription_status: 'trialing', trial_ends_at: new Date(Date.now() + 5 * DAY) }); await seats(t3, 3);
     const ts = await P(t3, 'POST', '/checkout', { plan_code: 'starter', cycle: 'monthly' }); eq([ts.s, Number(ts.d && ts.d.amount)], [200, 23700], '팀 체험 3명 → Starter 첫 결제');
-    const lines = billing.buildRenewalLines({ plan_code: 'starter', cycle: 'monthly', currency: 'KRW', price: 9900 }, { plan: 'basic' }, { memberSeatsUsed: 3, surveyOffer: { pct: 20, expires_at: new Date().toISOString() } });
+    const lines = billing.buildRenewalLines({ plan_code: 'starter', cycle: 'monthly', currency: 'KRW', price: 9900 }, { plan: 'basic', admin_discount_type: null }, { memberSeatsUsed: 3, surveyOffer: { pct: 20, expires_at: new Date().toISOString() } });
     console.log('    설문 줄:', JSON.stringify(lines));
     eq(lines.reduce((s, l) => s + Number(l.amount), 0), 21720, '설문 20% 는 플랜 값에만');
     await pay(ts.d.payment_id); eq([(await biz(t3)).addon_members, (await biz(t3)).plan], [2, 'starter'], '확정 → 추가 인원 2');

@@ -194,7 +194,7 @@ function planLine(sub) {
   return { kind: 'plan', code: sub.plan_code, label: (plan && (plan.name_ko || plan.name)) || sub.plan_code, cycle: sub.cycle, amount };
 }
 //   ★ 추가 인원 줄은 청구서의 플랜으로 단가·수를 정한다 — 요금제가 바뀌는 청구서면 memberSeatsUsed(쓰는 자리 · memberSeats.seatsForInvoice)를 넘겨야 한다.
-function buildRenewalLines(sub, biz, { keepReferralDiscount = false, surveyOffer = null, memberSeatsUsed } = {}) {
+function buildRenewalLines(sub, biz, { keepReferralDiscount = false, keepAdminDiscount = false, surveyOffer = null, memberSeatsUsed } = {}) {
   const { renewalAddonLines } = require('./addonBilling');   // lazy — addonBilling 이 plan 엔진을 끌어온다
   const plan = planLine(sub);
   // 리퍼럴 — 추천한 곳이면 청구를 만드는 지금 할인 기간 안일 때 플랜 줄의 % 를 뺀 줄(services/referral.discountLine 한 곳).
@@ -203,7 +203,23 @@ function buildRenewalLines(sub, biz, { keepReferralDiscount = false, surveyOffer
   // 가입 설문 — 첫 플랜 결제의 1개월 정가 × 20%(services/signupSurvey). 판정(첫 결제·기한)은 부르는 쪽이 signupSurvey.offerForInvoice 로
   //   미리 해서 surveyOffer 로 넘긴다(이 함수는 동기). ★ % 할인끼리는 겹치지 않는다 — 추천 할인 줄이 있으면 설문 할인은 빠진다.
   const sdisc = !disc && surveyOffer ? require('./signupSurvey').discountLine(plan, sub, surveyOffer) : null;
-  return [plan, ...(disc ? [disc] : []), ...(sdisc ? [sdisc] : []), ...renewalAddonLines(biz || {}, sub.cycle, sub.currency || 'KRW', { planCode: sub.plan_code, memberSeatsUsed })];
+  const addons = renewalAddonLines(biz || {}, sub.cycle, sub.currency || 'KRW', { planCode: sub.plan_code, memberSeatsUsed });
+  // 관리자 할인 — 추천·설문 할인과 겹치지 않고 큰 쪽 하나(같으면 관리자 할인). 범위는 플랜 + 매달 옵션(services/adminDiscount · D122)
+  const adisc = require('./adminDiscount').discountLine([plan, ...addons], biz, { cycle: sub.cycle, currency: sub.currency || 'KRW', keep: keepAdminDiscount });
+  const other = disc || sdisc;
+  if (adisc && Math.abs(adisc.amount) >= Math.abs(other ? other.amount : 0)) return [plan, ...addons, adisc];
+  return [plan, ...(other ? [other] : []), ...addons];
+}
+
+// 지금 플랜의 정기 요금(한 번의 청구 금액·내역) — 고객 요금제 화면(/status)과 관리자 «다음 정기 청구» 가 같이 쓴다. 청구가 없으면 null
+function recurringChargeFor({ planCode, exempt, subscription, biz, currency = 'KRW' }) {
+  if (!planCode || planCode === 'free' || planCode === 'enterprise' || exempt) return null;
+  const sub = (subscription && subscription.plan_code === planCode)
+    ? subscription
+    : { plan_code: planCode, cycle: 'monthly', currency, price: null };   // 구독 전(체험) = 결제할 통화 — 해외 워크스페이스에 ₩ 가 뜨던 것(2026-12-09)
+  const lines = buildRenewalLines(sub, biz);
+  const cur = sub.currency || 'KRW';
+  return { cycle: sub.cycle, currency: cur, amount: require('./money').roundMoney(lines.reduce((acc, l) => acc + Number(l.amount || 0), 0), cur), line_items: lines };
 }
 
 // ─── 결제 면제 (운영 #275) ───
@@ -504,7 +520,7 @@ async function createPendingSubscription({ businessId, planCode, cycle, userId, 
     // 금액 = 플랜 + 현재 애드온(연간 ×12) — 갱신 청구와 같은 내역 함수(2026-11-15 Fable R4).
     //   옛: 플랜 줄 하나 → 애드온이 있는 채 업그레이드·재결제하면 새 기간 애드온이 통째로 빠졌다.
     const addonFields = Object.values(PLANS.ADDONS || {}).map((a) => a.field);
-    const lineBiz = await Business.findByPk(businessId, { attributes: ['id', 'plan', 'referral_discount_until', ...addonFields], transaction: t });
+    const lineBiz = await Business.findByPk(businessId, { attributes: ['id', 'plan', 'referral_discount_until', ...require('./adminDiscount').FIELDS, ...addonFields], transaction: t });
     // 다른 요금제로 — 새 요금제 기본 인원을 넘는 자리만큼 추가 인원을 실어 청구한다. Starter 는 3명을 넘으면 청구서를 만들지 않는다
     const seats = require('./memberSeats');
     const memberSeatsUsed = await seats.seatsForInvoice(sub, lineBiz, { transaction: t });
@@ -848,7 +864,7 @@ async function ensureRenewalPayment(sub, { early = false } = {}) {
 
   const { ADDONS } = PLANS;
   const addonFields = Object.values(ADDONS || {}).map((a) => a.field);
-  const biz = await Business.findByPk(sub.business_id, { attributes: ['id', 'plan', 'scheduled_plan', 'referral_discount_until', ...addonFields] });
+  const biz = await Business.findByPk(sub.business_id, { attributes: ['id', 'plan', 'scheduled_plan', 'referral_discount_until', ...require('./adminDiscount').FIELDS, ...addonFields] });
 
   // 가드 1 — 현재 워크스페이스 플랜과 다른 구독이면 갱신 청구를 만들지 않는다.
   // 옛/중복 구독(예: 업그레이드 후 남은 stale starter)에 청구를 만들면, 결제 시
@@ -1202,6 +1218,7 @@ async function buildReceiptPdf(paymentId, { lang } = {}) {
     if (l.kind === 'topup') { const a = PLANS.getTopup(l.code); return (a && a.name_en) || l.label; }
     if (l.kind === 'referral_discount') return `${T.referral}${l.pct ? ` ${l.pct}%` : ''}`;
     if (l.kind === 'survey_discount') return `${T.survey}${l.pct ? ` ${l.pct}%` : ''}`;
+    if (l.kind === 'admin_discount') return `${T.discount}${l.pct ? ` ${l.pct}%` : ''}`;
     if (l.kind === 'credit') return T.creditName(Number(l.credits) || 0);
     return l.label;
   };
@@ -1212,6 +1229,7 @@ async function buildReceiptPdf(paymentId, { lang } = {}) {
     if (l.kind === 'topup') return `<tr><th>${T.topup}</th><td>${esc(lineLabel(l))} × ${Number(l.quantity || 1)} — ${money(l.amount)}</td></tr>`;
     if (l.kind === 'referral_discount') return `<tr><th>${T.discount}</th><td>${esc(lineLabel(l) || T.referral)} — ${money(l.amount)}</td></tr>`;
     if (l.kind === 'survey_discount') return `<tr><th>${T.discount}</th><td>${esc(lineLabel(l) || T.survey)} — ${money(l.amount)}</td></tr>`;
+    if (l.kind === 'admin_discount') return `<tr><th>${T.discount}</th><td>${l.pct ? `${Number(l.pct)}% — ` : ''}${money(l.amount)}</td></tr>`;
     if (l.kind === 'credit') return `<tr><th>${T.credit}</th><td>${esc(lineLabel(l))} — ${money(l.amount)}</td></tr>`;
     if (l.kind === 'plan') return `<tr><th>${T.plan}</th><td>${esc(lineLabel(l) || planLabel)} (${cycleLabel}) — ${money(l.amount)}</td></tr>`;
     return `<tr><th>${T.other}</th><td>${esc(lineLabel(l) || l.kind)} — ${money(l.amount)}</td></tr>`;
@@ -1303,6 +1321,7 @@ module.exports = {
   resolvePeriodStart,
   previewPeriod,
   buildRenewalLines,
+  recurringChargeFor,
   // 결제 면제 (운영 #275) — 판정/복원 단일 착지점
   isBillingExempt,
   restoreExemptSubscription,

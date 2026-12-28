@@ -42,7 +42,7 @@ const TABLE = {
   'plan.upgrade': L('plan_change'), 'plan.downgrade_schedule': L('plan_change'), 'plan.cancel_schedule': L('plan_change'),
   'plan.trial_start': L('plan_change'), 'plan.trial_plan_change': L('plan_change'),
   'subscription.checkout': L('plan_change'), 'subscription.stripe_checkout': L('plan_change'),
-  'addon.apply': L('plan_change'), 'addon.cancel': L('plan_change'),
+  'addon.apply': L('plan_change'), 'business.admin_discount': L('plan_change'), 'addon.cancel': L('plan_change'),
   'payment.refund_requested': L('refund'), 'payment.refund_request_canceled': L('refund'),
   'data.export.workspace': L('data_export'), 'data_export.request': L('data_export'), 'data.transfer_job.create': L('data_export'),
   // 연결

@@ -11,7 +11,7 @@ const NOW = new Date(2026, 11, 15, 9); const YM = '2026-12';
 
 (async () => {
   await withTempBiz(async (make) => {
-    const biz = await make({ plan: 'pro', subscription_status: 'active' });
+    const biz = await (await make({ plan: 'pro', subscription_status: 'active' })).reload();
     const sub = await M.Subscription.create({ business_id: biz.id, plan_code: 'pro', cycle: 'monthly', status: 'active', price: PLANS.pro.price_monthly.KRW, currency: 'KRW', bonus_months: 0 });
     const net = PLANS.pro.price_monthly.KRW / 1.1 / 1400;
     ok(near(A.monthlyNetUsd(sub, biz), net), `순수입 월 $${net.toFixed(2)}`);

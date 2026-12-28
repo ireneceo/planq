@@ -185,7 +185,7 @@ async function isBillingExempt(businessId) {
 - `markAddonPaid` 의 `pay.update({...})`(addonBilling.js:149-157)에 동일한
   `is_revenue: !(await isBillingExempt(pay.business_id))` 추가
 - `routes/plan.js:585` `POST /addons/request` — 면제면 `400 billing_exempt`.
-  면제 워크스페이스의 한도 부여는 admin 전용 `POST /addons/apply`(routes/plan.js:694)로만.
+  면제 워크스페이스의 한도 부여는 관리자 화면 «추가 옵션»(`PUT /api/admin/businesses/:id/addons`, `services/adminBilling`)으로만(2026-12-28 — 옛 `POST /addons/apply` 는 없앴다).
 
 ### 4.4 `services/trial.js` — 두 번째 청구 생성 cron ★ (Fable C2)
 
