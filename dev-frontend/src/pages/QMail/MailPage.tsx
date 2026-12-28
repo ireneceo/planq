@@ -3079,7 +3079,7 @@ const MailPage: React.FC = () => {
               <SkelCard><SkelLine $w="38%" /><SkelLine /><SkelLine $w="86%" /></SkelCard>
               <SkelCard><SkelLine $w="44%" /><SkelLine /><SkelLine $w="72%" /></SkelCard>
             </DetailSkeleton>
-          ) : !detail && (detailStatus === 'not_found' || detailStatus === 'forbidden' || detailStatus === 'error' || detailStatus === 'other_workspace') ? (
+          ) : !detail && activeId && (detailStatus === 'not_found' || detailStatus === 'forbidden' || detailStatus === 'error' || detailStatus === 'other_workspace') ? (
             /* 상세를 못 불러온 것 — "아직 안 골랐음"(아래 온보딩)과 **다른 상태**다. */
             <DetailFallback
               status={detailStatus}

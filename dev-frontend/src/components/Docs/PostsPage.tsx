@@ -657,7 +657,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
 
   useEffect(() => {
     if (!activeId) {
-      setDetail(null);
+      setDetail(null); setDetailStatus('idle');   // 목록으로 — 못 연 문서의 «권한 없음» 안내를 남기지 않는다
       // mode 는 강제 변경 안 함 — startNew()/cancelEdit() 가 명시적으로 책임짐.
       // 강제 변경하면 startNew → mode='new' 직후 이 effect 가 'view' 로 덮어써 에디터가 사라짐.
       return;
@@ -1778,6 +1778,8 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
   }, [rows, listSort, refFilter, hasLinked]);
 
   const isEditing = mode === 'new' || (mode === 'edit' && !!detail);
+  // 못 연 문서의 안내도 «상세» 다 — 안 넣으면 폰·태블릿 세로에서 상세 자리가 숨어 목록만 뜨고 왜 안 열렸는지 말이 없다(2026-12-28)
+  const hasDetail = !!detail || isEditing || (scope.type !== 'project' && (detailStatus === 'not_found' || detailStatus === 'forbidden' || detailStatus === 'error'));
   const focus = useDocFocusMode(isEditing, detail?.id ?? null);
   // 프로젝트 상세가 문서가 열려 있는 동안(보기·편집) 자기 머리줄을 접는다 — 2026-12-21 Fable 설계 C3(옛: 편집 중만)
   useDetailOpenSignal(isEditing || !!detail, onEditingChange);
@@ -1880,7 +1882,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
   }, [projId, pinnedIds]);
 
   return (
-    <Layout $collapsed={sidebarCollapsed} $projectFull={isProject} $hasDetail={!!detail || isEditing} $listW={listWidth}>
+    <Layout $collapsed={sidebarCollapsed} $projectFull={isProject} $hasDetail={hasDetail} $listW={listWidth}>
       {/* 하니스 판정 신호(CLAUDE.md §17) — 양성 신호로, 뷰포트·모드와 무관하게 항상 그려지는 루트에.
           목록 영역 안에 두면 폰에서 그 자리가 안 그려져 판정 자체가 불가능해진다(2026-08-29 실측). */}
       {!loading && <span data-testid="posts-ready" hidden />}
@@ -2081,7 +2083,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
         />
       )}
       {!isProject && !sidebarCollapsed && (
-      <Sidebar $hasDetail={!!detail || isEditing} $projectFull={false} style={{ position: 'relative' }}>
+      <Sidebar $hasDetail={hasDetail} $projectFull={false} style={{ position: 'relative' }}>
         <PanelResizeHandle onMouseDown={startListResize} />
         <>
         <PanelHeader>
@@ -2349,7 +2351,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
       )}
 
       {(!isProject || pinned || detail || isEditing) && (
-      <Content $hasDetail={!!detail || isEditing} $projectFull={isProject} $editing={isEditing} $focus={focus.on}
+      <Content $hasDetail={hasDetail} $projectFull={isProject} $editing={isEditing} $focus={focus.on}
         data-testid={focus.on ? 'docs-focus-surface' : undefined}>
         {isEditing ? (
           <>
