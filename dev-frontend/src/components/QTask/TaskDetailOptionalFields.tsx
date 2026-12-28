@@ -1,6 +1,7 @@
-// 업무 상세 «드문 속성» 8종 — 속성 칸 맨 아래에 이름을 모두 나열하고, 눌러서 넣고 다시 눌러 뺀다. 핀을 누르면 고정.
-//   2026-12-16 Irene «거의 사용안하는 건 추가로 원할 때» → 매일 보는 7칸(담당자·기간·프로젝트·중요도·예측·실제·진행)은 늘 보이고 아래 8종은 따로.
+// 업무 상세 «드문 속성» 7종 — 속성 칸 맨 아래에 이름을 모두 나열하고, 눌러서 넣고 다시 눌러 뺀다. 핀을 누르면 고정.
+//   2026-12-16 Irene «거의 사용안하는 건 추가로 원할 때» → 매일 보는 7칸(담당자·기간·프로젝트·중요도·예측·실제·진행)은 늘 보이고 아래는 따로.
 //   2026-12-22 Irene «뭐뭐있는지는 그냥 나열하고 클릭하면 들어가면 … 다시 클릭하면 다시 없어져야지 … 고정표시를 누르면 고정» → Fable 설계(D78):
+//   2026-12-28 Irene — 태그는 계속 쓰는 것이라 여기서 빼고 늘 보이는 칸으로. 칩은 한 줄에 들어가게 짧은 이름·좁은 간격.
 //   보임 = 이번에 접지 않음 ∧ (값 있음 ∨ 이번에 꺼냄 ∨ 이번에 값이 있었음 ∨ (고정 ∧ 편집 권한))
 //   - 접어도 값은 건드리지 않는다(칩에 개수·점이 남는다). 접음·꺼냄은 이 업무를 열어 둔 동안만 — 저장하는 것은 고정뿐이다.
 //   - 값 있는 칸은 업무를 열 때 누구에게나 보인다 — 고정은 빈 칸을 더할 뿐이라 «같은 업무가 사람마다 다르게» 숨지 않는다.
@@ -11,14 +12,14 @@ import styled from 'styled-components';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import { localTablePrefsStore, type TablePrefs } from '../Common/DataTable/columns';
 
-export type OptKey = 'collaborators' | 'reviewers' | 'watchers' | 'tags' | 'reminder' | 'milestone' | 'security' | 'recur';
+export type OptKey = 'collaborators' | 'reviewers' | 'watchers' | 'reminder' | 'milestone' | 'security' | 'recur';
 /** 칩·화면에 놓이는 순서(누른 순서가 아니라 정해진 자리) */
-export const OPT_ORDER: OptKey[] = ['collaborators', 'reviewers', 'watchers', 'tags', 'reminder', 'milestone', 'security', 'recur'];
-/** 꺼내면 바로 고르기를 여는 칸(사람·태그·알림 셀렉트) + 반복 체크박스(포커스만 — 누르기 전엔 저장 안 함) */
-const FOCUS_KEYS: OptKey[] = ['collaborators', 'reviewers', 'watchers', 'tags', 'reminder', 'recur'];
+export const OPT_ORDER: OptKey[] = ['collaborators', 'reviewers', 'watchers', 'reminder', 'milestone', 'security', 'recur'];
+/** 꺼내면 바로 고르기를 여는 칸(사람·알림 셀렉트) + 반복 체크박스(포커스만 — 누르기 전엔 저장 안 함) */
+const FOCUS_KEYS: OptKey[] = ['collaborators', 'reviewers', 'watchers', 'reminder', 'recur'];
 /** 칩 이름 = 그 칸 라벨과 같은 글자 */
 const LABEL_KEY: Record<OptKey, string> = {
-  collaborators: 'collab.label', reviewers: 'add.reviewers', watchers: 'watchers.label', tags: 'detail.meta.tags',
+  collaborators: 'collab.label', reviewers: 'add.reviewers', watchers: 'watchers.label',
   reminder: 'reminder.label', milestone: 'detail.meta.milestone', security: 'detail.meta.chip.security', recur: 'detail.meta.chip.recur',
 };
 export type OptValues = Record<OptKey, number | boolean>;
@@ -146,7 +147,7 @@ export function OptionalFieldChips({ fields, has, canEdit, shown, finePointer }:
 }
 
 const Chips = styled.div`
-  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;
+  display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px;
   @media (pointer: coarse) { gap: 0 6px; margin-top: 2px; }
 `;
 // 보이는 알약(::before)과 누르는 자리(단추)를 나눈다 — 터치는 알약 30px · 누르는 자리 44px.

@@ -606,7 +606,6 @@
         "collaborators": "Collaborators — people working on this with you",
         "reviewers": "Reviewers — who checks before it's done",
         "watchers": "CC — people who should stay informed",
-        "tags": "Tags",
         "reminder": "Due reminder — notify before the due date",
         "milestone": "Milestone — highlight on the timeline",
         "security": "Visibility & security level",
@@ -745,7 +744,7 @@
       "policyAll": "All must approve",
       "policyAny": "Any one is enough",
       "state": {
-        "pending": "Pending",
+        "pending": "Not reviewed",
         "approved": "Approved",
         "revision": "Revision"
       },

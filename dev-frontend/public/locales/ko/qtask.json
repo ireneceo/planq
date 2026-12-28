@@ -309,7 +309,7 @@
     "part": {
       "attachments": "첨부",
       "reviewers": "컨펌자",
-      "collaborators": "함께 하는 사람",
+      "collaborators": "추가 담당자",
       "watchers": "참조자",
       "tags": "태그"
     }
@@ -603,10 +603,9 @@
       "chipsAria": "항목 보이기·고정",
       "pinAria": "{{name}} 고정 — 모든 업무에서 항상 보이기",
       "add": {
-        "collaborators": "함께 하는 사람 — 이 일을 같이 하는 사람",
+        "collaborators": "추가 담당자 — 이 일을 같이 하는 사람",
         "reviewers": "컨펌자 — 끝내기 전에 확인할 사람",
         "watchers": "참조 — 진행을 알아야 하는 사람",
-        "tags": "태그",
         "reminder": "마감 알림 — 마감 전에 알려 주기",
         "milestone": "주요 업무 — 일정에 ◆ 로 강조",
         "security": "공개 범위·보안등급",
@@ -745,7 +744,7 @@
       "policyAll": "전원 승인 필요",
       "policyAny": "한 명만 승인해도 OK",
       "state": {
-        "pending": "대기중",
+        "pending": "확인 전",
         "approved": "승인",
         "revision": "수정요청"
       },
@@ -781,8 +780,8 @@
         "requester_change": "요청자 변경",
         "watcher_add": "참조자 추가",
         "watcher_remove": "참조자 제거",
-        "collaborator_add": "함께 하는 사람 추가",
-        "collaborator_remove": "함께 하는 사람 제거"
+        "collaborator_add": "추가 담당자 지정",
+        "collaborator_remove": "추가 담당자 뺌"
       }
     },
     "revert": {
@@ -1897,7 +1896,7 @@
     }
   },
   "collab": {
-    "label": "함께 하는 사람",
+    "label": "추가 담당자",
     "chip": "함께",
     "lead": "대표",
     "placeholder": "선택 — 이 일을 같이 하는 사람",
@@ -1906,19 +1905,19 @@
     "hoursOf": "{{name}} {{h}}시간",
     "statusByLead": "상태는 대표 담당이 바꿔요",
     "myHours": "내가 쓴 시간",
-    "leave": "함께 하기에서 빠지기",
+    "leave": "추가 담당에서 빠지기",
     "more": "외 {{count}}명",
-    "createLabel": "함께 하는 사람",
+    "createLabel": "추가 담당자",
     "err": {
       "default": "처리하지 못했어요. 잠시 후 다시 해 주세요.",
       "already_named": "이미 담당자나 컨펌자로 들어간 사람이에요",
-      "already_collaborator": "이미 함께 하는 사람이에요",
+      "already_collaborator": "이미 추가 담당자예요",
       "collaborator_must_be_member": "워크스페이스 멤버만 함께 할 수 있어요",
-      "too_many_collaborators": "함께 하는 사람은 10명까지예요",
+      "too_many_collaborators": "추가 담당자는 10명까지예요",
       "forbidden": "이 업무의 사람을 바꿀 권한이 없어요",
       "collaborator_not_found": "이미 빠진 사람이에요",
       "invalid_hours": "시간은 0~999.99 사이로 적어 주세요",
-      "not_collaborator": "함께 하는 사람만 자기 시간을 적을 수 있어요"
+      "not_collaborator": "추가 담당자만 자기 시간을 적을 수 있어요"
     }
   },
   "offHours": {

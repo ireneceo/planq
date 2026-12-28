@@ -541,7 +541,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
             순서 담당자 → 함께 → 컨펌자 → 참조(업무 상세와 같다). 폰에서는 두 칸을 한 줄 2열로 묶는다. */}
         <AddOptPair>
           <AddOptField data-field="collaborators" data-testid="task-add-collaborators" style={{ flex: '1 1 200px' }}>
-            <AddOptLabel>{t('collab.createLabel', '함께 하는 사람')}</AddOptLabel>
+            <AddOptLabel>{t('collab.createLabel', '추가 담당자')}</AddOptLabel>
             <TaskWatcherSelect businessId={bizId ? Number(bizId) : null} myId={myId} value={collaboratorIds}
               placeholder={t('collab.placeholder', '선택 — 이 일을 같이 하는 사람') as string}
               excludeIds={[assigneeId, ...reviewerIds, ...watcherIds, ...(autoMeReviewer ? [myId] : [])]} onChange={setCollabIds} />

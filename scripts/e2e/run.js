@@ -292,6 +292,7 @@ const SUITES = {
   pressshift: () => require('./canary-press-shift'),   // 누르는 순간 단추가 움직여 첫 클릭이 빗나가지 않는다(2026-12-25)
   taskmeta: () => require('./canary-task-meta-fit'),   // 업무 상세 예측|실제 나란히·진행 반 칸·겹침 0 — 5폭 ko/en (2026-12-28)
   cuehidden: () => require('./canary-cue-handoff-hidden'),   // «Cue 에게 맡기기» 는 시험 워크스페이스에서만 — 상세·목록 ⋮ 0 + 대조군 (2026-12-28 · D113)
+  taskpeople: () => require('./canary-task-people'),   // 컨펌자 상태는 이름표 안(요청 전엔 없음)·태그 늘 보임·칩 한 줄 (2026-12-28 · D114)
   midwidth: () => require('./canary-mid-width'),   // 노트북 폭 1024~1440 전 화면 글자·입력칸 눌림(2026-12-25) — MW_PART=1/3 로 나눠 돌릴 수 있다
   // 위를 넷으로 나눈 것 — 화면 110여 개 × 7폭은 한 번에 20분(밤 검사 상한)을 넘어 매번 «시간초과» 였다(12-25). 밤 검사는 이 넷만 돈다(full-sweep.sh EXCLUDE)
   midwidth1: () => midWidthPart('1/4'),

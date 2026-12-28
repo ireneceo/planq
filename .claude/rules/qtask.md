@@ -141,8 +141,9 @@ paths:
 > - 확인 중(reviewing)은 표시만(다시 보내면 승인 초기화). 컨펌자 있는 업무엔 완료 체크 없음(2026-08-24) 그대로. 표 행은 체크 폭(15px)에 맞춘 작은 모양(`TableAckBtn`·`TableSubmitBtn`).
 > - 회귀 `node scripts/check-row-quick-action.js`(판정표 20 · QA_CONTROL=1 옛 판정 대조군) · `node dev-backend/scripts/check-task-row-quick.js`(실 HTTP 13).
 
-> **업무 상세 드문 항목 8종 — 이름 나열 칩 · 핀 고정 (2026-12-22, Irene · Fable 설계 · D78)** — `components/QTask/TaskDetailOptionalFields.tsx` 한 곳.
+> **업무 상세 드문 항목 7종 — 이름 나열 칩 · 핀 고정 (2026-12-22, Irene · Fable 설계 · D78)** — `components/QTask/TaskDetailOptionalFields.tsx` 한 곳.
 > - `보임 = 이번에 접지 않음 ∧ (값 있음 ∨ 이번에 꺼냄 ∨ 이번에 값이 있었음 ∨ (고정 ∧ 편집 권한))`. 값 있는 칸은 업무를 열 때 누구에게나 보이고, 고정은 빈 칸을 더할 뿐이며, 숨김은 저장하지 않는다.
+> - **2026-12-28 Irene (D114)** — 태그는 드문 항목이 아니라 **늘 보이는 칸**(고칠 수 있거나 값이 있으면). 컨펌자 상태는 이름에 붙이고(「김오너 · 확인 전」) **확인을 요청하기 전에는 아무 말도 안 쓴다**(`reviewSeen.reviewerStateSuffix` 한 곳). 화면 이름 «함께 하는 사람» → **«추가 담당자»**(목록 딱지는 칸이 38px 라 «함께» 그대로 · 뜻·권한은 D35 그대로 — 상태는 대표 담당만). 검사 `run.js --suite taskpeople`.
 > - 접기는 값을 지우지 않는다(요청 0건 · 칩에 개수/점). 저장하는 것은 고정뿐 — `table_prefs` 의 `task-detail-fields`(누르는 즉시 보냄, 모아 보내기 금지).
 > - 칸 폭: 값 0~1개 반 칸, 2개 이상(또는 내 시간 칸) 한 줄 전체. 새 드문 항목을 더하면 `OPT_ORDER`·`LABEL_KEY`·`detail.meta.add.*`·`optHas`·`optCanAdd` 를 같이 채운다.
 

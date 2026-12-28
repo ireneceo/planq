@@ -99,7 +99,7 @@ export default function TaskCollaboratorsField({ taskId, businessId, myId, rows,
           {!canManage && (
             <LeaveBtn type="button" data-testid="task-detail-collab-leave" disabled={busy}
               onClick={() => void send(`/api/tasks/${taskId}/collaborators/${myId}`, 'DELETE')}>
-              {t('collab.leave', '함께 하기에서 빠지기')}
+              {t('collab.leave', '추가 담당에서 빠지기')}
             </LeaveBtn>
           )}
         </MyHours>

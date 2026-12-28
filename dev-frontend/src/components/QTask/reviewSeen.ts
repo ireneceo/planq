@@ -17,8 +17,17 @@ interface SeenTask {
 /** 이 컨펌자 행의 «열어봄» 을 믿어도 되는가 — 기능 전에 시작된 회차(seen_tracked 0)·칸 없는 응답(고객)은 그리지 않는다 */
 const tracked = (r: SeenReviewer) => r.seen_tracked === true || r.seen_tracked === 1;
 
-/** 상세 컨펌자 이름표 뒤에 붙는 꼬리 — 확인 대기(pending) 중인 컨펌자만. 본인 행에는 붙이지 않는다 */
-export function reviewerSeenSuffix(r: SeenReviewer, myId: number | null | undefined, inRound: boolean, t: TFn): string {
+/** 상세 컨펌자 이름표에 붙는 상태 — 「김오너 · 확인 전」·「김오너 · 아직 안 열어봄」·「김오너 · 승인」.
+ *  «확인 전» 은 **확인을 요청한 뒤에만** 붙는다. 요청하기 전(미진행·진행중)에는 기다리는 것이 없으니 이름만 보인다(2026-12-28 Irene «대기중 이거 뭐야?»). */
+export function reviewerStateSuffix(r: SeenReviewer, myId: number | null | undefined, status: string, t: TFn): string {
+  const inRound = ['reviewing', 'revision_requested', 'external_review'].includes(status);
+  if (!r.state || (r.state === 'pending' && !inRound)) return '';
+  // «열어봄 10:20»·«아직 안 열어봄» 이면 확인 전인 것은 당연하다 — 둘 다 쓰면 폰에서 꼬리가 잘린다
+  return reviewerSeenSuffix(r, myId, inRound, t) || ' · ' + t(`detail.reviewers.state.${r.state}`, r.state);
+}
+
+/** 확인 대기(pending) 중인 컨펌자의 «열어봄» 꼬리 — 확인 대기(pending) 중인 컨펌자만. 본인 행에는 붙이지 않는다 */
+function reviewerSeenSuffix(r: SeenReviewer, myId: number | null | undefined, inRound: boolean, t: TFn): string {
   if (!inRound || r.state !== 'pending' || r.user_id === myId) return '';
   if (r.seen_at) return ' · ' + t('detail.reviewers.seenAt', { time: formatDayTime(r.seen_at), defaultValue: '열어봄 {{time}}' });
   if (!tracked(r)) return '';
