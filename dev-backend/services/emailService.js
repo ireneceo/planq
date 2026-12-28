@@ -484,7 +484,7 @@ const deliverEmail = async ({
     return { status: 'skipped', error: 'smtp_not_configured', ...ccPart };
   }
 
-  const fromAddr = process.env.SMTP_FROM || PLATFORM.supportEmail;
+  const fromAddr = systemFromAddress();
   const from = fromName ? `"${String(fromName).replace(/"/g, '')}" <${fromAddr}>` : `"${PLATFORM.brand}" <${fromAddr}>`;
 
   // 로고 인라인 첨부 자동 추가 (HTML 에 cid:planq-logo@platform 참조 시)
@@ -538,6 +538,10 @@ const deliverClientNotice = async (opts, listUnsubscribeUrl) => {
 
 /** 이 서버가 메일을 실제로 보내지 않는가(dev — ① 발송 정지와 같은 판정). 화면이 «안 나갔다» 를 정직하게 말할 때 쓴다. */
 const emailSendingDisabled = () => String(process.env.EMAIL_SENDING_ENABLED ?? 'true').toLowerCase() === 'false';
+/** 메일이 아예 안 나가는 서버인가 — 발송 꺼짐(dev) 또는 메일 서버 미설정. «실패» 와 구별한다. */
+const mailSendingOff = () => emailSendingDisabled() || !getTransporter();
+/** PlanQ 가 대신 보내는 메일의 보내는 주소 — 발송과 설정 화면 미리보기가 같은 값을 쓴다. */
+const systemFromAddress = () => process.env.SMTP_FROM || PLATFORM.supportEmail;
 
 // ═══════════════════════════════════════════════════════════════
 // 1. 초대 메일
@@ -2263,7 +2267,7 @@ async function sendTermsNoticeEmail({ to, name, lang, userId, effectiveOn, templ
 module.exports = {
   sendTrialRefundDoneEmail,
   MAIL_FONT_STACK, emailWrap, escapeHtml, mailLang,   // 따로 둔 메일 모듈(loginCodeMail)이 같은 껍데기를 쓴다
-  sendEmail, emailSendingDisabled, isSingleAddress,
+  sendEmail, emailSendingDisabled, mailSendingOff, systemFromAddress, isSingleAddress,
   deliverClientNotice, ctaButton,
   sendEventInviteEmail,
   sendInviteEmail, normalizeInviteMessage, sendPostShareEmail, sendEntityShareEmail, sendSignatureRequestEmail, sendSignatureOtpEmail,

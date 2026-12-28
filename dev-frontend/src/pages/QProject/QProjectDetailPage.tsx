@@ -420,11 +420,12 @@ const QProjectDetailPage: React.FC = () => {
   }, [tab, project?.status, loadStatusHistory]);
   const [resendingIds, setResendingIds] = useState<Set<number>>(new Set());
   const [resentIds, setResentIds] = useState<Set<number>>(new Set());
+  const [resendFailedId, setResendFailedId] = useState<number | null>(null);   // 메일이 못 나간 고객 — 버튼에 적는다
 
   // 프로젝트 고객 초대 재발송 (대기 중인 고객만)
   const resendProjectInvite = async (clientId: number) => {
     if (resendingIds.has(clientId)) return;
-    setResendingIds(prev => new Set(prev).add(clientId));
+    setResendingIds(prev => new Set(prev).add(clientId)); setResendFailedId(null);
     try {
       const r = await apiFetch(`/api/projects/${projectId}/clients/${clientId}/resend-invite`, { method: 'POST' });
       const j = await r.json();
@@ -432,8 +433,8 @@ const QProjectDetailPage: React.FC = () => {
         setProject(prev => prev ? { ...prev, projectClients: (prev.projectClients || []).map(x => x.id === clientId ? { ...x, invited_at: j.data.invited_at } : x) } : prev);
         setResentIds(prev => new Set(prev).add(clientId));
         setTimeout(() => setResentIds(prev => { const n = new Set(prev); n.delete(clientId); return n; }), 3000);
-      }
-    } finally {
+      } else setResendFailedId(clientId);
+    } catch { setResendFailedId(clientId); } finally {
       setResendingIds(prev => { const n = new Set(prev); n.delete(clientId); return n; });
     }
   };
@@ -1235,7 +1236,7 @@ const QProjectDetailPage: React.FC = () => {
                             ? t('clients.resent', '발송됨')
                             : resendingIds.has(c.id)
                               ? t('clients.resending', '발송 중…')
-                              : t('clients.resend', '재발송')}
+                              : resendFailedId === c.id ? t('clients.resendFailed', '못 보냄 · 다시 보내기') : t('clients.resend', '재발송')}
                         </ResendBtn>
                       )}
                       <ClientDelBtn type="button" onClick={async () => {

@@ -1,5 +1,6 @@
 // 문서(포스팅) 서비스 래퍼
 import { apiFetch } from '../contexts/AuthContext';
+import type { MailResult } from './mailSender';
 import { downloadBlob } from '../utils/download';
 import type { SearchMatchInfo } from '../utils/searchMatch';
 
@@ -542,7 +543,7 @@ export async function revokePostShare(postId: number): Promise<boolean> {
   const j = await r.json();
   return !!j.success;
 }
-export async function emailPostShare(postId: number, payload: { to: string | string[]; message?: string }): Promise<{ share_url: string; results: Array<{ to: string; sent: boolean }> }> {
+export async function emailPostShare(postId: number, payload: { to: string | string[]; message?: string }): Promise<{ share_url: string; results: Array<{ to: string; sent: boolean }>; mail_disabled?: boolean }> {
   const r = await apiFetch(`/api/posts/${postId}/share/email`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -632,7 +633,7 @@ export async function requestSignatures(postId: number, payload: {
   expires_in_days?: number;
   send_chat?: boolean;
   conversation_id?: number;
-}): Promise<{ signatures: SignatureRequest[]; chat_message_id: number | null; visibility_raised?: { from: string | null; to: string; audience: 'project' | 'members' } | null }> {
+}): Promise<{ signatures: SignatureRequest[]; chat_message_id: number | null; mail: MailResult; visibility_raised?: { from: string | null; to: string; audience: 'project' | 'members' } | null }> {
   const r = await apiFetch(`/api/posts/${postId}/signatures`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -640,7 +641,9 @@ export async function requestSignatures(postId: number, payload: {
   });
   const j = await r.json();
   if (!j.success) throw new Error(j.message || 'signature request failed');
-  return j.data;
+  // 배포 중에는 화면이 서버보다 먼저 나간다 — 옛 응답(mail 없음)이면 종전처럼 보낸 것으로 본다.
+  const d = j.data;
+  return { ...d, mail: d.mail ?? { sent: d.signatures.filter((x: SignatureRequest) => x.party !== 'us').length, failed: [], disabled: false } };
 }
 
 export interface SignedDocView {
@@ -725,7 +728,7 @@ export async function cancelSignature(id: number): Promise<boolean> {
   return !!j.success;
 }
 
-export async function remindSignature(id: number): Promise<{ sent: boolean; reminder_count: number }> {
+export async function remindSignature(id: number): Promise<{ sent: boolean; mail: MailResult; reminder_count: number }> {
   const r = await apiFetch(`/api/signatures/${id}/reminder`, { method: 'POST' });
   const j = await r.json();
   if (!j.success) throw new Error(j.message || 'reminder failed');

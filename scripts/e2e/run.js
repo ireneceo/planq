@@ -91,6 +91,8 @@ const SUITES = {
   signature: () => require('./canary-signature-field'),
   // 멤버 메뉴 권한 «숨김» 을 화면이 따른다(0-E E-2) — 사이드바·검색·주소 직접 진입·새로고침 없는 복귀 · 3폭
   menuhide: () => require('./canary-menu-hide'),
+  // 고객행 메일 — 누구 이름·답장은 어디로·정말 나갔나를 화면이 사실대로 말한다 (ws 6 회신 있음 / ws 7 없음 · 3폭)
+  mailsender: () => require('./canary-mail-sender'),
   // Q task 주소 ↔ 탭 — /tasks?tab=workspace-* 를 전체 업무로 바로잡는다 · 새로고침·뒤로 가기 · 역할 3 × 2폭
   tasktaburl: () => require('./canary-task-tab-url'),
   // 초대 링크 → 로그인/가입·구글 시작이 돌아갈 곳(redirect)을 잃지 않는다 · 409 우리 문장(0-F F-2) · 3폭

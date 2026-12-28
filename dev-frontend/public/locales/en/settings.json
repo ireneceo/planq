@@ -118,10 +118,8 @@
   },
   "email": {
     "system": {
-      "title": "Mail delivery",
-      "desc": "PlanQ sends invoices, signature requests, and document shares through the system mail server",
-      "connected": "System mail server is connected — emails go out normally",
-      "disconnected": "System mail server is not connected — emails will not be sent until SMTP is configured"
+      "connected": "PlanQ email sending is on",
+      "disconnected": "Email sending is off on this server — email PlanQ sends will not go out until it is turned on"
     },
     "identity": {
       "title": "Sender identity",
@@ -129,21 +127,36 @@
       "fromName": "Sender display name",
       "fromNameHint": "The sender name your clients see on invoices, signature requests and shared items. Leave blank to use the workspace brand name. PlanQ, @ and < > are not allowed",
       "preview": "Preview",
-      "replyTo": "Reply-To address (optional)",
-      "replyToHint": "Customer replies land here. If blank, replies are not possible."
+      "replyTo": "Reply-To address",
+      "replyToHint": "When a client replies to an invoice, signature request or shared item, it comes here. Use an address you check regularly.",
+      "previewFrom": "From",
+      "previewReply": "Replies go to",
+      "previewNoReply": "None",
+      "previewSubject": "Invoice — INV-2026-0001",
+      "noReplyWarn": "No Reply-To address is set. If a client replies, it will not reach your company.",
+      "useAddress": "Use {{email}}",
+      "askOwner": "The workspace owner can set the Reply-To address.",
+      "pickFailed": "Couldn't save. Please try again shortly."
     },
     "send": {
-      "title": "Send from your own mailbox (Q mail)",
-      "desc": "Connect Gmail or a company SMTP account to compose, reply, and forward directly in Q mail.",
-      "scopeNote": "This connection is used only for mail you write yourself. Automated mail (invoices, notifications) is always sent by PlanQ, using the sender name and reply-to address set above."
+      "title": "Q mail shared signature",
+      "desc": "Added only to email you write in Q mail. It is not added to email PlanQ sends, such as invoices and signature requests."
     },
     "signature": {
-      "label": "Workspace email signature",
-      "placeholder": "Signature appended to outgoing company email",
+      "placeholder": "Write the signature to add at the end of Q mail messages",
       "hint": "Used when a mail account has no signature of its own. Account and alias signatures take precedence.",
       "placeholderEn": "e.g. Gildong Hong · WorproLab · +82 10-0000-0000"
     },
-    "emailScopeHint": "This page covers email PlanQ sends on your behalf — invoices, signature requests, document shares. To read and reply to customer email, go to \"Company mailbox\"."
+    "routes": {
+      "title": "Which email goes out from where",
+      "autoName": "Invoices · signature requests · document shares · invitations",
+      "autoDesc": "PlanQ sends these under your company name. They go out even if you have not connected a company mailbox. Replies come to the Reply-To address below.",
+      "ownName": "Email and replies you write in Q mail",
+      "ownDesc": "These go out from the mailbox you connected. Without a connected mailbox you cannot send from Q mail.",
+      "accounts": "Connected company mailboxes: {{list}}",
+      "noAccounts": "No company mailbox connected yet.",
+      "openAccounts": "Open Company mailbox"
+    }
   },
   "notifications": {
     "title": "Notifications",

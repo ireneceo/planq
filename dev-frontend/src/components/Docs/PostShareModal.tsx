@@ -1,5 +1,7 @@
 // 문서 공유 모달 — 링크 공유 + 탭(이메일 / 채팅방)
 import React, { useEffect, useMemo, useState } from 'react';
+import MailSenderLine from '../Common/MailSenderLine';
+import { mailProblemText, type MailResult } from '../../services/mailSender';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { updateFileVisibility } from '../../services/files';
@@ -95,7 +97,7 @@ const PostShareModal: React.FC<Props> = ({ open, onClose, post, onChanged }) => 
   // Email
   const [emailTo, setEmailTo] = useState('');
   const [emailMsg, setEmailMsg] = useState('');
-  const [emailSentInfo, setEmailSentInfo] = useState<{ recipients: string[]; smtpDown: boolean } | null>(null);
+  const [emailSentInfo, setEmailSentInfo] = useState<MailResult & { to: string[] } | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
 
   // Chat
@@ -173,9 +175,9 @@ const PostShareModal: React.FC<Props> = ({ open, onClose, post, onChanged }) => 
     setBusy(true);
     try {
       const res = await emailPostShare(post.id, { to: list, message: emailMsg.trim() || undefined });
-      const recipients = res.results.map(r => r.to);
-      const sentCount = res.results.filter(r => r.sent).length;
-      setEmailSentInfo({ recipients, smtpDown: sentCount === 0 });
+      const to = res.results.filter(r => r.sent).map(r => r.to);
+      const failed = res.mail_disabled ? [] : res.results.filter(r => !r.sent).map(r => r.to);
+      setEmailSentInfo({ to, sent: to.length, failed, disabled: !!res.mail_disabled });
       setShareUrl(res.share_url);
       setShareToken(res.share_url.split('/').pop() || shareToken);
       setEmailTo(''); setEmailMsg('');
@@ -364,13 +366,12 @@ const PostShareModal: React.FC<Props> = ({ open, onClose, post, onChanged }) => 
           <TabPanel role="tabpanel">
             {emailSentInfo ? (
               <Done>
-                <DoneIcon $tone={emailSentInfo.smtpDown ? 'warn' : 'ok'}>
-                  {emailSentInfo.smtpDown ? '!' : <CheckIcon size={14} />}
+                <DoneIcon $tone={mailProblemText(t, emailSentInfo) ? 'warn' : 'ok'}>
+                  {mailProblemText(t, emailSentInfo) ? '!' : <CheckIcon size={14} />}
                 </DoneIcon>
                 <DoneTitle>
-                  {emailSentInfo.smtpDown
-                    ? t('share.email.smtpDown', '이메일 서버가 아직 설정되지 않아 실제 발송은 보류됐습니다 (관리자 설정 후 자동 활성).')
-                    : t('share.email.sentTo', '{{to}} 에게 발송 완료', { to: emailSentInfo.recipients.join(', ') })}
+                  {emailSentInfo.sent > 0 && <div>{t('share.email.sentTo', '{{to}} 에게 발송 완료', { to: emailSentInfo.to.join(', ') })}</div>}
+                  {mailProblemText(t, emailSentInfo)}
                 </DoneTitle>
                 <Actions>
                   <SecondaryBtn type="button" onClick={() => { setEmailSentInfo(null); }}>
@@ -389,6 +390,7 @@ const PostShareModal: React.FC<Props> = ({ open, onClose, post, onChanged }) => 
                   <Label>{t('share.email.message', '메모 (선택)')}</Label>
                   <Textarea rows={2} value={emailMsg} onChange={e => setEmailMsg(e.target.value)} placeholder={t('share.email.messagePh', '검토 부탁드립니다') as string} />
                 </Field>
+                <MailSenderLine businessId={post.business_id} />
                 {emailError && <ErrorBox>{emailError}</ErrorBox>}
                 <Actions>
                   <PrimaryBtn type="button" disabled={busy || blocked || !emailTo.trim()} onClick={sendEmail}>{busy ? '...' : t('share.email.send', '이메일 발송')}</PrimaryBtn>

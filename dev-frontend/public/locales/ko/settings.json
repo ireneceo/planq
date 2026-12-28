@@ -118,10 +118,8 @@
   },
   "email": {
     "system": {
-      "title": "메일 발송 시스템",
-      "desc": "PlanQ 가 시스템 메일 서버를 통해 청구서·서명 요청·문서 공유 메일을 발송합니다",
-      "connected": "시스템 메일 서버 연결됨 — 메일이 정상 발송됩니다",
-      "disconnected": "시스템 메일 서버 미연결 — 운영자가 SMTP 설정을 완료할 때까지 메일은 발송되지 않습니다"
+      "connected": "PlanQ 메일 발송이 켜져 있어요",
+      "disconnected": "이 서버는 지금 메일 발송이 꺼져 있어요 — 켜기 전까지 PlanQ 가 보내는 메일이 나가지 않습니다"
     },
     "identity": {
       "title": "발신 정보",
@@ -129,21 +127,36 @@
       "fromName": "발신 표시이름",
       "fromNameHint": "고객이 받는 청구서·서명 요청·공유 메일의 보낸 사람 이름입니다. 비워두면 워크스페이스 브랜드명이 쓰입니다. PlanQ·@·< > 는 넣을 수 없어요",
       "preview": "미리보기",
-      "replyTo": "회신 주소 (선택)",
-      "replyToHint": "고객이 답장하면 이 주소로 회신이 옵니다. 비워두면 답장 불가."
+      "replyTo": "회신 주소",
+      "replyToHint": "고객이 청구서·서명 요청·공유 메일에 답장하면 이 주소로 옵니다. 평소에 보는 메일 주소를 넣으세요.",
+      "previewFrom": "보낸 사람",
+      "previewReply": "답장 받는 곳",
+      "previewNoReply": "없음",
+      "previewSubject": "청구서 — INV-2026-0001",
+      "noReplyWarn": "회신 주소가 비어 있어요. 고객이 답장해도 우리 회사로 오지 않습니다.",
+      "useAddress": "{{email}} 로 받기",
+      "askOwner": "회신 주소는 대표가 정할 수 있어요.",
+      "pickFailed": "저장하지 못했어요. 잠시 뒤 다시 해 주세요."
     },
     "send": {
-      "title": "본인 메일 직접 발송 (Q mail)",
-      "desc": "Gmail / 회사 SMTP 계정을 연결하면 Q mail에서 직접 작성·답장·전달할 수 있습니다.",
-      "scopeNote": "이 연결은 사람이 직접 쓰는 메일에만 쓰입니다. 청구서·알림 같은 자동 발송은 연결과 무관하게 PlanQ 가 보내며, 위에서 설정한 표시이름과 회신 주소가 적용됩니다."
+      "title": "Q mail 공통 서명",
+      "desc": "Q mail 에서 직접 쓰는 메일 끝에만 붙습니다. 청구서·서명 요청처럼 PlanQ 가 보내는 메일에는 붙지 않습니다."
     },
     "signature": {
-      "label": "회사 공통 메일 서명",
-      "placeholder": "모든 회사 메일 하단에 붙일 서명을 작성하세요",
+      "placeholder": "Q mail 메일 하단에 붙일 서명을 작성하세요",
       "hint": "메일 계정에 개별 서명이 없으면 이 서명이 붙습니다. 계정·별칭에 서명을 따로 넣으면 그쪽이 우선합니다.",
       "placeholderEn": "예) Gildong Hong · WorproLab · +82 10-0000-0000"
     },
-    "emailScopeHint": "여기는 PlanQ 가 대신 보내는 메일입니다 — 청구서·서명 요청·문서 공유. 고객 메일을 직접 주고받는 곳은 \"회사 메일함\" 입니다."
+    "routes": {
+      "title": "어떤 메일이 어디로 나가나요",
+      "autoName": "청구서 · 서명 요청 · 문서 공유 · 초대",
+      "autoDesc": "PlanQ 가 우리 회사 이름으로 대신 보냅니다. 회사 메일함을 연결하지 않아도 나갑니다. 답장은 아래 «회신 주소» 로 옵니다.",
+      "ownName": "Q mail 에서 직접 쓰는 메일 · 답장",
+      "ownDesc": "연결한 메일함 주소로 나갑니다. 연결한 메일함이 없으면 Q mail 로는 보낼 수 없습니다.",
+      "accounts": "연결된 회사 메일함: {{list}}",
+      "noAccounts": "아직 연결한 회사 메일함이 없어요.",
+      "openAccounts": "회사 메일함 열기"
+    }
   },
   "notifications": {
     "title": "알림 받기",

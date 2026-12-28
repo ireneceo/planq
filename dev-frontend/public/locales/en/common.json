@@ -3135,5 +3135,18 @@
     "title": "Nothing matches",
     "desc": "Try a different search or filter.",
     "clear": "Clear search & filters"
+  },
+  "mailSender": {
+    "from": "Sent as: {{name}}",
+    "reply": "Replies go to: {{email}}",
+    "via": "PlanQ sends this for you. No connected company mailbox is needed.",
+    "noReply": "No Reply-To address is set. If the client replies, it will not reach your company.",
+    "setReply": "Set Reply-To address",
+    "askOwner": "The owner can set it in Settings > Automated emails.",
+    "dialogFrom": "Sent as: {{name}}",
+    "dialogReply": "Replies go to: {{email}}",
+    "dialogNoReply": "Replies go to: none — client replies will not reach your company (Settings > Automated emails)",
+    "failedTo": "Couldn't send to: {{list}} — check the address and send again.",
+    "off": "Email sending is off on this server, so nothing was actually sent."
   }
 }

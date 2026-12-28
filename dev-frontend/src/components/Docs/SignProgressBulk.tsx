@@ -7,6 +7,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
 import ConfirmDialog from '../Common/ConfirmDialog';
+import { mailProblemText } from '../../services/mailSender';
 import type { SignatureRequest } from '../../services/posts';
 
 const BULK_FROM = 6;
@@ -53,7 +54,12 @@ export function useSignProgressBulk(postId: number, visible: SignatureRequest[],
           ? t('sign.mailQuotaOver', { max: j?.max ?? '', defaultValue: '오늘 보낼 수 있는 서명 메일({{max}}통)을 넘어요. 내일 보내거나 사람을 줄여 주세요.' }) as string
           : t('signProgress.remindAllFail', { defaultValue: '다시 알리지 못했어요. 잠시 뒤 다시 해 주세요.' }) as string);
       } else {
-        setMsg(t('signProgress.remindAllDone', { n: j.data.sent + j.data.in_app, defaultValue: '{{n}}명에게 다시 알렸어요.' }) as string);
+        // 실제로 나간 수만 센다 — 못 나간 주소는 이어서 적는다
+        const n = j.data.sent + j.data.in_app;
+        setMsg([
+          n > 0 ? t('signProgress.remindAllDone', { n, defaultValue: '{{n}}명에게 다시 알렸어요.' }) : '',
+          mailProblemText(t, j.data.mail),
+        ].filter(Boolean).join(' '));
         onDone();
       }
     } finally { setBusy(false); setConfirmOpen(false); }

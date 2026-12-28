@@ -20,6 +20,8 @@ import { CheckIcon } from '../../components/Common/Icons';
 import type { ApiInstallment, ApiInvoice } from '../../services/invoices';
 import type { PayStep, ReceiptStep } from './invoiceNextActions';
 import { getInvoiceChatTarget, postInvoiceToCustomerChat, InvoiceChatError, type InvoiceChatTarget } from '../../services/invoiceChat';
+import { useMailSender } from '../../components/Common/MailSenderLine';
+import { mailSenderText } from '../../services/mailSender';
 import InvoiceTeamShareModal from './InvoiceTeamShareModal';
 
 type Note = { tone: 'ok' | 'warn'; text: string };
@@ -81,6 +83,9 @@ export default function InvoiceIssuerActions(p: Props) {
 
   // 참조 한 줄 — 확인 창 문구 끝에 붙인다(외부 발송은 어디로 가는지 주소를 적는다). 없으면 빈 문자열
   const cc = p.ccEmails;
+  const sender = useMailSender(inv.business_id, p.isOwner);
+  const senderText = mailSenderText(t, sender);
+  const senderLine = senderText ? `\n\n${senderText}` : '';
   const ccLine = cc.length ? `\n${t('cc.confirmLine', { list: cc.join(', '), defaultValue: '참조: {{list}}' })}` : '';
 
   // ── 초안 발송: 채팅방이 있으면 «메일·채팅 모두» / «메일만» ─────────────
@@ -98,7 +103,7 @@ export default function InvoiceIssuerActions(p: Props) {
     if (room && email) {
       setAsk({
         title: t('detail.confirm.sendTitle', '청구서 발송') as string,
-        message: `${dueWarn}${t('detail.confirm.sendMsgBoth', { email, room, defaultValue: '보낼 곳\n· 메일: {{email}}\n· 채팅: «{{room}}» 방\n\n보낸 뒤에는 되돌릴 수 없습니다.' })}${ccLine}`,
+        message: `${dueWarn}${t('detail.confirm.sendMsgBoth', { email, room, defaultValue: '보낼 곳\n· 메일: {{email}}\n· 채팅: «{{room}}» 방\n\n보낸 뒤에는 되돌릴 수 없습니다.' })}${ccLine}${senderLine}`,
         confirmText: t('detail.confirm.sendBoth', '메일·채팅 모두') as string,
         secondaryText: t('detail.confirm.sendMailOnly', '메일만') as string,
         onConfirm: () => { setAsk(null); p.onSend({ send_email: true, send_chat: true, cc_confirmed: cc }); },
@@ -114,7 +119,7 @@ export default function InvoiceIssuerActions(p: Props) {
       setAsk({
         title: t('detail.confirm.sendTitle', '청구서 발송') as string,
         message: dueWarn + (email
-          ? `${t('detail.confirm.sendMsgTo', { email, defaultValue: '{{email}} 로 청구서 메일을 보냅니다. 보낸 뒤에는 되돌릴 수 없습니다. 계속할까요?' })}${ccLine}`
+          ? `${t('detail.confirm.sendMsgTo', { email, defaultValue: '{{email}} 로 청구서 메일을 보냅니다. 보낸 뒤에는 되돌릴 수 없습니다. 계속할까요?' })}${ccLine}${senderLine}`
           : t('detail.confirm.sendMsgNoEmail', '이 고객은 이메일 주소가 없어 메일은 나가지 않습니다. 계속할까요?')) as string,
         onConfirm: () => { setAsk(null); p.onSend({ send_email: true, send_chat: false, cc_confirmed: cc }); },
       });
@@ -126,7 +131,7 @@ export default function InvoiceIssuerActions(p: Props) {
     const email = p.sendEmail || '';
     setAsk({
       title: (kind === 'resend' ? t('cc.resendTitle', '메일 다시 보내기') : t('cc.remindTitle', '결제 독촉 보내기')) as string,
-      message: `${t('cc.confirmTo', { email, defaultValue: '받는 사람: {{email}}' })}${ccLine}\n\n${t('cc.confirmAsk', '이 주소로 보낼까요?')}`,
+      message: `${t('cc.confirmTo', { email, defaultValue: '받는 사람: {{email}}' })}${ccLine}${senderLine}\n\n${t('cc.confirmAsk', '이 주소로 보낼까요?')}`,
       confirmText: t('cc.confirmSend', '보내기') as string,
       onConfirm: () => { setAsk(null); if (kind === 'resend') p.onResend(cc); else p.onRemind(cc); },
     });

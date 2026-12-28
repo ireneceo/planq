@@ -19,6 +19,7 @@ import { useSignProgressBulk } from './SignProgressBulk';
 import ImageLightbox from '../Common/ImageLightbox';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import InternalSignModal from './InternalSignModal';
+import { mailProblemText } from '../../services/mailSender';
 import { currentSignatureRows, pastSignatureRounds, resendSourceRound } from '../../utils/signatureRounds';
 import { isEnterAction } from '../../utils/imeKey';
 
@@ -177,10 +178,14 @@ const SignatureProgressSection: React.FC<Props> = ({ postId, inferredKind, reloa
     if (!remindTarget || busyId) return;
     setBusyId(remindTarget.id);
     try {
-      await remindSignature(remindTarget.id);
-      setRemindTarget(null);
+      const r = await remindSignature(remindTarget.id);
+      setCloseErr(mailProblemText(t, r.mail));
       await reload();
-    } finally { setBusyId(null); }
+    } catch (e) {
+      const code = (e as Error).message;
+      setCloseErr(t(`sign.errCode.${code}`, { defaultValue: t('signProgress.remindAllFail', { defaultValue: '다시 알리지 못했어요. 잠시 뒤 다시 해 주세요.' }) as string }) as string);
+    } finally {
+      setRemindTarget(null); setBusyId(null); }
   };
 
   const onCancel = (sr: SignatureRequest) => {

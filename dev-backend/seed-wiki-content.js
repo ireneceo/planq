@@ -1009,6 +1009,8 @@ const ARTICLES = [
         'First place the signature slots with the [Signature block] button in the editor toolbar. Each slot is either Sender or Recipient. The quote, NDA, service agreement and SOW templates already include them.'),
       s('[서명 받기] 를 누르면 칸마다 서명할 사람을 지정합니다. «보내는 쪽» 은 워크스페이스 멤버 중에서 고르고(기본값은 요청을 보낸 사람), «받는 쪽» 은 이메일을 입력합니다.',
         'Press [Request signature] and assign a signer to each slot: choose a workspace member for the Sender slot (defaults to you), and enter an email for the Recipient slot.'),
+      s('서명 메일은 PlanQ 가 우리 회사 이름으로 대신 보냅니다. 회사 메일함을 연결하지 않아도 나갑니다. 고객이 답장하면 설정 > 자동 발송 메일의 «회신 주소» 로 옵니다. 비어 있으면 답장이 회사로 오지 않으니 먼저 넣어 두세요. 청구서·문서 공유 메일도 같습니다.',
+        'PlanQ sends the signing email under your company name, even if you have not connected a company mailbox. Client replies go to the «Reply-To address» in Settings > Automated emails. If it is empty, replies will not reach your company, so set it first. Invoices and shared documents work the same way.'),
       s('«보내는 쪽» 은 메일을 거치지 않습니다. 서명 진행 표에서 [서명하기] 를 눌러 그 자리에서 서명하세요 — 로그인 자체가 본인 확인을 대신합니다.',
         'The Sender side does not go through email: press [Sign] in the progress table and sign right there — your login stands in for identity verification.'),
       s('서명하는 사람은 먼저 문서 전체(별첨 포함)를 읽고 [확인했습니다 · 서명하기] 를 누릅니다. 그러면 자기 서명이 들어갈 칸으로 이동해 테두리로 보여 주고, 그다음 본인 확인으로 넘어갑니다. 고객은 6자리 인증 코드, 우리 쪽은 로그인으로 확인합니다.',

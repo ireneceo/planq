@@ -18,7 +18,7 @@ router.param('token', (req, res, next, token) => {
 const { Post } = require('../models');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { createAuditLog } = require('../middleware/audit');
-const { sendSignatureOtpEmail } = require('../services/emailService');
+const { sendSignatureOtpEmail, mailSendingOff } = require('../services/emailService');
 const { loadByToken, assertKind, isExpiredNow } = require('../services/signatureCore');
 const signViewKey = require('../services/signViewKey');
 
@@ -93,9 +93,10 @@ router.post('/sign/:token/otp', otpSendLimiter, async (req, res, next) => {
     //   운영(SMTP 有)에서 실패 시 502 로 알려 재시도/문의 유도. dev(SMTP 無)는 콘솔 코드로 대체.
     const { fromName: otpFrom, replyTo: otpReply } = await require('../services/workspaceSender').loadWorkspaceSender(sr.business_id);
     const otpSent = await sendSignatureOtpEmail({ to: sr.signer_email, docTitle: post?.title || '문서', code, fromName: otpFrom, replyTo: otpReply, businessId: sr.business_id })
-      .then(() => true).catch((e) => { console.error('[sig-otp] send failed:', e?.message); return false; });
+      .then((ok) => ok === true).catch((e) => { console.error('[sig-otp] send failed:', e?.message); return false; });
     if (!process.env.SMTP_HOST) console.log(`[DEV-OTP] token=${sr.token.slice(0,8)}.. code=${code} email=${sr.signer_email}`);
-    if (!otpSent && process.env.SMTP_HOST) return errorResponse(res, 'otp_send_failed', 502);
+    // 실패는 던지지 않고 false 로 온다 — 옛 `.then(() => true)` 는 실패도 «보냄» 으로 답했다(2026-12-28). 발송을 끈 서버(개발)는 실패가 아니다.
+    if (!otpSent && !mailSendingOff()) return errorResponse(res, 'otp_send_failed', 502);
     return successResponse(res, { sent: true, expires_at: ttl });
   } catch (err) { next(err); }
 });

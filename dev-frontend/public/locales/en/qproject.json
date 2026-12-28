@@ -438,7 +438,8 @@
       "saveFailed": "Couldn't set it. Please try again.",
       "skip": "Skip",
       "set": "Set"
-    }
+    },
+    "resendFailed": "Not sent · Retry"
   },
   "edit": {
     "projectName": "Project name",

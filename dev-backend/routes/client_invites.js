@@ -294,15 +294,16 @@ router.post('/:businessId/:id/resend-invite', authenticateToken, checkBusinessAc
     if (!client.invite_email) return errorResponse(res, 'no_invite_email', 400);
 
     const crypto = require('crypto');
-    // 토큰 없으면 신규 발급, 있으면 유지. invited_at 갱신으로 만료 연장. reinvite_count +1 (운영 #52 재발송 이력).
+    // 토큰 없으면 신규 발급, 있으면 유지. invited_at 갱신으로 만료 연장(메일보다 먼저 — 링크가 살아 있어야 한다).
     const token = client.invite_token || crypto.randomBytes(24).toString('hex');
-    await client.update({ invite_token: token, invited_at: new Date(), status: 'invited', reinvite_count: (client.reinvite_count || 0) + 1 });
+    await client.update({ invite_token: token, invited_at: new Date(), status: 'invited' });
 
+    let mailed = false;
     try {
       const { sendInviteEmail } = require('../services/emailService');
       const sender = await require('../services/workspaceSender').loadWorkspaceSender(req.params.businessId);
       const inviter = await require('../services/displayName').getMemberDisplayNameByUser(req.params.businessId, req.user.id);   // 워크스페이스 표시명(계정 실명 X)
-      await sendInviteEmail({
+      mailed = await sendInviteEmail({
         to: client.invite_email,
         ...sender,
         inviterName: inviter?.name || '',
@@ -314,11 +315,16 @@ router.post('/:businessId/:id/resend-invite', authenticateToken, checkBusinessAc
     } catch (e) { console.warn('resend invite email failed:', e.message); }
     await notifyClientInvitee(req, { email: client.invite_email, entityId: client.id, token });   // 안 읽은 알림이 있으면 helper 가 거른다
 
+    // 재발송 횟수(운영 #52)는 실제로 나간 것만 센다 — 실패도 올리면 «못 보냄» 인데 «재발송 N회» 가 는다(2026-12-28)
+    const failed = !mailed && !require('../services/emailService').mailSendingOff();
+    if (!failed) await client.update({ reinvite_count: (client.reinvite_count || 0) + 1 });
     await createAuditLog({
       userId: req.user.id, businessId: req.params.businessId,
       action: 'client.reinvited', targetType: 'client', targetId: client.id,
-      newValue: { email: client.invite_email },
+      newValue: { email: client.invite_email, ...(failed ? { mail_failed: true } : {}) },
     });
+    // 메일이 못 나갔으면 «재발송 완료» 라고 하지 않는다(2026-12-28). 발송을 끈 서버(개발)는 실패가 아니다.
+    if (failed) return errorResponse(res, 'email_send_failed', 502);
     return successResponse(res, { id: client.id, status: 'invited' }, 'Invite resent');
   } catch (error) { next(error); }
 });

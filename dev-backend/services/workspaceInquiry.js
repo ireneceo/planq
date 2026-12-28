@@ -91,7 +91,9 @@ async function sendAck(row, biz) {
     const { findLiveSharedLink, urlForSharedLink } = require('./guest_link');
     const live = await findLiveSharedLink({ businessId: biz.id, scope: 'workspace' });
     const wsName = biz.brand_name || biz.name;
-    const replyTo = biz.email && EMAIL_RE.test(biz.email) ? biz.email : null;
+    // 답장 받는 곳은 다른 고객 메일과 같은 «회신 주소» 먼저, 비어 있으면 회사 대표 메일(2026-12-28)
+    const { replyTo: wsReply } = await require('./workspaceSender').loadWorkspaceSender(biz.id);
+    const replyTo = wsReply || (biz.email && EMAIL_RE.test(biz.email) ? biz.email : null);
     const { sendWorkspaceInquiryAckEmail } = require('./emailService');
     const r = await sendWorkspaceInquiryAckEmail({
       to: row.email, locale: row.locale, workspaceName: wsName,

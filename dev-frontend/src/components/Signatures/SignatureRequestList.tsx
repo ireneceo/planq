@@ -15,6 +15,7 @@ import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { onSocket } from '../../services/socket';
 import { cancelSignature, remindSignature } from '../../services/posts';
+import { mailProblemText } from '../../services/mailSender';
 import { tabStore } from '../../stores/tabStore';
 import { displayName } from '../../utils/displayName';
 import ConfirmDialog from '../Common/ConfirmDialog';
@@ -150,7 +151,7 @@ export default function SignatureRequestList({ mode, businessId }: { mode: 'sent
   const confirmRemind = async () => {
     if (!remindTarget || busyId) return;
     setBusyId(remindTarget.id); setActionErr(null);
-    try { await remindSignature(remindTarget.id); setRemindTarget(null); await load(true); }
+    try { const r = await remindSignature(remindTarget.id); setRemindTarget(null); setActionErr(mailProblemText(t, r.mail)); await load(true); }
     catch { setRemindTarget(null); setActionErr(t('sigManage.remindFailed', '다시 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.') as string); }
     finally { setBusyId(null); }
   };

@@ -22,22 +22,6 @@ const { appUrl } = require('../utils/appUrl');
 const router = express.Router();
 // 지운 워크스페이스의 서명 링크는 닫힌다(10-09 A5 의 공개 라우터 규칙 — 서명만 빠져 있었다, 2026-10-23 보안 재점검).
 
-// 서명 요청 메일이 실제로 안 나갔으면 감사에 남긴다(2026-12-07 감사 E3) — 요청 행의 상태(sent)는 그대로 둔다(화면 동작 불변).
-//   «안 나감» = 발송 실패 또는 차단 주소. dev 의 «발송 꺼짐»(sending_disabled)·SMTP 미설정은 실패가 아니라 환경이라 남기지 않는다.
-//   메일 기록(email_logs)에도 같은 결과가 서명 요청 id·워크스페이스·보낸 사람과 함께 남는다.
-function signatureMailFailureAudit(req, row, res, kind) {
-  try {
-    if (!res || res.status === 'sent') return;
-    const err = String(res.error || '');
-    const real = res.status === 'failed' || err.startsWith('blocked_') || err === 'no_recipient';
-    if (!real) return;
-    require('../services/auditService').logAudit(req, {
-      action: 'signature.email_failed', targetType: 'SignatureRequest', targetId: row.id, businessId: row.business_id,
-      newValue: { kind, status: res.status, error: err.slice(0, 200), entity_type: row.entity_type, entity_id: row.entity_id },
-    });
-  } catch (e) { console.warn('[signatures] mail failure audit', e.message); }
-}
-
 router.param('token', (req, res, next, token) => {
   const M = require('../models');
   return require('../services/shareOpenable').workspaceAliveParam([[M.SignatureRequest, 'token']])(req, res, next, token);
@@ -55,6 +39,7 @@ const { successResponse, errorResponse } = require('../middleware/errorHandler')
 const { createAuditLog } = require('../middleware/audit');
 const signViewKey = require('../services/signViewKey');   // «본문도 인증번호 뒤에» 열람 열쇠(2026-12-10)
 const { sendSignatureRequestEmail } = require('../services/emailService');
+const { mailSummary, signatureMailFailureAudit } = require('../services/signatureMailResult');   // 실제로 나간 수·못 나간 주소
 const { serialize, docAccessMap } = require('../services/signatureList');   // 서명 목록 세 벌이 같이 쓰는 응답 모양·문서 문
 const { signProgressByEntities } = require('../services/signedDocument');   // 받은 서명 «N명 중 M명»
 // 서명·확인 공용 조각 (services/signatureCore.js). 판정을 두 벌로 두지 않기 위해 여기서만 가져온다.
@@ -235,6 +220,7 @@ router.post('/posts/:id/signatures', authenticateToken, async (req, res, next) =
     // 트랜잭션 커밋 후 외부 호출 (이메일·채팅)
     const docTitle = post.title;
     const wsSender = await require('../services/workspaceSender').loadWorkspaceSender(post.business_id);
+    const mail = mailSummary();
     for (const row of created) {
       // 보내는 쪽(우리 멤버)에게는 서명 링크 메일 대신 앱 알림 — 앱 안에서 서명한다(services/signatureCore 한 곳)
       if (row.party === 'us') { require('../services/signatureCore').notifyUsSigners([row], { post, docTitle, senderName: sender?.name || '', business, actorUserId: req.user.id }); continue; }
@@ -250,6 +236,7 @@ router.post('/posts/:id/signatures', authenticateToken, async (req, res, next) =
         expiresAt: row.expires_at,
         businessId: post.business_id, relatedEntityId: row.id, initiatedBy: req.user.id,
       }).catch((e) => ({ status: 'failed', error: e.message }));
+      mail.add(row.signer_email, mailRes);
       signatureMailFailureAudit(req, row, mailRes, 'request');
     }
 
@@ -302,6 +289,7 @@ router.post('/posts/:id/signatures', authenticateToken, async (req, res, next) =
     return successResponse(res, {
       signatures: created.map((c) => serialize(c)),
       chat_message_id: chatMessageId,
+      mail: mail.value(),
       visibility_raised: visibilityRaised,
     }, 'Signature requests sent');
   } catch (err) {
@@ -395,6 +383,9 @@ router.post('/signatures/:id/reminder', authenticateToken, async (req, res, next
       businessId: sr.business_id, relatedEntityId: sr.id, initiatedBy: req.user.id,
     }).catch((e) => ({ status: 'failed', error: e.message }));
     signatureMailFailureAudit(req, sr, mailRes, 'reminder');
+    const mail = mailSummary();
+    // 못 나갔으면 «알림» 으로 세지 않는다 — 세면 일괄 재알림이 24시간 동안 이 사람을 «이미 알림» 으로 뺀다
+    if (mail.add(sr.signer_email, mailRes) === 'failed') return successResponse(res, { sent: false, mail: mail.value(), reminder_count: sr.reminder_count });
     await sr.update({ reminder_count: sr.reminder_count + 1, last_reminder_at: new Date() });
     // 감사 — 외부 발송 트리거. 서명 링크(토큰)는 싣지 않는다.
     createAuditLog({ userId: req.user.id, businessId: sr.business_id, action: 'signature.reminder', targetType: 'SignatureRequest', targetId: sr.id,
@@ -402,7 +393,7 @@ router.post('/signatures/:id/reminder', authenticateToken, async (req, res, next
     if (!process.env.SMTP_HOST) console.log(`[DEV-SIGN-REMIND] ${sr.signer_email} ${signUrl}`);
     const io = req.app.get('io');
     if (io) io.to(`business:${sr.business_id}`).emit('inbox:refresh', { reason: 'signature_reminded', entity_type: sr.entity_type, entity_id: sr.entity_id });
-    return successResponse(res, { sent: true, reminder_count: sr.reminder_count });
+    return successResponse(res, { sent: mail.value().sent > 0, mail: mail.value(), reminder_count: sr.reminder_count });
   } catch (err) { next(err); }
 });
 
@@ -602,4 +593,3 @@ router.post('/sign/:token/sign', async (req, res, next) => {
 
 // POST /api/sign/:token/reject — routes/signature_reject.js 로 옮겼다(2026-10-22 «수정 요청» 추가 · god-file 래칫)
 module.exports = router;
-module.exports.signatureMailFailureAudit = signatureMailFailureAudit;

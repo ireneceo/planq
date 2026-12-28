@@ -3424,10 +3424,10 @@ router.post('/:id/clients/:clientId/resend-invite', authenticateToken, async (re
     // 기존 토큰 유지(옛 메일 링크도 유효) + 발송 시점 갱신.
     await row.update({ invited_at: new Date() });
     try {
-      const { sendInviteEmail } = require('../services/emailService');
+      const { sendInviteEmail, mailSendingOff } = require('../services/emailService');
       const sender = await require('../services/workspaceSender').loadWorkspaceSender(project.business_id);
       const inviter = await require('../services/displayName').getMemberDisplayNameByUser(project.business_id, req.user.id);   // 워크스페이스 표시명(계정 실명 X)
-      await sendInviteEmail({
+      const mailed = await sendInviteEmail({
         to: row.contact_email,
         ...sender,
         inviterName: inviter?.name || '',
@@ -3437,6 +3437,7 @@ router.post('/:id/clients/:clientId/resend-invite', authenticateToken, async (re
         token: row.invite_token,
         businessId: project.business_id,
       });
+      if (!mailed && !mailSendingOff()) return errorResponse(res, 'email_send_failed', 502);   // 실패는 던지지 않고 false 로 온다
     } catch (e) {
       console.warn('resend project invite email failed:', e.message);
       return errorResponse(res, 'email_send_failed', 502);

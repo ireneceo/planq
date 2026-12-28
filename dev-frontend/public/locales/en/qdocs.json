@@ -614,7 +614,8 @@
       "signature_fields_required": "Someone has no signature block. Check the signature spots in step 1.",
       "signer_duplicate": "The same person is in two signature blocks. Each person can sign in only one block.",
       "roster_empty": "Add at least one person to the signer list."
-    }
+    },
+    "doneTitleNoMail": "The request was created, but no email went out"
   },
   "ai": {
     "btn": "Cue draft",
@@ -746,7 +747,6 @@
       "messagePh": "Please review",
       "send": "Send email",
       "sentTo": "Sent to {{to}}",
-      "smtpDown": "Email server isn't configured yet — actual delivery is paused. It activates once an admin sets it up.",
       "again": "Send to another"
     },
     "emailRequired": "Please enter recipient email(s)",

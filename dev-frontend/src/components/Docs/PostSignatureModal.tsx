@@ -22,6 +22,8 @@ import SignSlotThemInput from './SignSlotThemInput';
 import SignRosterInput, { rosterSignerPayload, ROSTER_MAX, type RosterEntry } from './SignRosterInput';
 import { circledNo } from './SignatureField';
 import { SignerFields, SignerEmailInput, SignerNameInput } from './signerInputs';
+import MailSenderLine from '../Common/MailSenderLine';
+import SignDoneMail, { SignDoneCircle, SignDoneHeadline, type SignDoneInfo } from './SignDoneMail';
 import { SignStepsBar, SignRecipients, useSignatureLock } from './SignRequestSteps';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
@@ -97,7 +99,7 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
   const [rosterMap, setRosterMap] = useState<Record<number, RosterEntry[]>>({});   // 서명자 명단 칸 — 칸 번호별 여러 명(2026-12-11)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ count: number; inApp: number; viaChat: boolean; convId: number | null } | null>(null);
+  const [done, setDone] = useState<SignDoneInfo | null>(null);
   const firstEmailRef = useRef<HTMLInputElement | null>(null);
   // 고쳐서 다시 보내기 — 지난 회차 받는 분을 그대로 채운다(useResendPrefill, 2026-10-23)
   const [resendRows, setResendRows] = useResendPrefill({
@@ -291,9 +293,8 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
         send_chat: sendChat && !!convId,
         conversation_id: sendChat && convId ? convId : undefined,
       });
-      // 메일이 나가는 것은 받는 쪽뿐이다 — 보내는 쪽(우리)은 앱 안에서 서명한다. 전체 수로 세면 «3명에게 메일» 이 거짓이 된다(2026-10-05 실측).
       const inApp = r.signatures.filter(sg => sg.party === 'us').length;
-      setDone({ count: r.signatures.length - inApp, inApp, viaChat: !!r.chat_message_id, convId: sendChat && convId ? convId : null });
+      setDone({ mail: r.mail, inApp, viaChat: !!r.chat_message_id, convId: sendChat && convId ? convId : null });
       onSent(r.signatures, r.visibility_raised);
     } catch (e) {
       const code = (e as Error).message;   // 서버 코드 → 문구(단체 서명 상한·메일 한도·칸 중복 — 2026-12-11). 모르는 코드는 그대로
@@ -330,13 +331,10 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
 
         {done ? (
           <DoneBody>
-            <DoneCircle>
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-            </DoneCircle>
-            <DoneTitle>{t('sign.doneTitle', '서명 요청을 보냈습니다')}</DoneTitle>
+            <SignDoneCircle mail={done.mail} />
+            <DoneTitle><SignDoneHeadline mail={done.mail} /></DoneTitle>
             <DoneList>
-              {done.count > 0 && <li>{t('sign.doneEmail', '{{n}}명에게 이메일을 발송했습니다', { n: done.count })}</li>}
-              {done.inApp > 0 && <li>{t('sign.doneInApp', '보내는 쪽 {{n}}명은 메일 없이 이 문서에서 서명합니다(확인 필요에도 뜹니다)', { n: done.inApp })}</li>}
+              <SignDoneMail mail={done.mail} inApp={done.inApp} />
               {done.viaChat && <li>{t('sign.doneChat', '채팅에도 카드 메시지를 보냈습니다')}</li>}
               <li>{t('sign.doneExpiry', '서명 진행 상태는 문서 상세에서 확인할 수 있습니다')}</li>
             </DoneList>
@@ -493,10 +491,10 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
                   : [{ key: String(f.slot), label: f.label, party: f.party, name: (slotMap[f.slot] || { name: '' }).name, email: f.party === 'us' ? '' : (slotMap[f.slot] || { email: '' }).email }]))
                 : validSigners.map((v) => ({ key: String(v.id), label: null, party: 'them' as const, name: v.name, email: v.email }))} />
             )}
+            <MailSenderLine businessId={post.business_id} />
             <SignOutboundScope postId={post.id} open={open} vlevel={post.vlevel} projectId={post.project_id ?? null} securityLevel={post.security_level ?? null} />
             <SignViewOtpToggle securityLevel={post.security_level ?? null} value={viewOtp} onChange={setViewOtp} disabled={busy} />
-            {/* 청구 조건(선택, 2026-10-27) — 결제 받을 계약이면 보내기 전에 여기서 적는다. 보내면 본문과 함께 잠긴다.
-                문서 화면의 같은 칸(BillingTermsSection)을 그대로 얹는다 — Q bill 권한이 없거나 급여 계약서·표·설문이면 칸이 없다 */}
+            {/* 청구 조건(선택, 2026-10-27) — 결제 받을 계약이면 보내기 전에 여기서 적는다. 보내면 본문과 함께 잠긴다. 문서 화면의 같은 칸(BillingTermsSection)을 그대로 얹는다 — Q bill 권한이 없거나 급여 계약서·표·설문이면 칸이 없다 */}
             {kind === 'sign' && post.kind !== 'table' && post.kind !== 'survey' && (
               <BillingTermsSection key={`sign-bt-${post.id}`} postId={post.id} businessId={post.business_id}
                 postTitle={post.title} projectId={post.project_id ?? null} />
@@ -743,14 +741,6 @@ const Spinner = styled.span`
 const DoneBody = styled.div`
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: 36px 24px 28px; gap: 14px;
-`;
-const DoneCircle = styled.div`
-  width: 56px; height: 56px; border-radius: 50%;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: #F0FDFA; color: #0F766E;
-  border: 1px solid #14B8A6;
-  animation: pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-  @keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 `;
 const DoneTitle = styled.div`
   font-size: 1rem; font-weight: 700; color: #0F172A;

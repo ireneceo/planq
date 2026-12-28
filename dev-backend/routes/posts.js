@@ -1659,7 +1659,7 @@ router.post('/:id/share/email', authenticateToken, ...postShareEmailLimiter, asy
     // 감사 — 외부 발송. 받는 주소와 성공 여부만(본문·링크 토큰은 싣지 않는다).
     require('../services/auditService').logAudit(req, { action: 'post.share_email', targetType: 'post', targetId: post.id, businessId: post.business_id,
       newValue: { recipients: results.map((x) => x.to), sent: results.filter((x) => x.sent).length } });
-    return successResponse(res, { share_url: shareUrl, results });
+    return successResponse(res, { share_url: shareUrl, results, mail_disabled: require('../services/emailService').mailSendingOff() });
   } catch (err) { next(err); }
 });
 

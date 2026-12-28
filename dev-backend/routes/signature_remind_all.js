@@ -36,7 +36,8 @@ router.post('/posts/:id/signatures/remind-all', authenticateToken, limiter, asyn
     }
 
     const { sendSignatureRequestEmail } = require('../services/emailService');
-    const { signatureMailFailureAudit } = require('./signatures');
+    const { mailSummary, signatureMailFailureAudit } = require('../services/signatureMailResult');
+    const mail = mailSummary();
     const sender = await require('../services/displayName').getMemberDisplayNameByUser(post.business_id, req.user.id);
     const wsSender = await require('../services/workspaceSender').loadWorkspaceSender(post.business_id);
     for (const sr of due) {
@@ -47,6 +48,7 @@ router.post('/posts/:id/signatures/remind-all', authenticateToken, limiter, asyn
         businessId: sr.business_id, relatedEntityId: sr.id, initiatedBy: req.user.id,
       }).catch((e) => ({ status: 'failed', error: e.message }));
       signatureMailFailureAudit(req, sr, mailRes, 'reminder');
+      if (mail.add(sr.signer_email, mailRes) === 'failed') continue;   // 못 나간 것은 «알림» 으로 세지 않는다(24시간 쉬지 않고 바로 다시 보낼 수 있게)
       await sr.update({ reminder_count: sr.reminder_count + 1, last_reminder_at: new Date() });
       createAuditLog({ userId: req.user.id, businessId: sr.business_id, action: 'signature.reminder', targetType: 'SignatureRequest', targetId: sr.id,
         newValue: { signer_email: sr.signer_email, entity_type: sr.entity_type, entity_id: sr.entity_id, reminder_count: sr.reminder_count, bulk: true } });
@@ -58,7 +60,7 @@ router.post('/posts/:id/signatures/remind-all', authenticateToken, limiter, asyn
     }
     const io = req.app.get('io');
     if (io && due.length) io.to(`business:${post.business_id}`).emit('inbox:refresh', { reason: 'signature_reminded', entity_type: 'post', entity_id: post.id });
-    return successResponse(res, { sent: due.length, skipped_recent: pendingThem.length - due.length, in_app: usPending.length });
+    return successResponse(res, { sent: mail.value().sent, mail: mail.value(), skipped_recent: pendingThem.length - due.length, in_app: usPending.length });
   } catch (err) { next(err); }
 });
 

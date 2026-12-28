@@ -1,3 +1,9 @@
+### ✅ 고객에게 나가는 메일 — 누구 이름·답장은 어디로·정말 나갔나 (방 0a5d9448 · 2026-12-28 · [Opus] · Fable 완료 PASS)
+- 정책 그대로(D126): 서명·청구·공유·초대는 PlanQ 메일 서버가 회사 이름으로, 연결한 메일함은 Q mail 에만. 화면이 그렇게 말하게 하고, 실패를 «보냈습니다» 로 답하던 5곳(서명 요청·재알림·인증번호·고객/프로젝트 초대 재발송) 고침
+- 검사: `dev-backend/scripts/check-mail-result.js` · `run.js --suite mailsender` · 규칙 `rules/qmail.md` 끝
+- 남겨 둔 것: 메일이 실패해도 서명 진행표의 요청 상태는 «발송됨»(12-07 결정) · 운영에서 회신 주소가 빈 워크스페이스 수는 안 셈
+- 운영 반영: 다음 배포 때
+
 ### ✅ 묶음 — 고객 AI 빼기(D124) · 폰 «앱으로 보기»(D125) · 외부파트너 건은 되돌림 (방 abbc45c8 · 2026-12-28 · [Opus] 구현 · [Fable] 완료 검증 PASS)
 - 고객: 서버 403 `cue_staff_only` · 화면은 «도움말»(사용법·문의). 검사 `run.js --suite clienthome`
 - 앱으로 보기: `MobileAppOpenBand` · 받는 쪽 `services/nativeOpenLink.ts`. 검사 `--suite mobileopen`. 실기기 확인은 아직

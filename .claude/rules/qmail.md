@@ -170,3 +170,16 @@ paths:
 - 보내기는 `email-compose` 에 `draft_ref` — 서버가 잠그고(`withSendLock`) 보낸 그 초안만 지운다. 화면이 따로 DELETE 하지 않는다. 잠금은 실패(`ok:false`)면 풀고, 나갔는지 모르는 예외면 유지(사람은 15분 뒤 이어받기, AI 는 계속 막힘).
 - **옛 주소 `/email-drafts`(thread_id 없음)는 `client_key='legacy'` 칸만** 본다 — 새로고침 안 한 옛 화면용. 새 코드가 쓰지 않는다.
 - «임시저장» 탭은 스레드 폴더가 아니다 — `FOLDERS` 에 넣지 않는다(스레드 조회·집계 대상이 된다). 회귀: `dev-backend/scripts/checks/mail-multi-draft.js` · `scripts/e2e/canary-mail-drafts.js`
+
+> **고객에게 나가는 메일은 두 길이다 — 섞어 말하지 않는다 (2026-12-28, D126)**
+>
+> Irene: *"고객에게 메일을 보내고 서명을 보낼 때 워크스페이스 설정메일 쓰는 거야? 고객이 메일서버 연결을 안했을 때 어떻게 되는지 혼란없이 잘 정돈되게"*
+>
+> ① **PlanQ 가 대신 보내는 메일**(서명 요청·인증번호·청구서·독촉·공유·초대·예약·안내) = PlanQ 메일 서버 · 이름은 회사 · 답장은 «회신 주소». 메일함 연결과 **무관**.
+>   ② **Q mail**(사람이 쓰는 메일·답장·접수 확인 자동 회신) = 연결한 메일함. 없으면 못 보낸다.
+> - 보내는 화면의 «누구 이름 · 답장은 어디로» 는 `components/Common/MailSenderLine`(글자만 받는 확인창은 `services/mailSender.mailSenderText`) 한 벌. 값은 서버
+>   `workspaceSender.mailSettingsView().sender` — 화면이 이름 대체 순서나 보내는 주소를 다시 적지 않는다(미리보기가 `noreply@planq.kr`·`[PlanQ]` 로 거짓을 말했다).
+> - 회신 주소가 비면 **막지 않고 말한다. 자동으로 채우지 않는다.**
+> - **«보냈습니다» 는 실제로 나간 수만.** 발송 함수는 실패를 던지지 않고 `false`/`{status}` 로 돌려준다 — `.then(() => true)`·`await` 만 하고 성공으로 답하면 거짓이다
+>   (서명 요청·재알림·인증번호·초대 재발송이 그랬다). 서명 메일은 `services/signatureMailResult`, «발송을 끈 서버» 는 `emailService.mailSendingOff()` 로 실패와 가른다.
+> - 검사: `node dev-backend/scripts/check-mail-result.js`(가짜 전송기 — 실제 발송 0) · `run.js --suite mailsender`(회신 있음/없음 대조).

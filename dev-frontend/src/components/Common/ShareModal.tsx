@@ -16,6 +16,8 @@ import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { isEnterAction } from '../../utils/imeKey';
 import { formatDay } from '../../utils/dateFormat';
 import { phoneSheetFlow } from './modalShell';
+import MailSenderLine from './MailSenderLine';
+import { mailProblemText, type MailResult } from '../../services/mailSender';
 import ConfirmDialog from './ConfirmDialog';
 import { updateFileVisibility } from '../../services/files';
 
@@ -89,7 +91,7 @@ const ShareModal: React.FC<Props> = ({ open, entityType, entityId, entityTitle, 
   const [emailTo, setEmailTo] = useState('');
   const [emailMsg, setEmailMsg] = useState('');
   const [emailBusy, setEmailBusy] = useState(false);
-  const [emailResult, setEmailResult] = useState<{ ok: number; fail: number } | null>(null);
+  const [emailResult, setEmailResult] = useState<MailResult | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
 
   // 채팅방 탭
@@ -253,9 +255,9 @@ const ShareModal: React.FC<Props> = ({ open, entityType, entityId, entityTitle, 
       });
       const j = await r.json();
       if (j.success) {
-        const ok = (j.data?.results || []).filter((x: { sent: boolean }) => x.sent).length;
-        const fail = (j.data?.results || []).length - ok;
-        setEmailResult({ ok, fail });
+        const results = (j.data?.results || []) as { to: string; sent: boolean }[];
+        const disabled = !!j.data?.mail_disabled;
+        setEmailResult({ sent: results.filter(x => x.sent).length, failed: disabled ? [] : results.filter(x => !x.sent).map(x => x.to), disabled });
         setEmailTo('');
         setEmailMsg('');
       } else {
@@ -381,13 +383,15 @@ const ShareModal: React.FC<Props> = ({ open, entityType, entityId, entityTitle, 
                 rows={3}
                 maxLength={1000}
               />
+              <MailSenderLine businessId={user?.business_id ? Number(user.business_id) : null} />
               {emailError && <ErrLine>{emailError}</ErrLine>}
-              {emailResult && (
+              {emailResult && emailResult.sent > 0 && (
                 <SuccessLine>
-                  {t('share.email.sent', { defaultValue: '발송 완료', count: emailResult.ok }) as string}
-                  {' '}({emailResult.ok}/{emailResult.ok + emailResult.fail})
+                  {t('share.email.sent', { defaultValue: '발송 완료', count: emailResult.sent }) as string}
+                  {' '}({emailResult.sent}/{emailResult.sent + emailResult.failed.length})
                 </SuccessLine>
               )}
+              {emailResult && mailProblemText(t, emailResult) && <ErrLine role="alert">{mailProblemText(t, emailResult)}</ErrLine>}
               <EmailActions>
                 <PrimaryBtn type="button" onClick={sendEmail} disabled={emailBusy || !emailTo}>
                   {emailBusy

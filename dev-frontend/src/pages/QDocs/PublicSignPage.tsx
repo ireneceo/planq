@@ -238,7 +238,7 @@ const PublicSignPage: React.FC = () => {
       if (!j.success) {
         if (j.message === 'locked') setOtpError(t('publicSign.otpLocked', '잠금 상태입니다. 60분 후 다시 시도해 주세요.') as string);
         else if (j.message === 'rate_limit_otp_send') setOtpError(t('publicSign.otpRate', '너무 자주 요청했습니다. 잠시 후 다시 시도해 주세요.') as string);
-        else setOtpError(j.message || (t('publicSign.otpFailed', '인증 코드 발송 실패') as string));
+        else setOtpError((j.message !== 'otp_send_failed' && j.message) || (t('publicSign.otpFailed', '인증 코드 발송 실패') as string));
         return;
       }
       setOtpSent(true);

@@ -156,7 +156,7 @@ router.post('/email', authenticateToken, ...shareEmailLimiter, async (req, res, 
     }
     require('../services/auditService').logAudit(req, { action: 'share.email', targetType: String(entity_type), targetId: entity.id, businessId: entity.business_id ?? null,
       newValue: { recipients: results.map((x) => x.to), sent: results.filter((x) => x.sent).length } }); // 감사 — 외부 발송(토큰 미기록)
-    return successResponse(res, { share_url: shareUrl, share_token: r.token, results });
+    return successResponse(res, { share_url: shareUrl, share_token: r.token, results, mail_disabled: require('../services/emailService').mailSendingOff() });
   } catch (err) { next(err); }
 });
 

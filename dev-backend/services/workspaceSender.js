@@ -33,4 +33,21 @@ async function loadWorkspaceSender(businessId) {
   return workspaceSender(biz);
 }
 
-module.exports = { workspaceSender, loadWorkspaceSender, SENDER_ATTRIBUTES };
+/** 설정 «자동 발송 메일» 응답 — GET·PUT 이 같은 모양이어야 한다(저장 응답이 좁으면 화면에서 서명이 사라진다, 2026-09-18).
+ *  sender = 실제로 나가는 값(이름 대체 사슬까지 푼 것) — 보내는 화면들이 «누구 이름 · 답장은 어디로» 를 이걸로 보여 준다. */
+function mailSettingsView(business) {
+  const { systemFromAddress, mailSendingOff } = require('./emailService');
+  const s = workspaceSender(business);
+  return {
+    mail_from_name: business.mail_from_name,
+    mail_reply_to: business.mail_reply_to,
+    mail_signature_html: business.mail_signature_html || null,
+    mail_signature_html_en: business.mail_signature_html_en || null,
+    brand_name: business.brand_name,
+    name: business.name,
+    smtp_configured: !!(process.env.SMTP_HOST && process.env.SMTP_USER),
+    sender: { from_name: s.fromName || null, from_email: systemFromAddress(), reply_to: s.replyTo || null, sending_off: mailSendingOff() },
+  };
+}
+
+module.exports = { mailSettingsView, workspaceSender, loadWorkspaceSender, SENDER_ATTRIBUTES };
