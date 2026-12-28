@@ -49,10 +49,13 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
 
   useEffect(() => { reload(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [businessId]);
 
+  // 한 번에 살 수 있는 수 — 요금제 상한이 있으면 남은 수까지(서버 remaining_units)
+  const maxQty = (item: AddonItem) => Math.max(1, Math.min(100, item.remaining_units ?? 100));
+
   // 1) 미리보기 → 확인 창
   const openConfirm = async (item: AddonItem) => {
     if (requestingCode) return;
-    const quantity = Math.max(1, Math.min(100, Number(qty[item.code]) || 1));
+    const quantity = Math.max(1, Math.min(maxQty(item), Number(qty[item.code]) || 1));
     setRequestingCode(item.code);
     setResultMsg(null);
     try {
@@ -163,7 +166,8 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
 
       <Grid>
         {data.catalog.map((item) => {
-          const q = Number(qty[item.code]) || 1;
+          const q = Math.min(maxQty(item), Number(qty[item.code]) || 1);
+          const full = item.remaining_units === 0;
           const cur = data.currency || 'KRW';   // 청구 통화(서버 addonCurrencyContext — 미리보기·신청과 같은 판정)
           const unit = Number((item.price_monthly as Record<string, number> | undefined)?.[cur] ?? 0);
           const total = unit * q;
@@ -174,11 +178,19 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
                 {money(unit, cur)}
                 <PriceUnit>{t('addon.perMonth', '/ 월')}</PriceUnit>
               </CardPrice>
-              {isOwner && !data.trial_blocked && (
+              {item.ai_per_unit && (
+                <Left data-testid={`addon-ai-${item.code}`}>{t('addon.aiIncluded', { cue: item.ai_per_unit.cue_actions_monthly, minutes: item.ai_per_unit.qnote_minutes_monthly })}</Left>
+              )}
+              {item.max_units != null && (
+                <Limit data-testid={`addon-limit-${item.code}`}>{full
+                  ? t('addon.maxReached', { max: item.max_units })
+                  : t('addon.maxLeft', { max: item.max_units, left: item.remaining_units ?? 0 })}</Limit>
+              )}
+              {isOwner && !data.trial_blocked && !full && (
                 <BuyRow>
                   <QtyInput
-                    type="number" min={1} max={100} value={q}
-                    onChange={(e) => setQty({ ...qty, [item.code]: Math.max(1, Math.min(100, Number(e.target.value) || 1)) })}
+                    type="number" min={1} max={maxQty(item)} value={q}
+                    onChange={(e) => setQty({ ...qty, [item.code]: Math.max(1, Math.min(maxQty(item), Number(e.target.value) || 1)) })}
                   />
                   <BuyBtn type="button" disabled={!!requestingCode} onClick={() => openConfirm(item)} data-testid={`addon-request-${item.code}`}>
                     {requestingCode === item.code ? t('addon.requesting', '신청 중...') : t('addon.requestBuy', '신청하기')}
@@ -247,6 +259,7 @@ const Card = styled.div`
 const SubHead = styled.div`font-size: 0.8125rem; font-weight: 700; color: #0F172A; margin-top: 4px;`;
 const SubDesc = styled.div`font-size: 0.75rem; font-weight: 400; color: #64748B; line-height: 1.5; margin-top: 2px;`;
 const Left = styled.div`font-size: 0.75rem; color: #0F766E; line-height: 1.5;`;
+const Limit = styled.div`font-size: 0.75rem; color: #64748B; line-height: 1.5; word-break: keep-all;`;
 const CardName = styled.div`font-size: 0.8125rem; font-weight: 700; color: #0F172A;`;
 const CardPrice = styled.div`font-size: 1.125rem; font-weight: 800; color: #0F766E; line-height: 1.1;`;
 const PriceUnit = styled.span`font-size: 0.6875rem; font-weight: 500; color: #94A3B8; margin-left: 4px;`;

@@ -51,19 +51,21 @@ const PLANS = {
     name_ko: '스타터',
     price_monthly: { KRW: 9_900,  USD: 9 },
     price_yearly:  { KRW: 99_000, USD: 90 },  // 2달 무료
-    target: 'Solo professionals working on their own',
-    target_ko: '1인 사업자·혼자 일하는 본 요금',
+    target: 'Solo professionals and small teams (1–3 people)',
+    target_ko: '1인 사업자·작은 팀 (1~3명)',
     // 2026-11-25 무료 재도입과 함께 가격 그대로 한도만 올림(고객 5→10 · 프로젝트 5→10 · Q Note 60→180분 · PlanQ 표시 없음).
-    //   올리지 않으면 무료와의 차이가 고객 2명뿐이라 살 이유가 사라진다. 다 써도 외부 원가 약 1,500원(요금의 15%).
+    //   올리지 않으면 무료와의 차이가 고객 2명뿐이라 살 이유가 사라진다.
+    // 2026-12-28 1~3명이 답답하지 않게(D115 · Fable 설계 판정 docs/STARTER_TEAM_DESIGN.md): 프로젝트·대화방 무제한 · Cue 150→300.
+    //   끝까지 쓴 원가 = 순수입의 월 60→68% · 연 72→82%(2027-02-13 Deepgram 할인 끝 뒤). 멤버 추가는 ADDONS.member.plan_terms.starter.
     limits: {
       members_max: 1,
       clients_max: 10,
       prospects_max: 30,
-      projects_max: 10,
-      conversations_max: 20,
+      projects_max: Infinity,
+      conversations_max: Infinity,
       storage_bytes: 2 * GB,
       file_size_max_bytes: 100 * MB,
-      cue_actions_monthly: 150,     // 2026-12-06 50→150 (무게 도입 — 질문 1번=3회라 질문 50번 그대로)
+      cue_actions_monthly: 300,     // 2026-12-28 150→300 (D115) · 2026-12-06 50→150 (무게 도입)
       qnote_minutes_monthly: 180,
       // 설문 발송 월 한도(받는 사람 1명 = 1건, 수동·자동 공통 — 2026-10-12 Irene «권고대로», docs/SURVEY_V2_DESIGN.md §7.4)
       survey_sends_monthly: 20,
@@ -220,7 +222,7 @@ const PLAN_ORDER = ['free', 'starter', 'basic', 'pro', 'enterprise'];
 // 가격은 월 단위 (1개월분). 자동 갱신/차감은 별도 cron (현재는 수동 적용 + 추후 자동화).
 //
 // 단가 책정 원칙:
-//   - 멤버 1인 추가: ₩4,900/월 (Slack ₩9,500 / Notion ₩12,000 의 절반 가격)
+//   - 멤버 1인 추가: Basic·Pro ₩4,900/월 (Slack ₩9,500 / Notion ₩12,000 의 절반 가격) · Starter ₩6,900/월(AI 몫 포함, 최대 2명)
 //   - 고객 슬롯 10명: ₩2,900/월 (인당 ₩290)
 //   - Q Note 10시간·Cue 200회: 2026-12-24 부터 매달 갱신형으로 팔지 않는다(sellable:false) → 아래 TOPUPS 한 번 충전. 이미 가진 곳은 해지할 때까지 그대로 청구·적용
 //   - Cue 액션 1,000회: ₩25,000/월 (최악 원가 약 ₩9,800 — 2026-12-06 ₩4,900 에서 올림, §10)
@@ -233,9 +235,20 @@ const ADDONS = {
     price_monthly: { KRW: 4_900, USD: 5 },
     unit: 1,                          // 1 회 구매 = 1명 추가
     field: 'addon_members',           // Business 컬럼명
-    // Starter 는 «혼자» 요금 — 멤버 추가를 열면 Starter + 4명(29,500)이 Basic 5명(39,000)보다 싸진다.
-    //   2026-11-29 Irene «권고대로»: 팀이면 Basic(30일 팀 체험). 운영 Starter 멤버 추가 보유 0곳 확인 뒤 뺐다.
-    available_in: ['basic', 'pro'],
+    available_in: ['starter', 'basic', 'pro'],
+    // 요금제마다 다른 조건 — ★ 상품·칸을 새로 만들지 않는다(칸 하나에 파는 것 하나 — 둘이면 갱신 때 두 번 청구된다).
+    //   단가는 price_monthly 를 직접 읽지 말고 **addonUnitPrice(addon, 플랜, 통화)** 로 읽는다(가드 guard-plan-copy «단가 직접 읽기»).
+    //   Starter: 2026-12-28 Irene «1~3명» 결정(D115) — 2026-11-29 «Starter 는 혼자» 를 바꿨다. 최대 2명이라 11-29 에 막으려던
+    //     «Starter + 4명(29,500) < Basic 5명(39,000)» 은 생기지 않는다(4명째는 Basic). AI 몫은 칸에 쓰지 않고 plan.getEffectiveLimits 가 계산한다.
+    plan_terms: {
+      starter: {
+        price_monthly: { KRW: 6_900, USD: 7 },
+        max_units: 2,
+        ai_per_unit: { cue_actions_monthly: 150, qnote_minutes_monthly: 60 },
+        cancel_needs_free_seat: true,   // 쓰는 중인 자리는 해지하지 못한다 — 며칠치만 내고 초대한 뒤 해지해 9,900원으로 3명이 쓰는 길
+        paid_only: true,                // 체험 Starter 는 혼자
+      },
+    },
   },
   clients_10: {
     code: 'clients_10',
@@ -329,9 +342,35 @@ const LEGACY_ADDONS = {
 
 // 그 플랜에서 살 수 없는 추가 구매를 가지고 있나 — 플랜을 내릴 때(체험 플랜 바꾸기·내리기 예약) 본다.
 //   예: Basic 에서 산 멤버 추가를 들고 Starter(혼자)로 내려가면 «살 수 없는 좌석» 이 한도·갱신 청구에 남는다(2026-11-29).
-function unavailableAddonFields(biz, planCode) {
+//   trial — 그 플랜으로 «체험» 할 때(체험 Starter 는 혼자라 멤버 추가가 없다)
+function unavailableAddonFields(biz, planCode, { trial = false } = {}) {
   if (!biz) return [];
-  return Object.values(ADDONS).filter((a) => Number(biz[a.field] || 0) > 0 && !a.available_in.includes(planCode)).map((a) => a.field);
+  return Object.values(ADDONS)
+    .filter((a) => Number(biz[a.field] || 0) > 0 && (!a.available_in.includes(planCode) || (trial && !!addonTerms(a, planCode).paid_only)))
+    .map((a) => a.field);
+}
+
+// ─── 추가 구매 조건 읽기 — 단가·상한·AI 몫은 요금제마다 다를 수 있다. 읽는 곳은 전부 이 셋을 쓴다 (2026-12-28 D115) ───
+function addonTerms(addon, planCode) {
+  const t = addon && addon.plan_terms;
+  return (t && Object.prototype.hasOwnProperty.call(t, planCode) && t[planCode]) || {};
+}
+/** 월 단가 — 없으면 0 */
+function addonUnitPrice(addon, planCode, currency = 'KRW') {
+  const p = addonTerms(addon, planCode).price_monthly || (addon && addon.price_monthly);
+  return (p && p[currency]) ?? 0;
+}
+/** 살 수 있는 총 수(이미 산 것 포함) — null = 상한 없음 */
+function addonMaxUnits(addon, planCode) {
+  const m = addonTerms(addon, planCode).max_units;
+  return Number.isInteger(m) ? m : null;
+}
+/** 추가 인원에 딸린 AI 몫 — 몫이 없는 요금제(Basic·Pro)는 0 */
+function memberSeatAi(planCode, units) {
+  const t = addonTerms(ADDONS.member, planCode);
+  const n = Math.max(0, Math.min(Number(units) || 0, t.max_units ?? Infinity));
+  const ai = t.ai_per_unit || {};
+  return { cue: n * (ai.cue_actions_monthly || 0), qnote: n * (ai.qnote_minutes_monthly || 0) };
 }
 
 function getAddon(code) {
@@ -443,7 +482,7 @@ const DEFAULT_SIGNUP_PLAN = 'basic';
 // 체험 중 외부 비용 캡 — 혼자 체험은 종전 그대로, 팀 체험은 Q Note 5시간·Cue 300회(다 써도 1회 약 3,000원).
 //   상한 없이 Basic 을 그대로 풀면 원가가 최대 요금의 절반 가까이 든다.
 const TRIAL_COST_CAPS_BY_PLAN = {
-  starter: { cue_actions_monthly: 150, qnote_minutes_monthly: 60 },   // 2026-12-06 50→150 — Starter 정가 한도와 같은 값(무게 도입, Fable 완료 검증 권고 · 최악 $1.05/14일)
+  starter: { cue_actions_monthly: 150, qnote_minutes_monthly: 60 },   // 2026-12-06 50→150. 2026-12-28 정가가 300 이 됐지만 체험은 150 그대로(결제하면 300 — 결제할 이유 · 최악 $1.64/14일 · D115)
   basic:   { cue_actions_monthly: 300, qnote_minutes_monthly: 300 },
   pro:     { cue_actions_monthly: 300, qnote_minutes_monthly: 300 },
 };
@@ -471,6 +510,18 @@ function newTrialBusinessFields(code, now = new Date()) {
   };
 }
 
+// 추가 구매 한 줄 — 같은 단가인 요금제끼리 묶고, 상한·AI 몫이 있으면 적는다(표에서 생성)
+function addonLineForPrompt(a) {
+  const groups = new Map();
+  for (const c of a.available_in) {
+    const t = addonTerms(a, c); const ai = t.ai_per_unit;
+    const extra = [t.max_units ? `최대 ${t.max_units}개` : '', ai ? `1개마다 Cue ${ai.cue_actions_monthly}회·녹음 ${ai.qnote_minutes_monthly}분 포함` : ''].filter(Boolean).join(', ');
+    const k = `${addonUnitPrice(a, c, 'KRW').toLocaleString('ko-KR')}원|${extra}`;
+    groups.set(k, [...(groups.get(k) || []), PLANS[c].name]);
+  }
+  return `${a.name_ko} ` + [...groups].map(([k, names]) => { const [won, extra] = k.split('|'); return `월 ${won}(${names.join('·')}${extra ? ` — ${extra}` : ''})`; }).join(', ');
+}
+
 // LLM 프롬프트용 체험·무료 안내 — 손으로 적지 않는다(planSummaryForPrompt 와 같은 이유: 2026-11-29 «Starter 14일 자동 적용» 이 낡아 있었다).
 function trialSummaryForPrompt() {
   const solo = TRIAL_COST_CAPS_BY_PLAN.starter;
@@ -478,7 +529,8 @@ function trialSummaryForPrompt() {
   return `• 체험 — 워크스페이스를 만들 때 고른 플랜으로: 혼자(Starter) ${TRIAL_DAYS_BY_PLAN.starter}일 · 팀(Basic·Pro) ${TRIAL_DAYS_BY_PLAN.basic}일. 신용카드 필요 없음.`
     + `\n• 체험 중 한도 — 혼자 Cue ${solo.cue_actions_monthly}회·녹음 ${solo.qnote_minutes_monthly}분 / 팀 Cue ${team.cue_actions_monthly}회·녹음 ${team.qnote_minutes_monthly}분 (결제하면 그 플랜 한도)`
     + '\n• 체험이 끝나고 결제하지 않으면 잠기지 않고 무료 플랜으로 바뀜. 체험 중에 결제했다면 체험이 끝나기 전 해지하면 전액 환불.'
-    + '\n• 추가 구매 — ' + Object.values(ADDONS).map((a) => `${a.name_ko} 월 ${a.price_monthly.KRW.toLocaleString('ko-KR')}원(${a.available_in.map((c) => PLANS[c].name).join('·')})`).join(' · ');
+    + '\n• 추가 구매(매달) — ' + Object.values(ADDONS).filter((a) => a.sellable !== false).map(addonLineForPrompt).join(' · ')
+    + '\n• 한 번 충전(자동 갱신 없음) — ' + ['qnote_5h', 'cue_200_once'].map((c) => `${TOPUPS[c].name_ko} ${TOPUPS[c].price.KRW.toLocaleString('ko-KR')}원`).join(' · ');
 }
 
 function toPublicJson(code) {
@@ -553,6 +605,10 @@ module.exports = {
   CUE_ACTION_WEIGHTS,
   cueWeight,
   unavailableAddonFields,
+  addonTerms,
+  addonUnitPrice,
+  addonMaxUnits,
+  memberSeatAi,
   trialSummaryForPrompt,
   PLAN_ORDER,
   ADDONS,

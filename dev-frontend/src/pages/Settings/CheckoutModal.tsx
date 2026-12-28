@@ -8,6 +8,7 @@
 //
 // 결제 수단: 현재 송금(무통장입금) 단일. 카드 PG(토스페이먼츠)는 보류 — 정보 오면 얹기(SUBSCRIPTION_PAYMENT_DESIGN.md).
 
+import PlanChangeNote from './PlanChangeNote';
 import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { modalFooterRadius, phoneSheetFlow } from '../../components/Common/modalShell';
@@ -42,6 +43,8 @@ interface Props {
   trialOption?: string | null;
   // 따로 발행된 추가 구매 청구를 낼 때(existingPaymentId 와 함께) — 요약 첫 줄이 플랜 대신 이 항목을 말한다. 카드 결제는 플랜 결제에만.
   itemLabel?: string | null;
+  // 지금과 다른 요금제를 결제한다 — 추가 인원·남은 기간 안내를 보인다(PlanChangeNote)
+  changingPlan?: boolean;
   onClose: () => void;
   onPaid: () => void;
 }
@@ -49,7 +52,7 @@ interface Props {
 type Step = 'instructions' | 'notified';
 
 export default function CheckoutModal({
-  open, businessId, plan, cycle, bankInfo, stripeEnabled: stripeEnabledProp, currency: currencyProp = 'KRW', billingCountry = null, existingPaymentId, existingAmount, existingPeriodEnd, existingTrialDaysCarried, trialOption, itemLabel, onClose, onPaid,
+  open, businessId, plan, cycle, bankInfo, stripeEnabled: stripeEnabledProp, currency: currencyProp = 'KRW', billingCountry = null, existingPaymentId, existingAmount, existingPeriodEnd, existingTrialDaysCarried, trialOption, itemLabel, changingPlan = false, onClose, onPaid,
 }: Props) {
   const { t, i18n } = useTranslation('plan');
   const { formatDate } = useTimeFormat();
@@ -131,6 +134,8 @@ export default function CheckoutModal({
                     ? t('checkout.errors.cardInProgress')
                     : res.error === 'card_session_check_failed'
                       ? t('checkout.errors.cardCheckFailed')
+                    : res.error === 'over_limit'
+                      ? t('checkout.errors.overLimit')
                       : t('checkout.errors.checkoutFailed'));
           return;
         }
@@ -288,6 +293,8 @@ export default function CheckoutModal({
               </SummaryRow>
             )}
           </Summary>
+
+          {changingPlan && !itemLabel && <PlanChangeNote businessId={businessId} toPlan={plan.code} />}
 
           {/* 달러 = 카드만 — 계좌·입금자명·세금계산서·입금 통보가 없다(docs/OVERSEAS_USD_BILLING_DESIGN.md §2). */}
           {cardOnly ? (

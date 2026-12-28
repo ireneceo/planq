@@ -23,6 +23,16 @@ function isArchived(conv) {
 }
 
 /**
+ * 요금제 대화방 수에 세는 방 — 열려 있는 방만(isArchived 의 여집합) · PlanQ 안내방 제외 (2026-12-28 D115).
+ *   화면 숫자(plan.getUsage)와 게이트(can create_conversation)가 이 술어 하나를 쓴다.
+ */
+function countedWhere(businessId) {
+  const { Op } = require('sequelize');
+  const { notPlatformConversation } = require('../middleware/access_scope');
+  return { business_id: Number(businessId), status: 'active', archived_at: null, [Op.and]: [notPlatformConversation()] };
+}
+
+/**
  * 보관 — 두 축을 함께 세운다.
  * @param where  Conversation.update 의 where (프로젝트 cascade 는 여러 건을 한 번에 닫는다)
  */
@@ -53,4 +63,4 @@ function decideArchivedWrite(conv, { isClient }) {
   };
 }
 
-module.exports = { isArchived, archivePatch, unarchivePatch, decideArchivedWrite };
+module.exports = { countedWhere, isArchived, archivePatch, unarchivePatch, decideArchivedWrite };

@@ -101,7 +101,8 @@ async function syncPendingPlanAmount(businessId, { transaction: t, payment = und
   const keepReferralDiscount = Array.isArray(pay.line_items) && pay.line_items.some((l) => l && l.kind === 'referral_discount');
   // 가입 설문 할인 — 기한은 «이 청구서를 만든 시각» 기준(만든 뒤 입금이 늦어도 유지 · signupSurvey.offerForInvoice)
   const surveyOffer = await require('./signupSurvey').offerForInvoice(businessId, { transaction: t, at: pay.created_at || pay.createdAt || new Date() });
-  const lines = billing.buildRenewalLines(sub, biz, { keepReferralDiscount, surveyOffer });
+  const memberSeatsUsed = await require('./memberSeats').seatsForInvoice(sub, biz, { transaction: t });   // Starter 로 가는 청구서면 쓰는 자리로 다시 센다
+  const lines = billing.buildRenewalLines(sub, biz, { keepReferralDiscount, surveyOffer, memberSeatsUsed });
   const currency = sub.currency || pay.currency || 'KRW';
   const amount = roundMoney(lines.reduce((a, l) => a + Number(l.amount || 0), 0), currency);
   if (!(amount > 0)) return { payment: pay, changed: false, frozen: false, old_amount: old, new_amount: old };

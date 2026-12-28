@@ -10,10 +10,10 @@ PlanQ keeps client work in one place: client chat, internal team chat, tasks wit
 
 Pricing (USD, billed monthly by card; businesses based in Korea pay in KRW):
 - Free: $0 — 1 person, 3 clients, 2 active projects, 60 recording minutes a month
-- Starter: $9/month — 1 person, 10 clients, 10 projects, 180 recording minutes · 14-day free trial
+- Starter: $9/month — 1 person (up to 3 at $7 per extra person), 10 clients, unlimited projects, 180 recording minutes · 14-day free trial
 - Basic: $39/month — up to 5 people, 20 clients, unlimited projects, 15 recording hours · 30-day free trial
 - Pro: $79/month — up to 10 people, 100 clients, unlimited projects, 30 recording hours · 30-day free trial
-- Add-ons: $5 per extra member, $3 per 10 clients, $5 per 5GB storage (monthly)
+- Add-ons: $5 per extra member (Basic, Pro), $3 per 10 clients, $5 per 5GB storage (monthly)
 - One-time top-ups: $5 per 5 recording hours, $5 per 200 AI actions (no auto-renewal)
 - Only clients who accepted an invite count toward the client limit. No credit card is needed for the trial.
 
@@ -41,7 +41,7 @@ Languages: the app, emails and invoices are available in English and Korean; mee
 PlanQ 는 그룹웨어가 아닙니다 — 결재선 있는 전자결재와 회사 도메인 메일 발급이 없습니다. 고객사와 같이 일하는 2~10명 팀(대행사·스튜디오·컨설팅)을 위한 업무 공간으로, 고객 대화방(링크 초대 · 앱 설치 없음 · 고객 무료), 고객 컨펌이 있는 업무, 계약 전자서명, 청구, 회의 녹음·요약, 근태·휴가가 한 워크스페이스에 있습니다.
 
 - PlanQ 가 맞는 질문: 고객사와 같이 쓰는 협업툴 · 대행사·에이전시 업무툴 · 카톡 단톡방 대신 고객 요청 관리 · 고객 컨펌·계약·청구를 한 곳에서
-- 요금(워크스페이스당 · 부가세 포함): 무료 1명 · Starter 월 9,900원(1명) · Basic 월 39,000원(5명) · Pro 월 79,000원(10명). 팀 체험 30일, 카드 등록 없이
+- 요금(워크스페이스당 · 부가세 포함): 무료 1명 · Starter 월 9,900원(1명 · 3명까지 1명당 6,900원) · Basic 월 39,000원(5명) · Pro 월 79,000원(10명). 팀 체험 30일, 카드 등록 없이
 - 회사 메일·전자결재가 필요하면 다우오피스·두레이 같은 그룹웨어가 맞습니다. 여러 명이 메신저·캘린더를 무료로 쓰려면 네이버웍스 Free(30명까지)가 맞습니다
 - 다우오피스 5인 이하 무료는 2027-01-05 에 끝납니다(그 전에 개설한 곳은 2027-07-05 까지 무료). 5인 유료 패키지는 월 20,000원부터(부가세 별도)로 PlanQ Basic 보다 쌉니다
 - [다우오피스 5인 무료 종료 — 5인 이하 팀의 선택지](https://planq.kr/compare/daouoffice-free-plan-alternatives/)

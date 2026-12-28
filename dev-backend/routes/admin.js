@@ -10,6 +10,7 @@ const { authenticateToken, requireRole } = require('../middleware/auth');
 const { successResponse, errorResponse, parsePagination, paginatedResponse } = require('../middleware/errorHandler');
 const planEngine = require('../services/plan');
 const { PLANS, PLAN_ORDER, toPublicJson } = require('../config/plans');
+const { sequelize } = require('../config/database');
 const { untilInTz, dateStrInTz } = require('../utils/datetime');   // 종료일 = 고른 날을 다 쓰고 끝(그 워크스페이스 시간대)
 
 router.use(authenticateToken, requireRole('platform_admin'));
@@ -306,7 +307,16 @@ router.put('/businesses/:id/plan', async (req, res, next) => {
     const expiresAt = untilInTz(plan_expires_at, biz.timezone);
     if (expiresAt === undefined) return errorResponse(res, 'Invalid plan_expires_at', 400);
 
-    await planEngine.changePlan(id, {
+    // 추가 인원이 바뀌면(Starter 를 오감 — planEngine.changePlan) 미결제 청구 금액도 같은 트랜잭션에서 맞춘다. 잠금 순서: 청구 → biz
+    const pps = require('../services/pendingPlanSync');
+    const membersBefore = Number(biz.addon_members || 0);
+    if (biz.plan !== to_plan) await pps.releaseStripeSession(id);
+    let pendingSync = null; let membersAfter = membersBefore;
+    await sequelize.transaction(async (t) => {
+    const pendingPay = biz.plan !== to_plan ? await pps.lockPayablePending(id, t) : null;
+    await Business.findByPk(id, { attributes: ['id'], transaction: t, lock: t.LOCK.UPDATE });
+    const changed = await planEngine.changePlan(id, {
+      transaction: t,
       toPlan: to_plan,
       reason: 'admin_adjust',
       changedBy: req.user.id,
@@ -317,6 +327,11 @@ router.put('/businesses/:id/plan', async (req, res, next) => {
       ...((biz.subscription_status === 'canceled' && to_plan !== 'free' && expiresAt)
         ? { subscriptionStatus: 'active', graceEndsAt: null } : {}),
     });
+    membersAfter = Number(changed.addon_members || 0);
+    if (pendingPay) pendingSync = await pps.syncPendingPlanAmount(id, { transaction: t, payment: pendingPay, userId: req.user.id });
+    });
+    planEngine.invalidateBusinessCache(id);
+    pps.notifyIfChanged(pendingSync);
 
     // 안내 — 플랜이 바뀌면 쓸 수 있는 한도가 달라진다. 당사자가 알아야 한다.
     if (biz.plan !== to_plan) {
@@ -332,7 +347,7 @@ router.put('/businesses/:id/plan', async (req, res, next) => {
     require('../services/auditService').logAudit(req, {
       action: 'admin.plan_change', targetType: 'business', targetId: id, businessId: id,
       oldValue: { plan: biz.plan, plan_expires_at: biz.plan_expires_at, scheduled_plan: biz.scheduled_plan },
-      newValue: { plan: to_plan, plan_expires_at: expiresAt, scheduled_plan: scheduled_plan || null, note },
+      newValue: { plan: to_plan, plan_expires_at: expiresAt, scheduled_plan: scheduled_plan || null, note, ...(membersAfter !== membersBefore ? { addon_members_before: membersBefore, addon_members: membersAfter } : {}) },
     });
     successResponse(res, { id, plan: to_plan }, 'Plan updated');
   } catch (err) { next(err); }

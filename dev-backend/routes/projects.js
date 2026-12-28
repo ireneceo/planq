@@ -911,6 +911,11 @@ router.put('/:id', authenticateToken, async (req, res, next) => {
       }
     }
 
+    // 끝난 프로젝트를 다시 열어 프로젝트 한도를 피하지 못하게(D115) — 딸린 대화방이 돌아오는 것은 막지 않는다
+    if (project.status === 'closed' && patch.status && patch.status !== 'closed') {
+      const planCan = await require('../services/plan').can(project.business_id, 'create_project');
+      if (!planCan.ok) return res.status(422).json(require('../services/plan').buildQuotaError(planCan, project.business_id));
+    }
     const prevStatus = project.status;
     const prevName = project.name;
     const projBefore = project.get({ plain: true, clone: true });   // 감사용

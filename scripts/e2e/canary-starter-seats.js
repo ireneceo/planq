@@ -1,0 +1,89 @@
+// canary-starter-seats — Starter 멤버 추가 화면 (2026-12-28 · D115 · docs/STARTER_TEAM_DESIGN.md · 스위트 starterseats)
+//   ① 추가 구매 카드: 6,900원 · AI 몫 · 남은 수 · 다 샀으면 버튼 없음  ② Basic → Starter 확인 창: 3명 23,700원 / 4명이면 막힘
+//   ③ Starter → Basic 결제 창: 환불·이월 없음  ④ 멤버 한도 창  ⑤ 요금표  — PC·태블릿·폰 · ko/en · 1회용 워크스페이스 · SS_SHOTS=<폴더> · SS_LANG=ko|en 로 나눠 돌리기
+require('./lib/mem-slot');
+const { devLogin } = require('./lib/dev-login');
+const { crushedText } = require('./lib/crushed-text');
+const b = require('./lib/browser');
+const fs = require('fs');
+const LOC = '/opt/planq/dev-frontend-build/locales';
+const VPS = [['PC', 1440, 1000, false], ['태블릿', 834, 1112, true], ['폰', 390, 844, true]];
+const DAY = 864e5;
+async function run() {
+  const results = []; const push = (n, ok, m) => results.push({ name: `starterseats:${n}`, fail: ok ? 0 : 1, details: [typeof m === 'string' ? m : JSON.stringify(m)] });
+  const M = require('/opt/planq/dev-backend/models');
+  const { withTempBiz } = require('/opt/planq/dev-backend/scripts/lib/tempBiz');
+  await withTempBiz(async (make, { owner }) => {
+    const ownerId = owner.id;
+    const users = await Promise.all(['member1@test.planq.kr', 'member2@test.planq.kr', 'client@test.planq.kr'].map((email) => M.User.findOne({ where: { email } })));
+    const mk = async (plan, people, attrs = {}) => {
+      const z = await make({ plan, ...attrs });
+      for (const u of users.slice(0, people - 1)) await M.BusinessMember.create({ business_id: z.id, user_id: u.id, role: 'member' });
+      await M.Subscription.create({ business_id: z.id, plan_code: plan, cycle: 'monthly', status: 'active', price: plan === 'basic' ? 39000 : 9900, currency: 'KRW', bonus_months: 0, started_at: new Date(Date.now() - 15 * DAY), current_period_start: new Date(Date.now() - 15 * DAY), current_period_end: new Date(Date.now() + 15 * DAY), next_billing_at: new Date(Date.now() + 15 * DAY) });
+      return z.id;
+    };
+    const ids = { s1: await mk('starter', 1), s3: await mk('starter', 3, { addon_members: 2 }), b3: await mk('basic', 3), b4: await mk('basic', 4) };
+    const { browser, page } = await b.launch();
+    let n429 = 0; page.on('response', (r) => { if (r.status() === 429) n429 += 1; });   // 같은 시험 계정을 동시에 쓰면 «로딩에 멈춤» 헛빨강
+    const shot = async (n) => { if (process.env.SS_SHOTS) await page.screenshot({ path: `${process.env.SS_SHOTS}/${n}.png` }); };
+    const text = (s) => page.evaluate((q) => { const e = [...document.querySelectorAll(q)].find((x) => x.getClientRects().length); return e ? e.innerText.replace(/\s+/g, ' ').trim() : null; }, s);
+    const seen = (s) => page.evaluate((q) => { // 실제로 그려지고(가려지지 않고) 화면 안에 있는가
+      const e = [...document.querySelectorAll(q)].find((x) => x.getClientRects().length); if (!e) return 'none';
+      e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(12, r.height / 2));
+      return h && (e.contains(h) || h.contains(e)) && r.left >= -1 && r.right <= innerWidth + 1 ? 'ok' : `가림/넘침 ${Math.round(r.left)}~${Math.round(r.right)}/${innerWidth}`; }, s);
+    const wide = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const cta = async (plan) => { await page.waitForSelector(`[data-plan="${plan}"] button`, { timeout: 15000 }); await page.evaluate((p) => { const c = document.querySelector(`[data-plan="${p}"]`); const x = [...c.querySelectorAll('button')].pop(); x.scrollIntoView({ block: 'center' }); x.click(); }, plan); };
+    const open = async (id) => {
+      await page.evaluate(async (bid) => { const j = await (await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })).json(); await fetch('/api/auth/switch-workspace', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${j.data.token || j.data.accessToken}` }, body: JSON.stringify({ business_id: bid }) }); }, id);
+      await b.setDeviceWorkspace(page, ownerId, id);
+      await page.goto(`${b.BASE}/business/settings/plan`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('[data-testid="plan-compare-grid"]', { timeout: 25000 }).catch(() => null);
+      await b.sleep(1200); await b.dismissBlockers(page).catch(() => null);
+    };
+    try {
+      await page.setViewport({ width: 1440, height: 1000 });
+      if (!(await devLogin(page, 'owner', '/tasks'))) { push('로그인', false, `미측정 — ${page.url()}`); return; }
+      let want = 'ko';   // 시험 계정의 저장된 언어는 안 바꾼다 — 문구 파일만 바꿔 준다
+      await page.setRequestInterception(true);
+      page.on('request', (r) => { const x = r.url().match(/\/locales\/(ko|en)\/([\w-]+)\.json/); if (!x || x[1] === want) return r.continue(); return r.respond({ status: 200, contentType: 'application/json', body: fs.readFileSync(`${LOC}/${want}/${x[2]}.json`, 'utf8') }); });
+      for (const lng of (process.env.SS_LANG || 'ko,en').split(',')) {
+        want = lng; const ko = lng === 'ko';
+        for (const [nm, w, h, m] of ko ? VPS : [VPS[0], VPS[2]]) {
+          const at = `${lng} ${nm}`; await page.setViewport({ width: w, height: h, isMobile: m, hasTouch: m });
+          await open(ids.s1);
+          await page.waitForSelector('[data-testid="addon-ai-member"]', { timeout: 15000 }).catch(() => null);
+          const card = await page.evaluate(() => { const e = document.querySelector('[data-testid="addon-ai-member"]'); return e ? e.parentElement.innerText.replace(/\s+/g, ' ') : null; });
+          push(`추가 카드 ${at}`, !!card && (ko ? /1명마다/ : /Each member/).test(card) && /6,900/.test(card) && /150/.test(card) && /60/.test(card) && (await seen('[data-testid="addon-limit-member"]')) === 'ok' && (await wide()) <= 1 && !(await crushedText(page)).length, card || '미측정');
+          await shot(`card-${lng}-${w}`);
+          await page.evaluate(() => window.dispatchEvent(new CustomEvent('planq:limit-reached', { detail: { code: 'members_quota_exceeded', limit: 1, current: 1 } })));
+          await b.sleep(1800); const hint = await text('[data-testid="limit-addon-hint"]');
+          push(`멤버 한도 창 ${at}`, !!hint && /6,900/.test(hint) && /150/.test(hint) && (await seen('[data-testid="limit-addon-hint"]')) === 'ok', hint || '미측정'); await shot(`limit-${lng}-${w}`);
+          await open(ids.s3); await page.waitForSelector('[data-testid="addon-limit-member"]', { timeout: 15000 }).catch(() => null);
+          const full = await page.evaluate(() => { const e = document.querySelector('[data-testid="addon-limit-member"]'); return e ? { t: e.innerText, inputs: e.parentElement.querySelectorAll('input,button').length } : null; });
+          push(`2명 다 삼 ${at}`, !!full && /Basic/.test(full.t) && full.inputs === 0, full || '미측정');
+          await cta('basic'); await page.waitForSelector('[data-testid="plan-change-note"]', { timeout: 10000 }).catch(() => null); await b.sleep(500);
+          const upN = await text('[data-testid="plan-change-note"]');
+          push(`올리기 안내 ${at}`, !!upN && (ko ? /환불되거나/ : /not refunded/).test(upN) && (await seen('[data-testid="plan-change-note"]')) === 'ok', upN || '미측정'); await shot(`up-${lng}-${w}`);
+          await open(ids.s3); await page.waitForSelector('[data-testid="plan-change-cancel"]', { timeout: 10000 }).catch(() => null); const cs = await seen('[data-testid="plan-change-cancel"]');
+          await shot(`cancel-${lng}-${w}`); await page.evaluate(() => document.querySelector('[data-testid="plan-change-cancel"]')?.click()); await b.sleep(500);
+          await page.evaluate((x) => [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === x && e.getClientRects().length)?.click(), ko ? '청구서 취소하기' : 'Cancel the bill'); await b.sleep(2000);
+          const left = await page.evaluate(() => !!document.querySelector('#pay-due')); push(`바꾸지 않기 ${at}`, cs === 'ok' && !left, `단추 ${cs} · 청구 남음 ${left} · 429 ${n429}`);
+          for (const [k, re, dis] of [['b3', /23,700/, false], ['b4', ko ? /1명 줄인/ : /remove 1/, true]]) {
+            await open(ids[k]); await cta('starter'); await page.waitForSelector('[data-testid="plan-change-note"]', { timeout: 10000 }).catch(() => null); await b.sleep(500);
+            const n = await text('[data-testid="plan-change-note"]'); const d = await page.evaluate(() => document.querySelector('[data-testid="plan-downgrade-confirm"]')?.disabled);
+            push(`내리기 ${k} ${at}`, !!n && re.test(n) && d === dis && (await seen('[data-testid="plan-change-note"]')) === 'ok' && (await seen('[data-testid="plan-downgrade-confirm"]')) === 'ok', `${n} · 확인 막힘 ${d}`); await shot(`down-${k}-${lng}-${w}`);
+          }
+          await page.goto(`${b.BASE}${ko ? '' : '/en'}/pricing`, { waitUntil: 'domcontentloaded' }); await b.sleep(2500);
+          const pr = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
+          push(`요금표 ${at}`, (ko ? /3명까지 추가 \(1명당 월 ₩6,900\).*월 300 액션/ : /add up to 2 more \(\$7\/mo each\).*300 actions/).test(pr) && (await wide()) <= 1 && !(await crushedText(page)).length, `가로 넘침 ${await wide()} · 눌림 ${JSON.stringify(await crushedText(page))}`);
+          await shot(`pricing-${lng}-${w}`);
+        }
+      }
+    } catch (e) { push('실행', false, e.message); } finally {
+      await page.evaluate(async () => { const j = await (await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })).json(); await fetch('/api/auth/switch-workspace', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${j.data.token || j.data.accessToken}` }, body: JSON.stringify({ business_id: 6 }) }); }).catch(() => null);
+      await b.setDeviceWorkspace(page, ownerId, 6).catch(() => null); await browser.close();
+    }
+  });
+  return results;
+}
+module.exports = { name: 'Starter 멤버 추가 — 카드·확인 창·한도 창·요금표', run };

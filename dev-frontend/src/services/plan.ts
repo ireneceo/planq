@@ -96,6 +96,7 @@ export interface SubscriptionInfo {
 }
 
 export interface PendingPayment {
+  cancelable?: boolean;   // 바꾸려다 만 청구 — 고객이 직접 닫을 수 있다(서버 planChangeCancel.isCancelable)
   id: number;
   subscription_id: number;
   method: 'bank_transfer' | 'card' | 'portone' | 'manual_adjust';
@@ -271,6 +272,25 @@ export async function cancelScheduledChange(businessId: number): Promise<boolean
   return !!j.success;
 }
 
+/** 바꾸려다 만 미결제 청구 취소 — 성공 null, 실패면 이유 코드 */
+export async function cancelPendingChange(businessId: number): Promise<string | null> {
+  const r = await apiFetch(`/api/plan/${businessId}/change/cancel`, { method: 'POST' });
+  const j = await r.json().catch(() => null);
+  return j?.success ? null : (j?.message || 'failed');
+}
+
+/** 요금제를 바꾸기 전 확인 창이 보일 값 — 인원·단가·금액을 서버(memberSeats.changePreview)가 계산한다. 화면은 읽기만 */
+export interface ChangePreview {
+  to_plan: PlanCode; currency: Currency; members_used: number; members_limit: number | null;
+  member_units: number; unit_price: number; monthly_total: number | null; yearly_total: number | null;
+  released_member_units: number; no_carryover: boolean; blocked: boolean;
+}
+export async function fetchChangePreview(businessId: number, toPlan: PlanCode): Promise<ChangePreview | null> {
+  const r = await apiFetch(`/api/plan/${businessId}/change/preview?to_plan=${toPlan}`);
+  const j = await r.json().catch(() => null);
+  return j?.success ? j.data as ChangePreview : null;
+}
+
 // ─── P-2 자체 결제 ───
 
 // 결제 요청 — 신규 Subscription + pending Payment 생성
@@ -388,9 +408,12 @@ export interface AddonItem {
   code: string;
   name_ko: string;
   name_en: string;
-  price_monthly: { KRW: number; USD: number };
+  price_monthly: { KRW: number; USD: number };   // 지금 요금제의 단가(요금제마다 다를 수 있다 — 서버 addonBilling.catalogTerms)
   unit: number;
   field: AddonField;
+  max_units?: number | null;         // 이 요금제에서 살 수 있는 총 수(null = 상한 없음)
+  remaining_units?: number | null;   // 앞으로 더 살 수 있는 수
+  ai_per_unit?: { cue_actions_monthly: number; qnote_minutes_monthly: number } | null;   // 1개마다 같이 늘어나는 AI 몫
 }
 export interface AddonStatus {
   plan_code: PlanCode;

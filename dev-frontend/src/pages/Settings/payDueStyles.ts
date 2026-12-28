@@ -13,7 +13,7 @@ export const PayDueLabel = styled.div<{ $notified?: boolean; $upcoming?: boolean
 export const PayDueRow = styled.div`
   display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
 `;
-export const PayDueInfo = styled.div`display:flex;flex-direction:column;gap:4px;min-width:0;`;
+export const PayDueInfo = styled.div`flex:1 1 280px;display:flex;flex-direction:column;gap:4px;min-width:0;`;
 export const PayDuePlan = styled.div`font-size:0.875rem;font-weight:600;color:#0F172A;`;
 export const PayDueAmount = styled.div`font-size:1.5rem;font-weight:800;color:#0F172A;letter-spacing:-0.5px;font-variant-numeric:tabular-nums;`;
 export const PayDueLines = styled.ul`
@@ -23,6 +23,7 @@ export const PayDueLines = styled.ul`
   li span:last-child{flex-shrink:0;}
 `;
 export const PayDueHint = styled.div`font-size:0.75rem;color:#64748B;line-height:1.45;`;
+export const PayDueActions = styled.div`display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;`;
 export const PayDueBtn = styled.button<{ $notified?: boolean; $upcoming?: boolean }>`
   flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;min-height:44px;
   padding:0 24px;border-radius:10px;

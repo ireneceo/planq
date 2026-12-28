@@ -337,7 +337,8 @@ const cases = {
       assert(P.getAddon('cue_1000') && P.getAddon('cue_1000').unit === 1000 && !P.getSellableAddon('cue_1000'), '옛 cue_1000 은 읽기만');
       out.push('칸 하나에 추가 구매 하나 · 옛 cue_1000 읽기만');
     }
-    const addonMonthly = 2 * ADDONS.member.price_monthly.KRW + 5 * ADDONS.cue_200.price_monthly.KRW;
+    const unitOf = (a) => require(`${BE}/config/plans`).addonUnitPrice(a, 'basic', 'KRW');
+    const addonMonthly = 2 * unitOf(ADDONS.member) + 5 * unitOf(ADDONS.cue_200);
     {
       const r = await mk('monthly', { addon_members: 2, addon_cue_actions: 1000 });
       const want = planPrice('basic') + addonMonthly;

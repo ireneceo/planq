@@ -17,7 +17,9 @@ const { Op } = require('sequelize');
 const { writeAudit } = require('./auditService');
 const { sequelize } = require('../config/database');
 const { Business, Payment, Subscription, BusinessMember, User, AuditLog } = require('../models');
-const { ADDONS, getAddon, getSellableAddon, getTopup } = require('../config/plans');
+const { ADDONS, getAddon, getSellableAddon, getTopup, addonUnitPrice, addonMaxUnits, addonTerms } = require('../config/plans');
+const memberSeats = require('./memberSeats');
+const { PLANS: PLAN_TABLE } = require('../config/plans');
 const planEngine = require('./plan');
 const emailService = require('./emailService');
 
@@ -26,11 +28,15 @@ const { roundMoney } = require('./money');
 
 // 갱신 청구에 실을 애드온 줄들 — Business.addon_* 현재값 기준(해지하면 즉시 0 이므로 «다음 결제부터 빠짐» 이 성립)
 //   수량 = ceil(필드값 / unit) — 관리자 수기로 unit 배수가 아닌 값이면 올림.
-function renewalAddonLines(biz, cycle, currency = 'KRW') {
+//   단가는 «청구서의 플랜»(planCode) 으로 정한다. 멤버 수는 Starter 를 오갈 때 다시 센다(memberSeats.invoiceMemberUnits — memberSeatsUsed).
+function renewalAddonLines(biz, cycle, currency = 'KRW', { planCode, memberSeatsUsed } = {}) {
+  if (!planCode) throw new Error('plan_code_required');
   const mult = cycle === 'yearly' ? 12 : 1;
-  return Object.values(ADDONS).filter((a) => Number((biz && biz[a.field]) || 0) > 0).map((a) => {
-    const qty = Math.ceil(Number(biz[a.field]) / a.unit);
-    const unit = (a.price_monthly && a.price_monthly[currency]) ?? 0;
+  const qtyOf = (a) => (a.code === 'member'
+    ? memberSeats.invoiceMemberUnits({ planCode, bizPlan: biz && biz.plan, owned: biz && biz[a.field], memberSeatsUsed })
+    : Math.ceil(Number((biz && biz[a.field]) || 0) / a.unit));
+  return Object.values(ADDONS).map((a) => [a, qtyOf(a)]).filter(([, qty]) => qty > 0).map(([a, qty]) => {
+    const unit = addonUnitPrice(a, planCode, currency);
     return {
       kind: 'addon', code: a.code, label: a.name_ko || a.name,
       quantity: qty, unit_price: unit, months: mult,
@@ -96,6 +102,31 @@ async function addonCurrencyContext(businessId) {
 const trialBlocksAddon = (biz) => !!biz && biz.subscription_status === 'trialing';
 const trialBlockedError = () => { const e = new Error('addon_trial_blocked'); e.code = 'addon_trial_blocked'; return e; };
 
+// 목록(GET /addons)이 화면에 줄 조건 — 화면은 단가·상한을 스스로 정하지 않는다. remaining_units null = 상한 없음
+function catalogTerms(addon, planCode, biz) {
+  const max = addonMaxUnits(addon, planCode);
+  const owned = Math.ceil(Number(biz[addon.field] || 0) / addon.unit);
+  return {
+    price_monthly: { KRW: addonUnitPrice(addon, planCode, 'KRW'), USD: addonUnitPrice(addon, planCode, 'USD') },
+    max_units: max, remaining_units: max === null ? null : Math.max(0, max - owned),
+    ai_per_unit: addonTerms(addon, planCode).ai_per_unit || null,
+  };
+}
+
+// 상한 — 이미 산 수를 합쳐 본다. 넘으면 던진다(신청·미리보기 공통)
+function assertWithinMax(addon, biz, qty) {
+  const max = addonMaxUnits(addon, biz.plan);
+  if (max === null) return;
+  const current = Math.ceil(Number(biz[addon.field] || 0) / addon.unit);
+  if (current + qty > max) { const e = new Error('addon_max_exceeded'); e.code = 'addon_max_exceeded'; e.data = { max, current }; throw e; }
+}
+// Starter ↔ 다른 요금제로 바꾸는 미결제 청구가 있으면 멤버 추가를 받지 않는다 — 단가가 둘이라 접을 금액을 정할 수 없다(해지는 된다)
+async function assertNoStarterMove(addon, biz, pendingPay, transaction) {
+  if (addon.code !== 'member' || !pendingPay || !pendingPay.subscription_id) return;
+  const psub = await Subscription.findByPk(pendingPay.subscription_id, { attributes: ['id', 'plan_code'], transaction });
+  if (psub && memberSeats.crossesStarter(psub.plan_code, biz.plan)) { const e = new Error('plan_change_pending'); e.code = 'plan_change_pending'; throw e; }
+}
+
 // 신청 전 미리보기 — GET /addons 항목의 quote. 읽기만 한다(잠금·쓰기 없음).
 //   ★ 신청 직전에 열린 카드 결제창을 닫으므로(releaseStripeSession) 카드 결제창만 열린 청구는 «얼음» 이 풀려 folded 가 될 수 있다 —
 //     그래서 frozen 은 입금 통보(notify_paid_at)만 본다(신청 때 확실히 남는 얼음).
@@ -106,7 +137,9 @@ async function quoteAddon({ businessId, addonCode, quantity = 1, biz = null }) {
   const b = biz || await Business.findByPk(businessId);
   if (!b || !addon.available_in.includes(b.plan)) return null;
   const { currency, running, pendingPay } = await addonCurrencyContext(businessId);
-  const unitPrice = (addon.price_monthly && addon.price_monthly[currency]) ?? 0;
+  assertWithinMax(addon, b, qty);
+  await assertNoStarterMove(addon, b, pendingPay);
+  const unitPrice = addonUnitPrice(addon, b.plan, currency);
   const d = decideAddonCharge({ running, pendingPay, frozen: !!(pendingPay && pendingPay.notify_paid_at), unitPrice, qty, currency });
   return {
     mode: d.mode, currency, quantity: qty, cycle: d.cycle,
@@ -161,11 +194,13 @@ async function requestAddonOnce({ businessId, addonCode, quantity = 1, userId, t
     if (!biz) throw new Error('business_not_found');
     if (!addon.available_in.includes(biz.plan)) throw new Error('addon_not_available_for_plan');
     if (trialBlocksAddon(biz)) throw trialBlockedError();
+    assertWithinMax(addon, biz, qty);
+    await assertNoStarterMove(addon, biz, pendingPay, t);
 
     const now = new Date();
     const running = await runningPaidPeriod(businessId, t, now);
     const currency = (running && running.sub.currency) || (pendingPay && pendingPay.currency) || (await require('./billingCurrency').resolveBilling(businessId)).currency;  // 폴백도 판정 한 곳(옛 'KRW' 고정 — 해외 첫 애드온이 원화가 됐다)
-    const unitPrice = (addon.price_monthly && addon.price_monthly[currency]) ?? 0;
+    const unitPrice = addonUnitPrice(addon, biz.plan, currency);
 
     // 1. 한도 즉시 적용(사용자 결정 A 모델)
     const totalUnitsAdded = addon.unit * qty;
@@ -356,6 +391,14 @@ async function cancelAddon({ businessId, addonCode, quantity, userId }) {
     const pendingPay = await sync.lockPayablePending(businessId, t);
     const biz = await Business.findByPk(businessId, { transaction: t, lock: t.LOCK.UPDATE });
     if (!biz) throw new Error('business_not_found');
+    // 쓰는 중인 자리는 해지하지 못한다(Starter) — 멤버·초대를 먼저 내보내야 한다. 관리자 환불 회수(revokeUnitsInTx)는 막지 않는다
+    if (addonTerms(addon, biz.plan).cancel_needs_free_seat) {
+      const have = Number(biz[addon.field] || 0);
+      const left = Math.max(0, have - addon.unit * Math.max(1, Number(quantity) || 1));
+      const used = await planEngine.countMemberSeats(businessId, { transaction: t });
+      const seats = PLAN_TABLE[biz.plan].limits.members_max + left;
+      if (have > 0 && used > seats) { const e = new Error('members_in_use'); e.code = 'members_in_use'; e.data = { used, seats_after: seats }; throw e; }
+    }
     r = await revokeUnitsInTx({ biz, addonCode, quantity, t });
     if (pendingPay) syncResult = await sync.syncPendingPlanAmount(businessId, { transaction: t, payment: pendingPay, userId });
     await writeAudit({
@@ -417,6 +460,7 @@ async function safeSendInstructionEmail({ biz, payment, addon, quantity, daysRem
 module.exports = { trialBlocksAddon,
   addonCurrencyContext,
   quoteAddon,
+  catalogTerms,
   decideAddonCharge,
   revokeUnitsInTx,
   requestAddon,

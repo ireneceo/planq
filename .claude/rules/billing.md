@@ -188,3 +188,24 @@ paths:
 
 날짜만 받은 값을 `new Date('YYYY-MM-DD')` 로 저장하면 UTC 0시 = 한국 **아침 9시**에 끝난다. 체험·유료 만료·면제 종료일은
 `utils/datetime.untilInTz(값, 워크스페이스 시간대)` 로 그 날 23:59:59 를 저장하고, 화면은 `pages/Admin/untilDay` 로 날짜만 보인다.
+
+## Starter 멤버 추가 — 단가·상한은 «청구서의 요금제» 로 정한다 (2026-12-28 박제 · D115 · Fable 설계 · `docs/STARTER_TEAM_DESIGN.md`)
+
+> Irene: «Starter 요금제를 1~3명이 답답하지 않게» — 1명 월 6,900원($7), 최대 2명(총 3명). Basic·Pro 는 4,900원($5) 그대로.
+
+- **숫자는 `config/plans.js ADDONS.member.plan_terms` 한 곳**(단가·상한·AI 몫). 읽는 문은 `addonUnitPrice`·`addonMaxUnits`·`memberSeatAi` 뿐 —
+  `price_monthly[통화]` 를 직접 읽으면 Starter 가 4,900원으로 청구된다(가드 plancopy 의 `directAddonPrice` 가 막는다).
+  같은 칸(`addon_members`)을 쓰는 상품을 새로 만들지 않는다 — 두 번 청구된다.
+- **청구서의 인원 수는 `services/memberSeats.invoiceMemberUnits` 하나** — Starter 로 가는 청구서는 **쓰는 자리**(초대 포함)로 다시 세고,
+  Starter 에서 떠나는 청구서는 0, 나머지는 산 수. Starter 로 가는데 `memberSeatsUsed` 를 안 넘기면 던진다(조용히 0 금지).
+- **확정 때 `addon_members`** — Starter 로 = 그 청구서에 실린 수(낸 만큼) · Starter 에서 떠남·무료 = 0. 남은 기간은 환불·이월하지 않고 결제 전에 알린다.
+- **AI 몫은 `plan.getEffectiveLimits` 가 계산한다** — `addon_cue_actions`·`addon_qnote_minutes` 칸에 쓰지 않는다(쓰면 갱신 때 Cue 줄이 또 청구된다). 체험 중 0.
+- **막는 것** — 상한 넘는 신청·미리보기 409 `addon_max_exceeded`(이미 산 수 포함) · 관리자 수동 적용 400 · 쓰는 자리 해지 409 `members_in_use` ·
+  Starter ↔ 다른 요금제 미결제 청구가 있으면 멤버 추가 409 `plan_change_pending` · 3명 넘게 Starter 로 409 `over_limit`.
+  예약한 뒤 4명이 되면 예약을 지우고 지금 요금제로 청구하며 대표에게 한 번 알린다(`cancelStarterSchedule`).
+- **바꾸려다 만 청구는 고객이 직접 닫는다** — `services/planChangeCancel`(`POST /change/cancel`, 화면 «바꾸지 않기»). 업그레이드 창은 여는 순간 청구서를 만들어,
+  닫는 길이 없으면 Starter 는 멤버 추가가 막힌다. 갱신·예약 내리기·입금 통보한 청구는 못 닫는다. 결제 창은 **같은 요금제·주기**의 미결제 건만 다시 연다(«프로» 창에 베이직 금액이 떴다).
+- **화면은 금액을 계산하지 않는다** — `GET /api/plan/:biz/change/preview`(청구서와 같은 내역 함수)를 `PlanChangeNote` 가 보인다.
+- **대화방 한도 = 열려 있는 방만**(`conversationLifecycle.countedWhere` — 사용량 표시·게이트 같은 술어). 보관 풀기와 끝난 프로젝트 다시 열기는
+  한도를 확인하고, **고객이 써서 저절로 열리는 것은 막지 않는다**(#240).
+- 검사 `cd dev-backend && node scripts/check-starter-seats.js` — 기대 금액을 손으로 적었다. 요금을 바꾸면 같이 고친다.

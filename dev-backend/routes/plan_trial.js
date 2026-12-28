@@ -77,7 +77,7 @@ async function trialPlanHandler(req, res, next) {
       // 옛 플랜 금액으로 만든 미결제 사전청구를 닫는다 — 결제 확정과 같은 «교체» 표시(billing.replacePendingCheckout).
       const replaced = await billing.replacePendingCheckout(businessId, t);
       // 새 플랜에서 살 수 없는 추가 구매(예: Starter 의 멤버 추가)는 비운다 — 체험 중 추가 구매는 무료라 돌려줄 돈이 없다.
-      const dropFields = require('../config/plans').unavailableAddonFields(biz, plan_code);
+      const dropFields = require('../config/plans').unavailableAddonFields(biz, plan_code, { trial: true });
       if (dropFields.length) {
         await require('../models').Business.update(Object.fromEntries(dropFields.map((f) => [f, 0])), { where: { id: businessId }, transaction: t });
       }

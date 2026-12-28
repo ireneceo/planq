@@ -1338,9 +1338,11 @@
     "usageLink": "View this month's usage →",
     "members": {
       "title": "Member limit reached",
-      "desc": "You've hit your plan's member cap. Add seats one at a time with the member add-on, or upgrade to a higher plan.",
+      "desc": "You've hit your plan's member cap. You can add members one at a time or move to a larger plan.",
       "desc_native": "This workspace has reached its member limit. Please contact your workspace admin.",
-      "addon": "Member add-on (Basic and Pro): $5/seat/mo (₩4,900 in Korea) — instant"
+      "addon": "Extra member: {{price}}/month each — available right away",
+      "addonStarter": "Extra member: {{price}}/month each, with {{cue}} Cue actions and {{minutes}} recording minutes — {{left}} more available",
+      "starterFull": "Starter covers up to 3 people. From 4 people, Basic (5 members) is the right fit."
     },
     "clients": {
       "title": "Client limit reached",
@@ -1458,7 +1460,7 @@
       "externalCta": "Add as freelancer",
       "payHead": "Still not enough? You can pay for more",
       "payHead_native": "",
-      "freeCueUpgrade": "The Free plan has no add-ons. The cheapest option is Starter ($9/month · 150 Cue actions).",
+      "freeCueUpgrade": "The Free plan has no add-ons. The cheapest option is Starter ($9/month · 300 Cue actions).",
       "freeQnoteUpgrade": "The Free plan has no add-ons. The cheapest option is Starter ($9/month · 180 recording minutes)."
     },
     "topup": {

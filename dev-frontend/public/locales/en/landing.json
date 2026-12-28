@@ -393,7 +393,7 @@
         "bullets": [
           "Task extraction (messages → Q task) + answer generation (Q note)",
           "Learns meeting summaries, your terminology and transcription corrections over time",
-          "Monthly action limits per plan (Free 30 / Starter 150 / Basic 1,500 / Pro 3,000)",
+          "Monthly action limits per plan (Free 30 / Starter 300 / Basic 1,500 / Pro 3,000)",
           "Asking Cue = 3 actions · AI document edit = 2 · full project schedule = 8 · other AI features = 1 · product help, adding knowledge documents and external AI app connections are not counted",
           "Ask from any screen with ⌘?, and attach files to your question"
         ]
@@ -635,12 +635,12 @@
       "starter": {
         "name": "Starter",
         "price": "$9/mo",
-        "sub": "The plan for working solo · 14-day trial",
+        "sub": "Solo and small teams (1–3 people) · 14-day solo trial",
         "features": [
-          "1 member (teams: Basic)",
-          "10 customers / 10 projects",
+          "1 member · add up to 2 more ($7/mo each)",
+          "10 customers / Unlimited projects and chats",
           "2GB storage",
-          "Cue (AI teammate) — 150 actions/mo",
+          "Cue (AI teammate) — 300 actions/mo",
           "Q note — 180 minutes/mo",
           "Q talk · Q task · Q file · Q bill basics"
         ],
@@ -696,7 +696,7 @@
         {
           "name": "Extra members",
           "price": "$5/seat/mo",
-          "desc": "On Basic and Pro, add people one at a time beyond the plan’s seats."
+          "desc": "The per-person price on Basic and Pro. On Starter it’s $7/mo each (up to 2), with 150 Cue actions and 60 recording minutes added per person."
         },
         {
           "name": "Extra storage",
@@ -730,7 +730,7 @@
         },
         "team": {
           "q": "How many teammates can I invite?",
-          "a": "Free and Starter include 1 person, Basic 5 and Pro 10. Teams can try it together for 30 days without paying. On Basic and Pro you can add more members one at a time ($5/seat/mo)."
+          "a": "Free covers 1 person, Basic 5 and Pro 10. Starter includes 1 and you can add 2 more, up to 3 people ($7/mo each — $16 for two, $23 for three). On Basic and Pro you can add more members one at a time ($5/seat/mo). Teams can try it together for 30 days without paying."
         },
         "data": {
           "q": "Can I bring over my existing chat and email data?",
@@ -2325,7 +2325,7 @@
         },
         "price": {
           "label": "Price",
-          "planq": "Per workspace, in Korea incl. VAT: Starter ₩9,900 (1 person), Basic ₩39,000 (5), Pro ₩79,000 (10).",
+          "planq": "Per workspace, in Korea incl. VAT: Starter ₩9,900 (1 person, up to 3 at ₩6,900 each extra), Basic ₩39,000 (5), Pro ₩79,000 (10).",
           "them": "Per user, excl. tax: Lite ₩4,000 (₩3,000 annual), Standard ₩8,500 (₩7,000). Five people on a monthly contract: Lite ₩20,000, Standard ₩42,500."
         },
         "region": {
@@ -2553,7 +2553,7 @@
           },
           {
             "q": "How many people can use it?",
-            "a": "Free and Starter: 1, Basic: 5, Pro: 10. Basic and Pro can add members, and teams can try it free for 30 days."
+            "a": "Free: 1, Starter: up to 3 ($7 a month for each person after the first), Basic: 5, Pro: 10. Basic and Pro can add members too, and teams can try it free for 30 days."
           }
         ]
       },
@@ -2826,7 +2826,7 @@
           "{{pro.cue}} Cue actions a month",
           "{{pro.qnoteHours}} recording hours a month · priority support"
         ],
-        "solo": "Working solo? Free {{free.price}} ({{free.clients}} clients · {{free.projects}} active projects) · Starter {{starter.price}}/mo",
+        "solo": "Working solo? Free {{free.price}} ({{free.clients}} clients · {{free.projects}} active projects) · Starter {{starter.price}}/mo (up to {{starter.maxMembers}} people, {{addon.memberStarter}} per extra person)",
         "bigger": "Bigger team? Extra seats at {{addon.member}} per person a month — or talk to us",
         "facts": [
           "{{trial.team}}-day team trial, no credit card",

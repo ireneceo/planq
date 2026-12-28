@@ -3517,6 +3517,7 @@ function checkCandidateList() {
 //   routes/services 에서 Conversation.count/findAll/findOne/findAndCountAll 또는 «FROM conversations» 를 쓰는 파일은
 //   access_scope 의 판정(isPlatformConversation·notPlatformConversation·notPlatformSql·PRIVATE_CHANNELS)을 쓰거나
 //   `// platformroom-exempt: <이유>` 를 적는다. 기존 파일은 그 개수로 동결(래칫) — 새로 세는 곳은 막는다.
+//   한도용 셈은 conversationLifecycle.countedWhere — 그 안에서 거른다.
 // ═══════════════════════════════════════════════
 function checkPlatformRoom() {
   const files = [...walk(`${ROOT}/dev-backend/routes`, ['.js']), ...walk(`${ROOT}/dev-backend/services`, ['.js'])];
@@ -3527,7 +3528,7 @@ function checkPlatformRoom() {
     const src = read(f);
     const n = (src.match(re) || []).length;
     if (!n) continue;
-    if (/isPlatformConversation|notPlatformConversation|notPlatformSql|PRIVATE_CHANNELS|PLATFORM_CHANNEL/.test(src)) continue;
+    if (/isPlatformConversation|notPlatformConversation|\{ countedWhere \} = require|notPlatformSql|PRIVATE_CHANNELS|PLATFORM_CHANNEL/.test(src)) continue;
     if (/\/\/\s*platformroom-exempt:\s*\S/.test(src)) continue;
     current[rel(f)] = n;
     if (samples.length < 8) samples.push(`${rel(f)}: 대화방 조회 ${n}곳 — 안내방을 거르지 않음`);

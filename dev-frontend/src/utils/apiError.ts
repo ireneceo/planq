@@ -38,6 +38,10 @@ const ERROR_CODE_MAP: Record<string, string> = {
 
   // 추가 구매 — 체험 중 거절(서버 addonBilling.trialBlocksAddon)
   'addon_trial_blocked': 'addon_trial_blocked',
+  // Starter 멤버 추가 — 최대 2명 · 요금제 바꾸는 청구가 결제 전 · 쓰는 중인 자리 해지(서버 addonBilling)
+  'addon_max_exceeded': 'addon_max_exceeded',
+  'plan_change_pending': 'plan_change_pending',
+  'members_in_use': 'members_in_use',
 
   // 일반 권한/대상
   'forbidden': 'forbidden',

@@ -17,12 +17,14 @@ function expected(P) {
   const cells = { ko: [], en: [] };
   const add = (lang, key, ...tokens) => cells[lang].push([key, tokens]);
   const krw = (n) => `₩${num(n)}`;
+  const seat = (code, cur) => P.addonUnitPrice(A.member, code, cur);   // 추가 인원 단가는 요금제마다 다르다
+  const st = pl.starter.price_monthly; const stMax = L('starter').members_max + P.addonMaxUnits(A.member, 'starter'); const ai = P.memberSeatAi('starter', 1);
   const note = (c, ko) => { const m = L(c).qnote_minutes_monthly; return m > 180 ? `${m / 60}${ko ? '시간' : ' hours'}` : `${m}${ko ? '분' : ' minutes'}`; };
   for (const c of codes) {
     const l = L(c); const k = `pricingPage.plans.${c}`; const free = c === 'free'; const inf = l.projects_max === Infinity;
     add('ko', `${k}.price`, free ? '₩0' : `${krw(pl[c].price_monthly.KRW)}/월`);
     add('en', `${k}.price`, free ? '$0' : `$${pl[c].price_monthly.USD}/mo`);
-    const who = inf ? ['0', '0'] : ['0', '1'];   // 멤버 줄 · 고객 줄
+    const who = ['basic', 'pro'].includes(c) ? ['0', '0'] : ['0', '1'];   // 멤버 줄 · 고객 줄
     add('ko', `${k}.features.${who[0]}`, `멤버 ${l.members_max}명`);
     add('en', `${k}.features.${who[0]}`, `${l.members_max} member`);
     add('ko', `${k}.features.${who[1]}`, `고객 ${l.clients_max}명`);
@@ -53,20 +55,22 @@ function expected(P) {
   add('ko', 'pricingPage.currencyNote', `$${pl.starter.price_monthly.USD} · $${pl.basic.price_monthly.USD} · $${pl.pro.price_monthly.USD}`);
   add('en', 'pricingPage.currencyNote', `${krw(pl.starter.price_monthly.KRW)} · ${krw(pl.basic.price_monthly.KRW)} · ${krw(pl.pro.price_monthly.KRW)}`);
   add('ko', 'pricingPage.faq.items.cancel.a', `${T.starter}일`, `${T.basic}일`); add('en', 'pricingPage.faq.items.cancel.a', `${T.starter} days`, `${T.basic} days`);
-  add('ko', 'pricingPage.faq.items.team.a', `Basic은 ${L('basic').members_max}명`, `Pro는 ${L('pro').members_max}명`, `${T.basic}일`, krw(A.member.price_monthly.KRW));
-  add('en', 'pricingPage.faq.items.team.a', `Basic ${L('basic').members_max}`, `Pro ${L('pro').members_max}`, `${T.basic} days`, `$${A.member.price_monthly.USD}`);
+  add('ko', 'pricingPage.faq.items.team.a', `Basic은 ${L('basic').members_max}명`, `Pro는 ${L('pro').members_max}명`, `${T.basic}일`, krw(seat('basic', 'KRW')), `${stMax}명까지`, krw(seat('starter', 'KRW')), krw(st.KRW + seat('starter', 'KRW')), krw(st.KRW + 2 * seat('starter', 'KRW')));
+  add('en', 'pricingPage.faq.items.team.a', `Basic ${L('basic').members_max}`, `Pro ${L('pro').members_max}`, `${T.basic} days`, `$${seat('basic', 'USD')}/seat`, `up to ${stMax} people`, `$${seat('starter', 'USD')}/mo`, `$${st.USD + seat('starter', 'USD')}`, `$${st.USD + 2 * seat('starter', 'USD')}`);
+  add('ko', 'pricingPage.plans.starter.features.0', `${stMax}명까지`, krw(seat('starter', 'KRW'))); add('en', 'pricingPage.plans.starter.features.0', `up to ${stMax - 1} more`, `$${seat('starter', 'USD')}/mo`);
+  add('ko', 'pricingPage.addon.items.0.desc', krw(seat('starter', 'KRW')), `최대 ${stMax - 1}명`, `Cue ${ai.cue}회·녹음 ${ai.qnote}분`); add('en', 'pricingPage.addon.items.0.desc', `$${seat('starter', 'USD')}/mo`, `up to ${stMax - 1}`, `${ai.cue} Cue actions and ${ai.qnote} recording minutes`);
   add('ko', 'startPage.closingSub', `고객 ${L('free').clients_max}명`, `${T.starter}일`, `${T.basic}일`); add('en', 'startPage.closingSub', `${L('free').clients_max} customers`, `${T.starter} days`, `${T.basic} days`);
   for (const k of ['featuresPage.cta.sub', 'blogPage.cta.sub', 'aboutPage.cta.sub', 'pricingPage.cta.title']) add('ko', k, `고객 ${L('free').clients_max}명`);
   add('ko', 'detailsPage.closingSub', `고객 ${L('free').clients_max}명`, `${T.basic}일`); add('en', 'detailsPage.closingSub', `${L('free').clients_max} customers`, `${T.basic} days`);
   add('ko', 'adLanding.smallPrint', `고객 ${L('free').clients_max}명`, `${T.basic}일`); add('en', 'adLanding.smallPrint', `${L('free').clients_max} clients`, `${T.basic}-day`);
-  const addon = [[0, A.member.price_monthly], [1, A.storage_5gb.price_monthly], [2, U.cue_200_once.price], [3, A.clients_10.price_monthly], [4, U.qnote_5h.price]];
+  const addon = [[0, { KRW: seat('basic', 'KRW'), USD: seat('basic', 'USD') }], [1, A.storage_5gb.price_monthly], [2, U.cue_200_once.price], [3, A.clients_10.price_monthly], [4, U.qnote_5h.price]];
   for (const [i, p] of addon) { add('ko', `pricingPage.addon.items.${i}.price`, `${krw(p.KRW)}/`); add('en', `pricingPage.addon.items.${i}.price`, `$${p.USD}/`); }
 
   const rec = (c) => (L(c).qnote_minutes_monthly > 180 ? `${L(c).qnote_minutes_monthly / 60} recording hours` : `${L(c).qnote_minutes_monthly} recording minutes`);
   const llms = [`- Free: $0 — ${L('free').members_max} person, ${L('free').clients_max} clients, ${L('free').projects_max} active projects, ${rec('free')} a month`,
-    `- Starter: $${pl.starter.price_monthly.USD}/month — ${L('starter').members_max} person, ${L('starter').clients_max} clients, ${L('starter').projects_max} projects, ${rec('starter')} · ${T.starter}-day free trial`,
+    `- Starter: $${pl.starter.price_monthly.USD}/month — ${L('starter').members_max} person (up to ${stMax} at $${seat('starter', 'USD')} per extra person), ${L('starter').clients_max} clients, ${L('starter').projects_max === Infinity ? 'unlimited' : L('starter').projects_max} projects, ${rec('starter')} · ${T.starter}-day free trial`,
     ...['basic', 'pro'].map((c) => `- ${pl[c].name}: $${pl[c].price_monthly.USD}/month — up to ${L(c).members_max} people, ${L(c).clients_max} clients, unlimited projects, ${rec(c)} · ${T[c]}-day free trial`),
-    `- Add-ons: $${A.member.price_monthly.USD} per extra member, $${A.clients_10.price_monthly.USD} per ${A.clients_10.unit} clients, $${A.storage_5gb.price_monthly.USD} per ${size(A.storage_5gb.unit)} storage (monthly)`,
+    `- Add-ons: $${seat('basic', 'USD')} per extra member (Basic, Pro), $${A.clients_10.price_monthly.USD} per ${A.clients_10.unit} clients, $${A.storage_5gb.price_monthly.USD} per ${size(A.storage_5gb.unit)} storage (monthly)`,
     `- One-time top-ups: $${U.qnote_5h.price.USD} per ${U.qnote_5h.units / 60} recording hours, $${U.cue_200_once.price.USD} per ${U.cue_200_once.units} AI actions (no auto-renewal)`,
     `무료 플랜(${L('free').members_max}명) · 무료 체험(혼자 ${T.starter}일 · 팀 ${T.basic}일)`];
   return { cells, llms };
@@ -98,10 +102,25 @@ function checkPlanCopy(root, { plans = require(path.join(root, 'dev-backend/conf
     }
   }
   const text = llmsText == null ? fs.readFileSync(path.join(root, 'dev-frontend/public/llms.txt'), 'utf8') : llmsText;
+  n++; bad.push(...directAddonPrice(root));
   for (const line of llms) { n++; if (!text.includes(line)) bad.push(`llms.txt 에 이 줄이 없다: ${line}`); }
   return { bad, n };
 }
-module.exports = { checkPlanCopy };
+/** 추가 구매 단가를 직접 읽는 코드 — 요금제마다 단가가 다르므로 plans.addonUnitPrice 로만 읽는다(직접 읽으면 Starter 가 4,900원으로 청구된다) */
+const DIRECT = /(?:ADDONS\.\w+|\baddon|\bitem)\.price_monthly\s*(?:&&|\?\.|\[|\.)|\ba\.price_monthly\b/;
+function directAddonPrice(root, extra = []) {
+  const hits = []; const base = path.join(root, 'dev-backend');
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) { if (e.name !== 'node_modules') walk(p); return; }
+    if (e.name.endsWith('.js')) scan(path.relative(root, p), fs.readFileSync(p, 'utf8'));
+  });
+  const scan = (name, src) => src.split('\n').forEach((l, i) => { const c = l.replace(/^\s*\/\/.*|\s\/\/ .*$/, ''); if (DIRECT.test(c)) hits.push(`${name}:${i + 1} 추가 구매 단가를 직접 읽는다 — addonUnitPrice(addon, 요금제, 통화) 를 쓴다`); });
+  for (const d of ['routes', 'services', 'utils']) if (fs.existsSync(path.join(base, d))) walk(path.join(base, d));
+  extra.forEach(([n, s]) => scan(n, s));
+  return hits;
+}
+module.exports = { checkPlanCopy, directAddonPrice };
 
 if (require.main === module) {
   const root = path.join(__dirname, '../..');
@@ -116,7 +135,8 @@ if (require.main === module) {
     const b = checkPlanCopy(root, { plans: p2 }).bad.length;
     const c = ['월 39,000원', '$39 a month', '₩39,000', '{{basic.price}}', 'SK는 지원'].map((x) => hardMoney({ brochure: { x }, brochurePage: {} }, 'ko').length).join('');
     console.log(`양성 대조 — llms 를 60 으로: ${a}건 · Basic 요금을 바꾸면: ${b}건 · 소개자료에 금액 글자: ${c}(11100 이어야)`);
-    if (a !== 1 || b < 8 || c !== '11100') { console.log('FAIL 대조군이 안 잡힌다'); rc = 1; }
+    const d = directAddonPrice(root, [['x.js', 'const u = addon.price_monthly[currency];']]).length; console.log(`단가 직접 읽기 대조: ${d}(1 이어야)`);
+    if (a !== 1 || b < 8 || c !== '11100' || d !== 1) { console.log('FAIL 대조군이 안 잡힌다'); rc = 1; }
   }
   process.exit(rc);
 }

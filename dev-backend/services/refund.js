@@ -186,7 +186,8 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
       const trialLeft = biz.trial_ends_at && new Date(biz.trial_ends_at) > now;
       if (trialLeft) {
         // 체험은 그대로 — 종료일을 늘리지 않는다(«체험기간은 그대로»). 비용 캡은 trialing 으로 자동 복귀.
-        await biz.update({ plan: toPlan, subscription_status: 'trialing', plan_expires_at: null, grace_ends_at: null, scheduled_plan: null }, { transaction: t });
+        await biz.update({ plan: toPlan, subscription_status: 'trialing', plan_expires_at: null, grace_ends_at: null, scheduled_plan: null,
+          ...(toPlan === 'starter' ? { addon_members: 0 } : {}) }, { transaction: t });   // 체험 Starter 는 혼자(D115)
         restoredTo = 'trialing';
       } else {
         // 요청은 체험 중에 했는데 처리가 늦었다 — cron 이 만들었을 것과 같은 길(환불 시점부터 유예 7일).

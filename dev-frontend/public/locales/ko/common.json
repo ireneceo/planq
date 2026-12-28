@@ -1338,9 +1338,11 @@
     "usageLink": "이번 달 사용량 자세히 보기 →",
     "members": {
       "title": "멤버 수 한도 도달",
-      "desc": "현재 플랜의 멤버 한도에 도달했습니다. 멤버 add-on 으로 1명씩 추가하거나 상위 플랜으로 업그레이드하세요.",
+      "desc": "현재 플랜의 멤버 한도에 도달했습니다. 멤버를 1명씩 추가하거나 더 큰 요금제로 바꿀 수 있어요.",
       "desc_native": "멤버 한도에 도달했습니다. 워크스페이스 관리자에게 문의해 주세요.",
-      "addon": "멤버 추가 (Basic·Pro): ₩4,900/월/명 — 즉시 추가 가능"
+      "addon": "멤버 추가: 1명당 월 {{price}} — 바로 추가할 수 있어요",
+      "addonStarter": "멤버 추가: 1명당 월 {{price}} (Cue {{cue}}회·녹음 {{minutes}}분 포함) — {{left}}명 더 추가할 수 있어요",
+      "starterFull": "Starter 는 모두 3명까지예요. 4명부터는 Basic(5명)이 맞아요."
     },
     "clients": {
       "title": "고객 수 한도 도달",
@@ -1458,7 +1460,7 @@
       "externalCta": "프리랜서로 등록하기",
       "payHead": "그래도 부족하면 결제로 늘릴 수 있어요",
       "payHead_native": "",
-      "freeCueUpgrade": "무료 플랜에는 추가 구매가 없어요. 가장 싼 길은 Starter(₩9,900/월 · Cue 150회)예요.",
+      "freeCueUpgrade": "무료 플랜에는 추가 구매가 없어요. 가장 싼 길은 Starter(₩9,900/월 · Cue 300회)예요.",
       "freeQnoteUpgrade": "무료 플랜에는 추가 구매가 없어요. 가장 싼 길은 Starter(₩9,900/월 · 녹음 180분)예요."
     },
     "topup": {

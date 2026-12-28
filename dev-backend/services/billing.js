@@ -193,7 +193,8 @@ function planLine(sub) {
     : Number(getPlanPrice(sub.plan_code, sub.cycle, sub.currency || 'KRW') || 0);
   return { kind: 'plan', code: sub.plan_code, label: (plan && (plan.name_ko || plan.name)) || sub.plan_code, cycle: sub.cycle, amount };
 }
-function buildRenewalLines(sub, biz, { keepReferralDiscount = false, surveyOffer = null } = {}) {
+//   ★ 추가 인원 줄은 청구서의 플랜으로 단가·수를 정한다 — Starter 로 가는 청구서면 memberSeatsUsed(쓰는 자리 · memberSeats.seatsForInvoice)를 넘겨야 한다.
+function buildRenewalLines(sub, biz, { keepReferralDiscount = false, surveyOffer = null, memberSeatsUsed } = {}) {
   const { renewalAddonLines } = require('./addonBilling');   // lazy — addonBilling 이 plan 엔진을 끌어온다
   const plan = planLine(sub);
   // 리퍼럴 — 추천한 곳이면 청구를 만드는 지금 할인 기간 안일 때 플랜 줄의 % 를 뺀 줄(services/referral.discountLine 한 곳).
@@ -202,7 +203,7 @@ function buildRenewalLines(sub, biz, { keepReferralDiscount = false, surveyOffer
   // 가입 설문 — 첫 플랜 결제의 1개월 정가 × 20%(services/signupSurvey). 판정(첫 결제·기한)은 부르는 쪽이 signupSurvey.offerForInvoice 로
   //   미리 해서 surveyOffer 로 넘긴다(이 함수는 동기). ★ % 할인끼리는 겹치지 않는다 — 추천 할인 줄이 있으면 설문 할인은 빠진다.
   const sdisc = !disc && surveyOffer ? require('./signupSurvey').discountLine(plan, sub, surveyOffer) : null;
-  return [plan, ...(disc ? [disc] : []), ...(sdisc ? [sdisc] : []), ...renewalAddonLines(biz || {}, sub.cycle, sub.currency || 'KRW')];
+  return [plan, ...(disc ? [disc] : []), ...(sdisc ? [sdisc] : []), ...renewalAddonLines(biz || {}, sub.cycle, sub.currency || 'KRW', { planCode: sub.plan_code, memberSeatsUsed })];
 }
 
 // ─── 결제 면제 (운영 #275) ───
@@ -401,6 +402,7 @@ async function cancelToFreeInTx({ biz, sub, t, cancelReason, historyReason, chan
   if (sub) await sub.update({ status: 'canceled', canceled_at: now, cancel_reason: cancelReason }, { transaction: t });
   await biz.update({
     plan: 'free', subscription_status: 'active', plan_expires_at: null, grace_ends_at: null, scheduled_plan: null,
+    ...(fromPlan === 'starter' ? { addon_members: 0 } : {}),   // Starter 추가 인원은 요금제와 같이 끝난다(무료 3명 방지)
   }, { transaction: t });
   if (fromPlan !== 'free') {
     await BusinessPlanHistory.create({
@@ -502,9 +504,13 @@ async function createPendingSubscription({ businessId, planCode, cycle, userId, 
     // 금액 = 플랜 + 현재 애드온(연간 ×12) — 갱신 청구와 같은 내역 함수(2026-11-15 Fable R4).
     //   옛: 플랜 줄 하나 → 애드온이 있는 채 업그레이드·재결제하면 새 기간 애드온이 통째로 빠졌다.
     const addonFields = Object.values(PLANS.ADDONS || {}).map((a) => a.field);
-    const lineBiz = await Business.findByPk(businessId, { attributes: ['id', 'referral_discount_until', ...addonFields], transaction: t });
+    const lineBiz = await Business.findByPk(businessId, { attributes: ['id', 'plan', 'referral_discount_until', ...addonFields], transaction: t });
+    // 다른 요금제에서 Starter 로 — 지금 쓰는 자리만큼 추가 인원을 실어 청구한다. 3명을 넘으면 청구서를 만들지 않는다
+    const seats = require('./memberSeats');
+    const memberSeatsUsed = await seats.seatsForInvoice(sub, lineBiz, { transaction: t });
+    if (memberSeatsUsed > seats.starterSeatLimit()) throw seats.overLimitError(memberSeatsUsed);
     const surveyOffer = await require('./signupSurvey').offerForInvoice(businessId, { transaction: t });
-    const lines = buildRenewalLines(sub, lineBiz, { surveyOffer });
+    const lines = buildRenewalLines(sub, lineBiz, { surveyOffer, memberSeatsUsed });
     const { roundMoney } = require('./money');
     const amount = roundMoney(lines.reduce((acc, l) => acc + Number(l.amount || 0), 0), currency);
 
@@ -678,6 +684,9 @@ async function markPaymentPaid({ paymentId, markedByUserId, payerName, payerMemo
 
     // Business.plan 동기화 + 이력 기록
     const fromPlan = biz.plan;
+    // 요금제가 바뀌는 결제 — 추가 인원은 «낸 만큼»(Starter 로) 또는 0(Starter 에서 올림). 같은 요금제 갱신이면 그대로(memberSeats.memberUnitsPaid)
+    const memberUnitsBefore = Number(biz.addon_members || 0);
+    const memberUnits = require('./memberSeats').memberUnitsPaid({ fromPlan, toPlan: sub.plan_code, lineItems: pay.line_items });
     // ★ 만료일이 새 끝과 다르면 같은 플랜·active 여도 맞춘다 — 갱신을 기간 안에 미리 내면(D57) 플랜·상태는 그대로라
     //   plan_expires_at 이 옛 끝에 남아 옛 끝부터 무료 한도로 판정됐다(planActive.subscriptionState · Fable 완료 검증 2차 차단).
     const expiresStale = !biz.plan_expires_at || Math.abs(new Date(biz.plan_expires_at) - periodEnd) > 1000;
@@ -689,6 +698,7 @@ async function markPaymentPaid({ paymentId, markedByUserId, payerName, payerMemo
         // 예약 다운그레이드는 **플랜이 바뀐 결제만** 지운다. 같은 플랜 갱신은 예약을 다음 사이클로 넘긴다(A-③).
         scheduled_plan: (sub.plan_code !== fromPlan) ? null : biz.scheduled_plan,
         grace_ends_at: null,   // 잠금 뒤 남은 유예 시각이 planActive 를 흐리지 않게(A-②)
+        ...(memberUnits !== undefined ? { addon_members: memberUnits } : {}),
       }, { transaction: t });
     }
     if (wasFirst || fromPlan !== sub.plan_code) {
@@ -717,6 +727,7 @@ async function markPaymentPaid({ paymentId, markedByUserId, payerName, payerMemo
         pg_transaction_id: pay.stripe_payment_intent || null,
         amount: Number(pay.amount), source, was_first: wasFirst,
         revived: conf.revive,
+        ...(memberUnits !== undefined && memberUnits !== memberUnitsBefore ? { addon_members_before: memberUnitsBefore, addon_members: memberUnits } : {}),
       },
     }, { transaction: t });
 
@@ -769,6 +780,7 @@ async function downgradeToFree({ businessId, userId, reason = 'expire' }) {
       subscription_status: 'active', // Free 는 active 상태
       plan_expires_at: null,
       scheduled_plan: null,
+      ...(fromPlan === 'starter' ? { addon_members: 0 } : {}),   // Starter 추가 인원은 요금제와 같이 끝난다(무료 3명 방지)
     }, { transaction: t });
 
     // 활성 구독 demoted 처리
@@ -858,13 +870,28 @@ async function ensureRenewalPayment(sub, { early = false } = {}) {
 
   // 예약 다운그레이드 적용(A-③) — 갱신 시점에 예약 플랜의 pending 구독을 만든다. 결제 확정(markPaymentPaid)이
   //   «pending 구독 → active, 다른 active 를 밀어내고 Business.plan 을 그 플랜으로» 를 이미 한다. 새 분기 0.
-  const targetPlan = (biz && biz.scheduled_plan && biz.scheduled_plan !== sub.plan_code) ? biz.scheduled_plan : sub.plan_code;
+  let targetPlan = (biz && biz.scheduled_plan && biz.scheduled_plan !== sub.plan_code) ? biz.scheduled_plan : sub.plan_code;
   // free 는 폐지 플랜 — 예약돼 있어도 청구를 만들지 않는다(기존 과금 종료 → 유예 → 강등 경로가 처리)
   if (targetPlan === 'free') return { payment: null, created: false, skipped: 'scheduled_free' };
   if (early && targetPlan !== sub.plan_code) return { payment: null, created: false, skipped: 'scheduled_change_deferred', targetPlan };
   if (early) {
     const bill = await require('./billingCurrency').resolveBilling(sub.business_id);
     if (!bill.methods || bill.methods.length === 0) return { payment: null, created: false, skipped: 'no_method' };
+  }
+  // Starter 로 내리기를 예약했는데 그사이 인원이 3명을 넘었다 — 예약을 지우고 지금 요금제로 갱신한다(대표에게 한 번 알림).
+  //   이미 만든 Starter 청구서가 있으면 그대로 둔다(고객이 본 금액).
+  const seats = require('./memberSeats');
+  let seatsUsed;
+  if (targetPlan === 'starter' && biz && biz.plan !== 'starter') {
+    seatsUsed = await seats.seatsForInvoice({ plan_code: targetPlan }, biz);
+    if (seatsUsed > seats.starterSeatLimit()) {
+      const made = await Subscription.findOne({ where: { business_id: sub.business_id, status: 'pending', plan_code: 'starter' }, attributes: ['id'] });
+      const billed = made && await Payment.findOne({ where: { subscription_id: made.id, status: 'pending' }, order: [['created_at', 'DESC']] });
+      if (billed) return { payment: billed, created: false };
+      if (sub.plan_code === 'starter') return { payment: null, created: false, skipped: 'over_limit' };
+      await seats.cancelStarterSchedule(biz, { used: seatsUsed });
+      targetPlan = sub.plan_code;
+    }
   }
   let targetSub = sub;
   if (targetPlan !== sub.plan_code) {
@@ -886,7 +913,7 @@ async function ensureRenewalPayment(sub, { early = false } = {}) {
   // 금액 = 플랜(구독에 박제된 price 우선, 없으면 플랜표) + Σ애드온(연간 ×12) — 내역은 line_items 에 박제(A-④)
   //   가입 설문 할인도 같이 판정한다(만들 때 = 동기화 때 — 첫 결제가 환불돼 다시 첫 결제가 되는 드문 경우, Fable 완료 검증 메모)
   const surveyOffer = await require('./signupSurvey').offerForInvoice(sub.business_id);
-  const lines = buildRenewalLines(targetSub, biz, { surveyOffer });
+  const lines = buildRenewalLines(targetSub, biz, { surveyOffer, memberSeatsUsed: seatsUsed });
   const { roundMoney } = require('./money');
   const amount = roundMoney(lines.reduce((acc, l) => acc + Number(l.amount || 0), 0), targetSub.currency || 'KRW');
   if (!(lines[0] && lines[0].amount > 0) || amount <= 0) return { payment: null, created: false };

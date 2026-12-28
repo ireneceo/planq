@@ -1411,6 +1411,9 @@ router.post('/:businessId/:id/unarchive', authenticateToken, checkBusinessAccess
     // #240 — 두 축 중 하나라도 서 있으면 보관으로 본다(옛 데이터는 status 만 세팅돼 있다).
     const { isArchived, unarchivePatch } = require('../services/conversationLifecycle');
     if (!isArchived(conv)) return errorResponse(res, 'not_archived', 400);
+    // 다시 열어 대화방 한도를 피하지 못하게(D115 — 보관한 방은 세지 않는다). 고객이 써서 저절로 열리는 것은 막지 않는다(#240)
+    const planCan = await require('../services/plan').can(businessId, 'create_conversation');
+    if (!planCan.ok) return res.status(403).json(require('../services/plan').buildQuotaError(planCan, businessId));
     const oldArchivedAt = conv.archived_at;
     // ★ status 도 함께 되돌린다. 여태 archived_at 만 지워서 status='archived' 가 잔류했고,
     //   그러면 보관함에서는 사라지는데 활성 목록에도 안 나오는 림보가 됐다.

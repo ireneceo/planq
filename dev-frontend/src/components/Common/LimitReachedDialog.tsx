@@ -8,7 +8,8 @@ import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import { canPurchaseInApp, purchaseCopyKeys } from '../../utils/purchase';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
-import { fetchStatus, fetchAddons, fetchMemberUsage, type MemberUsageRow } from '../../services/plan';
+import { fetchStatus, fetchAddons, fetchMemberUsage, type MemberUsageRow, type AddonItem, type Currency } from '../../services/plan';
+import { useAddonCopy } from './useAddonCopy';
 import { useTopupCopy } from './useTopupCopy';
 import LimitApproveAction from './LimitApproveAction';
 import MemberCapAction from './MemberCapAction';
@@ -62,8 +63,10 @@ const LimitReachedDialog: React.FC = () => {
   const bizId = user?.business_id || null;
   const isOwner = user?.business_role === 'owner';
   // 추가 구매 안내는 **이 플랜에서 살 수 있을 때만** — 판정은 서버 카탈로그(GET /addons = config/plans ADDONS.available_in) 한 곳.
-  //   무료에는 추가 구매가 없고, Starter(혼자)에는 멤버 추가가 없다(2026-11-29) — 살 수 없는 것을 안내하지 않는다.
+  //   무료에는 추가 구매가 없고, Starter 의 멤버 추가는 2명까지다(2026-12-28) — 다 샀으면 안내하지 않는다.
   const [buyable, setBuyable] = useState<Set<string> | null>(null);
+  const [memberAddon, setMemberAddon] = useState<{ item: AddonItem; currency: Currency; planCode: string } | null>(null);   // 멤버 추가 단가·남은 수(서버 값)
+  const { money } = useAddonCopy();
   // «해결 방법» 카드가 읽는 서버 값(2026-12-15 · docs/LIMIT_HELP_DESIGN.md §5) — 플랜·고객 자리 남은 수·월 몫 갱신 시각 · 회사 Drive 연결 여부.
   //   화면이 스스로 세지 않는다: /status(usage·effective_limits·usage_resets_at) · /api/cloud/status 만 본다.
   const [helpInfo, setHelpInfo] = useState<{ planCode: string | null; clientsLeft: number | null; resetsAt: string | null } | null>(null);
@@ -72,7 +75,7 @@ const LimitReachedDialog: React.FC = () => {
   const [mine, setMine] = useState<MemberUsageRow | null>(null);   // 멤버 본인의 이번 달 사용(서버가 자기 줄만 준다)
   const { amountOf } = useTopupCopy();
   useEffect(() => {
-    setTrialSwitch(null); setSwitchErr(''); setBuyable(null); setHelpInfo(null); setDriveConnected(null); setMine(null);
+    setTrialSwitch(null); setSwitchErr(''); setBuyable(null); setMemberAddon(null); setHelpInfo(null); setDriveConnected(null); setMine(null);
     if (!detail || !bizId) return;
     let alive = true;
     if (user?.business_role === 'member' && /^(cue|qnote)_quota_exceeded$/.test(detail.code || '')) {
@@ -80,7 +83,13 @@ const LimitReachedDialog: React.FC = () => {
     }
     (async () => {
       try {
-        fetchAddons(bizId).then((a) => { if (alive) setBuyable(new Set(a?.trial_blocked ? [] : [...(a?.catalog || []), ...(a?.topups || [])].map((x) => x.code))); }).catch(() => { if (alive) setBuyable(new Set()); });
+        fetchAddons(bizId).then((a) => {
+          if (!alive) return;
+          const items = a?.trial_blocked ? [] : (a?.catalog || []);
+          setBuyable(new Set([...items.filter((x) => x.remaining_units !== 0), ...(a?.trial_blocked ? [] : (a?.topups || []))].map((x) => x.code)));
+          const m = items.find((x) => x.code === 'member');
+          if (m) setMemberAddon({ item: m, currency: a.currency || 'KRW', planCode: a.plan_code });
+        }).catch(() => { if (alive) setBuyable(new Set()); });
         if (detail.code === 'storage_quota_exceeded') {
           apiFetch(`/api/cloud/status/${bizId}`).then((r) => r.json()).then((j) => {
             if (alive) setDriveConnected(!!j?.data?.gdrive?.connected);
@@ -146,7 +155,15 @@ const LimitReachedDialog: React.FC = () => {
     : t(purchaseCopyKeys(map.descKey), { defaultValue: detail.message_en || '' })) as string;
   // App Store 3.1.1 — add-on 안내 문구는 가격·구매 방법을 담고 있어 네이티브에선 숨긴다.
   // "구매를 웹으로 안내하는 문구도 두지 않는다"(utils/purchase) 원칙과 정렬.
-  const addonHint = (canPurchaseInApp() && map.addonHintKey && map.addonCode && buyable?.has(map.addonCode)) ? t(map.addonHintKey, '') : '';
+  let addonHint = (canPurchaseInApp() && map.addonHintKey && map.addonCode && buyable?.has(map.addonCode)) ? t(map.addonHintKey, '') as string : '';
+  // 멤버 추가 단가는 요금제마다 다르다 — 서버 카탈로그 값으로 적는다. Starter 에서 2명을 다 샀으면 다음 길은 Basic
+  if (code === 'members_quota_exceeded' && canPurchaseInApp() && memberAddon) {
+    const { item, currency, planCode } = memberAddon;
+    const price = money(item.price_monthly[currency], currency);
+    if (item.remaining_units === 0) addonHint = t('limit.members.starterFull') as string;
+    else if (planCode === 'starter') addonHint = t('limit.members.addonStarter', { price, left: item.remaining_units ?? 0, cue: item.ai_per_unit?.cue_actions_monthly ?? 0, minutes: item.ai_per_unit?.qnote_minutes_monthly ?? 0 }) as string;
+    else addonHint = t('limit.members.addon', { price }) as string;
+  }
 
   const upgradeUrl = detail.upgrade_url || '/business/settings/plan';
   const close = () => setDetail(null);
@@ -262,7 +279,7 @@ const LimitReachedDialog: React.FC = () => {
           </HelpBox>
         )}
         {freeAiUpgrade && <AddonHint data-testid="limit-free-upgrade">{freeAiUpgrade}</AddonHint>}
-        {addonHint && <AddonHint>{addonHint}</AddonHint>}
+        {addonHint && <AddonHint data-testid="limit-addon-hint">{addonHint}</AddonHint>}
         {(code === 'cue_quota_exceeded' || code === 'qnote_quota_exceeded') && bizId && (
           <LimitApproveAction businessId={bizId} kind={code === 'cue_quota_exceeded' ? 'cue' : 'qnote'} zIndex={10000} />
         )}

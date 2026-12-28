@@ -2,13 +2,13 @@
 // 모든 라우트는 이 파일만 거치게. 하드코딩 금지.
 
 const { Op } = require('sequelize');
-const { notPlatformConversation } = require('../middleware/access_scope');
 const {
   Business, BusinessMember, Client, Project, Conversation,
   File, BusinessStorageUsage, CueUsage, QnoteUsage, BusinessPlanHistory,
 } = require('../models');
-const { AGENT_WON_MONTHLY, AGENT_WON_TRIAL, getPlan, trialCostCaps, TRIAL_PLAN_CODES, TEAM_TRIAL_PLAN_CODES } = require('../config/plans');
+const { AGENT_WON_MONTHLY, AGENT_WON_TRIAL, getPlan, trialCostCaps, TRIAL_PLAN_CODES, TEAM_TRIAL_PLAN_CODES, memberSeatAi } = require('../config/plans');
 const { activeMemberSeatWhere } = require('./inviteExpiry');
+const { countedWhere } = require('./conversationLifecycle');
 const { billableClientWhere, prospectWhere } = require('./clientQuota');
 
 // ─── 메모리 캐시 (30s TTL) ───
@@ -138,6 +138,13 @@ async function getEffectiveLimits(businessId) {
       if (base[k] == null || base[k] > cap) base[k] = cap;
     }
   }
+  // 추가 인원에 딸린 AI 몫(Starter — config/plans memberSeatAi). ★ addon_cue_actions·addon_qnote_minutes 칸에 쓰지 않는다 —
+  //   그 칸은 갱신 때 따로 청구되는 상품이라 두 번 내게 된다. 요금제가 Starter 가 아니게 되면 저절로 0.
+  if (!(biz.subscription_status === 'trialing' && !exempt)) {
+    const seat = memberSeatAi(plan.code, biz.addon_members);
+    base.cue_actions_monthly += seat.cue;
+    base.qnote_minutes_monthly += seat.qnote;
+  }
   const addOrSkip = (key, addonKey) => {
     if (base[key] === Infinity) return;
     const add = Number(biz[addonKey] || 0);
@@ -204,7 +211,7 @@ async function usageExceedsPlan(businessId, targetCode) {
     let limit = target.limits[lKey];
     if (limit == null || limit === Infinity) continue;
     // 목표 플랜에서 살 수 없는 추가 구매는 한도에 더하지 않는다(체험 플랜 바꾸기가 그 칸을 비운다 — routes/plan_trial)
-    if (addonKey && biz && !require('../config/plans').unavailableAddonFields(biz, targetCode).includes(addonKey)) limit += Number(biz[addonKey] || 0);
+    if (addonKey && biz && !require('../config/plans').unavailableAddonFields(biz, targetCode, { trial: true }).includes(addonKey)) limit += Number(biz[addonKey] || 0);
     const used = Number(usage[uKey] || 0);
     if (used > limit) out.push({ key: uKey, used, limit });
   }
@@ -241,6 +248,16 @@ async function teamTrialAvailability(businessId) {
   return { available: true, reason: null };
 }
 
+/**
+ * 쓰는 자리 수 — **한 곳**. 화면 숫자(getUsage)·초대 게이트(can add_member)·청구서 인원(memberSeats)·해지 검사가 모두 이것을 센다.
+ *   AI 시스템 멤버·제거된 멤버·만료된 미수락 초대는 빼고, 안 끝난 초대는 센다(services/inviteExpiry).
+ */
+async function countMemberSeats(businessId, { transaction, excludeMemberId } = {}) {
+  const where = { business_id: Number(businessId), removed_at: null, role: { [Op.ne]: 'ai' }, ...activeMemberSeatWhere() };
+  if (excludeMemberId) where.id = { [Op.ne]: excludeMemberId };
+  return BusinessMember.count({ where, transaction });
+}
+
 function limitForJson(v) {
   return v === Infinity ? null : v;
 }
@@ -261,13 +278,13 @@ async function getUsage(businessId) {
   const [memberCount, clientCount, prospectCount, projectCount, conversationCount, storageRow, cueThisMonth, cueByType, qnoteThisMonth] = await Promise.all([
     // F2 — 만료된 미수락 초대는 세지 않는다. 게이트(add_member)와 **같은 집합**이어야
     //   화면 숫자와 실제 가능 여부가 갈라지지 않는다.
-    BusinessMember.count({ where: { business_id: key, removed_at: null, role: { [Op.ne]: 'ai' }, ...activeMemberSeatWhere() } }),
+    countMemberSeats(key),
     // 정식 고객 / 문의 고객 — 게이트(add_client·add_prospect)와 같은 술어(services/clientQuota)
     Client.count({ where: billableClientWhere(key) }),
     Client.count({ where: prospectWhere(key) }),
     Project.count({ where: { business_id: key, status: { [Op.in]: ['active', 'paused'] } } }),
-    // PlanQ 안내방은 워크스페이스 대화가 아니다 — 요금제 대화 수 한도에 넣지 않는다.
-    Conversation.count({ where: { business_id: key, [Op.and]: [notPlatformConversation()] } }),
+    // 열려 있는 방만(보관·PlanQ 안내방 제외) — 게이트(create_conversation)와 같은 술어(conversationLifecycle.countedWhere)
+    Conversation.count({ where: countedWhere(key) }),
     BusinessStorageUsage.findOne({ where: { business_id: key } }),
     getCueActionsThisMonth(key),
     getCueActionsByTypeThisMonth(key),
@@ -421,9 +438,7 @@ async function canInner(businessId, action, ctx = {}) {
       //     실멤버 5 + 자신 = cur 5 → 5+1 > 5 로 여전히 차단된다.
       // F2 — 만료된 미수락 초대는 자리를 잡지 않는다(수락이 이미 410 으로 거부되는 행이다).
       //   getUsage().members 와 동일 집합 — services/inviteExpiry 단일 원천.
-      const memberWhere = { business_id: businessId, removed_at: null, role: { [Op.ne]: 'ai' }, ...activeMemberSeatWhere() };
-      if (ctx.excludeMemberId) memberWhere.id = { [Op.ne]: ctx.excludeMemberId };
-      const cur = await BusinessMember.count({ where: memberWhere });
+      const cur = await countMemberSeats(businessId, { excludeMemberId: ctx.excludeMemberId });
       if (cur + 1 > limits.members_max) {
         return { ok: false, reason: 'members_quota_exceeded', limit: limits.members_max, current: cur };
       }
@@ -458,7 +473,7 @@ async function canInner(businessId, action, ctx = {}) {
       return { ok: true };
     }
     case 'create_conversation': {
-      const cur = await Conversation.count({ where: { business_id: businessId, [Op.and]: [notPlatformConversation()] } });
+      const cur = await Conversation.count({ where: countedWhere(businessId) });
       if (cur + 1 > limits.conversations_max) {
         return { ok: false, reason: 'conversations_quota_exceeded', limit: limits.conversations_max, current: cur };
       }
@@ -553,6 +568,11 @@ async function changePlan(businessId, { toPlan, reason, changedBy = null, note =
   if (graceEndsAt !== null) patch.grace_ends_at = graceEndsAt;
   if (scheduledPlan !== null) patch.scheduled_plan = scheduledPlan;
   if (subscriptionStatus !== null) patch.subscription_status = subscriptionStatus;   // 관리자 보정이 잠금을 풀 수 있게(FIX_0AB A-② 변경 5)
+  // Starter 를 오가면 추가 인원 수를 다시 정한다(services/memberSeats 한 곳). 결제 확정(billing.markPaymentPaid)은 «낸 만큼» 이라 따로다.
+  const units = await require('./memberSeats').memberUnitsAfterChange({
+    businessId, fromPlan, toPlan, trialing: (subscriptionStatus || biz.subscription_status) === 'trialing', transaction,
+  });
+  if (units !== undefined) patch.addon_members = units;
   await biz.update(patch, { transaction });
   await BusinessPlanHistory.create({
     business_id: businessId,
@@ -637,6 +657,7 @@ function buildQuotaError(checkResult, businessId) {
 }
 
 module.exports = {
+  countMemberSeats,
   canSwitchTrialPlan,
   usageExceedsPlan,
   isTrialPlanCode,

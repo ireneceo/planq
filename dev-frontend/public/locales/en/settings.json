@@ -1274,6 +1274,9 @@
       "qnote": "Add Q Note time",
       "storage": "Add storage"
     },
+    "aiIncluded": "Each member also adds {{cue}} Cue actions and {{minutes}} recording minutes a month",
+    "maxLeft": "Up to {{max}} on this plan · {{left}} left",
+    "maxReached": "You've added all {{max}} extra members this plan allows. For a larger team, switch to Basic.",
     "footNote": "Monthly add-ons raise your limits as soon as you request them; any amount due now appears in the payment notice on this page. From the next bill the add-on is charged together with your plan — contact us to reduce or cancel it.",
     "perMonth": "/ month",
     "requestBuy": "Request",

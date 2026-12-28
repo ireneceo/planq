@@ -195,6 +195,7 @@ async function expireTrialToFree(businessId, { note = null } = {}) {
     );
     await biz.update({
       plan: 'free', subscription_status: 'active', grace_ends_at: null, plan_expires_at: null, scheduled_plan: null,
+      ...(fromPlan === 'starter' ? { addon_members: 0 } : {}),   // Starter 추가 인원은 요금제와 같이 끝난다(D115)
     }, { transaction: t });
     if (fromPlan !== 'free') {
       await BusinessPlanHistory.create({

@@ -133,6 +133,7 @@ router.get('/:businessId/status', authenticateToken, checkBusinessAccess, async 
         created_at: pendingPayment.created_at,
         // 고객이 입금 통보를 누른 시각 (있으면 "입금 확인 대기중")
         notify_paid_at: pendingPayment.notify_paid_at,
+        cancelable: require('../services/planChangeCancel').isCancelable(payable, biz),   // 바꾸려다 만 청구 — 화면의 [취소하기]
         line_items: pendingPayment.line_items || null,   // 플랜 + 애드온 줄(카드가 «왜 이 금액인가» 를 보인다)
         // 확정 시 기간 — 확정과 같은 함수(billing.previewPeriod)로 계산한 값(A-⑤)
         period_end_preview: payable && payable.preview ? payable.preview.period_end : null,
@@ -242,105 +243,22 @@ router.post('/:businessId/qnote/estimate', authenticateToken, checkBusinessAcces
 
 // 체험 플랜 고르기·바꾸기 — 처리기는 routes/plan_trial.js (무료 → 체험 · 무료 → 30일 팀 체험 · 체험 중 전환)
 const { trialPlanHandler } = require('./plan_trial');
+// audit-exempt: 감사는 처리기가 쓴다(routes/plan_trial.js)
 router.post('/:businessId/trial-plan', authenticateToken, checkBusinessAccess, trialPlanHandler);
 // 옛 이름 — 이미 떠 있는 옛 화면이 부르는 경로. 같은 처리기를 쓴다(따로 두면 갈라진다).
+// audit-exempt: 감사는 처리기가 쓴다(routes/plan_trial.js)
 router.post('/:businessId/start-trial', authenticateToken, checkBusinessAccess, trialPlanHandler);
 
-// ─── 플랜 변경 (결제 완료 후 — 현재는 Owner 또는 Admin 만) ───
-// 결제 시스템 연동 전 임시. 실제 production 은 결제 콜백에서만 호출.
-router.post('/:businessId/change', authenticateToken, checkBusinessAccess, async (req, res, next) => {
-  try {
-    if (req.businessRole !== 'owner' && req.user.platform_role !== 'platform_admin') {
-      return errorResponse(res, 'owner_only', 403);
-    }
-    const businessId = Number(req.params.businessId);
-    const { to_plan, billing_cycle = 'monthly' } = req.body || {};
-    if (!to_plan || !PLANS[to_plan]) return errorResponse(res, 'invalid_plan', 400);
-    if (!['monthly', 'yearly'].includes(billing_cycle)) return errorResponse(res, 'invalid_billing_cycle', 400);
-
-    const { biz, plan: currentPlan } = await planEngine.getBusinessPlan(businessId);
-    if (!biz) return errorResponse(res, 'business_not_found', 404);
-
-    const isUpgrade = planAtLeast(to_plan, currentPlan.code) && to_plan !== currentPlan.code;
-    const isDowngrade = !isUpgrade && to_plan !== currentPlan.code;
-
-    if (isDowngrade) {
-      // 내릴 플랜에서 살 수 없는 추가 구매를 가지고 있으면 예약하지 않는다(예: 멤버 추가를 들고 Starter 로) — 먼저 그 추가 구매를 정리해야 한다.
-      //   유료 기간에 낸 돈이 걸려 있어 자동으로 비우지 않는다(2026-11-29 — 운영 해당 0곳).
-      const blocked = require('../config/plans').unavailableAddonFields(biz, to_plan);
-      if (blocked.length) return res.status(409).json({ success: false, message: 'addon_not_available_on_target', data: { fields: blocked } });
-      // 다운그레이드는 결제주기 말 적용 예약 · 기준일 — 워크스페이스 만료일 → 활성 구독의 기간 끝 → +30일 (FIX_0AB A-③)
-      // 미리 만든 같은 플랜 갱신 청구는 닫는다(입금 통보·카드 결제 중이면 409 — renewalEarly, Fable 12-17)
-      const closeR = await require('../services/renewalEarly').closeEarlyRenewalForSchedule(businessId).catch((e) => e); if (closeR instanceof Error) return errorResponse(res, closeR.code || 'renewal_payment_in_progress', 409);
-      const curSub = biz.plan_expires_at ? null : await billing.getCurrentSubscription(businessId);
-      const scheduledAt = biz.plan_expires_at
-        || (curSub && curSub.current_period_end ? new Date(curSub.current_period_end) : null)
-        || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-      biz.scheduled_plan = to_plan;
-      biz.plan_expires_at = scheduledAt;
-      await biz.save();
-      planEngine.invalidateBusinessCache(businessId);
-      // 사이클 N+51 — audit. 다운그레이드 예약
-      require('../services/auditService').logAudit(req, {
-        action: 'plan.downgrade_schedule',
-        targetType: 'business',
-        targetId: businessId,
-        businessId,
-        oldValue: { plan: currentPlan.code },
-        newValue: { scheduled_plan: to_plan, effective_at: scheduledAt },
-      });
-      return successResponse(res, {
-        scheduled: true,
-        scheduled_plan: to_plan,
-        effective_at: scheduledAt,
-      }, `${scheduledAt.toISOString().slice(0, 10)} 에 ${to_plan} 로 전환 예약됨`);
-    }
-
-    // ★ 업그레이드를 여기서 즉시 적용하면 안 된다 (Fable 게이트 경고 1 — 실증됨).
-    //   "결제 완료 가정" 이라고 적혀 있었지만 이 라우트는 결제를 확인하지 않는다 → owner 가 API 를
-    //   직접 호출하면 돈 한 푼 안 내고 pro 로 올라간다(가격 정책 자체가 무력화).
-    //   플랜 활성화의 단일 착지점은 결제 확정(billing.markPaymentPaid)이다 — 계좌이체 확인이든
-    //   Stripe webhook 이든 거기서만 Business.plan 이 올라간다.
-    //   → 업그레이드 요청은 결제 생성 안내로 돌려보낸다. platform_admin 은 운영 보정을 위해 허용.
-    const isPlatformAdmin = require('../services/platformRole').isPlatformStaff(req);   // 플랫폼 업무 — 실제 관리자 계정
-    if (!isPlatformAdmin) {
-      return errorResponse(res, 'upgrade_requires_payment', 402);
-    }
-
-    const days = billing_cycle === 'yearly' ? 365 : 30;
-    const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
-    await planEngine.changePlan(businessId, {
-      toPlan: to_plan,
-      reason: 'upgrade',
-      changedBy: req.user.id,
-      note: `${billing_cycle} 결제로 ${to_plan} 업그레이드`,
-      expiresAt,
-      trialEndsAt: null,
-      graceEndsAt: null,
-      scheduledPlan: null,
-    });
-    if (biz.subscription_status !== 'active') {
-      biz.subscription_status = 'active';
-      await biz.save();
-    }
-    planEngine.invalidateBusinessCache(businessId);
-    // 사이클 N+51 — audit. 업그레이드 즉시 적용
-    require('../services/auditService').logAudit(req, {
-      action: 'plan.upgrade',
-      targetType: 'business',
-      targetId: businessId,
-      businessId,
-      oldValue: { plan: currentPlan.code },
-      newValue: { plan: to_plan, billing_cycle, expires_at: expiresAt },
-    });
-    successResponse(res, {
-      upgraded: true,
-      plan: to_plan,
-      billing_cycle,
-      expires_at: expiresAt,
-    });
-  } catch (error) { next(error); }
-});
+// 플랜 변경·미리보기 — 처리기는 routes/plan_change.js (내리기 예약 · 확인 창에 보일 인원·금액)
+const { changePlanHandler, changePreviewHandler, cancelChangeHandler } = require('./plan_change');
+// audit-exempt: 감사는 처리기가 쓴다(plan.change_canceled)
+router.post('/:businessId/change/cancel', authenticateToken, checkBusinessAccess, cancelChangeHandler);
+// audit-exempt: 감사는 처리기가 쓴다(plan.downgrade_schedule · plan.upgrade)
+router.post('/:businessId/change', authenticateToken, checkBusinessAccess, (req, res, next) => {
+  if (req.businessRole !== 'owner' && req.user.platform_role !== 'platform_admin') return errorResponse(res, 'owner_only', 403);
+  return next();
+}, changePlanHandler);
+router.get('/:businessId/change/preview', authenticateToken, checkBusinessAccess, changePreviewHandler);
 
 // ─── 예약 다운그레이드 취소 (owner-only) ───
 router.post('/:businessId/cancel-schedule', authenticateToken, checkBusinessAccess, async (req, res, next) => {
@@ -453,6 +371,7 @@ router.post('/:businessId/checkout', authenticateToken, checkBusinessAccess, asy
         if (prevCountry !== undefined) await Business.update({ billing_country: prevCountry }, { where: { id: businessId } }).then(() => require('../services/invoiceDefaults').syncIfUntouched(businessId, { userId: req.user.id }));
         return errorResponse(res, e.code, 409);
       }
+      if (e.code === 'over_limit') return res.status(409).json({ success: false, message: 'over_limit', data: { exceeds: e.exceeds } });   // Starter 는 최대 3명
       throw e;
     }
     // 사이클 N+51 — audit. 결제 요청 (Subscription + pending Payment)
@@ -687,7 +606,7 @@ router.get('/:businessId/addons', authenticateToken, checkBusinessAccess, async 
       code: a.code,
       name_ko: a.name_ko,
       name_en: a.name_en,
-      price_monthly: a.price_monthly,
+      ...require('../services/addonBilling').catalogTerms(a, plan.code, biz),   // 이 요금제의 단가·상한·남은 수·AI 몫
       unit: a.unit,
       field: a.field,
     }));
@@ -717,7 +636,8 @@ router.get('/:businessId/addons/quote', authenticateToken, checkBusinessAccess, 
     const businessId = Number(req.params.businessId);
     const q = await require('../services/addonBilling').quoteAddon({
       businessId, addonCode: String(req.query.addon_code || ''), quantity: Number(req.query.quantity) || 1,
-    });
+    }).catch((e) => { if (e.data || e.code === 'plan_change_pending') return e; throw e; });
+    if (q instanceof Error) return res.status(409).json({ success: false, message: q.code, data: q.data || null });
     if (!q) return errorResponse(res, 'addon_not_available_for_plan', 400);
     return successResponse(res, q);
   } catch (err) { next(err); }
@@ -758,6 +678,7 @@ router.post('/:businessId/addons/request', authenticateToken, checkBusinessAcces
       if (e.message === 'addon_not_available_for_plan') return errorResponse(res, 'addon_not_available_for_plan', 400);
       if (e.message === 'business_not_found') return errorResponse(res, 'business_not_found', 404);
       if (e.message === 'addon_request_in_progress') return errorResponse(res, 'addon_request_in_progress', 409);
+      if (['addon_max_exceeded', 'plan_change_pending'].includes(e.code)) return res.status(409).json({ success: false, message: e.code, data: e.data || null });
       if (['billing_exempt', 'addon_trial_blocked'].includes(e.message)) return errorResponse(res, e.message, 400);
       throw e;
     }
@@ -833,6 +754,7 @@ router.delete('/:businessId/addons/:addonCode', authenticateToken, checkBusiness
     } catch (e) {
       if (e.message === 'invalid_addon_code') return errorResponse(res, 'invalid_addon_code', 400);
       if (e.message === 'business_not_found') return errorResponse(res, 'business_not_found', 404);
+      if (e.code === 'members_in_use') return res.status(409).json({ success: false, message: e.code, data: e.data });
       throw e;
     }
   } catch (err) { next(err); }
@@ -854,17 +776,22 @@ router.post('/:businessId/addons/apply', authenticateToken, checkBusinessAccess,
     const { Business } = require('../models');
     const pps = require('../services/pendingPlanSync');
     await pps.releaseStripeSession(businessId);
-    let next; let pendingSync = null;
+    let nextValue; let pendingSync = null;
+    // 상한 — 관리자도 넘기지 못한다(넘기면 갱신 청구가 Basic 보다 비싸진다). 유효 요금제로 본다
+    const { plan: effPlan } = await planEngine.getBusinessPlan(businessId);
+    const max = field === 'addon_members' ? require('../config/plans').addonMaxUnits(ADDONS.member, effPlan.code) : null;
     const found = await sequelize.transaction(async (t) => {
       const pendingPay = await pps.lockPayablePending(businessId, t);
       const biz = await Business.findByPk(businessId, { transaction: t, lock: t.LOCK.UPDATE });
       if (!biz) return false;
-      next = Math.max(0, Number(biz[field] || 0) + d);
-      await biz.update({ [field]: next }, { transaction: t });
+      nextValue = Math.max(0, Number(biz[field] || 0) + d);
+      if (max !== null && d > 0 && nextValue > max) return 'over';
+      await biz.update({ [field]: nextValue }, { transaction: t });
       if (pendingPay) pendingSync = await pps.syncPendingPlanAmount(businessId, { transaction: t, payment: pendingPay, userId: req.user.id });
       return true;
     });
     if (!found) return errorResponse(res, 'business_not_found', 404);
+    if (found === 'over') return res.status(400).json({ success: false, message: 'addon_max_exceeded', data: { max } });
     planEngine.invalidateBusinessCache(businessId);
     pps.notifyIfChanged(pendingSync);
 
@@ -876,10 +803,10 @@ router.post('/:businessId/addons/apply', authenticateToken, checkBusinessAccess,
       targetType: 'business',
       targetId: businessId,
       businessId,
-      newValue: { field, delta: d, new_value: next },
+      newValue: { field, delta: d, new_value: nextValue },
     });
 
-    return successResponse(res, { field, new_value: next });
+    return successResponse(res, { field, new_value: nextValue });
   } catch (err) { next(err); }
 });
 

@@ -263,6 +263,7 @@
       "cardInProgress": "A card payment is already being processed. Refresh in a moment — if this keeps appearing, contact support@planq.kr.",
       "cardCheckFailed": "We couldn't check the card payment status. Please try again in a moment.",
       "usdCardUnavailable": "International card payments are coming soon. To subscribe now, please contact support@planq.kr.",
+      "overLimit": "Starter allows up to 3 people, including open invitations. Remove members or invitations and try again.",
       "currencyLocked": "Your workspace already pays in another currency, so the billing country can't be changed. Please contact support@planq.kr."
     },
     "notify": "I have paid",
@@ -346,6 +347,20 @@
       "payment_failed": "Payment failed",
       "refund": "Refund"
     }
+  },
+  "changeCancel": {
+    "cta": "Keep current plan",
+    "title": "Keep your current plan?",
+    "message": "This cancels the unpaid {{plan}} bill and keeps you on your current plan. You can switch again anytime.",
+    "ok": "Cancel the bill",
+    "failed": "We couldn't cancel it. Refresh the page and try again."
+  },
+  "changeNote": {
+    "blocked": "Starter allows up to {{max}} people, including open invitations. You have {{used}}, so remove {{over}} first.",
+    "withMembers": "{{used}} people use this workspace, so {{units}} extra {{units, plural(one: member; other: members)}} at {{unit}}/month each will be billed with your plan. Starter comes to {{monthly}} a month, or {{yearly}} billed yearly.",
+    "alone": "Starter comes to {{monthly}} a month, or {{yearly}} billed yearly. Each person after the first is {{unit}}/month, up to {{max}} people.",
+    "released": "Your {{n}} extra {{n, plural(one: member is; other: members are)}} covered by the new plan and won't be billed separately.",
+    "noCarryover": "The time left on your current plan and extra members is not refunded or carried over to the new plan."
   },
   "confirm": {
     "upgradeTitle": "Upgrade to {{plan}}",

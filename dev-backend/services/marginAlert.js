@@ -20,8 +20,8 @@ const affected = (res) => Number(res && (res.affectedRows != null ? res.affected
 const usd = (v) => `$${v.toFixed(2)}`;
 
 /** 한 달 순수입(USD) — 0 원이면 0 */
-function monthlyNetUsd(sub, biz) {
-  const total = require('./billing').buildRenewalLines(sub, biz).reduce((s, l) => s + Number(l.amount || 0), 0);
+function monthlyNetUsd(sub, biz, { memberSeatsUsed } = {}) {
+  const total = require('./billing').buildRenewalLines(sub, biz, { memberSeatsUsed }).reduce((s, l) => s + Number(l.amount || 0), 0);
   const monthly = sub.cycle === 'yearly' ? total / 12 : total;
   if (!(monthly > 0)) return 0;
   return (sub.currency || 'KRW') === 'KRW'
@@ -67,7 +67,8 @@ const release = (businessId, ym, stages) => sequelize.query(
   { replacements: [businessId, ym, stages.map(String)] });
 
 async function checkOne(biz, sub, ym) {
-  const net = monthlyNetUsd(sub, biz) + await monthlyTopupNetUsd(biz.id, ym);
+  const memberSeatsUsed = await require('./memberSeats').seatsForInvoice(sub, biz);
+  const net = monthlyNetUsd(sub, biz, { memberSeatsUsed }) + await monthlyTopupNetUsd(biz.id, ym);
   if (!(net > 0)) return null;
   const cost = await monthlyCostUsd(biz.id, ym);
   const pct = (cost.total / net) * 100;

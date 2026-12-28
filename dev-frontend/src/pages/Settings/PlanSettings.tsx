@@ -15,9 +15,11 @@ import {
 import { submitInquiry } from '../../services/inquiries';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
+import PlanChangeNote from './PlanChangeNote';
+import CancelPlanChange from './CancelPlanChange';
 import CheckoutModal from './CheckoutModal';
 import PendingAddonInvoices from './PendingAddonInvoices';
-import { PayDueCard, PayDueHead, PayDueLabel, PayDueRow, PayDueInfo, PayDuePlan, PayDueAmount, PayDueLines, PayDueHint, PayDueBtn, StateBadge } from './payDueStyles';
+import { PayDueCard, PayDueHead, PayDueLabel, PayDueRow, PayDueInfo, PayDuePlan, PayDueAmount, PayDueLines, PayDueHint, PayDueBtn, PayDueActions, StateBadge } from './payDueStyles';
 import AddonSection from './AddonSection';
 import UsageBreakdown from '../../components/Settings/UsageBreakdown';
 import { browserRegion } from '../../utils/countries';
@@ -283,6 +285,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
   }, [load]);
 
   const [downgradeErr, setDowngradeErr] = useState('');
+  const [downgradeBlocked, setDowngradeBlocked] = useState(false);   // 인원이 넘어 못 내림(서버 change/preview)
   const handleDowngradeConfirm = async () => {
     if (!actionPlan) return;
     setDowngradeErr('');
@@ -290,6 +293,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
     if (r && r.error) {
       setDowngradeErr(r.error === 'addon_not_available_on_target'
         ? t('confirm.downgradeAddonBlocked', '내릴 플랜에서는 쓸 수 없는 추가 구매(예: 멤버 추가)가 있습니다. 먼저 추가 구매를 정리해야 하니 문의해 주세요.')
+        : r.error === 'over_limit' ? t('checkout.errors.overLimit')
         : t('confirm.downgradeFailed', '플랜을 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.'));
       return;
     }
@@ -435,9 +439,12 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
                       : t('payDue.hint', '계좌이체로 입금하신 뒤 "입금했어요" 를 눌러주세요. 관리자가 입금을 확인하면 활성화됩니다.')}
               </PayDueHint>
             </PayDueInfo>
-            <PayDueBtn type="button" onClick={openPayDue} $notified={notified} $upcoming={upcoming}>
-              {notified ? t('payDue.ctaNotified', '다시 통보하기') : t('payDue.cta', '결제 진행하기')}
-            </PayDueBtn>
+            <PayDueActions>
+              <PayDueBtn type="button" onClick={openPayDue} $notified={notified} $upcoming={upcoming}>
+                {notified ? t('payDue.ctaNotified', '다시 통보하기') : t('payDue.cta', '결제 진행하기')}
+              </PayDueBtn>
+              {status.pending_payment.cancelable && <CancelPlanChange businessId={businessId} planName={planDisplayName(catalog.find(p => p.code === pendingPlanCode)) || ''} onDone={load} />}
+            </PayDueActions>
           </PayDueRow>
         </PayDueCard>
         );
@@ -644,7 +651,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
             const price = cycle === 'yearly' ? p.price_yearly[currency] : p.price_monthly[currency];
             const isScheduled = status.scheduled_plan === p.code;
             return (
-              <PlanCol key={p.code} $current={isCurrent}>
+              <PlanCol key={p.code} $current={isCurrent} data-plan={p.code}>
                 {isCurrent && <TopRibbon>{t('comparison.current')}</TopRibbon>}
                 {isScheduled && <TopRibbon $warn>{t('comparison.scheduled')}</TopRibbon>}
                 <PlanColHead>
@@ -806,7 +813,9 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
         const targetPlan = catalog.find(p => p.code === actionPlan);
         if (!targetPlan) return null;
         // 미결제 건은 같은 통화일 때만 다시 연다 — 나라를 바꿨으면 새 체크아웃(서버가 옛 미결제를 닫는다). 표는 $ 인데 결제창이 원화 계좌면 다른 값을 산 것처럼 보인다.
-        const reusePending = !!status.pending_payment && (status.pending_payment.currency || 'KRW') === currency;
+        // 다른 요금제·주기의 미결제 건도 다시 열지 않는다 — «프로» 창에 베이직 금액이 떴다(2026-12-28). 입금 통보한 건은 갈아치우지 않는다(낸 돈이 고아가 된다).
+        const pend = status.pending_payment;
+        const reusePending = !!pend && (pend.currency || 'KRW') === currency && (!!pend.notify_paid_at || (pendingPlanCode === actionPlan && (pend.cycle || cycle) === cycle));
         return (
           <CheckoutModal
             open={paymentOpen}
@@ -822,6 +831,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
             existingPeriodEnd={reusePending ? status.pending_payment!.period_end_preview || null : null}
             existingTrialDaysCarried={reusePending ? status.pending_payment!.trial_days_carried ?? null : null}
             trialOption={prepayOption}
+            changingPlan={actionPlan !== currentPlan.code}
             onClose={() => { setPaymentOpen(false); setActionPlan(null); setPrepayOption(null); }}
             onPaid={handleCheckoutPaid}
           />
@@ -841,7 +851,8 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
                 const target = catalog.find(p => p.code === actionPlan);
                 if (!target) return null;
                 const exceeds: string[] = [];
-                if (target.limits.members_max != null && usage.members > target.limits.members_max)
+                // Starter 인원은 PlanChangeNote 가 말한다 — 추가 인원까지 3명이라 플랜 표의 1명으로 «초과» 라 하면 거짓이다
+                if (target.code !== 'starter' && target.limits.members_max != null && usage.members > target.limits.members_max)
                   exceeds.push(`${t('features.members')}: ${usage.members} / ${target.limits.members_max}`);
                 if (target.limits.clients_max != null && usage.clients > target.limits.clients_max)
                   exceeds.push(`${t('features.clients')}: ${usage.clients} / ${target.limits.clients_max}`);
@@ -857,11 +868,12 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
                   </WarnBox>
                 );
               })()}
+              <PlanChangeNote businessId={businessId} toPlan={actionPlan} onBlocked={setDowngradeBlocked} />
               {downgradeErr && <WarnBox role="alert" data-testid="plan-downgrade-error"><WarnTitle>{downgradeErr}</WarnTitle></WarnBox>}
             </DBody>
             <DFooter>
               <BtnGhost type="button" onClick={() => { setActionPlan(null); setDowngradeErr(''); }}>{t('confirm.cancel')}</BtnGhost>
-              <BtnDanger type="button" onClick={handleDowngradeConfirm}>{t('confirm.confirm')}</BtnDanger>
+              <BtnDanger type="button" data-testid="plan-downgrade-confirm" disabled={downgradeBlocked} onClick={handleDowngradeConfirm}>{t('confirm.confirm')}</BtnDanger>
             </DFooter>
           </Dialog>
         </Modal>
@@ -1150,7 +1162,8 @@ const BtnGhost = styled.button`
 const BtnDanger = styled.button`
   height:36px;background:#fff;color:#DC2626;border:1px solid #FCA5A5;border-radius:8px;
   font-size:0.8125rem;font-weight:600;cursor:pointer;
-  &:hover{background:#FEF2F2;border-color:#DC2626;}
+  &:hover:not(:disabled){background:#FEF2F2;border-color:#DC2626;}
+  &:disabled{background:#F8FAFC;color:#94A3B8;border-color:#E2E8F0;cursor:not-allowed;}
 `;
 const BtnLink = styled.button`
   height:30px;background:transparent;color:#0D9488;border:none;

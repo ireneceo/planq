@@ -1,4 +1,7 @@
 {
+  "addon_max_exceeded": "Starter allows up to 2 extra members (3 people in total). For a larger team, switch to Basic.",
+  "plan_change_pending": "A bill for changing your plan is still unpaid, so members can't be added right now. Pay it first, or choose “Keep current plan” on the bill at the top of this page, then add them.",
+  "members_in_use": "Seats in use can't be removed. Remove the member or cancel the open invitation first.",
   "addon_trial_blocked": "Add-ons aren't available during the trial. Pay for a plan and you can add them right away.",
   "generic": "An error occurred",
   "network_error": "The connection dropped before the request finished. Please try again",

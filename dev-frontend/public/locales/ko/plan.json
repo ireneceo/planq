@@ -263,6 +263,7 @@
       "cardInProgress": "카드 결제가 이미 처리되고 있습니다. 잠시 뒤 새로고침해 주세요. 계속 이 안내가 나오면 support@planq.kr 로 문의해 주세요.",
       "cardCheckFailed": "카드 결제 상태를 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
       "usdCardUnavailable": "해외 카드 결제를 준비하고 있습니다. 지금 결제하시려면 support@planq.kr 로 문의해 주세요.",
+      "overLimit": "Starter 는 보낸 초대까지 모두 3명이 쓸 수 있어요. 멤버나 초대를 줄인 뒤 다시 시도해 주세요.",
       "currencyLocked": "이미 결제한 통화가 있어 결제 국가를 바꿀 수 없습니다. support@planq.kr 로 문의해 주세요."
     },
     "notify": "입금했어요",
@@ -346,6 +347,20 @@
       "payment_failed": "결제 실패",
       "refund": "환불"
     }
+  },
+  "changeCancel": {
+    "cta": "바꾸지 않기",
+    "title": "요금제를 바꾸지 않을까요?",
+    "message": "아직 내지 않은 {{plan}} 청구서를 취소하고 지금 요금제를 그대로 씁니다. 나중에 다시 바꿀 수 있어요.",
+    "ok": "청구서 취소하기",
+    "failed": "취소하지 못했어요. 새로고침한 뒤 다시 시도해 주세요."
+  },
+  "changeNote": {
+    "blocked": "Starter 는 보낸 초대까지 모두 {{max}}명이 쓸 수 있어요. 지금 {{used}}명이라 멤버나 초대를 {{over}}명 줄인 뒤 바꿀 수 있어요.",
+    "withMembers": "지금 {{used}}명이 쓰고 있어 추가 인원 {{units}}명(1명당 월 {{unit}})이 함께 청구돼요. Starter 로 바꾸면 월 {{monthly}}, 연 결제는 {{yearly}}이에요.",
+    "alone": "Starter 로 바꾸면 월 {{monthly}}, 연 결제는 {{yearly}}이에요. 2명째부터는 1명당 월 {{unit}}이 더해지고 모두 {{max}}명까지 쓸 수 있어요.",
+    "released": "추가 인원 {{n}}명은 새 요금제 인원에 들어가 따로 청구되지 않아요.",
+    "noCarryover": "지금 요금제와 추가 인원의 남은 기간은 환불되거나 새 요금제로 이어지지 않아요."
   },
   "confirm": {
     "upgradeTitle": "{{plan}} 플랜으로 업그레이드",
