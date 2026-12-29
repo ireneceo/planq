@@ -1,0 +1,126 @@
+// canary-task-two-col — 업무 등록·상세의 속성 칸이 «2열씩, 빈 자리 없이» 서는가 (2026-12-29 · 스위트 tasktwocol)
+//
+//   Irene: «여기 2열씩 잡아. 제대로 좀 정리되게. 고정들은 불필요한 영역 만들지 말라니까... 업무등록/수정/상세 다»
+//   옛 모양: 추진과제 혼자 한 줄 · 태그 2개면 진행 옆이 빔 · 공개/보안은 점선 묶음으로 따로 · 등록 폼은 줄마다 칸 수·폭이 다름 · 폰 상세는 1열.
+//   재는 것: 칸 왼쪽 선이 정확히 2개 · 뒤에 칸이 더 있는데 반쪽이 빈 줄 0 · 칸 밖으로 넘친 것 0 · 격자 1개.
+//   만든 [확인용] 업무는 지운다(TC_KEEP=1 이면 남김). TC_SHOTS=<폴더> 사진.
+require('./lib/mem-slot');
+const { devLogin } = require('./lib/dev-login');
+const b = require('./lib/browser');
+const PROJECT = Number(process.env.TC_PROJECT) || 1873;   // 추진과제가 있는 ws 6 시험 프로젝트
+
+const VPS = [['PC', 1440, 1000], ['PC 서랍 430', 1440, 1000, 430], ['PC 서랍 360', 1440, 1000, 360], ['태블릿', 834, 1112], ['폰', 390, 844], ['작은 폰', 360, 740]];
+
+/** 격자 하나를 잰다 — cells 는 보이는 직계 칸 */
+const measureGrid = (sel) => {
+  const grids = [...document.querySelectorAll(sel)].filter((g) => g.getClientRects().length);
+  if (!grids.length) return null;
+  return grids.map((g) => {
+    const gr = g.getBoundingClientRect();
+    const cells = [...g.children].filter((e) => e.getClientRects().length).map((e) => ({ e, r: e.getBoundingClientRect() }));
+    const half = (c) => c.r.width < gr.width * 0.7;
+    const name = (c) => c.e.dataset.testid || c.e.dataset.field || c.e.dataset.optKey || c.e.innerText.split('\n')[0];
+    const tops = [...new Set(cells.map((c) => Math.round(c.r.top)))].sort((x, y) => x - y);
+    const rows = tops.map((t) => cells.filter((c) => Math.round(c.r.top) === t));
+    const holes = rows.filter((r, i) => i < rows.length - 1 && r.length === 1 && half(r[0])).map((r) => name(r[0]));
+    const over = [];
+    for (const c of cells) for (const x of c.e.querySelectorAll('input,button,label,select')) {
+      if (x.closest('[aria-hidden="true"]') || !x.getClientRects().length) continue;
+      const k = x.getBoundingClientRect(); if (k.width > 2 && k.right > c.r.right + 1) over.push(`${name(c)} +${Math.round(k.right - c.r.right)}`);
+    }
+    return { lefts: [...new Set(cells.map((c) => Math.round(c.r.left)))].length, halves: cells.filter(half).length, holes, over, rows: rows.map((r) => r.map(name).join(' | ')) };
+  });
+};
+// 반 칸 개수가 홀수면 어딘가 한 자리는 남는다 — 그때만 1 허용
+const good = (m) => !!m && m.length >= 1 && m.every((g) => g.lefts === 2 && !g.over.length && g.holes.length <= g.halves % 2);
+
+async function run() {
+  const results = [];
+  const push = (name, ok, msg) => results.push({ name, fail: ok ? 0 : 1, details: [typeof msg === 'string' ? msg : JSON.stringify(msg)] });
+  const { browser, page } = await b.launch();
+  const made = [];
+  let api;
+  try {
+    await page.setViewport({ width: 1440, height: 1000 });
+    if (!(await devLogin(page, 'owner', '/tasks'))) { push('로그인', false, `미측정 — ${page.url()}`); return results; }
+    const auth = await page.evaluate(async () => { const j = await (await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })).json(); return { token: j?.data?.token || j?.data?.accessToken, id: j?.data?.user?.id }; });
+    api = (method, path, body) => page.evaluate(async (m, p, d, tk) => {
+      const r = await fetch(p, { method: m, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tk}` }, body: d ? JSON.stringify(d) : undefined });
+      return { s: r.status, d: (await r.json().catch(() => ({}))).data };
+    }, method, path, body, auth.token);
+    const me = await api('GET', '/api/auth/me'); const myId = me.d?.id || me.d?.user?.id || auth.id;
+    const dict = (await api('GET', '/api/tasks/tags?business_id=6')).d || [];
+    for (const [nm, extra] of [['추진과제 있음', { project_id: PROJECT }], ['프로젝트 없음', {}]]) {
+      const c = await api('POST', '/api/tasks', { business_id: 6, title: `[확인용] 업무 칸 2열 — ${nm}`, assignee_id: myId, due_date: '2027-01-15', ...extra });
+      if (!c.d?.id) { push(`시험 업무(${nm})`, false, `미측정 — ${c.s}`); return results; }
+      made.push([nm, c.d.id]);
+    }
+    const GRID = '[data-testid="task-detail-grid"]';
+    const open = async (id, w, h, dw) => {
+      await page.setViewport({ width: w, height: h });
+      await page.evaluate((v) => (v ? localStorage.setItem('qtask_drawer_width', String(v)) : localStorage.removeItem('qtask_drawer_width')), dw || 0);
+      await page.goto(`${b.BASE}/tasks?task=${id}`, { waitUntil: 'domcontentloaded' }).catch(() => null);
+      await page.waitForSelector('[data-testid="task-detail-progress"]', { timeout: 25000 }).catch(() => null);
+      await b.sleep(1200); await b.dismissBlockers(page).catch(() => null);
+      await page.evaluate(() => document.querySelector('[data-testid="task-detail-meta-toggle"][aria-expanded="false"]')?.click());
+      await b.sleep(400);
+    };
+    const shot = async (n) => { if (process.env.TC_SHOTS) await page.screenshot({ path: `${process.env.TC_SHOTS}/${n}.png` }); };
+    for (const [nm, id] of made) {
+      for (const [vn, w, h, dw] of VPS) {
+        await open(id, w, h, dw);
+        const m0 = await page.evaluate(measureGrid, GRID);
+        push(`${nm} ${vn} 기본`, good(m0) && (nm !== '추진과제 있음' || m0[0].rows.includes('task-detail-workstream | task-detail-progress')), m0 || '미측정');
+        await shot(`d-${id}-${w}-${dw || 0}-a`);
+        // 드문 칸을 하나씩 더하며 매번 잰다(홀수·짝수 모두)
+        const keys = await page.evaluate(() => [...document.querySelectorAll('[data-testid^="task-detail-chip-"]')].map((e) => e.dataset.testid));
+        const bad = []; let last = null;
+        for (const k of keys) {
+          const on = await page.evaluate((s) => { const x = document.querySelector(`[data-testid="${s}"] button`); if (x.getAttribute('aria-pressed') === 'true') return false; x.click(); return true; }, k);
+          if (!on) continue;
+          await b.sleep(250);
+          await page.evaluate(() => document.activeElement?.blur?.()); await b.sleep(100);
+          last = await page.evaluate(measureGrid, GRID);
+          if (!good(last)) bad.push({ k, last });
+        }
+        push(`${nm} ${vn} 드문 칸 ${keys.length}개 차례로`, keys.length >= 5 && !bad.length && !!last, bad.length ? bad[0] : last || '미측정');
+        await page.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: 'start' }), GRID); await b.sleep(150);
+        await shot(`d-${id}-${w}-${dw || 0}-b`);
+        if (vn === 'PC' && nm === '추진과제 있음') {
+          const s = await page.addStyleTag({ content: '[data-testid="task-detail-workstream"]{grid-column:1 / -1 !important}[data-testid="task-detail-grid"]{grid-auto-flow:row !important}[data-testid="task-detail-tags"]{grid-column:1 / -1 !important}' });
+          await b.sleep(150); const y = await page.evaluate(measureGrid, GRID); await s.evaluate((e) => e.remove());
+          push('대조군: 옛 배치(추진과제·태그 한 줄)는 빨강', !good(y), y);
+        }
+      }
+    }
+    await page.evaluate(() => localStorage.removeItem('qtask_drawer_width'));
+    // 태그 3개를 붙여도 구멍이 없나
+    if (dict.length >= 3) {
+      await api('PUT', `/api/tasks/${made[0][1]}/tags`, { tag_ids: dict.slice(0, 3).map((x) => x.id) });
+      for (const [vn, w, h] of [VPS[0], VPS[4]]) { await open(made[0][1], w, h); const m = await page.evaluate(measureGrid, GRID); push(`태그 3개 ${vn}`, good(m), m || '미측정'); await shot(`tag-${w}`); }
+    }
+    // 등록 폼
+    for (const [vn, w, h] of [VPS[0], VPS[3], VPS[4], VPS[5]]) {
+      await page.setViewport({ width: w, height: h });
+      await page.goto(`${b.BASE}/tasks`, { waitUntil: 'domcontentloaded' }).catch(() => null);
+      await page.waitForSelector('[data-testid="task-add-btn"]', { timeout: 25000 }).catch(() => null);
+      await b.sleep(1500); await b.dismissBlockers(page).catch(() => null);
+      await page.evaluate(() => [...document.querySelectorAll('[data-testid="task-add-btn"]')].find((e) => e.getClientRects().length)?.click());
+      await page.waitForSelector('[data-testid="task-create-grid"]', { timeout: 8000 }).catch(() => null);
+      await b.sleep(1200);
+      const m = await page.evaluate(measureGrid, '[data-testid="task-create-form"] [data-testid="task-create-grid"]');
+      push(`등록 폼 ${vn} ${w}`, good(m) && m.length === 2, m || '미측정 — 폼 없음'); await shot(`form-${w}`);
+      if (vn === 'PC' && m) {
+        const s = await page.addStyleTag({ content: '[data-testid="task-create-grid"]{display:flex !important;flex-wrap:wrap}[data-testid="task-create-grid"]>*{flex:1 1 140px}' });
+        await b.sleep(150); const y = await page.evaluate(measureGrid, '[data-testid="task-create-grid"]'); await s.evaluate((e) => e.remove());
+        push('대조군: 줄바꿈 배치는 빨강', !good(y), y);
+      }
+    }
+  } finally {
+    if (api && !process.env.TC_KEEP) for (const [, id] of made) await api('DELETE', `/api/tasks/by-business/6/${id}`).catch(() => null);
+    if (process.env.TC_KEEP) console.log('남긴 업무', JSON.stringify(made));
+    await browser.close();
+  }
+  return results;
+}
+module.exports = { name: '업무 등록·상세 칸 2열·빈 자리 없음', run };

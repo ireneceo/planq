@@ -305,6 +305,7 @@ const SUITES = {
   pressshift: () => require('./canary-press-shift'),   // 누르는 순간 단추가 움직여 첫 클릭이 빗나가지 않는다(2026-12-25)
   taskmeta: () => require('./canary-task-meta-fit'),   // 업무 상세 예측|실제 나란히·진행 반 칸·겹침 0 — 5폭 ko/en (2026-12-28)
   cuehidden: () => require('./canary-cue-handoff-hidden'),   // «Cue 에게 맡기기» 는 시험 워크스페이스에서만 — 상세·목록 ⋮ 0 + 대조군 (2026-12-28 · D113)
+  tasktwocol: () => require('./canary-task-two-col'),   // 업무 등록·상세 칸 2열·빈 자리 0(추진과제·태그·드문 칸 차례로 · 6폭) (2026-12-29)
   taskpeople: () => require('./canary-task-people'),   // 컨펌자 상태는 이름표 안(요청 전엔 없음)·태그 늘 보임·칩 한 줄 (2026-12-28 · D114)
   starterseats: () => require('./canary-starter-seats'),   // Starter 멤버 추가 카드·내리기/올리기 확인 창·한도 창·요금표 — 3폭 ko/en (2026-12-28 · D115)
   plancompare: () => require('./canary-plan-compare'),   // 요금제 비교표 4개 나란히·줄 일치·넘침(2026-12-28) — PC_VPS=390 PC_LANG=en 로 나눠 돌릴 수 있다
