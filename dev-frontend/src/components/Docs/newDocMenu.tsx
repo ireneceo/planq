@@ -54,8 +54,8 @@ export const DocsEmpty: React.FC<EmptyProps> = ({ isClient, onPick, onClearFilte
           <polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" />
         </svg>
       )}
-      title={t(isClient ? 'empty.clientTitle' : compact ? 'empty.listTitle' : 'empty.title') as string}
-      description={isClient ? t('empty.clientLine') as string : compact ? undefined : (
+      title={t(isClient ? (besideList ? 'empty.clientPickTitle' : 'empty.clientTitle') : compact ? 'empty.listTitle' : 'empty.title') as string}
+      description={isClient ? t(besideList ? 'empty.clientPickLine' : 'empty.clientLine') as string : compact ? undefined : (
         <>{t('empty.line1')}{besideList && <><br />{t('empty.line2')}</>}</>
       )}
       choices={choices}

@@ -3041,7 +3041,9 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
             onBack={pinned ? undefined : () => setActiveId(null)}
           />
         ) : (
-          <DocsEmpty isClient={isClientViewer} onPick={startNewKind} besideList={rows.length > 0} />
+          /* 고객: 목록을 받는 중에 «없어요» 라고 하지 않는다 · 검색으로 0건이면 푸는 문 */
+          isClientViewer && loading && rows.length === 0 ? null
+            : <DocsEmpty isClient={isClientViewer} onPick={startNewKind} besideList={rows.length > 0} onClearFilter={isClientViewer && rows.length === 0 ? clearListFilter : undefined} />
         )}
       </Content>
       )}
