@@ -36,6 +36,9 @@ router.get('/recent', authenticateToken, async (req, res, next) => {
     const w = await buildScopedWheres(req.user.id, businessId, req.user.platform_role);
     if (!w) return errorResponse(res, 'forbidden', 403);
 
+    // 메일 첨부는 메일을 읽을 수 있는 사람에게만(고객은 늘 아니오) — 검색(searchFiles)과 같은 판정 (2026-12-29 · D118)
+    const MF = require('../services/mailAttachmentFiles');
+    const mailOk = await MF.mailFilesAllowed(businessId, req.user, w.isClient).catch(() => false);
     const [posts, tasks, files, conversations] = await Promise.all([
       Post.findAll({
         where: w.postWhere, attributes: ['id', 'title', 'category', 'project_id', 'kind'],
@@ -46,7 +49,8 @@ router.get('/recent', authenticateToken, async (req, res, next) => {
         limit, order: TASK_ORDER,
       }).catch(() => []),
       File.findAll({
-        where: { ...w.fileWhere, deleted_at: null }, attributes: ['id', 'file_name', 'file_size', 'mime_type'],
+        where: { [Op.and]: [w.fileWhere, { deleted_at: null }, ...(mailOk ? [] : [MF.notMailAttachmentLiteral('File')])] },
+        attributes: ['id', 'file_name', 'file_size', 'mime_type'],
         limit, order: [['created_at', 'DESC']],
       }).catch(() => []),
       Conversation.findAll({

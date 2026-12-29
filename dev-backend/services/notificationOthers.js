@@ -7,8 +7,13 @@
 async function otherWorkspaceUnread(userId, currentBizId) {
   const { Op, fn, col } = require('sequelize');
   const { Notification, BusinessMember, Client, Business } = require('../models');
+  const mine = (await BusinessMember.findAll({ where: { user_id: userId, removed_at: null }, attributes: ['business_id'], raw: true })).map((r) => Number(r.business_id));
   const grouped = await Notification.findAll({
-    where: { user_id: userId, read_at: null, business_id: { [Op.and]: [{ [Op.ne]: null }, { [Op.ne]: currentBizId }] } },
+    where: {
+      user_id: userId, read_at: null, business_id: { [Op.and]: [{ [Op.ne]: null }, { [Op.ne]: currentBizId }] },
+      // 멤버가 아닌 곳의 메일 알림은 종 목록에서도 빠진다(services/notificationScope) — 세지 않는다
+      [Op.or]: [{ business_id: { [Op.in]: mine } }, { event_kind: { [Op.notIn]: require('./notificationScope').MAIL_KINDS } }],
+    },
     attributes: ['business_id', [fn('COUNT', col('id')), 'unread']],
     group: ['business_id'],
     raw: true,

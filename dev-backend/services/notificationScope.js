@@ -5,6 +5,9 @@
 //   넘기지 않으면 **플랫폼 공지만**: 가장 좁은 쪽으로 떨어진다. 옛 번들은 새로고침 전까지 덜 보일 뿐 섞이지 않고,
 //   워크스페이스가 없는 플랫폼 관리자도 이 모드다. 세 라우트가 이 함수 **하나**를 쓴다(수와 목록이 갈라지지 않게).
 //   단건 읽음(PATCH /:id/read)은 id+user_id 로 주소되는 요청이라 범위를 보지 않는다(설계 C3).
+// 메일 알림(보낸 사람·제목이 실린다)은 활성 멤버에게만 — 멤버였다가 고객이 된 사람의 종에 회사 메일 제목이 남아 있었다(2026-12-29 · D118).
+//   행은 지우지 않는다(다시 멤버가 되면 돌아온다). services/notificationOthers 도 이 목록을 쓴다 — 수와 목록이 갈라지지 않게.
+const MAIL_KINDS = ['mail', 'mail_followup'];
 async function notificationScope(req) {
   const { Op } = require('sequelize');
   const { assertWorkspaceAccess } = require('../middleware/access_scope');
@@ -19,7 +22,9 @@ async function notificationScope(req) {
   const hidden = [];
   if (!(await moduleOnFor(businessId, 'payroll'))) hidden.push('payroll');
   if (!(await moduleOnFor(businessId, 'attendance'))) hidden.push('leave', 'attendance');
+  const { getMemberMenuLevels } = require('../middleware/menu_permission');
+  if (!(await getMemberMenuLevels(businessId, req.user.id))) hidden.push(...MAIL_KINDS);
   if (hidden.length) where.event_kind = { [Op.notIn]: hidden };
   return { where, businessId };
 }
-module.exports = { notificationScope };
+module.exports = { notificationScope, MAIL_KINDS };

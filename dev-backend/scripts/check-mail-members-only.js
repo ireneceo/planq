@@ -54,6 +54,24 @@ const eq = (got, want, msg) => { n++; const ok = JSON.stringify(got) === JSON.st
       }
       eq((await get(u, `/api/businesses/${b.id}/email-threads`)).s, st, `${name}: 메일 목록`);
     }
+    // 멤버일 때 받은 메일 알림은 멤버가 아니면 종 목록·숫자·다른 워크스페이스 숫자에서 빠진다. 다른 알림은 그대로 · 멤버는 그대로
+    const { otherWorkspaceUnread } = require('../services/notificationOthers');
+    for (const [name, u, want] of [['멤버', m1, 2], ['고객', cl, 1]]) {
+      for (const [k, t] of [['mail', '비밀 알림'], ['task', '업무 알림']]) await M.Notification.create({ user_id: u.id, business_id: b.id, event_kind: k, title: t });
+      const l = await get(u, `/api/notifications?business_id=${b.id}&limit=100`);
+      const mineRows = (l.d || []).filter((r) => Number(r.business_id) === b.id);
+      eq([l.s, mineRows.length, l.text.includes('비밀')], [200, want, want === 2], `${name}: 종 목록에 메일 알림`);
+      eq(((await otherWorkspaceUnread(u.id, 0)).find((o) => o.business_id === b.id) || {}).unread, want, `${name}: 다른 워크스페이스에서 본 안 읽은 수`);
+    }
+    // 메일 첨부가 고객 프로젝트에 놓여도 «최근» 에 이름이 안 뜬다
+    const thF = await M.EmailThread.findOne({ where: { account_id: all.id } });
+    const f = await M.File.create({ business_id: b.id, project_id: P[0].id, uploader_id: owner.id, file_name: '비밀.pdf', file_path: '/x/비밀.pdf', file_size: 99999, mime_type: 'application/pdf', storage_provider: 'planq', visibility: 'L3' });
+    const msg = await M.EmailMessage.create({ thread_id: thF.id, business_id: b.id, direction: 'inbound', message_id: `<${Date.now()}@example.invalid>`, from_email: 'a@example.invalid', to_emails: [], sent_at: new Date() });
+    await M.EmailAttachment.create({ message_id: msg.id, file_id: f.id, filename: '비밀.pdf' });
+    for (const [name, u, want] of [['대표', owner, true], ['고객', cl, false]]) {
+      const r = await get(u, `/api/search/recent?business_id=${b.id}&limit=10`);
+      eq([r.s, r.text.includes('비밀.pdf')], [200, want], `${name}: 최근 파일에 메일 첨부`);
+    }
     // 메일에서 온 업무가 고객에게 지정되면 — 업무는 보이되 메일 제목·링크는 안 나간다
     const th = await M.EmailThread.findOne({ where: { account_id: all.id } });
     const task = await M.Task.create({ business_id: b.id, title: '[확인용] 업무', status: 'not_started', assignee_id: cl.id, created_by: owner.id, email_thread_id: th.id });
