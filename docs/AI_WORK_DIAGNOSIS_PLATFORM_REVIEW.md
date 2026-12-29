@@ -30,7 +30,7 @@
 | 음성 설명 | Q note 녹음·받아쓰기·요약(Deepgram) · 여러 기기 녹음 | 녹화 세션에 Q note 세션을 묶는 연결 한 칸 |
 | 업무별 소요 시간 | 포커스 세션(`FocusSession`, 업무 «진행 중» 시간) · 근태 · 주간 보고 박제 | 프로그램 단위 시간(녹화 중에만) |
 | 업무 신호 수집 | 메일(받은·보낸 30일 즉시) · 캘린더 · Q talk · 업무 후보 추출 · 감사/활동 타임라인(`event_stream`) · `work_events` 설계(Phase 2) | — |
-| 진단 숫자 | `scripts/diagnosis-report.js`(오늘 만듦) · 통계 `/insights` · 무료 자가진단 6층 | 화면에서 보는 진단 공간 |
+| 진단 숫자 | `scripts/diagnosis-report.js`(오늘 만듦) · 통계 `/stats/overview` · 무료 자가진단 6층 | 화면에서 보는 진단 공간 |
 | AI 되묻기 | Cue(LLM 게이트웨이 `services/llm.js` · 비용 장부 `cue_usage` · 일일 브레이크) · 설문 시스템 | 진단 질문 흐름 |
 | 보고서 | Q docs 문서·PDF · 리포트 양식(`docs/diagnosis/REPORT_TEMPLATE.md`) | AI 작성기 |
 | 환경 구성 대상 | 부서·팀(`Department`·`Team`) · 업무 템플릿(`TaskTemplate*`) · 반복 업무(rrule, `RECURRING_AUTOMATION_SPEC`) · 컨펌자·결재자 · 메뉴 권한 · 알림 설정 · 메일 분류 기준 | «적용 계획» (만들 것 목록 → 미리보기 → 항목별 승인 → 되돌리기 목록) |

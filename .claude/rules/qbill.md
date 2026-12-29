@@ -96,7 +96,7 @@ paths:
 
 ## 비용·매입 가져오기·통장 입금 대조 (2026-12-28 · `docs/EXPENSE_BANK_MATCH_DESIGN.md` · D119~D121)
 - **비용을 세는 식은 `services/expenseLedger` 한 곳** — 개요·수익성·재무 탭이 같은 함수를 쓴다. 통계 쪽에 새 합계 식을 만들지 않는다. 금액은 부가세 포함, `counted=false` 는 세지 않는다.
-- 비용·고정비·가져오기·통장 대조 문은 전부 대표 전용(`utils/moneyOwner.moneyOwnerOnly`). 분류별 지출은 대표가 아니면 `hideExpenseDetail` 로 비운다(화면·PDF 둘 다, 메일 보고서는 항상).
+- 비용·고정비·가져오기·통장 대조 문은 전부 대표 전용(`utils/moneyOwner.moneyOwnerOnly`). 카테고리별 지출(통계 `/stats/finance`)은 대표가 아니면 `hideExpenseDetail` 로 비운다(화면·PDF 둘 다, 메일 보고서는 항상).
 - **통장 내역은 어디에도 저장·기록하지 않는다** — 표는 multipart 로만 받는다(JSON 본문이면 공용 글자 검사가 앞부분을 로그에 남긴다). 붙여 넣는 칸에 초안 저장을 붙이지 않는다.
 - 입금 확정은 손으로 [결제 완료]와 같은 길(`services/invoicePayments`)만. 같은 입금 줄은 `invoice_payments.bank_ref` 로 두 번 반영을 막는다. 전액일 때만 — 부분 입금은 «금액 다름».
 - «확실» 만 미리 고른다. 후보·묶음은 사람이 고른다.

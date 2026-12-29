@@ -1,5 +1,7 @@
 # `/insights` (통계·분석) 페이지 설계서
 
+> ★ **지금 화면 주소는 `/stats/<탭>`** (예: 비용·재무 `/stats/finance`). `/insights` 는 공개 소개 글 페이지다 — 아래 본문의 `/insights` 는 2026-04 초기 설계의 옛 주소(2026-12-29).
+
 > 작성: 2026-04-30 · 대상: PlanQ B2B SaaS · 임원급(30년차 PM + 글로벌 컨설턴트 + UI/UX) 통합 설계
 > 정합 문서: `docs/FINANCIAL_REPORTS_SPEC.md` (이미 정의된 골격을 충실히 흡수 + 운영가능 수준으로 구체화), `docs/Q_BILL_SIGNATURE_DESIGN.md` (Q Bill 9주 계획)
 > 기존 `routes/insights.js` 는 Cue 능동 카드 (인박스 알림) 용도라 **`/api/insights/*` 가 아닌 `/api/stats/*` 네임스페이스를 신설** — 충돌 회피 + 의미 분리

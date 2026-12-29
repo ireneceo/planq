@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
@@ -23,7 +23,7 @@ interface Data {
   // category 는 내부 코드(rent·project_travel…), category_label 은 서버가 요청자 언어로 붙인 라벨.
   // 코드를 그대로 그리면 화면에 `project_saas` 가 보인다 — 표시는 언제나 label 우선.
   expenses_by_category: { category: string; amount: number; category_label?: string }[];
-  expenses_hidden?: boolean;   // 분류별 지출은 대표에게만 — 서버가 비워 보낸다
+  expenses_hidden?: boolean;   // 카테고리별 지출은 대표에게만 — 서버가 비워 보낸다
   insights: { severity: string; title: string; value: string; hint?: string; action_label?: string; action_link?: string }[];
 }
 
@@ -105,15 +105,7 @@ const FinanceTab: React.FC<{ businessId: number; range: RangePreset; segment?: S
             {!data.expenses_hidden && <ExpenseLink type="button" data-testid="finance-add-expense" onClick={() => navigate('/bills?tab=expenses')}>{t('finance.chart.expenses.add')}</ExpenseLink>}
           </ChartEmpty>
         ) : (
-          <ResponsiveContainer width="100%" height={320}>
-            <BarChart data={expenseRows.slice(0, 10)} margin={{ top: 16, right: 24, bottom: 8, left: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-              <XAxis dataKey="category_label" tick={{ fontSize: '0.6875rem', fill: '#64748B' }} />
-              <YAxis width="auto" tick={{ fontSize: '0.6875rem', fill: '#64748B' }} tickFormatter={(v) => fmtMoneyAxis(v, home, isPhone)} />
-              <Tooltip formatter={(v) => fmtMoney(typeof v === 'number' ? v : Number(v), home)} />
-              <Bar dataKey="amount" name={t('finance.chart.expenses.bar', '금액') as string} fill="#F43F5E" />
-            </BarChart>
-          </ResponsiveContainer>
+          <ExpenseBars rows={expenseRows.slice(0, 10)} home={home} isPhone={isPhone} />
         )}
       </ChartCard>
 
@@ -154,5 +146,39 @@ const FinanceTab: React.FC<{ businessId: number; range: RangePreset; segment?: S
 };
 
 export default FinanceTab;
+
+const TICK = { fontSize: '0.6875rem', fill: '#64748B' };
+const NAME_W = 132;   // 눕혔을 때 이름 칸 — 넘으면 줄이 바뀐다
+/** 글자 폭(px) — 축 이름이 나란히 들어가는지 잰다 */
+const textWidth = (s: string) => {
+  const c = document.createElement('canvas').getContext('2d');
+  if (!c) return s.length * 11;
+  c.font = `${0.6875 * parseFloat(getComputedStyle(document.documentElement).fontSize)}px ${getComputedStyle(document.body).fontFamily}`;
+  return c.measureText(s).width;
+};
+
+/** 지출 막대 — 이름은 하나도 빠지지 않는다. 나란히 다 안 들어가면(폰·항목 많음) 막대를 눕혀 이름을 왼쪽에 둔다.
+ *  recharts 는 겹치는 축 이름을 말없이 빼서 폰에서 세 번째 막대가 이름 없이 떴다(2026-12-29). */
+const ExpenseBars: React.FC<{ rows: { category_label: string; amount: number }[]; home: string; isPhone: boolean }> = ({ rows, home, isPhone }) => {
+  const { t } = useTranslation('insights');
+  const [width, setWidth] = useState(0);
+  const nameMax = useMemo(() => Math.max(0, ...rows.map((r) => textWidth(r.category_label))), [rows]);
+  const flat = width > 0 && nameMax + 8 > (width - 110) / rows.length;   // 110 = 금액 축 + 좌우 여백
+  const money = (v: number) => fmtMoneyAxis(v, home, isPhone);
+  return (
+    <div data-testid="finance-expense-chart" data-flat={flat ? '1' : '0'}>
+      <ResponsiveContainer width="100%" height={flat ? Math.max(180, rows.length * 44 + 48) : 320} onResize={(w) => setWidth(w)}>
+        <BarChart key={flat ? 'flat' : 'up'} data={rows} layout={flat ? 'vertical' : 'horizontal'} margin={{ top: 16, right: 24, bottom: 8, left: 8 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+          {flat ? <XAxis type="number" tick={TICK} tickFormatter={money} /> : <XAxis dataKey="category_label" interval={0} tick={TICK} />}
+          {flat ? <YAxis type="category" dataKey="category_label" interval={0} width={Math.min(NAME_W, Math.ceil(nameMax) + 16)} tick={TICK} />
+            : <YAxis width="auto" tick={TICK} tickFormatter={money} />}
+          <Tooltip formatter={(v) => fmtMoney(typeof v === 'number' ? v : Number(v), home)} />
+          <Bar dataKey="amount" name={t('finance.chart.expenses.bar', '금액') as string} fill="#F43F5E" maxBarSize={flat ? 22 : undefined} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+};
 
 const ExpenseLink = styled.button`display: block; margin: 8px auto 0; border: none; background: none; padding: 0; color: #0F766E; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer;`;

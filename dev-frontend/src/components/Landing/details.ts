@@ -41,7 +41,7 @@ export const DETAILS: Detail[] = [
   { id: 'installments', area: 'bill', help: 'issue-invoice', app: '/bills' },
   { id: 'autoAttend', area: 'bill', help: 'clock-in-out', app: '/attendance' },
   { id: 'leave', area: 'bill', help: 'request-leave', app: '/attendance' },
-  { id: 'profitHour', area: 'bill', help: 'project-profitability', app: '/insights' },
+  { id: 'profitHour', area: 'bill', help: 'project-profitability', app: '/stats/profit' },
   { id: 'badgeSum', area: 'bill', app: '/inbox' },
 ];
 

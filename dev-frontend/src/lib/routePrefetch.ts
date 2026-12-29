@@ -24,7 +24,7 @@ const ROUTE_PREFETCH: Record<string, () => Promise<unknown>> = {
   '/files': () => import('../pages/QFile/QFilePage'),
   '/bills': () => import('../pages/QBill/QBillPage'),
   '/personal-vault': () => import('../pages/PersonalVault/PersonalVaultPage'),
-  '/insights': () => import('../pages/Insights/InsightsPage'),
+  '/stats': () => import('../pages/Insights/InsightsPage'),   // 화면 주소는 /stats/<탭> — /insights 는 공개 소개 글
   '/profile': () => import('../pages/Profile/ProfilePage'),
   // 경로가 아닌 큰 조각 — 링크로는 안 걸리고 idle 순서에만 쓴다(@ 로 시작)
   '@task-drawer': () => import('../components/QTask/TaskDetailDrawer'),

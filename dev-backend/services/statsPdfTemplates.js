@@ -78,7 +78,7 @@ const T = {
       total_cost: 'Total cost', margin_pct: 'Margin', receivable: 'Receivables', overhead: 'Overhead allocated',
       visitors: 'Visitors', requested: 'Requests', confirmed: 'Confirmed', registered: 'Registered clients',
     },
-    chart: { trend12: 'Revenue & profit, last 12 months', costTrend: 'Revenue, cost & profit, last 12 months', funnel: 'Tasks by status', utilDist: 'Utilization distribution', expenses: 'Spending by category', entryFunnel: 'Entry funnel', categories: 'Top categories' },
+    chart: { trend12: 'Revenue & profit, last 12 months', costTrend: 'Revenue, cost & profit, last 12 months', funnel: 'Tasks by status', utilDist: 'Utilization distribution', expenses: 'Expenses by category', entryFunnel: 'Entry funnel', categories: 'Top categories' },
     series: { revenue: 'Revenue', profit: 'Profit', cost: 'Cost' },
     status: { not_started: 'Not started', in_progress: 'In progress', reviewing: 'In review', on_hold: 'On hold', completed: 'Completed', canceled: 'Canceled' },
     util: { under60: 'Under 60%', normal: '60–90%', over90: '90–100%', over100: 'Over 100%' },

@@ -274,7 +274,7 @@
         "title": "Expenses by category",
         "empty": "Will appear once expenses & overhead are registered",
         "bar": "Amount",
-        "hidden": "Spending by category is visible to the owner only",
+        "hidden": "Expenses by category are visible to the owner only",
         "add": "Add expenses"
       }
     },
