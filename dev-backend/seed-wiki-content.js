@@ -424,8 +424,8 @@ const ARTICLES = [
         'Requests appear in the host\'s To-do as «Consultation request» and on the calendar with a dashed outline and a «Request» tag. Approve, propose another time, or decline from the event details. Each action emails the customer, so a dialog first shows you the address.'),
       s('확정되면 고객에게 **일정 파일(.ics)** 이 담긴 메일이 갑니다. 상담이 끝나면 고객 상세의 상담 기록에 한 줄이 자동으로 남습니다.',
         'Once confirmed, the customer receives an email with a calendar file (.ics). After the consultation ends, a line is added to the customer\'s consultation history automatically.'),
-      s('로그인한 고객은 **«홈»** 에서 같은 안내·상담 예약·내 문의를 보고, 프로젝트와 청구로 이어서 갑니다.',
-        'Signed-in customers see the same intro, booking and requests on their «Home», with links to their projects and bills.'),
+      s('로그인한 고객은 맨 위 **«회사 소개»** 메뉴에서 회사 소개·서비스·연락처를 보고, 문의하기·상담 예약을 하거나 프로젝트와 청구서로 이어서 갑니다. [링크 공유] 로 이 회사 페이지를 다른 사람에게 보낼 수도 있습니다(공개 주소나 고객 창구 링크가 켜져 있을 때). 소개글을 쓰지 않아도 업종·서비스 이름으로 짧은 소개가 저절로 나옵니다.',
+        'Signed-in customers see your intro, services and contact details under «Company» at the top of the menu, where they can contact you, book a consultation, or go on to their projects and invoices. They can also pass your page on with [Share link] (when your public page or customer entry link is on). If you haven\'t written an introduction, a short one appears automatically from your industry and service names.'),
       note('한 사람만 막으려면 고객 창구 카드의 방문자 목록에서 [막기] 를 누릅니다. 막힌 사람은 이메일을 다시 확인해도 들어올 수 없고, 대화 기록은 남습니다.',
         'To block one person, click [Block] next to them in the visitor list on the entry card. They can\'t get back in by verifying again, and the conversation history is kept.'),
       // 2026-11-20 3e2e08e1·8fb0ddf8·1397e649 — 워크스페이스 공개 페이지
