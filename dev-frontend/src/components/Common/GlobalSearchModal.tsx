@@ -14,6 +14,7 @@ import { useWorkspaceCue } from '../../hooks/useWorkspaceCue';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import { visibleNavMenus, SECTION_LABEL_KEY, type NavMenuEntry } from '../../config/navMenus';
 import Spinner from './Spinner';
+import { QHELPER_CLOSE_EVENT } from '../../utils/landingMenu';
 import { askCue } from '../../utils/cueAsk';
 import { useCueChat, cueActionDeepLink } from '../../hooks/useCueChat';
 import CueTurnList from './CueTurnList';
@@ -164,6 +165,12 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
 
   useBodyScrollLock(open);
   useEscapeStack(open, onClose);
+  // 여기서 물은 Cue 가 폰에서 다른 화면을 열면 검색창이 덮지 않게 닫는다(utils/cueOpenTarget)
+  useEffect(() => {
+    if (!open) return;
+    window.addEventListener(QHELPER_CLOSE_EVENT, onClose);
+    return () => window.removeEventListener(QHELPER_CLOSE_EVENT, onClose);
+  }, [open, onClose]);
 
   useEffect(() => { if (open) setTimeout(() => inputRef.current?.focus(), 50); }, [open]);
   useEffect(() => { if (!open) { setQuery(''); setResult({}); } }, [open]);

@@ -142,4 +142,5 @@ paths:
 - 도구 `open_screen` 은 앱 안 Cue 전용이다(`services/cueOpenScreen` — 외부 AI 목록·실행 문에 없음). 서버는 **정해진 키 + 메뉴 권한**만 보고, 여는 일은 화면 `utils/cueOpenTarget`(우하단 버튼·사이드바와 같은 함수)이 한다. 주소를 모델이 쓰게 하지 않는다.
 - 메뉴를 더하거나 역할·권한 키를 바꾸면 `SCREENS` 도 같이 — 가드 `--category=menuname` 이 `navMenus.ts` 와 대조한다.
 - 저절로 여는 것은 **방금 받은 답 한 번**뿐(기록에서 읽은 턴은 단추만). 브라우저가 새 창을 막을 수 있어 답에 «열었어요» 라고 쓰지 않는다.
-- 검사: `node dev-backend/scripts/check-cue-open-screen.js` · 실제 화면 `node scripts/e2e/cue-open-screen-canary.js`(AI 3회).
+- 검사: `node dev-backend/scripts/check-cue-open-screen.js` · 실제 화면 `node scripts/e2e/cue-open-screen-canary.js`(AI 7회 · `PART=phone` 폰만).
+- 폰·앱은 새 창이 없어 같은 화면이 옮겨 간다 — `openCuePopout` 이 옮긴 뒤 `closeQhelper()` 로 Cue 서랍·전체 검색창을 닫는다. 검사는 주소가 아니라 «화면이 보이고 서랍이 덮지 않는다» 로 잰다(2026-12-29).

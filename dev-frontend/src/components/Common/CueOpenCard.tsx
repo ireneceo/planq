@@ -5,7 +5,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import type { CueActionResult } from './CueActionCard';
-import { CUE_POPOUTS, claimAutoOpen, cueMenuTarget, openCuePopout } from '../../utils/cueOpenTarget';
+import { CUE_POPOUTS, claimAutoOpen, cueMenuTarget, cueOpensWindow, openCuePopout } from '../../utils/cueOpenTarget';
 
 interface Props { target: string; autoAt?: number; onOpen: (r: CueActionResult) => void }
 
@@ -25,7 +25,7 @@ export default function CueOpenCard({ target, autoAt, onOpen }: Props) {
   };
   useEffect(() => {
     if (!claimAutoOpen(autoAt)) return;
-    if (tool && !navigator.userActivation?.isActive) { setState('blocked'); return; }   // 지금 열면 막힌다 — 누르게 한다
+    if (tool && cueOpensWindow() && !navigator.userActivation?.isActive) { setState('blocked'); return; }   // 지금 열면 막힌다 — 누르게 한다
     open();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoAt]);
