@@ -203,3 +203,30 @@ export async function bindNativePushTapEarly(): Promise<void> {
     await PushNotifications.addListener('pushNotificationActionPerformed', handleTap);
   } catch { /* 플러그인 미가용(웹) — 무시 */ }
 }
+
+/**
+ * 앱에서 이미 읽은 알림을 휴대폰 알림창에서도 지운다(fb#484).
+ *   안드로이드(삼성)는 아이콘 숫자를 «알림창에 남은 알림 수» 로 그린다 — 안 지우면 앱은 0 인데 아이콘만 1 이다.
+ *   무엇이 읽힌 것인지는 서버가 가른다(services/notificationTray). 안 읽은 알림은 건드리지 않는다.
+ */
+export async function syncTray(): Promise<void> {
+  if (!getAccessToken()) return;
+  try {
+    const { PushNotifications } = await import('@capacitor/push-notifications');
+    const { notifications } = await PushNotifications.getDeliveredNotifications();
+    const shown = notifications.filter((n) => n.title);
+    if (!shown.length) return;
+    const r = await apiFetch('/api/notifications/tray-check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ titles: shown.map((n) => String(n.title)) }),
+    });
+    const j = await r.json();
+    if (!j.success) return;
+    const clear = new Set<string>(j.data?.clear || []);
+    // 안드로이드는 id + tag 로 지운다. tag 가 없으면 칸을 빼야 한다(빈 값이면 다른 알림으로 본다).
+    const gone = shown.filter((n) => clear.has(String(n.title)))
+      .map((n) => ({ id: n.id, ...(n.tag ? { tag: n.tag } : {}) } as typeof n));
+    if (gone.length) await PushNotifications.removeDeliveredNotifications({ notifications: gone });
+  } catch { /* 플러그인 미가용·네트워크 — 다음에 앱을 열 때 다시 */ }
+}

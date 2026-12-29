@@ -9,6 +9,7 @@ paths:
   - "dev-frontend/src/pages/Dashboard/**"
   - "dev-frontend/src/pages/QTask/**"
   - "dev-frontend/src/services/**"
+  - "dev-backend/services/notificationTray.js"
 ---
 
 <!-- CLAUDE.md 에서 옮긴 규칙 (2026-10-23). 이 경로의 파일을 읽거나 고칠 때 자동으로 실린다. 문장은 옮기기만 했다. -->
@@ -77,3 +78,13 @@ paths:
 ---
 
 > **이어지는 업무 두 갈래 (2026-12-22, D75)** — `baton_ready`(내 차례) · `baton_next_waiting`(다음 사람이 기다림)은 `services/todo/batonBucket.js` 가 `collectTasks` 맨 끝에서 더한다. type `task` 라 total·Q task 배지·`get_attention_items` 가 저절로 같은 숫자다(따로 더하지 않는다). 이미 다른 버킷에 있는 업무는 새 줄 대신 그 줄 설명에 덧붙인다(한 업무 = 한 버킷). 고객에게는 만들지 않는다.
+
+## 휴대폰 알림창 — 앱에서 읽은 알림은 거기서도 지운다 (2026-12-29 · fb#484)
+
+> 고객: *"앱내부 알림 없을때, 스마트폰 아이콘에선 1개 알림표시되는 상황 입니다."*(갤럭시 폴드)
+
+- **삼성은 아이콘 숫자를 «알림창에 남은 알림 수» 로 그린다** — `useGlobalBadge` 가 0 을 세워도 알림창에 남아 있으면 숫자가 남는다. 그래서 숫자가 아니라 알림창을 맞춘다.
+- 지우는 문은 `nativePush.syncTray` 하나, 때는 `hooks/useTraySync`(앱을 열거나 돌아올 때 · 여기서 읽을 때 · 다른 기기에서 읽은 소켓). 판정은 서버 `services/notificationTray`(본인 행만 · 읽기만).
+- **안 읽은 알림은 지우지 않는다.** 확인 필요 0 이어도 종에 안 읽은 것이 있으면 아이콘에 남는다(정상). 통째로 비우기(`removeAllDelivered`)를 쓰지 않는다.
+- 앱이 꺼져 있는 동안 PC 에서 읽은 것은 **폰에서 앱을 열 때** 맞는다. 꺼진 채로 맞추려면 조용한 푸시가 필요하다(아이폰 서버만 · 안드로이드 새 앱 빌드) — 별도 일.
+- 푸시 제목과 알림 행 제목이 같다는 데 기댄다 — `notify()` 에서 푸시 제목만 따로 바꾸지 않는다. 회귀 `--suite traysync`.

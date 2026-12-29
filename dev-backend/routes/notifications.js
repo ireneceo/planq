@@ -453,6 +453,9 @@ router.get('/unread-count', authenticateToken, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// audit-exempt: 읽기만 한다 — 휴대폰 알림창에 남은 것 중 이미 읽은 것 고르기(services/notificationTray)
+router.post('/tray-check', authenticateToken, require('../services/notificationTray').trayCheck);
+
 // PATCH /api/notifications/:id/read
 router.patch('/:id/read', authenticateToken, async (req, res, next) => {
   try {
