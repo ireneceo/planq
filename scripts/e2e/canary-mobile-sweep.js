@@ -84,6 +84,9 @@ function chromeProbe() {
     if (!vis(el)) continue;
     const r = el.getBoundingClientRect();
     if (r.width < vw * 0.6 || r.height < 80) continue;
+    // 옆으로만 미는 표 상자는 본문 상자가 아니다 — overflow-x:auto 만 줘도 계산값 overflow-y 가 auto 로 나와, 고객이 17줄로 늘자
+    //   표(944px)가 페이지 본문보다 크게 잡혀 «크롬 52%» 로 오판했다(2026-12-29 /sale?tab=clients). 세로로 안 밀리는 가로 상자만 뺀다.
+    if (el.scrollWidth > el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1) continue;
     const area = r.width * Math.min(r.height, vh);
     if (area > bestArea) { bestArea = area; best = el; }
   }
