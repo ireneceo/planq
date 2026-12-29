@@ -14,7 +14,7 @@ import { useVisibilityRefresh } from '../../../hooks/useVisibilityRefresh';
 import MemberDays from './MemberDays';
 import { Dot } from './OnlineCard';
 import type { PeopleData, PersonRow } from './peopleTypes';
-import { Card, CardTitle, Dim, ErrLine, Hint, NARROW, Note, Sub, Tag, TitleRow, excludedKey, scopeQs, type Scope } from './kit';
+import { Card, CardTitle, Dim, ErrLine, Hint, NARROW, NameRow, NameText, Note, Sub, Tag, Tags, TitleRow, excludedKey, scopeQs, type Scope } from './kit';
 
 const shade = (v: number) => (v >= 6 ? '#0f766e' : v >= 3 ? '#14b8a6' : '#5eead4');
 
@@ -99,11 +99,15 @@ export default function DailyTab({ days, scope }: { days: number; scope: Scope }
                     <Tr key={k} $on={pick === k}>
                       <NameTd>
                         <NameBtn type="button" onClick={() => setPick(pick === k ? null : k)} data-testid={`us-daily-row-${p.business_id}-${p.user_id}`}>
-                          <NameLine title={`${t(`usageStats.online.${p.state}`)} · ${nameOf(p)}`}>
-                            <Dot $s={p.state} />{nameOf(p)}
-                            {p.role && <Tag>{t(`usageStats.role.${p.role}`, { defaultValue: p.role })}</Tag>}
-                            {p.excluded && <Tag>{t(excludedKey(p.excluded))}</Tag>}
-                          </NameLine>
+                          <NameRow title={`${t(`usageStats.online.${p.state}`)} · ${nameOf(p)}`}>
+                            <NameText><Dot $s={p.state} />{nameOf(p)}</NameText>
+                            {(p.role || p.excluded) && (
+                              <Tags>
+                                {p.role && <Tag>{t(`usageStats.role.${p.role}`, { defaultValue: p.role })}</Tag>}
+                                {p.excluded && <Tag>{t(excludedKey(p.excluded))}</Tag>}
+                              </Tags>
+                            )}
+                          </NameRow>
                           <Sub>{p.ws_name || t('usageStats.unnamed', { id: p.business_id })}{p.last_at ? ` · ${tf.formatDate(p.last_at)}` : ''}</Sub>
                         </NameBtn>
                       </NameTd>
@@ -158,7 +162,6 @@ const NameTd = styled.td`${cell} position: sticky; left: 0; z-index: 1; box-shad
   width: 220px; max-width: 220px; ${NARROW} { width: 136px; max-width: 136px; }`;
 const NameBtn = styled.button`display: flex; flex-direction: column; width: 100%; min-width: 0; padding: 6px 8px 6px 4px; border: none; background: transparent;
   text-align: left; font: inherit; cursor: pointer; &:focus-visible { outline: 2px solid #14b8a6; outline-offset: -2px; }`;
-const NameLine = styled.span`color: #334155; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
 const NumTd = styled.td`${cell} text-align: right; color: #0f172a; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap;`;
 const DayTd = styled.td`${cell} > span { margin: 0 auto; }`;
 const Box = styled.span<{ $c: string; $before?: boolean }>`display: block; width: 18px; aspect-ratio: 1; border-radius: 4px; background: ${(p) => p.$c};

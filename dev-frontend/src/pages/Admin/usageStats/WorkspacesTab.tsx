@@ -12,7 +12,7 @@ import OnlineCard, { type OnlineData } from './OnlineCard';
 import TodayPeople from './TodayPeople';
 import { useDur } from './charts';
 import {
-  Card, CardTitle, Defs, Dim, Muted, beforeActive, ErrLine, Head, HideNarrow, Hint, Key, LinkBtn, Note, Num, RowBtn, Stat, StatLabel, StatNum, Stats, Sub, Tag, TitleRow, Who, n, pct,
+  Card, CardTitle, Defs, Dim, Muted, beforeActive, ErrLine, Head, HideNarrow, Hint, LinkBtn, NameRow, NameText, Note, Num, RowBtn, Stat, StatLabel, StatNum, Stats, Sub, Tag, Tags, TitleRow, Who, n, pct,
   excludedKey, scopeQs, sortRows, type Scope, type SortDir,
 } from './kit';
 import SortHead, { nextSort } from './SortHead';
@@ -132,11 +132,15 @@ export default function WorkspacesTab({ days, scope }: { days: number; scope: Sc
               <RowBtn key={r.business_id} type="button" $cols={COLS} $narrow={NARROW_COLS} $on={open === r.business_id}
                 onClick={() => (open === r.business_id ? setOpen(null) : openMembers(r.business_id))} data-testid={`us-ws-row-${r.business_id}`}>
                 <Who>
-                  <Key $muted={r.deleted} title={label(r)}>
-                    {label(r)}
-                    {r.deleted && <Tag $tone="red">{t('usageStats.deleted')}</Tag>}
-                    {r.excluded && <Tag title={t(`usageStats.excludedWhy.${r.excluded}`, { defaultValue: '' }) as string}>{t(excludedKey(r.excluded))}</Tag>}
-                  </Key>
+                  <NameRow title={label(r)}>
+                    <NameText $muted={r.deleted}>{label(r)}</NameText>
+                    {(r.deleted || r.excluded) && (
+                      <Tags>
+                        {r.deleted && <Tag $tone="red">{t('usageStats.deleted')}</Tag>}
+                        {r.excluded && <Tag title={t(`usageStats.excludedWhy.${r.excluded}`, { defaultValue: '' }) as string}>{t(excludedKey(r.excluded))}</Tag>}
+                      </Tags>
+                    )}
+                  </NameRow>
                   <Sub>{t('usageStats.ws.created', { date: day(r.created_at) })}{r.plan ? ` · ${r.plan}` : ''}</Sub>
                 </Who>
                 <Num title={t('usageStats.ws.peopleTitle', { active: r.active_people, joined: r.members_joined }) as string}>{n(r.active_people)}/{n(r.members_joined)}</Num>

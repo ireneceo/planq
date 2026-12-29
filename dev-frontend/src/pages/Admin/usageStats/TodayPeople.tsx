@@ -9,7 +9,7 @@ import { apiFetch } from '../../../contexts/AuthContext';
 import { useDur } from './charts';
 import { Dot } from './OnlineCard';
 import type { PeopleData } from './peopleTypes';
-import { Card, CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, Key, Muted, Num, RowBtn, Sub, Tag, TitleRow, Who, excludedKey, scopeQs, type Scope } from './kit';
+import { Card, CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, Muted, NameRow, NameText, Num, RowBtn, Sub, Tag, Tags, TitleRow, Who, excludedKey, scopeQs, type Scope } from './kit';
 
 const REFRESH_MS = 60 * 1000;
 const SHOW = 100;
@@ -67,12 +67,15 @@ export default function TodayPeople({ days, scope, open, onOpen }: { days: numbe
             <RowBtn key={`${p.business_id}:${p.user_id}`} type="button" $cols={COLS} $narrow={NARROW_COLS} $on={open === p.business_id}
               onClick={() => onOpen(p.business_id)} data-testid={`us-today-row-${p.business_id}-${p.user_id}`}>
               <Who>
-                <Key title={`${t(`usageStats.online.${p.state}`)} · ${p.name || ''}`}>
-                  <Dot $s={p.state} />
-                  {p.name || t('usageStats.members.noName', { id: p.user_id })}
-                  {p.role && <Tag>{t(`usageStats.role.${p.role}`, { defaultValue: p.role })}</Tag>}
-                  {p.excluded && <Tag>{t(excludedKey(p.excluded))}</Tag>}
-                </Key>
+                <NameRow title={`${t(`usageStats.online.${p.state}`)} · ${p.name || ''}`}>
+                  <NameText><Dot $s={p.state} />{p.name || t('usageStats.members.noName', { id: p.user_id })}</NameText>
+                  {(p.role || p.excluded) && (
+                    <Tags>
+                      {p.role && <Tag>{t(`usageStats.role.${p.role}`, { defaultValue: p.role })}</Tag>}
+                      {p.excluded && <Tag>{t(excludedKey(p.excluded))}</Tag>}
+                    </Tags>
+                  )}
+                </NameRow>
                 <Sub>
                   {p.ws_name || t('usageStats.unnamed', { id: p.business_id })}
                   {p.today?.platforms.length ? ` · ${p.today.platforms.map(pf).join('·')}` : ''}

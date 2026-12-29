@@ -38,6 +38,12 @@ export const Num = styled.span<{ $strong?: boolean }>`color: #0f172a; font-weigh
 export const Tag = styled.span<{ $tone?: 'gray' | 'red' | 'amber' }>`display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; font-size: 0.625rem; font-weight: 600; vertical-align: middle;
   background: ${(p) => (p.$tone === 'red' ? '#fee2e2' : p.$tone === 'amber' ? '#fef3c7' : '#f1f5f9')};
   color: ${(p) => (p.$tone === 'red' ? '#b91c1c' : p.$tone === 'amber' ? '#b45309' : '#64748b')};`;
+// 이름 + 꼬리표 한 줄 — 이름만 줄고(말줄임) 꼬리표는 늘 온전하다. 자리가 없으면 꼬리표가 다음 줄로 내려간다.
+//   꼬리표를 말줄임 상자(Key·NameText) 안에 넣지 않는다 — 긴 이름 뒤에서 통째로 잘렸다(2026-12-29).
+export const NameRow = styled.span`display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0;`;
+export const NameText = styled(Key)`flex: 1 1 88px; max-width: max-content;`;
+export const Tags = styled.span`display: flex; flex-wrap: wrap; gap: 2px 4px; min-width: 0; max-width: 100%;
+  > ${Tag} { margin-left: 0; max-width: 100%; box-sizing: border-box; }`;
 export const BarTrack = styled.div`height: 8px; background: #f1f5f9; border-radius: 4px; overflow: hidden; display: flex;`;
 export const BarSeg = styled.div<{ $c: string; $w: number }>`height: 100%; width: ${(p) => p.$w}%; background: ${(p) => p.$c};`;
 

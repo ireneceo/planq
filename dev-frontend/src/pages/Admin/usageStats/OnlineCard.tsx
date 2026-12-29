@@ -7,7 +7,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../../contexts/AuthContext';
 import { useTimeFormat } from '../../../hooks/useTimeFormat';
-import { Card, CardTitle, Dim, ErrLine, Hint, Tag, TitleRow, excludedKey } from './kit';
+import { Card, CardTitle, Dim, ErrLine, Hint, NameRow, NameText, Tag, Tags, TitleRow, excludedKey } from './kit';
 
 export type OnlineState = 'active' | 'idle';
 export interface OnlinePerson { user_id: number; name: string | null; role: string | null; state: OnlineState; platforms: Array<{ platform: string; state: OnlineState }>; last_active_at: string | null; menu: string | null; excluded?: string | null }
@@ -50,8 +50,8 @@ export default function OnlineCard({ onData }: { onData?: (d: OnlineData) => voi
           {data.workspaces.map((w) => (
             <Ws key={w.business_id} data-testid={`us-online-ws-${w.business_id}`}>
               <WsName title={w.name || ''}>
-                {w.name || t('usageStats.unnamed', { id: w.business_id })}
-                {w.excluded && <Tag>{t(excludedKey(w.excluded))}</Tag>}
+                <NameText>{w.name || t('usageStats.unnamed', { id: w.business_id })}</NameText>
+                {w.excluded && <Tags><Tag>{t(excludedKey(w.excluded))}</Tag></Tags>}
                 <WsCount>{t('usageStats.online.wsCount', { active: w.active, idle: w.idle })}</WsCount>
               </WsName>
               <People>
@@ -84,9 +84,10 @@ export const Dot = styled.span<{ $s: OnlineState | 'off' }>`display: inline-bloc
 const Count = styled.span`margin-left: 8px; font-weight: 500; color: #475569;`;
 const List = styled.div`display: flex; flex-direction: column; gap: 10px;`;
 const Ws = styled.div`display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid #f1f5f9; &:last-child { border-bottom: none; padding-bottom: 0; }`;
-const WsName = styled.div`font-size: 0.8125rem; font-weight: 600; color: #334155; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
-const WsCount = styled.span`margin-left: 8px; font-size: 0.6875rem; font-weight: 400; color: #94a3b8;`;
+const WsName = styled(NameRow)`font-size: 0.8125rem; font-weight: 600;`;
+const WsCount = styled.span`font-size: 0.6875rem; font-weight: 400; color: #94a3b8; white-space: nowrap;`;
 const People = styled.div`display: flex; flex-wrap: wrap; gap: 6px;`;
-const Chip = styled.span`display: inline-flex; align-items: center; max-width: 100%; padding: 4px 10px; border: 1px solid #e2e8f0; border-radius: 999px; background: #fff; font-size: 0.75rem; min-width: 0;`;
-const ChipName = styled.span`color: #0f172a; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;`;
+const Chip = styled.span`display: inline-flex; align-items: center; max-width: 100%; padding: 4px 10px; border: 1px solid #e2e8f0; border-radius: 999px; background: #fff; font-size: 0.75rem; min-width: 0;
+  > ${Tag} { flex-shrink: 0; white-space: nowrap; }`;
+const ChipName = styled.span`min-width: 0; color: #0f172a; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;`;
 const ChipSub = styled.span`margin-left: 6px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;`;

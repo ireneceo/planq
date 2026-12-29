@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../../contexts/AuthContext';
 import { useTimeFormat } from '../../../hooks/useTimeFormat';
 import { useVisibilityRefresh } from '../../../hooks/useVisibilityRefresh';
-import { Card, CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, Key, LinkBtn, Muted, Num, RowBtn, Sub, Tag, TitleRow, Who, beforeActive, n, pct } from './kit';
+import { Card, CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, LinkBtn, Muted, NameRow, NameText, Num, RowBtn, Sub, Tag, Tags, TitleRow, Who, beforeActive, n, pct } from './kit';
 import { HourBand, useDur } from './charts';
 import { Dot, type OnlineData } from './OnlineCard';
 import MemberDays from './MemberDays';
@@ -92,11 +92,16 @@ export default function MembersPanel({ businessId, days, online, onClose }: { bu
               <RowBtn key={m.user_id} type="button" $cols={COLS} $narrow={NARROW_COLS} $on={pick === m.user_id}
                 onClick={() => setPick(pick === m.user_id ? null : m.user_id)} data-testid={`us-member-row-${m.user_id}`}>
                 <Who>
-                  <Key title={`${m.name || ''} · ${t(`usageStats.online.${stateOf(m.user_id)}`)}`}>
-                    <Dot $s={stateOf(m.user_id)} data-testid={`us-member-dot-${m.user_id}`} data-state={stateOf(m.user_id)} />
-                    {m.name || t('usageStats.members.noName', { id: m.user_id })}<Tag>{roleLabel(m.role)}</Tag>
-                    {m.platform_admin && <Tag title={t('usageStats.excludedWhy.platform_admin') as string} data-testid={`us-member-admin-${m.user_id}`}>{t('usageStats.members.adminTag')}</Tag>}
-                  </Key>
+                  <NameRow title={`${m.name || ''} · ${t(`usageStats.online.${stateOf(m.user_id)}`)}`}>
+                    <NameText>
+                      <Dot $s={stateOf(m.user_id)} data-testid={`us-member-dot-${m.user_id}`} data-state={stateOf(m.user_id)} />
+                      {m.name || t('usageStats.members.noName', { id: m.user_id })}
+                    </NameText>
+                    <Tags>
+                      <Tag>{roleLabel(m.role)}</Tag>
+                      {m.platform_admin && <Tag title={t('usageStats.excludedWhy.platform_admin') as string} data-testid={`us-member-admin-${m.user_id}`}>{t('usageStats.members.adminTag')}</Tag>}
+                    </Tags>
+                  </NameRow>
                   <Sub title={todo.map((s) => td(`onboarding.step.${s.key}.label`)).join(', ')}>
                     {todo.length ? t('usageStats.members.todo', { list: todo.slice(0, 3).map((s) => td(`onboarding.step.${s.key}.label`)).join(', '), count: todo.length })
                       : t('usageStats.members.allDone')}
