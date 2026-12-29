@@ -1299,7 +1299,21 @@
     "shiftApply": "Shift",
     "shiftHint": "Use a negative number to pull earlier (e.g. -2)",
     "shiftNegative": "Cannot move before day one.",
-    "normalized": "Saved with the earliest date as day one."
+    "normalized": "Saved with the earliest date as day one.",
+    "srcTemplate": "Templates",
+    "srcProject": "Other projects",
+    "projSearchPh": "Search projects (name, client)",
+    "projLoading": "Loading projects...",
+    "projEmpty": "No other project has tasks to bring in.",
+    "projHint": "Brings in the tasks and dates of the project you pick. No need to save a template, and the original project stays as is.",
+    "projExcludeDone": "Leave out completed and canceled tasks",
+    "projUndated": "{{n}} undated {{n, plural(one: task; other: tasks)}} will be added without dates",
+    "projPrivate": "{{n}} \"only me\" {{n, plural(one: task is; other: tasks are)}} not brought in",
+    "projNoItems": "There are no tasks to bring in.",
+    "projSameDay": "All tasks in this project fall on the same day, so fitting to a period is unavailable. Every task goes on the start date.",
+    "projStartHint": "Keeps the original project's spacing, starting from the start date.",
+    "projAssigneesHint": "Original assignees are filled in. Change them, or clear to assign to yourself.",
+    "projMe": "Me"
   },
   "ai": {
     "btn": "Add tasks with Cue",

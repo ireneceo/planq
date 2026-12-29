@@ -102,18 +102,40 @@ async function applyTemplate({ templateId, businessId, projectId = null, startDa
   }
 
   const items = (template.items || []).sort((a, b) => a.order_index - b.order_index);
+  const r = await applyItems({ workstreams: template.workstreams, items, businessId, projectId, startDate, endDate, dryRun, assigneeMap, actorUserId });
+
+  // usage_count 증가
+  if (!r.dryRun && r.created.length) {
+    try {
+      await template.increment('usage_count', { by: 1 });
+    } catch { /* ignore */ }
+  }
+  return { ...r, templateId: template.id };
+}
+
+/**
+ * 항목 목록 → 업무 일괄 생성. 템플릿 적용과 «다른 프로젝트에서 바로 가져오기» 가 같이 쓴다(템플릿 행이 없어도 된다).
+ *   권한(멤버·원본·대상 프로젝트)은 부르는 쪽이 확인한다. 여기서는 고른 담당자가 이 워크스페이스에서 맡을 수 있는 사람인지만 본다.
+ */
+async function applyItems({ workstreams, items, businessId, projectId = null, startDate, endDate = null, dryRun = false, assigneeMap = {}, actorUserId }) {
   const sched = scheduleItems(items, startDate, endDate);
   if (sched.error) throw new Error(sched.error);
   if (dryRun) {
     return {
-      created: [], templateId: template.id, dryRun: true,
+      created: [], dryRun: true,
       scaled: sched.scaled, reason: sched.reason || null, span_days: sched.span_days,
       schedule_missing: scheduleMissing(items),
       items: items.map((it, i) => ({ order_index: it.order_index, ...sched.rows[i] })),
     };
   }
   if (items.length === 0) {
-    return { created: [], templateId: template.id };
+    return { created: [] };
+  }
+  // 고른 담당자 — 업무 배정과 같은 술어(access_scope.assertAssignable). 만들기 전에 전부 본다(일부만 생기지 않게).
+  const picked = [...new Set(Object.values(assigneeMap || {}).filter(Boolean).map(Number))];
+  for (const uid of picked) {
+    const a = await require('../middleware/access_scope').assertAssignable(uid, businessId, projectId);
+    if (!a.ok) throw new Error('invalid_assignee');
   }
 
   // 멤버 목록 (fuzzy 매칭용)
@@ -137,7 +159,7 @@ async function applyTemplate({ templateId, businessId, projectId = null, startDa
     const wantedKeys = new Set(items.map((it) => normalizeWorkstreamTitle(it.workstream_title)).filter(Boolean));
     if (wantedKeys.size) {
       const r = await ensureTemplateGroups({ kind: 'user', userId: actorUserId }, {
-        projectId, businessId, groups: templateGroups(template, items), wantedKeys,
+        projectId, businessId, groups: templateGroups({ workstreams }, items), wantedKeys,
       });
       wsIdByKey = r.idByKey;
       workstreamsCreated = r.created;
@@ -154,7 +176,7 @@ async function applyTemplate({ templateId, businessId, projectId = null, startDa
     // 템플릿으로 일정을 짜는 것은 «요청하기» 가 아니다 — 남에게 넣어도 배정 업무(2026-11-18 Fable §4-6).
     //   옛: 담당자 ≠ 만든 사람이면 요청으로 저장하면서 자동 컨펌자는 안 붙여 createTask 와 갈라져 있었다.
     // 프로젝트 없이 넣으면 «프로젝트 범위»(L2)가 성립하지 않는다 — 워크스페이스(L3)로(넓히는 게 아니라 그 범위의 최소).
-    const vlevel = ['L2', 'L3', 'L4'].includes(item.vlevel) ? (item.vlevel === 'L2' && !projectId ? 'L3' : item.vlevel) : 'L3';
+    const vlevel = ['L2', 'L3', 'L4'].includes(item.vlevel) ? (item.vlevel === 'L2' && !projectId && !item.target_member_ids ? 'L3' : item.vlevel) : 'L3';
     // 반복은 마감일이 첫 회차다 — 날짜 없는 항목에는 걸지 않는다.
     const rr = due && item.recurrence_rule ? require('./rruleFromRecurrence').sanitizeRRule(item.recurrence_rule).rule : null;
     // 다음 회차 = task_actions.createTask 와 같은 계산(마감일이 첫 회차).
@@ -178,6 +200,8 @@ async function applyTemplate({ templateId, businessId, projectId = null, startDa
       is_milestone: !!item.is_milestone,
       category: item.category || null,
       vlevel,
+      // «특정 멤버» 업무를 바로 가져올 때는 그 명단을 그대로 — 빼면 프로젝트 전체로 넓어진다(저장한 템플릿 항목에는 이 값이 없다).
+      target_member_ids: vlevel === 'L2' && item.target_member_ids ? item.target_member_ids : null,
       security_level: item.security_level || 'general',
       recurrence_rule: rr,
       recurrence_parent_id: null,
@@ -212,12 +236,7 @@ async function applyTemplate({ templateId, businessId, projectId = null, startDa
     businessId: Number(businessId), actorUserId, indexOf: (it) => it.order_index,
   });
 
-  // usage_count 증가
-  try {
-    await template.increment('usage_count', { by: 1 });
-  } catch { /* ignore */ }
-
-  return { created, templateId: template.id, workstreamsCreated, scaled: sched.scaled, reason: sched.reason || null, extras };
+  return { created, workstreamsCreated, scaled: sched.scaled, reason: sched.reason || null, extras };
 }
 
-module.exports = { applyTemplate, resolveAssignee, itemDuration, scheduleItems, scheduleMissing };
+module.exports = { applyTemplate, applyItems, resolveAssignee, itemDuration, scheduleItems, scheduleMissing };

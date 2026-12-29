@@ -1299,7 +1299,21 @@
     "shiftApply": "밀기",
     "shiftHint": "앞으로 당기려면 음수(예: -2)",
     "shiftNegative": "첫날보다 앞으로는 당길 수 없어요.",
-    "normalized": "가장 이른 날짜를 첫날로 맞춰 저장해요."
+    "normalized": "가장 이른 날짜를 첫날로 맞춰 저장해요.",
+    "srcTemplate": "템플릿",
+    "srcProject": "다른 프로젝트",
+    "projSearchPh": "프로젝트 검색 (이름·고객사)",
+    "projLoading": "프로젝트 불러오는 중...",
+    "projEmpty": "가져올 업무가 있는 다른 프로젝트가 없어요.",
+    "projHint": "고른 프로젝트의 업무와 일정을 그대로 가져와요. 템플릿으로 저장하지 않아도 되고, 원래 프로젝트는 바뀌지 않아요.",
+    "projExcludeDone": "완료·취소한 업무 빼기",
+    "projUndated": "날짜 없는 업무 {{n}}개는 날짜 없이 들어가요",
+    "projPrivate": "«나만 보기» 업무 {{n}}개는 가져오지 않아요",
+    "projNoItems": "가져올 업무가 없어요.",
+    "projSameDay": "이 프로젝트는 업무 날짜가 모두 같은 하루라 기간 맞춤을 쓸 수 없어요. 모든 업무가 시작일 하루에 들어가요.",
+    "projStartHint": "원래 프로젝트의 간격 그대로, 시작일부터 들어가요.",
+    "projAssigneesHint": "원래 담당자가 들어 있어요. 바꾸거나, 비우면 내가 담당해요.",
+    "projMe": "나"
   },
   "ai": {
     "btn": "Cue 업무 추가",

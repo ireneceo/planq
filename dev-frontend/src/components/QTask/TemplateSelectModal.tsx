@@ -2,12 +2,12 @@
 // 디자인: /docs PostAiModal 패턴 1:1 동일.
 //
 // 흐름:
-//   1) 템플릿 카드 리스트 (시스템 preset + 워크스페이스)
+//   1) 템플릿 카드 리스트 (시스템 preset + 워크스페이스) | «다른 프로젝트» — 저장 없이 그 프로젝트 일정을 바로(2026-12-29)
 //   2) 카드 클릭 → 시작일(또는 시작일~끝날짜 기간 맞춤) + 담당자 매핑 입력 stage
 //   3) [적용] 클릭 → POST /api/task-templates/:id/apply → task 일괄 생성
 //   일정 계산은 서버 한 벌(dry_run) — 미리보기·적용·AI 시작점이 같은 날짜 (2026-10-29, docs/TASK_TEMPLATE_DETAIL_DESIGN.md)
 import CueHint from '../Common/CueHint';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useRef, useState, useMemo } from 'react';
 import styled from 'styled-components';
 import { modalFooterRadius, phoneSheetFlow } from '../Common/modalShell';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +25,9 @@ import TemplateItemsPreview, { type TemplateGroup } from './TemplateItemsPreview
 import TemplateEditItems from './TemplateEditItems';
 import { SegmentedToggle, SegmentedBtn } from '../Common/segmentedToggle';
 import { addDaysStr } from '../../utils/timezones';
+import { ListToolbar, ResultCount, Loading, Empty, Grid, Card, CardName, CardDesc, CardMeta, SystemBadge, ErrorMsg } from './templateCard';
+import TemplateProjectList from './TemplateProjectList';
+import TemplateProjectOptions, { type ProjectSourceInfo } from './TemplateProjectOptions';
 import { type TemplateItem, type ScheduleRow, normalizeOffsets } from './templateItem';
 
 interface Member { user_id: number; name: string; }
@@ -41,6 +44,10 @@ interface Template {
   usage_count: number;
   workstreams?: TemplateGroup[] | null;
 }
+
+/** 고른 것 — 저장한 템플릿 또는 다른 프로젝트(저장 없이 바로). 번호가 겹칠 수 있어 번호만으로 가르지 않는다. */
+type Picked = Pick<Template, 'id' | 'name' | 'description' | 'workstreams'> & { source: 'template' | 'project' };
+const urlOf = (p: Picked) => (p.source === 'project' ? `/api/task-templates/from-project/${p.id}` : `/api/task-templates/${p.id}`);
 
 interface Props {
   open: boolean;
@@ -72,7 +79,12 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
   const [stage, setStage] = useState<Stage>('list');
   const [templates, setTemplates] = useState<Template[]>([]);
   const [loading, setLoading] = useState(false);
-  const [selected, setSelected] = useState<Template | null>(null);
+  const [selected, setSelected] = useState<Picked | null>(null);
+  const [listTab, setListTab] = useState<'template' | 'project'>('template');
+  const [projectSearch, setProjectSearch] = useState('');
+  const [excludeDone, setExcludeDone] = useState(false);
+  const [sourceInfo, setSourceInfo] = useState<ProjectSourceInfo | null>(null);
+  const loadSeq = useRef(0);
   const [items, setItems] = useState<TemplateItem[]>([]);
   const [startDate, setStartDate] = useState<string>(new Date().toISOString().slice(0, 10));
   // 일정 넣는 방법 — 시작일만 / 시작일~끝날짜(기간 맞춤). 계산은 서버(dry_run) 한 벌.
@@ -99,6 +111,8 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
   useEffect(() => {
     if (!open) return;
     setStage('list');
+    setListTab('template');
+    setProjectSearch('');
     setSelected(null);
     setItems([]);
     setError(null);
@@ -116,7 +130,7 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
           // AI 추천 deep-link — 해당 템플릿 상세로 바로 진입
           if (initialTemplateId) {
             const hit = list.find(t => t.id === initialTemplateId);
-            if (hit) openDetail(hit);
+            if (hit) openDetail({ ...hit, source: 'template' });
           }
         } else setError(j.message || 'failed');
       })
@@ -153,35 +167,42 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
     return Array.from(set).sort();
   }, [templates]);
 
-  const openDetail = async (tpl: Template) => {
+  const openDetail = async (tpl: Picked, skipDone = false) => {
+    const seq = ++loadSeq.current;   // 빠르게 바꿔 눌러도 마지막 것만 그린다
+    const again = selected?.source === tpl.source && selected.id === tpl.id && stage === 'detail';   // «완료 빼기» 를 바꾼 것 — 고른 날짜는 그대로
     setSelected(tpl);
+    setExcludeDone(skipDone);
     setAiRequest('');
     setStage('detail');
     setItems([]);
+    setSourceInfo(null);
     setError(null);
-    setSchedMode('start');
+    if (!again) setSchedMode('start');
     setSchedule(null);
     setSchedError(null);
     setScheduleMissing(false);
     setLoading(true);
     try {
-      const r = await apiFetch(`/api/task-templates/${tpl.id}`);
+      const qs = new URLSearchParams({ business_id: String(businessId), exclude_done: String(skipDone), target_project_id: String(projectId || '') });
+      const r = await apiFetch(tpl.source === 'project' ? `${urlOf(tpl)}?${qs}` : urlOf(tpl));
       const j = await r.json();
+      if (seq !== loadSeq.current) return;
       if (!j.success) throw new Error(j.message || 'failed');
       const list: TemplateItem[] = j.data?.items || [];
+      if (tpl.source === 'project') setSelected({ ...tpl, workstreams: j.data?.workstreams || [] });
+      setSourceInfo({ undated: j.data?.undated || 0, privateSkipped: j.data?.private_skipped || 0 });
       setItems(list);
       setScheduleMissing(!!j.data?.schedule_missing);
       // 끝날짜 기본값 = 저장된 기간 그대로(시작일 + 총 기간)
-      setEndDate(addDaysStr(startDate, Number(j.data?.total_duration_days) || 0));
-      // 고유 role_hint 추출 → assigneeMap 초기화 (모두 null = fuzzy 자동)
+      if (!again) setEndDate(addDaysStr(startDate, Number(j.data?.total_duration_days) || 0));
+      // 고유 role_hint → 담당자 칸. 템플릿은 비움(= 직무로 자동), 프로젝트는 원래 담당자(지금 맡을 수 없으면 비움 = 나)
+      const defaults: Record<string, number | null> = j.data?.assignee_defaults || {};
       const roles = Array.from(new Set(list.map(i => i.role_hint).filter(Boolean))) as string[];
-      const map: Record<string, number | null> = {};
-      roles.forEach(r => { map[r] = null; });
-      setAssigneeMap(map);
+      setAssigneeMap(Object.fromEntries(roles.map(role => [role, defaults[role] ?? null])));
     } catch (e) {
-      setError(mapApiError(e, tErr));
+      if (seq === loadSeq.current) setError(mapApiError(e, tErr));
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   };
 
@@ -192,10 +213,10 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
     let alive = true;
     const timer = setTimeout(async () => {
       try {
-        const r = await apiFetch(`/api/task-templates/${selected.id}/apply`, {
+        const r = await apiFetch(`${urlOf(selected)}/apply`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ business_id: businessId, start_date: startDate, ...(useRange ? { end_date: endDate } : {}), dry_run: true }),
+          body: JSON.stringify({ business_id: businessId, start_date: startDate, ...(useRange ? { end_date: endDate } : {}), exclude_done: excludeDone, dry_run: true }),
         });
         const j = await r.json();
         if (!alive) return;
@@ -211,7 +232,7 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
 
   const openEdit = async (tpl: Template, e: React.MouseEvent) => {
     e.stopPropagation();
-    setSelected(tpl);
+    setSelected({ ...tpl, source: 'template' });
     setEditName(tpl.name);
     setEditDesc(tpl.description || '');
     setEditCategory(tpl.category || 'custom');
@@ -309,7 +330,7 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
     setSubmitting(true);
     setError(null);
     try {
-      const r = await apiFetch(`/api/task-templates/${selected.id}/apply`, {
+      const r = await apiFetch(`${urlOf(selected)}/apply`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -318,6 +339,7 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
           start_date: startDate,
           ...(schedMode === 'range' && endDate && !scheduleMissing ? { end_date: endDate } : {}),
           assignee_map: assigneeMap,
+          exclude_done: excludeDone,
         }),
       });
       const j = await r.json();
@@ -334,11 +356,12 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
   if (!open) return null;
 
   const roleHints = Object.keys(assigneeMap);
+  const fromProject = selected?.source === 'project';
 
   // 템플릿 항목 → AI 후보 모양(AiCandidateCard). 날짜는 미리보기와 같은 서버 계산(기간 맞춤 포함) — AI 를 눌러도 일정이 되돌아가지 않는다.
   //   디테일(본문·주요·분류·공개 범위·태그·액션·연결)도 실어 보낸다 — AI 는 바꿀 것만 고치고(서버 ai-refine), 확정이 그대로 저장한다.
   const refineWithAi = () => {
-    if (!selected || !onRefineWithAi || items.length === 0 || !aiRequest.trim() || !schedule) return;
+    if (!selected || fromProject || !onRefineWithAi || items.length === 0 || !aiRequest.trim() || !schedule) return;
     onRefineWithAi({
       templateId: selected.id,
       templateName: selected.name,
@@ -400,6 +423,16 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
 
         <Body>
           {stage === 'list' && (
+            <SegmentedToggle role="tablist" data-testid="tpl-source" style={{ alignSelf: 'flex-start' }}>
+              <SegmentedBtn type="button" role="tab" aria-selected={listTab === 'template'} $active={listTab === 'template'} onClick={() => setListTab('template')}>{t('tpl.srcTemplate')}</SegmentedBtn>
+              <SegmentedBtn type="button" role="tab" aria-selected={listTab === 'project'} $active={listTab === 'project'} onClick={() => setListTab('project')}>{t('tpl.srcProject')}</SegmentedBtn>
+            </SegmentedToggle>
+          )}
+          {stage === 'list' && listTab === 'project' && (
+            <TemplateProjectList businessId={businessId} excludeProjectId={projectId} search={projectSearch} onSearch={setProjectSearch}
+              onPick={(p) => openDetail({ id: p.id, name: p.name, description: null, source: 'project' })} />
+          )}
+          {stage === 'list' && listTab === 'template' && (
             <>
               <ListToolbar>
                 <SearchBox
@@ -436,7 +469,7 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
                       ], search) : null;
                       return (
                       <CardWrap key={tpl.id}>
-                        <Card type="button" onClick={() => openDetail(tpl)}>
+                        <Card type="button" onClick={() => openDetail({ ...tpl, source: 'template' })}>
                           <CardName><HighlightText text={tpl.name} query={search} /></CardName>
                           {tpl.description && <CardDesc><HighlightText text={tpl.description} query={search} /></CardDesc>}
                           {hit && !hit.shown && <MatchReason field={hit.field} query={search} />}
@@ -507,13 +540,15 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
           {stage === 'detail' && selected && (
             <>
               {selected.description && <Desc>{selected.description}</Desc>}
-              {scheduleMissing && <WarnMsg data-testid="tpl-schedule-missing">{t('tpl.scheduleMissing', '이 템플릿에는 일정 정보가 없어요(예전에 저장된 템플릿). 지금 넣으면 모든 업무가 시작일 하루에 들어가요 — [수정]에서 날짜를 넣거나 프로젝트에서 다시 저장해 주세요.')}</WarnMsg>}
+              {fromProject && <TemplateProjectOptions info={sourceInfo} excludeDone={excludeDone} empty={items.length === 0}
+                onExcludeDone={(v) => openDetail(selected, v)} />}
+              {scheduleMissing && <WarnMsg data-testid="tpl-schedule-missing">{fromProject ? t('tpl.projSameDay') : t('tpl.scheduleMissing', '이 템플릿에는 일정 정보가 없어요(예전에 저장된 템플릿). 지금 넣으면 모든 업무가 시작일 하루에 들어가요 — [수정]에서 날짜를 넣거나 프로젝트에서 다시 저장해 주세요.')}</WarnMsg>}
               <FieldRow>
                 <FieldLabel>{t('tpl.modeLabel', '일정 넣는 방법')}</FieldLabel>
                 <SegmentedToggle role="tablist" data-testid="tpl-sched-mode">
                   <SegmentedBtn type="button" $active={schedMode === 'start'} onClick={() => setSchedMode('start')}>{t('tpl.modeStart', '시작일만')}</SegmentedBtn>
                   <SegmentedBtn type="button" $active={schedMode === 'range'} disabled={scheduleMissing}
-                    title={scheduleMissing ? t('tpl.rangeDisabled', '일정 정보가 없는 템플릿이라 기간 맞춤을 쓸 수 없어요.') as string : undefined}
+                    title={scheduleMissing ? fromProject ? t('tpl.projSameDay') as string : t('tpl.rangeDisabled', '일정 정보가 없는 템플릿이라 기간 맞춤을 쓸 수 없어요.') as string : undefined}
                     onClick={() => setSchedMode('range')}>{t('tpl.modeRange', '시작일~끝날짜 (기간 맞춤)')}</SegmentedBtn>
                 </SegmentedToggle>
                 <DateRow>
@@ -531,7 +566,7 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
                 <Hint>
                   {schedMode === 'range' && !scheduleMissing
                     ? t('tpl.rangeHint', '전체 일정을 이 기간에 맞게 늘이거나 줄여요. 업무 순서·간격 비율은 그대로이고 하루짜리는 하루짜리로 남아요.')
-                    : t('tpl.startOnlyHint', '템플릿에 저장된 간격 그대로, 시작일부터 들어가요.')}
+                    : fromProject ? t('tpl.projStartHint') : t('tpl.startOnlyHint', '템플릿에 저장된 간격 그대로, 시작일부터 들어가요.')}
                   {spanDays !== null && !scheduleMissing ? ` · ${t('tpl.spanInfo', '전체 {{n}}일', { n: spanDays })}` : ''}
                 </Hint>
                 {schedError && <ErrorMsg>{schedError}</ErrorMsg>}
@@ -539,7 +574,7 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
               {roleHints.length > 0 && (
                 <FieldRow>
                   <FieldLabel>{t('tpl.assignees', '담당자 매핑 (선택)')}</FieldLabel>
-                  <Hint>{t('tpl.assigneesHint', '비워두면 워크스페이스 멤버 직무 정보로 자동 매칭됩니다.')}</Hint>
+                  <Hint>{fromProject ? t('tpl.projAssigneesHint') : t('tpl.assigneesHint', '비워두면 워크스페이스 멤버 직무 정보로 자동 매칭됩니다.')}</Hint>
                   <RoleGrid>
                     {roleHints.map(role => (
                       <RoleRow key={role}>
@@ -547,9 +582,9 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
                         <PlanQSelect
                           size="sm"
                           isClearable
-                          placeholder={t('tpl.roleAutoMatch', '자동 매칭') as string}
+                          placeholder={(fromProject ? t('tpl.projMe') : t('tpl.roleAutoMatch', '자동 매칭')) as string}
                           value={assigneeMap[role]
-                            ? { value: String(assigneeMap[role]), label: members.find(m => m.user_id === assigneeMap[role])?.name || `#${assigneeMap[role]}` }
+                            ? { value: String(assigneeMap[role]), label: members.find(m => m.user_id === assigneeMap[role])?.name || (fromProject ? role : `#${assigneeMap[role]}`) }
                             : null}
                           onChange={(v) => {
                             const val = (v as { value?: string })?.value;
@@ -562,7 +597,7 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
                   </RoleGrid>
                 </FieldRow>
               )}
-              {onRefineWithAi && (
+              {onRefineWithAi && !fromProject && (
                 <FieldRow data-testid="tpl-ai-refine">
                   <FieldLabel htmlFor="tpl-ai-request">{t('tpl.aiRefineLabel', 'Cue 수정해서 넣기 (선택)')}</FieldLabel>
                   {/* draft-exempt: 한두 줄 지시 — 보내면 AI 미리보기로 넘어가 거기 누적된다(AiRegenerateBar 입력과 같은 성격) */}
@@ -672,13 +707,6 @@ const Footer = styled.div`
   /* 하단 라운드 — 배경이 껍데기 라운드를 덮지 않게. 규격은 Common/modalShell 하나다. */
   ${modalFooterRadius}
 `;
-const ListToolbar = styled.div`
-  display: flex; align-items: center; gap: 12px;
-  padding-bottom: 4px;
-`;
-const ResultCount = styled.div`
-  font-size: 0.6875rem; color: #94A3B8; white-space: nowrap;
-`;
 const CategoryCount = styled.span`
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 18px; height: 16px;
@@ -688,17 +716,10 @@ const CategoryCount = styled.span`
   border-radius: 8px;
   font-size: 0.625rem; font-weight: 700;
 `;
-const Loading = styled.div`padding: 40px 20px; text-align: center; color: #64748B; font-size: 0.8125rem;`;
-const Empty = styled.div`padding: 40px 20px; text-align: center; color: #94A3B8; font-size: 0.8125rem;`;
 const CategorySection = styled.div`display: flex; flex-direction: column; gap: 8px;`;
 const CategoryTitle = styled.h3`
   font-size: 0.75rem; font-weight: 700; color: #64748B; margin: 0;
   text-transform: uppercase; letter-spacing: 0.5px;
-`;
-const Grid = styled.div`
-  display: grid; gap: 10px;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  align-items: stretch;
 `;
 const CardWrap = styled.div`
   position: relative;
@@ -742,45 +763,6 @@ const EditTextarea = styled.textarea`
   border: 1px solid #E2E8F0; border-radius: 8px; background: #FFF; font-family: inherit; resize: vertical;
   &:focus { outline: none; border-color: #14B8A6; }
 `;
-const Card = styled.button`
-  flex: 1;
-  text-align: left; padding: 14px;
-  background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px;
-  cursor: pointer; font-family: inherit;
-  display: flex; flex-direction: column; gap: 6px;
-  min-height: 96px;
-  transition: border-color 0.15s, background 0.15s;
-  &:hover { border-color: #14B8A6; background: #F0FDFA; }
-  &:focus-visible { outline: 2px solid rgba(20,184,166,0.3); outline-offset: 2px; }
-`;
-const CardName = styled.div`
-  font-size: 0.8125rem; font-weight: 700; color: #0F172A;
-  line-height: 1.3;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-`;
-const CardDesc = styled.div`
-  font-size: 0.75rem; color: #64748B; line-height: 1.4;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-`;
-const CardMeta = styled.div`
-  display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
-  font-size: 0.6875rem; color: #94A3B8;
-  margin-top: auto;
-  padding-top: 6px;
-  border-top: 1px solid #F1F5F9;
-`;
-const SystemBadge = styled.span`
-  margin-left: auto;
-  background: #F0FDFA; color: #0F766E;
-  font-size: 0.625rem; font-weight: 700;
-  padding: 2px 6px; border-radius: 4px;
-`;
 const Desc = styled.div`
   padding: 10px 12px; background: #F8FAFC; color: #334155;
   border-radius: 6px; font-size: 0.75rem; line-height: 1.5;
@@ -805,4 +787,3 @@ const RoleTag = styled.span`
 const WarnMsg = styled.div`font-size: 0.75rem; color: #92400E; background: #FFFBEB; border: 1px solid #FDE68A; padding: 8px 10px; border-radius: 6px; line-height: 1.5;`;
 const DateRow = styled.div`display: flex; gap: 12px; flex-wrap: wrap;`;
 const DateCol = styled.div`display: flex; flex-direction: column; gap: 4px;`;
-const ErrorMsg = styled.div`font-size: 0.75rem; color: #DC2626; background: #FEF2F2; padding: 8px 10px; border-radius: 6px;`;

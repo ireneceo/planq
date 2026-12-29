@@ -230,7 +230,7 @@ const TasksTab: React.FC<Props> = ({ projectId, businessId, projectName, tasks, 
             title={tp('ai.btnHint', '자연어 한 줄로 여러 업무 자동 생성') as string}
           />
           {/* 템플릿은 서버가 직원만 받는다 — 고객에게는 누르면 403 인 단추였다(2026-12-28) */}
-          {!isClient && <><TemplateBtn type="button" data-testid="project-tpl-open" onClick={() => setTplOpen(true)} title={tp('tpl.btnHint', '시스템 preset 또는 워크스페이스 템플릿에서 시작') as string}>
+          {!isClient && <><TemplateBtn type="button" data-testid="project-tpl-open" onClick={() => setTplOpen(true)} title={tp('tpl.btnHint', '템플릿이나 다른 프로젝트 일정에서 시작') as string}>
             {tp('tpl.btn', '템플릿')}
           </TemplateBtn>
           <TemplateBtn type="button" data-testid="project-tpl-save" onClick={() => setTplSaveOpen(true)} title={tp('tpl.saveHint', '현재 프로젝트의 일정을 템플릿으로 저장') as string}>

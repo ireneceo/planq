@@ -4,7 +4,7 @@
 // POST   /api/task-templates/:id/apply       — 템플릿 → task 일괄 생성 (end_date 기간 맞춤 · dry_run 미리보기)
 // POST   /api/task-templates/:id/ai-refine   — AI 로 고쳐 넣기(바꿀 것만 — 미리보기)
 // POST   /api/task-templates                 — 사용자 신규 저장 (Phase 3)
-// POST   /api/projects/:id/save-as-template  — 기존 프로젝트 → 템플릿 (Phase 3, 별도 라우트)
+// /api/task-templates/from-project…         — 프로젝트 → 템플릿 저장 · 다른 프로젝트 일정 바로 가져오기 (task_template_from_project.js)
 
 const express = require('express');
 const router = express.Router();
@@ -23,6 +23,9 @@ const { recomputeTemplateEmbedding } = require('../services/templateEmbedding');
 // 의미 유사 문장도 0.3~0.6 대라 0.80(raw)은 비현실적. 실 프롬프트로 보정 (docs/TASK_TEMPLATE_AI_RECOMMEND_DESIGN.md §4).
 //   0.45~0.60 에는 빗나간 추천도 섞인다 — 화면 문구는 «거의 같아요» 가 아니라 «이 템플릿과 비슷해요»(2026-12-28 실측).
 const RECOMMEND_MIN_SIM = 0.45;
+
+// ★ /:id 보다 앞 — 뒤에 두면 GET /from-project 가 GET /:id 에 가려진다.
+router.use(require('./task_template_from_project'));
 
 // 워크스페이스 멤버 권한 확인
 async function ensureMember(userId, businessId, platformRole) {
@@ -236,6 +239,7 @@ router.post('/:id/apply', authenticateToken, async (req, res, next) => {
     });
   } catch (err) {
     if (err.message === 'end_before_start' || err.message === 'invalid_end_date') return errorResponse(res, err.message, 400);
+    if (err.message === 'invalid_assignee') return errorResponse(res, err.message, 400);
     if (err.message === 'template_not_found') return errorResponse(res, 'template_not_found', 404);
     if (err.message === 'forbidden_template') return errorResponse(res, 'forbidden_template', 403);
     next(err);
@@ -429,58 +433,6 @@ router.delete('/:id', authenticateToken, async (req, res, next) => {
       oldValue: snap,
     });
     return successResponse(res, { deleted: true, id: tpl.id });
-  } catch (err) { next(err); }
-});
-
-// ==========================================
-// POST /api/projects/:id/save-as-template — 기존 프로젝트 → 템플릿
-// body: { name, description?, category? }
-// 날짜(시작·마감 중 하나라도) 있는 업무를 가장 이른 날짜 기준 offset 으로 변환 · 추진과제(그룹) 이름·순서도 옮긴다.
-// body.exclude_done=true 면 완료·취소 업무는 뺀다(화면 «완료 가리기»).
-// 워크스페이스 템플릿 (is_system=false) 으로 생성.
-// ==========================================
-router.post('/from-project/:projectId', authenticateToken, async (req, res, next) => {
-  try {
-    const { Project } = require('../models');
-    const projectId = Number(req.params.projectId);
-    const { name, description, category } = req.body;
-    // 완료 가리기 — 화면 «완료 가리기»(ProjectTaskFilters)와 같은 술어: 완료·취소를 뺀다.
-    const excludeDone = req.body.exclude_done === true;
-    if (!name || !String(name).trim()) return errorResponse(res, 'name required', 400);
-
-    const project = await Project.findByPk(projectId);
-    if (!project) return errorResponse(res, 'project_not_found', 404);
-
-    if (!(await ensureMember(req.user.id, project.business_id, req.user.platform_role))) {
-      return errorResponse(res, 'forbidden', 403);
-    }
-
-    const built = await require('../services/templateFromProject').buildTemplateFromProject({
-      project, userId: req.user.id, excludeDone,
-      name, description, category,
-    });
-    if (built.error) return errorResponse(res, built.error, 400);
-    const { tpl, datedTasks, groups, undatedSkipped, undated, privateSkipped } = built;
-
-    const full = await TaskTemplate.findByPk(tpl.id, {
-      include: [{ model: TaskTemplateItem, as: 'items' }],
-    });
-    // N+63 — audit. 프로젝트 → 템플릿 신규 생성
-    require('../services/auditService').logAudit(req, {
-      action: 'task_template.create_from_project',
-      targetType: 'task_template',
-      targetId: tpl.id,
-      businessId: tpl.business_id,
-      newValue: {
-        name: tpl.name, source_project_id: project.id, task_count: datedTasks.length,
-        workstream_count: groups.length, undated, private_skipped: privateSkipped, exclude_done: excludeDone,
-      },
-    });
-    const data = full.toJSON();
-    data.undated_skipped = undatedSkipped;
-    data.undated = undated;               // 날짜 없이 담긴 업무 수(적용 때 날짜 없이 만든다)
-    data.private_skipped = privateSkipped; // «나만 보기» 라 빠진 업무 수
-    return successResponse(res, data, 'saved_as_template', 201);
   } catch (err) { next(err); }
 });
 

@@ -1,19 +1,26 @@
-// 프로젝트 → 업무 템플릿 변환 (routes/task_templates.js POST /from-project 에서 뺐다 — 라우트 500줄 한도, 2026-10-27).
+// 프로젝트 → 업무 템플릿 변환 (routes/task_template_from_project.js POST /from-project 에서 뺐다 — 라우트 500줄 한도, 2026-10-27).
 //   날짜 오프셋(날짜 없음 = NULL)·그룹·중요도·역할 힌트·본문·주요·분류·공개 범위·반복·태그·액션·연결을 옮긴다(2026-10-29). 권한(멤버) 확인과 감사는 라우트가 한다.
 const { Op } = require('sequelize');
 const { Task, BusinessMember, ProjectWorkstream, TaskTemplate, TaskTemplateItem } = require('../models');
 
-/**
- * @param {{ project, userId:number, excludeDone:boolean, name, description?, category? }} p
- * @returns {Promise<{ error:string } | { tpl, datedTasks, groups, undatedSkipped:number, undated:number, privateSkipped:number }>}
- */
-async function buildTemplateFromProject({ project, userId, excludeDone, name, description, category }) {
+// 프로젝트에서 옮길 수 있는 업무 조건 — 변환과 «가져올 프로젝트» 목록의 개수가 같은 술어를 쓴다.
+//   볼 수 있는 업무 ∧ 반복은 시리즈 원본만. (L1 제외는 부르는 쪽 — 변환은 빠진 수를 세어 알린다)
+async function movableTaskWhere(userId, businessId) {
   // 볼 수 있는 업무만 템플릿으로 옮긴다(공개 범위 — 남의 «나만 보기» 제목이 워크스페이스 템플릿으로 새지 않게)
-  const vis = (await require('../middleware/access_scope').taskListWhere(userId, project.business_id)) || { id: -1 };
-  const where = { project_id: project.id, business_id: project.business_id, [Op.and]: [vis] };
-  if (excludeDone) where.status = { [Op.notIn]: ['completed', 'canceled'] };
+  const vis = (await require('../middleware/access_scope').taskListWhere(userId, businessId)) || { id: -1 };
   // 반복 업무는 시리즈 원본만 — 만들어진 회차(recurrence_parent_id 가 남의 id)는 빼야 회차 30개가 항목 30개가 되지 않는다.
-  where[Op.and].push({ [Op.or]: [{ recurrence_parent_id: null }, { recurrence_parent_id: { [Op.col]: 'Task.id' } }] });
+  return { business_id: businessId, [Op.and]: [vis, { [Op.or]: [{ recurrence_parent_id: null }, { recurrence_parent_id: { [Op.col]: 'Task.id' } }] }] };
+}
+
+/**
+ * 프로젝트 업무 → 템플릿 항목 모양(메모리). DB 쓰기 0 — «템플릿으로 저장» 과 «다른 프로젝트에서 바로 가져오기» 가 같이 쓴다.
+ *   items[i] 는 task_template_items 칸 + assignee_id·target_member_ids(저장하지 않는 값 — 바로 가져올 때만 쓴다).
+ * @param {{ project, userId:number, excludeDone:boolean }} p
+ * @returns {Promise<{ error:string } | { items, groups, totalDur:number, undated:number, privateSkipped:number }>}
+ */
+async function collectProjectItems({ project, userId, excludeDone }) {
+  const where = { ...(await movableTaskWhere(userId, project.business_id)), project_id: project.id };
+  if (excludeDone) where.status = { [Op.notIn]: ['completed', 'canceled'] };
   const allTasks = await Task.findAll({
     where,
     order: [['start_date', 'ASC'], ['due_date', 'ASC'], ['created_at', 'ASC']],
@@ -71,20 +78,7 @@ async function buildTemplateFromProject({ project, userId, excludeDone, name, de
   const extras = await require('./templateDetails').collectTaskExtras(tasks, project.business_id);
 
   let totalDur = 0;
-  const tpl = await TaskTemplate.create({
-    business_id: project.business_id,
-    name: String(name).trim().slice(0, 200),
-    description: description ? String(description).slice(0, 2000) : null,
-    category: category ? String(category).slice(0, 50) : 'custom',
-    is_system: false,
-    is_default: false,
-    task_count: tasks.length,
-    total_duration_days: 0, // 아래에서 갱신
-    workstreams: groups.length ? groups : null,
-    created_by: userId,
-    source_project_id: project.id,
-  });
-
+  const items = [];
   for (let i = 0; i < tasks.length; i++) {
     const t = tasks[i];
     const s0 = day(t.start_date) || day(t.due_date);
@@ -99,8 +93,7 @@ async function buildTemplateFromProject({ project, userId, excludeDone, name, de
     }
     const ex = extras.get(t.id) || {};
 
-    await TaskTemplateItem.create({
-      template_id: tpl.id,
+    items.push({
       order_index: i,
       title: t.title,
       description: t.description || null,
@@ -122,7 +115,37 @@ async function buildTemplateFromProject({ project, userId, excludeDone, name, de
       output_names: ex.output_names || null,
       action_items: ex.action_items || null,
       depends_on_indexes: ex.depends_on_indexes || null,
+      assignee_id: t.assignee_id || null,
+      target_member_ids: Array.isArray(t.target_member_ids) && t.target_member_ids.length ? t.target_member_ids : null,
     });
+  }
+  return { items, groups, totalDur, undated: tasks.length - datedTasks.length, privateSkipped };
+}
+
+/**
+ * @param {{ project, userId:number, excludeDone:boolean, name, description?, category? }} p
+ * @returns {Promise<{ error:string } | { tpl, taskCount:number, groups, undatedSkipped:number, undated:number, privateSkipped:number }>}
+ */
+async function buildTemplateFromProject({ project, userId, excludeDone, name, description, category }) {
+  const got = await collectProjectItems({ project, userId, excludeDone });
+  if (got.error) return got;
+  const { items, groups, totalDur, undated, privateSkipped } = got;
+  const tpl = await TaskTemplate.create({
+    business_id: project.business_id,
+    name: String(name).trim().slice(0, 200),
+    description: description ? String(description).slice(0, 2000) : null,
+    category: category ? String(category).slice(0, 50) : 'custom',
+    is_system: false,
+    is_default: false,
+    task_count: items.length,
+    total_duration_days: 0, // 아래에서 갱신
+    workstreams: groups.length ? groups : null,
+    created_by: userId,
+    source_project_id: project.id,
+  });
+  for (const item of items) {
+    const { assignee_id: _a, target_member_ids: _m, ...row } = item;   // 사람은 템플릿에 담지 않는다(직무 힌트만)
+    await TaskTemplateItem.create({ template_id: tpl.id, ...row });
   }
 
   await tpl.update({ total_duration_days: totalDur });
@@ -130,7 +153,7 @@ async function buildTemplateFromProject({ project, userId, excludeDone, name, de
   require('./templateEmbedding').recomputeTemplateEmbedding(tpl.id).catch(() => null);
 
   // undatedSkipped 는 옛 응답 호환(이제 빠지지 않으므로 0) — 날짜 없이 담긴 수는 undated, 나만 보기로 빠진 수는 private_skipped.
-  return { tpl, datedTasks: tasks, groups, undatedSkipped: 0, undated: tasks.length - datedTasks.length, privateSkipped };
+  return { tpl, taskCount: items.length, groups, undatedSkipped: 0, undated, privateSkipped };
 }
 
-module.exports = { buildTemplateFromProject };
+module.exports = { buildTemplateFromProject, collectProjectItems, movableTaskWhere };

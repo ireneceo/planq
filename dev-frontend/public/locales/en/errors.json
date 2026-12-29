@@ -89,5 +89,6 @@
   "title_required": "Enter a task title.",
   "candidate_not_found": "Candidate not found. It may already have been handled.",
   "invalid_date": "The date format is invalid.",
-  "invalid_assignee": "Please choose the assignee again."
+  "invalid_assignee": "Please choose the assignee again.",
+  "project_not_found": "Project not found. It may have been deleted, or you may not have access."
 }
