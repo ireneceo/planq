@@ -2,6 +2,7 @@
 - `/start-call`(+/en) 한 곳 · 칸 6 · 옛 `?type=onboarding`·`diagnosis-call` 은 이동 · 상단 «컨설팅» → 푸터 «업무체계 설계 (워프로랩)» · 앱 신청 창도 같은 칸. 설계 `docs/START_CALL_DESIGN.md` · 점검표·SNS 고칠 글 `docs/marketing/START_CALL_FUNNEL_AUDIT_2026-12-29.md`(SNS 방 my8c6kpu 가 볼 것)
 - 지금은 희망 시간 방식 — 사람이 하루 안에 메일로 확정해야 한다. 실제 시간 고르기·Meet·확인 메일·서버 옛 이름·측정·월요일 요약 = 2단계 my8ph9xw(대기열 앞)
 - 검사: 빌드 0 · 가드 0 · startcall·landinggnb·adlanding 실패 0. 묶음 검증에서 볼 것: 태블릿 신청 창, /en 푸터, 소개자료 PDF 마지막 쪽 링크
+- 영업 30곳·첫 연락 문구 초안 `.claude/plans/first-contact-30_2026-12-29.csv`(git 제외 · 보내지 않음 · D56·D76 광고성 메일 규칙과 걸리니 메일로 한꺼번에 보내지 않는다)
 - 운영 반영: 다음 배포 때
 
 ### 답 기다림 — 1월 제품 순서(상담 길·첫날 먼저, Cue 는 비용 실측만) · 상황판 askmy8p16lqtb · 답이 오면 대기열 순서만 바꾼다(방 3c502ee8)
