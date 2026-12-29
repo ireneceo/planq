@@ -5,13 +5,14 @@
 //   (메인 목록 = 무엇부터 할까) 위치를 알려 준다 — 성공 토스트 대신 «목적지가 말한다»(Q file 폴더 반짝임과 같은 방식).
 // 지금 보기(탭·필터·검색)에 안 걸려 행이 없으면 화면 아래 안내 한 줄 + [열기] — 조용히 사라지지 않게.
 //
-// 행 찾기는 `[data-row-id="<id>"]` (리스트·칸반 공통). 보이지 않는 행(접힌 묶음 등 크기 0)은 없는 것으로 본다.
+// 행 찾기는 `[data-row-id="<id>"]` (리스트·칸반·폰 «오늘·이번 주» 팝아웃 행 공통). 보이지 않는 행(접힌 묶음 등 크기 0)은 없는 것으로 본다.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 
 const POLL_MS = 150;
-const WAIT_MS = 3000;     // 소켓 task:new·state 반영 대기 (Cue·AI 생성은 소켓으로만 들어온다)
+const WAIT_MS = 4500;     // 소켓 task:new·state 반영 대기 (Cue·AI 생성은 소켓으로만 · 폰 목록은 통째로 다시 받아 3초를 넘기기도 한다)
+const SETTLE_MS = 600;    // 일부만 나온 채 이만큼 그대로면 나온 것부터 보여 준다
 const FLASH_MS = 1800;
 const NOTICE_MS = 8000;
 // 첫 확인은 조금 늦게 — 추가 창이 닫히며 포커스를 [업무 추가] 버튼으로 돌려놓을 때 목록이 맨 위로 되감긴다(폰 실측).
@@ -42,7 +43,9 @@ function flash(el: HTMLElement) {
 
 export function useRevealRow(onOpen: (id: number) => void) {
   const { t } = useTranslation('qtask');
-  const [hiddenId, setHiddenId] = useState<number | null>(null);
+  const [hidden, setHidden] = useState<{ id: number; count: number; total: number } | null>(null);
+  // 목록을 나눠 그리는 화면은 이 행들까지 그려야 한다(QTaskPage visibleRows) — 안 그린 행은 여기서 «없는 행» 이 된다.
+  const [revealIds, setRevealIds] = useState<number[]>([]);
   const timers = useRef<number[]>([]);
 
   useEffect(() => () => { timers.current.forEach((x) => window.clearTimeout(x)); }, []);
@@ -50,38 +53,52 @@ export function useRevealRow(onOpen: (id: number) => void) {
   const reveal = useCallback((ids: Id[]) => {
     const list = ids.filter((x) => x != null);
     if (!list.length) return;
-    setHiddenId(null);
+    timers.current.forEach((x) => window.clearTimeout(x));   // 앞 추가를 지켜보던 것은 그만둔다
+    timers.current = [];
+    setHidden(null);
+    setRevealIds(list.map(Number));
     const started = Date.now();
+    const shown = new Set<Id>();
+    let last = -1; let lastAt = started; let noticed = false;
     const tick = () => {
+      const now = Date.now();
       const found = list.map((id) => findVisibleRow(id));
-      // 다 찾았거나 시간이 다 됐으면 끝낸다
-      if (found.every(Boolean) || Date.now() - started > WAIT_MS) {
-        const first = found.find(Boolean);
-        if (first) first.scrollIntoView({ block: 'center' });
-        found.forEach((el) => { if (el) flash(el); });
-        const missing = list.find((_, i) => !found[i]);
-        if (missing != null) {
-          setHiddenId(Number(missing));
-          timers.current.push(window.setTimeout(() => setHiddenId(null), NOTICE_MS));
-        }
-        return;
+      const n = found.filter(Boolean).length;
+      if (n !== last) { last = n; lastAt = now; }
+      const all = n === list.length;
+      // 다 나왔거나, 일부만 나온 채 잠잠하면 나온 것부터 보여 준다(한 번만 스크롤 — 뒤에 온 행은 강조만)
+      if (n > 0 && (all || now - lastAt >= SETTLE_MS)) {
+        if (!shown.size) found.find(Boolean)!.scrollIntoView({ block: 'center' });
+        found.forEach((el, i) => { if (el && !shown.has(list[i])) { shown.add(list[i]); flash(el); } });
       }
+      if (all) { if (noticed) setHidden(null); return; }
+      if (!noticed && now - started > WAIT_MS) {
+        noticed = true;
+        const id = Number(list.find((_, i) => !found[i]));
+        setHidden({ id, count: list.length - n, total: list.length });
+      }
+      // 안내가 떠 있는 동안에도 지켜본다 — 느린 목록이 뒤늦게 오면 안내를 거둔다
+      if (now - started > WAIT_MS + NOTICE_MS) { setHidden(null); return; }
       timers.current.push(window.setTimeout(tick, POLL_MS));
     };
     timers.current.push(window.setTimeout(tick, START_MS));
   }, []);
 
-  const notice = hiddenId == null ? null : (
+  // 닫으면 지켜보기도 멈춘다 — 다 본 사람의 목록을 뒤늦게 굴리지 않는다
+  const closeNotice = () => { timers.current.forEach((x) => window.clearTimeout(x)); timers.current = []; setHidden(null); };
+  const notice = hidden == null ? null : (
     <Notice role="status" data-testid="qtask-added-hidden">
-      <span>{t('added.hiddenByView', '방금 추가한 업무는 지금 보기(탭·필터·검색)에는 안 보여요')}</span>
-      <OpenBtn type="button" onClick={() => { const id = hiddenId; setHiddenId(null); onOpen(id); }}>
+      <span>{hidden.count < hidden.total
+        ? t('added.partlyHidden', { total: hidden.total, n: hidden.count, defaultValue: '추가한 업무 {{total}}개 중 {{n}}개는 지금 보기(탭·필터·검색)에는 안 보여요' })
+        : t('added.hiddenByView', '방금 추가한 업무는 지금 보기(탭·필터·검색)에는 안 보여요')}</span>
+      <OpenBtn type="button" onClick={() => { const { id } = hidden; closeNotice(); onOpen(id); }}>
         {t('added.open', '열기')}
       </OpenBtn>
-      <CloseBtn type="button" aria-label={t('added.dismiss', '닫기') as string} onClick={() => setHiddenId(null)}>×</CloseBtn>
+      <CloseBtn type="button" aria-label={t('added.dismiss', '닫기') as string} onClick={closeNotice}>×</CloseBtn>
     </Notice>
   );
 
-  return { reveal, notice };
+  return { reveal, notice, revealIds };
 }
 
 const Notice = styled.div`

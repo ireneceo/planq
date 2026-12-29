@@ -21,6 +21,7 @@ import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { onSocket } from '../../services/socket';
 import { scopedStorage } from '../../services/accounts';
 import { listRowTitleCss } from '../../theme/tokens';
+import { mediaPhone } from '../../theme/breakpoints';
 import { SecondaryBtn } from './adminModalKit';
 import AdminBusinessJourney from './AdminBusinessJourney';
 import { useSupportRoom, SupportThread, SupportComposer, type ComposerInsert } from './AdminSupportThread';
@@ -144,23 +145,23 @@ export default function AdminFollowupPage() {
             placeholder={t('followup.searchPh', '워크스페이스·이메일 검색') as string}
             ariaLabel={t('followup.searchPh', '워크스페이스·이메일 검색') as string} />
         </FilterSearchSlot>
-        <FilterRight>
-          <SegmentedToggle role="group" aria-label={t('followup.daysLabel', '가입 기간') as string}>
+        <Filters>
+          <Toggle role="group" aria-label={t('followup.daysLabel', '가입 기간') as string}>
             {DAY_OPTIONS.map((d) => (
-              <SegmentedBtn key={d} type="button" $active={days === d} aria-pressed={days === d} onClick={() => setDays(d)} data-testid={`admin-followup-days-${d}`}>
+              <ToggleBtn key={d} type="button" $active={days === d} aria-pressed={days === d} onClick={() => setDays(d)} data-testid={`admin-followup-days-${d}`}>
                 {t('followup.days', { count: d, defaultValue: '{{count}}일' })}
-              </SegmentedBtn>
+              </ToggleBtn>
             ))}
-          </SegmentedToggle>
-          <SegmentedToggle role="group" aria-label={t('followup.sortLabel', '정렬') as string}>
-            <SegmentedBtn type="button" $active={sort === 'recent'} aria-pressed={sort === 'recent'} onClick={() => setSort('recent')} data-testid="admin-followup-sort-recent">
+          </Toggle>
+          <Toggle role="group" aria-label={t('followup.sortLabel', '정렬') as string}>
+            <ToggleBtn type="button" $active={sort === 'recent'} aria-pressed={sort === 'recent'} onClick={() => setSort('recent')} data-testid="admin-followup-sort-recent">
               {t('followup.sortRecent', '가입 최신순')}
-            </SegmentedBtn>
-            <SegmentedBtn type="button" $active={sort === 'help'} aria-pressed={sort === 'help'} onClick={() => setSort('help')} data-testid="admin-followup-sort-help">
+            </ToggleBtn>
+            <ToggleBtn type="button" $active={sort === 'help'} aria-pressed={sort === 'help'} onClick={() => setSort('help')} data-testid="admin-followup-sort-help">
               {t('followup.sortHelp', '도울 일 먼저')}
-            </SegmentedBtn>
-          </SegmentedToggle>
-        </FilterRight>
+            </ToggleBtn>
+          </Toggle>
+        </Filters>
       </FilterBar>
 
       {loading && rows.length === 0 && <Dim>{t('followup.loading', '불러오는 중…')}</Dim>}
@@ -256,6 +257,12 @@ export default function AdminFollowupPage() {
   );
 }
 
+// 폰 — 토글 두 개(기간·정렬)를 한 줄씩 폭에 맞춰 나눈다. 공용 FilterRight 는 줄이 안 바뀌어 «도울 일 먼저» 가 화면 밖으로 잘렸다(2026-12-29)
+const Filters = styled(FilterRight)`
+  ${mediaPhone} { display: flex; flex-direction: column; align-items: stretch; width: 100%; margin-left: 0; }
+`;
+const Toggle = styled(SegmentedToggle)`${mediaPhone} { display: flex; width: 100%; }`;
+const ToggleBtn = styled(SegmentedBtn)`${mediaPhone} { flex: 1 1 auto; min-width: 0; padding: 0 6px; }`;
 const Desc = styled.p`margin: 0 0 12px; font-size: 0.8125rem; color: #64748B;`;
 const Dim = styled.span`color: #94A3B8; font-size: 0.75rem;`;
 const ErrorText = styled.div`font-size: 0.8125rem; color: #DC2626; padding: 8px 0;`;

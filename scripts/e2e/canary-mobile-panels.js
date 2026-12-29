@@ -11,6 +11,7 @@
 //      · 버튼(X)으로 닫으면 쌓아 둔 칸이 걷혀, 뒤로 한 번에 페이지를 떠난다(먹통 뒤로 없음)
 //      · Q task(주소를 replace 로 바꿔 여는 패널)도 같다 · X 로 닫은 뒤 뒤로 가도 다시 열리지 않는다
 //      · 탭 모드는 UrlMirror 가 탭 안 replace 를 replace 로 옮겨야 성립한다(push 로 쌓으면 닫은 업무가 다시 열렸다)
+//   ①g 주소로 바로 들어온·새로고침한 업무도 X·뒤로 한 번에 닫힌다(폰)
 //   ② 패널이 떠 있어도 햄버거 메뉴는 **맨 위**에 그려진다(elementFromPoint) · 메뉴의 Cue 를 누르면 메뉴가 닫힌다
 //      · 양성 대조군: 메뉴 z-index 를 옛 값(100)으로 되돌리면 ② 가 실패로 뒤집힌다
 //   ③ 메일 답장 쓰기 모드(키보드 up): 앱 헤더 접힘 · 메타 줄 숨김 · 버튼 줄 붙박이 해제 · 원문이 보인다
@@ -25,6 +26,8 @@ const VPS = [
   { key: '태블릿 768', mobile: true, vp: { width: 768, height: 1024, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
   { key: '데스크탑 1440', mobile: false, vp: { width: 1440, height: 900 } },
 ];
+// MP_VP=폰 — 그 폭만(빠른 재확인용)
+const ONLY_VP = process.env.MP_VP || '';
 const MOBILE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 
 const drawerOpen = (page) => page.evaluate(() => !!document.querySelector('[data-pq-drawer-panel], [role="dialog"][aria-modal="true"]'));
@@ -46,7 +49,7 @@ async function run() {
   const push = (name, ok, msg) => results.push({ name, fail: ok ? 0 : 1, details: [msg] });
   const { browser } = await b.launch();
   try {
-    for (const v of VPS) {
+    for (const v of VPS.filter((x) => x.key.startsWith(ONLY_VP))) {
       const ctx = await browser.createBrowserContext();
       const page = await ctx.newPage();
       await page.setViewport(v.vp);
@@ -280,6 +283,59 @@ async function run() {
             }
           }
         }
+      }
+
+      // ── ①g 주소로 바로 들어왔거나 새로고침한 업무 — 닫기 한 번에 닫힌다(2026-12-29) ── 폰만(탭 모드는 훅이 비킨다)
+      //   옛 결함 둘: 라우터가 훅보다 먼저 아래 칸의 옛 주소를 읽어 다시 열림(X) · 표식 번호가 새로고침마다 겹쳐 안 닫힘(뒤로)
+      if (v.mirror) {
+        await b.goto(page, '/tasks'); await b.dismissBlockers(page);
+        await page.waitForSelector('[data-task-row], [data-testid="task-popout-row"]', { visible: true, timeout: 10000 }).catch(() => null);
+        await page.evaluate(() => {
+          const el = Array.from(document.querySelectorAll('[data-testid="task-popout-row-open"], [data-testid="task-row-title"]')).find((x) => x.getBoundingClientRect().height > 0);
+          if (el) el.click();
+        });
+        await sleep(1500);
+        const tid = await page.evaluate(() => (window.location.search.match(/task=(\d+)/) || [])[1] || null);
+        if (!tid) push(`${v.key} · ①g 픽스처`, false, '업무를 못 열어 번호를 모름 — 미측정');
+        else for (const how of ['주소로 바로', '새로고침 뒤']) for (const by of ['X', '뒤로']) {
+          await b.goto(page, '/calendar'); await sleep(800);
+          await b.goto(page, `/tasks?task=${tid}`); await sleep(2500);
+          if (how === '새로고침 뒤') { await page.reload(); await sleep(3500); }
+          if (!(await drawerOpen(page))) { push(`${v.key} · ①g ${how} · ${by}`, false, '패널이 안 열림 — 미측정'); continue; }
+          if (by === '뒤로') await page.evaluate(() => window.history.back());
+          else await page.evaluate(() => {
+            const btn = Array.from(document.querySelectorAll('[data-pq-drawer-panel] button, [role="dialog"][aria-modal="true"] button'))
+              .find((x) => x.getBoundingClientRect().height > 0 && (x.getAttribute('data-testid') === 'task-detail-back' || /닫기|close/i.test((x.getAttribute('aria-label') || '') + (x.getAttribute('title') || ''))));
+            btn && btn.click();
+          });
+          await sleep(3000);   // 닫혔다가 0.4~0.8초 안에 다시 열리던 것까지 본다
+          const open = await drawerOpen(page);
+          const at = await page.evaluate(() => window.location.pathname + window.location.search);
+          push(`${v.key} · ①g ${how} · ${by} 한 번에 닫힘`, !open && at.startsWith('/tasks') && !/task=/.test(at), `패널=${open ? '열림' : '닫힘'} · ${at}`);
+        }
+      }
+
+      // ── ①h 신규 고객(관리자) 서랍 — 주소로 바로 들어와 X ── 업무 화면은 열림을 자기 상태로도 들고 있어 «다시 열림» 이 안 드러난다.
+      //   주소만 보고 여는 이 화면이 그 결함(라우터가 아래 칸의 옛 주소를 먼저 읽음)을 잡는다. 메시지는 보내지 않는다.
+      if (v.mirror) {
+        const actx = await browser.createBrowserContext();
+        const ap = await actx.newPage();
+        await ap.setViewport(v.vp); await ap.setUserAgent(MOBILE_UA); ap.setDefaultTimeout(30000);
+        await b.login(ap, { email: 'admin@test.planq.kr', password: 'Test1234!' });
+        await b.goto(ap, '/admin/followup');
+        await ap.waitForSelector('[data-testid^="admin-followup-message-"]', { visible: true, timeout: 20000 }).catch(() => null);
+        const bid = await ap.evaluate(() => { const e = document.querySelector('[data-testid^="admin-followup-message-"]'); return e ? e.getAttribute('data-testid').split('-').pop() : null; });
+        if (!bid) push(`${v.key} · ①h 픽스처`, false, '신규 고객 줄 없음 — 미측정');
+        else {
+          await b.goto(ap, `/admin/followup?business=${bid}`); await sleep(2500);
+          const was = await drawerOpen(ap);
+          await ap.evaluate(() => { const x = Array.from(document.querySelectorAll('[data-pq-drawer-panel] button, aside[role="dialog"] button')).find((e) => e.getBoundingClientRect().height > 0); if (x) x.click(); });
+          await sleep(3000);
+          const open = await drawerOpen(ap);
+          const q = await ap.evaluate(() => window.location.search);
+          push(`${v.key} · ①h 신규 고객 주소로 바로 · X 한 번에 닫힘`, was && !open && !/business=/.test(q), `열렸나=${was} · 닫은 뒤=${open ? '열림' : '닫힘'} ${q}`);
+        }
+        await actx.close();
       }
 
       // ── ② 메뉴는 맨 위 · 검색 누르면 메뉴 닫힘 (좁은 폭만 — 데스크탑은 메뉴가 늘 떠 있다) ──

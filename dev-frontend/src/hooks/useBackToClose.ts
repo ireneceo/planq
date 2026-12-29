@@ -26,13 +26,19 @@ type Entry = { token: number; close: () => void };
 const stack: Entry[] = [];
 // 버튼으로 닫혀 칸을 걷기 직전인 표식 — 그 한 틱 사이 라우터·UrlMirror 의 replace 가 표식을 지우지 않게 잇는다.
 const closing = new Set<number>();
-let seq = 0;
+// ★ 번호는 **새로고침을 넘어 유일**해야 한다(2026-12-29) — 표식은 히스토리에 남는데 0 부터 다시 세면 새 칸이 옛 칸과
+//   같은 번호가 되어, 뒤로 가도 «아직 내 칸» 으로 보고 패널을 닫지 않았다.
+let seq = Date.now();
 
 function currentMark(): number | null {
   const s = window.history.state as Record<string, unknown> | null;
   const v = s && s[MARK];
   return typeof v === 'number' ? v : null;
 }
+
+// 새로고침 전에 쌓아 둔 칸 위에서 시작했는가 — 그러면 다시 열린 패널은 새 칸을 쌓지 않고 **그 칸을 이어받는다**.
+//   또 쌓으면 닫은 뒤에 «한 번 헛도는 뒤로» 가 새로고침 횟수만큼 남는다.
+let bootMark: number | null = typeof window !== 'undefined' ? currentMark() : null;
 
 // 마지막 «칸을 쌓는» 주소 이동 시각 — 라우터가 부르는 pushState 를 한 번 감싸 잰다(우리 표식 칸은 빼고).
 const NAV_WINDOW_MS = 700;
@@ -72,7 +78,7 @@ if (typeof window !== 'undefined' && window.history) {
     //   표식이 사라지면 그 칸이 우리 것인지 몰라 걷지 못하고, 뒤로를 한 번 더 눌러야 떠나게 된다.
     const cur = currentMark();
     let [state, unused, url] = args;
-    if (cur !== null && (stack.some((e) => e.token === cur) || closing.has(cur))) {
+    if (cur !== null && (cur === bootMark || stack.some((e) => e.token === cur) || closing.has(cur))) {
       const st = (state && typeof state === 'object') ? state as Record<string, unknown> : {};
       if (st[MARK] === undefined) state = { ...st, [MARK]: cur };
     }
@@ -105,31 +111,27 @@ let pendingFixUrl: string | null = null;
 //   새 칸은 그 back 이 도착한 뒤에 쌓는다.
 let backPending = 0;
 
-const attachOnce = (() => {
-  let attached = false;
-  return () => {
-    if (attached || typeof window === 'undefined') return;
-    attached = true;
-    // ★ capture — 창(window)이 대상일 때 capture 리스너가 먼저 돈다. 라우터가 주소를 읽기 **전에**
-    //   위 «씌울 주소» 를 적용해야 라우터가 옛 주소(`?task=`)로 한 번 그렸다가 되돌아가지 않는다.
-    window.addEventListener('popstate', () => {
-      if (backPending > 0) backPending -= 1;
-      if (pendingFixUrl) {
-        const url = pendingFixUrl; pendingFixUrl = null;
-        ownPush = true;
-        try { window.history.replaceState(window.history.state, '', url); } finally { ownPush = false; }
-        return; // 우리가 부른 back — 이미 스택에서 뺐다
-      }
-      // 뒤로 가서 **맨 위 패널의 칸**을 벗어났으면 그 패널을 닫는다(한 번에 하나 — 중첩은 하나씩).
-      const top = stack[stack.length - 1];
-      if (!top) return;
-      if (currentMark() === top.token) return;
-      stack.pop();
-      // 닫기는 라우터가 이 이동을 다 반영한 **뒤에** — 닫으며 주소를 바꾸는 패널이 라우터와 엇갈리지 않게.
-      setTimeout(() => top.close(), 0);
-    }, true);
-  };
-})();
+// ★ 이 모듈이 **읽힐 때** 붙인다(App → NativeBridge 가 정적으로 불러와 BrowserRouter 가 붙기 전이다) — 라우터가 주소를
+//   읽기 **전에** 위 «씌울 주소» 를 적용해야 한다. 첫 패널이 열릴 때 붙이면 라우터가 먼저 옛 주소(`?business=`)를 읽어
+//   방금 닫은 패널을 **다시 열었다**(2026-12-29 폰 실측: 주소로 바로 들어온 서랍이 닫기 한 번에 안 닫힘).
+if (typeof window !== 'undefined') {
+  window.addEventListener('popstate', () => {
+    if (backPending > 0) backPending -= 1;
+    if (pendingFixUrl) {
+      const url = pendingFixUrl; pendingFixUrl = null;
+      ownPush = true;
+      try { window.history.replaceState(window.history.state, '', url); } finally { ownPush = false; }
+      return; // 우리가 부른 back — 이미 스택에서 뺐다
+    }
+    // 뒤로 가서 **맨 위 패널의 칸**을 벗어났으면 그 패널을 닫는다(한 번에 하나 — 중첩은 하나씩).
+    const top = stack[stack.length - 1];
+    if (!top) return;
+    if (currentMark() === top.token) return;
+    stack.pop();
+    // 닫기는 라우터가 이 이동을 다 반영한 **뒤에** — 닫으며 주소를 바꾸는 패널이 라우터와 엇갈리지 않게.
+    setTimeout(() => top.close(), 0);
+  }, true);
+}
 
 export function useBackToClose(active: boolean, onClose: () => void): void {
   const closeRef = useRef(onClose);
@@ -165,7 +167,6 @@ export function useBackToClose(active: boolean, onClose: () => void): void {
       const consumed = !!lr0 && lr0.at >= lastNavAt && Date.now() - lr0.at < NAV_WINDOW_MS
         && lr0.to === here0 && onlyRemovedParams(lr0.from, lr0.to);
       if (!consumed && Date.now() - lastNavAt < NAV_WINDOW_MS) return;
-      attachOnce();
       const base = (window.history.state && typeof window.history.state === 'object') ? window.history.state : {};
       here = window.location.href;
       ownPush = true;
@@ -175,10 +176,13 @@ export function useBackToClose(active: boolean, onClose: () => void): void {
         //   (라우터는 모른다 — 돌아왔을 때 popstate 가 주는 주소로 다시 그리므로 문제가 없다.)
         //   신호를 걷어 낸 replace 는 거꾸로다 — 되돌리면 아래 칸에 `?create=1` 이 살아나 뒤로 가면 창이 또 열린다.
         const lr = lastReplace;
-        if (!consumed && lr && Date.now() - lr.at < NAV_WINDOW_MS && lr.to === here && lr.from !== here) {
+        const adopt = bootMark !== null && currentMark() === bootMark;   // 새로고침 전 내 칸 — 아래 칸은 그때 이미 맞춰 뒀다
+        if (adopt) bootMark = null;
+        if (!adopt && !consumed && lr && Date.now() - lr.at < NAV_WINDOW_MS && lr.to === here && lr.from !== here) {
           window.history.replaceState(base, '', lr.from);
         }
-        window.history.pushState({ ...base, [MARK]: entry.token }, '', here);
+        if (adopt) window.history.replaceState({ ...base, [MARK]: entry.token }, '', here);
+        else window.history.pushState({ ...base, [MARK]: entry.token }, '', here);
       } finally { ownPush = false; }
       stack.push(entry);
       pushed = true;

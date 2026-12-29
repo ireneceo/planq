@@ -539,9 +539,9 @@ const QTaskPage:React.FC=()=>{
   // `/tasks?template=1` — 업무 틀 목록을 바로 연다(프로젝트 업무 탭과 같은 주소 규칙).
   useEffect(() => {
     if (searchParams.get('template') !== '1') return;
-    setTplSelInitialId(null); setTplSelOpen(true);
+    if (!isClient) { setTplSelInitialId(null); setTplSelOpen(true); }   // 템플릿은 멤버 전용 — 고객은 주소로 와도 열지 않는다
     const next = new URLSearchParams(searchParams); next.delete('template'); setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, isClient]);
   const prefillAppliedRef = useRef(false);
   useEffect(() => {
     if (prefillAppliedRef.current) return;
@@ -1028,7 +1028,7 @@ const QTaskPage:React.FC=()=>{
       // TagPicker 의 TaskTagLite 는 color 가 optional — 사전 state 는 필수라 정규화한다.
       : [...prev,{id:tag.id,name:tag.name,color:tag.color??null}]),
     autoFocus: !isPhone,
-    onPickTemplate: () => { closeAddForm(); setTplSelInitialId(null); setTplSelOpen(true); },
+    onPickTemplate: isClient ? undefined : () => { closeAddForm(); setTplSelInitialId(null); setTplSelOpen(true); },
     onClose: closeAddForm,
     // Socket task:new 가 먼저 도착했을 가능성 — 중복 방지
     // 추가한 업무가 우선순위·마감 순서 어디에 끼었는지 — 그 행으로 스크롤 + 잠깐 강조(정렬은 그대로)
@@ -1072,7 +1072,7 @@ const QTaskPage:React.FC=()=>{
 
   // ── 상세 드로어 오픈/닫기 (URL 싱크) — 로딩/워크플로우는 TaskDetailDrawer 내부 처리 ──
   // 같은 taskId 재호출 시 토글 — 통일된 UX 원칙 (CLAUDE.md)
-  const { reveal: revealRow, notice: revealNotice } = useRevealRow((id) => openDetail(id));
+  const { reveal: revealRow, notice: revealNotice, revealIds } = useRevealRow((id) => openDetail(id));
   const openDetail=(taskId:number)=>{
     if(detailTaskId===taskId){closeDetail();return;}
     setDetailTaskId(taskId);
@@ -1389,9 +1389,11 @@ const QTaskPage:React.FC=()=>{
   useEffect(()=>{ setRowLimit(ROW_CHUNK); },[scope,tab,search,statusFilter,assigneeFilter,tagFilter,effSortKey,sortDir,hideCompleted,periodFrom,periodTo]);
   const visibleRows=useMemo(()=>{
     const sel=detailTaskId!=null?filtered.findIndex(t=>t.id===detailTaskId):-1;
-    const n=Math.max(rowLimit,sel+1);
+    // 방금 추가한 업무도 그 행까지 그린다 — 안 그리면 목록에 있는데 «지금 보기에는 안 보여요» 가 떴다(2026-12-29)
+    const added=revealIds.length?filtered.reduce((last,t,i)=>revealIds.includes(t.id)?i:last,-1):-1;
+    const n=Math.max(rowLimit,sel+1,added+1);
     return n>=filtered.length?filtered:filtered.slice(0,n);
-  },[filtered,rowLimit,detailTaskId]);
+  },[filtered,rowLimit,detailTaskId,revealIds]);
   const hasMoreRows=visibleRows.length<filtered.length;
   useEffect(()=>{
     if(!hasMoreRows||effViewMode!=='list')return;
@@ -3469,7 +3471,7 @@ const QTaskPage:React.FC=()=>{
           onUseTemplate={(id)=>{ setAiOpen(false); setTplSelInitialId(id); setTplSelOpen(true); }}
         />
       )}
-      {bizId && (
+      {bizId && !isClient && (
         <TemplateSelectModal
           open={tplSelOpen}
           onClose={()=>{ setTplSelOpen(false); setTplSelInitialId(null); }}

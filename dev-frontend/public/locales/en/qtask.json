@@ -1769,6 +1769,7 @@
   },
   "added": {
     "hiddenByView": "The task you just added isn't shown in this view (tab, filter or search)",
+    "partlyHidden": "{{n}} of the {{total}} tasks you added aren't shown in this view (tab, filter or search)",
     "open": "Open",
     "dismiss": "Close"
   },

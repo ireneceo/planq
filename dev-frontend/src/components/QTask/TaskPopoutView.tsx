@@ -662,7 +662,7 @@ const TaskPopoutView: React.FC<TaskPopoutViewProps> = ({ pinSlot, embedded }) =>
                 {groupHead && <TagGroupHead $color={groupColor || '#CBD5E1'}>{groupHead}</TagGroupHead>}
                 <Row
                   role="listitem"
-                  data-testid="task-popout-row"
+                  data-testid="task-popout-row" data-row-id={tk.id}
                   $active={activeId === tk.id}
                   $dim={CLOSED.includes(tk.status)}
                   {...(canReorder && !CLOSED.includes(tk.status)

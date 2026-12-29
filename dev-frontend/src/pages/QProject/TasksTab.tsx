@@ -341,7 +341,7 @@ const TasksTab: React.FC<Props> = ({ projectId, businessId, projectName, tasks, 
         onUseTemplate={(id) => { setAiOpen(false); setTplInitialId(id); setTplOpen(true); }}
       />
       <TemplateSelectModal
-        open={tplOpen}
+        open={tplOpen && !isClient}
         onClose={() => { setTplOpen(false); setTplInitialId(null); }}
         businessId={businessId}
         projectId={projectId}
