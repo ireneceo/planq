@@ -12,6 +12,8 @@ import {
   readSignerItems, findManualSignatureSpots, replaceManualSpots, applySignerSettings, removeSignatureFields,
   applySignCaption, captionOf, CAPTION_MAX, appendRosterField, removeRosterField,
 } from '../../utils/signatureFields';
+import DocNameChips from './DocNameChips';
+import { findContractNames } from '../../utils/contractNames';
 import { circledNo } from './SignatureField';
 import spotsApi from '../../../../dev-backend/utils/signatureSpots.js';
 
@@ -35,6 +37,7 @@ const SignatureSpotsStep: React.FC<Props> = ({ contentJson, busy: busyIn, locked
   // 구조를 바꾸는 버튼(바꾸기·추가·모두 빼기)만 저장 중에 잠근다. 글자 입력·쪽 고르기는 저장 중에도 된다(2026-10-21)
   const busy = busyIn || locked;
   const signers = useMemo(() => readSignerItems(contentJson), [contentJson]);
+  const docNames = useMemo(() => findContractNames(contentJson), [contentJson]);
   const spots = useMemo(() => (signers.length ? [] : findManualSignatureSpots(contentJson)), [contentJson, signers.length]);
   // 서명 칸 이름(2026-10-16, Irene: *"서명 1, 서명 2가 뭔지 모르겠어. 사인인지 회사 스탬프인지 … 입력란 넣은 사람이 참조 넣어야지"*)
   //   한 사람에게 칸이 둘 이상이면 이름이 있어야 다음으로 간다(PostSignatureModal) — 서명하는 사람은 이 이름만 보고 칸을 채운다.
@@ -139,6 +142,10 @@ const SignatureSpotsStep: React.FC<Props> = ({ contentJson, busy: busyIn, locked
                   </Field>
                 </Fields>
               </Top>
+              {!locked && (
+                <DocNameChips names={docNames} current={labels[s.slot] ?? (s.label || '')} testid={`sign-label-names-${s.slot}`}
+                  onPick={(name) => { setLabels((m) => ({ ...m, [s.slot]: name })); void onSaveDoc((doc) => applySignerSettings(doc, s.slot, { label: name })); }} />
+              )}
               <NameHint>
                 {t('sign.spots.nameHint', { party: partyText(s.party), defaultValue: '서명 칸 위에 찍히는 이름이에요. 비워 두면 «{{party}}» 라고 찍혀요. 이메일은 다음 단계에서 정해요.' })}
               </NameHint>
@@ -237,7 +244,7 @@ const SignatureSpotsStep: React.FC<Props> = ({ contentJson, busy: busyIn, locked
       {signers.length === 0 && spots.length === 0 && (
         <Empty data-testid="sign-spots-empty">
           <EmptyTitle>{t('sign.spots.emptyTitle', { defaultValue: '이 문서에는 서명 자리가 없어 보낼 수 없어요' })}</EmptyTitle>
-          <EmptyBody>{t('sign.spots.emptyBody', { defaultValue: '문서 끝에 보내는 쪽·받는 쪽 서명 자리를 넣거나, 편집에서 [서명 항목] 으로 원하는 위치에 넣으세요.' })}</EmptyBody>
+          <EmptyBody>{t('sign.spots.emptyBody', { defaultValue: '[문서 끝에 서명 자리 추가]를 누르면 본문은 그대로 두고 맨 아래에 보내는 쪽·받는 쪽의 서명 칸과 서명일이 붙어요. 넣은 뒤 «문서 미리보기» 로 바로 볼 수 있고, 아직 아무에게도 보내지 않아요. 다른 위치에 두려면 [편집에서 직접 넣기]를 누르세요.' })}</EmptyBody>
           <Btns>
             <Primary type="button" data-testid="sign-spots-add-end" disabled={busy} onClick={() => void addAtEnd()}>
               {t('sign.spots.addEnd', { defaultValue: '+ 문서 끝에 서명 자리 추가' })}

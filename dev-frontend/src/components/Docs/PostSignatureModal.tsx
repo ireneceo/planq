@@ -18,9 +18,10 @@ import { useSignDocSaver } from './useSignDocSaver';
 import SignViewOtpToggle from './SignViewOtpToggle';
 import SignOutboundScope from './SignOutboundScope';
 import BillingTermsSection from './BillingTermsSection';
-import SignSlotThemInput from './SignSlotThemInput';
-import SignRosterInput, { rosterSignerPayload, ROSTER_MAX, type RosterEntry } from './SignRosterInput';
-import { circledNo } from './SignatureField';
+import SignSlotList, { type SlotValue } from './SignSlotList';
+import SignPreview from './SignPreview';
+import { findContractNames } from '../../utils/contractNames';
+import { rosterSignerPayload, ROSTER_MAX, type RosterEntry } from './SignRosterInput';
 import { SignerFields, SignerEmailInput, SignerNameInput } from './signerInputs';
 import MailSenderLine from '../Common/MailSenderLine';
 import SignDoneMail, { SignDoneCircle, SignDoneHeadline, type SignDoneInfo } from './SignDoneMail';
@@ -81,6 +82,10 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
   //   «서명: ____» 자리는 그대로 비어 있어 서명본이 «어디에 서명했는지» 를 말하지 못한다.
   //   확인 요청(가벼운 확인)은 서명 칸이 필요 없으므로 그대로다.
   const needsFields = kind === 'sign' && fields.length === 0;
+  // 문서의 «이름» 칸이 있는 서명자 · 본문에 적힌 계약자 이름(누르면 들어감) — 이름을 비웠을 때의 결과를 말하는 데 쓴다(2026-12-29)
+  const liveDoc = contentOverride ?? post.content_json;
+  const nameSlots = useMemo(() => new Set(open ? readSignerItems(liveDoc).filter((s) => s.name).map((s) => s.slot) : []), [open, liveDoc]);
+  const docNames = useMemo(() => (open ? findContractNames(liveDoc) : []), [open, liveDoc]);
   // 한 사람에게 서명 칸이 둘 이상인데 칸 이름이 없으면 1단계에서 멈춘다(SignatureSpotsStep 이 입력란을 보여 준다, 2026-10-16)
   const needsCaptions = useMemo(
     () => kind === 'sign' && open && signersMissingCaptions(readSignerItems(contentOverride ?? post.content_json)).length > 0,
@@ -90,12 +95,15 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
   //   확인 요청은 서명 자리가 필요 없으므로 한 장 그대로다.
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const stepped = kind === 'sign';
+  const [previewFull, setPreviewFull] = useState(false);   // 크게 보기 — 창을 또 띄우지 않고 이 창이 넓어진다(입력은 숨기기만 해 남는다)
+  const openPreview = async () => { if (await flushDoc()) setPreviewFull(true); };   // 방금 고친 서명 자리가 저장된 뒤에 그린다
   const goNext = async () => {
     if (step === 1 && !(await flushDoc())) return;
+    setPreviewFull(false);
     setStep((step + 1) as 2 | 3);
   };
   // 칸 → 서명자. 받는 쪽은 email/name, 보내는 쪽은 멤버 user_id.
-  const [slotMap, setSlotMap] = useState<Record<number, { email: string; name: string; userId: number | null }>>({});
+  const [slotMap, setSlotMap] = useState<Record<number, SlotValue>>({});
   const [rosterMap, setRosterMap] = useState<Record<number, RosterEntry[]>>({});   // 서명자 명단 칸 — 칸 번호별 여러 명(2026-12-11)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,7 +118,7 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
   });
 
   useBodyScrollLock(open);
-  useEscapeStack(open && !busy, onClose);
+  useEscapeStack(open && !busy, () => (previewFull ? setPreviewFull(false) : onClose()));
 
   // 모달 진입 시 첫 입력 focus
   useEffect(() => {
@@ -275,6 +283,14 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
     && fields.every(f => !f.group || ((rosterMap[f.slot]?.length || 0) > 0 && (rosterMap[f.slot]?.length || 0) <= rosterMax));
   const canSubmit = !needsFields && (useSlots ? slotsFilled : validSigners.length > 0) && !busy;
 
+  const previewSigners = useMemo(() => (useSlots
+    ? slotPayload : validSigners.map(s => ({ email: s.email.trim().toLowerCase(), name: s.name.trim() || undefined, party: 'them' as const }))),
+  [useSlots, slotPayload, validSigners]);
+  const preview = (full: boolean) => (
+    <SignPreview postId={post.id} signers={previewSigners} kind={kind} note={note} expiresInDays={expiresInDays}
+      full={full} startAtSpot={full && stepped && step < 3} onExpand={() => void openPreview()} />
+  );
+
   const submit = async () => {
     setError(null);
     if (useSlots && !slotsFilled) { setError(t('sign.slotIncomplete', { defaultValue: '모든 서명란에 서명할 사람을 지정하세요' }) as string); return; }
@@ -297,6 +313,7 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
       setDone({ mail: r.mail, inApp, viaChat: !!r.chat_message_id, convId: sendChat && convId ? convId : null });
       onSent(r.signatures, r.visibility_raised);
     } catch (e) {
+      setPreviewFull(false);   // 오류 문구는 입력 화면에 있다
       const code = (e as Error).message;   // 서버 코드 → 문구(단체 서명 상한·메일 한도·칸 중복 — 2026-12-11). 모르는 코드는 그대로
       setError((code && t(`sign.errCode.${code}`, { defaultValue: code })) || (t('sign.failed', '서명 요청 실패') as string));
     } finally {
@@ -307,7 +324,7 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
   const reset = () => {
     setSigners([{ id: nextRowId++, email: '', name: '' }]);
     setNote(''); setExpiryPick(14); setCustomExpiry('');
-    setError(null); setDone(null); setStep(1); setResendRows(null);
+    setError(null); setDone(null); setStep(1); setResendRows(null); setPreviewFull(false);
   };
 
   const closeAll = () => { reset(); onClose(); };
@@ -316,7 +333,7 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
 
   return (
     <Backdrop onClick={() => !busy && closeAll()}>
-      <Dialog onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t('sign.title', '서명 받기') as string}>
+      <Dialog $wide={previewFull && !done} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t('sign.title', '서명 받기') as string}>
         <Header>
           <Title>
             <PenIcon>
@@ -348,8 +365,9 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
               <PrimaryBtn type="button" onClick={closeAll}>{t('common.close', '닫기')}</PrimaryBtn>
             </DoneActions>
           </DoneBody>
-        ) : (
-          <Body>
+        ) : (<>
+          {previewFull && <Body data-testid="sign-preview-full">{preview(true)}</Body>}
+          <Body hidden={previewFull}>
             {resendRows && (
               <ResendNote role="status" data-testid="sign-resend-prefilled">
                 {t('sign.resendPrefilled', { defaultValue: '지난번 받는 분 정보를 그대로 넣었어요. 바꿀 것만 고치세요.' })}
@@ -384,47 +402,10 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
                 : t('sign.signersHintV2', { defaultValue: '멤버·고객을 검색해 빠르게 추가하거나, 아래에 이메일을 직접 입력하세요. Enter 로 새 행 추가.' }) as string}</SectionHint>
 
               {useSlots ? (
-                <SlotList data-testid="sign-slot-list">
-                  {fields.map(f => {
-                    if (f.group) return <SignRosterInput key={f.slot} slot={f.slot} label={f.label} entries={rosterMap[f.slot] || []} max={rosterMax} circled={circledNo(f.slot)}
-                      contacts={contactOptions} members={memberOptions} taken={fields.filter(o => !o.group).map(o => slotMap[o.slot]).filter(Boolean)} onChange={(next) => setRosterMap(prev => ({ ...prev, [f.slot]: next }))} />;
-                    const v = slotMap[f.slot] || { email: '', name: '', userId: null };
-                    const invalid = f.party === 'them' && !!v.email && !EMAIL_RE.test(v.email.trim());
-                    return (
-                      <SlotRow key={f.slot} $invalid={invalid}>
-                        <SlotCap>
-                          <SlotNo>{f.slot}</SlotNo>
-                          <SlotParty $us={f.party === 'us'}>
-                            {f.label || (f.party === 'us'
-                              ? t('sign.partyUs', { defaultValue: '보내는 쪽' }) as string
-                              : t('sign.partyThem', { defaultValue: '받는 쪽' }) as string)}
-                          </SlotParty>
-                        </SlotCap>
-                        {f.party === 'us' ? (
-                          <SlotBody>
-                            <PlanQSelect
-                              size="sm"
-                              options={memberOptions}
-                              value={memberOptions.find(o => o.userId === v.userId) || null}
-                              onChange={(opt) => {
-                                const m = opt as (typeof memberOptions)[number] | null;
-                                setSlotMap(prev => ({ ...prev, [f.slot]: { email: '', name: m?.name || '', userId: m?.userId ?? null } }));
-                              }}
-                              placeholder={t('sign.pickMember', { defaultValue: '서명할 멤버 선택' }) as string}
-                              isSearchable
-                            />
-                            <SlotNote>{t('sign.usNote', { defaultValue: '보내는 쪽은 메일 없이 앱 안에서 서명합니다(로그인이 본인 확인).' }) as string}</SlotNote>
-                          </SlotBody>
-                        ) : (
-                          <SlotBody>
-                            <SignSlotThemInput slot={f.slot} value={v} contacts={contactOptions}
-                              onChange={(nv) => setSlotMap(prev => ({ ...prev, [f.slot]: { ...v, ...nv } }))} />
-                          </SlotBody>
-                        )}
-                      </SlotRow>
-                    );
-                  })}
-                </SlotList>
+                <SignSlotList fields={fields} nameSlots={nameSlots} docNames={docNames} slotMap={slotMap} rosterMap={rosterMap} rosterMax={rosterMax}
+                  contacts={contactOptions} members={memberOptions}
+                  onSlot={(slot, v) => setSlotMap(prev => ({ ...prev, [slot]: v }))}
+                  onRoster={(slot, next) => setRosterMap(prev => ({ ...prev, [slot]: next }))} />
               ) : null}
 
               {!useSlots && contactOptions.length > 0 && (
@@ -489,8 +470,9 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
               <SignRecipients postId={post.id} rows={useSlots
                 ? fields.flatMap((f) => (f.group ? (rosterMap[f.slot] || []).map((e) => ({ key: `${f.slot}-${e.key}`, label: f.label, party: (e.userId ? 'us' : 'them') as 'us' | 'them', name: e.name, email: e.email, roster: true }))
                   : [{ key: String(f.slot), label: f.label, party: f.party, name: (slotMap[f.slot] || { name: '' }).name, email: f.party === 'us' ? '' : (slotMap[f.slot] || { email: '' }).email }]))
-                : validSigners.map((v) => ({ key: String(v.id), label: null, party: 'them' as const, name: v.name, email: v.email }))} />
+                : validSigners.map((v) => ({ key: String(v.id), label: null, party: 'them' as const, name: v.name, email: v.email }))} nameSlots={nameSlots} />
             )}
+            {!previewFull && preview(false)}
             <MailSenderLine businessId={post.business_id} />
             <SignOutboundScope postId={post.id} open={open} vlevel={post.vlevel} projectId={post.project_id ?? null} securityLevel={post.security_level ?? null} />
             <SignViewOtpToggle securityLevel={post.security_level ?? null} value={viewOtp} onChange={setViewOtp} disabled={busy} />
@@ -546,11 +528,16 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
 
             {error && <ErrorBox role="alert">{error}</ErrorBox>}
           </Body>
-        )}
+        </>)}
 
         {!done && (
           <Footer>
-            {stepped && step > 1
+            {stepped && step < 3 && !needsFields && !previewFull && (
+              <PreviewBtn type="button" data-testid="sign-preview-open" onClick={() => void openPreview()} disabled={busy}>{t('sign.preview.open', { defaultValue: '문서 미리보기' })}</PreviewBtn>
+            )}
+            {previewFull
+              ? <SecondaryBtn type="button" data-testid="sign-preview-close" onClick={() => setPreviewFull(false)} disabled={busy}>{t('sign.preview.close', { defaultValue: '미리보기 닫기' })}</SecondaryBtn>
+              : stepped && step > 1
               ? <SecondaryBtn type="button" data-testid="sign-step-back" onClick={() => setStep((step - 1) as 1 | 2)} disabled={busy}>{t('sign.steps.back', { defaultValue: '이전' })}</SecondaryBtn>
               : <SecondaryBtn type="button" onClick={closeAll} disabled={busy}>{t('cancel', '취소')}</SecondaryBtn>}
             {stepped && step < 3 ? (
@@ -586,8 +573,8 @@ const Backdrop = styled.div`
   position: fixed; inset: var(--pq-popup-top, 0px) 0 0; background: rgba(15,23,42,0.4);
   display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px;
 `;
-const Dialog = styled.div`
-  background: #fff; border-radius: 14px; max-width: 560px; width: 100%;
+const Dialog = styled.div<{ $wide: boolean }>`
+  background: #fff; border-radius: 14px; max-width: ${p => (p.$wide ? '900px' : '560px')}; width: 100%;
   max-height: 92vh; overflow-y: auto;
   box-shadow: 0 20px 60px rgba(0,0,0,0.2);
   display: flex; flex-direction: column;
@@ -730,6 +717,11 @@ const SecondaryBtn = styled.button`
   &:hover:not(:disabled) { border-color: #CBD5E1; background: #F8FAFC; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 `;
+const PreviewBtn = styled.button`
+  height: 36px; padding: 0 4px; margin-right: auto; border: none; background: none; color: #0F766E; font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+  &:hover:not(:disabled) { text-decoration: underline; }
+  &:focus-visible { outline: 2px solid #0D9488; outline-offset: 2px; border-radius: 6px; }
+`;
 const Spinner = styled.span`
   width: 12px; height: 12px; margin-right: 6px;
   border: 2px solid rgba(255,255,255,0.4); border-top-color: #fff;
@@ -770,20 +762,3 @@ const KindBtn = styled.button<{ $on: boolean }>`
   &:focus-visible { outline: 2px solid rgba(15,118,110,0.5); outline-offset: -2px; }
 `;
 
-// ── 서명란 칸 배정 (2026-09-22) ───────────────────────────────
-const SlotList = styled.div`display:flex;flex-direction:column;gap:8px;`;
-const SlotRow = styled.div<{ $invalid: boolean }>`
-  display:flex;align-items:flex-start;gap:10px;padding:10px 12px;
-  border:1px solid ${p => (p.$invalid ? '#FCA5A5' : '#E2E8F0')};border-radius:10px;background:#fff;
-  @media (max-width: 640px) { flex-direction:column;align-items:stretch;gap:6px; }
-`;
-const SlotCap = styled.div`display:flex;align-items:center;gap:6px;flex-shrink:0;min-width:120px;padding-top:6px;`;
-const SlotNo = styled.span`
-  display:inline-flex;align-items:center;justify-content:center;min-width:20px;padding:2px 5px;border-radius:6px;
-  background:#F1F5F9;color:#475569;font-size:0.6875rem;font-weight:700;line-height:1.2;
-`;
-const SlotParty = styled.span<{ $us: boolean }>`
-  font-size:0.75rem;font-weight:700;color:${p => (p.$us ? '#0F766E' : '#475569')};
-`;
-const SlotBody = styled.div`flex:1;min-width:0;`;
-const SlotNote = styled.div`margin-top:4px;font-size:0.6875rem;color:#94A3B8;`;

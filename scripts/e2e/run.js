@@ -104,6 +104,8 @@ const SUITES = {
   signflow: () => require('./canary-signature-flow'),
   // 서명 항목(2026-10-05) — 손으로 적은 자리 바꾸기 · 자리 없는 문서 막힘 · 칸 2개(그리기+이미지) · 3폭
   signitems: () => require('./canary-signature-items'),
+  // 서명 요청 «보내기 전 미리보기» · 이름을 비웠을 때의 결과 안내 · 문서에서 찾은 이름 — 끝까지 걸어 보내기 직전까지, 발송 0 · 3폭 (2026-12-29)
+  signpreview: () => require('./canary-sign-preview'),
   // 확인필요 «서명» 항목 → 서명 화면에 문서가 보인다 · 웹(새 창) + 앱 흉내(아이패드 탭 모드 · 폰) (2026-10-09)
   signinbox: () => require('./canary-sign-inbox-open'),
   // 서명 문서 공개 범위 바닥(2026-10-23 Fable) — 서명·확인 요청이 살아 있으면 «나만 보기» 금지 · 보낼 때 L2 로 올림 · 좁히기 409 · 실 HTTP(화면 없음)

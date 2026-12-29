@@ -526,7 +526,7 @@
       "foundBody": "{{people}} {{people, plural(one: signer; other: signers)}} · signatures/stamps {{sign}} · dates {{date}}. Nothing gets filled into typed placeholders — convert them to signature items and they will be filled in place.",
       "convert": "Convert these to signature items",
       "emptyTitle": "This document has no signature spots, so it can’t be sent",
-      "emptyBody": "Add sender and recipient spots at the end, or place them anywhere in the editor with [Signature items].",
+      "emptyBody": "[Add signature spots at the end] keeps your text as is and adds signature and date fields for both sides at the bottom. You can check it right away with “Preview document” — nothing is sent yet. To put them elsewhere, choose [Place them in the editor].",
       "addEnd": "+ Add signature spots at the end",
       "openEditor": "Place them in the editor",
       "lockedSave": "Signature spots can’t be changed after a signature request is sent. Cancel the active request to change them.",
@@ -617,7 +617,42 @@
       "signer_duplicate": "The same person is in two signature blocks. Each person can sign in only one block.",
       "roster_empty": "Add at least one person to the signer list."
     },
-    "doneTitleNoMail": "The request was created, but no email went out"
+    "doneTitleNoMail": "The request was created, but no email went out",
+    "docNames": "Names found in the document — tap to use",
+    "themEmail": "Email that gets the signing link",
+    "themName": "Name",
+    "themNamePh": "e.g. Jane Kim",
+    "nameResult": {
+      "inDoc": "“{{name}}” is printed in the document’s Name field and used in the email greeting.",
+      "inDocEmpty": "If you leave the name blank, the email address is printed in the document’s Name field. Names written in the text are not picked up automatically.",
+      "record": "“{{name}}” appears in the email greeting and the signing record. “{{cap}}” is printed above the signature box.",
+      "recordEmpty": "You can leave the name blank. The email greeting has no name and the signing record shows the email address. “{{cap}}” is printed above the signature box, and names written in the text stay as they are."
+    },
+    "recipientNoName": "(sent without a name)",
+    "recipientNoNameDoc": "(no name — the email address is printed in the document’s Name field)",
+    "preview": {
+      "title": "Preview before sending",
+      "open": "Preview document",
+      "close": "Close preview",
+      "expand": "Enlarge",
+      "tabDoc": "What they’ll see",
+      "tabSigned": "After signing",
+      "tabMail": "Email",
+      "viewer": "Viewing as",
+      "goSpot": "Go to signature",
+      "spotHint": "This person signs here",
+      "hintDoc": "This is exactly what opens from the signing link. Attached files are listed below the document.",
+      "hintSigned": "This is how it looks once everyone has signed. The gray signature is a sample, and the date will be the actual signing date.",
+      "hintMail": "This is the email that arrives in their inbox.",
+      "mailFrom": "From name",
+      "mailTo": "To",
+      "mailSubject": "Subject",
+      "noMailUs": "No email goes to our side. They get a PlanQ notification and sign in the app.",
+      "noMailYet": "Enter the recipient’s email to see the message here.",
+      "loading": "Preparing the preview…",
+      "failed": "Couldn’t load the preview.",
+      "retry": "Try again"
+    }
   },
   "ai": {
     "btn": "Cue draft",

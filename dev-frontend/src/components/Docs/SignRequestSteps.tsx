@@ -47,7 +47,7 @@ export interface RecipientRow { key: string; label: string | null; party: 'us' |
 const ROSTER_FOLD = 6;
 /** 받는 쪽은 메일 주소, 보내는 쪽은 멤버 이름(앱 안 서명 — 메일 없음). 보낼 주소를 확인 문구에 적는다(CLAUDE.md «외부 발송은 확인을 받는다»).
  *  서명자 명단(2026-12-11)은 한 줄 요약 + 메일 나가는 주소 전부(6개 넘으면 «모두 보기»로 펼침 — 접혀 있어도 펼치면 전부) + 오늘 남은 서명 메일 수. */
-export const SignRecipients: React.FC<{ rows: RecipientRow[]; postId?: number }> = ({ rows, postId }) => {
+export const SignRecipients: React.FC<{ rows: RecipientRow[]; postId?: number; nameSlots?: Set<number> }> = ({ rows, postId, nameSlots }) => {
   const { t } = useTranslation('qdocs');
   const [quota, setQuota] = useState<{ max: number; used: number; remaining: number } | null>(null);
   const [allOpen, setAllOpen] = useState(false);
@@ -92,6 +92,11 @@ export const SignRecipients: React.FC<{ rows: RecipientRow[]; postId?: number }>
               ? (r.name || t('sign.recipientMember', { defaultValue: '멤버' }))
               : `${r.name ? `${r.name} · ` : ''}${r.email}`}
             {r.party === 'us' && <Note>{t('sign.recipientInApp', { defaultValue: '(앱에서 서명 — 메일 안 감)' })}</Note>}
+            {r.party === 'them' && !r.name.trim() && (
+              <Note $warn={!!nameSlots?.has(Number(r.key))} data-testid={`sign-recipient-noname-${r.key}`}>{nameSlots?.has(Number(r.key))
+                ? t('sign.recipientNoNameDoc', { defaultValue: '(이름 없음 — 문서의 «이름» 칸에 이메일이 찍혀요)' })
+                : t('sign.recipientNoName', { defaultValue: '(이름 없이 보냄)' })}</Note>
+            )}
           </li>
         ))}
       </List>
@@ -119,7 +124,7 @@ const StepDot = styled.li<{ $on: boolean; $done: boolean }>`
 const Wrap = styled.section`margin-bottom: 14px;`;
 const Label = styled.div`font-size: 0.75rem; font-weight: 600; color: #0F172A; margin-bottom: 6px;`;
 const List = styled.ul`margin: 4px 0 6px; padding-left: 18px; font-size: 0.8125rem; color: #0F172A; line-height: 1.7; word-break: break-all;`;
-const Note = styled.span`margin-left: 6px; font-size: 0.75rem; color: #64748B;`;
+const Note = styled.span<{ $warn?: boolean }>`margin-left: 6px; font-size: 0.75rem; color: ${(p) => (p.$warn ? '#92400E' : '#64748B')};`;
 const Hint = styled.div<{ $warn?: boolean }>`font-size: 0.6875rem; color: ${(p) => (p.$warn ? '#B91C1C' : '#94A3B8')}; line-height: 1.5; margin-top: 4px;`;
 const Mails = styled.div`font-size: 0.75rem; color: #475569; margin-top: 2px;`;
 const MoreBtn = styled.button`border: none; background: none; padding: 0 0 0 4px; color: #0F766E; font-size: 0.75rem; font-weight: 600; cursor: pointer;`;

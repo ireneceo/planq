@@ -646,6 +646,22 @@ export async function requestSignatures(postId: number, payload: {
   return { ...d, mail: d.mail ?? { sent: d.signatures.filter((x: SignatureRequest) => x.party !== 'us').length, failed: [], disabled: false } };
 }
 
+/** 서명 요청 미리보기 — 서버가 실제 서명본·메일과 같은 함수로 그린다(services/signaturePreview). 아무것도 보내지 않는다. */
+export interface SignaturePreviewSigner { email: string; name?: string; slot?: number; party?: 'us' | 'them'; user_id?: number }
+export interface SignaturePreview {
+  title: string;
+  html: string;
+  html_signed: string | null;
+  viewer_slot: number | null;
+  mail: { to: string; from_name: string | null; subject: string; html: string } | null;
+}
+export async function fetchSignaturePreview(postId: number, body: string): Promise<SignaturePreview> {
+  const r = await apiFetch(`/api/posts/${postId}/signature-preview`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+  const j = await r.json().catch(() => null);
+  if (!r.ok || !j?.success) throw new Error(j?.message || 'preview_failed');
+  return j.data as SignaturePreview;
+}
+
 export interface SignedDocView {
   has_signatures: boolean;
   html?: string; css?: string; title?: string;

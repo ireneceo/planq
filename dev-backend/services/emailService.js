@@ -768,15 +768,22 @@ function signatureRequestEmailHtml({ docTitle, senderName, workspaceName, signer
 // 제목 없는 문서의 서버 폴백(«문서»)을 영어 메일에서는 영어로 — 영어 메일에 한글 한 낱말이 끼던 것(Fable 비차단 5)
 const docTitleFor = (title, L) => (L === 'en' && (!title || title === '문서') ? 'Document' : title);
 
-async function sendSignatureRequestEmail({ to, docTitle, senderName, workspaceName, signerName, message, signUrl, expiresAt, fromName, replyTo, businessId, relatedEntityId, initiatedBy, lang }) {
-  if (!to) return { status: 'skipped', error: 'no_recipient' };
+// 제목·본문 조립 — 실제 발송과 서명 창 «메일 미리보기»(services/signaturePreview)가 같이 쓴다(2026-12-29)
+async function buildSignatureRequestEmail({ to, docTitle, senderName, workspaceName, signerName, message, signUrl, expiresAt, replyTo, businessId, lang }) {
   const L = mailLang(lang || await resolveRecipientLang({ email: to, businessId }));
-  docTitle = docTitleFor(docTitle, L);
-  const subject = L === 'en' ? `Please sign: "${docTitle}"` : `서명 요청 — "${docTitle}"`;
+  const title = docTitleFor(docTitle, L);
+  return {
+    subject: L === 'en' ? `Please sign: "${title}"` : `서명 요청 — "${title}"`,
+    html: signatureRequestEmailHtml({ docTitle: title, senderName, workspaceName, signerName, message, signUrl, expiresAt, workspaceContact: contactOf(replyTo), lang: L }),
+  };
+}
+
+async function sendSignatureRequestEmail(opts) {
+  const { to, fromName, replyTo, businessId, relatedEntityId, initiatedBy } = opts;
+  if (!to) return { status: 'skipped', error: 'no_recipient' };
+  const { subject, html } = await buildSignatureRequestEmail(opts);
   return deliverEmail({
-    to, subject,
-    html: signatureRequestEmailHtml({ docTitle, senderName, workspaceName, signerName, message, signUrl, expiresAt, workspaceContact: contactOf(replyTo), lang: L }),
-    fromName, replyTo,
+    to, subject, html, fromName, replyTo,
     template: 'signature_request', relatedEntityType: 'signature',
     businessId: businessId || null, relatedEntityId: relatedEntityId || null, initiatedBy: initiatedBy || null,
   });
@@ -2271,7 +2278,7 @@ module.exports = {
   sendEmail, emailSendingDisabled, mailSendingOff, systemFromAddress, isSingleAddress,
   deliverClientNotice, ctaButton,
   sendEventInviteEmail,
-  sendInviteEmail, normalizeInviteMessage, sendPostShareEmail, sendEntityShareEmail, sendSignatureRequestEmail, sendSignatureOtpEmail,
+  sendInviteEmail, normalizeInviteMessage, sendPostShareEmail, sendEntityShareEmail, buildSignatureRequestEmail, sendSignatureRequestEmail, sendSignatureOtpEmail,
   sendSurveyInviteEmail,
   sendInvoiceEmail, sendPaymentReminderEmail, sendReceiptIssuedEmail, sendReceiptCorrectionEmail, sendVerificationCodeEmail,
   sendUnreadNotificationEmail,

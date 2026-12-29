@@ -768,6 +768,8 @@ if (require('./services/cueAgentFlag').envOn()) app.use('/api/cue-agent', requir
 app.use('/api', require('./routes/signatures_sent'));
 // 단체 서명 «안 한 사람에게 다시 알리기» — /api/posts/:id/signatures/remind-all (2026-12-11, 꼬리 경로 고유)
 app.use('/api', require('./routes/signature_remind_all'));
+// 서명 요청 «미리보기» — /api/posts/:id/signature-preview (2026-12-29, 읽기 전용 · 꼬리 경로 고유)
+app.use('/api', require('./routes/signature_preview'));
 app.use('/api', require('./routes/signatures'));
 // 문서 외부 확인 — /api/sign/:token/confirm · /comment (공개). #239 로 signatures.js 에서 분리.
 app.use('/api', require('./routes/signature_confirm'));

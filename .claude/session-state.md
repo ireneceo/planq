@@ -1,3 +1,10 @@
+### ✅ 서명 요청 창 — 보내기 전 미리보기 · 이름을 비웠을 때 안내 (방 1b2a0f39 · 2026-12-29 · [Opus] · Fable 미검증(자체 검증))
+- 3단계에 미리보기가 펼쳐져 있다(받는 분이 볼 문서·서명 뒤 모습·나갈 메일), 1·2단계는 [문서 미리보기]. 그림은 실제와 같은 함수 `services/signaturePreview`(저장·발송 0)
+- 이름 칸 아래에 비웠을 때의 결과를 적음 · 본문의 계약자 이름은 단추로 권함(자동 입력 안 함) · 2단계 칸 목록은 `SignSlotList` 로 뺌 · 도움말 «서명 받기» 도 같이
+- 검사: `check-signature-preview.js` 12 · `--suite signpreview` 3폭 42 · signature·signitems·signflow·mailsender 통과. signitems 를 다른 묶음과 동시에 돌리면 청소가 서로 지워 FATAL
+- 발견(안 고침): «확인 요청» 도 받는 분 메일은 «서명 요청» 문구로 나간다(`routes/signatures.js` 발송이 kind 를 안 넘김, 전부터)
+- 확인용 문서 20450·20451(ws6) · 운영 반영: 다음 배포 때
+
 ### 답 기다림 — 요금 안내의 «녹음 시간» 도 «받아쓰기 시간» 으로 바꿀까요? (방 28dae128 · 2026-12-29 · [Opus] · Fable 안 씀 — 문구)
 - 왜: Q note 화면은 «받아쓰기» 로 다 바꿨는데 요금표·충전 상품 이름·한도 안내·알림 메일·소개 글은 아직 «녹음 시간» 이라고 부른다
 - 답이 오면: 예 → `.claude/plans/qmy85iqmu.md` 3묶음(`scripts/lib/guard-plan-copy.js`·관련 시험 글자도 같이, 이미 저장된 결제 기록의 상품 이름은 그대로) + 데스크탑 앱 확인 창(`desktop/src/capture.js` «녹음 시작» — 바꾸면 `startModal.mode.onlineHintDesktop` 도 같이, 앱 새 버전 때) · 아니오 → D139 의 «묻는 중» 을 «그대로 둠» 으로
