@@ -8,24 +8,21 @@
 //
 // 견적 문의(`?type=quote`)는 별도 폼을 만들지 않고 이 폼의 모드로 처리한다 —
 //   접수 경로가 둘로 갈라지면 admin 장부도 둘로 갈라진다.
-// 화상 업무설계·사용안내 신청(`?type=onboarding`)도 같은 폼의 모드다 — 칸은 앱 신청 창과 같은
-//   OnboardingCallFields 한 벌(docs/ONBOARDING_CALL_DESIGN.md).
+// 무료 시작 상담 30분은 따로 /start-call 이다(2026-12-29 · docs/START_CALL_DESIGN.md) — 옛 `?type=onboarding`·`diagnosis-call` 은 그리로 옮긴다(utm 유지).
 // 첫 방문 업무설계 컨설팅 신청(`?type=visit`, 2026-11-23)도 같은 폼의 모드 — 혜택 카드가 폼 위에 서고,
-//   견적·화상 안내·일반 문의 폼 위에는 «처음이면 방문 컨설팅부터» 한 줄이 먼저 나온다.
+//   견적 문의 폼 위에는 «처음이면 방문 컨설팅부터» 한 줄이 먼저 나온다.
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { track } from '../../services/marketingTags';
 import { touchesPayload } from '../../services/firstTouch';
-import { WORK_DIAGNOSIS_TYPE } from '../../config/workDiagnosis';
+import { START_CALL_URL, LEGACY_CALL_TYPES } from '../../config/startCall';
+import { isEnglishPublicPath, publicPathFor } from '../../utils/englishPath';
 import { useReveal } from '../../hooks/useReveal';
 import { mapApiError } from '../../utils/apiError';
-import OnboardingCallFields, {
-  emptyOnboardingCall, toDetails, hasValidSlot, browserTimezone, type OnboardingCallValue,
-} from '../../components/Common/OnboardingCallFields';
 import { VisitConsultOffer, VisitConsultHint } from '../../components/Landing/VisitConsultOffer';
 import VisitConsultFields, {
   emptyVisitConsult, visitConsultReady, visitConsultMessage, type VisitConsultValue,
@@ -61,20 +58,14 @@ const ContactPage: React.FC = () => {
   const { t: tErr } = useTranslation('errors');
   const { t: tCommon } = useTranslation('common');
   const [params] = useSearchParams();
+  const { pathname } = useLocation();
   // 견적 문의 모드 — /service 의 CTA 가 이 쿼리로 들어온다.
   const isQuote = params.get('type') === 'quote';
-  // 무료 업무 진단 30분(`?type=diagnosis-call`, 2026-12-29 광고 주 단추) — 칸·접수 길은 시작 안내와 같고 말과 source 만 다르다.
-  const isDiag = params.get('type') === WORK_DIAGNOSIS_TYPE;
-  const isCall = isDiag || params.get('type') === 'onboarding';
   const isVisit = params.get('type') === 'visit';
   // 구축형 도입 상담(2026-12-25) — 같은 폼의 모드. 고른 답은 본문 끝에 붙는다(칸을 새로 만들지 않는다)
   const isEnterprise = params.get('type') === 'enterprise';
   const [ent, setEnt] = useState<Record<string, string>>({});
   const [visit, setVisit] = useState<VisitConsultValue>(emptyVisitConsult);
-  // ?topic=migration 으로 들어오면(요금제 FAQ·Q file 안내) «자료 옮기기» 만 골라 둔다
-  const callTopicParam = params.get('topic');
-  const initialCall = () => emptyOnboardingCall(callTopicParam === 'migration' ? ['migration'] : isDiag || callTopicParam === 'workflow' ? ['workflow'] : undefined);
-  const [call, setCall] = useState<OnboardingCallValue>(initialCall);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [company, setCompany] = useState('');
@@ -96,12 +87,6 @@ const ContactPage: React.FC = () => {
       if (!name.trim() || !email.trim() || !company.trim() || !phone.trim() || !visitConsultReady(visit)) {
         setResult('err');
         setErrMsg(t('visitConsult.form.errRequired') as string);
-        return;
-      }
-    } else if (isCall) {
-      if (!name.trim() || !email.trim() || !hasValidSlot(call)) {
-        setResult('err');
-        setErrMsg(t('contactPage.call.errRequired', '이름·이메일과 희망 시간을 하나 이상 골라 주세요.') as string);
         return;
       }
     } else if (!name.trim() || !email.trim() || !message.trim()) {
@@ -132,16 +117,6 @@ const ContactPage: React.FC = () => {
           from_company: company,
           from_phone: phone,
           message: visitConsultMessage(visit, t, tCommon),
-        } : isCall ? {
-          kind: 'onboarding_call',
-          source: isDiag ? 'landing_contact:diagnosis_call' : 'landing_contact:onboarding',
-          from_name: name,
-          from_email: email,
-          from_company: company || undefined,
-          message: message || undefined,
-          details: toDetails(call),
-          timezone: browserTimezone(),
-          locale: i18n.language,
         } : {
           locale: i18n.language,
           // 라우트 계약 그대로 — 필드명이 어긋나면 전건 400 이다.
@@ -160,11 +135,9 @@ const ContactPage: React.FC = () => {
       // 고른 칸 값만 — 이름·메일·본문은 보내지 않는다(docs/MARKETING_TRACKING_DESIGN.md §3-4)
       track('pq_lead', isVisit
         ? { lead_type: 'visit_consult' }
-        : isCall
-        ? { lead_type: isDiag ? 'diagnosis_call' : 'onboarding_call' }
         : { lead_type: isEnterprise ? 'enterprise' : isQuote ? 'quote' : 'contact', contact_reason: isEnterprise ? 'enterprise' : isQuote ? 'quote' : reason });
       setName(''); setEmail(''); setMessage(''); setReason('sales');
-      setCompany(''); setPhone(''); setScopes([]); setCall(initialCall()); setEnt({}); setVisit(emptyVisitConsult());
+      setCompany(''); setPhone(''); setScopes([]); setEnt({}); setVisit(emptyVisitConsult());
     } catch (err) {
       setResult('err');
       setErrMsg(mapApiError(err, tErr));
@@ -173,6 +146,13 @@ const ContactPage: React.FC = () => {
     }
   };
 
+  // 옛 상담 주소 — 광고·메일에 나간 링크가 살아 있게 utm·topic 을 들고 옮긴다
+  if (LEGACY_CALL_TYPES.includes(String(params.get('type')))) {
+    const rest = new URLSearchParams(params); rest.delete('type');
+    const q = rest.toString();
+    return <Navigate replace to={publicPathFor(`${START_CALL_URL}${q ? `?${q}` : ''}`, isEnglishPublicPath(pathname) ? 'en' : 'ko')} />;
+  }
+
   return (
     <LandingLayout transparentTop={false}>
       <SubHero>
@@ -180,10 +160,6 @@ const ContactPage: React.FC = () => {
           <Eyebrow>{t('contactPage.eyebrow', 'CONTACT')}</Eyebrow>
           <Title>{isVisit
             ? t('visitConsult.pageTitle')
-            : isDiag
-            ? t('contactPage.diag.title')
-            : isCall
-            ? t('contactPage.call.title', '화상으로 업무 설계·사용 안내 받기')
             : isQuote
             ? t('contactPage.quoteTitle', '견적 문의')
             : isEnterprise
@@ -191,10 +167,6 @@ const ContactPage: React.FC = () => {
             : t('contactPage.title', '편하게 연락 주세요')}</Title>
           <Sub>{isVisit
             ? t('visitConsult.pageSub')
-            : isDiag
-            ? t('contactPage.diag.sub')
-            : isCall
-            ? t('contactPage.call.sub', '30분 화상 미팅으로 지금 일하는 방식을 듣고, PlanQ 에서 어떻게 나누고 쓰면 좋을지 맞춰 안내해 드려요.')
             : isQuote
             ? t('contactPage.quoteSub', '')
             : isEnterprise
@@ -207,7 +179,7 @@ const ContactPage: React.FC = () => {
         <Container>
           {isVisit
             ? <OfferWrap><VisitConsultOffer withCta={false} testId="contact-visit-offer" /></OfferWrap>
-            : !isEnterprise && !isDiag && <HintWrap><VisitConsultHint testId="contact-visit-hint" /></HintWrap>}
+            : isQuote && <HintWrap><VisitConsultHint testId="contact-visit-hint" /></HintWrap>}
           <Layout>
             <Reveal>
               <SideCard>
@@ -226,11 +198,7 @@ const ContactPage: React.FC = () => {
                 </SideRow>
                 <SideDivider />
                 <SideTip>{t('contactPage.side.tip', '이미 사용자라면 로그인 후 워크스페이스 안의 \'피드백 보내기\' 가 가장 빠릅니다.')}</SideTip>
-                {!isCall && (
-                  <SideCallLink to="/contact?type=onboarding" data-testid="contact-call-link">
-                    {t('contactPage.call.link', '화상으로 업무 설계·사용 안내 받기 →')}
-                  </SideCallLink>
-                )}
+                <SideCallLink to={START_CALL_URL} data-testid="contact-call-link">{t('contactPage.call.link')}</SideCallLink>
                 {!isEnterprise && (
                   <SideCallLink to="/contact?type=enterprise" data-testid="contact-enterprise-link">{t('enterprisePage.contact.sideLink')}</SideCallLink>
                 )}
@@ -241,8 +209,6 @@ const ContactPage: React.FC = () => {
               <FormCard onSubmit={handleSubmit}>
                 <FormTitle>{isVisit
                   ? t('visitConsult.formTitle')
-                  : isCall
-                  ? t('contactPage.call.formTitle', '신청서')
                   : isQuote
                   ? t('contactPage.quoteTitle', '견적 문의')
                   : isEnterprise
@@ -270,20 +236,6 @@ const ContactPage: React.FC = () => {
                     </Field>
                     <VisitConsultFields value={visit} onChange={setVisit} />
                   </>
-                ) : isCall ? (
-                  <>
-                    <Field>
-                      <FieldLabel htmlFor="contact-company">{t('contactPage.call.company', '회사·팀 이름 (선택)')}</FieldLabel>
-                      <FieldInput id="contact-company" type="text" value={company}
-                        onChange={e => setCompany(e.target.value)} maxLength={100} />
-                    </Field>
-                    <OnboardingCallFields value={call} onChange={setCall} idPrefix="contact-call" />
-                    {/* 양이 많아 대신 옮겨야 하면 — 유료 대량 이전(스튜디오, 견적)이 따로 있다 */}
-                    {!isDiag && <ServiceHint data-testid="contact-call-bulk-hint">
-                      {t('contactPage.call.bulkHint', '자료가 많아 대신 옮겨 드려야 하나요?')}{' '}
-                      <ServiceHintLink to="/contact?type=quote&scope=migration">{t('contactPage.call.bulkLink', '대량 이전 견적 문의 →')}</ServiceHintLink>
-                    </ServiceHint>}
-                  </>
                 ) : isQuote ? (
                   <>
                     <Field>
@@ -310,10 +262,10 @@ const ContactPage: React.FC = () => {
                         ))}
                       </ReasonGroup>
                     </Field>
-                    {/* 견적 전에 무료로 먼저 — 시작 안내 30분(업무 설계·자료 옮기기) */}
+                    {/* 견적 전에 무료로 먼저 — 시작 상담 30분 */}
                     <ServiceHint data-testid="contact-quote-free-hint">
                       {t('contactPage.quoteFreeHint', '먼저 무료로 이야기해 보고 싶으신가요? 30분 화상으로 업무 설계와 자료 옮기는 순서를 같이 잡아 드려요.')}{' '}
-                      <ServiceHintLink to="/contact?type=onboarding">{t('contactPage.call.link', '시작 안내 30분 신청 →')}</ServiceHintLink>
+                      <ServiceHintLink to={START_CALL_URL}>{t('contactPage.call.link')}</ServiceHintLink>
                     </ServiceHint>
                   </>
                 ) : isEnterprise ? (
@@ -354,31 +306,25 @@ const ContactPage: React.FC = () => {
                   </Field>
                 )}
                 {!isVisit && <Field>
-                  <FieldLabel htmlFor="contact-message">{isCall
-                    ? t('contactPage.call.note', '더 알려 주실 것 (선택)')
-                    : isQuote
+                  <FieldLabel htmlFor="contact-message">{isQuote
                     ? t('contactPage.quoteMessage', '회사 상황과 원하시는 것')
                     : isEnterprise
                     ? t('enterprisePage.contact.message')
                     : t('contactPage.form.message', '메시지')}</FieldLabel>
-                  <FieldTextarea id="contact-message" rows={isCall ? 3 : 6} value={message}
+                  <FieldTextarea id="contact-message" rows={6} value={message}
                     placeholder={isQuote ? (t('contactPage.quotePlaceholder', '') as string) : isEnterprise ? (t('enterprisePage.contact.placeholder') as string) : undefined}
-                    onChange={e => setMessage(e.target.value)} required={!isCall} maxLength={isCall ? 200 : 2000} />
+                    onChange={e => setMessage(e.target.value)} required maxLength={2000} />
                 </Field>}
                 <SubmitRow>
                   <SubmitBtn type="submit" disabled={submitting} data-testid="contact-submit">
                     {submitting
                       ? t('contactPage.form.sending', '보내는 중…')
                       : isVisit ? t('visitConsult.form.submit')
-                      : isDiag ? t('contactPage.diag.submit')
-                      : isCall ? t('contactPage.call.submit', '화상 안내 신청하기')
                       : isEnterprise ? t('enterprisePage.contact.submit')
                       : (isQuote ? t('contactPage.quoteSubmit', '견적 문의 보내기') : t('contactPage.form.submit', '문의 보내기'))}
                   </SubmitBtn>
                   {result === 'ok' && <ResultOk>{isVisit
                     ? t('visitConsult.form.ok')
-                    : isCall
-                    ? t('contactPage.call.ok', '신청을 받았습니다. 희망 시간을 확인하고 일정과 회의 링크를 메일로 보내 드릴게요.')
                     : t('contactPage.form.ok', '메시지를 받았습니다. 곧 연락드리겠습니다.')}</ResultOk>}
                   {result === 'err' && <ResultErr>{errMsg}</ResultErr>}
                 </SubmitRow>

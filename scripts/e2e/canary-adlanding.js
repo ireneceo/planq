@@ -31,7 +31,7 @@ async function run() {
         await page.goto(`${BASE}${lang}/for/${p}/`, { waitUntil: 'networkidle2' });
         await page.waitForSelector('[data-testid="adlp-cta-top"]');
         const s = await seen();
-        ok(`${lang ? '영어' : '한국어'} 방문자 ${w}×${h}${lang} ${p} — 진단·가입 둘 다 첫 화면에 보임 · 가로 넘침 0`, s.every((x) => x.hit && x.bottom <= h && x.h >= 40 && x.over <= 0), s);
+        ok(`${lang ? '영어' : '한국어'} 방문자 ${w}×${h}${lang} ${p} — 상담·가입 둘 다 첫 화면에 보임 · 가로 넘침 0`, s.every((x) => x.hit && x.bottom <= h && x.h >= 40 && x.over <= 0), s);
         if (p === 'client-requests') await page.screenshot({ path: `${SHOT}/adlp-${w}${lang.replace('/', '-')}.png` });
       }
     }
@@ -47,11 +47,11 @@ async function run() {
     const c = await rows();
     ok('신청 단추 → cta_diag 한 번 · 키워드 a01', c.map((x) => x.event).join() === 'visit,engaged,cta_diag' && c.every((x) => Number(x.n) === 1 && x.term === 'a01'), c);
     const st = await pg.evaluate(() => ({ url: window.location.href, h: document.querySelector('h1')?.textContent, store: JSON.stringify(localStorage) + JSON.stringify(sessionStorage), text: document.body.innerText }));
-    ok('신청 화면 = 무료 업무 진단 30분', /type=diagnosis-call/.test(st.url) && /무료 업무 진단 30분/.test(st.h || '') && /무료 업무 진단 신청하기/.test(st.text), { url: st.url, h: st.h });
+    ok('신청 화면 = 무료 시작 상담 30분(/start-call)', /\/start-call\//.test(st.url) && /가장 자주 놓치는 일/.test(st.h || '') && /무료 시작 상담 30분/.test(st.text) && /상담 신청하기/.test(st.text), { url: st.url, h: st.h });
     ok('gclid 값이 우리 저장소·측정 전송 어디에도 없다 · 키워드는 남아 있다', !st.store.replace(/"_gcl[^,]*,?/g, '').includes(GCLID) && !sentBad.length && st.store.includes('a01'), { sentBad });
     await pg.screenshot({ path: `${SHOT}/adlp-contact.png` });
     await ctx.close();
   } finally { await browser.close(); await clean(); }
   return out;
 }
-module.exports = { name: '광고 랜딩 — 진단·가입 버튼 첫 화면 · 머묾/신청 사건 · gclid 값 0', run };
+module.exports = { name: '광고 랜딩 — 상담·가입 버튼 첫 화면 · 머묾/신청 사건 · gclid 값 0', run };

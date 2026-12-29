@@ -33,7 +33,7 @@ const startPath = (() => {
 const isPublicFirstPath = !inNativeShell && (() => {
   try {
     const p = startPath;
-    return /^\/(en(\/|$))?(pricing|features|about|service|security|start|insights|login|register|forgot-password|contact|details|diagnosis|blog|app|terms|privacy|legal|brochure|enterprise|compare|for|directory|w|guide)?(\/|$)/.test(p);
+    return /^\/(en(\/|$))?(pricing|features|about|service|security|start|start-call|insights|login|register|forgot-password|contact|details|diagnosis|blog|app|terms|privacy|legal|brochure|enterprise|compare|for|directory|w|guide)?(\/|$)/.test(p);
   } catch { return false; }
 })();
 // 회사 찾기·워크스페이스 공개 페이지·Q위키는 자기 묶음을 하나 더 쓴다 — 빼면 «dir.companies» 같은 이름이 보인다.

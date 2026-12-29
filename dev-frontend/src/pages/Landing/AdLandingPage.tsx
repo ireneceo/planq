@@ -10,7 +10,7 @@ import { Navigate, useParams } from 'react-router-dom';
 import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { WORK_DIAGNOSIS_URL } from '../../config/workDiagnosis';
+import { START_CALL_URL } from '../../config/startCall';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, SubHero, Eyebrow, Title, Sub, Group, GroupTitle, SmallCard, SmallName, SmallLead, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
 
@@ -46,7 +46,7 @@ const AdLandingPage: React.FC = () => {
           <Sub>{t(`${k}.sub`)}</Sub>
           <TopCta data-pq-cta="adlp_top">
             <CtaPair>
-              <DiagBtn to={WORK_DIAGNOSIS_URL} data-testid="adlp-cta-top">{t('adLanding.diagnosis')}</DiagBtn>
+              <CallBtn to={START_CALL_URL} data-testid="adlp-cta-top">{t('adLanding.diagnosis')}</CallBtn>
               <StartLink to="/register" data-testid="adlp-start-top">{t('adLanding.startFree')}</StartLink>
             </CtaPair>
             <SmallPrint data-testid="adlp-smallprint">{t('adLanding.smallPrint')}</SmallPrint>
@@ -76,7 +76,7 @@ const AdLandingPage: React.FC = () => {
             ))}
           </Grid3>
           <Chips data-testid="adlp-chips">{chips.map((c) => <Chip key={c}>{c}</Chip>)}</Chips>
-          <Mid data-pq-cta="adlp_mid"><MidLink to={WORK_DIAGNOSIS_URL} data-testid="adlp-cta-mid">{t('adLanding.diagnosisMid')}</MidLink></Mid>
+          <Mid data-pq-cta="adlp_mid"><MidLink to={START_CALL_URL} data-testid="adlp-cta-mid">{t('adLanding.diagnosisMid')}</MidLink></Mid>
         </Container>
       </Group>
 
@@ -99,7 +99,7 @@ const AdLandingPage: React.FC = () => {
           <CtaTitle>{t('adLanding.ctaTitle')}</CtaTitle>
           <CtaSub>{t('adLanding.ctaSub')}</CtaSub>
           <BottomCta data-pq-cta="adlp_bottom">
-            <DiagBtn to={WORK_DIAGNOSIS_URL} data-testid="adlp-cta-bottom">{t('adLanding.diagnosis')}</DiagBtn>
+            <CallBtn to={START_CALL_URL} data-testid="adlp-cta-bottom">{t('adLanding.diagnosis')}</CallBtn>
             <DarkLink to="/register" data-testid="adlp-start-bottom">{t('adLanding.startFree')}</DarkLink>
             <PriceLink to="/pricing">{t('adLanding.pricing')}</PriceLink>
           </BottomCta>
@@ -122,7 +122,7 @@ const TopCta = styled.div`margin-top: 20px; display: flex; flex-direction: colum
 const CtaPair = styled.div`display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; width: 100%; margin-top: 20px;
   @media (max-width: 640px) { flex-direction: column; gap: 4px; margin-top: 12px; }
 `;
-const DiagBtn = styled(CtaBtn)`margin-top: 0; padding: 16px 32px; text-align: center; box-sizing: border-box; word-break: keep-all;
+const CallBtn = styled(CtaBtn)`margin-top: 0; padding: 16px 32px; text-align: center; box-sizing: border-box; word-break: keep-all;
   @media (max-width: 640px) { width: 100%; padding: 15px 16px; }
 `;
 const StartLink = styled(Link)`

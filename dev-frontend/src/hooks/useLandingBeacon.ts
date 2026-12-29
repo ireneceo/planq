@@ -4,7 +4,7 @@
 //   처음 들어온 페이지만 어디서 왔는지(document.referrer)를 싣고, 사이트 안 이동은 'internal'.
 import { useEffect } from 'react';
 import { entryAdParams } from '../services/firstTouch';
-import { isWorkDiagnosisHref } from '../config/workDiagnosis';
+import { isStartCallHref } from '../config/startCall';
 
 let firstInSession = true;
 
@@ -16,7 +16,7 @@ function sendBeaconJson(payload: string) {
 }
 
 // ── 광고 랜딩(/for/…)에 광고로 들어온 사람이 한 일 (2026-12-29 · docs/ads/GOOGLE_SEARCH_2W_DESIGN.md §3) ──
-//   engaged = 화면이 보이는 상태로 합쳐 10초 · cta_diag = 진단 신청 단추 · cta_signup = 가입 단추. 사건마다 한 번만 보낸다(서버도 하루 한 번만 센다).
+//   engaged = 화면이 보이는 상태로 합쳐 10초 · cta_diag = 상담 신청 단추(값 이름은 옛것 그대로) · cta_signup = 가입 단추. 사건마다 한 번만 보낸다(서버도 하루 한 번만 센다).
 //   보내는 것은 진입 때와 같은 utm 다섯 칸·클릭 id 종류뿐 — 새 식별자·쿠키 없음.
 const ENGAGED_SEC = 10;
 let watching = false;
@@ -37,7 +37,7 @@ function watchAdEntry(p: string, ad: ReturnType<typeof entryAdParams>) {
     try {
       const u = new URL(a.href, window.location.href);
       if (u.origin !== window.location.origin) return;
-      if (isWorkDiagnosisHref(u)) once('cta_diag');
+      if (isStartCallHref(u)) once('cta_diag');
       else if (/^(\/en)?\/register\/?$/.test(u.pathname)) once('cta_signup');
     } catch { /* noop */ }
   }, true);

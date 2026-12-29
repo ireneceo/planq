@@ -13,6 +13,7 @@
 import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { START_CALL_URL } from '../../config/startCall';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, SubHero, Eyebrow, Title, Sub, Anchors, Anchor, Group, GroupTitle, GroupDesc, SmallCard, SmallName, SmallLead, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
 
@@ -153,7 +154,7 @@ const SecurityPage: React.FC = () => {
         <Container>
           <CtaTitle>{t('securityPage.cta.title')}</CtaTitle>
           <CtaSub>{t('securityPage.cta.sub')}</CtaSub>
-          <CtaBtn to="/contact?type=onboarding">{t('securityPage.cta.btn')}</CtaBtn>
+          <CtaBtn to={START_CALL_URL}>{t('securityPage.cta.btn')}</CtaBtn>
         </Container>
       </CtaBand>
     </LandingLayout>

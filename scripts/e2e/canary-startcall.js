@@ -40,12 +40,14 @@ async function run() {
         // 달력에서 다음 달 → 15일
         const picked = await page.evaluate(async () => {
           const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
-          const btns = () => [...document.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().width > 0);
-          const next = btns().find((b) => /다음 달|next month/i.test(b.getAttribute('aria-label') || '')); if (next) { next.click(); await wait(200); }
-          const day = btns().find((b) => b.innerText.trim() === '15' && !b.disabled); if (day) day.click(); await wait(200); return { next: !!next, day: !!day };
+          const next = document.querySelector('polyline[points="9 6 15 12 9 18"]')?.closest('button'); if (next) { next.click(); await wait(250); }
+          const grid = next && [...document.querySelectorAll('div')].filter((d) => d.children.length >= 28 && d.children.length <= 49).pop();
+          const day = grid && [...grid.children].find((c) => c.textContent.trim() === '15'); if (day) day.click(); await wait(250); return { next: !!next, day: !!day };
         });
         await page.click('[data-testid="start-call-submit"]'); const e2 = await err();
         ok(`${tag} 연락처에 전화번호 → 메일 주소 안내`, /이메일|email/i.test(e2 || '') && !sent, { e2, picked });
+        // 가운데로 올려 누른다 — 맨 위에 걸친 칸은 떠 있는 상단 메뉴가 클릭을 먹는다(하니스 쪽 문제)
+        await page.$eval('#start-call-contact', (e) => e.scrollIntoView({ block: 'center' }));
         await page.click('#start-call-contact', { clickCount: 3 }); await page.type('#start-call-contact', 'zz-startcall@example.com');
         await page.type('#start-call-focus', '견적 답장');
         await page.click('[data-testid="start-call-submit"]'); await page.waitForSelector('[data-testid="start-call-done"]', { timeout: 8000 });
@@ -58,7 +60,7 @@ async function run() {
           const g = await page.$eval(sel, (a) => ({ href: a.getAttribute('href'), t: a.innerText }));
           ok(`${tag} ${p} → 시작 상담`, g.href === `${pre}/start-call/` && /무료 시작 상담 30분|30-minute kickoff call/.test(g.t), g);
         }
-      } catch (e) { ok(`${tag} 오류`, false, e.message); } finally { await ctx.close().catch(() => {}); }
+      } catch (e) { ok(`${tag} 오류`, false, `${e.message} @ ${page.url()}`); } finally { await ctx.close().catch(() => {}); }
     }));
   } finally { await browser.close(); }
   return out;

@@ -81,14 +81,20 @@ dev 에만 있는 글이 운영에 샌다(그래서 배포 rsync 가 생성물�
 - 유입 `naver` = 네이버 검색. 블로그·카페·그 밖은 `naver:blog`·`naver:cafe`·`naver:etc` — 네이버 전체는 합이다(12-28 이전 `naver` 줄은 갈래 없이 네이버 전체).
 - 검사 `node dev-backend/scripts/check-seo-feeds.js`.
 - **역할(D138, 2026-12-29)**: 업무 연구 글 = lab.planq.kr(정본) · 네이버 블로그 = 새로 쓴 실무판 · planq.kr 인사이트 = 제품 업데이트. 새 업무 연구 글을 인사이트에 쓰지 않는다. lab 링크는 `config/labLinks.ts` 와 `seo-pages.json`(`lab`·`labArticles`) 두 곳 — 한국어 화면에만.
-- **★ PlanQ 무료 제안 이름은 «무료 시작 상담 30분»(D142, 2026-12-29)** — «진단» 은 워프로랩 유료 서비스 이름이라 PlanQ 화면·메일·블로그·lab 끝맺음에 쓰지 않는다. 문구 원본은 전략 문서 `claude/planq-copy-strategy.md`(방에서 새로 짓지 않는다). 광고 랜딩·신청 화면에 남은 옛 이름은 `my7hkidh` 가 바꾼다.
+- **★ PlanQ 무료 제안 이름은 «무료 시작 상담 30분»(D142, 2026-12-29)** — «진단» 은 워프로랩 유료 서비스 이름이라 PlanQ 화면·메일·블로그·lab 끝맺음에 쓰지 않는다. 문구 원본은 전략 문서 `claude/planq-copy-strategy.md`(방에서 새로 짓지 않는다).
 
 **★ 2026-12-25 — 공개 페이지 이동의 스크롤은 `components/Landing/PublicScrollManager` 한 곳.** 새 화면 = 맨 위 · 뒤로/앞으로 = 보던 자리(본문이 늦게 와도 다시 맞춤) ·
 주소의 `#id` = 그 항목 · 같은 화면의 거르기(`?q=`)와 언어(/en)만 바뀜 = 그대로. 페이지에 `window.scrollTo(0,0)` 을 넣지 않는다(뒤로 와도 맨 위로 튄다).
 경로가 바뀌는 거르기는 `navigate(…, { state: KEEP_SCROLL })`. 대상 경로 판정 `utils/publicSurface` `isDocumentScrollPath`(로그인 뒤 앱 화면·팝아웃은 아님). 검사 `--suite publicscroll`.
 
-**★ 2026-12-29 — 광고 랜딩(`/for/*`)의 주 버튼은 «무료 업무 진단 30분 신청», 가입은 보조 (Irene · D136 · `docs/ads/GOOGLE_SEARCH_2W_DESIGN.md`).**
-- 신청 주소는 `config/workDiagnosis.ts` 한 줄. 무료 자가진단(`/service/diagnosis`)과 다른 것이다. 접수는 kind `onboarding_call` + source `landing_contact:diagnosis_call`.
+**★ 2026-12-29 — 광고 랜딩(`/for/*`)의 주 버튼은 «무료 시작 상담 30분 신청», 가입은 보조 (Irene · D136 · `docs/ads/GOOGLE_SEARCH_2W_DESIGN.md`).**
+- 신청 주소는 `config/startCall.ts` 한 줄(`/start-call`). 접수는 kind `onboarding_call` + source `start_call`(옛 `landing_contact:diagnosis_call`·`landing_contact:onboarding` 은 읽기만).
 - 광고로 들어온 사람의 머묾·버튼은 같은 비콘 주소에 `ev` 로 보낸다(`services/adTouch.recordAdEvent` 한 곳) — 대장에 없는 값은 `(unregistered)`, 방문 없는 사건은 버린다. gclid 값은 저장·전송하지 않는다.
 - 광고 문구·키워드 정본 `dev-backend/config/ads/google-*.json`. 요금·글자 폭은 가드 `--category=adcopy` 가 본다. 광고 화면에는 `scripts/export-google-ads.js` 가 만든 것만 넣는다.
 - 검사 `node dev-backend/scripts/check-ad-keywords.js` · `--suite adlanding`.
+
+**★ 2026-12-29 — 무료 시작 상담 신청은 `/start-call` 한 곳 (D144 · `docs/START_CALL_DESIGN.md`).** 상담 버튼을 새로 달 때는 `START_CALL_URL` 만 쓴다(`/contact?type=…` 금지 — 옛 주소는 옮겨 주기만 한다).
+- 칸은 여섯, 문구는 Irene 확정 원본(`landing.json` `startCall`). 앱 대시보드 신청 창과 칸 부품(`OnboardingCallFields`)이 같다.
+- ★ 자동으로 시간이 잡히기 전(희망 시간 방식)에는 «시간 잡았습니다»·«회의 링크를 보냈습니다» 라고 쓰지 않는다.
+- 도입 사례는 공개 허락을 받은 것만 `startCall.cases` 에 넣는다 — 비어 있으면 자리가 안 보인다.
+- 상단 메뉴에 `/service`(워프로랩 유료)를 되돌리지 않는다 — 푸터 «업무체계 설계 (워프로랩)» 하나. 검사 `--suite startcall` · `--suite landinggnb`.

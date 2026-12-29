@@ -15,7 +15,7 @@
     "signup": "Start free",
     "toApp": "My workspace",
     "menu": "Menu",
-    "service": "Consulting",
+    "service": "Work system design (WOR-PRO Lab)",
     "app": "Get the app",
     "start": "Getting started",
     "resources": "Resources",
@@ -225,7 +225,7 @@
     "sub": "No install. Start in your browser.",
     "primary": "Start free",
     "secondary": "Explore features",
-    "call": "Free 30-minute kickoff — workflow setup and data move →"
+    "call": "Free 30-minute kickoff call →"
   },
   "footer": {
     "tagline": "Keep work from becoming a chore. PlanQ",
@@ -758,7 +758,7 @@
         },
         "data": {
           "q": "Can I bring over my existing chat and email data?",
-          "a": "Upload existing files to Q file or import them straight from Google Drive. Connect your mailbox to Q mail to bring in received email. Knowledge and FAQs can be uploaded to Q info in one CSV, and chat starts fresh in PlanQ. During a team trial our free «30-minute kickoff» plans the order with you, and if there's too much to move yourself, WOR-PRO Lab Studio offers bulk migration (quoted)."
+          "a": "Upload existing files to Q file or import them straight from Google Drive. Connect your mailbox to Q mail to bring in received email. Knowledge and FAQs can be uploaded to Q info in one CSV, and chat starts fresh in PlanQ. During a team trial our free «30-minute kickoff call» plans the order with you, and if there's too much to move yourself, WOR-PRO Lab Studio offers bulk migration (quoted)."
         },
         "ownership": {
           "q": "Who owns the data? Can I take it with me later?",
@@ -782,11 +782,11 @@
       "title": "Start free for up to 3 customers",
       "sub": "Sign up without a credit card — nothing locks when a trial ends. Teams get a 30-day team trial.",
       "btn": "Start free",
-      "call": "On a team trial: free 30-minute kickoff — workflow setup and data move →"
+      "call": "Book a free 30-minute kickoff call →"
     },
     "consulting": {
       "text": "Need help setting it up? Experts can design and build your operating system with you (WOR-PRO Lab Studio)",
-      "link": "See consulting →"
+      "link": "See work system design (WOR-PRO Lab) →"
     },
     "seatNote": "Each extra member on Starter adds 150 Cue actions and 60 transcription minutes a month. Extra members on Basic and Pro don't add Cue, transcription or storage allowance. For teams of more than 50, we arrange terms separately.",
     "freeNote": "Free plan limits may be adjusted as the service evolves. Clients always join for free on every plan — only clients who accept your invite count toward your client limit.",
@@ -965,25 +965,10 @@
     "quoteSubmit": "Send quote request",
     "scopeLine": "Scope of interest",
     "call": {
-      "title": "30-minute kickoff — workflow setup and data move",
-      "sub": "In a 30-minute video call we learn how you work today, then plan how to organize your work in PlanQ and in what order to move your existing data. It's free.",
-      "formTitle": "Request form",
-      "company": "Company or team (optional)",
-      "note": "Anything else (optional)",
-      "submit": "Request the kickoff",
-      "ok": "Request received. We'll check your preferred times and email you the schedule and meeting link.",
-      "errRequired": "Enter your name and email, and pick at least one preferred time.",
-      "link": "Free 30-minute kickoff — workflow setup and data move →",
-      "bulkHint": "Too much data to move yourself?",
-      "bulkLink": "Ask for a bulk migration quote →"
+      "link": "Free 30-minute kickoff call →"
     },
-    "quoteFreeHint": "Want to talk it through for free first? In a 30-minute video call we plan your workflow and the order to move your data.",
-    "scopeMigration": "Bulk data migration",
-    "diag": {
-      "title": "Free 30-minute work review",
-      "sub": "In a free 30-minute video call we listen to how you handle client requests, quotes and invoices today, then map out (1) where work slips through, (2) how to split the work in PlanQ, and (3) what to move in your first week. No sign-up needed.",
-      "submit": "Request the free review"
-    }
+    "quoteFreeHint": "Want to talk it through for free first? Bring one thing that keeps slipping and we'll put it into PlanQ together in 30 minutes.",
+    "scopeMigration": "Bulk data migration"
   },
   "blogPost": {
     "featureVideo": "See this feature in a video",
@@ -991,6 +976,28 @@
     "loading": "Loading…",
     "notFound": "Post not found.",
     "ctaTitle": "Trying it beats reading about it"
+  },
+  "startCall": {
+    "name": "Free 30-minute kickoff call",
+    "title": "Bring the one thing that keeps slipping these days",
+    "sub": "In 30 minutes we'll put that one thing into PlanQ together. We meet online, and it's free. If PlanQ isn't a fit, we'll tell you.",
+    "fName": "Name",
+    "fCompany": "Company",
+    "fContact": "Contact",
+    "fContactHint": "Email for your meeting link",
+    "submit": "Request a call",
+    "errRequired": "Fill in your name, company, contact, team size and a time that works.",
+    "errEmail": "We email your meeting link. Please enter an email address.",
+    "doneTitle": "Request received",
+    "doneBody": "We'll confirm a time by email within a day, based on the times you gave. Nothing to prepare — just think of one request that slipped recently.",
+    "takeawaysTitle": "What you'll have after 30 minutes",
+    "takeaways": [
+      "PlanQ set up for one client",
+      "Your first task list",
+      "Three things to try over two weeks"
+    ],
+    "casesTitle": "Customer stories",
+    "cases": []
   },
   "visitConsult": {
     "badge": "50% off your first visit",
@@ -1131,7 +1138,7 @@
         "name": "Data Migration (bulk)",
         "en": "Data Migration",
         "lead": "We organize the data in your old tools and move it into PlanQ for you.",
-        "desc": "Work, clients and documents scattered across Notion, Slack, chat exports, Excel and Google Drive are organized by project and client and moved over. If there isn't much, the free «30-minute kickoff» is enough.",
+        "desc": "Work, clients and documents scattered across Notion, Slack, chat exports, Excel and Google Drive are organized by project and client and moved over. If there isn't much, the free «30-minute kickoff call» is enough.",
         "output": "Migration plan · reconciliation sheet of moved data · an organized PlanQ workspace"
       }
     },
@@ -1237,7 +1244,7 @@
       "q3": "What about cost and timeline?",
       "a3": "We start with the work system audit. The design and build quote comes after the audit fixes the scope, so you never have to commit to a large amount up front. Work proceeds under a contract that states scope, schedule and deliverables.",
       "q4": "Do I have to start with a quote?",
-      "a4": "No. You can start with the free 5-minute self-check and, if you use PlanQ, the free «30-minute kickoff» (workflow setup and data move). We quote only the scope you need after that."
+      "a4": "No. You can start with the free 5-minute self-check and, if you use PlanQ, the free «30-minute kickoff call». We quote only the scope you need after that."
     },
     "why2": {
       "title": "Why WOR-PRO",
@@ -1899,9 +1906,9 @@
       "contact": "Ask about security"
     },
     "cta": {
-      "title": "Let's start by moving your data together",
-      "sub": "In a free «30-minute kickoff» we plan your workflow and the order to move your data.",
-      "btn": "Book the 30-minute kickoff"
+      "title": "Let's start with one piece of work",
+      "sub": "In a free «30-minute kickoff call» we put one thing that keeps slipping into PlanQ together.",
+      "btn": "Book a free 30-minute kickoff call"
     },
     "hosting": {
       "name": "Where your data lives",
@@ -2043,7 +2050,7 @@
         "q3": "Do my clients pay for PlanQ?",
         "a3": "No. Clients join free on every plan. On the free plan, up to 3 clients who accept your invite count toward the limit.",
         "q4": "Can I move from HoneyBook to PlanQ?",
-        "a4": "You can start on the free plan and add clients and projects as you go. Team trials include a free 30-minute kickoff call to set up your workflow."
+        "a4": "You can start on the free plan and add clients and projects as you go. You can also book a free 30-minute kickoff call and we set it up together online."
       }
     },
     "dubsado": {
@@ -2497,7 +2504,7 @@
     "flowTitle": "With PlanQ",
     "faqTitle": "FAQ",
     "ctaTitle": "Let’s look at how you work today",
-    "ctaSub": "The 30-minute video review is free. Want to try it right away? Start without a credit card.",
+    "ctaSub": "The 30-minute kickoff call is free. Want to try it right away? Start without a credit card.",
     "pages": {
       "clientRequests": {
         "eyebrow": "Client requests",
@@ -2633,8 +2640,8 @@
         ]
       }
     },
-    "diagnosis": "Book a free 30-minute work review",
-    "diagnosisMid": "Book a free 30-minute work review →",
+    "diagnosis": "Book a free 30-minute kickoff call",
+    "diagnosisMid": "Book a free 30-minute kickoff call →",
     "startFree": "Start free, no card needed →"
   },
   "homeSecurity": {

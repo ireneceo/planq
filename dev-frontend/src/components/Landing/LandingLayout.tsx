@@ -46,7 +46,7 @@ interface CompanyInfo {
 //     처음엔 리소스 안에 넣었다가 Irene «앱 다운로드 메뉴는 어디로 보낸 거야? 중요한건데 아예 없애면 어떻게 해? 상단에서»
 //     (2026-10-12). 드롭다운 안 = 안 보이는 것이다(2026-09-05 안드로이드 태블릿 «앱다운로드를 어디서 해?» 와 같은 모양).
 //   - «문의» 는 메뉴가 아니라 우측 흰(outline) 버튼 — B2B 사이트의 Contact 자리.
-//   - /service 는 PlanQ 제품이 아니라 업무체계 컨설팅(워프로랩 스튜디오)이라 라벨을 «컨설팅» 으로.
+//   - ★ /service(워프로랩의 유료 서비스)는 상단에서 빼고 푸터 «업무체계 설계 (워프로랩)» 로만 잇는다(2026-12-29 Irene) — PlanQ 문은 하나로.
 //     요금제와 합치지 않는다(2026-06-23 «끼워팔기 금지·합치지 말고 잇기») — 요금제 하단 밴드로 잇는다.
 //   도움말(/guide)은 같은 창(2026-10-12) — 랜딩과 같은 GNB·푸터를 단 페이지다. 앱 안의 문은 새 탭 그대로.
 //   - ★ «보안» 은 상단 메뉴에 따로(2026-12-15, Irene «우리 랜딩페이지의 보안 이라는 메뉴 넣고 … 아예 상단에 따로 메뉴 있어도 될 이슈»).
@@ -55,7 +55,6 @@ const NAV_ITEMS: { to: string; key: string }[] = [
   { to: '/features', key: 'nav.features' },
   { to: '/security', key: 'nav.security' },
   { to: '/pricing', key: 'nav.pricing' },
-  { to: '/service', key: 'nav.service' },   // 업무체계 설계·구축 컨설팅 (2026-08-24)
   { to: '/insights', key: 'nav.blog' },     // 별도 메뉴 — 위 주석
 ];
 const RESOURCE_ITEMS: { to: string; key: string }[] = [
@@ -313,7 +312,7 @@ const LandingLayout: React.FC<Props> = ({ children, transparentTop = true, pill 
               <FooterLink to="/brochure">{t('nav.brochure')}</FooterLink>
               <FooterLink to="/pricing">{t('nav.pricing')}</FooterLink>
               <FooterLink to="/enterprise" data-testid="landing-footer-enterprise">{t('enterprisePage.nav')}</FooterLink>
-              <FooterLink to="/service">{t('nav.service')}</FooterLink>
+              <FooterLink to="/service" data-testid="landing-footer-service">{t('nav.service')}</FooterLink>
               <FooterLink to="/insights">{t('nav.blog')}</FooterLink>
               {/* 영어 화면엔 «회사 찾기» 를 걸지 않는다 — 목록이 한국어 회사뿐이라 해외 방문자에게 엉뚱하다(2026-12-09 해외 전수검사 A7 · 영어 회사 페이지가 생기면 되살린다) */}
               {isKo && <FooterLink to="/directory">{t('nav.directory', '회사 찾기')}</FooterLink>}

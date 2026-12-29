@@ -1,4 +1,4 @@
-// 대시보드 «화상으로 업무 설계·사용 안내 받기» 카드 + 신청 창 (docs/ONBOARDING_CALL_DESIGN.md · Fable 설계 PASS).
+// 대시보드 «무료 시작 상담 30분» 카드 + 신청 창 (docs/ONBOARDING_CALL_DESIGN.md · Fable 설계 PASS).
 //
 // ★ 보일지는 서버가 정한다 — /api/plan/:biz/status.onboarding_call (체험 중 ∧ 면제 아님 ∧ 대표·관리자 ∧ 열린 신청 0건).
 //   화면이 역할·체험을 스스로 판정하지 않는다(접수 라우트와 같은 함수 services/onboardingCall.availability).
@@ -30,7 +30,6 @@ const OnboardingCallCard: React.FC<{ businessId: number | null | undefined }> = 
   const dismissed = !forceShow && (!acct.loaded || acct.hidden || localClosed);
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState<OnboardingCallValue>(emptyOnboardingCall);
-  const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -71,7 +70,6 @@ const OnboardingCallCard: React.FC<{ businessId: number | null | undefined }> = 
           from_name: user?.name || user?.email || '',
           from_email: user?.email || '',
           from_company: user?.business_name || undefined,
-          message: note.trim() || undefined,
           details: toDetails(value),
           timezone: browserTimezone(),
           locale: i18n.language,
@@ -80,7 +78,7 @@ const OnboardingCallCard: React.FC<{ businessId: number | null | undefined }> = 
       const j = await r.json().catch(() => null);
       if (!r.ok || !j?.success) throw new Error(j?.message || `HTTP ${r.status}`);
       setOpen(false);
-      setValue(emptyOnboardingCall()); setNote('');
+      setValue(emptyOnboardingCall());
       load();
     } catch (e) {
       setErr(mapApiError(e, tErr));
@@ -99,11 +97,11 @@ const OnboardingCallCard: React.FC<{ businessId: number | null | undefined }> = 
       <Card data-testid="onboarding-call-card" role="complementary">
         <Texts>
           <Title>{requested
-            ? t('onboardingCall.card.requestedTitle', '화상 안내 신청을 받았어요')
-            : t('onboardingCall.card.title', '화상으로 업무 설계·사용 안내 받기')}</Title>
+            ? t('onboardingCall.card.requestedTitle', '신청 받았습니다')
+            : t('onboardingCall.card.title', '무료 시작 상담 30분')}</Title>
           <Desc>{requested
-            ? t('onboardingCall.card.requestedDesc', '희망 시간을 확인하고 일정과 회의 링크를 메일로 보내 드릴게요.')
-            : t('onboardingCall.card.desc', '30분 화상 미팅으로 지금 일하는 방식을 듣고, 이 워크스페이스에 맞게 나누고 쓰는 법을 안내해 드려요.')}</Desc>
+            ? t('onboardingCall.card.requestedDesc')
+            : t('onboardingCall.card.desc')}</Desc>
         </Texts>
         {!requested && (
           <Actions>
@@ -118,18 +116,13 @@ const OnboardingCallCard: React.FC<{ businessId: number | null | undefined }> = 
       </Card>
       {/* autosave-exempt: 제출형 신청서 — 한 번에 보내는 요청이라 칸마다 저장하지 않는다 */}
       <CreateDrawer open={open} onClose={() => setOpen(false)}
-        title={t('onboardingCall.drawerTitle', '화상 업무 설계·사용 안내 신청')}
+        title={t('onboardingCall.drawerTitle', '무료 시작 상담 30분')}
         onSubmit={submit} submitting={submitting} submitDisabled={!hasValidSlot(value)}
         submitLabel={t('onboardingCall.submit', '신청하기')} submitTestId="onboarding-call-submit">
         <Form>
-          <Lead>{t('onboardingCall.lead', '희망 시간을 골라 주시면 PlanQ 팀이 확인하고 일정과 회의 링크를 메일로 보내 드려요. 일정은 메일로 확정돼요.')}</Lead>
+          <Lead>{t('onboardingCall.lead')}</Lead>
           <Who>{t('onboardingCall.who', { email: user?.email || '', defaultValue: '안내 메일 받을 주소: {{email}}' })}</Who>
           <OnboardingCallFields value={value} onChange={setValue} idPrefix="app-call" />
-          <NoteField>
-            <NoteLabel htmlFor="app-call-note">{t('onboardingCall.noteLabel', '더 알려 주실 것 (선택)')}</NoteLabel>
-            {/* draft-exempt: 200자 이하 신청 메모 — 신청서 전체를 한 번에 보내는 제출형 창이다 */}
-            <NoteArea id="app-call-note" rows={3} maxLength={200} value={note} onChange={e => setNote(e.target.value)} />
-          </NoteField>
           {err && <Err role="alert">{err}</Err>}
         </Form>
       </CreateDrawer>
@@ -165,12 +158,4 @@ const CloseBtn = styled.button`
 const Form = styled.div`display: flex; flex-direction: column; gap: 18px;`;
 const Lead = styled.p`margin: 0; font-size: 0.8125rem; color: #475569; line-height: 1.6;`;
 const Who = styled.div`font-size: 0.75rem; color: #64748B;`;
-const NoteField = styled.div`display: flex; flex-direction: column; gap: 8px;`;
-const NoteLabel = styled.label`font-size: 0.8125rem; font-weight: 600; color: #475569;`;
-const NoteArea = styled.textarea`
-  padding: 10px 12px; font-size: 0.875rem; font-family: inherit; color: #0F172A;
-  border: 1px solid #E2E8F0; border-radius: 8px; resize: vertical;
-  &:focus { outline: none; border-color: #14B8A6; box-shadow: 0 0 0 3px rgba(20,184,166,0.12); }
-  @media (max-width: 640px) { font-size: 1rem; }
-`;
 const Err = styled.div`font-size: 0.8125rem; color: #B91C1C;`;

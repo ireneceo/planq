@@ -6,6 +6,7 @@ import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled, { keyframes, css } from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { compareLinks } from './compareLinks';
+import { START_CALL_URL } from '../../config/startCall';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { useReveal } from '../../hooks/useReveal';
 import HomeBragGrid from '../../components/Landing/HomeBragGrid';
@@ -314,7 +315,7 @@ const HomePage: React.FC = () => {
             <CtaPrimary to="/register">{t('finalCta.primary', '무료로 시작하기')}</CtaPrimary>
             <CtaSecondary to="/features">{t('finalCta.secondary', '기능 둘러보기')}</CtaSecondary>
           </CtaButtons>
-          <CtaCallLink to="/contact?type=onboarding" data-testid="home-call-link">{t('finalCta.call', '화상으로 업무 설계·사용 안내 받기 →')}</CtaCallLink>
+          <CtaCallLink to={START_CALL_URL} data-testid="home-call-link">{t('finalCta.call')}</CtaCallLink>
           <div><CtaCallLink to="/brochure" data-testid="home-brochure-link">{t('brochurePage.link')}</CtaCallLink></div>
         </CtaInner>
       </CtaSection>

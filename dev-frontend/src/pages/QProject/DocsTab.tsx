@@ -1530,7 +1530,7 @@ const DocsTab: React.FC<Props> = (props) => {
                 description={t('docs.empty.desc', '드롭존에 파일을 떨어뜨리거나, 채팅·업무·회의에 첨부하면 여기에 모입니다')}
                 {...(isWorkspace ? {
                   secondaryCtaLabel: t('docs.empty.migrationHelp', '쓰던 자료 옮기는 걸 도와드려요 (무료 30분)') as string,
-                  onSecondaryCta: () => { window.open(uiPublicPath('/contact?type=onboarding&topic=migration'), '_blank', 'noopener'); },
+                  onSecondaryCta: () => { window.open(uiPublicPath('/start-call?topic=migration'), '_blank', 'noopener'); },
                 } : {})}
               />
             ) : (

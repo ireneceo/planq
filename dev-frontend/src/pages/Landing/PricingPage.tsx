@@ -3,6 +3,7 @@
 import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { START_CALL_URL } from '../../config/startCall';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { FaqList, FaqItem, FaqQ, FaqA } from '../../components/Landing/landingSections';
 import { useReveal } from '../../hooks/useReveal';
@@ -140,7 +141,7 @@ const PricingPage: React.FC = () => {
               요금제와는 이 한 줄로만 잇는다. 가격·열·상품을 여기에 더하지 말 것. */}
           <ConsultBand data-testid="pricing-consulting-band">
             <ConsultText>{t('pricingPage.consulting.text', '직접 세팅하기 어렵다면 — 업무체계 설계부터 구축까지 전문가가 함께합니다 (워프로랩 스튜디오)')}</ConsultText>
-            <ConsultLink to="/service">{t('pricingPage.consulting.link', '컨설팅 보기 →')}</ConsultLink>
+            <ConsultLink to="/service">{t('pricingPage.consulting.link', '업무체계 설계 보기 (워프로랩) →')}</ConsultLink>
           </ConsultBand>
         </Container>
       </FaqSection>
@@ -150,7 +151,7 @@ const PricingPage: React.FC = () => {
           <CtaTitle>{t('pricingPage.cta.title', '14일 무료 체험으로 시작하세요')}</CtaTitle>
           <CtaSub>{t('pricingPage.cta.sub', '신용카드 정보 없이 가입하고, 마음에 들면 그때 결제하세요.')}</CtaSub>
           <CtaBtn to="/register">{t('pricingPage.cta.btn', '무료로 시작하기')}</CtaBtn>
-          <CtaCallLink to="/contact?type=onboarding" data-testid="pricing-call-link">{t('pricingPage.cta.call', '팀 체험이면 무료 시작 안내 30분 — 업무 설계·자료 옮기기 →')}</CtaCallLink>
+          <CtaCallLink to={START_CALL_URL} data-testid="pricing-call-link">{t('pricingPage.cta.call')}</CtaCallLink>
           <CtaCallLink to="/brochure" data-testid="pricing-brochure-link">{t('brochurePage.link')}</CtaCallLink>
         </Container>
       </CtaBand>

@@ -1,0 +1,169 @@
+// 무료 시작 상담 30분 신청 — /start-call · /en/start-call (2026-12-29 · docs/START_CALL_DESIGN.md)
+//   칸은 여섯: 이름 / 회사 / 연락처(메일) / 인원 / 자주 놓치는 일 / 편한 시간. 문구는 Irene 확정 원본 — 방에서 새로 짓지 않는다.
+//   ★ 지금은 «희망 시간» 방식이다 — 시간이 바로 잡히지 않으므로 «시간 잡았습니다» 라고 쓰지 않는다(2단계에서 실제 시간 고르기).
+//   ★ 연락처는 메일 주소로 받는다 — 확인 메일과 회의 링크가 그리로 간다.
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import styled from 'styled-components';
+import { useTranslation } from 'react-i18next';
+import LandingLayout from '../../components/Landing/LandingLayout';
+import { PublicLink as Link } from '../../components/Landing/PublicLink';
+import { Container, SubHero, Eyebrow, Title, Sub, GroupTitle, SmallCard, SmallName, SmallLead } from '../../components/Landing/landingSections';
+import OnboardingCallFields, {
+  emptyOnboardingCall, toDetails, hasValidSlot, browserTimezone, type OnboardingCallValue,
+} from '../../components/Common/OnboardingCallFields';
+import { track } from '../../services/marketingTags';
+import { touchesPayload } from '../../services/firstTouch';
+import { mapApiError } from '../../utils/apiError';
+
+interface CaseStory { title: string; body: string }
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const StartCallPage: React.FC = () => {
+  const { t, i18n } = useTranslation('landing');
+  const { t: tErr } = useTranslation('errors');
+  const S = (k: string) => t(`startCall.${k}`) as string;
+  const [params] = useSearchParams();
+  const [call, setCall] = useState<OnboardingCallValue>(() => emptyOnboardingCall(params.get('topic') === 'migration' ? ['migration'] : undefined));
+  const [name, setName] = useState('');
+  const [company, setCompany] = useState('');
+  const [email, setEmail] = useState('');
+  const [sending, setSending] = useState(false);
+  const [done, setDone] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const doneRef = useRef<HTMLDivElement>(null);
+
+  const takeaways = t('startCall.takeaways', { returnObjects: true }) as unknown;
+  // 도입 사례 — 이름·얼굴·숫자를 공개 허락받은 것만 landing.json startCall.cases 에 넣는다. 비어 있는 동안 자리는 보이지 않는다.
+  const rawCases = t('startCall.cases', { returnObjects: true }) as unknown;
+  const cases = Array.isArray(rawCases) ? (rawCases as CaseStory[]) : [];
+
+  // 폰에서는 폼이 접히며 화면이 줄어든다 — 완료 글을 보이는 자리로 옮긴다
+  useEffect(() => { if (done) { doneRef.current?.scrollIntoView({ block: 'center' }); doneRef.current?.focus({ preventScroll: true }); } }, [done]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (sending) return;
+    if (!name.trim() || !company.trim() || !email.trim() || !call.team_size || !hasValidSlot(call)) { setErr(S('errRequired')); return; }
+    if (!EMAIL_RE.test(email.trim())) { setErr(S('errEmail')); return; }
+    setSending(true); setErr(null);
+    try {
+      const r = await fetch('/api/inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          touches: touchesPayload(),
+          kind: 'onboarding_call',
+          source: 'start_call',
+          from_name: name.trim(),
+          from_email: email.trim(),
+          from_company: company.trim(),
+          details: toDetails(call),
+          timezone: browserTimezone(),
+          locale: i18n.language,
+        }),
+      });
+      const j = await r.json();
+      if (!r.ok || !j.success) throw new Error(j.message || 'submit_failed');
+      setDone(true);
+      track('pq_lead', { lead_type: 'start_call' });   // 이름·메일·적은 글은 보내지 않는다
+    } catch (e2) {
+      setErr(mapApiError(e2, tErr));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <LandingLayout transparentTop={false}>
+      <SubHero>
+        <Container>
+          <Eyebrow>{S('name')}</Eyebrow>
+          <Title>{S('title')}</Title>
+          <Sub>{S('sub')}</Sub>
+        </Container>
+      </SubHero>
+
+      <Main>
+        <Container>
+          <Layout>
+            {done ? (
+              <Card ref={doneRef} tabIndex={-1} role="status" data-testid="start-call-done">
+                <CardTitle>{S('doneTitle')}</CardTitle>
+                <Body>{S('doneBody')}</Body>
+              </Card>
+            ) : (
+              <Card as="form" onSubmit={submit} noValidate data-testid="start-call-form">
+                <Field>
+                  <Label htmlFor="start-call-name">{S('fName')}</Label>
+                  {/* draft-exempt: 비로그인 짧은 신청 칸 — 한 번에 보내는 제출형 폼 */}
+                  <Input id="start-call-name" type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+                </Field>
+                <Field>
+                  <Label htmlFor="start-call-company">{S('fCompany')}</Label>
+                  <Input id="start-call-company" type="text" autoComplete="organization" value={company} onChange={(e) => setCompany(e.target.value)} maxLength={100} />
+                </Field>
+                <Field>
+                  <Label htmlFor="start-call-contact">{S('fContact')}</Label>
+                  <Input id="start-call-contact" type="email" inputMode="email" autoComplete="email" placeholder={S('fContactHint')} value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} />
+                </Field>
+                <OnboardingCallFields value={call} onChange={setCall} idPrefix="start-call" />
+                {err && <Err role="alert" data-testid="start-call-error">{err}</Err>}
+                <Submit type="submit" disabled={sending} data-testid="start-call-submit">{sending ? t('contactPage.form.sending') : S('submit')}</Submit>
+              </Card>
+            )}
+            <Side>
+              <CardTitle>{S('takeawaysTitle')}</CardTitle>
+              <Takeaways>{(Array.isArray(takeaways) ? takeaways as string[] : []).map((x) => <li key={x}>{x}</li>)}</Takeaways>
+              <SideLinks>
+                <SideLink to="/about">{t('nav.about')} →</SideLink>
+                <SideLink to="/security">{t('nav.security')} →</SideLink>
+                <SideLink to="/pricing">{t('nav.pricing')} →</SideLink>
+              </SideLinks>
+            </Side>
+          </Layout>
+          {cases.length > 0 && (
+            <Cases data-testid="start-call-cases">
+              <GroupTitle>{S('casesTitle')}</GroupTitle>
+              {cases.map((c) => <SmallCard key={c.title}><SmallName>{c.title}</SmallName><SmallLead>{c.body}</SmallLead></SmallCard>)}
+            </Cases>
+          )}
+        </Container>
+      </Main>
+    </LandingLayout>
+  );
+};
+
+export default StartCallPage;
+
+const Main = styled.section`padding: 48px 0 112px; background: #FFFFFF; @media (max-width: 640px) { padding: 24px 0 72px; }`;
+const Layout = styled.div`
+  display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start;
+  @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+`;
+const Card = styled.div`
+  display: flex; flex-direction: column; gap: 20px; padding: 32px 28px;
+  background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; outline: none;
+  @media (max-width: 640px) { padding: 24px 18px; }
+`;
+const Side = styled.aside`display: flex; flex-direction: column; gap: 14px; padding: 28px 24px; background: #F0FDFA; border: 1px solid #CCFBF1; border-radius: 16px;`;
+const CardTitle = styled.h2`font-size: 1.125rem; font-weight: 700; color: #0F172A; margin: 0; word-break: keep-all;`;
+const Body = styled.p`margin: 0; font-size: 0.9375rem; line-height: 1.8; color: #334155; word-break: keep-all;`;
+const Takeaways = styled.ul`margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 0.9375rem; line-height: 1.6; color: #334155; word-break: keep-all;`;
+const SideLinks = styled.div`display: flex; flex-wrap: wrap; gap: 4px 16px; padding-top: 10px; border-top: 1px solid #CCFBF1;`;
+const SideLink = styled(Link)`font-size: 0.8125rem; font-weight: 600; line-height: 2; color: #0F766E; text-decoration: none; &:hover { text-decoration: underline; }`;
+const Field = styled.div`display: flex; flex-direction: column; gap: 8px;`;
+const Label = styled.label`font-size: 0.8125rem; font-weight: 600; color: #475569;`;
+const Input = styled.input`
+  height: 44px; padding: 0 14px; font-size: 0.875rem; color: #0F172A; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px;
+  &:focus { outline: none; border-color: #14B8A6; box-shadow: 0 0 0 3px rgba(20,184,166,0.12); }
+  @media (max-width: 640px) { font-size: 1rem; }
+`;
+const Err = styled.div`font-size: 0.8125rem; font-weight: 500; color: #B91C1C;`;
+const Submit = styled.button`
+  align-self: flex-start; min-height: 48px; padding: 0 32px; border: none; border-radius: 999px; background: #0D9488; color: #FFFFFF;
+  font-size: 0.9375rem; font-weight: 600; cursor: pointer;
+  &:hover:not(:disabled) { background: #0F766E; } &:disabled { opacity: 0.6; cursor: not-allowed; }
+  @media (max-width: 640px) { align-self: stretch; }
+`;
+const Cases = styled.div`margin-top: 56px; display: flex; flex-direction: column; gap: 16px;`;
