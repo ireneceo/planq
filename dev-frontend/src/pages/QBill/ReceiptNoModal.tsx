@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { kstToday } from '../../utils/receiptDay';
 import { isEnterAction } from '../../utils/imeKey';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
@@ -18,21 +19,20 @@ interface Props {
   onClose: () => void;
   onSubmit: (no: string, file: File | null, opts: { date: string; notify: boolean }) => void;
 }
-const todayYmd = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 export default function ReceiptNoModal({ open, kind, title, busy, notifyEmail, onClose, onSubmit }: Props) {
   const { t } = useTranslation('qbill');
   const [no, setNo] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [over, setOver] = useState(false);
-  const [date, setDate] = useState(todayYmd());
+  const [date, setDate] = useState(kstToday);
   const [notify, setNotify] = useState(true);   // #217 Irene 결정: 기본 켬(주소가 있을 때만)
   const ref = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   useEscapeStack(open, onClose);
   useFocusTrap(ref, open);
   useBodyScrollLock(open);
-  useEffect(() => { if (open) { setNo(''); setFile(null); setDate(todayYmd()); setNotify(true); } }, [open, title]);
+  useEffect(() => { if (open) { setNo(''); setFile(null); setDate(kstToday()); setNotify(true); } }, [open, title]);
   if (!open) return null;
   const submit = () => { if (no.trim() && date && !busy) onSubmit(no.trim(), file, { date, notify: !!notifyEmail && notify }); };
   return (
@@ -51,7 +51,7 @@ export default function ReceiptNoModal({ open, kind, title, busy, notifyEmail, o
             placeholder={t('detail.tax.issueNoPh') as string} autoFocus data-testid="receipt-no-input"
             onKeyDown={(e) => { if (isEnterAction(e) && (e.metaKey || e.ctrlKey)) submit(); }} />
           <Label htmlFor="receipt-date-input" style={{ marginTop: 4 }}>{t('taxInvoices.issueModal.date', '발행일')}</Label>
-          <Input id="receipt-date-input" type="date" value={date} max={todayYmd()} onChange={(e) => setDate(e.target.value)} data-testid="receipt-date-input" />
+          <Input id="receipt-date-input" type="date" value={date} max={kstToday()} onChange={(e) => setDate(e.target.value)} data-testid="receipt-date-input" />
           <Label as="div" style={{ marginTop: 12 }}>{t('detail.tax.fileLabel', '발행 파일 첨부 (선택)')}</Label>
           <FileRow $over={over}
             onDragOver={(e) => { e.preventDefault(); setOver(true); }}

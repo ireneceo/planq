@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { accessLabel } from '../../utils/clientLabel';
 import { useNavigate } from 'react-router-dom';
 import SingleDateField from '../../components/Common/SingleDateField';
-import { todayInTz } from '../../utils/timezones';
+import { dateStrInTz, todayInTz } from '../../utils/timezones';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
 import { useAuth } from '../../contexts/AuthContext';
@@ -1019,7 +1019,7 @@ export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPo
                       </SourceKindBadge>
                       <SourceTitle>{sourcePost.title}</SourceTitle>
                       <SourceMeta>
-                        {sourcePost.shared_at && t('newInvoice.source.sharedOn', { date: sourcePost.shared_at.split('T')[0] })}
+                        {sourcePost.shared_at && t('newInvoice.source.sharedOn', { date: dateStrInTz(new Date(sourcePost.shared_at), user?.workspace_timezone || 'Asia/Seoul') })}
                       </SourceMeta>
                     </SourceBadge>
                   )}

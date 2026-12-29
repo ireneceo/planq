@@ -35,6 +35,8 @@ import PayerCodeEditor from './PayerCodeEditor';
 import InvoiceAttachmentsField from '../../components/QBill/InvoiceAttachmentsField';
 import InvoiceCcLine from '../../components/QBill/InvoiceCcLine';
 import InvoiceIssuerActions from './InvoiceIssuerActions';
+import { kstDay } from '../../utils/receiptDay';
+import { dateStrInTz } from '../../utils/timezones';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 
 interface ConfirmState {
@@ -658,7 +660,7 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                 )}
                 <SourceMeta>
                   {t('detail.source.note', { defaultValue: '본 청구서는 위 문서에 따른 청구입니다' })}
-                  {sourcePost.shared_at && ` · ${t('detail.source.sharedPrefix', { defaultValue: '공유' })} ${sourcePost.shared_at.split('T')[0]}`}
+                  {sourcePost.shared_at && ` · ${t('detail.source.sharedPrefix', { defaultValue: '공유' })} ${dateStrInTz(new Date(sourcePost.shared_at), user?.workspace_timezone || 'Asia/Seoul')}`}
                 </SourceMeta>
               </SourceText>
             </SourceLeft>
@@ -1226,7 +1228,7 @@ function InstallmentRow({ ins, currency, busy, onMarkPaid, onUnmarkPaid, onMarkT
         </InstMilestone>
         {ins.status === 'paid' && ins.paid_at && (
           <InstSubMeta>
-            <CheckIcon size={11} style={{ verticalAlign: '-1px' }} /> {t('detail.installments.paidAt', { date: ins.paid_at.split('T')[0] })}
+            <CheckIcon size={11} style={{ verticalAlign: '-1px' }} /> {t('detail.installments.paidAt', { date: kstDay(ins.paid_at) })}
           </InstSubMeta>
         )}
         {ins.tax_invoice_no && (

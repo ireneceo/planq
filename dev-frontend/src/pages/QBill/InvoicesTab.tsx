@@ -2,6 +2,7 @@ import { useMemo, useState, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
+import { dateStrInTz } from '../../utils/timezones';
 import { useAuth } from '../../contexts/AuthContext';
 import { invoiceViewerOf, invoiceCapsOf } from './invoiceCaps';
 import InvoiceQuickButtons from './InvoiceQuickButtons';
@@ -312,7 +313,7 @@ export default function InvoicesTab() {
                     onReceipt={(i, st) => pay.openReceipt(i, st.installment ? st.installment.id : null, st.kind)} />
                 )}
                 {!isRecipient && ['sent', 'partially_paid', 'overdue'].includes(inv.status) && (
-                  <ViewedTag $seen={!!inv.viewed_at} title={inv.viewed_at ? inv.viewed_at.split('T')[0] : undefined}>
+                  <ViewedTag $seen={!!inv.viewed_at} title={inv.viewed_at ? dateStrInTz(new Date(inv.viewed_at), user?.workspace_timezone || 'Asia/Seoul') : undefined}>
                     <ViewedDot $seen={!!inv.viewed_at} />
                     {inv.viewed_at ? t('invoices.viewed', { defaultValue: '열람' }) : t('invoices.notViewed', { defaultValue: '미열람' })}
                   </ViewedTag>

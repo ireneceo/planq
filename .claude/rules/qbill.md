@@ -108,3 +108,10 @@ paths:
 - 탭은 `CLIENT_TABS`(청구서 · 세금계산서·영수증) 둘. 직원용 탭·열·표시(결제 추적·고객 열·열람 여부·발행기한)를 새로 만들면 고객 분기를 같이 본다.
 - 말은 `*Client` 키(statusClient·summaryClient·progressClient·partiesClient) — 보낸 쪽 말(발송·수금·미수금)을 고객에게 쓰지 않는다.
 - 고객에게 나가는 목록·상세 응답은 `services/invoiceClientView.invoiceForViewer` 를 거친다. `meta` 는 남길 것만 남긴다 — 고객 화면이 새 meta 값을 읽어야 하면 `META_KEEP` 에 더한다.
+
+## 결제일·증빙 날짜는 **한국 날짜** 다 (2026-12-29)
+
+- 서버가 주는 시각(`paid_at`·증빙 `issued_at`·`due_at`)을 화면에서 `split('T')[0]` 로 자르지 않는다 — 한국 00~09시 입금이 하루 이르게 나온다. 화면은 `utils/receiptDay`(`kstDay`·`kstToday`·`kstDaysUntil`), 서버는 `dateStrInTz(…, 'Asia/Seoul')`(홈택스 파일·회계용 엑셀과 같은 기준).
+- 발행기한(`receiptsDue.taxInvoiceDueDate`)도 한국 날짜로 달을 가르고 그날 23:59:59 한국 시각에 끝난다. 11월 1일 새벽 입금이 10월 결제가 되면 기한이 한 달 어긋난다.
+- 날짜만 있는 칸(`due_date`·`written_at`)은 그대로 쓴다. **청구서 발행일(`invoices.issued_at`)은 예외** — 목록·PDF·통계가 모두 UTC 날짜로 읽는 계약이다(`docs/INVOICE_DATE_EDIT_DESIGN.md` 판단 1). 한 화면만 바꾸지 않는다.
+- 검산 `node dev-backend/scripts/checks/receipt-day-kst.js`.

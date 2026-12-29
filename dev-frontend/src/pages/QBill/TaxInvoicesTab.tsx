@@ -15,6 +15,7 @@ import {
   markReceiptCorrection,
   type ReceiptDueRow, type CorrectionReason,
 } from '../../services/invoices';
+import { kstDay, kstDaysUntil, kstToday } from '../../utils/receiptDay';
 import SingleDateField from '../../components/Common/SingleDateField';
 import PlanQSelect from '../../components/Common/PlanQSelect';
 import { ChipBar, Chip, ChipCount } from '../../components/QBill/FilterChips';
@@ -159,7 +160,7 @@ export default function TaxInvoicesTab() {
                 <Amt>{formatMoney(r.amount, r.currency)}</Amt>
               </Cell>
               <Cell style={{ width: 100 }}>
-                {r.paid_at ? r.paid_at.split('T')[0] : r.stage === 'before_payment' ? (
+                {r.paid_at ? kstDay(r.paid_at) : r.stage === 'before_payment' ? (
                   <PrePayWrap data-testid="tax-row-before-payment">
                     <PrePayPill>{t('taxInvoices.prePay.badge') as string}</PrePayPill>
                     {!isRecipient && r.timing_by === 'client' && <PrePaySub>{t('taxInvoices.prePay.clientRequest') as string}</PrePaySub>}
@@ -219,11 +220,11 @@ export default function TaxInvoicesTab() {
 // 발행기한 셀 — 발행완료는 발행일, 대기는 임박/초과 뱃지
 function DueCell({ row, t }: { row: ReceiptDueRow; t: (k: string, opts?: any) => unknown }) {
   if (row.status === 'issued') {
-    return <DueMuted>{row.issued_at ? row.issued_at.split('T')[0] : '—'}</DueMuted>;
+    return <DueMuted>{row.issued_at ? kstDay(row.issued_at) : '—'}</DueMuted>;
   }
   if (!row.due_at) return <DueMuted>—</DueMuted>;
-  const dateStr = row.due_at.split('T')[0];
-  const days = Math.ceil((new Date(row.due_at).getTime() - Date.now()) / 86400000);
+  const dateStr = kstDay(row.due_at);
+  const days = kstDaysUntil(row.due_at);
   // 결제 전 발행 — 법정 기한이 아니라 «권장일»(발송 3일 뒤 · 지급기한 7일 전 중 늦은 날). «기한 지남» 을 쓰지 않는다.
   if (row.due_kind === 'pre_payment') {
     if (row.urgency === 'overdue') return <DuePill $tone="soon" title={t('taxInvoices.prePay.dueHint') as string}>{t('taxInvoices.prePay.duePassed') as string}</DuePill>;
@@ -252,7 +253,7 @@ function IssueModal({ row, onClose, onIssued }: { row: ReceiptDueRow; onClose: (
   const { t } = useTranslation('qbill');
   const isCash = row.kind === 'cash';
   const [no, setNo] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(kstToday);
   const [file, setFile] = useState<File | null>(null);
   const [fileDropOver, setFileDropOver] = useState(false);
   // #217 — 고객 통지. Irene 결정: **기본 켬**. 수신 주소가 없으면 켤 수 없다.
@@ -451,7 +452,7 @@ function CorrectionModal({ row, onClose, onDone }: { row: ReceiptDueRow; onClose
   // 취소건(correction_pending)은 cancel 기본, 그 외는 amount_change 기본
   const [reason, setReason] = useState<CorrectionReason>(row.effective === 'correction_pending' ? 'cancel' : 'amount_change');
   const [no, setNo] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(kstToday);
   const [delta, setDelta] = useState('');
   const [note, setNote] = useState('');
   // #217 — 정정 통지도 여태 조건 없이 나갔다(운영 발송 0건이라 지금이 고칠 적기 — Fable 판정).

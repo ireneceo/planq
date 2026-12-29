@@ -8,16 +8,14 @@ import ActionButton from '../../components/Common/ActionButton';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import { formatMoney, markInstallmentTaxInvoice, markInvoiceTaxInvoice } from '../../services/invoices';
 import { downloadHometaxFile, ExportApiError, listHometaxBatches, releaseHometaxBatch, type HometaxBatch, type HometaxLine } from '../../services/invoiceExports';
-import { dateStrInTz } from '../../utils/timezones';
+import { kstDay, kstToday } from '../../utils/receiptDay';
 import { invoiceErrorText } from './invoiceErrors';
 import HometaxExportModal from './HometaxExportModal';
 import { exportErrorText } from './exportError';
 
-const kstDay = (v: string | Date) => dateStrInTz(new Date(v), 'Asia/Seoul');
-
 /** 승인번호 앞 8자리는 발급한 날(YYYYMMDD) — 읽히면 그 날, 아니면 오늘 */
 function issuedDateOf(no: string): string {
-  const today = kstDay(new Date());
+  const today = kstToday();
   const m = /^(20\d{2})(\d{2})(\d{2})/.exec(no.replace(/[\s-]/g, ''));
   if (!m) return today;
   const s = `${m[1]}-${m[2]}-${m[3]}`;

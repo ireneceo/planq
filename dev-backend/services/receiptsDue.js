@@ -16,13 +16,20 @@ const { Op } = require('sequelize');
 const { resolveReceiptNotifyEmailSync } = require('./receiptNotify');
 const { roundMoney } = require('./money');
 const { splitTax } = require('./taxCalc');
+const { dateStrInTz } = require('../utils/datetime');
 
-/** 세금계산서 법정 기한: 결제일이 속한 달의 다음 달 10일 23:59:59 */
+// 결제일·발행기한의 날짜 = 한국 날짜 (홈택스 파일·회계용 엑셀과 같은 기준). 서버 시계(UTC)로 달을 가르면
+//   한국 1일 00~09시 입금이 전달 결제가 되어 기한이 한 달 이르게 나온다(2026-12-29).
+const RECEIPT_TZ = 'Asia/Seoul';
+const endOfKstDay = (ymd) => new Date(`${ymd}T23:59:59+09:00`);
+
+/** 세금계산서 법정 기한: 결제일이 속한 달의 다음 달 10일 23:59:59 (한국 시각) */
 function taxInvoiceDueDate(paidAt) {
   if (!paidAt) return null;
   const d = new Date(paidAt);
   if (isNaN(d.getTime())) return null;
-  return new Date(d.getFullYear(), d.getMonth() + 1, 10, 23, 59, 59);
+  const [y, m] = dateStrInTz(d, RECEIPT_TZ).split('-').map(Number);
+  return endOfKstDay(m === 12 ? `${y + 1}-01-10` : `${y}-${String(m + 1).padStart(2, '0')}-10`);
 }
 
 /** 현금영수증 권장 기한: 결제일 + 7일 */
@@ -205,13 +212,11 @@ function ymdOf(v) {
 const PRE_PAY_STATUSES = ['sent', 'partially_paid', 'overdue'];
 
 const DAY_MS = 86400 * 1000;
-/** DATEONLY('YYYY-MM-DD')|Date → 그날 23:59:59 (로컬) */
+/** DATEONLY('YYYY-MM-DD')|Date → 그날 23:59:59 (한국 시각) */
 function endOfDay(v) {
-  if (!v) return null;
-  const d = v instanceof Date ? new Date(v.getTime()) : new Date(String(v).length <= 10 ? `${v}T00:00:00` : v);
-  if (isNaN(d.getTime())) return null;
-  d.setHours(23, 59, 59, 0);
-  return d;
+  const day = ymdOf(v);
+  const d = day ? endOfKstDay(day) : null;
+  return d && !isNaN(d.getTime()) ? d : null;
 }
 /** 결제 전 발행 권장 기한 = max(발송일+3일, 지급기한−7일). 지급기한이 없으면 발송일+3일. (법정 기한 아님) */
 function prePaymentDueDate(sentAt, dueDate) {
