@@ -17,12 +17,9 @@ const { sequelize } = require('../config/database');
 const { File, BusinessStorageUsage } = require('../models');
 const { sha256OfFile } = require('../utils/fileHash');   // 해시 규칙 단일 원천 — 여기서 다시 짜면 dedup 이 조용히 안 걸린다
 
-// CLAUDE.md "파일 저장 — 허용 확장자" 정본. **여기 하나뿐이다** — 목록이 두 벌이 되면
-//   같은 파일이 경로에 따라 되기도 하고 안 되기도 한다.
-const ALLOWED_EXT = new Set([
-  'jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx',
-  'ppt', 'pptx', 'hwp', 'hwpx', 'zip', 'txt',
-]);
+// 허용 확장자 정본은 services/uploadPolicy **하나**다(2026-12-29 합침). 여기 따로 두었더니 채팅·업무에는 되는
+//   md·csv·webp·mp4 가 Drive 가져오기에서만 거절됐다 — 같은 파일이 경로에 따라 되기도 하고 안 되기도 했다.
+const { IMPORT_EXT: ALLOWED_EXT } = require('./uploadPolicy');
 const GOOGLE_NATIVE_PREFIX = 'application/vnd.google-apps.';
 
 // Google 네이티브 문서 → 우리가 보관할 형식 (2026-09-10)

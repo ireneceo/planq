@@ -110,12 +110,13 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 const MAX_FILES = 5;
 const MAX_TEXT_CHARS = 100_000;
 
-const ACCEPTED_TYPES = ['.pdf', '.docx', '.txt', '.md'];
+const ACCEPTED_TYPES = ['.pdf', '.docx', '.txt', '.md', '.html', '.htm'];
 const ACCEPTED_MIME = [
   'application/pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'text/plain',
   'text/markdown',
+  'text/html',
 ];
 
 function formatFileSize(bytes: number): string {

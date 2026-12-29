@@ -37,7 +37,7 @@ paths:
 - 파일명: UUID로 변환 (원본 파일명은 DB에 저장)
 - **파일당 용량 제한:** Free 10MB, Basic 30MB, Pro 50MB
 - **플랜별 총 스토리지 쿼터:** Free 1GB / Basic 50GB / Pro 500GB (운영 기준)
-- 허용 확장자: jpg, jpeg, png, gif, pdf, doc, docx, xls, xlsx, ppt, pptx, **hwp, hwpx**(한글, 2026-10-22), zip, txt
+- 허용 확장자 정본은 `services/uploadPolicy.js` **하나**(2026-12-29) — 채팅·업무 첨부 `ATTACHMENT_EXT`, Drive 가져오기·AI 앱 `IMPORT_EXT`(같은 목록에서 구글 바로가기만 뺌). 파일함·문서·메일 업로드(`routes/files.js`)는 형식 제한 없음. 다른 곳에 목록을 또 만들지 않는다. **두 번 누르면 실행되는 형식(exe·bat·js·apk 등)은 넣지 않는다** · 게스트 링크는 사진·PDF 만
 
 ### SHA-256 dedup
 - 업로드 시 `content_hash` 계산 → 동일 해시 존재하면 물리 파일 1개만 보관, `ref_count` 증가
@@ -69,7 +69,7 @@ paths:
   2026-09-03 에 공유 링크가 죽은 원인이 정확히 이것이다.
 - **들이는 구현은 `services/driveImport.js` 하나다.** 워크스페이스 미러(`gdriveIngest`)와
   개인 첨부(`POST /me/drive/import`)가 같은 함수를 부른다. 베껴 두면 쿼터·dedup·감사 로그·
-  실시간 브로드캐스트가 한쪽에만 남는다. 허용 확장자 목록도 여기 하나뿐이다.
+  실시간 브로드캐스트가 한쪽에만 남는다. 허용 확장자는 `uploadPolicy` 를 쓴다.
 - **drive.file scope** — PlanQ 가 만들었거나 사용자가 PlanQ 로 연 파일만 보인다. "내 드라이브에 있는데
   여기 없다" 가 정상이므로 **화면이 그 이유를 말한다**(빈 목록에 안내 문구).
 

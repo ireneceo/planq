@@ -586,7 +586,7 @@ MAX_BRIEF_LEN = 5000
 MAX_PASTED_CONTEXT_LEN = 100_000
 
 ALLOWED_EXTENSIONS = {
-  'pdf', 'doc', 'docx', 'txt', 'md', 'ppt', 'pptx', 'xls', 'xlsx', 'csv',
+  'pdf', 'doc', 'docx', 'txt', 'md', 'ppt', 'pptx', 'xls', 'xlsx', 'csv', 'html', 'htm',
 }
 
 # NOTE: 'urls' 컬럼은 deprecated — 이제 documents 테이블(source_type='url')이 source of truth

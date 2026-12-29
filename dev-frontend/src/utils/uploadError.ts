@@ -36,6 +36,8 @@ export function uploadErrorText(message: string | undefined, t: TFunction, limit
     case 'upload_failed_401':
     case 'upload_failed_403':
       return t('common:upload.err.forbidden', '이 위치에 파일을 올릴 권한이 없습니다.') as string;
+    case 'disallowed_extension':
+      return t('common:attach.drive.extNotAllowed', '허용되지 않는 파일 형식입니다') as string;
     case 'no_file':
       return t('common:upload.err.noFile', '파일이 비어 있습니다.') as string;
     default:
