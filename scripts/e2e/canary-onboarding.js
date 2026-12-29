@@ -481,7 +481,7 @@ async function run() {
         push(`${v.key} · ⑩ 랜딩 오류`, false, e.message.slice(0, 200));
       } finally { await page.close().catch(() => {}); await ctx.close().catch(() => {}); }
     }
-    // ⑪ 데스크탑 GNB 경계 폭 — 메뉴 5개 + 리소스 묶음 + 우측 [문의][로그인][무료로 시작]이 한 줄, 숨는 항목 없음
+    // ⑪ 데스크탑 GNB 경계 폭 — 메뉴 6개 + 리소스 묶음 + 우측 [문의][로그인][무료로 시작]이 한 줄, 숨는 항목 없음
     for (const w of [1024, 1100, 1280]) {   // 1023 이하는 메뉴 시트(⑩ 태블릿이 잰다)
       const ctx = await browser.createBrowserContext();
       const page = await ctx.newPage();
@@ -503,9 +503,10 @@ async function run() {
           return { found: true, hrefs, n: items.length, oneLine: Math.max(...mids) - Math.min(...mids) <= 2, clipped, hidden, docOverflow: document.documentElement.scrollWidth - window.innerWidth,
             nowrap: items.every((x) => x.getBoundingClientRect().height <= 37) };
         });
-        const want = ['/features/', '/pricing/', '/service/', '/about/'];
-        push(`${w}px · ⑪ GNB 한 줄 · 메뉴 4+리소스 · 문의 버튼 · 잘림·가림·가로 넘침 없음`,
-          g.found && want.every((h) => g.hrefs.includes(h)) && g.n >= 8 && g.oneLine && g.clipped === 0 && g.hidden === 0 && g.docOverflow <= 0 && g.nowrap, JSON.stringify(g));
+        // 2026-12-29 D144 — «컨설팅»(/service)은 푸터로 옮김. 상단은 이 여섯 개 그대로여야 한다(canary-landing-gnb ① 과 같은 목록)
+        const want = '/features/,/security/,/pricing/,/insights/,/about/,/app/';
+        push(`${w}px · ⑪ GNB 한 줄 · 메뉴 6개+리소스 · 문의 버튼 · 잘림·가림·가로 넘침 없음`,
+          g.found && g.hrefs.join(',') === want && g.n >= 8 && g.oneLine && g.clipped === 0 && g.hidden === 0 && g.docOverflow <= 0 && g.nowrap, JSON.stringify(g));
       } catch (e) {
         push(`${w}px · ⑪ 오류`, false, e.message.slice(0, 200));
       } finally { await page.close().catch(() => {}); await ctx.close().catch(() => {}); }
