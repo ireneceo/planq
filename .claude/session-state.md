@@ -1,3 +1,7 @@
+### ✅ 개발완료 (방 ab744152 · 2026-12-29 · [Opus]) — 묶음 검증 통과 뒤 이어서 · 배포 안 함
+- 다음 할 일: 운영 배포(처리방침 1.8 · 1/4 전) · `/start-call` 2단계(대기열) · 청구서 발행일 한국 날짜(Fable 설계)
+- 미커밋 package.json 1.70.36 · v1.70.36.json 은 배포 쪽 산출물이라 그대로 둠 · fb#484 는 이미 답함(배포 때 닫힘)
+
 ### ✅ 묶음 검증 — 볼 일 4개 통과 (방 ab744152 · 2026-12-29 · [Opus] 자체 검증 · 공개 주소·발송·인증은 [Fable] PASS 차단 0)
 - 검증 기준 커밋 `c3c1602868ec60c742c30d9d0f3c71ca76626263`. 제품 코드(dev-backend·dev-frontend)는 `aa78aa23f` 와 같음 — 빌드·재시작은 거기서, health 는 `3926861ad`, 그 뒤 차이는 검사 파일뿐
 - 검사: 빌드 0 · 재시작 오류 0 · health 112/112 · guard 0 · tenant,toggles · screenbreak · mobilesweep · mobilepanels · headerdrift,modaltop,dropdowns · tasktwocol,taskmeta 58×2 · 기능별 17종 · patrol 7환경(버튼 490) 모두 실패 0
@@ -6,7 +10,7 @@
 - 참고(이번 변경 아님): 추진과제 목록 조회가 실패하면 «없음» 과 같아 칸이 사라짐(`useProjectWorkstreams`) · 새 /start-call 신청은 2단계 전까지 광고 성과 «상담 신청» 수에 안 잡힘
 
 ### ✅ 정기 점검 12/30 00:15 (방 2f8e99cc · 2026-12-29 16:50Z · [Opus] · 제품 코드 변경 0 · Fable 안 씀 — 검사 도구만)
-- 개발완료: 보류 — 묶음 검증(방 ab744152)이 안 끝난 채 멈춤, 미커밋 변경이 그 일의 기록. 그 검증이 끝난 뒤 한다
+- 개발완료: 보류했다가 묶음 검증이 끝난 뒤 방 ab744152 가 함(12-29)
 - 문의: 열린 것 fb#484 하나(고침 10d755d85 · 운영 배포 전) · 승인 기다림 0 · 상황판 칸 올림
 - 밤 검사(12-28): 순찰 실패 2(컴퓨터 웹·폰 앱 — 시험 계정 로그인 실패로 못 잼, 다시 안 잼 → 오늘 밤 18:00Z 결과로 봄) · 전체 검사 272 중 14 빨강(deploygate 통과) → 13개 다시 잼: 12개 단독 0 · agendatoday 만 재현. mobilesweep 은 방 ab744152 에서 통과
 - agendatoday 까닭: 12-28 새 띠 «PlanQ 앱으로 볼까요?»(72px)를 하니스가 안 닫음 = 검사기. `lib/quiet-banners.js` 에 닫음 심기 → agendatoday 4→0 · mobileopen 0 · appnudge 0
