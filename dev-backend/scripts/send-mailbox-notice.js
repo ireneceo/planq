@@ -1,16 +1,18 @@
 // 공용 메일함 주소 = 로그인 이메일 안내 — 한 번짜리(2026-12-29 Irene «배포 뒤 보내기» · 상황판 askmy8ok6afd5).
 //   받는 사람 = 정해 둔 세 워크스페이스의 살아 있는 대표. 지금도 해당하는 곳만(그 사이 연결을 끊었으면 안 보낸다). 다른 곳으로 넓히지 않는다.
-//   다시 돌려도 이미 받은 주소는 건너뛴다(email_logs template · status sent).
+//   다시 돌려도 이미 받은 주소·**사람**은 건너뛴다(email_logs status sent) — 안내대로 로그인 이메일을 바꾼 사람에게 또 가지 않게.
+//   2027-01-31 뒤에는 안 보낸다 — 배포 단계가 남아 있어도 나중에 생긴 대표에게 옛 안내가 가지 않게.
 // 사용:  node scripts/send-mailbox-notice.js            (미리보기 — 워크스페이스·수만)
-//        node scripts/send-mailbox-notice.js --deploy   (배포 스크립트용 — 재시작 뒤에)
+//        node scripts/send-mailbox-notice.js --deploy   (배포 스크립트용 — 정상 확인 뒤에)
 //        시험: --ws=6 (개발 DB 에서만)
 require('dotenv').config({ quiet: true });
 const { QueryTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
-const { EmailLog } = require('../models');
+const { EmailLog, PlatformSetting } = require('../models');
 const mail = require('../services/emailService');
 
 const TEMPLATE = 'mailbox_notice_2026_12';
+const UNTIL = Date.parse('2027-01-31T15:00:00Z');
 const LOCK = 'planq_mailbox_notice';
 const wsArg = (process.argv.find((x) => x.startsWith('--ws=')) || '').slice(5);
 const WS = wsArg && process.env.NODE_ENV !== 'production' ? [Number(wsArg)] : [1, 5, 17];
@@ -41,19 +43,25 @@ const html = () => mail.emailWrap({
           SELECT 1 FROM email_accounts a JOIN users x ON x.email = a.email AND x.status = 'active'
            WHERE a.business_id = b.id AND a.owner_user_id IS NULL AND a.is_active = 1)
         ORDER BY b.id, u.id`, { replacements: { ws: WS }, type: QueryTypes.SELECT });
-    const [[lock]] = await sequelize.query('SELECT GET_LOCK(?, 0) ok', { replacements: [LOCK] });
-    if (!Number(lock.ok)) { log('다른 실행이 보내는 중 — 아무것도 안 함'); process.exit(0); }
-    const sent = new Set((await EmailLog.findAll({ where: { template: TEMPLATE, status: 'sent' }, attributes: ['to_email'], raw: true })).map((r) => String(r.to_email).toLowerCase()));
+    if (SEND) {
+      if (Date.now() > UNTIL) { log('기한이 지나 보내지 않음'); process.exit(0); }
+      const [[lock]] = await sequelize.query('SELECT GET_LOCK(?, 0) ok', { replacements: [LOCK] });
+      if (!Number(lock.ok)) { log('다른 실행이 보내는 중 — 보내지 않음'); process.exit(1); }
+    }
+    const done = await EmailLog.findAll({ where: { template: TEMPLATE, status: 'sent' }, attributes: ['to_email', 'related_entity_id'], raw: true });
+    const got = (r) => done.some((d) => String(d.to_email).toLowerCase() === r.email || Number(d.related_entity_id) === Number(r.uid));
     const seen = new Set();
-    const targets = rows.filter((r) => !sent.has(r.email) && !seen.has(r.email) && seen.add(r.email) && !mail.emailBlockReason(r.email));
-    log(`대표 ${rows.length}명 · 이미 받음 ${rows.filter((r) => sent.has(r.email)).length} · 보낼 사람 ${targets.length} (워크스페이스 ${[...new Set(targets.map((t) => t.ws))].join(',') || '없음'})`);
+    const targets = rows.filter((r) => !got(r) && !seen.has(r.email) && seen.add(r.email) && !mail.emailBlockReason(r.email));
+    log(`대표 ${rows.length}명 · 이미 받음 ${rows.filter(got).length} · 보낼 사람 ${targets.length} (워크스페이스 ${[...new Set(targets.map((t) => t.ws))].join(',') || '없음'})`);
     if (targets.length > 10) { log('10명이 넘는다 — 예상과 달라 보내지 않음'); process.exit(1); }
     if (!SEND) { log('미리보기만 함'); process.exit(0); }
     // 안내 내용이 참이어야 보낸다 — 가리기가 들어간 코드가 여기 있는가
     if (!require('fs').readFileSync(require.resolve('../services/emailImapCron'), 'utf8').includes('redactParsed(parsed')) { log('가리기 코드가 없다 — 보내지 않음'); process.exit(1); }
+    const ps = await PlatformSetting.findOne({ attributes: ['support_email'], raw: true });   // «답장해 주세요» 가 닿는 곳 = 고객지원 주소
+    const replyTo = (ps && ps.support_email) || undefined;
     let ok = 0;
     for (const t of targets) {
-      const r = await mail.sendEmail({ to: t.email, subject: SUBJECT, html: html(), template: TEMPLATE, relatedEntityType: 'user', relatedEntityId: t.uid });
+      const r = await mail.sendEmail({ to: t.email, subject: SUBJECT, html: html(), replyTo, template: TEMPLATE, relatedEntityType: 'user', relatedEntityId: t.uid });
       if (r) ok += 1; else code = 2;
     }
     log(`끝 — 보냄 ${ok} · 실패 ${targets.length - ok}`);

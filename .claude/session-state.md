@@ -27,7 +27,7 @@
 
 ### ✅ 메일함 보안을 강화했습니다 (방 ceeb9616 · 2026-12-29 · [Opus] · f9f057efc · e4542107f · Fable 완료 검증 PASS)
 - 규칙 `.claude/rules/qmail.md` 끝 절 · 결정 D143 · 가드 `--category=mailsecret` · 검사 `dev-backend/scripts/checks/mail-secret-redact.js`(55항목)
-- 운영: 다음 배포로 나간 뒤 `node scripts/purge-stored-secret-mail.js`(세기) → **Irene 승인 뒤에만** `--apply`. 안내 메일은 Irene 승인(12-29) — 배포 스크립트가 재시작 뒤 `send-mailbox-notice.js --deploy` 로 3곳 대표 4명에게 한 번 보낸다
+- 운영: 다음 배포로 나간 뒤 `node scripts/purge-stored-secret-mail.js`(세기) → **Irene 승인 뒤에만** `--apply`. 안내 메일은 Irene 승인(12-29) — 배포 스크립트가 정상 확인 뒤 `send-mailbox-notice.js --deploy` 로 3곳 대표 4명에게 한 번 보낸다
 - 이어서: 계정 보안 1단계 — 설계 `docs/ACCOUNT_SECURITY_DESIGN.md`(Fable 판정 8절 FIX 13개가 앞 절보다 우선). 코드 0
 
 ### ✅ 화면 고침 3개 — 타임라인 달 이름 · 채팅 «+» 저절로 닫힘 · 노트 글 시작 자리 (방 c4e18e11 · 2026-12-29 · [Opus] · ae4fdda34 · d3eceea0a · «+» 커밋 · Fable 안 씀 — 화면 · [검증 전])
