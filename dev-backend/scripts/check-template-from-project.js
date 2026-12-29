@@ -139,7 +139,7 @@ const F = '/api/task-templates/from-project';
       await M.BusinessMember.update({ removed_at: new Date() }, { where: { id: bm.id } });
       const gone = await viaRole();
       check('직무 매칭: 있는 멤버 → 그 사람 · 해제된 멤버 → 나', live === m2.id && gone === owner.id, [live, gone]);
-    } finally { await M.BusinessMember.update(keep, { where: { id: bm.id } }); }
+    } finally { await M.BusinessMember.unscoped().update(keep, { where: { id: bm.id } }); }   // unscoped — 기본 조회가 해제된 멤버를 숨겨 되돌리기가 0건이 됐다(시험 계정이 해제된 채 남음)
     check('템플릿 상세 주소 안 가려짐', (await api(owner, 'GET', `/api/task-templates/${tpls[0]}`))[1]?.data?.items?.length === 4);
   } finally {
     if (tpls.length) await M.TaskTemplate.destroy({ where: { id: tpls } });
