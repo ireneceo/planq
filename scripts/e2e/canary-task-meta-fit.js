@@ -46,6 +46,21 @@ const measure = () => {
 // 진행 칸은 반 칸일 때만 옆 칸과 폭이 같다 — 예측까지 한 줄 전체로 늘어난 경우는 sameRow 가 잡는다
 const good = (m) => !!m && !m.over.length && m.hidden === 0 && m.num.every((n) => n >= 56) && !!m.mark && m.h.every((h) => h <= 34) && (m.cols < 2 || (m.sameRow && m.progHalf));
 
+/** 공개 범위 단추(2026-12-29) — 서랍 폭이 창을 따라가 1280 에서만 글자가 두 줄로 넘쳤다. 폭마다 **다시 열어** 잰다. */
+const measureVis = () => {
+  const c = [...document.querySelectorAll('[data-testid="task-visibility-chip"]')].find((e) => e.getClientRects().length);
+  if (!c) return null;
+  c.scrollIntoView({ block: 'center' });
+  const cell = c.closest('[data-testid="task-visibility"]').getBoundingClientRect(); const r = c.getBoundingClientRect();
+  const g = document.createRange(); g.selectNodeContents(c); const rects = [...g.getClientRects()].filter((k) => k.width > 1);
+  const t = c.querySelector('span'); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return { text: c.innerText, w: Math.round(r.width), h: Math.round(r.height), out: Math.round(Math.max(r.right - cell.right, ...rects.map((k) => Math.max(k.bottom - r.bottom, r.top - k.top, k.right - r.right)))),
+    cut: t ? t.scrollWidth - t.clientWidth : 0, seen: !!at && (at === c || c.contains(at)) };
+};
+const goodVis = (m) => !!m && m.h <= 30 && m.out <= 0 && m.cut <= 0 && m.seen;
+// [이름, 폭, 높이, 저장된 서랍 폭(없으면 창을 따름)] — 430 은 두 칸 배치에서 값 칸이 가장 좁은 자리
+const VIS_VPS = [['PC', 1440, 1000], ['PC 서랍 430', 1440, 1000, 430], ['작은 노트북', 1280, 800], ['태블릿', 834, 1112], ['폰', 390, 844]];
+
 async function run() {
   const results = [];
   const push = (name, ok, msg) => results.push({ name, fail: ok ? 0 : 1, details: [typeof msg === 'string' ? msg : JSON.stringify(msg)] });
@@ -104,6 +119,29 @@ async function run() {
         }
       }
     }
+    for (const lang of ['ko', 'en']) {
+      want = lang;
+      for (const [nm, w, h, dw] of VIS_VPS) {
+        await page.setViewport({ width: w, height: h });
+        await page.evaluate((v) => (v ? localStorage.setItem('qtask_drawer_width', String(v)) : localStorage.removeItem('qtask_drawer_width')), dw || 0);
+        await page.goto(`${b.BASE}/tasks?task=${id}`, { waitUntil: 'domcontentloaded' }).catch(() => null);
+        await page.waitForSelector('[data-testid="task-detail-est"]', { timeout: 25000 }).catch(() => null);
+        await b.sleep(900);
+        await b.dismissBlockers(page).catch(() => null);
+        await page.evaluate(() => document.querySelector('[data-testid="task-detail-meta-toggle"][aria-expanded="false"]')?.click());
+        await b.sleep(300);
+        if (!(await page.evaluate(measureVis))) { await page.evaluate(() => { const p = document.querySelector('[data-testid="task-detail-chip-security"]'); (p?.querySelector('button') || p)?.click(); }); await b.sleep(400); }
+        const v = await page.evaluate(measureVis);
+        push(`${lang} ${nm} ${w} 공개 범위 단추`, goodVis(v), v || '미측정 — 단추 없음');
+        if (process.env.TM_SHOTS) await page.screenshot({ path: `${process.env.TM_SHOTS}/vis-${lang}-${w}-${dw || 'auto'}.png` });
+        if (v && lang === 'ko' && w === 1280) {   // 대조군 — 옛 모양(줄바꿈 허용 + 좁은 칸)이면 빨강
+          const s = await page.addStyleTag({ content: '[data-testid="task-visibility-chip"]{white-space:normal !important;width:70px !important}' }); await b.sleep(150);
+          const y = await page.evaluate(measureVis); await s.evaluate((e) => e.remove());
+          push('대조군: 두 줄로 꺾인 단추를 잡는다', !goodVis(y), y);
+        }
+      }
+    }
+    await page.evaluate(() => localStorage.removeItem('qtask_drawer_width'));
     if (mine && !process.env.TM_KEEP) { const d = await api('DELETE', `/api/tasks/by-business/6/${id}`); push('시험 업무 치움', d.s < 300, `${id} · ${d.s}`); }
   } finally { await browser.close(); }
   return results;

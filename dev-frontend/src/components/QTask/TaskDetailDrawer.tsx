@@ -2409,7 +2409,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     <MetaLabel>{t('visibility.label', '공개 범위')}
                       {!canEditSecurity && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}
                     </MetaLabel>
-                    <MetaVisChip data-testid="task-visibility-chip"
+                    <MetaVisChip data-testid="task-visibility-chip" hideLabel
                       level={(detailTask.vlevel || 'L3') as 'L1' | 'L2' | 'L3' | 'L4'}
                       onClick={canEditSecurity ? () => setVisOpen(true) : undefined} />
                   </MetaCell>
