@@ -2304,7 +2304,7 @@
     "kindOnboardingCall": "Video onboarding request",
     "kindOnboardingCallShort": "Video onboarding",
     "call": {
-      "title": "30-minute kickoff request",
+      "title": "30-minute kickoff call request",
       "slots": "Preferred times",
       "team": "Team size",
       "tools": "Current tools and data volume",
@@ -2547,8 +2547,8 @@
     "composeTo": "Write an email to {{email}}"
   },
   "onboardingCall": {
-    "slotsLabel": "Preferred times (up to 3)",
-    "slotsHint": "Takes about 30 minutes. Time zone: {{tz}}",
+    "slotsLabel": "A time that works",
+    "slotsHint": "Takes about 30 minutes. Pick up to three. Time zone: {{tz}}",
     "datePlaceholder": "Date",
     "partLabel": "Time of day",
     "part": {
@@ -2558,37 +2558,31 @@
     },
     "removeSlot": "Remove this time",
     "addSlot": "+ Add another time",
-    "teamLabel": "Team size",
+    "teamLabel": "How many people work with you?",
     "team": {
       "solo": "Just me",
       "2_5": "2–5",
       "6_20": "6–20",
       "21_plus": "21+"
     },
-    "toolsLabel": "Current tools and data volume (optional)",
-    "toolsPlaceholder": "e.g. 200 Notion pages, a client list in Excel, 5 group chats",
-    "focusLabel": "What to set up first (optional)",
-    "focusPlaceholder": "e.g. turning client requests into tasks",
-    "errSlot": "Pick at least one preferred time.",
+    "focusLabel": "One thing that slips most these days (one line, optional)",
+    "errSlot": "Pick at least one time that works.",
     "card": {
-      "title": "30-minute kickoff — workflow setup and data move (free)",
-      "desc": "In a 30-minute video call we learn how you work today, then plan how to organize this workspace and in what order to move your existing data.",
-      "requestedTitle": "We got your kickoff request",
-      "requestedDesc": "We'll check your preferred times and email you the schedule and meeting link.",
+      "title": "Free 30-minute kickoff call",
+      "desc": "Bring the one thing that keeps slipping these days. In 30 minutes we'll put that one thing into PlanQ together. We meet online, and it's free. If PlanQ isn't a fit, we'll tell you.",
+      "requestedTitle": "Request received",
+      "requestedDesc": "We'll confirm a time by email within a day, based on the times you gave. Nothing to prepare — just think of one request that slipped recently.",
       "cta": "Request",
       "dismiss": "Close"
     },
-    "drawerTitle": "Request the 30-minute kickoff",
-    "submit": "Send request",
-    "lead": "Pick your preferred times and the PlanQ team will email you the schedule and meeting link. The time is confirmed by email.",
+    "drawerTitle": "Free 30-minute kickoff call",
+    "submit": "Request a call",
+    "lead": "In 30 minutes we'll put that one thing into PlanQ together. We meet online, and it's free. If PlanQ isn't a fit, we'll tell you.",
     "who": "We'll email: {{email}}",
-    "noteLabel": "Anything else (optional)",
-    "topicsLabel": "What can we help with?",
     "topic": {
       "workflow": "Workflow setup",
       "migration": "Moving your data"
-    },
-    "topicsHint": "Pick «Moving your data» and we'll look at your current tools and data volume and plan the order and method with you (free)."
+    }
   },
   "trust": {
     "policyLink": "See our security policy",

@@ -2301,14 +2301,14 @@
     "kindLanding": "랜딩 페이지",
     "mailSubject": "PlanQ 문의",
     "title": "문의 인박스",
-    "kindOnboardingCall": "화상 안내 신청",
-    "kindOnboardingCallShort": "화상 안내",
+    "kindOnboardingCall": "시작 상담 신청",
+    "kindOnboardingCallShort": "시작 상담",
     "call": {
-      "title": "시작 안내 30분 신청 내용",
+      "title": "무료 시작 상담 30분 신청 내용",
       "slots": "희망 시간",
       "team": "인원",
       "tools": "지금 쓰는 도구·자료 양",
-      "focus": "먼저 맞추고 싶은 일",
+      "focus": "자주 놓치는 일",
       "workspace": "워크스페이스",
       "noWorkspace": "가입 전(랜딩)",
       "plan": "체험 플랜",
@@ -2547,8 +2547,8 @@
     "composeTo": "{{email}} 에게 메일 쓰기"
   },
   "onboardingCall": {
-    "slotsLabel": "희망 시간 (최대 3개)",
-    "slotsHint": "30분 정도 걸려요. 시간대: {{tz}}",
+    "slotsLabel": "편한 시간",
+    "slotsHint": "30분 정도 걸려요. 세 개까지 고를 수 있어요. 시간대: {{tz}}",
     "datePlaceholder": "날짜",
     "partLabel": "시간대",
     "part": {
@@ -2558,37 +2558,31 @@
     },
     "removeSlot": "이 시간 빼기",
     "addSlot": "+ 다른 시간 추가",
-    "teamLabel": "함께 쓸 인원",
+    "teamLabel": "몇 명이 일하나요",
     "team": {
       "solo": "혼자",
       "2_5": "2~5명",
       "6_20": "6~20명",
       "21_plus": "21명 이상"
     },
-    "toolsLabel": "지금 쓰는 도구·자료 양 (선택)",
-    "toolsPlaceholder": "예: 노션 문서 200개, 엑셀 고객 명단, 카톡방 5개",
-    "focusLabel": "먼저 맞추고 싶은 일 (선택)",
-    "focusPlaceholder": "예: 고객 요청을 업무로 나누는 흐름",
-    "errSlot": "희망 시간을 하나 이상 골라 주세요.",
+    "focusLabel": "요즘 가장 자주 놓치는 일 (한 줄, 선택)",
+    "errSlot": "편한 시간을 하나 이상 골라 주세요.",
     "card": {
-      "title": "시작 안내 30분 — 업무 설계·자료 옮기기 (무료)",
-      "desc": "30분 화상으로 지금 일하는 방식을 듣고, 이 워크스페이스에 맞게 업무를 나누는 법과 쓰던 자료를 옮기는 순서를 같이 잡아 드려요.",
-      "requestedTitle": "시작 안내 신청을 받았어요",
-      "requestedDesc": "희망 시간을 확인하고 일정과 회의 링크를 메일로 보내 드릴게요.",
+      "title": "무료 시작 상담 30분",
+      "desc": "요즘 가장 자주 놓치는 일 하나만 가져오세요. 30분 동안 그 일을 PlanQ에 같이 올려 봅니다. 온라인으로 만나고, 비용은 없습니다. 안 맞으면 안 맞는다고 말씀드립니다.",
+      "requestedTitle": "신청 받았습니다",
+      "requestedDesc": "적어 주신 시간에 맞춰 하루 안에 메일로 시간을 확정해 드립니다. 준비하실 건 없습니다. 최근에 놓친 부탁 하나만 떠올려 주세요.",
       "cta": "신청하기",
       "dismiss": "닫기"
     },
-    "drawerTitle": "시작 안내 30분 신청",
-    "submit": "신청하기",
-    "lead": "희망 시간을 골라 주시면 PlanQ 팀이 확인하고 일정과 회의 링크를 메일로 보내 드려요. 일정은 메일로 확정돼요.",
+    "drawerTitle": "무료 시작 상담 30분",
+    "submit": "상담 신청하기",
+    "lead": "30분 동안 그 일을 PlanQ에 같이 올려 봅니다. 온라인으로 만나고, 비용은 없습니다. 안 맞으면 안 맞는다고 말씀드립니다.",
     "who": "안내 메일 받을 주소: {{email}}",
-    "noteLabel": "더 알려 주실 것 (선택)",
-    "topicsLabel": "무엇을 도와드릴까요",
     "topic": {
       "workflow": "업무 설계",
       "migration": "자료 옮기기"
-    },
-    "topicsHint": "자료 옮기기를 고르시면 지금 쓰는 도구와 자료 양을 보고 옮기는 순서·방법을 같이 잡아 드려요(무료)."
+    }
   },
   "trust": {
     "policyLink": "보안 정책 보기",
