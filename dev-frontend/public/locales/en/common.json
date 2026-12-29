@@ -43,7 +43,8 @@
     "subtitle": {
       "project": "You are invited to this project",
       "workspaceClient": "You are invited to this workspace as a client",
-      "workspaceMember": "You are invited to this workspace as a team member"
+      "workspaceMember": "You are invited to this workspace as a team member",
+      "workspacePartner": "You are invited to this workspace"
     },
     "expired": "This invitation has passed its 30-day limit. Please ask the person who invited you to send it again.",
     "notFound": "We couldn't find this invitation. It may have been canceled or already used. Please ask the person who invited you to send it again.",
@@ -1467,8 +1468,8 @@
       "resetTitle": "When it refills",
       "resetDesc": "This month's allowance refills on {{date}}.",
       "membersHead": "People who don't work with you every day don't need to be members",
-      "externalTitle": "Add freelancers and outside help as clients",
-      "externalDesc": "Add freelancers, contractors and partners as clients (type: Freelancer) — they don't use member seats. You can work together through project chats, assigned tasks and shared documents and files. They don't see internal team chats, internal or confidential material, or settings, and can't create documents. Add them to chat rooms yourself.",
+      "externalTitle": "Add freelancers and outside help as external partners",
+      "externalDesc": "Add freelancers, contractors and vendors as external partners — they don't use member seats. You can work together through project chats, assigned tasks and shared documents and files. They don't see internal team chats, internal or confidential material, or settings, and can't create documents. Add them to chat rooms yourself.",
       "externalLeft": "({{count}} client seats left)",
       "externalCta": "Add as freelancer",
       "payHead": "Still not enough? You can pay for more",
