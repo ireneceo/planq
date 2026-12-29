@@ -1,3 +1,8 @@
+### ✅ 묶음 검증 — 첨부 형식 외 (방 44f3b824 · 2026-12-29 · [Opus] · 기준 커밋 360fd3846)
+- 범위 ab580074c..360fd3846: 첨부 형식·메일 권한(Fable PASS)·외부 파트너(Fable PASS)·Q note 이름 문구. 전체 검사 통과, 진짜 Drive 로 html·md 가져오기 확인
+- 고침: `canary-mobile-sweep.js` 가 옆으로 미는 표를 본문으로 잡아 고객 17명부터 «크롬 52%» 오판 → 가로 상자 제외(대조군 확인)
+- recstart·recleave 1건씩 실패는 재실행 0(다른 방이 서버·화면을 갈아 끼우던 중). **2bedc5e6d(회사 소개)는 범위 밖 — diff 안 읽음**
+
 ### ✅ 고객 «홈» → «회사 소개» 재구성 · 로그인한 사람에게 비던 공개 페이지 고침 (방 9f07fe56 · 2026-12-29 · [Fable] 설계 READY · [Opus] 구현 · [Fable] 완료 PASS 차단 0 · D141)
 - 설계 `docs/CLIENT_COMPANY_PAGE_DESIGN.md` · 규칙 `.claude/rules/guest-links.md` 끝 절 · 검사 `--suite clientcompany` · 가드 `--category=publicroutes`
 - 전부터의 결함: 로그인한 데스크탑이 `/w/`·`/directory`·`/for/`·`/service/check`·`/account-deletion`·`/notice/` 를 열면 빈 화면 → 고침
