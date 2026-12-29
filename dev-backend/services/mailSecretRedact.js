@@ -24,7 +24,8 @@ const NOTICE_RE = new RegExp(`^X-PlanQ-Notice:[ \\t]*(?:${SECRET_TEMPLATES.join(
 const LINK_RE = /((?:reset(?:-|[-%]2D)password|verify(?:-|[-%]2D)email))((?:\/|_|%(?:25)*2F)+)[0-9a-f]{64}/gi;
 // 표식이 떨어졌거나 본문에 옮겨 적은 전달 — 우리 인증 메일의 제목·머리말이 있으면 6자리 숫자를 가린다.
 //   ★ 우리 메일에만 있는 말만 적는다 — «확인 코드»·«verification code» 처럼 누구나 쓰는 말을 넣으면 다른 회사 메일·견적 금액까지 가린다(Fable 12-29).
-const TITLE_RE = /PlanQ 로그인 코드|PlanQ sign-in code|이메일 변경 (?:확인 )?코드|email change code|서명 (?:본인 확인 )?인증 ?코드|서명 확인 ?코드|signing code|PlanQ 서명 인증|PlanQ 확인 코드|답글 알림 신청 확인 코드|PlanQ verification code|code (?:to turn on|for) reply alerts/i;
+//   «전자서명 인증코드» 는 같은 발송 주소를 쓰는 다른 서비스의 제목이다 — 가리지 않는다.
+const TITLE_RE = /PlanQ 로그인 코드|PlanQ sign-in code|이메일 변경 (?:확인 )?코드|email change code|(?<!전자)서명 (?:본인 확인 )?인증 ?코드|(?<!전자)서명 확인 ?코드|signing code|PlanQ 서명 인증|PlanQ 확인 코드|답글 알림 신청 확인 코드|PlanQ verification code|code (?:to turn on|for) reply alerts/i;
 // 보낸 주소가 우리일 때만 보는 제목 — 표식이 떨어지고 링크까지 바뀐 재설정·가입 확인 메일
 const OWN_TITLE_RE = /비밀번호 재설정 안내|Reset your PlanQ password|이메일 인증 안내|Verify your email for PlanQ/i;
 const CODE_RE = /(?<![#\w&/=+.-])\d{6}(?![\w/=+-]|\s*원)/g;

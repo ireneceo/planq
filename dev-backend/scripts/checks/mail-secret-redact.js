@@ -177,13 +177,15 @@ async function leakScan(secrets, since) {
     // 가림의 경계 — 다른 회사 메일·금액은 그대로, 표식이 떨어진 우리 메일은 가림 (Fable 12-29 비차단 2·3)
     for (const [n, from, subject, text, want] of [
       ['받는 주소만 @planq.kr 인 다른 회사 코드는 그대로', 'g@other.example', 'Sign in', 'Your verification code for a@planq.kr is 483920', null],
+      ['같은 발송 주소를 쓰는 다른 서비스의 «전자서명 인증코드» 는 그대로', process.env.SMTP_FROM, '[인증코드] 전자서명 인증코드 483920', '인증코드 483920', null],
+      ['표식이 떨어진 우리 서명 코드는 가림', process.env.SMTP_FROM, 'Fwd: 서명 인증 코드', '코드 483920', 'unverified'],
       ['표식·링크가 바뀐 우리 재설정 메일은 가림', process.env.SMTP_FROM, '비밀번호 재설정 안내', 'https://t.example/x', 'unverified'],
       ['다른 방식으로 바꿔 쓴 재설정 링크는 가림', 'm@other.example', 'FW', `https://u.example/v3/reset-2Dpassword_${'a'.repeat(64)}&d`, 'partial'],
     ]) {
       const S = require('../../services/mailSecretRedact');
       const src = `From: ${from}\r\nTo: x@planq.kr\r\nSubject: =?UTF-8?B?${Buffer.from(subject).toString('base64')}?=\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${text}`;
       const got = await S.redactParsed(await require('mailparser').simpleParser(src), src);
-      judge(n, (got.headers.get(S.MARK) || null) === want && (want ? !got.text.includes('a'.repeat(64)) && !got.text.includes('t.example') : got.text.includes('483920')));
+      judge(n, (got.headers.get(S.MARK) || null) === want && (want ? !got.text.includes('a'.repeat(64)) && !got.text.includes('t.example') && !got.text.includes('483920') : got.text.includes('483920')));
     }
     const inv = await deliver(await send(() => MAIL.sendInviteEmail({ to: VICTIM, inviterName: 'x', workspaceName: 'y', inviteUrl: 'https://dev.planq.kr/invite/zzz', role: 'member', businessId: BIZ })));
     // ── 5. 전체 표 한 번에 — 읽는 길(화면·검색·알림·AI·Cue·내보내기)을 열거하지 않고 «저장된 곳» 을 본다 ──

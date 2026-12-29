@@ -51,9 +51,14 @@ const fs = require('fs');
     all = all.filter((m) => ONLY.includes(m.id)); logs = logs.filter((l) => ONLY_LOGS.includes(l.id));
     console.log(`승인받은 번호 — 메일 ${all.length}/${ONLY.length} · 발송 기록 ${logs.length}/${ONLY_LOGS.length} · 승인에 없어 그대로 둘 것 메일 ${more[0]} · 기록 ${more[1]}`);
     const doneMail = (await M.EmailMessage.findAll({ where: { id: { [Op.in]: ONLY } }, attributes: ['id', 'triage_headers'] })).filter((m) => m.triage_headers?.[S.MARK]).length;
-    if (!all.length && !logs.length && doneMail === ONLY.length) { console.log('이미 다 지웠다 — 할 것 없음'); process.exit(0); }
-    if (all.length !== ONLY.length || logs.length !== ONLY_LOGS.length) { console.error('❌ 승인 때와 다르다 — 아무것도 지우지 않았다'); process.exit(3); }
+    // 끊긴 뒤 다시 돌리면 이미 지운 것은 세고 남은 것만 이어서 한다
+    const doneLogs = await M.EmailLog.count({ where: { id: { [Op.in]: ONLY_LOGS }, template: { [Op.in]: S.SECRET_TEMPLATES }, subject: { [Op.like]: '%••••••%' } } });
+    if (!all.length && !logs.length && doneMail === ONLY.length && doneLogs === ONLY_LOGS.length) { console.log('이미 다 지웠다 — 할 것 없음'); process.exit(0); }
+    if (all.length + doneMail !== ONLY.length || logs.length + doneLogs !== ONLY_LOGS.length) { console.error('❌ 승인 때와 다르다 — 아무것도 지우지 않았다'); process.exit(3); }
   }
+  // 같은 스레드에 다른 메일이 있으면 스레드(제목·미리보기·요약)는 건드리지 않는다 — 그건 다른 대화의 내용이다(Fable 12-29)
+  const mates = await M.EmailMessage.findAll({ where: { thread_id: { [Op.in]: threads.map((t) => t.id) } }, attributes: ['id', 'thread_id', 'triage_headers'] });
+  const alone = (tid) => mates.filter((x) => x.thread_id === tid).every((x) => all.some((m) => m.id === x.id) || x.triage_headers?.[S.MARK]);
   if (!APPLY) { console.log('세기만 했다(쓰기 0). 지우려면 --apply'); process.exit(0); }
 
   const N = S.NOTE.verified;
@@ -66,7 +71,7 @@ const fs = require('fs');
       await m.update(full
         ? { subject: N.subject, body_html: null, body_text: N.body, ai_summary: null, translations: null, faq_embedding: null, signature_read: null, triage_headers: mark }
         : { subject: S.maskText(m.subject, false), body_html: S.maskText(m.body_html, false), body_text: S.maskText(m.body_text, false), ai_summary: null, translations: null, faq_embedding: null, triage_headers: mark }, { transaction });
-      if (th) await th.update({ last_message_preview: full ? N.body.split('\n')[0] : S.maskText(th.last_message_preview, false), subject: full && Number(await M.EmailMessage.count({ where: { thread_id: th.id }, transaction })) === 1 ? N.subject : String(th.subject || '').replace(/\d{6}/g, '••••••'), ai_summary: null }, { transaction });
+      if (th && alone(th.id)) await th.update({ last_message_preview: full ? N.body.split('\n')[0] : S.maskText(th.last_message_preview, false), subject: full ? N.subject : S.maskText(th.subject, false), ai_summary: null }, { transaction });
       for (const a of atts) await a.destroy({ transaction });
     });
     for (const a of atts) if (a.file_id && await M.EmailAttachment.count({ where: { file_id: a.file_id } }) === 0) {
