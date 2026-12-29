@@ -332,6 +332,8 @@ const SUITES = {
   // 로그인 고객 홈 /home (2026-09-25, CLIENT_ENTRY P3) — 고객만 200 · 계정 고객 예약(같은 함수) → 팀 승인 → 앱 알림 ·
   //   로그인 착지 /home · 3폭 탭 · 사이드바 «홈» · 오너는 /dashboard(음성) · 예약 끄면 탭 없음(음성).
   clienthome: () => require('./canary-client-home'),
+  // 고객이 보는 «회사 소개» — 빈 회사 자동 소개 · 가림 · 링크 공유 4경우 · 회사색 (D141)
+  clientcompany: () => require('./canary-client-company'),
   // 고객 화면에 직원용이 섞이지 않았나 (2026-12-28, CLIENT_SCREEN_FIT) — 고객에게 여는 주소 전부 3폭(서버 거절 0·권한 문구 0·넘침 0) ·
   //   막는 주소 → /home · 받은 청구서 탭 2개 · 대표는 «결제 추적» 그대로(대조군).
   externalpartner: () => require('./canary-external-partner'),   // 고객/외부 파트너 나눠 보이기 3폭 (2026-12-29, D140)
