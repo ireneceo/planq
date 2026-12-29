@@ -1,3 +1,8 @@
+### 답 기다림: 홈 첫 화면에 약속 문장 한 줄을 넣을까요? (방 ecb33954 · 2026-12-29 · [Fable] design READY · [Opus] 구현 · 자체 검증)
+- 한 일: 참고 페이지(gongysd.com/system) 이야기 순서만 홈에 — 겪는 말 6장·시작 절차 3단계·자주 묻는 것 5개·상담 링크 4곳 (`docs/HOME_STORY_DESIGN.md` · D146). 후기·팀 수·손실 금액은 안 가져옴
+- 검사: 빌드 0 · guard 0 · `--suite homestory` 실패 0(대조군 7 빨강) · 폰 16,266→16,112px
+- 답이 «넣기» 면: `homeScenes.promise` 를 HeroHeadline 과 HeroCtaRow 사이에 한 줄 → 빌드 → homestory / «그대로» 면 닫음
+
 ### 답 기다림 — 회사 나라 칸 + 국내/해외 고객 구분을 만들까요? (방 ebd1d5f3 · 2026-12-29 · [Opus] 검토만, 코드 변경 0 · Fable 안 씀 — 조사·작은 범위 권고)
 - 검토 답 `docs/TAX_INVOICE_COUNTRY_REVIEW.md` — 회사 나라를 가져오는 곳 없음 · 고객 나라 칸은 넣는 화면이 없어 전원 KR · 홈택스 방식은 D111 로 이미 정함 · 현지 세금 연동은 안 만듦
 - 답이 «만들기» 면: DB 칸·증빙 판정이라 Fable design 먼저 → 대기열 앞(front)으로 구현 한 건(문서 4·5절) / «고객 구분만» 이면 회사 칸 빼고 같은 순서 / «그대로» 면 닫음

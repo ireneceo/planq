@@ -3196,5 +3196,91 @@
         }
       }
     }
+  },
+  "homeScenes": {
+    "tag": "Problem",
+    "title1": "This month,",
+    "title2": "how often did you hear these?",
+    "desc": "Common lines in teams where client requests arrive by chat, email, phone and meetings. Tap the ones that sound familiar.",
+    "afterLabel": "In PlanQ",
+    "items": [
+      {
+        "q": "Who picked up that revision?",
+        "a": "A request becomes a task with an owner and a due date, and lands in that person's Inbox."
+      },
+      {
+        "q": "Where did that request come in again?",
+        "a": "Create a task straight from a chat message or an email. The original stays attached."
+      },
+      {
+        "q": "Who wrote down what we agreed in the meeting?",
+        "a": "Record the meeting and get a summary with suggested tasks."
+      },
+      {
+        "q": "Where are we on that one?",
+        "a": "Progress is calculated automatically, and late work shows in red."
+      },
+      {
+        "q": "Which file is the final one?",
+        "a": "Files and documents are kept together per project."
+      },
+      {
+        "q": "Didn't we already decide that?",
+        "a": "Task changes, approvals and revision requests stay on record."
+      }
+    ],
+    "result0": "Tap the ones that sound familiar.",
+    "resultFew": "{{n}} selected. Bring one of them to the 30-minute call and we'll put it into PlanQ together.",
+    "resultMany": "{{n}} selected. Start with the one you hear most. We don't change everything at once.",
+    "promise": "Wherever a request comes in, it doesn't get lost inside your team.",
+    "cta": "Book a free 30-minute kickoff call",
+    "ctaSub": "Online · 30 minutes · Free"
+  },
+  "homeSteps": {
+    "tag": "How to start",
+    "title1": "We don't change everything at once.",
+    "title2": "One client, two weeks.",
+    "steps": [
+      {
+        "name": "Request a call",
+        "body": "Tell us the times that work for you. We'll confirm a time by email within a day."
+      },
+      {
+        "name": "30 minutes, together",
+        "body": "We put the one thing that keeps slipping into PlanQ together. You leave with PlanQ set up for one client and a first task list."
+      },
+      {
+        "name": "Two weeks, one client",
+        "body": "Run just that client's work in PlanQ for two weeks. Decide whether to expand after that."
+      }
+    ],
+    "cta": "Book a free 30-minute kickoff call",
+    "alt": "Skip the call and start free →"
+  },
+  "homeFaq": {
+    "tag": "FAQ",
+    "title": "Questions before you start",
+    "items": [
+      {
+        "q": "Do my clients need to sign up?",
+        "a": "No. Clients join through one link without signing up or logging in."
+      },
+      {
+        "q": "What about the chats and email we use now?",
+        "a": "Start by taking new requests in PlanQ. Messenger chats are not imported automatically. Paste a request in and PlanQ turns it into a task. Connect your mail account and PlanQ pulls in received mail."
+      },
+      {
+        "q": "Will my team actually use it?",
+        "a": "Don't turn everything on the first day. In week one, set a single rule: requests go in as PlanQ tasks. The next steps are in the getting-started guide."
+      },
+      {
+        "q": "Can I try it before paying?",
+        "a": "Yes. Start without a credit card. Solo use is free for up to 3 clients, and teams get a 30-day trial."
+      },
+      {
+        "q": "What happens in the call?",
+        "a": "We put the one thing that keeps slipping into PlanQ together. It's online, 30 minutes, and free. If PlanQ isn't a fit, we'll tell you."
+      }
+    ]
   }
 }

@@ -26,7 +26,8 @@ export default function HomeBragGrid() {
 const Grid = styled.div`
   margin-top: 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; text-align: left;
   @media (max-width: 1024px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  @media (max-width: 640px) { grid-template-columns: minmax(0, 1fr); }
+  /* 폰은 앞 4장만 — 나머지는 바로 아래 «전부 보기»(/details) */
+  @media (max-width: 640px) { grid-template-columns: minmax(0, 1fr); & > *:nth-child(n+5) { display: none; } }
 `;
 const Card = styled.div<{ $lead: boolean }>`
   padding: ${(p) => (p.$lead ? '28px 24px' : '22px 22px')};

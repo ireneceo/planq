@@ -39,7 +39,7 @@
       "label": "홈",
       "sections": [
         "hero",
-        "problem",
+        "homeScenes",
         "value",
         "features",
         "engine",
@@ -47,6 +47,8 @@
         "trust",
         "target",
         "detailsPage.brag",
+        "homeSteps",
+        "homeFaq",
         "finalCta"
       ]
     },

@@ -8,23 +8,18 @@ import { useTranslation } from 'react-i18next';
 import { compareLinks } from './compareLinks';
 import { START_CALL_URL } from '../../config/startCall';
 import LandingLayout from '../../components/Landing/LandingLayout';
-import { useReveal } from '../../hooks/useReveal';
 import HomeBragGrid from '../../components/Landing/HomeBragGrid';
 import HomeSecurityBand from '../../components/Landing/HomeSecurityBand';
 import StandardModal from '../../components/Common/StandardModal';
 import YouTubeLite from '../../components/Common/YouTubeLite';
 import { useMarketingVideos } from '../../hooks/useMarketingVideos';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import ScrollFillText from '../../components/Landing/ScrollFillText';
+import { HomeScenes, HomeSteps, HomeFaq } from '../../components/Landing/homeStory';
+import { Reveal } from '../../components/Landing/Reveal';
+import { revealBase, Section, Container, SectionTag, SectionTitle, SectionDesc, ValueCards, ValueCard, ValueNum, ValueH3, ValueP, FillCta, CtaSecondary } from '../../components/Landing/homeParts';
 import { HeroStage, QShowcase, SHOT_KEYS, InlineShot, inlineShotProps, darkRevealCss, useDarkReveal, type ShotKey } from '../../components/Landing/homeMotion';
 
 const Q_SERIES = ['talk', 'task', 'note', 'mail', 'sale', 'docs', 'calendar', 'file', 'project', 'bill'] as const;
-const PROBLEM_ITEMS = [
-  { icon: 'chat', label: 'problem.items.0.label', tool: 'problem.items.0.tool' },
-  { icon: 'check', label: 'problem.items.1.label', tool: 'problem.items.1.tool' },
-  { icon: 'folder', label: 'problem.items.2.label', tool: 'problem.items.2.tool' },
-  { icon: 'doc', label: 'problem.items.3.label', tool: 'problem.items.3.tool' },
-] as const;
 const COMPARE_ROWS = ['request', 'task', 'file', 'agreement', 'meeting', 'invoice', 'profitability'] as const;
 const TARGET_ITEMS = ['agency', 'dev', 'studio', 'construction', 'consulting', 'legal'] as const;
 const ENGINE_LEFT = ['task', 'project', 'member', 'hours', 'client', 'invoice'] as const;
@@ -46,7 +41,6 @@ const HomePage: React.FC = () => {
   const isDesk = useMediaQuery('(min-width: 1024px)');
   const qRevealRef = useDarkReveal();
   const ctaRevealRef = useDarkReveal(true);
-  const problemTitle = [t('problem.title1', '지금, 당신의 업무는'), t('problem.title2', '몇 개의 도구에 흩어져 있나요?')];
 
   return (
     <LandingLayout pill>
@@ -64,7 +58,10 @@ const HomePage: React.FC = () => {
             <HeroHighlight>{t('hero.headlineHighlight', '시간을 돈으로 바꾸는')}</HeroHighlight><br />
             {t('hero.headline2', '수익성 엔진')}
           </HeroHeadline>
-          <HeroCta to="/register">{t('hero.cta', '무료로 시작하기')}</HeroCta>
+          <HeroCtaRow>
+            <FillCta to="/register" data-testid="home-hero-start">{t('hero.cta', '무료로 시작하기')}</FillCta>
+            <HeroCallCta to={START_CALL_URL} data-testid="home-hero-call">{t('startCall.name')}</HeroCallCta>
+          </HeroCtaRow>
           {/* 2026-10-12 — 시작 가이드는 GNB 의 «리소스» 묶음으로 옮겼다. 처음 온 사람이 스크롤 없이 보도록 CTA 아래 한 줄. */}
           <HeroSubRow>
             <HeroStartLink to="/start" data-testid="home-start-guide-link">{t('hero.startGuide', '처음이신가요? 시작 가이드 보기 →')}</HeroStartLink>
@@ -84,30 +81,8 @@ const HomePage: React.FC = () => {
         </StandardModal>
       )}
 
-      {/* Problem */}
-      <Section $bg="white">
-        <Container>
-          <Reveal as="div"><SectionTag>{t('problem.tag', 'Problem')}</SectionTag></Reveal>
-          {/* 낱말이 스크롤 따라 진해진다 — 등장 효과(Reveal)와 겹치지 않게 이 제목만 Reveal 없이 */}
-          <SectionTitle aria-label={problemTitle.join(' ')} data-testid="home-problem-title"><ScrollFillText lines={problemTitle} /></SectionTitle>
-          <Reveal as="p"><SectionDesc>{t('problem.desc1', '도구가 많아질수록 정작 일은 느려집니다.')}<br />{t('problem.desc2', '어디서 뭘 확인해야 하는지 찾는 것 자체가 업무가 됩니다.')}</SectionDesc></Reveal>
-          <Reveal>
-            <ProblemGrid>
-              {PROBLEM_ITEMS.map((it, i) => (
-                <ProblemItem key={i} style={{ transitionDelay: `${i * 60}ms` }}>
-                  <ProblemIcon>{renderIcon(it.icon)}</ProblemIcon>
-                  <ProblemLabel>{t(it.label)}</ProblemLabel>
-                  <ProblemTool>{t(it.tool)}</ProblemTool>
-                </ProblemItem>
-              ))}
-            </ProblemGrid>
-          </Reveal>
-          <Reveal as="div"><ProblemArrow>
-            {t('problem.arrow1', '4개의 도구, 4번의 컨텍스트 전환, 4배의 시간 낭비.')}<br />
-            <strong>{t('problem.arrow2', '일이 일이 되는 순간입니다.')}</strong>
-          </ProblemArrow></Reveal>
-        </Container>
-      </Section>
+      {/* 겪는 말 6장 — 옛 Problem 자리 (참고 페이지 짜임 · docs/HOME_STORY_DESIGN.md) */}
+      <HomeScenes />
 
       {/* Value / Solution */}
       <Section $bg="bg">
@@ -304,6 +279,9 @@ const HomePage: React.FC = () => {
         </Container>
       </Section>
 
+      <HomeSteps />
+      <HomeFaq />
+
       {/* Final CTA */}
       <CtaSection ref={ctaRevealRef} data-testid="home-final-cta">
         <CtaRing />
@@ -313,38 +291,15 @@ const HomePage: React.FC = () => {
           <CtaSub>{t('finalCta.sub', '설치 없이 웹에서 바로 시작하세요.')}</CtaSub>
           <CtaButtons>
             <CtaPrimary to="/register">{t('finalCta.primary', '무료로 시작하기')}</CtaPrimary>
-            <CtaSecondary to="/features">{t('finalCta.secondary', '기능 둘러보기')}</CtaSecondary>
+            <CtaSecondary to={START_CALL_URL} data-testid="home-call-link">{t('startCall.name')}</CtaSecondary>
           </CtaButtons>
-          <CtaCallLink to={START_CALL_URL} data-testid="home-call-link">{t('finalCta.call')}</CtaCallLink>
+          <div><CtaCallLink to="/features">{t('finalCta.secondary', '기능 둘러보기')}</CtaCallLink></div>
           <div><CtaCallLink to="/brochure" data-testid="home-brochure-link">{t('brochurePage.link')}</CtaCallLink></div>
         </CtaInner>
       </CtaSection>
     </LandingLayout>
   );
 };
-
-// reveal helper — useReveal hook + base class
-const Reveal: React.FC<{ children: React.ReactNode; as?: React.ElementType }> = ({ children, as = 'div' }) => {
-  const ref = useReveal<HTMLElement>();
-  const Tag = as as 'div';
-  return <Tag ref={ref as React.RefObject<HTMLDivElement>} className="reveal">{children}</Tag>;
-};
-
-// 4 problem icons
-function renderIcon(kind: string) {
-  const common = { width: 32, height: 32, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
-  switch (kind) {
-    case 'chat':
-      return <svg {...common}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>;
-    case 'check':
-      return <svg {...common}><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>;
-    case 'folder':
-      return <svg {...common}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>;
-    case 'doc':
-      return <svg {...common}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>;
-  }
-  return null;
-}
 
 export default HomePage;
 
@@ -356,12 +311,6 @@ const fadeInUp = keyframes`
 const blob = keyframes`
   0%, 100% { transform: translate(0, 0) scale(1); }
   50% { transform: translate(30px, -20px) scale(1.08); }
-`;
-
-const revealBase = css`
-  /* base reveal — useReveal 의 .in 클래스 적용 시 보이게 */
-  .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.7s ease-out, transform 0.7s ease-out; }
-  .reveal.in { opacity: 1; transform: none; }
 `;
 
 // ===== HERO =====
@@ -422,17 +371,11 @@ const HeroHeadline = styled.h1`
 const HeroHighlight = styled.span`
   color: #14B8A6;
 `;
-const HeroCta = styled(Link)`
-  display: inline-block; padding: 16px 48px;
-  border-radius: 999px;
-  background: #14B8A6; color: #FFFFFF;
-  font-size: 1rem; font-weight: 500;
-  text-decoration: none;
-  transition: all 0.3s;
-  box-shadow: 0 0 40px rgba(20,184,166,0.3);
-  &:hover { background: #0D9488; transform: translateY(-2px); box-shadow: 0 0 60px rgba(20,184,166,0.4); }
+const HeroCtaRow = styled.div`
+  display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
+  @media (max-width: 640px) { flex-direction: column; & > a { width: min(100%, 320px); box-sizing: border-box; } }
 `;
-
+const HeroCallCta = styled(CtaSecondary)`color: rgba(255,255,255,0.9);`;
 const HeroStartLink = styled(Link)`
   display: block; width: fit-content; margin: 18px auto 0;
   color: rgba(255,255,255,0.75); font-size: 0.875rem;
@@ -457,76 +400,12 @@ const PurposeStatement = styled.p`
   }
 `;
 
-// ===== Sections common =====
-const Section = styled.section<{ $bg: 'white' | 'bg' | 'dark' | 'engine'; $reveal?: boolean }>`
-  ${revealBase}
-  ${p => p.$reveal && darkRevealCss}
-  padding: 120px 24px;
-  position: relative;
-  ${p => p.$bg === 'white' && css`background: #FFFFFF;`}
-  ${p => p.$bg === 'bg' && css`background: #FAFBFC;`}
-  ${p => p.$bg === 'dark' && css`background: #0F172A; color: #FFFFFF;`}
-  ${p => p.$bg === 'engine' && css`
-    background: linear-gradient(160deg, #134E4A 0%, #115E59 100%);
-    color: #FFFFFF;
-    overflow: hidden;
-  `}
-  @media (max-width: 768px) { padding: 80px 20px; }
-`;
-const Container = styled.div`max-width: 1080px; margin: 0 auto;`;
-const SectionTag = styled.div<{ $light?: boolean; $teal?: boolean }>`
-  font-family: 'Outfit', sans-serif;
-  font-size: 0.8125rem; font-weight: 500;
-  color: ${p => p.$teal ? '#5EEAD4' : p.$light ? '#5EEAD4' : '#0D9488'};
-  letter-spacing: 3px; text-transform: uppercase;
-  margin-bottom: 16px;
-`;
-const SectionTitle = styled.h2<{ $light?: boolean }>`
-  font-size: 2.25rem; font-weight: 700; line-height: 1.35;
-  margin-bottom: 20px;
-  word-break: keep-all;
-  color: ${p => p.$light ? '#FFFFFF' : '#0F172A'};
-  @media (max-width: 768px) { font-size: 1.75rem; }
-`;
-const SectionDesc = styled.p<{ $light?: boolean; $teal?: boolean }>`
-  font-size: 1.0625rem; font-weight: 300;
-  color: ${p => p.$teal ? '#99F6E4' : p.$light ? '#94A3B8' : '#64748B'};
-  line-height: 1.8; max-width: 640px; word-break: keep-all;
-`;
-
-// ===== Problem =====
-const ProblemGrid = styled.div`
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
-  margin-top: 56px;
-  background: #CBD5E1;
-  border-radius: 16px; overflow: hidden;
-  @media (max-width: 768px) { grid-template-columns: repeat(2, 1fr); }
-`;
-const ProblemItem = styled.div`
-  background: #FFFFFF; padding: 40px 28px; text-align: center;
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-  transition: opacity 0.7s ease-out, transform 0.7s ease-out;
-`;
-const ProblemIcon = styled.div`color: #14B8A6; margin-bottom: 8px;`;
-const ProblemLabel = styled.div`font-size: 0.875rem; color: #64748B; font-weight: 400;`;
-const ProblemTool = styled.div`font-size: 0.9375rem; font-weight: 500; color: #0F172A;`;
-const ProblemArrow = styled.div`
-  text-align: center; margin-top: 40px;
-  font-size: 1.125rem; color: #64748B; font-weight: 300; line-height: 1.8;
-  strong { color: #0F172A; font-weight: 600; }
-`;
-
 // ===== Value =====
 const ValueRow = styled.div<{ $withVideo: boolean }>`
   ${(p) => (p.$withVideo ? `
     display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 32px; align-items: start; margin-top: 56px;
     @media (max-width: 1024px) { grid-template-columns: 1fr; }
   ` : '')}
-`;
-const ValueCards = styled.div<{ $narrow?: boolean }>`
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;
-  margin-top: ${(p) => (p.$narrow ? '0' : '56px')};
-  @media (max-width: 768px) { grid-template-columns: 1fr; }
 `;
 const FlowVideo = styled.div`
   width: 100%; max-width: 280px; justify-self: center;
@@ -543,22 +422,6 @@ const HeroVideoBtn = styled.button`
   &:focus-visible { outline: 2px solid #5EEAD4; outline-offset: 3px; border-radius: 4px; }
   svg { color: #5EEAD4; }
 `;
-const ValueCard = styled.div`
-  background: #FFFFFF; border-radius: 16px;
-  padding: 40px 32px;
-  border: 1px solid rgba(0,0,0,0.04);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-  transition: opacity 0.7s ease-out, transform 0.7s ease-out, box-shadow 0.3s;
-  &:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(0,0,0,0.08); }
-`;
-const ValueNum = styled.div`
-  font-family: 'Outfit', sans-serif;
-  font-size: 3rem; font-weight: 200; color: #5EEAD4;
-  margin-bottom: 20px;
-`;
-const ValueH3 = styled.h3`font-size: 1.25rem; font-weight: 600; line-height: 1.4; margin-bottom: 16px; word-break: keep-all;`;
-const ValueP = styled.p`font-size: 0.9375rem; color: #64748B; line-height: 1.7; font-weight: 300; word-break: keep-all;`;
-
 // ===== Q Series =====
 const QList = styled.div`
   margin-top: 64px;
@@ -707,13 +570,14 @@ const TargetGrid = styled.div`
   margin-top: 48px;
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
   @media (max-width: 768px) { grid-template-columns: 1fr 1fr; }
-  @media (max-width: 480px) { grid-template-columns: 1fr; }
+  @media (max-width: 640px) { display: flex; flex-wrap: wrap; gap: 8px; }
 `;
 const TargetItem = styled.div`
   padding: 28px 24px; border-radius: 12px;
   background: #FAFBFC;
   font-size: 0.9375rem; color: #0F172A; font-weight: 400;
   text-align: center;
+  @media (max-width: 640px) { padding: 10px 14px; border-radius: 999px; font-size: 0.875rem; }
   border: 1px solid transparent;
   transition: opacity 0.7s ease-out, transform 0.7s ease-out, background 0.3s, border-color 0.3s;
   &:hover { border-color: #99F6E4; background: #F0FDFA; transform: translateY(-2px); }
@@ -773,15 +637,6 @@ const CtaPrimary = styled(Link)`
   transition: all 0.3s;
   box-shadow: 0 0 40px rgba(20,184,166,0.3);
   &:hover { background: #0D9488; transform: translateY(-2px); }
-`;
-const CtaSecondary = styled(Link)`
-  padding: 16px 48px; border-radius: 999px;
-  background: transparent; color: #94A3B8;
-  font-size: 1rem; font-weight: 400;
-  text-decoration: none;
-  border: 1px solid rgba(255,255,255,0.15);
-  transition: all 0.3s;
-  &:hover { border-color: rgba(255,255,255,0.3); color: #FFFFFF; }
 `;
 const CompareMore = styled.div`
   margin-top: 20px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px;
