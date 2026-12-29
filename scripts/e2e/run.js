@@ -368,6 +368,7 @@ const SUITES = {
   clientlink: () => require('./canary-client-project-link'),   // 2026-10-06 고객 초대 수락 후 연결 프로젝트·채팅방이 고객 화면에 보이는가 — 대조군 FAIL 확인
   chatattach: () => require('./canary-chat-attach-download'),
   chatpreview: () => require('./canary-chat-preview'),   // 채팅 첨부 미리보기 — 받는 쪽(소켓)까지 잰다
+  chatimage: () => require('./canary-chat-image-access'),   // 채팅 그림이 같은 방 상대에게도 보이는가(권한 12축 + 화면 3폭 · 실패 뒤 다시 시도) 2026-12-29
   salecriteria: () => require('./canary-sale-criteria'), // Q sale 상담 유입 기준 + 사람이 올리는 문
   mailrowlayout: () => require('./canary-mail-row-layout'),   // 2026-12-10 메일 목록 행 «표시 + 버튼» 줄 배치 3폭(넘침·잘림·표시 위·버튼 오른쪽·한 줄) + nowrap 대조군
   maillabel: () => require('./canary-maillabel'),        // 메일 팔로우 폴더 범위 + 목록 문구 충돌(상태 vs 행위)

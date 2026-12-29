@@ -23,12 +23,12 @@
 
 | 등급 | 로그인 사용자(쿠키) | 익명 | 허용 표면(익명이라도 여는 문맥) |
 |---|---|---|---|
-| L1 | 올린 사람·platform_admin | ✗ | 없음 |
+| L1 | 올린 사람·platform_admin | ✗ | **대화 문맥**(2026-12-29 · D135) — 로그인 신원(게스트 제외)이 그 첨부가 붙은 산 메시지를 `canReadAttachment` 로 읽을 수 있을 때, `message-attachments/public` **한 문에서만** |
 | L2 | 프로젝트 멤버(같은 술어) | ✗ | ①공유 토큰 문맥 ②게스트 프로젝트 토큰 문맥 ③서명 토큰 문맥 — **그 토큰이 가리키는 문서 본문에 그 이미지가 실제로 박혀 있을 때만** |
 | L3 | 워크스페이스 멤버 | ✗ | ①②③ 같음 |
 | L4 | 누구나 | ✓ | 전부 (게스트 썸네일·공개 문서) |
 | 위키 스크린샷 | — | ✓ | `/api/wiki/image` **한 문**(발행 참조 술어가 곧 문맥). 재분류하지 않는다 — File 은 L3 로 두고, `public-image` 로는 L3 규칙을 그대로 받는다 |
-| 채팅·업무 첨부(File 행 있음 — 53/54) | File 등급으로 | File 등급으로 | File 과 같다 |
+| 채팅·업무 첨부(File 행 있음 — 53/54) | File 등급으로 (채팅은 위 L1 «대화 문맥» 이 더 있다) | File 등급으로 | File 과 같다 |
 | 채팅·업무 첨부(File 행 없음 — 업로드만) | 그 대화·업무 접근자(`canAccessConversation`/`canAccessTask`) | ✗ | 없음 (3단계에서) |
 
 - **공유 문서 본문 이미지는 «토큰 문맥에서만»** — L4 로 재분류하면 공유를 끊어도 이미지 URL 은 영원히 공개다(이미지가 문서보다 오래 산다). 문맥은 요청에 실어 온다: 공개 페이지 응답이 `image_ctx`(단기 JWT, kind `imgctx`, 문서/프로젝트/서명요청 id, 1h)를 주고 화면이 `<img src>` 에 `?ctx=` 로 붙인다. 서버는 `ctx → 허용 문서 집합 → content_json(또는 서명 고정본)에 그 파일명이 있는가` 를 **한 함수**로 판정한다. 비밀번호 공유는 비밀번호를 통과한 응답에만 `image_ctx` 를 준다. 공유 해제·만료면 ctx 가 가리키는 share_token 이 더 이상 같지 않아 죽는다.
@@ -42,7 +42,7 @@
 | **0 (2a 마감, 지금)** | 사본 두 라우트가 File 행을 찾으면(`file_id` / stored basename) `isImageViewable` **같은 함수**를 부른다 · `link-existing`·`attachments/link` 는 연결자에게 `canAccessFileByLevel` 을 묻는다(403) | 기존 `image_gate_l1_off_until` | 남의 L1 을 사본으로 보던 사람 — 운영 23장, 전부 «목록에서 못 보는 것을 URL 로 보던» 경우 |
 | 1 | `image_ctx` 배관(발급·`?ctx=` 판정·화면 3곳: 공개 문서·게스트 문서·서명) — **막지 않고 붙이기만** | 없음(additive) | 없음 |
 | 2 | Stage-1 식 계측 `[imageGate:would-deny-l23]` — L2/L3 · 익명 · **유효 ctx 없음** 만 센다(ctx 있는 요청을 세면 공개 문서 조회가 전부 잡음이다). 14일(사용자 12명·공유 문서 11건이면 충분) | — | — |
-| 3 | L2/L3 켬 — `files/public-image`·`posts/editor-image` | **새 컬럼** `image_gate_l23_off_until`(L1 과 독립 — L2/L3 만 되돌릴 수 있어야 한다) | 계측이 0 에 수렴하지 않은 화면 |
+| 3 | L2/L3 켬 — `files/public-image`·`posts/editor-image` · ★ 채팅 첨부 라우트는 «대화 문맥» 허용(`alsoAllow`)을 L2/L3 에도 같이 준다 — 안 하면 프로젝트 방 그림에서 D135 의 갈라짐이 다시 생긴다 | **새 컬럼** `image_gate_l23_off_until`(L1 과 독립 — L2/L3 만 되돌릴 수 있어야 한다) | 계측이 0 에 수렴하지 않은 화면 |
 | 4 | 첨부 사본 중 File 행 없는 것 — 대화·업무 접근 술어(쿠키 필요) | `image_gate_attach_off_until` | 앱 콜드 스타트에서 쿠키 없는 첫 요청 — 계측으로 먼저 본다 |
 
 - 스위치는 전부 **시각**(24h 자동 복귀), 못 읽으면 켬 — 2a 와 같은 계약.

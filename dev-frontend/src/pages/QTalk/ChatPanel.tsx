@@ -62,7 +62,8 @@ import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import ReactionPickerPopover from './ReactionPickerPopover';   // 반응 고르기 — 도구줄에서 떠 있는 팝오버
 import EmojiPickerButton from './EmojiPickerButton';
 import { ReplyQuote, ReplyComposerBand, ReplyIcon } from './ReplyQuote';   // 답장(인용)
-import { AttachRow, AttachImageBtn, AttachImage, AttachFileLink, AttachIcon, AttachName, AttachSize, AttachDl, AttachAllWrap } from './chatAttachStyles';
+import { AttachRow, AttachAllWrap } from './chatAttachStyles';
+import { ChatAttachImage, ChatAttachFileCard } from './ChatAttachImage';   // 첨부 그림·파일 카드(2026-12-29)
 import { useAttachRemove, AttachItemWrap, AttachRemoveX, RemoveAllButton } from './ChatAttachRemove';   // 첨부 하나씩·한꺼번에 빼기(2026-12-14)
 import { ForwardFlow, ForwardedLabel, ForwardIcon } from './ForwardFlow';   // 다른 방으로 전달(docs/QTALK_FORWARD_DESIGN.md)
 import ChatSearchPanel from './ChatSearchPanel';   // 대화 안 찾기   // #380 입력창 이모지 (보내는 것)
@@ -2272,80 +2273,40 @@ const ChatPanel: React.FC<Props> = ({
                     //   → 파일 카드. 깨진 이미지 아이콘 노출 차단. <img onError> 도 같은 fallback.
                     // preview_url 이 없으면(비이미지·서빙 불가) 파일 카드로 떨어진다.
                     const isImg = isRenderableImage(a.mime_type || '', a.file_name) && !!a.preview_url;
-                    const imgSrc = `${a.preview_url}?w=800`; // #97 — 채팅 표시는 리사이즈본(라이트박스는 1600 + 원본 보기)
                     const removeX = canRemoveAtt ? <AttachRemoveX name={a.file_name} onClick={() => attachRemove.ask(m.id, [a], (m.attachments || []).length === 1, hasText)} /> : null;
-                    return isImg ? (
+                    const openPreview = () => setPreviewAttach({
+                      id: a.id,
+                      original_name: a.file_name,
+                      file_size: a.file_size,
+                      mime_type: a.mime_type || null,
+                      download_url: `/api/message-attachments/${a.id}/download`,
+                      preview_url: a.preview_url || null,
+                      file_id: a.file_id ?? null,
+                      drive_editable: !!a.drive_editable,
+                    });
+                    const card = { name: a.file_name, size: a.file_size, onPreview: openPreview, onDownload: () => { void downloadAttachment(a.id, a.file_name); } };
+                    return (
                       <AttachItemWrap key={a.id}>
-                      <AttachImageBtn
-                        type="button"
-                        onClick={() => {
-                          // ★ 목록(lightboxItems)과 같은 기준으로 찾는다 — preview_url 없는 그림이 섞이면 한 칸씩 밀려 옆 그림이 열렸다
-                          const idx = imgAttachs.filter(x => !!x.preview_url).findIndex(x => x.id === a.id);
-                          openImageLightbox(lightboxItems, idx < 0 ? 0 : idx);
-                        }}
-                        title={a.file_name}
-                      >
-                        <AttachImage
-                          src={imgSrc}
-                          alt={a.file_name}
-                          loading="lazy"
-                          decoding="async"
-                          onLoad={() => {
+                      {isImg ? (
+                        <ChatAttachImage {...card}
+                          previewUrl={a.preview_url as string}
+                          onZoom={() => {
+                            // ★ 목록(lightboxItems)과 같은 기준으로 찾는다 — preview_url 없는 그림이 섞이면 한 칸씩 밀려 옆 그림이 열렸다
+                            const idx = imgAttachs.filter(x => !!x.preview_url).findIndex(x => x.id === a.id);
+                            openImageLightbox(lightboxItems, idx < 0 ? 0 : idx);
+                          }}
+                          onLoaded={() => {
                             const list = messageListRef.current;
                             if (!list) return;
                             if (pinBottomRef.current) { scrollToBottom(); return; }
                             const distance = list.scrollHeight - list.scrollTop - list.clientHeight;
                             if (distance < 240) scrollToBottom();
                           }}
-                          onError={(e) => {
-                            // 미리보기 실패 — 파일 카드 형태로 in-place 교체. 깨진 아이콘 X.
-                            const img = e.currentTarget;
-                            const parent = img.parentElement?.parentElement; // AttachImageBtn 의 부모
-                            if (!parent) { img.style.display = 'none'; return; }
-                            const card = document.createElement('button');
-                            card.type = 'button';
-                            card.className = 'attach-fallback-card';
-                            card.title = a.file_name;
-                            card.onclick = () => downloadAttachment(a.id, a.file_name);
-                            card.style.cssText = 'display:inline-flex;align-items:center;gap:10px;padding:10px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;cursor:pointer;font:inherit;color:#0F172A;max-width:280px;';
-                            const ext = (a.file_name.split('.').pop() || 'FILE').slice(0, 4).toUpperCase();
-                            card.innerHTML = `<span style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;background:#E2E8F0;color:#475569;border-radius:6px;font-size:0.625rem;font-weight:700;flex-shrink:0">${ext}</span><span style="display:flex;flex-direction:column;min-width:0;text-align:left"><span style="font-size:0.8125rem;font-weight:600;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px">${a.file_name.replace(/</g,'&lt;')}</span><span style="font-size:0.6875rem;color:#64748B">${formatBytes(a.file_size)} · 미리보기 불가</span></span>`;
-                            img.parentElement?.replaceWith(card);
-                          }}
                         />
-                      </AttachImageBtn>
-                      {removeX}
-                      </AttachItemWrap>
-                    ) : (
-                      // ★ 2026-09-07 — 여태 비이미지는 **누르면 곧바로 내려받았다.**
-                      //   Q File·Q Mail 엔 PDF·텍스트 미리보기가 있는데 채팅만 없어서
-                      //   같은 파일이 화면마다 다르게 열렸다(Irene: "솔루션 전체에 미리보는게 불편해").
-                      //   → 공용 미리보기(AttachmentPreviewDrawer)를 그대로 쓴다. 내려받기는 그 안에 있다.
-                      <AttachItemWrap key={a.id}>
-                      <AttachFileLink as="button" type="button" title={a.file_name}
-                        onClick={() => setPreviewAttach({
-                          id: a.id,
-                          original_name: a.file_name,
-                          file_size: a.file_size,
-                          mime_type: a.mime_type || null,
-                          download_url: `/api/message-attachments/${a.id}/download`,
-                          preview_url: a.preview_url || null,
-                          file_id: a.file_id ?? null,
-                          drive_editable: !!a.drive_editable,
-                        })}>
-                        <AttachIcon>{a.file_name.split('.').pop()?.slice(0, 4).toUpperCase() || 'FILE'}</AttachIcon>
-                        <AttachName>{a.file_name}</AttachName>
-                        <AttachSize>{formatBytes(a.file_size)}</AttachSize>
-                        {/* 카드에서 바로 내려받기 — 업무 첨부와 같은 규칙(2026-10-02). 카드 자체는 미리보기를 연다. */}
-                        <AttachDl role="button" tabIndex={0} title={t('attachList.download', { ns: 'common', defaultValue: '내려받기' }) as string}
-                          aria-label={`${t('attachList.download', { ns: 'common', defaultValue: '내려받기' })}: ${a.file_name}`}
-                          onClick={(e) => { e.stopPropagation(); void downloadAttachment(a.id, a.file_name); }}
-                          onKeyDown={(e) => { if (isEnterAction(e) || e.key === ' ') { e.preventDefault(); e.stopPropagation(); void downloadAttachment(a.id, a.file_name); } }}>
-                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                            <path d="M12 3v12" /><polyline points="7 10 12 15 17 10" /><path d="M5 21h14" />
-                          </svg>
-                        </AttachDl>
-                      </AttachFileLink>
+                      ) : (
+                        // ★ 2026-09-07 — 비이미지도 누르면 내려받지 않고 공용 미리보기(AttachmentPreviewDrawer)를 연다.
+                        <ChatAttachFileCard {...card} />
+                      )}
                       {removeX}
                       </AttachItemWrap>
                     );

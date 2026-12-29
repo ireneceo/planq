@@ -180,6 +180,7 @@ Q file(`ProjectGroups`)과 프로젝트>파일(`FolderTree`)은 **같은 행**�
 - **문서 첨부 응답은 보는 사람 기준**(`services/postAttachmentView`) — 휴지통 = `state:'trashed'`, 못 읽음 = 빼고 멤버에게만 숫자, 고객은 흔적 없음. 첨부를 싣는 새 문서 응답은 이 함수를 부른다.
 - 파일 삭제·범위 쓰기 AI 도구를 더하면 결과에 `fileUsage.summarize` 를 싣는다.
 - 휴지통 파일은 어느 공개 문으로도 안 나간다(`shareOpenable.isPublicFile`).
+- ★ **채팅에 올린 그림의 미리보기 판정 = 내려받기 판정** (2026-12-29 · D135) — 원본이 개인(L1)이어도 그 첨부가 붙은 산 메시지를 읽을 수 있으면 `message-attachments/public` 이 연다(`conversationAllowsCopy` · 게스트·익명·대외비 제외). 다른 이미지 주소는 안 넓힌다. 화면 실패는 `ChatAttachImage`(세션 갱신 뒤 한 번 더 → 카드 → 미리보기 창). 검사 `run.js --suite chatimage`.
 - ★ **채팅 첨부는 원본을 따라간다** (2026-12-08, Irene «파일 삭제해도 채팅에 남았다고 메뉴들 없어지고 그대로 남아. 모든 곳에서 삭제해야 하는 거 아니야?» · Fable 설계 qmxee0csz — 11-25 «채팅 = 사본» 을 채팅만 뒤집음, 업무 첨부는 사본 유지).
   원본을 휴지통에 넣으면 `trashFile` 이 같은 트랜잭션에서 그 첨부를 숨기고(`services/chatAttachmentTrash`, `deleted_via_file_id`), 복구하면 **그 삭제가 숨긴 것만** 되살린다.
   순서 계약: 휴지통 = 숨김 → 쿼터 판정 / 복구 = 쿼터 판정 → 되살림. 직원 말풍선 = «삭제된 파일 N개»(이름 없음 · `removed_attachment_count`) · 고객·게스트 = 흔적 없음(본문 없던 메시지는 메시지째).

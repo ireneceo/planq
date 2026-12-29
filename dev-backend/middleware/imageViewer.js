@@ -123,9 +123,11 @@ function refererPath(req) {
  * 이 이미지를 이 요청자에게 내보내도 되는가. **두 라우트(files/public-image · posts/editor-image)가 이것 하나를 부른다.**
  * 거부 시 호출자는 404(존재 은닉) + no-store 로 답한다. 판정 전에 **리사이즈 캐시를 먼저 보지 않는다**
  * (캐시는 파일 키라 뒤에 두면 캐시본이 익명에게 나간다).
+ * @param {{alsoAllow?: (viewerId:number, file:object)=>Promise<boolean>}} [opts] L1 이 등급으로는 막혔을 때 한 번 더 묻는 «문맥» 술어.
+ *   채팅 사본 라우트만 준다(그 첨부가 붙은 메시지를 읽을 수 있는가). 익명에게는 묻지 않는다.
  * @returns {Promise<boolean>}
  */
-async function isImageViewable(file, req, route) {
+async function isImageViewable(file, req, route, opts = {}) {
   try {
     if (!file) return false;
     const level = file.vlevel || file.visibility || 'L3';
@@ -142,6 +144,7 @@ async function isImageViewable(file, req, route) {
       const u = await User.findByPk(viewer, { attributes: ['platform_role'] });
       const scope = await getUserScope(viewer, file.business_id, u && u.platform_role);
       if (await canAccessFileByLevel(viewer, file, scope)) return true;   // 목록과 같은 술어
+      if (opts.alsoAllow && (await opts.alsoAllow(viewer, file))) return true;   // 대화 문맥(IMAGE_STAGE2B §1 L1 행)
     }
     const on = await l1GateOn();
     const hasSession = req && req.cookies ? (req.cookies.has_session ? '1' : '0') : '?';
@@ -203,11 +206,11 @@ async function findSourceFile({ fileId = null, externalId = null, storedName = n
  * 첨부 **사본** 라우트의 게이트 한 줄 — 원본 File 을 찾아 같은 판정을 하고, 거부면 404(존재 은닉)+no-store 로 **응답까지** 한다.
  * @returns {Promise<boolean>} true = 응답했다(호출자는 return)
  */
-async function denyPrivateCopy(req, res, source, route) {
+async function denyPrivateCopy(req, res, source, route, opts = {}) {
   const src = await findSourceFile(source);
   // 대외비·내부용은 무인증 경로로 내보내지 않는다 — files/public-image 와 같은 규칙(사본 경로만 이 검사가 없었다, 2026-09-27 점검).
   const blocked = !!src && !!src.security_level && src.security_level !== 'general';
-  if (!src || (!blocked && (await isImageViewable(src, req, route)))) return false;
+  if (!src || (!blocked && (await isImageViewable(src, req, route, opts)))) return false;
   res.setHeader('Cache-Control', 'no-store');
   res.status(404).json({ success: false, message: 'not_found' });
   return true;

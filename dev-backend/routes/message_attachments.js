@@ -27,6 +27,37 @@ async function canReadAttachment(userId, conv, msg) {
   if (scope.isClient && !isVisibleToClient(msg)) return false;
   return true;
 }
+
+// 첨부 공개 주소의 토큰 → 산 첨부 행 **전부**(같은 저장 파일이 여러 방에 붙을 수 있다). 휴지통은 defaultScope 가 숨긴다.
+//   Drive 저장분의 정본 토큰은 external_id, 옛 행은 file_path 에 Drive ID(services/filePreview 와 같은 규칙).
+//   로컬은 LIKE 가 접미사 매칭이라 `8.png` 로도 걸린다 — 파일명 전체가 같을 때만 인정한다.
+async function findCopies(stored, looksLocal) {
+  const { Op } = require('sequelize');
+  if (!looksLocal) {
+    return MessageAttachment.findAll({
+      where: { storage_provider: 'gdrive', [Op.or]: [{ external_id: stored }, { file_path: stored }] }, order: [['id', 'ASC']], limit: 20,
+    });
+  }
+  const rows = await MessageAttachment.findAll({ where: { file_path: { [Op.like]: `%${stored}` }, storage_provider: 'planq' }, order: [['id', 'ASC']], limit: 20 });
+  return rows.filter((row) => path.basename(row.file_path) === stored);
+}
+
+// 개인(L1) 원본의 채팅 사본 — 그 첨부가 붙은 **산 메시지를 읽을 수 있는 사람**에게는 그림도 연다(내려받기와 같은 술어).
+//   2026-12-29 (Fable 설계 · DECISIONS D135) — 프로젝트 없는 방의 그림은 원본이 L1 이라, 같은 방 사람에게
+//   내려받기는 되는데 미리보기만 404 였다. 게스트 그림자 사용자·지운 메시지·다른 워크스페이스 대화는 열지 않는다.
+async function conversationAllowsCopy(viewerId, copies, srcBusinessId) {
+  const { User } = require('../models');
+  const viewer = await User.findByPk(viewerId, { attributes: ['id', 'is_guest'] });
+  if (!viewer || viewer.is_guest) return false;
+  for (const row of copies) {
+    const msg = await Message.findByPk(row.message_id);
+    if (!msg || msg.is_deleted) continue;
+    const conv = await Conversation.findByPk(msg.conversation_id);
+    if (!conv || Number(conv.business_id) !== Number(srcBusinessId)) continue;
+    if (await canReadAttachment(viewerId, conv, msg)) return true;
+  }
+  return false;
+}
 const { decodeOriginalName } = require('../services/filename');
 const { perUserLimiter } = require('../middleware/costGuard');
 
@@ -293,17 +324,8 @@ router.get('/public/:storedName', async (req, res, next) => {
     const looksDriveId = /^[A-Za-z0-9_-]{20,200}$/.test(stored);
     if (!looksLocal && !looksDriveId) return errorResponse(res, 'invalid_filename', 400);
 
-    const { Op } = require('sequelize');
-    // Drive 저장분의 정본 토큰은 **external_id** 다. file_path 에 Drive ID 를 넣던 옛 행이 있어
-    //   폴백으로 같이 찾는다(그 행들은 external_id 가 비어 있다). services/filePreview 와 같은 규칙.
-    const att = looksLocal
-      ? await MessageAttachment.findOne({ where: { file_path: { [Op.like]: `%${stored}` }, storage_provider: 'planq' } })
-        // ★ LIKE 는 **접미사** 매칭이라 `8.png` 같은 짧은 값으로도 아무 이미지가 걸린다.
-        //   토큰이 파일명 전체와 정확히 같을 때만 인정한다(추측 불가능성이 이 경로의 유일한 방벽이다).
-        .then((row) => (row && path.basename(row.file_path) === stored ? row : null))
-      : await MessageAttachment.findOne({
-          where: { storage_provider: 'gdrive', [Op.or]: [{ external_id: stored }, { file_path: stored }] },
-        });
+    const copies = await findCopies(stored, looksLocal);
+    const att = copies[0];
     if (!att) return errorResponse(res, 'not_found', 404);
     // ★ 판정도 서빙도 **파일명까지** 본다(services/filePreview 단일 원천).
     //   저장된 mime 이 `application/octet-stream` 인 PNG 는 여기서 403 이 났고, 설령 통과시켜도
@@ -316,7 +338,8 @@ router.get('/public/:storedName', async (req, res, next) => {
     // ★ 원본 File 이 있으면 **그 등급으로** 판정한다 — files/public-image 와 같은 함수(docs/IMAGE_STAGE2B_DECISIONS.md §0).
     //   안 보면 개인(L1) 이미지가 채팅 사본 경로로 익명에게 열린다(운영 23장). 원본이 없는 첨부는 후속(§4단계).
     if (await require('../middleware/imageViewer').denyPrivateCopy(req, res,
-      { fileId: att.file_id, externalId: att.external_id, storedName: looksLocal ? stored : null }, 'message-attachments/public')) return;
+      { fileId: att.file_id, externalId: att.external_id, storedName: looksLocal ? stored : null }, 'message-attachments/public',
+      { alsoAllow: (viewerId, src) => conversationAllowsCopy(viewerId, copies, src.business_id) })) return;
 
     // 저장소 단일 원천. Drive 는 서버가 워크스페이스 토큰으로 받아서 흘려준다.
     //   MessageAttachment 에는 business_id 가 없어 대화방을 거쳐 찾는다(‥/:id/raw 와 같은 경로).
