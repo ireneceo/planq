@@ -35,8 +35,8 @@ AI를 쓴다고 1, 2단계를 건너뛸 수 있는 것은 아닙니다. 사람�
 자동화의 순서를 정리한 원문은 PlanQ Lab에 있습니다.
 https://lab.planq.kr/automation-order/
 
-**무료 업무 진단 30분**
-우리 팀의 일이 어디서 멈추는지 30분 동안 같이 짚어 봅니다. 비용은 없습니다.
+**무료 시작 상담 30분**
+요즘 가장 자주 놓치는 일 하나만 가져오세요. 30분 동안 그 일을 PlanQ에 같이 올려 봅니다. 온라인으로 만나고, 비용은 없습니다. 안 맞으면 안 맞는다고 말씀드립니다.
 https://planq.kr/contact/?type=diagnosis-call&utm_source=naver_blog&utm_medium=referral&utm_campaign=naver_blog_8w&utm_content=automation_order
 
 #업무자동화 #AI업무 #업무효율화 #AX #반복업무

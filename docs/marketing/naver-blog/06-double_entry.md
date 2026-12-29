@@ -39,8 +39,8 @@
 보고 요구가 중복 입력을 만든다는 이야기는 PlanQ Lab 글에서 이어집니다.
 https://lab.planq.kr/duplicate-entry-reporting/
 
-**무료 업무 진단 30분**
-우리 팀의 일이 어디서 멈추는지 30분 동안 같이 짚어 봅니다. 비용은 없습니다.
+**무료 시작 상담 30분**
+요즘 가장 자주 놓치는 일 하나만 가져오세요. 30분 동안 그 일을 PlanQ에 같이 올려 봅니다. 온라인으로 만나고, 비용은 없습니다. 안 맞으면 안 맞는다고 말씀드립니다.
 https://planq.kr/contact/?type=diagnosis-call&utm_source=naver_blog&utm_medium=referral&utm_campaign=naver_blog_8w&utm_content=double_entry
 
 #주간보고 #업무보고 #보고서양식 #업무효율 #중복업무

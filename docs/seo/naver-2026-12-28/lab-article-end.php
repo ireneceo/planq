@@ -1,7 +1,7 @@
 <?php
-// PlanQ Lab 글 끝 «다음 행동» — 무료 업무 진단 신청 + 글과 맞는 PlanQ 페이지 (2026-12-29 · D138)
+// PlanQ Lab 글 끝 «다음 행동» — 무료 시작 상담 신청 + 글과 맞는 PlanQ 페이지 (2026-12-29 · D138)
 //   넣는 곳: WPCode(코드 스니펫) 새 PHP 스니펫 · 위치 «어디서나 실행». WPCode 에는 맨 위 여는 태그 <?php 를 빼고 붙인다.
-//   ★ PlanQ 운영 배포로 진단 신청 화면이 열린 뒤에 켠다. 끄면 글은 그대로고 이 칸만 사라진다.
+//   ★ 켜지 않는다(보류 · D142) — 방 «Lab 글 전환·네이버 조정»(my8i7nbp)이 끝맺음 문구·표식(post_footer)을 정해 바꾼 뒤, 상담 신청 화면이 열린 뒤에 켠다. 끄면 글은 그대로고 이 칸만 사라진다.
 add_filter( 'the_content', function ( $content ) {
 	if ( ! is_singular( 'post' ) || ! in_the_loop() || ! is_main_query() ) {
 		return $content;
@@ -11,7 +11,7 @@ add_filter( 'the_content', function ( $content ) {
 	if ( get_the_date( 'Y-m-d' ) < '2026-08-01' ) {
 		return $content;
 	}
-	// 글 → 이어 줄 PlanQ 페이지. 없는 글(지출 승인·예외 기록·필수 입력)은 진단 신청만 나온다 — PlanQ 에 없는 기능으로 잇지 않는다
+	// 글 → 이어 줄 PlanQ 페이지. 없는 글(지출 승인·예외 기록·필수 입력)은 상담 신청만 나온다 — PlanQ 에 없는 기능으로 잇지 않는다
 	$pages = array(
 		'client-document-handover'                          => array( '/features/', 'q-file', '자료를 한곳에서 관리하기' ),
 		'customer-status-inquiry'                           => array( '/insights/scattered-client-requests/', '', '흩어진 고객 요청 모으기' ),
@@ -34,9 +34,9 @@ add_filter( 'the_content', function ( $content ) {
 	$mark = preg_match( '/^[a-z0-9_-]{1,60}$/', $slug ) ? $slug : 'post-' . get_the_ID();
 	$utm  = 'utm_source=lab&utm_medium=referral&utm_campaign=article_cta&utm_content=' . $mark;
 	$html  = '<aside style="margin:48px 0 0;padding:28px 24px;border:1px solid #E2E8F0;border-radius:12px;">';
-	$html .= '<p style="margin:0 0 6px;font-weight:700;">우리 팀의 일은 어디서 멈추고 있을까요?</p>';
-	$html .= '<p style="margin:0 0 16px;">30분 동안 지금 일하는 방식을 같이 짚어 봅니다. 비용은 없습니다.</p>';
-	$html .= '<p style="margin:0;"><a href="' . esc_url( 'https://planq.kr/contact/?type=diagnosis-call&' . $utm ) . '" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#0D9488;color:#fff;text-decoration:none;font-weight:700;">무료 업무 진단 30분 신청</a></p>';
+	$html .= '<p style="margin:0 0 6px;font-weight:700;">요즘 가장 자주 놓치는 일 하나만 가져오세요</p>';
+	$html .= '<p style="margin:0 0 16px;">30분 동안 그 일을 PlanQ에 같이 올려 봅니다. 온라인으로 만나고, 비용은 없습니다. 안 맞으면 안 맞는다고 말씀드립니다.</p>';
+	$html .= '<p style="margin:0;"><a href="' . esc_url( 'https://planq.kr/contact/?type=diagnosis-call&' . $utm ) . '" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#0D9488;color:#fff;text-decoration:none;font-weight:700;">무료 시작 상담 30분</a></p>';
 	if ( isset( $pages[ $slug ] ) ) {
 		list( $path, $hash, $label ) = $pages[ $slug ];
 		$html .= '<p style="margin:14px 0 0;font-size:0.9em;">PlanQ에서는 이렇게 다룹니다 — <a href="' . esc_url( 'https://planq.kr' . $path . '?' . $utm . ( $hash ? '#' . $hash : '' ) ) . '">' . esc_html( $label ) . '</a></p>';

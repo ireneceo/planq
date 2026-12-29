@@ -39,8 +39,8 @@
 기록에 무엇을 남겨야 하는지 원칙은 PlanQ Lab 글에서 이어집니다.
 https://lab.planq.kr/customer-status-inquiry/
 
-**무료 업무 진단 30분**
-우리 팀의 일이 어디서 멈추는지 30분 동안 같이 짚어 봅니다. 비용은 없습니다.
+**무료 시작 상담 30분**
+요즘 가장 자주 놓치는 일 하나만 가져오세요. 30분 동안 그 일을 PlanQ에 같이 올려 봅니다. 온라인으로 만나고, 비용은 없습니다. 안 맞으면 안 맞는다고 말씀드립니다.
 https://planq.kr/contact/?type=diagnosis-call&utm_source=naver_blog&utm_medium=referral&utm_campaign=naver_blog_8w&utm_content=status_inquiry
 
 #고객응대 #고객관리 #업무관리 #대표업무 #소규모회사

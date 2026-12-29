@@ -111,5 +111,6 @@ Yeti 서로 다른 페이지 9(한국어 3/267 · 영어 6/267) · 제품 0/13 �
 수집 요청 9개: `/compare/daouoffice-free-plan-alternatives/` · `/compare/planq-vs-naver-works/` · `/compare/client-work-tools-for-agencies/` · `/features/` · `/pricing/` · `/service/` · `/insights/agency-workflow/` · `/insights/dev-agency-workflow/` · `/insights/project-profitability/`
 
 ## 8. 공식 네이버 블로그 — **(가) 연다** (Irene 2026-12-29 · D138 · 실행은 `04-NAVER-BLOG-PLAN.md`)
+> **바뀜(12-29 18:30 · D142)** — 여는 것은 그대로, 첫 글은 상담 신청 화면·첫날 3단계가 운영에 나간 뒤 **2주 1편**, 소재는 전략 문서 SNS 8편부터.
 (가) 연다 — 이미 있는 업종·문제·비교 글을 블로그용으로 **다시 써서**(복사하면 겹친 글로 본다) 주 1편, 8주. 8주 뒤 블로그 유입·가입으로 계속할지 정한다. **권고** — «업무관리 솔루션» 같은 말의 첫 화면에 닿는 길은 네이버에서 이것과 광고뿐이다.
 (나) 안 연다 — 이름 검색과 긴 말까지만 기대한다.

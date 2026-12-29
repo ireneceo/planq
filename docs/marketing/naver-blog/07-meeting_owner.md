@@ -34,8 +34,8 @@
 여러 조직의 회의를 관찰하고 남긴 짧은 연구 노트입니다.
 https://lab.planq.kr/rn-2026-001/
 
-**무료 업무 진단 30분**
-우리 팀의 일이 어디서 멈추는지 30분 동안 같이 짚어 봅니다. 비용은 없습니다.
+**무료 시작 상담 30분**
+요즘 가장 자주 놓치는 일 하나만 가져오세요. 30분 동안 그 일을 PlanQ에 같이 올려 봅니다. 온라인으로 만나고, 비용은 없습니다. 안 맞으면 안 맞는다고 말씀드립니다.
 https://planq.kr/contact/?type=diagnosis-call&utm_source=naver_blog&utm_medium=referral&utm_campaign=naver_blog_8w&utm_content=meeting_owner
 
 #회의줄이기 #회의진행 #회의록 #업무효율 #팀장
