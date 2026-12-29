@@ -1,12 +1,14 @@
 // 프로젝트 목록 «타임라인» 보기 — QProjectPage 에서 뺐다(2026-11-03, god-file 래칫 — 실시간 반영을 붙이며 그 방이 나눴다).
 //   내용·스타일은 한 글자도 바꾸지 않고 옮겼다.
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import HighlightText from '../../components/Common/HighlightText';
 import { addDaysStr } from '../../utils/timezones';
 import { colorForProject, lightenColor } from '../../utils/projectColors';
 import { isEnterAction } from '../../utils/imeKey';
 import type { ProjectWithStats } from './QProjectPage';
+
+const LABEL_SLOT = 54;   // 달 이름 «2026.02» 한 칸(글자 약 46px + 틈)
 
 const TimelineView: React.FC<{
   projects: ProjectWithStats[];
@@ -54,7 +56,7 @@ const TimelineView: React.FC<{
 
   // 월 단위 눈금 라벨 계산
   const monthTicks = useMemo(() => {
-    const ticks: { date: string; label: string; leftPct: number }[] = [];
+    const ticks: { date: string; label: string; leftPct: number; month: number }[] = [];
     const [fy, fm] = range.from.split('-').map(Number);
     // 첫 달 1일부터 마지막 날 포함까지 매월 1일 지점
     let cy = fy, cm = fm - 1; // 0-indexed
@@ -63,12 +65,32 @@ const TimelineView: React.FC<{
       const iso = d.toISOString().slice(0, 10);
       if (iso > range.to) break;
       if (iso >= range.from) {
-        ticks.push({ date: iso, label: `${d.getUTCFullYear()}.${String(d.getUTCMonth() + 1).padStart(2, '0')}`, leftPct: dayPct(iso) });
+        ticks.push({ date: iso, label: `${d.getUTCFullYear()}.${String(d.getUTCMonth() + 1).padStart(2, '0')}`, leftPct: dayPct(iso), month: cy * 12 + cm });
       }
       cm += 1; if (cm > 11) { cm = 0; cy += 1; }
     }
     return ticks;
   }, [range]);
+
+  // 달 이름은 들어갈 만큼만 — 화면 폭이 아니라 눈금 칸의 실제 폭으로 솎는다(사이드바를 접으면 달라진다 · 2026-12-29).
+  //   1·2·3·4·6·12달마다라 1월은 늘 남는다. 막대와 세로선은 모든 달 그대로.
+  const scaleRef = useRef<HTMLDivElement>(null);
+  const [scaleW, setScaleW] = useState(0);
+  useLayoutEffect(() => {
+    const el = scaleRef.current;
+    if (!el) return;
+    setScaleW(el.clientWidth);
+    const ro = new ResizeObserver(() => setScaleW(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const labelled = useMemo(() => {
+    if (!scaleW) return new Set<string>();   // 재기 전에는 그리지 않는다 — 겹친 채 번쩍이지 않게
+    const monthPx = (scaleW * 28) / totalDays;
+    const step = [1, 2, 3, 4, 6, 12, 24, 60].find((n) => n * monthPx >= LABEL_SLOT) ?? 120;
+    const hit = monthTicks.filter((mt) => mt.month % step === 0);
+    return new Set((hit.length ? hit : monthTicks.slice(0, 1)).map((mt) => mt.date));
+  }, [scaleW, totalDays, monthTicks]);
 
   const todayLeft = Math.min(100, Math.max(0, dayPct(todayStr)));
 
@@ -76,11 +98,11 @@ const TimelineView: React.FC<{
     <TimelineWrap>
       <TimelineHeader>
         <TimelineHeadLabel>{t('timeline.project')}</TimelineHeadLabel>
-        <TimelineScale>
+        <TimelineScale ref={scaleRef}>
           {monthTicks.map((mt) => (
             <ScaleTick key={mt.date} style={{ left: `${mt.leftPct}%` }}>
               <ScaleTickBar />
-              <ScaleTickLabel>{mt.label}</ScaleTickLabel>
+              {labelled.has(mt.date) && <ScaleTickLabel>{mt.label}</ScaleTickLabel>}
             </ScaleTick>
           ))}
         </TimelineScale>
