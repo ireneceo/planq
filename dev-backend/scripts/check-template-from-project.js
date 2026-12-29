@@ -125,6 +125,21 @@ const F = '/api/task-templates/from-project';
     check('템플릿 저장 201 · 4개 · 담당자는 직무로만', s === 201 && j.data.items.length === 4 && j.data.total_duration_days === 10 && j.data.items.every((x) => x.role_hint !== hint || !hint) && Number(j.data.source_project_id) === src.id, [s, j?.message]);
     const [s2, j2] = await api(owner, 'POST', `/api/task-templates/${tpls[0]}/apply`, { ...body, project_id: dst2.id });
     check('템플릿 적용 4개 · 사용 횟수 +1', s2 === 200 && j2.data.count === 4 && j2.data.template_id === tpls[0] && (await M.TaskTemplate.findByPk(tpls[0])).usage_count === 1, [s2, j2?.message]);
+    check('번호가 아닌 주소는 404', (await Promise.all([['GET', `${F}/abc?business_id=${WS}`], ['POST', `${F}/abc/apply`, body], ['POST', `${F}/abc`, { name: 'x' }]].map((x) => api(owner, ...x)))).every((x) => x[0] === 404));
+    // 직무 자동 매칭 — 해제된 멤버는 담당이 되지 않는다(있는 멤버는 된다 = 대조군)
+    const bm = await M.BusinessMember.findOne({ where: { business_id: WS, user_id: m2.id } });
+    const keep = { job_title: bm.job_title, removed_at: bm.removed_at };
+    const viaRole = async () => {
+      const r = await require('../services/templateApply').applyItems({ workstreams: [], items: [{ order_index: 0, title: '직무', start_offset_days: null, duration_days: null, role_hint: '검사직무zz', vlevel: 'L3' }], businessId: WS, projectId: dst2.id, startDate: '2027-01-04', actorUserId: owner.id });
+      return Number(r.created[0].assignee_id);
+    };
+    try {
+      await M.BusinessMember.update({ job_title: '검사직무zz' }, { where: { id: bm.id } });
+      const live = await viaRole();
+      await M.BusinessMember.update({ removed_at: new Date() }, { where: { id: bm.id } });
+      const gone = await viaRole();
+      check('직무 매칭: 있는 멤버 → 그 사람 · 해제된 멤버 → 나', live === m2.id && gone === owner.id, [live, gone]);
+    } finally { await M.BusinessMember.update(keep, { where: { id: bm.id } }); }
     check('템플릿 상세 주소 안 가려짐', (await api(owner, 'GET', `/api/task-templates/${tpls[0]}`))[1]?.data?.items?.length === 4);
   } finally {
     if (tpls.length) await M.TaskTemplate.destroy({ where: { id: tpls } });

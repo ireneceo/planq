@@ -165,4 +165,4 @@ paths:
 - 템플릿 창 «다른 프로젝트» 탭 → `routes/task_template_from_project.js`. 임시 템플릿 행을 만들지 않는다 — `collectProjectItems`(메모리) → `applyItems` 한 길(저장한 템플릿 적용과 같은 함수).
 - 원본·받는 프로젝트 둘 다 같은 워크스페이스 ∧ 내가 볼 수 있는 것(`visibleProjectWhere`), 고객 403. 목록의 업무 수는 변환과 같은 술어(`movableTaskWhere`).
 - 담당자는 원래 사람이 기본(지금 맡을 수 있을 때만 · 비우면 나). 저장한 템플릿은 종전대로 직무로만. 특정 멤버 업무(L2 명단)는 명단까지 가져온다 — 빼면 공개 범위가 넓어진다.
-- 고른 담당자는 `assertAssignable` 로 만들기 전에 본다(템플릿 적용도 같이). 회귀 `node dev-backend/scripts/check-template-from-project.js`(37항목).
+- 고른 담당자는 `assertAssignable` 로 만들기 전에 본다(템플릿 적용도 같이). 회귀 `node dev-backend/scripts/check-template-from-project.js`(39항목).

@@ -138,9 +138,9 @@ async function applyItems({ workstreams, items, businessId, projectId = null, st
     if (!a.ok) throw new Error('invalid_assignee');
   }
 
-  // 멤버 목록 (fuzzy 매칭용)
+  // 멤버 목록 (fuzzy 매칭용) — 해제된 멤버는 뺀다(직무가 맞아도 담당이 되지 않게)
   const memberRows = await BusinessMember.findAll({
-    where: { business_id: businessId },
+    where: { business_id: businessId, removed_at: null },
     attributes: ['user_id', 'role', 'job_title', 'expertise', 'name'],
     include: [{ model: User, as: 'user', attributes: ['id', 'name'] }],
   });

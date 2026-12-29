@@ -182,7 +182,9 @@ router.post('/from-project/:projectId', authenticateToken, async (req, res, next
     if (!name || !String(name).trim()) return errorResponse(res, 'name required', 400);
 
     // 그 프로젝트를 볼 수 있는 멤버만(고객은 읽기만) — 프로젝트 라우트와 같은 판정.
-    const { project, role, error } = await loadProjectOrForbidden(Number(req.params.projectId), req.user.id);
+    const projectId = Number(req.params.projectId);
+    if (!Number.isInteger(projectId) || projectId <= 0) return errorResponse(res, 'project_not_found', 404);
+    const { project, role, error } = await loadProjectOrForbidden(projectId, req.user.id);
     if (error) return errorResponse(res, error.message, error.code);
     if (role === 'client') return errorResponse(res, 'forbidden', 403);
 
