@@ -251,6 +251,7 @@ const SUITES = {
   adlanding: () => require('./canary-adlanding'),   // 광고 랜딩 — 진단·가입 버튼 첫 화면(360·820·1440 · ko/en) · 머묾/신청 사건 · gclid 값 0 (2026-12-29)
   kofirst: () => require('./canary-ko-first'),   // 구글봇(영어 브라우저)도 한국어 주소를 한국어로 · 링크 언어 전수 · 띠·KO/EN·로그인·앱 (2026-12-28 · 대조군 KOFIRST_BASE=https://planq.kr KOFIRST_ONLY=bot)
   enfirst: () => require('./canary-en-first'),   // 한국어 브라우저로 /en/… 를 열어도 첫 프레임부터 영어 · KO/EN·한국어 주소·로그인 그대로 (2026-12-25)
+  startcall: () => require('./canary-startcall'),   // 무료 시작 상담 30분 신청 화면 — 칸 6·옛 주소 이동·들어가는 길·완료 글(보내기는 가로챔, 2026-12-29)
   brochure: () => require('./canary-brochure'),   // 소개자료 PDF 내려받기 — 공개 주소·PDF 구조·/brochure 3폭·들어가는 길 (BROCHURE_CONTROL=1 대조군, 2026-12-24)
   publicscroll: () => require('./canary-public-scroll'),   // 공개 페이지 이동 스크롤(2026-12-25) — 새 화면 맨 위·뒤로 보던 자리·#항목 3폭 (PSCROLL_CONTROL=1 대조군)
   landinggnb: () => require('./canary-landing-gnb'),   // 랜딩 상단 메뉴 정리(2026-10-12 Fable) — 메뉴 5·리소스·문의 버튼·시트·소개 순서 4폭 (LGNB_CONTROL=1 대조군)
