@@ -625,5 +625,16 @@
     "label": "Type",
     "customer": "Clients",
     "partner": "External partners"
+  },
+  "mailSummary": {
+    "title": "Email summary",
+    "open": "Summary",
+    "openHint": "See a Cue summary of this email",
+    "mark": "Summary",
+    "todo": "What we need to do",
+    "empty": "No summary yet. Press “Cue summary” for a short recap of this conversation.",
+    "remake": "Include new mail",
+    "stale": "New mail has arrived since this summary.",
+    "failed": "Couldn't create the summary. Please try again in a moment."
   }
 }

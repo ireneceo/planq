@@ -655,6 +655,7 @@ async function listConsults(businessId, opts = {}) {
 
   // 그 고객 메일 상태 — 보는 사람이 볼 수 있는 메일함 안에서만(services/clientMailState 한 벌 · 확인필요 영업 버킷과 같은 함수)
   const mailState = await mailStateByClient(businessId, ids, { userId });
+  const sumLines = await require('./mailBrief').savedSummaryLines(businessId, [...mailState.values()].map((s) => s.latest && s.latest.thread_id));
   const laterOf = (a, b) => {
     if (!a) return b || null;
     if (!b) return a;
@@ -682,6 +683,7 @@ async function listConsults(businessId, opts = {}) {
       meta: {
         status: c.status, sales_source: c.sales_source, assigned_member_id: c.assigned_member_id,
         ...(latest ? { mail: { thread_id: latest.thread_id, direction: latest.direction, needs_reply: !!ms.pending, open_path: `/mail?thread=${latest.thread_id}` } } : {}),
+        ...(latest && sumLines.has(Number(latest.thread_id)) ? { ai_summary_line: sumLines.get(Number(latest.thread_id)) } : {}),
         ...(!inProgress ? { via_mail: true } : {}),
       },
       open_path: `/sale/${c.id}`,

@@ -9,6 +9,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import MailSummaryBox from './MailSummaryBox';
 import ClientTimeline from '../Clients/ClientTimeline';
 import { onSocket } from '../../services/socket';
 import { getInboxThreadMessages, type InboxThreadMessage } from '../../services/sale';
@@ -34,7 +35,14 @@ const InquiryMailHistory: React.FC<Props> = ({ businessId, threadId }) => {
     let alive = true;
     setItems(null); setOpen(new Set()); setError(false);
     void getInboxThreadMessages(businessId, threadId)
-      .then((out) => { if (alive) { setItems(out.items || []); setHasMore(!!out.has_more); } })
+      .then((out) => {
+        if (!alive) return;
+        const list = out.items || [];
+        setItems(list); setHasMore(!!out.has_more);
+        // 가장 최근 메일은 본문을 펴 둔다 — 한 줄 미리보기만으로는 무슨 메일인지 알 수 없었다(2026-12-29 Irene)
+        const last = list[list.length - 1];
+        if (last) setOpen(new Set([String(last.id)]));
+      })
       .catch(() => { if (alive) setError(true); });
     return () => { alive = false; };
   }, [businessId, threadId]);
@@ -55,6 +63,7 @@ const InquiryMailHistory: React.FC<Props> = ({ businessId, threadId }) => {
 
   return (
     <Wrap data-testid="client-panel-mail-history">
+      <MailSummaryBox businessId={businessId} threadId={threadId} />
       <Head>
         <Title>{t('panel.mailHistory') as string}</Title>
         {items && items.length > 0 && <Count>{items.length}</Count>}

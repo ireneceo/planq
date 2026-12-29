@@ -21,7 +21,7 @@ const planEngine = require('../services/plan');
 const {
   IN_PROGRESS, SOURCES, CURRENCIES, EMAIL_RE,
   readChain, writeChain, broadcast, trimOrNull, normEmail,
-  CLIENT_INCLUDE, findClient, loadClientWithIncludes, isAssignableMember, serializeClients,
+  CLIENT_INCLUDE, findInboxThread, findClient, loadClientWithIncludes, isAssignableMember, serializeClients,
 } = require('../services/saleCommon');
 
 const quotaOf = async (businessId) => {
@@ -416,15 +416,10 @@ router.get('/:businessId/clients/:clientId/timeline', ...readChain, async (req, 
 router.get('/:businessId/inbox/thread/:threadId/messages', ...readChain, async (req, res, next) => {
   try {
     const businessId = Number(req.params.businessId);
-    const id = Number(req.params.threadId) || 0;
-    const { accessibleAccountIds } = require('../services/clientTimeline');
-    const acctIds = await accessibleAccountIds(businessId, req.user.id);
-    const thread = await EmailThread.findOne({
-      where: { id, business_id: businessId, account_id: { [Op.in]: acctIds.length ? acctIds : [0] }, status: { [Op.ne]: 'spam' } },
-      attributes: ['id', 'subject'],
-    });
+    const thread = await findInboxThread(businessId, req.params.threadId, req.user.id, ['id', 'subject']);
     if (!thread) return errorResponse(res, 'thread_not_found', 404);
     const { EmailMessage } = require('../models');
+    const { mailBodyText } = require('../services/mailBrief');
     const LIMIT = 50;
     // 최신 50통을 시간 오름차순으로 — 아주 긴 스레드는 오래된 쪽이 잘린다(has_more 로 말한다)
     const rows = await EmailMessage.findAll({
@@ -434,8 +429,7 @@ router.get('/:businessId/inbox/thread/:threadId/messages', ...readChain, async (
     });
     const has_more = rows.length > LIMIT;
     const items = rows.slice(0, LIMIT).reverse().map((m) => {
-      const raw = m.body_text || String(m.body_html || '').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ');
-      const body = String(raw).replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000);
+      const body = String(mailBodyText(m)).replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000);
       return {
         id: `email:${m.id}`, type: 'email', at: m.sent_at || m.createdAt,
         title: m.subject || thread.subject || '', preview: body.replace(/\s+/g, ' ').slice(0, 200), body,

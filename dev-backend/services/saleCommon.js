@@ -43,6 +43,19 @@ const CLIENT_INCLUDE = [
   { model: User, as: 'assignedMember', attributes: ['id', 'name'] },
 ];
 
+/** 상담 메일 스레드 하나 — **보는 사람이 볼 수 있는 메일함** 안에서만(스팸 제외). 못 보면 null → 부르는 쪽이 404.
+ *  메일 이력(sale.js)·요약(sale_summary.js)이 같이 쓴다. */
+async function findInboxThread(businessId, threadId, userId, attributes) {
+  const { EmailThread } = require('../models');
+  const { accessibleAccountIds } = require('./clientTimeline');
+  const acctIds = await accessibleAccountIds(businessId, userId);
+  if (!acctIds.length) return null;
+  return EmailThread.findOne({
+    where: { id: Number(threadId) || 0, business_id: businessId, account_id: { [Op.in]: acctIds }, status: { [Op.ne]: 'spam' } },
+    attributes,
+  });
+}
+
 async function findClient(businessId, clientId) {
   return Client.findOne({ where: { id: Number(clientId), business_id: businessId } });
 }
@@ -243,7 +256,7 @@ module.exports = {
   IN_PROGRESS, SOURCES, INTERACTION_KINDS, CURRENCIES, EMAIL_RE,
   blockClient, readChain, writeChain, broadcast,
   trimOrNull, normEmail, normPhoneDigits,
-  CLIENT_INCLUDE, findClient, loadClientWithIncludes, isAssignableMember, touchClient, serializeClients,
+  CLIENT_INCLUDE, findInboxThread, findClient, loadClientWithIncludes, isAssignableMember, touchClient, serializeClients,
   findExistingByContact,
   saleOwnerWhere,
 };

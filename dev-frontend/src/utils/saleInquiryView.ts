@@ -11,6 +11,12 @@ import type { SaleInboxItem } from '../services/sale';
 import type { TodoItem } from '../services/dashboard';
 import type { InquiryView } from '../components/QSale/ClientPanel';
 
+/** 이 줄의 메일 스레드 — 미등록 메일은 자기 자신(묶였으면 최신), 등록 고객은 그 고객의 최신 메일. 메일이 없으면 null */
+export function mailThreadIdOf(it: SaleInboxItem): number | null {
+  if (it.ref.kind === 'email_thread') return it.ref.id;
+  return Number((it.meta as { mail?: { thread_id?: number } })?.mail?.thread_id) || null;
+}
+
 export function inquiryViewOf(it: SaleInboxItem): InquiryView {
   return {
     // 원본 참조 — 패널이 **첫 액션에서 자동 등록**할 때 그대로 서버로 넘긴다.
@@ -28,6 +34,7 @@ export function inquiryViewOf(it: SaleInboxItem): InquiryView {
     canRegister: it.ref.kind !== 'conversation',
     emailVerified: !!(it.meta as { email_verified?: boolean })?.email_verified,
     openPath: it.open_path,
+    mailThreadId: mailThreadIdOf(it),
     threads: Array.isArray((it.meta as { threads?: unknown })?.threads)
       ? (it.meta as { threads: InquiryView['threads'] }).threads : undefined,
   };

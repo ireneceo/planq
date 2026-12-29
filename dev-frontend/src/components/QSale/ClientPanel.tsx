@@ -93,6 +93,8 @@ export interface InquiryView {
   emailVerified?: boolean;
   /** 원본 화면 경로 — [보기] 가 목록과 **같은 곳**으로 간다(경로를 화면마다 조립하지 않는다) */
   openPath: string;
+  /** 요약할 메일 스레드(utils/saleInquiryView.mailThreadIdOf) */
+  mailThreadId?: number | null;
   /** 같은 사람의 메일이 한 줄로 묶였으면 그 스레드들(최신순) — 2026-10-23 services/saleMailBundle */
   threads?: InboxThreadSummary[];
 }

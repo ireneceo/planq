@@ -27,10 +27,11 @@ import ClientAddDrawer from '../Clients/ClientAddDrawer';
 import { BulkBar, BulkBarLeft, BulkBarRight, BulkBtn, SelectToggle } from '../../pages/QProject/docs/bulkBarStyles';
 import ClientPanel from './ClientPanel';
 import { BulkCheck } from './SaleInboxBulk';
-import { InboxWhyTag, ThreadCountTag, previewDirection } from './SaleInboxBits';
+import MailSummaryBox from './MailSummaryBox';
+import { InboxPreviewLine, InboxWhyTag, ThreadCountTag } from './SaleInboxBits';
 import { useCandidateSignals } from './useCandidateCounts';
 import {
-  At, Center, DirMark, EmptyBox, EmptyDesc, EmptyTitle, ErrorBar, List, Preview, ReplyTag, Row, RowActions, RowBody, RowMain, RowTop, RowWrap, Title, Who,
+  At, Center, EmptyBox, EmptyDesc, EmptyTitle, ErrorBar, List, ReplyTag, Row, RowActions, RowBody, RowPane, RowMain, RowTop, RowWrap, Title, Who,
 } from './saleRowStyles';
 
 const PAGE = 100;
@@ -66,6 +67,7 @@ const InquiryCandidateList: React.FC<Props> = ({ businessId, q, onCounts, onRegi
   const [selectMode, setSelectMode] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [ask, setAsk] = useState<Act | null>(null);
+  const [sumFor, setSumFor] = useState<string | null>(null);   // 메일 요약을 펼친 줄(한 번에 하나)
 
   // 최신 값은 ref 로 — 소켓 신호로 다시 읽을 때 옛 검색어·옛 펼침에 굳지 않게
   const argsRef = useRef({ q, oldOpen, recentLimit: recent.limit, oldLimit: old.limit });
@@ -152,12 +154,12 @@ const InquiryCandidateList: React.FC<Props> = ({ businessId, q, onCounts, onRegi
 
   const renderRow = (it: SaleInboxItem) => {
     const who = whoOf(it);
-    const dir = previewDirection(it);
     const showEmail = !!it.email && it.email !== who;
     // 추정 회사는 대개 주소의 도메인 그대로다 — 주소에 이미 보이는 말은 또 적지 않는다
     const company = it.company && !(it.email || '').includes(it.company.name) ? it.company.name : null;
     const promote = () => { void run('promote', [it]); };
     const dismiss = () => { void run('dismiss', [it]); };
+    const toggleSum = () => setSumFor((v) => (v === it.id ? null : it.id));
     return (
       <RowWrap key={it.id}>
         <Row data-testid={`sale-candidate-row-${it.ref.id}`}>
@@ -180,9 +182,7 @@ const InquiryCandidateList: React.FC<Props> = ({ businessId, q, onCounts, onRegi
                 </Addr>
               )}
               {it.title && <Title><HighlightText text={it.title} query={q} /></Title>}
-              {it.preview
-                ? <Preview $lead={!it.title}>{dir && <DirMark $out={dir === 'outbound'}>{t(dir === 'outbound' ? 'inbox.dirOut' : 'inbox.dirIn') as string}</DirMark>}<HighlightText text={it.preview} query={q} /></Preview>
-                : !it.title && <Preview $muted>{t('inbox.noBody') as string}</Preview>}
+              <InboxPreviewLine it={it} q={q} />
             </RowBody>
           </RowMain>
           {!selectMode && (
@@ -191,11 +191,14 @@ const InquiryCandidateList: React.FC<Props> = ({ businessId, q, onCounts, onRegi
                 onClick={() => openRegister(it)}>{t('action.registerClient') as string}</ActionButton>
               {isPhone ? (
                 <OverflowMenu label={t('candidate.more') as string} data-testid={`sale-candidate-more-${it.ref.id}`} items={[
+                  { key: 'summary', label: t('mailSummary.title') as string, onClick: toggleSum, testId: 'sale-candidate-summary' },
                   { key: 'promote', label: t('candidate.promote') as string, onClick: promote, disabled: busy, testId: 'sale-candidate-promote' },
                   { key: 'dismiss', label: t('action.notInquiry') as string, onClick: dismiss, disabled: busy, testId: 'sale-candidate-dismiss' },
                 ]} />
               ) : (
                 <>
+                  <ActionButton tone="secondary" size="xs" aria-expanded={sumFor === it.id} data-testid={`sale-candidate-summary-${it.ref.id}`}
+                    title={t('mailSummary.openHint') as string} onClick={toggleSum}>{t('mailSummary.open') as string}</ActionButton>
                   <ActionButton tone="secondary" size="xs" disabled={busy} data-testid={`sale-candidate-promote-${it.ref.id}`}
                     onClick={promote}>{t('candidate.promote') as string}</ActionButton>
                   <ActionButton tone="secondary" size="xs" disabled={busy} data-testid={`sale-candidate-dismiss-${it.ref.id}`}
@@ -205,6 +208,9 @@ const InquiryCandidateList: React.FC<Props> = ({ businessId, q, onCounts, onRegi
             </Acts>
           )}
         </Row>
+        {sumFor === it.id && (
+          <RowPane data-testid={`sale-candidate-summary-pane-${it.ref.id}`}><MailSummaryBox businessId={businessId} threadId={it.ref.id} /></RowPane>
+        )}
       </RowWrap>
     );
   };

@@ -6,6 +6,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { tabStore } from '../../stores/tabStore';
+import MailSummaryBox from './MailSummaryBox';
 import InquiryMailHistory from './InquiryMailHistory';
 import InquiryThreadList from './InquiryThreadList';
 import type { InquiryView } from './ClientPanel';
@@ -55,6 +56,10 @@ const InquiryInfoBox: React.FC<{ businessId: number; inquiry: InquiryView }> = (
           </InquiryVia>
         )}
       </InquiryBox>
+      {/* 등록 고객 — 메일 이력은 아래 히스토리에 있으니 최신 메일의 요약만 붙인다(미등록 메일은 이력 안에 요약이 있다) */}
+      {inquiry.ref.kind !== 'email_thread' && !!inquiry.mailThreadId && (
+        <SummarySlot><MailSummaryBox businessId={businessId} threadId={inquiry.mailThreadId} /></SummarySlot>
+      )}
       {/* 같은 사람 메일이 묶인 줄이면 스레드 목록 → 고른 것의 이력(2026-10-23), 한 건이면 종전대로 */}
       {inquiry.ref.kind === 'email_thread' && inquiry.threads && inquiry.threads.length > 1 && (
         <InquiryThreadList businessId={businessId} threads={inquiry.threads} />
@@ -68,6 +73,7 @@ const InquiryInfoBox: React.FC<{ businessId: number; inquiry: InquiryView }> = (
 
 export default InquiryInfoBox;
 
+const SummarySlot = styled.div`margin-top: 10px;`;
 const SectionTitle = styled.h3`margin: 0; font-size: 0.8125rem; font-weight: 700; color: #475569;`;
 /** 문의 정보 — 고객 정보와 **성격이 다른 박스**다. 배경으로 구분해 "이건 지금 누른 그 건" 임을 말한다. */
 const InquiryBox = styled.section`

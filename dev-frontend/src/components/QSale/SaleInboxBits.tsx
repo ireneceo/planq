@@ -5,7 +5,8 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import type { SaleInboxItem, LostReason } from '../../services/sale';
 import ActionButton from '../Common/ActionButton';
-import { EmptyBox, EmptyTitle, EmptyDesc } from './saleRowStyles';
+import HighlightText from '../Common/HighlightText';
+import { DirMark, EmptyBox, EmptyTitle, EmptyDesc, Preview, SumMark } from './saleRowStyles';
 import LostReasonModal from './LostReasonModal';
 
 /** #450 — 이 행이 **왜** 상담에 있는가. 서버가 실은 판정(verdict)과 메일 폴더(mail_folder)만 읽는다
@@ -31,6 +32,22 @@ export function previewDirection(it: SaleInboxItem): 'inbound' | 'outbound' | nu
     : it.ref.kind === 'client' ? (it.meta?.mail as { direction?: string } | undefined)?.direction : null;
   return dir === 'inbound' || dir === 'outbound' ? dir : null;
 }
+
+/** 내용 한 줄 — 저장된 Cue 요약이 있으면 그 첫 줄, 없으면 마지막 메일 미리보기(누가 쓴 것인지 앞에 적는다 · 2026-10-23).
+ *  검색 중에는 원문을 보인다 — 걸린 낱말이 어디 있는지 보여야 한다. 상담·문의 후보 두 목록이 같이 쓴다. */
+export const InboxPreviewLine: React.FC<{ it: SaleInboxItem; q: string }> = ({ it, q }) => {
+  const { t } = useTranslation('qsale');
+  const sum = !q ? (it.meta?.ai_summary_line as string | undefined) : undefined;
+  if (sum) return <Preview $lead={!it.title} data-testid={`sale-row-summary-${it.id}`}><SumMark>{t('mailSummary.mark') as string}</SumMark>{sum}</Preview>;
+  if (!it.preview) return it.title ? null : <Preview $muted>{t('inbox.noBody') as string}</Preview>;
+  const dir = previewDirection(it);
+  return (
+    <Preview $lead={!it.title}>
+      {dir && <DirMark $out={dir === 'outbound'}>{t(dir === 'outbound' ? 'inbox.dirOut' : 'inbox.dirIn') as string}</DirMark>}
+      <HighlightText text={it.preview} query={q} />
+    </Preview>
+  );
+};
 
 export const InboxWhyTag: React.FC<{ it: SaleInboxItem }> = ({ it }) => {
   const { t } = useTranslation('qsale');

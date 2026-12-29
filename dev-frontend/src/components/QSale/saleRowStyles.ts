@@ -50,6 +50,13 @@ export const Preview = styled.div<{ $lead?: boolean; $muted?: boolean }>`
   line-height: 1.5;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 `;
+/** 미리보기 자리에 저장된 Cue 요약 첫 줄이 올 때의 앞 표지 */
+export const SumMark = styled.span`
+  display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 4px;
+  font-size: 0.6875rem; font-weight: 700; line-height: 1.5; background: #F0FDFA; color: #0F766E;
+`;
+/** 줄 아래로 펼치는 자리 — 카드 밖이라 카드는 움직이지 않는다 */
+export const RowPane = styled.div`width: 100%; margin: 4px 0 2px; box-sizing: border-box;`;
 export const RowActions = styled.div`
   display: flex; align-items: center; gap: 6px;
   justify-content: flex-end; flex-wrap: wrap;

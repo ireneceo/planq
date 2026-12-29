@@ -147,3 +147,13 @@ paths:
 - 프로젝트에 추가할 때 이미 있는 고객의 유형은 **바꾸지 않는다** — 응답 `client_kind`·`kind_kept` 로 화면이 알린다. 유형은 고객 정보에서만 바꾼다.
 - 고객·게스트 응답에 `kind` 를 싣지 않는다(`projectForClient` 가 지운다). 초대 토큰 조회만 `invitee_role: client|partner`.
 - 초대 메일·알림은 파트너에게 «고객으로» 라고 쓰지 않는다. 검사 `dev-backend/scripts/check-external-partner.js`.
+
+## 메일 요약 — Q mail 과 한 벌, 열기만 해서는 Cue 를 쓰지 않는다 (2026-12-29)
+
+> Irene: *"메일내용을 요약해서 볼 수 있게 해야 하는데 … 요약보기 버튼이라도 … 메일 제목이랑 어설픈 상단 문구만 좀 보고 아무것도 활용할 수 없었어."*
+
+- 만들기·재사용·저장은 `services/mailBrief.ensureThreadSummary` 한 곳(Q mail `/summarize` · Q sale `POST /inbox/thread/:id/summary`). 저장 칸은 `email_threads.ai_summary` 하나. 저장 시각 = 메일을 **읽은** 시각.
+- 목록 첫 줄은 `savedSummaryLines`(저장본 · 낡지 않은 것만 · AI 0) → `meta.ai_summary_line`. 그리는 것은 `SaleInboxBits.InboxPreviewLine` 한 벌, 펼침·패널은 `MailSummaryBox` 한 벌. 자동으로 만들지 않는다(메일 수만큼 Cue 가 나간다).
+- 볼 수 있는 스레드 = `saleCommon.findInboxThread`(볼 수 있는 메일함 · 스팸 제외). Q mail 이 꺼진 멤버에게는 요약도 없다.
+- 요약 신호는 `mail:updated {thread_id, summary_updated}` — 본문을 싣지 않는다.
+- 회귀 `node dev-backend/scripts/check-sale-mail-summary.js`(Cue 1회 씀).

@@ -32,8 +32,10 @@ async function buildMailRows(ids, meta, { userId = null } = {}) {
     // unread_count = 보는 사람 기준 0/1(services/mailRead — 화면이 같은 키를 읽는다)
     attributes: ['id', 'subject', 'last_message_at', 'last_message_preview', 'last_message_direction',
       (userId ? require('./mailRead').unreadAttribute(userId) : [literal('0'), 'unread_count']),
-      'reply_needed', 'reply_needed_reason', 'created_at'],
+      'reply_needed', 'reply_needed_reason', 'created_at', 'business_id'],
   });
+  // 저장된 Cue 요약의 첫 줄(있고 낡지 않은 것만) — 여기서 AI 를 부르지 않는다
+  const lines = threads.length ? await require('./mailBrief').savedSummaryLines(threads[0].business_id, threads.map((t) => t.id)) : new Map();
   return threads.map((t) => {
     const m = meta.get(t.id);
     // ★ #449 D5 — 웹폼 릴레이(no-reply@…)로 온 문의를 올리면 **상대 = 릴레이 주소**로 보였다.
@@ -61,6 +63,7 @@ async function buildMailRows(ids, meta, { userId = null } = {}) {
         webform: relay,
         // 메일 폴더 축(«지금 내 차례인가») — 이유 칩이 «답장함 · 상대 차례» 를 말할 근거(#450)
         mail_folder: m ? m.mail_folder : null,
+        ...(lines.has(Number(t.id)) ? { ai_summary_line: lines.get(Number(t.id)) } : {}),
       },
       open_path: `/mail?thread=${t.id}`,
     };

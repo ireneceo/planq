@@ -11,8 +11,8 @@
 //   그 대화에 링크가 붙고, 서버는 그 링크로 등록할 수 있다(2026-09-12 Irene: "채팅할 때 고객이 이메일 넣으면?").
 //   링크가 없는 순수 대화방(`ref.kind === 'conversation'`)에만 버튼을 숨긴다.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { InboxEmpty, InboxWhyTag, LostAskModal, ThreadCountTag, XIcon, previewDirection } from './SaleInboxBits';   // #450 이유 칩 · 빈 화면
-import { ErrorBar, Center, List, RowWrap, Row, RowMain, RowBody, RowTop, Who, ReplyTag, HandledTag, At, Title, Preview, RowActions, DirMark } from './saleRowStyles';
+import { InboxEmpty, InboxPreviewLine, InboxWhyTag, LostAskModal, ThreadCountTag, XIcon } from './SaleInboxBits';   // #450 이유 칩 · 빈 화면
+import { ErrorBar, Center, List, RowWrap, Row, RowMain, RowBody, RowTop, Who, ReplyTag, HandledTag, At, Title, RowActions, RowPane } from './saleRowStyles';
 import styled from 'styled-components';
 import { useInboxItemActions } from './useInboxItemActions';
 import { useTranslation } from 'react-i18next';
@@ -30,7 +30,7 @@ import ClientPanel from './ClientPanel';
 import { usePersonRemove } from './inboxPersonRemove';
 import { useSaleInboxBulk, BulkCheck } from './SaleInboxBulk';   // 여러 줄 골라 치우기·단계 바꾸기(2026-12-05)
 // 상담 한 줄 → 패널이 그리는 값. 확인 필요(Todo)도 **같은 변환**을 쓴다(베끼면 갈라진다)
-import { inquiryViewOf } from '../../utils/saleInquiryView';
+import { inquiryViewOf, mailThreadIdOf } from '../../utils/saleInquiryView';
 // 등록(+초대)도 한 벌 — 확인 필요(Todo)의 같은 버튼이 같은 함수를 부른다
 import LetterAvatar from '../Common/LetterAvatar';
 import HighlightText from '../Common/HighlightText';
@@ -47,6 +47,7 @@ import NextContactModal from './NextContactModal';
 import { useAuth } from '../../contexts/AuthContext';
 // 메모(댓글)는 별도 파일 — 이 파일이 800줄을 넘어 분리했다(god-file 가드)
 import SaleNoteThread from './SaleNoteThread';
+import MailSummaryBox from './MailSummaryBox';
 
 interface Props {
   businessId: number;
@@ -89,6 +90,7 @@ const SaleInboxList: React.FC<Props> = ({
   //   종료 가리기 기본 켜짐은 그대로다 — 판정은 서버가 한다(화면에서 거르면 목록 숫자와 갈라진다).
   // 메모 펼치기 — 행 **아래**에서 열린다(Irene: "리스트에서 메모보기 하면 리스트 아래 열려서")
   const [memoFor, setMemoFor] = useState<string | null>(null);
+  const [sumFor, setSumFor] = useState<string | null>(null);   // 메일 요약을 펼친 줄(한 번에 하나)
   // 메모 있음/없음을 **글자로도** 말한다 — 점(색)만으로는 색을 못 보는 사용자에게 전달되지 않고,
   // 마우스를 올린 사람에게도 이유가 보여야 한다. 폭에는 영향이 없다(title·aria-label).
   const memoHint = (it: { note_count?: number | null }) => {
@@ -172,7 +174,7 @@ const SaleInboxList: React.FC<Props> = ({
     joinRoom(`business:${businessId}`);
     const offs = ['message:new', 'mail:new', 'inbox:refresh', 'client:updated'].map((ev) => onSocket(ev, silentReload));
     // 메일이 고객에 붙었을 때만(bulk·client_id) — 읽음 같은 잦은 메일 신호로는 다시 읽지 않는다
-    offs.push(onSocket<{ bulk?: boolean; client_id?: number }>('mail:updated', (o) => { if (o && (o.bulk || o.client_id !== undefined)) silentReload(); }));
+    offs.push(onSocket<{ bulk?: boolean; client_id?: number; summary_updated?: boolean }>('mail:updated', (o) => { if (o && (o.bulk || o.summary_updated || o.client_id !== undefined)) silentReload(); }));
     return () => {
       offs.forEach((off) => off());
       if (reloadTimer.current) window.clearTimeout(reloadTimer.current);
@@ -313,6 +315,7 @@ const SaleInboxList: React.FC<Props> = ({
             const who = it.who || (t('inbox.unknownWho') as string);
             const busy = busyId === it.id;
             const memoOpen = memoFor === it.id;
+            const mailId = mailThreadIdOf(it);
             return (
               /* ★ 2026-09-14 2차 (Irene: *"메모가 열리는 모양 — 리스트와 별개로 아래에 회색 영역이
                  좌우 풀폭으로 열려. 리스트는 움직이지 않아."*)
@@ -350,12 +353,7 @@ const SaleInboxList: React.FC<Props> = ({
                         제목이 있을 때만 제목 줄을 그린다. 없으면 내용이 그 자리를 대신한다.
                         둘 다 없을 때만 "내용 없음" — 빈 줄로 두면 무엇이 없는 건지 알 수 없다. */}
                     {it.title && <Title><HighlightText text={it.title} query={q} /></Title>}
-                    {/* 메일 미리보기는 스레드의 **마지막 메일**이다 — 우리가 답했으면 우리 답장. 누가 쓴 것인지 앞에 적는다(2026-10-23 Irene) */}
-                    {it.preview
-                      ? <Preview $lead={!it.title}>{previewDirection(it) && (
-                        <DirMark $out={previewDirection(it) === 'outbound'}>{t(previewDirection(it) === 'outbound' ? 'inbox.dirOut' : 'inbox.dirIn') as string}</DirMark>
-                      )}<HighlightText text={it.preview} query={q} /></Preview>
-                      : !it.title && <Preview $muted>{t('inbox.noBody') as string}</Preview>}
+                    <InboxPreviewLine it={it} q={q} />
                   </RowBody>
                 </RowMain>
                 <StageSlot data-testid={`sale-inbox-stageslot-${it.id}`}>
@@ -394,6 +392,15 @@ const SaleInboxList: React.FC<Props> = ({
                   {/* ★ 2026-09-17 정정 — 위 주석은 **후보 칸이 있던 시절**의 것이고 지금은 거짓이다.
                       보관함 행에도 메모·일정·업무는 **그려진다**(후보 도입 전부터 그랬다).
                       감췄던 것은 «후보» 행이었고 그 칸은 없앴다. 사실과 다른 주석은 다음 사람을 속인다. */}
+
+                  {/* 요약 — 메일이 있는 줄만. 없는 줄은 같은 폭을 비워 둔다(단계 칸의 왼쪽 끝이 줄마다 같아야 한다) */}
+                  <SumBtn tone="secondary" size="xs" $off={!mailId} disabled={!mailId} aria-hidden={!mailId || undefined}
+                    aria-expanded={mailId ? sumFor === it.id : undefined}
+                    data-testid={mailId ? `sale-inbox-summary-${it.id}` : undefined}
+                    title={mailId ? (t('mailSummary.openHint') as string) : undefined}
+                    onClick={() => setSumFor((v) => (v === it.id ? null : it.id))}>
+                    {t('mailSummary.open') as string}
+                  </SumBtn>
 
                   {/* ① 보기 — **다른 화면으로 나간다**.
                       ★ 2026-09-14 2차 (Irene: *"[메일 보기]·[고객 상세 보기] 는 이름을 빼고
@@ -492,6 +499,9 @@ const SaleInboxList: React.FC<Props> = ({
               {/* ★ 메모는 **행 아래**에서 열린다 (Irene: "리스트에서 메모보기 하면 리스트 아래
                   열려서 메모 붙인거 나오게 해줘"). 나가지 않으니 목록의 맥락을 잃지 않는다.
                   카드 **밖**이라 좌우 풀폭이고, 카드 자체는 한 픽셀도 움직이지 않는다. */}
+              {mailId && sumFor === it.id && (
+                <RowPane data-testid={`sale-inbox-summary-pane-${it.id}`}><MailSummaryBox businessId={businessId} threadId={mailId} /></RowPane>
+              )}
               {memoOpen && (
                 <MemoPane data-testid={`sale-inbox-memo-pane-${it.id}`}>
                   <SaleNoteThread businessId={businessId} item={it} myUserId={myUserId}
@@ -699,6 +709,9 @@ const IconX = styled.button`
 
 /* [메모 N] — 공용 ActionButton 을 **상속**한다(규격을 다시 쓰지 않는다).
    좌측 정렬 이유는 위 호출부 주석 참조(5차). */
+const SumBtn = styled(ActionButton)<{ $off: boolean }>`
+  ${(p) => (p.$off ? 'visibility: hidden; @media (max-width: 640px) { display: none; }' : '')}
+`;
 const MemoBtn = styled(ActionButton)`
   justify-content: flex-start;
 `;

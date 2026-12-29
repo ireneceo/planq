@@ -14,6 +14,7 @@ const SIGNAL_KEYS = new Set([
   'id', 'thread_id', 'message_id', 'business_id', 'bulk', 'handled', 'unread', 'reply_needed', 'status',
   'rule_applied', 'rule_deleted', 'follow_up_days', 'assignee_user_id', 'issue_added', 'note_added', 'is_new_thread',
   'responsible_changed', 'viewers_changed',
+  'summary_updated',   // 요약이 새로 생겼다는 표시만(본문은 싣지 않는다) — 상담 목록이 자기 권한으로 다시 읽는다
 ]);
 function mailSignal(payload) {
   if (!payload || typeof payload !== 'object') return payload;

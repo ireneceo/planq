@@ -469,6 +469,18 @@ export const getInboxThreadMessages = async (businessId: number, threadId: numbe
   jx<{ thread_id: number; subject: string | null; items: InboxThreadMessage[]; has_more: boolean }>(
     await apiFetch(`/api/sale/${businessId}/inbox/thread/${threadId}/messages`));
 
+/** 메일 스레드 Cue 요약 — Q mail 과 한 벌(저장본). get 은 AI 를 부르지 않고, make 는 새 메일이 없으면 저장본을 준다. */
+export interface ThreadSummaryView {
+  has_summary: boolean; summary: string[]; suggestions: string[]; at: string | null;
+  /** 요약한 뒤 새 메일이 왔다 */
+  stale: boolean;
+}
+const threadSummaryUrl = (businessId: number, threadId: number) => `/api/sale/${businessId}/inbox/thread/${threadId}/summary`;
+export const getThreadSummary = async (businessId: number, threadId: number) =>
+  jx<ThreadSummaryView>(await apiFetch(threadSummaryUrl(businessId, threadId)));
+export const makeThreadSummary = async (businessId: number, threadId: number) =>
+  jx<ThreadSummaryView>(await apiFetch(threadSummaryUrl(businessId, threadId), { method: 'POST' }));
+
 export const purgeInboxItem = (businessId: number, kind: 'email_thread', id: number) =>
   apiFetch(`/api/sale/${businessId}/inbox/purge`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id }),

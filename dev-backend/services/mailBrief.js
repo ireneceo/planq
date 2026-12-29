@@ -264,9 +264,9 @@ function collectSituation(thread, messages, message) {
 //   @3 (2026-11-24): 받은 질문 메일의 할 일을 «없음 — 답변을 기다림» 으로 뒤집던 것 — 마지막 메일 방향·답장 필요를 넘기고 안전망.
 //   ※ 꼬리표 앞부분은 옛 모델 이름이지만 «지시문 판» 표지다 — 2026-12-21 모델을 gpt-6-luna 로 바꿀 때 일부러 그대로 뒀다(바꾸면 저장된 요약 전부를 다시 만든다).
 const SUMMARY_MODEL_TAG = 'gpt-4o-mini@3';
+const hasSavedSummary = (thread) => !!(thread.ai_summary && thread.ai_summary_at && thread.ai_summary_model === SUMMARY_MODEL_TAG);
 function savedSummaryFresh(thread, messages) {
-  if (!thread.ai_summary || !thread.ai_summary_at) return false;
-  if (thread.ai_summary_model !== SUMMARY_MODEL_TAG) return false;
+  if (!hasSavedSummary(thread)) return false;
   const at = new Date(thread.ai_summary_at).getTime();
   // ★ attributes 로 고른 created_at 은 인스턴스 속성으로 안 붙는다(m.created_at === undefined) — get() 으로 읽는다.
   //   모르면 «새 메일 있음» 으로 본다(저장본을 잘못 다시 쓰는 것보다 한 번 더 요약하는 쪽이 안전).
@@ -274,6 +274,71 @@ function savedSummaryFresh(thread, messages) {
     const c = typeof m.get === 'function' ? m.get('created_at') : m.created_at;
     return c != null && new Date(c).getTime() <= at;
   });
+}
+
+/**
+ * 목록 한 줄용 — 저장된 요약의 첫 줄(스레드 id → 글). **AI 를 부르지 않는다.** 낡은 것(요약 뒤 새 메일)은 싣지 않는다.
+ *   판정은 savedSummaryFresh 와 같은 값(메일마다 created_at ≤ 요약 시각 = MAX(created_at) ≤ 요약 시각) — 스레드 수와 무관하게 조회 2번.
+ *   ★ 부르는 쪽이 이미 «볼 수 있는 메일함» 으로 거른 id 만 넘긴다.
+ */
+async function savedSummaryLines(businessId, threadIds) {
+  const out = new Map();
+  const ids = [...new Set((threadIds || []).map(Number).filter(Boolean))];
+  if (!ids.length) return out;
+  const threads = await EmailThread.findAll({
+    where: { id: { [Op.in]: ids }, business_id: businessId, ai_summary: { [Op.ne]: null }, ai_summary_model: SUMMARY_MODEL_TAG },
+    attributes: ['id', 'ai_summary', 'ai_summary_at', 'ai_summary_model'],
+  });
+  if (!threads.length) return out;
+  const { fn, col } = require('sequelize');
+  const last = new Map((await EmailMessage.findAll({
+    where: { business_id: businessId, thread_id: { [Op.in]: threads.map((t) => t.id) } },
+    attributes: ['thread_id', [fn('MAX', col('created_at')), 'last_created']], group: ['thread_id'], raw: true,
+  })).map((r) => [Number(r.thread_id), r.last_created]));
+  for (const t of threads) {
+    if (!savedSummaryFresh(t, [{ created_at: last.get(Number(t.id)) }])) continue;
+    const line = summaryLines(t.ai_summary).summary[0];
+    if (line) out.set(Number(t.id), line.slice(0, 200));
+  }
+  return out;
+}
+
+/** 요약·이력이 읽는 메일 칸 — ensureThreadSummary·threadSummaryView 가 같이 쓴다 */
+const SUMMARY_MSG_ATTRS = ['from_name', 'from_email', 'direction', 'subject', 'body_text', 'body_html', 'created_at'];
+
+/**
+ * 스레드 요약 만들기 + 저장 — Q mail [요약] 과 Q sale [Cue 요약] 이 같이 쓴다(2026-12-29).
+ *   요약한 뒤로 새 메일이 없으면 저장본을 그대로 준다(AI 안 부름). language 를 주면 그 언어로 다시 만든다.
+ *   ★ 저장 시각은 **메일을 읽은 시각**이다 — AI 가 도는 동안 온 메일이 «반영됨» 으로 보이지 않게.
+ * @returns {{error:string} | {content:string, at:Date, reused:boolean}}
+ */
+async function ensureThreadSummary({ businessId, thread, language = null }) {
+  const readAt = new Date(); readAt.setMilliseconds(0);   // DB 는 초 단위(반올림) — 내림이면 같은 초에 온 메일은 «새 메일» 쪽(안전한 쪽)
+  const messages = await EmailMessage.findAll({
+    where: { thread_id: thread.id, business_id: businessId },
+    order: [['sent_at', 'ASC'], ['id', 'ASC']], attributes: SUMMARY_MSG_ATTRS,
+  });
+  if (!messages.length) return { error: 'no_messages' };
+  if (!language && savedSummaryFresh(thread, messages)) return { content: thread.ai_summary, at: thread.ai_summary_at, reused: true };
+  let lang = language;
+  if (!lang) {
+    const { Business } = require('../models');
+    const biz = await Business.findByPk(businessId, { attributes: ['default_language'] });
+    lang = biz?.default_language || 'ko';
+  }
+  const out = await require('./cue_orchestrator').summarizeThread(businessId, {
+    subject: thread.subject, threadText: threadTextFor(messages), language: lang, ...lastTurnOf(messages, thread),
+  });
+  if (out.error) return { error: out.error };
+  await thread.update({ ai_summary: out.content, ai_summary_at: readAt, ai_summary_model: SUMMARY_MODEL_TAG });
+  return { content: out.content, at: readAt, reused: false };
+}
+
+/** 저장된 요약을 화면 칸으로 — AI 안 부름. 없거나 옛 판이면 has_summary=false, 요약 뒤 새 메일이 있으면 stale. */
+async function threadSummaryView(businessId, thread) {
+  if (!hasSavedSummary(thread)) return { has_summary: false, summary: [], suggestions: [], at: null, stale: false };
+  const messages = await EmailMessage.findAll({ where: { thread_id: thread.id, business_id: businessId }, attributes: ['id', 'created_at'] });
+  return { has_summary: true, ...summaryLines(thread.ai_summary), at: thread.ai_summary_at, stale: !savedSummaryFresh(thread, messages) };
 }
 
 // 요약 원문 → 화면 칸. 줄 머리(SUMMARY_LABELS)로 가른다 — 옛 코드는 «다음|필요» 글자가 든 줄을 «다음 할 일» 로 옮겨
@@ -322,13 +387,20 @@ function lastTurnOf(messages, thread) {
   const lastDirection = m.direction === 'outbound' ? 'outbound' : 'inbound';
   return { lastFrom: lastFromOf(messages), lastDirection, replyNeeded: !!(thread && thread.reply_needed) && lastDirection === 'inbound' };
 }
+/** 메일 한 통의 글자 — 글자판이 비면(HTML 로만 온 메일) HTML 에서 뽑는다. Q sale 메일 이력도 이것을 쓴다. */
+function mailBodyText(m) {
+  if (String(m.body_text || '').trim()) return m.body_text;
+  return String(m.body_html || '').replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;/g, "'").replace(/&amp;/gi, '&')
+    .replace(/[ \t]+/g, ' ');
+}
 function threadTextFor(messages, { latestChars = 8000, otherChars = 1500, total = 14000 } = {}) {
   const parts = [];
   let used = 0;
   for (let i = messages.length - 1; i >= 0 && used < total; i -= 1) {
     const m = messages[i];
     const who = m.direction === 'outbound' ? '우리 팀' : (m.from_name || m.from_email || '상대');
-    const body = stripQuoted(m.body_text || m.subject || '').replace(/\s+/g, ' ').trim();
+    const body = stripQuoted(mailBodyText(m).trim() || m.subject || '').replace(/\s+/g, ' ').trim();
     const room = Math.min(i === messages.length - 1 ? latestChars : otherChars, total - used);
     const piece = `${who}: ${body.length > room ? `${body.slice(0, room)} …` : body}`;
     parts.unshift(piece);
@@ -390,6 +462,7 @@ async function buildBrief({ businessId, thread, language = 'ko', reuse = true })
 }
 
 module.exports = {
+  ensureThreadSummary, threadSummaryView, savedSummaryLines, mailBodyText,
   buildBrief, savedSummaryFresh, threadTextFor, lastFromOf, lastTurnOf, summaryLines, SUMMARY_MODEL_TAG, collectTrustSignals, collectLinks, collectSituation,
   findLinkMismatches, readAuthResult, domainOf, RISKY_EXT,
 };

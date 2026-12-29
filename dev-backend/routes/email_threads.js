@@ -1995,32 +1995,20 @@ router.post('/:businessId/email-threads/:id/summarize', // audit-exempt: AI 요�
       const businessId = Number(req.params.businessId);
       const thread = await accessibleThread(req);
       if (!thread) return errorResponse(res, 'thread_not_found', 404);
-      const msgs = await EmailMessage.findAll({
-        where: { thread_id: thread.id, business_id: businessId },
-        order: [['sent_at', 'ASC'], ['id', 'ASC']],
-        attributes: ['from_name', 'from_email', 'direction', 'subject', 'body_text', 'created_at'],
-      });
-      if (!msgs.length) return errorResponse(res, 'no_messages', 400);
-      // 2026-10-30 — 요약한 뒤로 새 메일이 없으면 저장된 요약을 그대로 준다(AI 다시 안 부름).
-      if (!(req.body || {}).language && require('../services/mailBrief').savedSummaryFresh(thread, msgs)) {
-        return successResponse(res, { ai_summary: thread.ai_summary, ai_summary_at: thread.ai_summary_at, reused: true });
-      }
-      const threadText = require('../services/mailBrief').threadTextFor(msgs);   // 최신 메일 우선(브리프와 한 벌)
-      const biz = await Business.findByPk(businessId, { attributes: ['default_language'] });
-      const language = (req.body || {}).language || biz?.default_language || 'ko';
-      const cueOrch = require('../services/cue_orchestrator');
-      const out = await cueOrch.summarizeThread(businessId, { subject: thread.subject, threadText, language, ...require('../services/mailBrief').lastTurnOf(msgs, thread) });
+      // 만들기·재사용·저장은 services/mailBrief 한 벌(Q sale [Cue 요약] 과 같은 함수) — 새 메일이 없으면 저장본을 준다(2026-10-30).
+      const out = await require('../services/mailBrief').ensureThreadSummary({ businessId, thread, language: (req.body || {}).language || null });
+      if (out.error === 'no_messages') return errorResponse(res, 'no_messages', 400);
       if (out.error === 'usage_limit_exceeded') return errorResponse(res, 'cue_usage_limit_exceeded', 429);
-      if (out.error === 'llm_unavailable') return errorResponse(res, 'ai_unavailable', 503);
-      const now = await saveThreadSummary(req, businessId, thread, out.content);
-      return successResponse(res, { ai_summary: out.content, ai_summary_at: now });
+      if (out.error) return errorResponse(res, 'ai_unavailable', 503);
+      if (!out.reused) broadcastMail(req, businessId, 'mail:updated', { thread_id: thread.id, summary_updated: true });
+      return successResponse(res, { ai_summary: out.content, ai_summary_at: out.at, ...(out.reused ? { reused: true } : {}) });
     } catch (err) { next(err); }
   }
 );
 async function saveThreadSummary(req, businessId, thread, content) {
   const now = new Date();
   await thread.update({ ai_summary: content, ai_summary_at: now, ai_summary_model: require('../services/mailBrief').SUMMARY_MODEL_TAG });
-  broadcastMail(req, businessId, 'mail:updated', { thread_id: thread.id, ai_summary: content, ai_summary_at: now });
+  broadcastMail(req, businessId, 'mail:updated', { thread_id: thread.id, summary_updated: true });
   return now;
 }
 
