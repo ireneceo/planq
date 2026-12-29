@@ -605,6 +605,7 @@ const ClientPanel: React.FC<Props> = ({
                 <ClientLinksSection
                   businessId={businessId}
                   clientId={cid}
+                  clientName={data.display_name || data.company_name || ''}
                   projects={data.projects || []}
                   onChanged={() => { void reload(); }}
                   onOpenTask={(id) => navigate(`/tasks?task=${id}`)}

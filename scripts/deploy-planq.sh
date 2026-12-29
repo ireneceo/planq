@@ -857,6 +857,9 @@ sync_database() {
   # 2026-12-28 고객 안내 메일(docs/CLIENT_NOTICE_MAIL_DESIGN.md) — client_notices·recipients·optouts 표 3개. 멱등.
   #   ★ 순서: PM2 reload 보다 먼저 — 작업자(clientNoticeWorker)가 켜지자마자 3초마다 이 표를 읽는다.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-client-notices.js 2>&1 | tail -5"
+  # 2026-12-29 연결 제안(docs/LINK_SUGGEST_DESIGN.md) — post_clients·link_suggest_dismissals 표 2개. 멱등.
+  #   ★ 순서: PM2 reload 보다 먼저 — 고객 상세·메일 패널이 이 표를 읽으므로 없으면 그 조회가 500.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-link-suggest.js 2>&1 | tail -4"
   # 2026-10-09 체험 중 결제 환불 요청(docs/TRIAL_REFUND_DESIGN.md) — payments 컬럼 6개 + 인덱스. 멱등.
   #   ★ 순서: PM2 reload 보다 먼저 — Payment 모델이 이 칸을 SELECT 하므로 없으면 결제 조회 전부 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-trial-refund.js 2>&1 | tail -10"

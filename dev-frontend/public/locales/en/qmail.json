@@ -1264,5 +1264,21 @@
     "tooMany": "Your drafts are full (100). Delete some from the drafts list.",
     "continueAsNew": "Continue as a new draft",
     "closeSaveFailed": "The last changes to the email you just closed couldn't be saved as a draft."
+  },
+  "linkSuggest": {
+    "ask": "Link this email to client “{{name}}”?",
+    "reason": {
+      "domain": "Same company address",
+      "name": "Same sender name"
+    },
+    "yes": "Link",
+    "no": "No",
+    "all": "Link all emails from this address",
+    "allTitle": "Link all emails from this address?",
+    "allMessage": "{{address}} will be added as a contact of client “{{name}}”. Past and future emails from this address will be linked to this client.",
+    "linked": "Linked to client “{{name}}”.",
+    "dismissed": "We won’t suggest “{{name}}” for this again.",
+    "undo": "Undo",
+    "failed": "Couldn’t save. Please try again in a moment."
   }
 }

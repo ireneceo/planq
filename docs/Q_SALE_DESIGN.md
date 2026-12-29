@@ -670,6 +670,7 @@ PageShell title={고객명 · 회사} [정식 고객] [단계 PlanQSelect ▾ �
 | **💬 채팅** | Q Talk 대화방 링크 / 게스트 링크 발급(guest_admin.js:47) | `conversations.client_id` · `guest_links.client_id` | `chat` · `guest` | unread |
 
 프로젝트 없이 견적을 보내고 싶다는 요구가 오면 → **프로젝트를 만든다**(계약 진행 모달의 "새 프로젝트" 가 30초). `posts.client_id` 를 새로 두는 안은 기각 — 문서 허브 키가 둘이 된다.
+(2026-12-29 D137 — 문서↔고객 이름표 `post_clients` 가 생겼지만 **접근 허브는 여전히 프로젝트 하나**다. 이름표는 어떤 읽기 술어에도 들어가지 않는다.)
 
 ### 6.2 되돌아오기의 실시간 — 각 원본 라우트의 기존 broadcast 를 듣는다
 

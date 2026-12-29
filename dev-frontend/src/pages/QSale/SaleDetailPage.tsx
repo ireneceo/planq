@@ -410,6 +410,7 @@ export default function SaleDetailPage() {
             <ClientLinksSection
               businessId={businessId as number}
               clientId={cid}
+              clientName={client.display_name || client.company_name || ''}
               projects={client.projects || []}
               onChanged={() => silentReload()}
               onOpenTask={(id) => navigate(`/tasks?task=${id}`)}

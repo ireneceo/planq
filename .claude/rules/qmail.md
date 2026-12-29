@@ -183,3 +183,7 @@ paths:
 > - **«보냈습니다» 는 실제로 나간 수만.** 발송 함수는 실패를 던지지 않고 `false`/`{status}` 로 돌려준다 — `.then(() => true)`·`await` 만 하고 성공으로 답하면 거짓이다
 >   (서명 요청·재알림·인증번호·초대 재발송이 그랬다). 서명 메일은 `services/signatureMailResult`, «발송을 끈 서버» 는 `emailService.mailSendingOff()` 로 실패와 가른다.
 > - 검사: `node dev-backend/scripts/check-mail-result.js`(가짜 전송기 — 실제 발송 0) · `run.js --suite mailsender`(회신 있음/없음 대조).
+
+## 연결 제안 (2026-12-29 · D137 · `docs/LINK_SUGGEST_DESIGN.md`)
+- 메일·문서를 고객에 **자동으로 붙이는 것은 메일 주소 완전일치(`mailLink`)뿐**이다. 이름·회사 도메인 단서는 `services/linkSuggest.js` 한 곳에서 판정하고 **묻기만** 한다. 단서·문턱 변경은 Fable.
+- 문서↔고객(`post_clients`, 문 `services/postClients.js`)은 이름표다 — 고객·멤버에게 문서를 열어 주는 데 쓰지 않는다. 검사 `check-link-suggest.js` · e2e `linksuggest`.

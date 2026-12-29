@@ -19,8 +19,9 @@
 //     노트는 만든 사람이 Q Note 에서 고객을 고른다(남의 개인 노트를 여기서 붙일 수 없다 — §5.8).
 //     정보는 등록 폼에서 적용 범위를 고객으로 고른다(여기서 scope 를 바꾸면 프로젝트 문서가 망가진다).
 //
-// ★ Q docs 글(Post)에는 고객 축이 없다(모델 재확인 2026-09-13). 그래서 Q docs 글은 여기 없다 —
-//   대상이 없는 버튼을 두면 눌러도 아무 일이 없는 컨트롤이 된다. 결정은 docs/FABLE_GATE_QUEUE.md 23번.
+// ★ 2026-12-29 (D137 · docs/LINK_SUGGEST_DESIGN.md) — Q docs 글도 고객에 붙는다: 표 post_clients.
+//   **이름표일 뿐**이라 붙여도 보는 사람은 그대로다(고객 본인에게도 안 열린다). 볼 수 없는 문서는 목록에 오지 않는다.
+//   아래 «연결 제안»(ClientLinkSuggestions)은 묻기만 한다 — 이름 단서로 저절로 붙이지 않는다.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { isTouchPrimary } from '../../utils/device';
@@ -28,16 +29,21 @@ import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
 import { fetchClientFiles, updateFileMeta, type ClientFileRow } from '../../services/files';
 import { tabStore } from '../../stores/tabStore';
+import { fetchClientPosts, linkPost, unlinkPost } from '../../services/linkSuggest';
+import ClientLinkSuggestions from './ClientLinkSuggestions';
+import { SuggestError } from '../Common/linkSuggestUi';
 import { orderProjectsForMe } from '../../utils/projectOrder';
 
 type ProjectRow = { id: number; name: string; status?: string; link_id?: number };
 type TaskRow = { id: number; title: string; status?: string };
-type Kind = 'task' | 'file' | 'project';
+type Kind = 'task' | 'file' | 'project' | 'post';
 type Candidate = { id: number; label: string };
 
 interface Props {
   businessId: number;
   clientId: number;
+  /** 확인창에 적을 고객 이름 */
+  clientName: string;
   /** 상세 응답의 projects (link_id 포함 — 연결을 푸는 문이 그 행 id 를 받는다) */
   projects: ProjectRow[];
   /** 연결이 바뀌면 부모가 상세·히스토리를 다시 읽는다 */
@@ -49,13 +55,16 @@ interface Props {
 }
 
 export default function ClientLinksSection({
-  businessId, clientId, projects, onChanged, onOpenTask, onOpenProject, canEdit = true,
+  businessId, clientId, clientName, projects, onChanged, onOpenTask, onOpenProject, canEdit = true,
 }: Props) {
   const { t } = useTranslation('qsale');
   const label = (key: string, dv: string) => t(key, { defaultValue: dv }) as string;
 
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [files, setFiles] = useState<ClientFileRow[]>([]);
+  // null = Q docs 를 볼 수 없는 사람 → 칸을 그리지 않는다
+  const [posts, setPosts] = useState<Array<{ id: number; title: string }> | null>(null);
+  const [failed, setFailed] = useState(false);
   // 읽기 전용 — 고객에 연결된 Q Note 회의록 · Q info 정보
   const [qnotes, setQnotes] = useState<Array<{ id: number; title: string }>>([]);
   const [infos, setInfos] = useState<Array<{ id: number; title: string }>>([]);
@@ -69,10 +78,10 @@ export default function ClientLinksSection({
   const timerRef = useRef<number | null>(null);
 
   const loadLinked = useCallback(async () => {
-    if (!businessId || !clientId) { setTasks([]); setFiles([]); setQnotes([]); setInfos([]); return; }
+    if (!businessId || !clientId) { setTasks([]); setFiles([]); setPosts(null); setQnotes([]); setInfos([]); return; }
     setLoading(true);
     try {
-      const [tr, fr, nr, ir] = await Promise.all([
+      const [tr, fr, nr, ir, pr] = await Promise.all([
         apiFetch(`/api/tasks/by-business/${businessId}?client_id=${clientId}&limit=100`)
           .then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetchClientFiles(businessId, clientId),
@@ -81,7 +90,9 @@ export default function ClientLinksSection({
           .then((r) => (r.ok ? r.json() : null)).catch(() => null),
         apiFetch(`/api/businesses/${businessId}/kb/documents?client_id=${clientId}&limit=50`)
           .then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetchClientPosts(businessId, clientId),
       ]);
+      setPosts(pr);
       setQnotes((Array.isArray(nr?.data) ? nr.data : [])
         .map((x: { id: number; title?: string | null }) => ({ id: Number(x.id), title: String(x.title || '') })));
       setInfos((Array.isArray(ir?.data) ? ir.data : [])
@@ -91,7 +102,7 @@ export default function ClientLinksSection({
         id: Number(x.id), title: String(x.title || ''), status: x.status,
       })));
       setFiles(fr);
-    } catch { setTasks([]); setFiles([]); setQnotes([]); setInfos([]); }
+    } catch { setTasks([]); setFiles([]); setPosts(null); setQnotes([]); setInfos([]); }
     finally { setLoading(false); }
   }, [businessId, clientId]);
 
@@ -133,6 +144,15 @@ export default function ClientLinksSection({
           .slice(0, 8));
         return;
       }
+      if (kind === 'post') {
+        const r = await apiFetch(`/api/posts?business_id=${businessId}&limit=20&q=${encodeURIComponent(query.trim())}`);
+        const j = r.ok ? await r.json().catch(() => null) : null;
+        const have = new Set((posts || []).map((x) => x.id));
+        setCands((Array.isArray(j?.data) ? j.data : [])
+          .map((x: { id: number; title?: string }) => ({ id: Number(x.id), label: String(x.title || '') }))
+          .filter((x: Candidate) => !have.has(x.id)).slice(0, 8));
+        return;
+      }
       const r = await apiFetch(`/api/projects?business_id=${businessId}`);
       const j = r.ok ? await r.json().catch(() => null) : null;
       const rows = Array.isArray(j?.data) ? orderProjectsForMe(j.data as Array<{ id: number; name?: string }>) : [];   // 별 먼저(2026-10-23)
@@ -144,7 +164,7 @@ export default function ClientLinksSection({
         .slice(0, 8));
     } catch { setCands([]); }
     finally { setSearching(false); }
-  }, [businessId, tasks, files, projects]);
+  }, [businessId, tasks, files, projects, posts]);
 
   // 입력은 250ms 모아서 친다 — 글자마다 서버를 때리지 않는다
   useEffect(() => {
@@ -158,7 +178,7 @@ export default function ClientLinksSection({
   //   ✓ 뱃지를 붙일 자리가 없고, 되돌리기는 바로 옆의 해제 버튼이다. 결과는 목록이 다시 그려지며 보인다.
   const link = async (kind: Kind, targetId: number) => {
     if (busy) return;
-    setBusy(true);
+    setBusy(true); setFailed(false);
     try {
       if (kind === 'task') {
         await apiFetch(`/api/tasks/by-business/${businessId}/${targetId}`, {
@@ -167,6 +187,8 @@ export default function ClientLinksSection({
         });
       } else if (kind === 'file') {
         await updateFileMeta(businessId, `direct-${targetId}`, { client_id: clientId });
+      } else if (kind === 'post') {
+        await linkPost(businessId, clientId, targetId, 'manual');
       } else {
         await apiFetch(`/api/projects/${targetId}/clients`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -174,13 +196,13 @@ export default function ClientLinksSection({
         });
       }
       await afterChange();
-    } finally { setBusy(false); }
+    } catch { setFailed(true); } finally { setBusy(false); }
   };
 
   // autosave-exempt: 위 link 와 같은 이유 — 해제도 액션 버튼이다(누르는 순간이 곧 결과).
   const unlink = async (kind: Kind, targetId: number, linkId?: number) => {
     if (busy) return;
-    setBusy(true);
+    setBusy(true); setFailed(false);
     try {
       if (kind === 'task') {
         await apiFetch(`/api/tasks/by-business/${businessId}/${targetId}`, {
@@ -189,18 +211,20 @@ export default function ClientLinksSection({
         });
       } else if (kind === 'file') {
         await updateFileMeta(businessId, `direct-${targetId}`, { client_id: null });
+      } else if (kind === 'post') {
+        await unlinkPost(businessId, clientId, targetId);
       } else if (linkId) {
         // ★ 고객 id 가 아니라 **연결 행 id**다 (DELETE /api/projects/:pid/clients/:linkId)
         await apiFetch(`/api/projects/${targetId}/clients/${linkId}`, { method: 'DELETE' });
       }
       await afterChange();
-    } finally { setBusy(false); }
+    } catch { setFailed(true); } finally { setBusy(false); }
   };
 
   const openAdd = (kind: Kind) => {
     if (adding === kind) { setAdding(null); setQ(''); setCands([]); return; } // 재클릭 토글
-    setAdding(kind); setQ(''); setCands([]);
-    void searchCands(kind, '');
+    // 찾기는 아래 입력 효과 한 곳이 한다 — 여기서도 부르면 목록이 떴다 사라졌다 다시 떠 그사이 누른 것이 헛눌린다
+    setAdding(kind); setQ(''); setCands([]); setSearching(true);
   };
 
   const group = (
@@ -305,6 +329,8 @@ export default function ClientLinksSection({
         tasks.map((x) => ({ id: x.id, label: x.title })), onOpenTask)}
       {group('file', label('links.files', '파일'),
         files.map((x) => ({ id: x.id, label: x.file_name })))}
+      {posts && group('post', label('links.posts', '문서'),
+        posts.map((x) => ({ id: x.id, label: x.title })), (id) => tabStore.openInNewTab(`/docs?post=${id}`))}
       {group('project', label('links.projects', '프로젝트'),
         projects.map((p) => ({ id: p.id, label: p.name, linkId: p.link_id })), onOpenProject)}
       {/* 아래 둘은 **읽기 전용**이다 — 연결은 각자의 정본 자리에서 한다(파일 상단 주석). */}
@@ -312,6 +338,11 @@ export default function ClientLinksSection({
         (id) => tabStore.openInNewTab(`/notes/${id}`))}
       {roGroup('info', label('links.infos', '정보'), infos,
         (id) => tabStore.openInNewTab(`/info?doc=${id}`))}
+      {failed && <SuggestError role="alert">{label('linkSuggest.failed', '연결하지 못했어요. 잠시 후 다시 해 주세요.')}</SuggestError>}
+      {canEdit && (
+        <ClientLinkSuggestions businessId={businessId} clientId={clientId} clientName={clientName}
+          refreshKey={(posts || []).map((x) => x.id).join(',')} onLinked={() => void afterChange()} />
+      )}
     </Wrap>
   );
 }

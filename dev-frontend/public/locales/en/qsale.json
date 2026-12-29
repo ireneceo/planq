@@ -490,15 +490,18 @@
       "file": "No linked files",
       "project": "No linked projects",
       "qnote": "No meeting notes linked to this client. Personal notes are not shown here.",
-      "info": "No info documents linked to this client."
+      "info": "No info documents linked to this client.",
+      "post": "No linked documents"
     },
     "search": {
       "task": "Find by task title",
       "file": "Find by file name",
-      "project": "Find by project name"
+      "project": "Find by project name",
+      "post": "Find by document title"
     },
     "qnotes": "Notes",
-    "infos": "Info"
+    "infos": "Info",
+    "posts": "Documents"
   },
   "note": {
     "noTarget": "Notes cannot be attached to this row.",
@@ -595,5 +598,26 @@
     "bulkPromoteTitle": "Send {{n}} {{n, plural(one: person; other: people)}} to Consultations?",
     "bulkPromoteBody": "They will appear in Consultations. The emails stay in Q mail.",
     "bulkDismissTitle": "Remove {{n}} {{n, plural(one: person; other: people)}} from Possible leads?"
+  },
+  "linkSuggest": {
+    "title": "Suggested links",
+    "hint": "Emails and documents that look like they belong to this client. Linking doesn’t change who can see them.",
+    "mail": "Email",
+    "post": "Document",
+    "recent": "Latest: {{subject}}",
+    "reason": {
+      "domain": "Same company address",
+      "name": "Same sender name",
+      "title": "Client name in the document title",
+      "body": "Client name in the document text",
+      "address": "Client email address in the document text"
+    },
+    "yes": "Link",
+    "no": "No",
+    "dismissed": "We won’t suggest this again.",
+    "undo": "Undo",
+    "failed": "Couldn’t save. Please try again in a moment.",
+    "allTitle": "Link all emails from this address?",
+    "allMessage": "{{address}} will be added as a contact of client “{{name}}”. Past and future emails from this address will be linked to this client."
   }
 }

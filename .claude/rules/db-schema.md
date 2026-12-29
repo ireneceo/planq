@@ -208,3 +208,6 @@ surface `drawer`(Q helper) / `talk`·`mail`(우측 패널 — 대상마다 1개,
 ## 검색광고 측정 표 (2026-12-29 · `docs/ads/GOOGLE_SEARCH_2W_DESIGN.md`)
 - `ad_keywords` 키워드 대장(코드 a01… ↔ 글자 · 유형 `default` = 그룹 기본 코드) · `ad_keyword_stats` 키워드별 노출·클릭·비용(보고서 올리기로만) · `landing_ad_events` 광고 랜딩에서 한 일(하루 해시 한 사람 × 그룹 × 키워드 × visit/engaged/cta_diag/cta_signup, 400일 보관) · `ad_spend.impressions`.
 - **그룹·캠페인 단가는 `ad_spend`, 키워드 단가는 `ad_keyword_stats`** — 두 표를 더하는 식을 만들지 않는다(같은 돈).
+
+## 연결 제안 표 (2026-12-29 · `docs/LINK_SUGGEST_DESIGN.md` · D137)
+- `post_clients` 문서↔고객 이름표(UNIQUE post_id+client_id · via manual/suggest) — **접근 술어에 넣지 않는다** · `link_suggest_dismissals` 연결 제안 [아니요] 기억(UNIQUE source_type+source_id+client_id). 마이그레이션 `migrate-link-suggest.js`.

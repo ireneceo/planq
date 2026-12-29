@@ -597,6 +597,9 @@ app.use('/api/member-roles', require('./routes/member_roles'));
 // ★ client_links 를 **먼저** 마운트한다 — `/:businessId/:clientId/qnotes` 같은 꼬리 경로가
 //   clients.js 의 `/:businessId/:id` 에 먼저 잡히면 안 된다(Express 는 순서대로 판정한다).
 app.use('/api/clients', require('./routes/client_links'));
+// 문서↔고객 이름표(`…/:clientId/posts`) · 연결 제안 — docs/LINK_SUGGEST_DESIGN.md
+app.use('/api/clients', require('./routes/link_suggest').posts);
+app.use('/api/link-suggest', require('./routes/link_suggest').suggest);
 // 초대·재발송·직접 관리 등록 — 고유 꼬리 경로만 든다(clients.js 와 겹치지 않음)
 app.use('/api/clients', require('./routes/client_invites'));
 app.use('/api/clients', require('./routes/clients'));

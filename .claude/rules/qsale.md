@@ -136,3 +136,7 @@ paths:
 - 받는 사람 검증은 `services/recipientResolve`·고르는 화면은 `Common/RecipientPicker` — 설문과 한 벌. 한도(월·하루·한 번·플랫폼 상한)는 `clientNoticeQuota` 한 곳, 버튼 주소 검사는 `clientNoticeUrl` 한 곳. 문서 공유 링크를 대신 만들지 않는다(사람이 누를 때만).
 - **수신 거부는 워크스페이스×주소**, 이 메일에만 걸린다(청구·서명은 계속 간다). `/notice/stop/:token` 은 **여는 것만으로 아무것도 바꾸지 않는다**(메일 보안 장치가 먼저 연다). 고객 화면·API 로 우리 쪽에서 거부를 풀 수 없다 — 받는 사람만 푼다.
 - 끄기 = `.env CLIENT_NOTICE_DISABLED=1`(전체) · `CLIENT_NOTICE_BLOCKED_WS=<번호,…>`(한 곳). 검사 `dev-backend/scripts/check-client-notice.js` · `--suite clientnotice`.
+
+## 연결 제안 (2026-12-29 · D137 · `docs/LINK_SUGGEST_DESIGN.md`)
+- 메일·문서를 고객에 **자동으로 붙이는 것은 메일 주소 완전일치(`mailLink`)뿐**이다. 이름·회사 도메인 단서는 `services/linkSuggest.js` 한 곳에서 판정하고 **묻기만** 한다. 단서·문턱 변경은 Fable.
+- 문서↔고객(`post_clients`, 문 `services/postClients.js`)은 이름표다 — 고객·멤버에게 문서를 열어 주는 데 쓰지 않는다. 검사 `check-link-suggest.js` · e2e `linksuggest`.

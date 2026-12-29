@@ -272,6 +272,7 @@ const SUITES = {
   eventmaterials: () => require('./canary-event-materials'),   // #411 일정 미팅자료 — 3폭·추가·떼기·«알릴까요» · 안 누르면 0건
   holidaycap: () => require('./canary-holiday-capacity'),   // #424 근무일·휴일 — Q task 가용시간 3폭·서버 일치·실시간
   salecandidates: () => require('./canary-sale-candidates'),   // 문의 후보 탭 — 3폭 단추 보임·처리·되돌리기·오래된 메일·빈 화면(2026-12-26 D107)
+  linksuggest: () => require('./canary-link-suggest'),   // 연결 제안 — 3폭 묻는 줄·연결·아니요·되돌리기·문서 연결(2026-12-29 D137)
   saleintake: () => require('./canary-sale-intake'),   // #449·#450 상담 유입 — 설정 카드·상담에 안 섞임·메일 표시·폰 문 3폭
   // 공유 받기 (#434 ①) — SW 캐시를 채워 같은 입구로: 파일→프로젝트 폴더(새 폴더) · 채팅→대화방 · 문서. 만든 것 정리.
   sharereceive: () => require('./canary-share-receive'),

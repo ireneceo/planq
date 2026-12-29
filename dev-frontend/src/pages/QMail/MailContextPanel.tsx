@@ -24,6 +24,7 @@ import CuePanelSection from '../../components/Common/CuePanelSection';
 import { PanelCueBody, setPanelTab } from '../../components/Common/PanelCueTabs';
 import { useChromeLocation } from '../../hooks/useChromeNav';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
+import MailLinkSuggestBar from './MailLinkSuggestBar';
 import { clientOptionLabel } from '../../utils/clientLabel';
 
 interface ThreadLite {
@@ -623,6 +624,7 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
             options={clientOptions} menuPlacement="top" />
         </AutoSaveField>
         {/* 2026-10-23 — 목록에 없으면 이 자리에서 추가하고 바로 이 메일에 붙인다(셀렉트 안에 넣지 않는다 — PlanQSelect 포털) */}
+        <MailLinkSuggestBar businessId={businessId} threadId={thread.id} clientId={clientId} onLinked={onLinked} />
         {!clientId && onAddClient && (
           <AddClientBtn type="button" onClick={onAddClient} data-testid="mail-context-add-client">
             {t('context.addClient') as string}

@@ -175,6 +175,8 @@ const SurveyRecipient = require('./SurveyRecipient');
 const ClientNotice = require('./ClientNotice');
 const ClientNoticeRecipient = require('./ClientNoticeRecipient');
 const ClientNoticeOptout = require('./ClientNoticeOptout');
+const PostClient = require('./PostClient');
+const LinkSuggestDismissal = require('./LinkSuggestDismissal');
 const SurveyRule = require('./SurveyRule');
 const QRecordAudit = require('./QRecordAudit');
 // ─── 주간 보고 (Weekly Review) ───
@@ -968,6 +970,8 @@ module.exports = {
   ClientNotice,
   ClientNoticeRecipient,
   ClientNoticeOptout,
+  PostClient,
+  LinkSuggestDismissal,
   SurveyRule,
   QRecordAudit,
   // P6 — 사용자 피드백
