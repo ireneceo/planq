@@ -48,7 +48,7 @@
     "secondaryEmailHint": "Used for recovery if you forget your username or primary email. Only verified addresses are active.",
     "defaultLanguage": "Default Language",
     "languagePlaceholder": "Select language",
-    "languageHint": "Used as the default for meeting translation",
+    "languageHint": "Your screens, notifications and emails use this language. It is also the default for meeting translation",
     "photo": "Photo",
     "photoAdd": "Add a photo",
     "photoChange": "Change photo",

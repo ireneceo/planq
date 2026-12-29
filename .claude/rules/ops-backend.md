@@ -50,6 +50,14 @@ paths:
 
 19. **근태 알림 `attendance` — 묻기만 한다 (2026-12-22 · D79 · `docs/ATTENDANCE_ARRIVAL_DESIGN.md`)** — 도착·퇴근 각각 (사람 × 워크스페이스)당 하루 1번, 종·푸시만. 신호는 위젯 요약과 폰이 뒤에서 하는 확인(`POST /api/widget/presence` · 설계 §9) 둘 — **숨은 탭의 /today 로 푸시하지 않는다**(켜 둔 사무실 PC). 자동 출근은 `visible=1&active=1`(방금 손댄 화면)만 · 자동 퇴근은 만들지 않는다. 원 IP 저장 0. 회귀 `node dev-backend/scripts/check-attendance-arrival.js`.
 
+## 알림·메일 문구는 받는 사람 언어로 (2026-12-29 박제 · 가드 `notifylang` 하드)
+
+- `notify`·`notifyMany` 의 title·body·ctaLabel 에 한국어 문자열을 바로 넣지 않는다 — `services/notifyCopy` 의 `tr('한국어', 'English')`·공용 버튼 `CTA.*` 를 준다(받는 사람마다 풀린다).
+  표에 있는 행위는 `titleSpec`. 사람이 쓴 글(업무명·댓글·사유·이름)은 번역하지 않는다.
+- 언어 정하는 곳: 계정 있음 = `users.language`(개인 프로필) · 계정 없는 주소 = `emailService.resolveRecipientLang`(계정 → 워크스페이스 기본 언어 → ko). **보내는 사람 화면 언어를 쓰지 않는다**(고객 링크 메일이 그랬다).
+- 플랫폼 관리자(우리 운영자)에게만 가는 알림은 한국어 그대로 — 호출 위에 `// notifylang-exempt: 까닭`.
+- 가드가 못 보는 것: 다른 파일 함수가 만들어 돌려준 문자열. 그런 문구는 영어 계정으로 실제 알림 행을 만들어 확인한다.
+
 ## 우리 문제로 AI 가 멈추면 관리자에게 바로 긴급 (2026-12-23 박제 · D83 · Fable 설계)
 
 > Irene *"api 토큰 다써서 안되는게 우리 문제면 관리자에게 빨리 알려야지. 긴급으로"* — 운영 잔액 0 으로 41분 멈춘 동안 알림 0건이었다.

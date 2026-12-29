@@ -626,7 +626,7 @@
     "sectionTitle": "Default Language",
     "sectionDesc": "Default language and work hours for the workspace. Affects when Cue auto-responds.",
     "defaultLanguage": "Default Language",
-    "defaultLanguageHint": "Can be changed later. If set to English, English label fields are hidden.",
+    "defaultLanguageHint": "Default language for emails to clients without a PlanQ account. Members get notifications and emails in the language set in their own profile. If set to English, English label fields are hidden.",
     "languageKo": "Korean",
     "languageEn": "English",
     "timezone": "Timezone",

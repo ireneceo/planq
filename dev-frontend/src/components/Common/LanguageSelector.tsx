@@ -14,9 +14,10 @@ interface LanguageSelectorProps {
 }
 
 const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = 'dropdown' }) => {
-  const { i18n } = useTranslation();
-  const { user } = useAuth();
+  const { t, i18n } = useTranslation('layout');
+  const { user, updateUser } = useAuth();
   const [open, setOpen] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   const currentLang = LANGUAGES.find(l => l.code === i18n.language) || LANGUAGES[0];
@@ -29,20 +30,32 @@ const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = 'dropdown
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
 
+  const applyLang = async (code: string) => {
+    await i18n.changeLanguage(code);
+    localStorage.setItem('i18nextLng', code);
+  };
+
   const handleSelect = async (code: string) => {
     setOpen(false);
     if (code === i18n.language) return;
-    await i18n.changeLanguage(code);
-    localStorage.setItem('i18nextLng', code);
+    const prev = i18n.language;
+    setSaveFailed(false);
+    await applyLang(code);
     if (user) {
+      // 이 값이 알림·메일 언어다 — 저장이 안 됐는데 화면만 바뀌면 «화면은 한국어, 메일은 영어» 가 된다. 실패하면 되돌린다.
       try {
         const { apiFetch } = await import('../../contexts/AuthContext');
-        await apiFetch(`/api/users/${user.id}`, {
+        const res = await apiFetch(`/api/users/${user.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ language: code })
         });
-      } catch { /* best-effort */ }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        updateUser({ language: code });
+      } catch {
+        await applyLang(prev);
+        setSaveFailed(true);
+      }
     }
   };
 
@@ -75,6 +88,7 @@ const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = 'dropdown
           </SidebarLeft>
           <Arrow $open={open}>&#x25BE;</Arrow>
         </SidebarToggle>
+        {saveFailed && <SaveError role="alert">{t('language.saveFailed')}</SaveError>}
         {open && (
           <SidebarDropdown $direction="up">
             {LANGUAGES.map(lang => (
@@ -151,6 +165,7 @@ const SidebarToggle = styled.button`
   &:hover { background: rgba(255, 255, 255, 0.08); color: #FFFFFF; }
 `;
 
+const SaveError = styled.div`padding: 2px 16px 8px; font-size: 0.75rem; line-height: 1.4; color: #FECACA;`;
 const SidebarLeft = styled.div`display: flex; align-items: center; gap: 10px;`;
 const SidebarLabel = styled.span`font-size: 0.8125rem; font-weight: 500; color: inherit;`;
 const FlagCircle = styled.span`font-size: 1rem; line-height: 1;`;

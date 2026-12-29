@@ -626,7 +626,7 @@
     "sectionTitle": "기본 언어",
     "sectionDesc": "워크스페이스의 기본 언어·근무시간 설정입니다. 고객 자동 응답 시간대에 영향을 줍니다.",
     "defaultLanguage": "기본 언어",
-    "defaultLanguageHint": "가입 후에도 변경 가능합니다. 영어로 바꾸면 영문 라벨 필드는 숨겨집니다.",
+    "defaultLanguageHint": "PlanQ 계정이 없는 고객에게 보내는 메일의 기본 언어입니다. 멤버는 각자 프로필에서 고른 언어로 알림과 메일을 받습니다. 영어로 바꾸면 영문 라벨 필드는 숨겨집니다.",
     "languageKo": "한국어",
     "languageEn": "English",
     "timezone": "타임존",

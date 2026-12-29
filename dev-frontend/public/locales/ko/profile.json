@@ -48,7 +48,7 @@
     "secondaryEmailHint": "아이디·이메일을 잊었을 때 복구용. 인증된 이메일만 활성됩니다.",
     "defaultLanguage": "기본 언어",
     "languagePlaceholder": "언어 선택",
-    "languageHint": "회의 시 번역 기본값으로 사용됩니다",
+    "languageHint": "화면·알림·메일이 이 언어로 나갑니다. 회의 번역의 기본값으로도 쓰입니다",
     "photo": "사진",
     "photoAdd": "사진 올리기",
     "photoChange": "사진 바꾸기",

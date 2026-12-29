@@ -383,5 +383,8 @@
     "switch": "Switch to this workspace",
     "back": "Back to my workspace",
     "hide": "Hide"
+  },
+  "language": {
+    "saveFailed": "Couldn't save the language, so it was switched back. Please try again."
   }
 }

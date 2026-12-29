@@ -43,7 +43,7 @@ export default function GuestLinkButton({ businessId, conversationId, clientName
   // 프로젝트 «보기 전용»(고객 지정 없음 · 대화 탭 없음, 2026-12-05) — 문의 허용 칸·메일 보내기·알림 신청자가 뜻이 없다.
   //   서버가 쓰기·고객을 강제로 끄므로 화면도 그 칸을 내지 않는다(눌러도 안 되는 칸을 두지 않는다).
   const viewOnly = scope === 'project_view';
-  const { t, i18n } = useTranslation('qtalk');
+  const { t } = useTranslation('qtalk');
   const api = endpoints || {
     list: `/api/conversations/${businessId}/${conversationId}/guest-links`,
     issue: `/api/conversations/${businessId}/${conversationId}/guest-links`,
@@ -181,7 +181,7 @@ export default function GuestLinkButton({ businessId, conversationId, clientName
       const r = await apiFetch(api.email(own.id), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         // expect_email — 확인창에 보여 준 주소. 그 사이 고객 이메일이 바뀌었으면 서버가 409 로 막는다.
-        body: JSON.stringify({ locale: (i18n.language || 'ko').startsWith('en') ? 'en' : 'ko', expect_email: recipient?.email || '' }),
+        body: JSON.stringify({ expect_email: recipient?.email || '' }),
       });
       const j = await r.json().catch(() => ({} as { success?: boolean; message?: string; data?: { to?: string } }));
       setConfirmMail(false);
