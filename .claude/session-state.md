@@ -34,7 +34,8 @@
 - 검사: `scripts/checks/receipt-day-kst.js` 13/13(옛 코드 6/13) · 홈택스 64/0 · 메일 18종×2 · 가드 0 · 빌드 0 · 화면 3폭. 확인용 INV-2026-1201(ws6)
 - 남은 것(별건, 대기열): 청구서 발행일 `invoices.issued_at` 은 목록·PDF·통계가 UTC 날짜 — 새벽 발송분이 회계용 엑셀과 하루 다름. Fable 설계 필요 · 운영 반영: 다음 배포 때
 
-### 답 기다림 — nginx 연결당 1000번 제한 풀기 명령 2줄(개발·운영) · 방 944736b4 · 답이 오면: `node` http2 로 dev·운영 3000번 GOAWAY 0 확인 → 이 절을 ✅ 로
+### ✅ 메일 초안 링크 «Failed to fetch» — nginx 적용까지 끝 (방 944736b4 · 2026-12-29)
+- nginx: Irene 실행 → dev·운영 연결 하나로 3000번 끊김 0, 크롬 5000번씩 실패 0(적용 전엔 둘 다 1000번째에 끊김)
 - [재발 3번째] 메일 초안 링크 «Failed to fetch» (2026-12-29 · [Fable] 원인 판정 · [Opus] 구현 · 완료는 자체 검증, Fable 미검증)
 - Fable 원인 판정: nginx 가 HTTP/2 연결을 1000번째 요청에서 닫는 순간 겹친 요청을 크롬이 버림 + `apiFetch` 가 진행 중 12개 이상이면 재시도 안 함 — 지난 고침이 안 먹힌 이유: 두 번 다 속도(DB·중복 요청)를 고쳤고 실패율은 안 쟀음. 관문·백엔드·서비스워커 탓 아님
 - 고침: `takeBurstRetry`(조회 1번 · 10초 8건) · 메일 화면 오류 문구 ko/en(`mailNetError`) · `scripts/apply-nginx-keepalive.sh`. 규칙 `ops-frontend.md` 끝
