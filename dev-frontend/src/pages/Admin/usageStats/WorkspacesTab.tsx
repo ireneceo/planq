@@ -72,8 +72,8 @@ export default function WorkspacesTab({ days, scope }: { days: number; scope: Sc
     };
   }, [rows]);
 
-  // 오늘 접속한 사람 줄 → 그 워크스페이스 멤버 표를 열고 그 자리로 내려간다(표는 아래쪽에 있다)
-  const openFromToday = useCallback((id: number) => {
+  // 멤버 표는 «오늘 접속한 사람» 보다 아래, 워크스페이스 표보다 위에 열린다 — 어느 쪽에서 눌러도 그 자리로 데려간다
+  const openMembers = useCallback((id: number) => {
     setOpen(id);
     window.requestAnimationFrame(() => document.querySelector('[data-testid="us-members"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }, []);
@@ -85,7 +85,7 @@ export default function WorkspacesTab({ days, scope }: { days: number; scope: Sc
       <Note>{data?.tracking_started ? t('usageStats.ws.note', { started: data.tracking_started }) : t('usageStats.ws.noteNoData')}</Note>
       {err && <ErrLine>{err}</ErrLine>}
       <OnlineCard onData={setOnline} />
-      <TodayPeople days={days} scope={scope} open={open} onOpen={openFromToday} />
+      <TodayPeople days={days} scope={scope} open={open} onOpen={openMembers} />
       {/* 그래프는 하루로는 선이 안 된다 — «오늘» 을 골라도 7일로 그린다 */}
       {data?.tracking_started && <TrendPanel days={Math.max(7, days)} scope={scope} />}
       {loading && !data ? <Dim>{t('usageStats.loading')}</Dim> : !data || rows.length === 0 ? (
@@ -130,7 +130,7 @@ export default function WorkspacesTab({ days, scope }: { days: number; scope: Sc
             </Head>
             {rows.map((r) => (
               <RowBtn key={r.business_id} type="button" $cols={COLS} $narrow={NARROW_COLS} $on={open === r.business_id}
-                onClick={() => setOpen(open === r.business_id ? null : r.business_id)} data-testid={`us-ws-row-${r.business_id}`}>
+                onClick={() => (open === r.business_id ? setOpen(null) : openMembers(r.business_id))} data-testid={`us-ws-row-${r.business_id}`}>
                 <Who>
                   <Key $muted={r.deleted} title={label(r)}>
                     {label(r)}
