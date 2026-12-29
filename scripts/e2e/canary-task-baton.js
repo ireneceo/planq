@@ -180,7 +180,10 @@ async function runFix(browser, vp, ctx) {
 /** ⑦ (2026-12-28) 긴 이름 4개 사슬 — 이름이 끝까지 보이고 가로 스크롤·기호가 없다. 화면이 받는 응답만 바꾼다(DB 에 쓰지 않는다).
  *   패널은 폭을 끌어 바꾸는 것이라 흐름 상자의 폭을 직접 좁혀 가며 잰다. 빨리: BATON_ONLY=flow */
 const LONG = [['리뉴얼 개발 완료', '아이린', 'in_progress'], ['최종 디렉팅', '윤도연', 'not_started'], ['고도화·연동 반영', '홍진호', 'not_started'], ['테스트 결과·수정 요청서 전달', '안혜숙', 'not_started']];
-const longFlow = (id) => ({ current: `t${id}`, truncated: false, can_edit: true, from: null, slip: null,
+const longFlow = (id) => ({ current: `t${id}`, truncated: false, can_edit: true, from: null,
+  // 순서 어긋남 상자(2026-12-29) — 긴 이름·담당·마감·단추가 다 있는 줄 + 볼 수 없는 줄
+  slip: { task: { id, title: '지금 업무', status: 'in_progress', start_date: null, due_date: null, assignee: { id: 1, name: '아이린' } }, reason: 'started_early', can_revert: true, can_postpone: false, suggest_start: null,
+    blockers: [{ id: id + 9, title: '[마이페이지] 테스트 결과·수정 요청서 전달과 자료 정리', status: 'in_progress', due_date: '2026-12-29', assignee: { id: 2, name: '이디자/Renamed' }, is_mine: false, can_nudge: true, nudged_at: null }, { hidden: true }] },
   nodes: LONG.map(([title, name, status], i) => ({ key: `t${id + i}`, id: id + i, hidden: false, title: `[마이페이지] ${title}`, status, done: false, canceled: false, assignee: { id: i + 1, name }, baton_state: i === 1 ? 'slip' : null })),
   edges: [0, 1, 2].map((i) => ({ from: `t${id + i}`, to: `t${id + i + 1}` })) });
 const flowRead = (page, w) => page.evaluate((w) => {
@@ -190,15 +193,36 @@ const flowRead = (page, w) => page.evaluate((w) => {
   const hitIn = (el, x, y) => { const h = document.elementFromPoint(x, y); return !!h && (h === el || el.contains(h)); };
   const titles = rows.map((n) => n.querySelector('[data-testid=baton-flow-title]'));
   const ends = titles.map((t) => { const g = document.createRange(); g.selectNodeContents(t); const l = [...g.getClientRects()].pop(); return hitIn(t, l.right - 3, l.top + l.height / 2); });
+  const nodeLeft = Math.round(titles[0]?.getBoundingClientRect().left);
+  // 어긋남 상자 — «앞» 이 이름과 같은 줄 · 이름·담당 줄의 왼쪽이 위 목록 이름과 같음 · 끝까지 보임 · 단추가 상자 안
+  const box = f.querySelector('[data-testid^=baton-slip-][data-reason]') || document.querySelector('[data-testid^=baton-slip-][data-reason]');
+  const bad = [];
+  const blockers = box ? [...box.querySelectorAll('[data-testid=baton-slip-blocker]')] : [];
+  if (blockers.length !== 2) bad.push(`줄 ${blockers.length}`);
+  const lines = (el) => { const g = document.createRange(); g.selectNodeContents(el); return [...g.getClientRects()]; };
+  for (const k of blockers) {
+    const [s, t, m] = ['side', 'title', 'meta'].map((n) => k.querySelector(`[data-testid=baton-slip-${n}]`));
+    const L = lines(t);
+    if (Math.abs(lines(s)[0].bottom - L[0].bottom) > 4) bad.push(`앞이 다른 줄 ${Math.round(L[0].bottom - lines(s)[0].bottom)}`);
+    for (const e of [t, m].filter(Boolean)) {
+      if (Math.abs(e.getBoundingClientRect().left - nodeLeft) > 1) bad.push(`왼쪽 선 ${Math.round(e.getBoundingClientRect().left - nodeLeft)}`);
+      const l = lines(e).pop(); e.scrollIntoView({ block: 'center' }); const l2 = lines(e).pop() || l;
+      if (!hitIn(e, l2.right - 3, l2.top + l2.height / 2)) bad.push('글 끝 안 보임');
+    }
+    const n = k.querySelector('button[data-testid=baton-fix-nudge]');
+    if (n) { const r = n.getBoundingClientRect(); const c = box.getBoundingClientRect(); const tr = t.getBoundingClientRect(); if (r.right > c.right || (r.left < tr.right && r.top < tr.bottom)) bad.push('단추 자리'); }
+  }
+  if (blockers.length && !box.querySelector('[data-testid=baton-fix-nudge]')) bad.push('단추 없음');
+  f.scrollIntoView({ block: 'center' });
   const x = f.querySelector('[data-testid^=baton-unlink-]'); const xr = x && x.getBoundingClientRect();
-  return { w: Math.round(f.getBoundingClientRect().width), rows: rows.length, ends, left: new Set(titles.map((t) => Math.round(t.getBoundingClientRect().left))).size,
+  return { bad, w: Math.round(f.getBoundingClientRect().width), rows: rows.length, ends, left: new Set(titles.map((t) => Math.round(t.getBoundingClientRect().left))).size,
     over: Math.max(...[f, ...f.querySelectorAll('*')].map((e) => (getComputedStyle(e).display === 'inline' ? 0 : e.scrollWidth - e.clientWidth - (e.offsetWidth - e.clientWidth)))),
     marks: /[○●✔✕→↓!]/.test(f.textContent), slip: (rows[1]?.textContent || '').match(/순서 어긋남|Out of order/)?.[0],
     x: x ? { op: getComputedStyle(x).opacity, w: Math.round(xr.width), h: Math.round(xr.height), hit: hitIn(x, xr.left + xr.width / 2, xr.top + xr.height / 2) } : null, h: Math.round(f.getBoundingClientRect().height) };
 }, w);
 async function checkLongFlow(browser, id) {
   const only = process.env.BATON_VP;   // 한 폭만: BATON_VP=desktop
-  for (const vp of [{ name: 'phone360', width: 360, height: 780, isMobile: true, hasTouch: true }, ...WIDTHS].filter((v) => !only || v.name === only)) {
+  for (const vp of [{ name: 'phone360', width: 360, height: 780, isMobile: true, hasTouch: true }, ...WIDTHS, { name: 'laptop', width: 1280, height: 800 }].filter((v) => !only || v.name === only)) {
     const page = await open(browser, vp, 'owner', '/tasks');
     let limited = 0; page.on('response', (r) => { if (r.status() === 429) limited += 1; });
     await page.setRequestInterception(true);
@@ -225,7 +249,7 @@ async function checkLongFlow(browser, id) {
       const own = (await flowRead(page, 0)).w;
       for (const w of [0, 300, 419, 460, 520].filter((n) => n < own)) {
         const r = await flowRead(page, w);
-        const ok = r.rows === 4 && r.ends.every(Boolean) && r.left === 1 && r.over <= 1 && !r.marks && r.slip === (lang === 'en' ? 'Out of order' : '순서 어긋남') && r.x && r.x.op === '1' && r.x.hit && r.x.w >= 32 && r.x.h >= 40;
+        const ok = !r.bad.length && r.rows === 4 && r.ends.every(Boolean) && r.left === 1 && r.over <= 1 && !r.marks && r.slip === (lang === 'en' ? 'Out of order' : '순서 어긋남') && r.x && r.x.op === '1' && r.x.hit && r.x.w >= 32 && r.x.h >= 40;
         out(ok, `${vp.name} ${lang} 긴 이름 목록 ${JSON.stringify(r)}`);
         await shot(page, `flow-${vp.name}-${lang}-${r.w}`);
       }

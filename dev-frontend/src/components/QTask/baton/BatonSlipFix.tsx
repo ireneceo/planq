@@ -58,24 +58,36 @@ const BatonSlipFix: React.FC<Props> = ({ slip, onOpenTask, inTask }) => {
         </TitleBtn>
       )}
       <Reason data-testid="baton-slip-reason">{reason}</Reason>
-      {slip.blockers.map((b, i) => (
-        <Blocker key={b.id ?? `h${i}`}>
-          <BlockerText>
-            <em>{t('baton.flow.prev')}</em>
-            {b.hidden || !b.id ? t('baton.flow.hidden') : (
-              <Link type="button" onClick={() => onOpenTask(b.id!)}>{b.title}</Link>
-            )}
-            {!b.hidden && <small>{[b.assignee?.name, status(b.status), b.due_date ? t('popout.due', { date: formatDay(b.due_date) }) : null].filter(Boolean).join(' · ')}</small>}
-          </BlockerText>
-          {b.is_mine && b.id
-            ? <ActionButton tone={nudgeTone} size="xs" onClick={() => onOpenTask(b.id!)}>{t('baton.fix.openMine')}</ActionButton>
-            : b.can_nudge && b.id && (
-              b.nudged_at || nudged.includes(b.id)
-                ? <Sent>{t('baton.fix.sent')}</Sent>
-                : <ActionButton tone={nudgeTone} size="xs" disabled={busy} data-testid="baton-fix-nudge" onClick={() => void run({ action: 'nudge', prev_task_id: b.id! })}>{t('baton.fix.nudge')}</ActionButton>
-            )}
-        </Blocker>
-      ))}
+      {slip.blockers.length > 0 && (
+        <Blockers>
+          {slip.blockers.map((b, i) => {
+            const act = b.is_mine && b.id
+              ? <ActionButton tone={nudgeTone} size="xs" onClick={() => onOpenTask(b.id!)}>{t('baton.fix.openMine')}</ActionButton>
+              : b.can_nudge && b.id ? (
+                b.nudged_at || nudged.includes(b.id)
+                  ? <Sent>{t('baton.fix.sent')}</Sent>
+                  : <ActionButton tone={nudgeTone} size="xs" disabled={busy} data-testid="baton-fix-nudge" onClick={() => void run({ action: 'nudge', prev_task_id: b.id! })}>{t('baton.fix.nudge')}</ActionButton>
+              ) : null;
+            const who = [b.assignee?.name, status(b.status)].filter(Boolean).join(' · ');
+            return (
+              <Blocker key={b.id ?? `h${i}`} data-testid="baton-slip-blocker">
+                <Side data-testid="baton-slip-side">{t('baton.flow.prev')}</Side>
+                <BlockerBody>
+                  {b.hidden || !b.id
+                    ? <span data-testid="baton-slip-title">{t('baton.flow.hidden')}</span>
+                    : <Link type="button" data-testid="baton-slip-title" onClick={() => onOpenTask(b.id!)}>{b.title}</Link>}
+                  {!b.hidden && (who || b.due_date) && (
+                    <Meta data-testid="baton-slip-meta">
+                      {who}{who && b.due_date ? ' · ' : ''}{b.due_date && <NoBreak>{t('popout.due', { date: formatDay(b.due_date) })}</NoBreak>}
+                    </Meta>
+                  )}
+                </BlockerBody>
+                {act && <Act>{act}</Act>}
+              </Blocker>
+            );
+          })}
+        </Blockers>
+      )}
       {(slip.can_revert || slip.can_postpone) && (
         <Row>
           {slip.can_revert && (
@@ -103,7 +115,7 @@ const BatonSlipFix: React.FC<Props> = ({ slip, onOpenTask, inTask }) => {
 export default BatonSlipFix;
 
 const Card = styled.div`
-  margin-top: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+  margin-top: 8px; padding: 10px 7px; display: flex; flex-direction: column; gap: 8px;
   background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px;
 `;
 const Reason = styled.div`font-size: 0.8125rem; font-weight: 600; color: #B91C1C; line-height: 1.4;`;
@@ -114,15 +126,28 @@ const TitleBtn = styled.button`
   small { font-size: 0.71875rem; color: #64748B; }
   &:hover b { color: #0F766E; }
 `;
-const Blocker = styled.div`display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0;`;
-const BlockerText = styled.div`
-  flex: 1 1 180px; min-width: 0; font-size: 0.75rem; color: #475569; line-height: 1.5; overflow-wrap: anywhere;
-  em { font-style: normal; font-weight: 600; color: #0F766E; margin-right: 6px; }
-  small { margin-left: 6px; font-size: 0.71875rem; color: #64748B; }
+/* 위 목록(TaskFlowLine 의 nodeInner)과 같은 칸 — «앞» 28px · 이름 + 그 아래 담당·상태 · 단추.
+   접힘 기준은 이 묶음의 폭 — Card 에 걸면 안의 날짜 고르기 기준점이 바뀔 수 있다 */
+const Blockers = styled.div`display: flex; flex-direction: column; gap: 8px; container: batonslip / inline-size;`;
+const Blocker = styled.div`
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; min-width: 0;
+  @container batonslip (max-width: 419px) { grid-template-columns: 28px minmax(0, 1fr); row-gap: 6px; }
+`;
+const Side = styled.span`font-size: 0.6875rem; font-weight: 600; white-space: nowrap; color: #64748B;`;
+const BlockerBody = styled.div`
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0;
+  font-size: 0.8125rem; color: #475569; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere;
 `;
 const Link = styled.button`
-  display: inline; padding: 0; border: none; background: transparent; font: inherit; font-weight: 600; color: #0F172A; cursor: pointer; text-align: left;
+  display: block; max-width: 100%; padding: 0; border: none; background: transparent; font: inherit; font-weight: 600; color: #0F172A; cursor: pointer; text-align: left;
+  word-break: inherit; overflow-wrap: inherit;
   &:hover { color: #0F766E; text-decoration: underline; }
+`;
+const Meta = styled.span`font-size: 0.75rem; color: #64748B;`;
+const NoBreak = styled.span`white-space: nowrap;`;
+const Act = styled.div`
+  align-self: center;
+  @container batonslip (max-width: 419px) { grid-column: 2; justify-self: start; }
 `;
 const Row = styled.div`display: flex; flex-wrap: wrap; align-items: center; gap: 6px;`;
 const PickLabel = styled.span`font-size: 0.75rem; color: #475569;`;
