@@ -1,3 +1,8 @@
+### ✅ 화면 고침 3개 — 타임라인 달 이름 · 채팅 «+» 저절로 닫힘 · 노트 글 시작 자리 (방 c4e18e11 · 2026-12-29 · [Opus] · ae4fdda34 · d3eceea0a · «+» 커밋 · Fable 안 씀 — 화면 · [검증 전])
+- 노트: 이름·▾·배지·시각은 글 위 줄(`transcriptRow.tsx` `SpeechMeta`). 규칙 `qnote.md` 끝, 검사 `--suite qnoteleft`
+- «+»: `popoverAnchor` 한 곳 — 공용 메뉴 전부에 적용. 규칙 `ui-overlays.md` 끝, 검사 `--suite chatplusstay` · 타임라인 검사 `--suite timelineticks`
+- 묶음 검증에서 볼 것: `dropdowns`·`recmulti`·`qnotefollow`, 폰 키보드가 올라온 채 «+»(실기기 확인 못 함) · 운영 반영: 다음 배포 때
+
 ### ✅ 창구 «안내» 겹친 버튼 정리 · Q sales 메일 요약 (방 96fa7599 · 2026-12-29 · [Opus] · a30f9f4af · da78a86c1 · Fable 안 씀 — 기존 권한 판정 재사용, 자체 검증)
 - 창구: 안내 탭의 확인 띠·[문의하기][상담 예약] 없앰, 비면 대표에게만 «페이지 꾸미기» 카드(`auth-check.editUrl`). 규칙 `guest-links.md` 끝
 - 메일 요약: 목록 첫 줄·[요약] 펼침·우측 패널, Q mail 과 저장본 한 벌, 자동으로 만들지 않음. 규칙 `qsale.md` 끝, 검사 `check-sale-mail-summary.js`(Cue 1회)
