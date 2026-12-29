@@ -1,3 +1,14 @@
+### 답 기다림 — 요금 안내의 «녹음 시간» 도 «받아쓰기 시간» 으로 바꿀까요? (방 28dae128 · 2026-12-29 · [Opus] · Fable 안 씀 — 문구)
+- 왜: Q note 화면은 «받아쓰기» 로 다 바꿨는데 요금표·충전 상품 이름·한도 안내·알림 메일·소개 글은 아직 «녹음 시간» 이라고 부른다
+- 답이 오면: 예 → `.claude/plans/qmy85iqmu.md` 3묶음(`scripts/lib/guard-plan-copy.js`·관련 시험 글자도 같이, 이미 저장된 결제 기록의 상품 이름은 그대로) + 데스크탑 앱 확인 창(`desktop/src/capture.js` «녹음 시작» — 바꾸면 `startModal.mode.onlineHintDesktop` 도 같이, 앱 새 버전 때) · 아니오 → D139 의 «묻는 중» 을 «그대로 둠» 으로
+
+### ✅ 작은 일 2건 — 폰 Cue 가림 · 녹음→받아쓰기 이름 (방 28dae128 · 2026-12-29 · [Opus] · Fable 미검증(자체 검증))
+- 폰·앱에서 Cue 가 «○○ 창» 을 열면 `openCuePopout` 이 옮긴 뒤 `closeQhelper()` 로 서랍·전체 검색창을 닫는다. 검사 `cue-open-screen-canary.js`(주소가 아니라 «보이고 안 덮인다», `PART=phone`)
+- Q note 실시간 이름은 «받아쓰기»(D139 · `.claude/rules/qnote.md` 맨 위). 도움말 3편도 같이
+- 고르기 칸은 이름 옆 부가 설명으로도 찾아진다(`PlanQSelect` `matchVisibleText`) — «English» 로 언어 찾기 0건이던 것
+- 3번째로 받은 «알림 메일 언어 점검» 은 30여 파일이라 대기열 앞으로 되돌림(계획 `.claude/plans/qmy863s6m.md`, 손댄 것 없음)
+- 운영 반영: 다음 배포 때
+
 ### ✅ 작은 일 3건 — 고객 Q docs 빈 칸 문구 · 지출 그래프 이름 · 사용 통계 꼬리표 (방 5b679cd8 · 2026-12-29 · [Opus] · Fable 미검증(자체 검증))
 - Q docs 고객: 문서가 있으면 «왼쪽에서 문서를 고르세요», 0개일 때만 «아직 공유받은 문서가 없어요». 목록을 받는 중에는 비워 두고, 검색 0건이면 «검색·필터 지우기»
 - 통계 화면 주소는 `/stats/<탭>`(지출은 `/stats/finance`), `/insights` 는 공개 소개 글. 문서 5곳과 «수익성» 소개 카드의 [써 보기] 링크를 바로잡음. 낱말은 «카테고리별 지출 / Expenses by category» 하나(PDF 포함)
