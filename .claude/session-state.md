@@ -1,3 +1,9 @@
+### ✅ 첨부 형식 — html 등 흔한 형식 허용 (방 8d527e78 · 2026-12-29 · [Opus] · Fable 안 씀 — 허용 목록 추가, 검증 전)
+- 허용 목록은 `services/uploadPolicy.js` 하나(채팅·업무 `ATTACHMENT_EXT` · Drive 가져오기·AI 앱 `IMPORT_EXT`). 두 번 누르면 실행되는 형식(exe·bat·js·apk)은 계속 막음
+- Q note 회의 자료도 html · 확인용 업무 21638(ws6)
+- 남김: AI 앱 `upload_file` 설명문(`registry.js`)의 형식 목록은 옛 그대로(실제로는 새 형식도 받음)
+- 운영 반영: 다음 배포 때
+
 ### 답 기다림 — 회사 메일이 고객에게 보이는 문제를 막는 긴급 고침만 지금 운영에 배포할까요? (방 b99ac56e · 2026-12-29 · [Opus] · Fable gate PASS)
 - 왜: 12-28 두 고침(5f96dd039·87c81eb82)이 마지막 배포(325e213b0) 뒤라 운영에 없다. 새로 찾은 둘(멤버였던 사람의 종에 남은 메일 알림 8건 · «최근 파일» 의 메일 첨부 이름)도 막음
 - 나갈 것: 가지 `hotfix/mail-members-only` 8d3fa8c2b = 운영 커밋 + 서버 파일 5개(화면·DB 구조 변경 0). **다음 정규 배포 전까지 이 가지를 지우지 않는다**(운영 `.last-deployed-commit` 이 가리킴)
