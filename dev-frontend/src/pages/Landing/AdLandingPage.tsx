@@ -3,12 +3,14 @@
 // ★ 광고 주소로만 들어온다 — 검색 노출 끔(seo-pages.json noindex → 사이트맵·검색용 HTML 제외 · useSeoHead 가 robots noindex).
 // ★ 문구는 landing.json `adLanding.pages.<key>` 한 곳. **기존 공개 문구에 근거가 있는 사실만** 쓴다(Fable 판정 — 새 제품 사실 금지).
 // ★ 껍데기는 랜딩 공용(landingSections) — 새 디자인을 만들지 않는다. 다섯 칸: 첫 화면 → 문제 → 흐름(+사실 칩) → FAQ → 마지막 CTA.
-// ★ 폰 첫 화면(360×640)에 눈썹·H1·서브·[무료로 시작하기]·«신용카드 없이» 가 스크롤 없이 보여야 한다 — 이 페이지만 위 여백을 줄인다.
+// ★ 폰 첫 화면(360×640)에 눈썹·H1·서브·[무료 업무 진단 30분 신청]·가입 링크·«신용카드 없이» 가 스크롤 없이 보여야 한다 — 이 페이지만 위 여백을 줄인다.
+// ★ 주 단추 = 무료 업무 진단 30분(2026-12-29 Irene) · 가입은 보조. 폰에서는 채운 단추를 하나만 두고 가입은 글자 링크다(Fable).
 // ★ CTA 클릭은 MarketingTags 가 링크 주소로 잡는다 — 위치는 data-pq-cta 로 가른다(top·mid·bottom).
 import { Navigate, useParams } from 'react-router-dom';
 import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { WORK_DIAGNOSIS_URL } from '../../config/workDiagnosis';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, SubHero, Eyebrow, Title, Sub, Group, GroupTitle, SmallCard, SmallName, SmallLead, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
 
@@ -43,7 +45,10 @@ const AdLandingPage: React.FC = () => {
           <Title>{t(`${k}.title`)}</Title>
           <Sub>{t(`${k}.sub`)}</Sub>
           <TopCta data-pq-cta="adlp_top">
-            <CtaBtn to="/register" data-testid="adlp-cta-top">{t('adLanding.start')}</CtaBtn>
+            <CtaPair>
+              <DiagBtn to={WORK_DIAGNOSIS_URL} data-testid="adlp-cta-top">{t('adLanding.diagnosis')}</DiagBtn>
+              <StartLink to="/register" data-testid="adlp-start-top">{t('adLanding.startFree')}</StartLink>
+            </CtaPair>
             <SmallPrint data-testid="adlp-smallprint">{t('adLanding.smallPrint')}</SmallPrint>
           </TopCta>
         </Container>
@@ -71,7 +76,7 @@ const AdLandingPage: React.FC = () => {
             ))}
           </Grid3>
           <Chips data-testid="adlp-chips">{chips.map((c) => <Chip key={c}>{c}</Chip>)}</Chips>
-          <Mid data-pq-cta="adlp_mid"><MidLink to="/register" data-testid="adlp-cta-mid">{t('adLanding.startMid')}</MidLink></Mid>
+          <Mid data-pq-cta="adlp_mid"><MidLink to={WORK_DIAGNOSIS_URL} data-testid="adlp-cta-mid">{t('adLanding.diagnosisMid')}</MidLink></Mid>
         </Container>
       </Group>
 
@@ -94,7 +99,8 @@ const AdLandingPage: React.FC = () => {
           <CtaTitle>{t('adLanding.ctaTitle')}</CtaTitle>
           <CtaSub>{t('adLanding.ctaSub')}</CtaSub>
           <BottomCta data-pq-cta="adlp_bottom">
-            <CtaBtn to="/register" data-testid="adlp-cta-bottom">{t('adLanding.start')}</CtaBtn>
+            <DiagBtn to={WORK_DIAGNOSIS_URL} data-testid="adlp-cta-bottom">{t('adLanding.diagnosis')}</DiagBtn>
+            <DarkLink to="/register" data-testid="adlp-start-bottom">{t('adLanding.startFree')}</DarkLink>
             <PriceLink to="/pricing">{t('adLanding.pricing')}</PriceLink>
           </BottomCta>
         </Container>
@@ -108,10 +114,21 @@ export default AdLandingPage;
 // ─── styled (나머지는 landingSections) ───
 // 공용 SubHero 값은 그대로 두고 이 페이지만 폰 위 여백을 줄인다(첫 화면에 CTA 가 들어오게 — Fable 2).
 const Hero = styled(SubHero)`
-  @media (max-width: 640px) { padding: 40px 0 36px; }
+  @media (max-width: 640px) { padding: 24px 0 36px; }
 `;
 const TopCta = styled.div`margin-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 10px;
   @media (max-width: 640px) { margin-top: 14px; }
+`;
+const CtaPair = styled.div`display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; width: 100%; margin-top: 20px;
+  @media (max-width: 640px) { flex-direction: column; gap: 4px; margin-top: 12px; }
+`;
+const DiagBtn = styled(CtaBtn)`margin-top: 0; padding: 16px 32px; text-align: center; box-sizing: border-box; word-break: keep-all;
+  @media (max-width: 640px) { width: 100%; padding: 15px 16px; }
+`;
+const StartLink = styled(Link)`
+  padding: 15px 24px; border-radius: 999px; border: 1px solid #14B8A6; color: #0F766E; font-weight: 600; text-decoration: none; word-break: keep-all;
+  &:hover { background: #F0FDFA; }
+  @media (max-width: 640px) { border: 0; padding: 11px 12px; font-size: 0.9375rem; &:hover { background: none; text-decoration: underline; } }
 `;
 const SmallPrint = styled.p`margin: 0; font-size: 0.8125rem; color: #64748B; word-break: keep-all;`;
 const Grid3 = styled.div`
@@ -131,4 +148,5 @@ const FaqItem = styled.div`border: 1px solid #E2E8F0; border-radius: 12px; paddi
 const FaqQ = styled.h3`margin: 0 0 6px; font-size: 0.9375rem; font-weight: 700; color: #0F172A;`;
 const FaqA = styled.p`margin: 0; font-size: 0.875rem; color: #475569; line-height: 1.7;`;
 const BottomCta = styled.div`display: flex; flex-direction: column; align-items: center; gap: 14px;`;
+const DarkLink = styled(Link)`font-size: 0.9375rem; font-weight: 600; color: #E2E8F0; text-decoration: none; &:hover { text-decoration: underline; }`;
 const PriceLink = styled(Link)`font-size: 0.875rem; color: #94A3B8; text-decoration: none; &:hover { color: #E2E8F0; }`;

@@ -649,6 +649,9 @@ sync_database() {
   # ChatGPT 첫 캠페인 대장 6줄(2026-12-20 · 멱등 INSERT IGNORE — 이미 있으면 그대로 · 지우기는 관리자 화면)
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/seed-chatgpt-campaign.js 2>&1 | grep -E 'seed-chatgpt-campaign' | tail -2" \
     || warn "ChatGPT 캠페인 대장 등록 실패 — 관리자 > 광고 측정 관리 > 캠페인 대장에서 손으로 넣거나 node scripts/seed-chatgpt-campaign.js 재실행"
+  # 2026-12-29 구글 검색광고 대장(그룹 2·키워드 13) — 정본 config/ads/google-*.json · 멱등. 대장이 없으면 방문이 «(대장에 없음)» 으로 모인다.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/seed-google-campaign.js 2>&1 | grep -E 'seed-google-campaign' | tail -2" \
+    || warn "구글 광고 대장 등록 실패 — 광고를 켜기 전에 node scripts/seed-google-campaign.js 재실행"
   # 2026-12-15 Cue 에이전트 새 표 8개(cue_agent_*) — 빈 표 · 기존 표 무변경 · ★ sync-database 앞(CHECK 2개·FK 삭제 동작·UNIQUE 이름을
   #   스크립트가 만들고 재조회로 판정 — sync 가 먼저 만들면 CHECK 가 빠진다). MySQL 8.0.16 미만이면 exit 1 → 배포 멈춤.
   #   기능은 env 가 없어 꺼진 채다. 표 지우기 = scripts/rollback-cue-agent.js --apply(Irene 승인 뒤만) · docs/cue-agent/CUE_AGENT_DESIGN.md §2-5·§2-6.

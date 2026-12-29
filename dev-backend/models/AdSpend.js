@@ -13,6 +13,7 @@ AdSpend.init({
   campaign: { type: DataTypes.STRING(60), allowNull: false },
   adgroup: { type: DataTypes.STRING(60), allowNull: false, defaultValue: '' },
   amount_krw: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  impressions: { type: DataTypes.INTEGER, allowNull: true },   // 2026-12-29 검색광고 노출
   clicks: { type: DataTypes.INTEGER, allowNull: true },
   platform_conversions: { type: DataTypes.INTEGER, allowNull: true },
   note: { type: DataTypes.STRING(300), allowNull: true },

@@ -9,6 +9,8 @@ const { ContactInquiry, BusinessMember } = require('../models');
 const planEngine = require('./plan');
 
 const KIND = 'onboarding_call';
+// «무료 업무 진단 30분» — 같은 신청서의 다른 이름(광고 랜딩 · 2026-12-29). 무료 자가진단(kind 'diagnosis')과 다르다 — source 로만 가른다.
+const DIAGNOSIS_CALL_SOURCE = 'landing_contact:diagnosis_call';
 const OPEN_STATUSES = ['new', 'in_progress'];
 const PARTS = ['morning', 'afternoon', 'evening'];
 const TEAM_SIZES = ['solo', '2_5', '6_20', '21_plus'];
@@ -135,6 +137,6 @@ async function availability(businessId, userId) {
 }
 
 module.exports = {
-  KIND, OPEN_STATUSES, PARTS, TEAM_SIZES, TOPICS, MAX_SLOTS,
+  DIAGNOSIS_CALL_SOURCE, KIND, OPEN_STATUSES, PARTS, TEAM_SIZES, TOPICS, MAX_SLOTS,
   OnboardingCallError, normalizeDetails, summaryMessage, availability, validTimezone, todayIn,
 };

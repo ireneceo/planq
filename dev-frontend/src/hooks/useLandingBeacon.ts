@@ -4,8 +4,44 @@
 //   처음 들어온 페이지만 어디서 왔는지(document.referrer)를 싣고, 사이트 안 이동은 'internal'.
 import { useEffect } from 'react';
 import { entryAdParams } from '../services/firstTouch';
+import { isWorkDiagnosisHref } from '../config/workDiagnosis';
 
 let firstInSession = true;
+
+function sendBeaconJson(payload: string) {
+  const body = new Blob([payload], { type: 'application/json' });
+  if (!navigator.sendBeacon || !navigator.sendBeacon('/api/landing-visits', body)) {
+    void fetch('/api/landing-visits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
+  }
+}
+
+// ── 광고 랜딩(/for/…)에 광고로 들어온 사람이 한 일 (2026-12-29 · docs/ads/GOOGLE_SEARCH_2W_DESIGN.md §3) ──
+//   engaged = 화면이 보이는 상태로 합쳐 10초 · cta_diag = 진단 신청 단추 · cta_signup = 가입 단추. 사건마다 한 번만 보낸다(서버도 하루 한 번만 센다).
+//   보내는 것은 진입 때와 같은 utm 다섯 칸·클릭 id 종류뿐 — 새 식별자·쿠키 없음.
+const ENGAGED_SEC = 10;
+let watching = false;
+function watchAdEntry(p: string, ad: ReturnType<typeof entryAdParams>) {
+  if (watching || !/^(\/en)?\/for\//.test(p) || !(ad.u.medium || '').startsWith('paid_')) return;
+  watching = true;
+  const sent = new Set<string>();
+  const once = (ev: string) => { if (sent.has(ev)) return; sent.add(ev); try { sendBeaconJson(JSON.stringify({ ev, p, ...ad })); } catch { /* 집계 실패는 화면과 무관 */ } };
+  let sec = 0;
+  const timer = window.setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    sec += 1;
+    if (sec >= ENGAGED_SEC) { window.clearInterval(timer); once('engaged'); }
+  }, 1000);
+  document.addEventListener('click', (e) => {
+    const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+    if (!a) return;
+    try {
+      const u = new URL(a.href, window.location.href);
+      if (u.origin !== window.location.origin) return;
+      if (isWorkDiagnosisHref(u)) once('cta_diag');
+      else if (/^(\/en)?\/register\/?$/.test(u.pathname)) once('cta_signup');
+    } catch { /* noop */ }
+  }, true);
+}
 
 export function useLandingBeacon(pathname: string, loggedIn: boolean) {
   useEffect(() => {
@@ -15,11 +51,9 @@ export function useLandingBeacon(pathname: string, loggedIn: boolean) {
     firstInSession = false;
     try {
       // 진입 방문만 utm 다섯 칸·클릭 id 종류(값 아님)를 싣는다 — 광고 방문 집계(docs/marketing/AD_MEASUREMENT_DESIGN.md §3-2)
-      const payload = JSON.stringify(first ? { p: pathname, r, ...entryAdParams() } : { p: pathname, r });
-      const body = new Blob([payload], { type: 'application/json' });
-      if (!navigator.sendBeacon || !navigator.sendBeacon('/api/landing-visits', body)) {
-        void fetch('/api/landing-visits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
-      }
+      const ad = first ? entryAdParams() : null;
+      sendBeaconJson(JSON.stringify(ad ? { p: pathname, r, ...ad } : { p: pathname, r }));
+      if (ad) watchAdEntry(pathname, ad);
     } catch { /* 집계 실패는 화면과 무관 */ }
   }, [pathname, loggedIn]);
 }

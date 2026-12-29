@@ -1771,8 +1771,37 @@
       "cac": "CAC",
       "revenue": "Revenue",
       "arrival": "Arrival",
-      "coverage": "Coverage"
-    }
+      "coverage": "Coverage",
+      "impressions": "Impr.",
+      "clicks": "Clicks",
+      "ctr": "CTR",
+      "cpc": "CPC",
+      "bounce": "Bounce",
+      "cta": "CTA presses",
+      "calls": "Review requests",
+      "conversions": "Conversions",
+      "conversionCost": "Cost/conv.",
+      "leadCost": "Cost/lead",
+      "keyword": "Keyword",
+      "match": "Match",
+      "cost": "Spend",
+      "verdict": "Suggestion"
+    },
+    "kwTitle": "Keywords (search ads)",
+    "kwNoCode": "(no keyword code)",
+    "kwDefault": "(ad group default — keyword code missing)",
+    "match": {
+      "exact": "Exact",
+      "phrase": "Phrase",
+      "broad": "Broad"
+    },
+    "verdict": {
+      "keep": "Keep",
+      "stop": "Consider pausing",
+      "insufficient": "Not enough data"
+    },
+    "noteAds": "Bounce = people who left the ad page within 10 seconds without pressing a button. Conversions = people who inquired or signed up (same email counts once). Spend excludes VAT.",
+    "noteKw": "Suggestions — Keep: 1+ conversion · Consider pausing: 0 conversions, 20+ visitors and bounce over 70% · otherwise not enough data. Pausing itself happens in the ad platform."
   },
   "adManage": {
     "title": "Ad measurement settings",
@@ -1798,7 +1827,8 @@
       "retention": "Retention months",
       "margin": "Contribution margin (%)",
       "multiple": "Target multiple",
-      "domains": "Internal email domains (comma-separated)"
+      "domains": "Internal email domains (comma-separated)",
+      "impressions": "Impressions"
     },
     "add": "Add",
     "save": "Save",
@@ -1828,7 +1858,19 @@
       "margin_invalid": "Contribution margin must be 1–100.",
       "retention_invalid": "Retention months must be 1–60.",
       "multiple_invalid": "Target multiple must be 1–10.",
-      "pixel_id_invalid": "The Pixel ID must be 10–40 letters or digits."
+      "pixel_id_invalid": "The Pixel ID must be 10–40 letters or digits.",
+      "impressions_invalid": "Impressions must be a whole number ≥ 0.",
+      "import_header_missing": "No header row found — upload a report with Campaign, Search keyword and Clicks columns.",
+      "import_day_missing": "The Day column is missing — add Day to the report and download it again.",
+      "import_column_missing": "A column is missing.",
+      "import_row_invalid": "A row could not be read (line number).",
+      "import_currency": "Only KRW reports can be uploaded.",
+      "import_too_many": "The file is too large — split the date range.",
+      "import_empty": "The file has no data.",
+      "import_future": "The file has dates after today.",
+      "import_unknown_keyword": "Some rows are not in the keyword registry, so nothing was saved.",
+      "import_overlap": "Nothing was saved: spend without an ad group already exists for this date. Delete that line and upload again.",
+      "spend_overlap": "A Google report is already uploaded for this date. Spend without an ad group would be counted twice."
     },
     "pixel": {
       "help": "ChatGPT ads (OpenAI) measurement Pixel ID — copy it from Ads Manager › Conversions › Data sources. It loads only on public pages, never on the sign-up, contact or diagnosis screens or inside the app, and never for visitors who turned ad measurement off.",
@@ -1841,6 +1883,16 @@
       "matching_off": "Automatic advanced matching is off — the pixel can load.",
       "matching_on": "Automatic advanced matching is on, so the pixel will not load — Korean ad accounts cannot turn it off in Ads Manager, so ask your OpenAI contact to disable it. Once it is off, the pixel loads automatically.",
       "matching_unknown": "Could not read the automatic advanced matching setting, so the pixel will not load (no response from OpenAI's config file). Try again later."
+    },
+    "impN": "{{count}} impressions",
+    "import": {
+      "title": "Upload a Google keyword report",
+      "help": "In Google Ads › Reports, download a CSV with the columns Day, Campaign, Ad group, Search keyword, Match type, Currency code, Impr., Clicks and Cost. Totals are shown first; nothing is saved until you press Apply. Uploading the same dates again replaces the numbers.",
+      "pick": "Choose file",
+      "apply": "Apply",
+      "cancel": "Cancel",
+      "preview": "{{from}} – {{to}} · {{days}} days · {{keywords}} keywords · {{impressions}} impressions · {{clicks}} clicks · ₩{{cost}} spend",
+      "done": "Saved."
     }
   },
   "usageStats": {

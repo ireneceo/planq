@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { track } from '../../services/marketingTags';
 import { touchesPayload } from '../../services/firstTouch';
+import { WORK_DIAGNOSIS_TYPE } from '../../config/workDiagnosis';
 import { useReveal } from '../../hooks/useReveal';
 import { mapApiError } from '../../utils/apiError';
 import OnboardingCallFields, {
@@ -62,7 +63,9 @@ const ContactPage: React.FC = () => {
   const [params] = useSearchParams();
   // 견적 문의 모드 — /service 의 CTA 가 이 쿼리로 들어온다.
   const isQuote = params.get('type') === 'quote';
-  const isCall = params.get('type') === 'onboarding';
+  // 무료 업무 진단 30분(`?type=diagnosis-call`, 2026-12-29 광고 주 단추) — 칸·접수 길은 시작 안내와 같고 말과 source 만 다르다.
+  const isDiag = params.get('type') === WORK_DIAGNOSIS_TYPE;
+  const isCall = isDiag || params.get('type') === 'onboarding';
   const isVisit = params.get('type') === 'visit';
   // 구축형 도입 상담(2026-12-25) — 같은 폼의 모드. 고른 답은 본문 끝에 붙는다(칸을 새로 만들지 않는다)
   const isEnterprise = params.get('type') === 'enterprise';
@@ -70,7 +73,7 @@ const ContactPage: React.FC = () => {
   const [visit, setVisit] = useState<VisitConsultValue>(emptyVisitConsult);
   // ?topic=migration 으로 들어오면(요금제 FAQ·Q file 안내) «자료 옮기기» 만 골라 둔다
   const callTopicParam = params.get('topic');
-  const initialCall = () => emptyOnboardingCall(callTopicParam === 'migration' ? ['migration'] : callTopicParam === 'workflow' ? ['workflow'] : undefined);
+  const initialCall = () => emptyOnboardingCall(callTopicParam === 'migration' ? ['migration'] : isDiag || callTopicParam === 'workflow' ? ['workflow'] : undefined);
   const [call, setCall] = useState<OnboardingCallValue>(initialCall);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -131,7 +134,7 @@ const ContactPage: React.FC = () => {
           message: visitConsultMessage(visit, t, tCommon),
         } : isCall ? {
           kind: 'onboarding_call',
-          source: 'landing_contact:onboarding',
+          source: isDiag ? 'landing_contact:diagnosis_call' : 'landing_contact:onboarding',
           from_name: name,
           from_email: email,
           from_company: company || undefined,
@@ -158,7 +161,7 @@ const ContactPage: React.FC = () => {
       track('pq_lead', isVisit
         ? { lead_type: 'visit_consult' }
         : isCall
-        ? { lead_type: 'onboarding_call' }
+        ? { lead_type: isDiag ? 'diagnosis_call' : 'onboarding_call' }
         : { lead_type: isEnterprise ? 'enterprise' : isQuote ? 'quote' : 'contact', contact_reason: isEnterprise ? 'enterprise' : isQuote ? 'quote' : reason });
       setName(''); setEmail(''); setMessage(''); setReason('sales');
       setCompany(''); setPhone(''); setScopes([]); setCall(initialCall()); setEnt({}); setVisit(emptyVisitConsult());
@@ -177,6 +180,8 @@ const ContactPage: React.FC = () => {
           <Eyebrow>{t('contactPage.eyebrow', 'CONTACT')}</Eyebrow>
           <Title>{isVisit
             ? t('visitConsult.pageTitle')
+            : isDiag
+            ? t('contactPage.diag.title')
             : isCall
             ? t('contactPage.call.title', '화상으로 업무 설계·사용 안내 받기')
             : isQuote
@@ -186,6 +191,8 @@ const ContactPage: React.FC = () => {
             : t('contactPage.title', '편하게 연락 주세요')}</Title>
           <Sub>{isVisit
             ? t('visitConsult.pageSub')
+            : isDiag
+            ? t('contactPage.diag.sub')
             : isCall
             ? t('contactPage.call.sub', '30분 화상 미팅으로 지금 일하는 방식을 듣고, PlanQ 에서 어떻게 나누고 쓰면 좋을지 맞춰 안내해 드려요.')
             : isQuote
@@ -200,7 +207,7 @@ const ContactPage: React.FC = () => {
         <Container>
           {isVisit
             ? <OfferWrap><VisitConsultOffer withCta={false} testId="contact-visit-offer" /></OfferWrap>
-            : !isEnterprise && <HintWrap><VisitConsultHint testId="contact-visit-hint" /></HintWrap>}
+            : !isEnterprise && !isDiag && <HintWrap><VisitConsultHint testId="contact-visit-hint" /></HintWrap>}
           <Layout>
             <Reveal>
               <SideCard>
@@ -272,10 +279,10 @@ const ContactPage: React.FC = () => {
                     </Field>
                     <OnboardingCallFields value={call} onChange={setCall} idPrefix="contact-call" />
                     {/* 양이 많아 대신 옮겨야 하면 — 유료 대량 이전(스튜디오, 견적)이 따로 있다 */}
-                    <ServiceHint data-testid="contact-call-bulk-hint">
+                    {!isDiag && <ServiceHint data-testid="contact-call-bulk-hint">
                       {t('contactPage.call.bulkHint', '자료가 많아 대신 옮겨 드려야 하나요?')}{' '}
                       <ServiceHintLink to="/contact?type=quote&scope=migration">{t('contactPage.call.bulkLink', '대량 이전 견적 문의 →')}</ServiceHintLink>
-                    </ServiceHint>
+                    </ServiceHint>}
                   </>
                 ) : isQuote ? (
                   <>
@@ -363,6 +370,7 @@ const ContactPage: React.FC = () => {
                     {submitting
                       ? t('contactPage.form.sending', '보내는 중…')
                       : isVisit ? t('visitConsult.form.submit')
+                      : isDiag ? t('contactPage.diag.submit')
                       : isCall ? t('contactPage.call.submit', '화상 안내 신청하기')
                       : isEnterprise ? t('enterprisePage.contact.submit')
                       : (isQuote ? t('contactPage.quoteSubmit', '견적 문의 보내기') : t('contactPage.form.submit', '문의 보내기'))}

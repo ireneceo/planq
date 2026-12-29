@@ -28,7 +28,29 @@ async function registry() {
   regCache = { at: Date.now(), map };
   return map;
 }
-function invalidateRegistry() { regCache = { at: 0, map: null }; }
+function invalidateRegistry() { regCache = { at: 0, map: null }; kwCache = { at: 0, map: null }; }
+
+// ── 키워드 대장 캐시(60초) — `${source}|${campaign}|${adgroup}` → Map(code → {keyword, match_type}) ──
+let kwCache = { at: 0, map: null };
+async function keywordRegistry() {
+  if (kwCache.map && Date.now() - kwCache.at < 60 * 1000) return kwCache.map;
+  const { AdKeyword } = require('../models');
+  const rows = await AdKeyword.findAll({ attributes: ['source', 'campaign', 'adgroup', 'code', 'keyword', 'match_type'], raw: true });
+  const map = new Map();
+  for (const r of rows) {
+    const k = `${r.source}|${r.campaign}|${r.adgroup}`;
+    if (!map.has(k)) map.set(k, new Map());
+    map.get(k).set(r.code, { keyword: r.keyword, match_type: r.match_type });
+  }
+  kwCache = { at: Date.now(), map };
+  return map;
+}
+/** utm_term → 대장에 있는 코드 · 비었으면 '' · 대장에 없으면 '(unregistered)' (방문·문의·가입이 같은 함수). */
+function foldTerm(kw, key, term) {
+  if (!term) return '';
+  const m = kw.get(`${key.source}|${key.campaign}|${key.adgroup || ''}`);
+  return m && m.has(term) ? term : adChannel.UNREGISTERED;
+}
 
 /** 대장에 없는 값은 한 양동이로 — 임의 문자열로 행을 불리는 것·오타를 한 번에 막는다(Fable 차단 4). */
 async function bucket(utm) {
@@ -57,6 +79,37 @@ async function recordAdVisit({ date, path, utm, hash }) {
      VALUES (?, ?, ?, ?, ?, NOW(), NOW())`,
     { replacements: [date, hash, k.source, k.campaign, k.adgroup] },
   );
+}
+
+// ── 광고 랜딩에서 한 일 (2026-12-29 · docs/ads/GOOGLE_SEARCH_2W_DESIGN.md · Fable 안전 조건 4) ──
+const AD_EVENTS = ['engaged', 'cta_diag', 'cta_signup'];   // 브라우저가 보낼 수 있는 것('visit' 은 진입 방문을 셀 때 서버가 쓴다)
+const AD_LANDING_RE = /^\/(?:en\/)?for\/[a-z0-9-]{1,80}\/$/;
+const isAdLandingPath = (p) => AD_LANDING_RE.test(String(p || ''));
+/**
+ * 한 사람 하루 한 줄(INSERT IGNORE). 대장에 없는 값은 양동이로 모이므로 임의 문자열로 행이 불어나지 않는다.
+ *   ★ visit 이 없는 사람의 engaged·cta 는 버린다 — 이탈률이 음수가 되거나 가짜 버튼 숫자가 쌓이지 않게.
+ *   ★ 버튼을 누른 사람은 머문 것으로 본다 — 10초 전에 신청하러 간 사람이 «이탈» 이 되지 않게.
+ */
+async function recordAdEvent({ date, utm, hash, event }) {
+  const { sequelize } = require('../config/database');
+  const k = await bucket(utm);
+  const term = foldTerm(await keywordRegistry(), k, utm.term);
+  const key = [date, hash, k.source, k.campaign, k.adgroup, term];
+  if (event !== 'visit') {
+    if (!AD_EVENTS.includes(event)) return;
+    const [seen] = await sequelize.query(
+      `SELECT 1 FROM landing_ad_events WHERE visit_date = ? AND visitor_hash = ? AND source = ? AND campaign = ? AND adgroup = ? AND term = ? AND event = 'visit' LIMIT 1`,
+      { replacements: key },
+    );
+    if (!seen.length) return;
+  }
+  for (const ev of event.startsWith('cta_') ? [event, 'engaged'] : [event]) {
+    await sequelize.query(
+      `INSERT IGNORE INTO landing_ad_events (visit_date, visitor_hash, source, campaign, adgroup, term, event, creative, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+      { replacements: [...key, ev, k.creative] },
+    );
+  }
 }
 
 /** 브라우저 접점 하나 → 저장할 칸(모양이 아니면 null). base = 기준 시각(가입·문의 시각, ms). */
@@ -114,4 +167,4 @@ async function recordLeadTouches(kind, leadId, body) {
   return list.length;
 }
 
-module.exports = { registry, recordAdVisit, recordSignupTouches, recordLeadTouches, normalizeTouch, touchesOf, bucket, invalidateRegistry };
+module.exports = { registry, keywordRegistry, foldTerm, recordAdEvent, isAdLandingPath, AD_EVENTS, recordAdVisit, recordSignupTouches, recordLeadTouches, normalizeTouch, touchesOf, bucket, invalidateRegistry };

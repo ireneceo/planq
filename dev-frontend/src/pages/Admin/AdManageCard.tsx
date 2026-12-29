@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
+import AdKeywordImport from './AdKeywordImport';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import PlanQSelect, { type PlanQSelectOption } from '../../components/Common/PlanQSelect';
 import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmentedToggle';
@@ -12,7 +13,7 @@ import { formatDay, formatDayTime } from '../../utils/dateFormat';
 import { openaiMatchingState } from '../../services/marketingTags';
 
 interface Campaign { id: number; source: string; campaign: string; adgroup: string; creative: string; copy_summary: string | null; landing_path: string | null }
-interface Spend { id: number; spend_date: string; source: string; campaign: string; adgroup: string; amount_krw: number; clicks: number | null; platform_conversions: number | null; note: string | null }
+interface Spend { id: number; spend_date: string; source: string; campaign: string; adgroup: string; amount_krw: number; impressions: number | null; clicks: number | null; platform_conversions: number | null; note: string | null }
 interface PixelState { pixel_id: string | null; notice_at: string | null; effective: string | null; live: boolean; status: 'off' | 'no_notice' | 'waiting' | 'live' }
 interface Settings { retention_months: number; contribution_margin: number | null; target_multiple: number; internal_email_domains: string[] }
 
@@ -144,7 +145,7 @@ function SpendTab() {
   const { t } = useTranslation('admin');
   const errText = useErr();
   const [rows, setRows] = useState<Spend[]>([]);
-  const [f, setF] = useState({ spend_date: kstToday(), source: 'chatgpt', campaign: '', adgroup: '', amount_krw: '', clicks: '', platform_conversions: '', note: '' });
+  const [f, setF] = useState({ spend_date: kstToday(), source: 'chatgpt', campaign: '', adgroup: '', amount_krw: '', impressions: '', clicks: '', platform_conversions: '', note: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [del, setDel] = useState<Spend | null>(null);
@@ -160,11 +161,11 @@ function SpendTab() {
     if (busy) return;
     setBusy(true); setErr(null);
     try {
-      const body = { ...f, campaign: lc(f.campaign), adgroup: lc(f.adgroup), amount_krw: f.amount_krw.replace(/[,\s]/g, ''), clicks: f.clicks.replace(/[,\s]/g, ''), platform_conversions: f.platform_conversions.replace(/[,\s]/g, '') };
+      const body = { ...f, campaign: lc(f.campaign), adgroup: lc(f.adgroup), amount_krw: f.amount_krw.replace(/[,\s]/g, ''), impressions: f.impressions.replace(/[,\s]/g, ''), clicks: f.clicks.replace(/[,\s]/g, ''), platform_conversions: f.platform_conversions.replace(/[,\s]/g, '') };
       const r = await apiFetch('/api/admin/ad-measurement/spend', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => null);
       if (!r.ok || !j?.success) { setErr(errText(j?.message, r.status)); return; }
-      setF((p) => ({ ...p, amount_krw: '', clicks: '', platform_conversions: '', note: '' }));
+      setF((p) => ({ ...p, amount_krw: '', impressions: '', clicks: '', platform_conversions: '', note: '' }));
       await load(); changed();
     } finally { setBusy(false); }
   };
@@ -175,6 +176,7 @@ function SpendTab() {
 
   return (
     <>
+      <AdKeywordImport onApplied={() => { void load(); changed(); }} errText={errText} />
       <Help>{t('adManage.spendHelp')}</Help>
       <Form>
         <Field><Lbl>{t('adManage.f.date')}</Lbl><Inp type="date" value={f.spend_date} max={kstToday()} onChange={(e) => setF({ ...f, spend_date: e.target.value })} data-testid="ad-s-date" /></Field>
@@ -184,6 +186,7 @@ function SpendTab() {
         <Field><Lbl>{t('adManage.f.campaign')}</Lbl><Inp value={f.campaign} onChange={(e) => setF({ ...f, campaign: e.target.value })} data-testid="ad-s-campaign" /></Field>
         <Field><Lbl>{t('adManage.f.adgroupOpt')}</Lbl><Inp value={f.adgroup} onChange={(e) => setF({ ...f, adgroup: e.target.value })} /></Field>
         <Field><Lbl>{t('adManage.f.amount')}</Lbl><Inp inputMode="numeric" value={f.amount_krw} onChange={(e) => setF({ ...f, amount_krw: e.target.value })} data-testid="ad-s-amount" /></Field>
+        <Field><Lbl>{t('adManage.f.impressions')}</Lbl><Inp inputMode="numeric" value={f.impressions} onChange={(e) => setF({ ...f, impressions: e.target.value })} /></Field>
         <Field><Lbl>{t('adManage.f.clicks')}</Lbl><Inp inputMode="numeric" value={f.clicks} onChange={(e) => setF({ ...f, clicks: e.target.value })} /></Field>
         <Field><Lbl>{t('adManage.f.conversions')}</Lbl><Inp inputMode="numeric" value={f.platform_conversions} onChange={(e) => setF({ ...f, platform_conversions: e.target.value })} /></Field>
         <Btn type="button" onClick={save} disabled={busy || !f.campaign.trim() || !f.amount_krw.trim()} data-testid="ad-s-save">{t('adManage.save')}</Btn>
@@ -195,7 +198,7 @@ function SpendTab() {
             <Item key={s.id}>
               <ItemMain>
                 <Key>{s.spend_date} · {s.source} · {s.campaign}{s.adgroup ? ` · ${s.adgroup}` : ''}</Key>
-                <Small>₩{Number(s.amount_krw).toLocaleString()} · {t('adManage.clicksN', { count: s.clicks ?? 0 })} · {t('adManage.convN', { count: s.platform_conversions ?? 0 })}</Small>
+                <Small>₩{Number(s.amount_krw).toLocaleString()}{s.impressions != null ? ` · ${t('adManage.impN', { count: s.impressions })}` : ''} · {t('adManage.clicksN', { count: s.clicks ?? 0 })} · {t('adManage.convN', { count: s.platform_conversions ?? 0 })}</Small>
               </ItemMain>
               <Acts><Ghost type="button" $danger onClick={() => setDel(s)}>{t('adManage.delete')}</Ghost></Acts>
             </Item>

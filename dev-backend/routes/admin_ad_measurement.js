@@ -8,6 +8,7 @@
 //   GET    /api/admin/ad-measurement/spend?from&to                         광고비
 //   PUT    /api/admin/ad-measurement/spend                                 날짜×매체×캠페인×광고그룹 한 줄 넣기/고치기(같은 키면 덮음)
 //   DELETE /api/admin/ad-measurement/spend/:id
+//   POST   /api/admin/ad-measurement/keyword-import {source, text, apply}   구글 키워드 보고서 — apply 없으면 미리보기(쓰기 0)
 //   GET    /api/admin/ad-measurement/settings · PUT                        판정 결정값(유지 개월·공헌이익률·목표 배수·내부 이메일 도메인)
 //   GET    /api/admin/ad-measurement/pixel · PUT {pixel_id}               OpenAI(ChatGPT 광고) 측정 픽셀 ID · 상태(공지 시작·시행일 — 읽기만)
 //
@@ -132,7 +133,7 @@ router.get('/ad-measurement/spend', async (req, res, next) => {
     }
     const { rows, count } = await AdSpend.findAndCountAll({
       where,
-      attributes: ['id', 'spend_date', 'source', 'campaign', 'adgroup', 'amount_krw', 'clicks', 'platform_conversions', 'note', 'updated_at'],
+      attributes: ['id', 'spend_date', 'source', 'campaign', 'adgroup', 'amount_krw', 'impressions', 'clicks', 'platform_conversions', 'note', 'updated_at'],
       order: [['spend_date', 'DESC'], ['source', 'ASC'], ['campaign', 'ASC'], ['adgroup', 'ASC']], limit, offset,
     });
     return paginatedResponse(res, rows, count, { limit, page, offset });
@@ -153,17 +154,24 @@ router.put('/ad-measurement/spend', async (req, res, next) => {
     if (key.error) return errorResponse(res, key.error, 400);
     const amount = intOrNull(b.amount_krw, 1e10);
     const clicks = intOrNull(b.clicks, 1e8);
+    const impressions = intOrNull(b.impressions, 1e9);
     const conv = intOrNull(b.platform_conversions, 1e7);
     if (amount === undefined || amount === null) return errorResponse(res, 'amount_invalid', 400);
     if (clicks === undefined) return errorResponse(res, 'clicks_invalid', 400);
+    if (impressions === undefined) return errorResponse(res, 'impressions_invalid', 400);
     if (conv === undefined) return errorResponse(res, 'conversions_invalid', 400);
     const note = b.note == null ? null : String(b.note).trim().slice(0, 300) || null;
     const where = { spend_date: b.spend_date, ...key };
+    // 보고서를 올린 날에 캠페인 전체 금액을 또 적으면 같은 돈이 두 번 더해진다(services/adKeywordImport 머리말과 짝)
+    if (!key.adgroup) {
+      const { AdKeywordStat } = require('../models');
+      if (await AdKeywordStat.count({ where: { stat_date: b.spend_date, source: key.source, campaign: key.campaign } })) return errorResponse(res, 'spend_overlap', 409);
+    }
     const prev = await AdSpend.findOne({ where });
-    const val = { amount_krw: amount, clicks, platform_conversions: conv, note, updated_by: req.user.id };
+    const val = { amount_krw: amount, impressions, clicks, platform_conversions: conv, note, updated_by: req.user.id };
     let row;
     if (prev) {
-      const old = { amount_krw: prev.amount_krw, clicks: prev.clicks, platform_conversions: prev.platform_conversions, note: prev.note };
+      const old = { amount_krw: prev.amount_krw, impressions: prev.impressions, clicks: prev.clicks, platform_conversions: prev.platform_conversions, note: prev.note };
       row = await prev.update(val);
       logAudit(req, { action: 'admin.ad_spend_update', targetType: 'ad_spend', targetId: row.id, businessId: null, oldValue: { ...where, ...old }, newValue: { ...where, ...val } });
     } else {
@@ -183,6 +191,30 @@ router.delete('/ad-measurement/spend/:id', async (req, res, next) => {
     logAudit(req, { action: 'admin.ad_spend_delete', targetType: 'ad_spend', targetId: old.id, businessId: null, oldValue: old });
     return successResponse(res, { id: old.id });
   } catch (err) { next(err); }
+});
+
+// ── 구글 키워드 보고서 올리기 ── 규칙은 services/adKeywordImport 머리말. 미리보기와 적용이 같은 함수라 «본 숫자 = 들어간 숫자».
+router.post('/ad-measurement/keyword-import', async (req, res, next) => {
+  const { parseReport, planImport, applyImport, assertNoWholeCampaignSpend, ImportError } = require('../services/adKeywordImport');
+  try {
+    const b = req.body || {};
+    const source = lc(b.source);
+    if (source !== 'google') return errorResponse(res, 'source_invalid', 400);
+    if (typeof b.text !== 'string' || !b.text.trim()) return errorResponse(res, 'import_empty', 400);
+    if (b.text.length > 1024 * 1024) return errorResponse(res, 'import_too_many', 400);
+    const { AdKeyword } = require('../models');
+    const kwRows = await AdKeyword.findAll({ raw: true });
+    const plan = planImport(parseReport(b.text), kwRows, source, kstDate());
+    await assertNoWholeCampaignSpend(plan, source);
+    if (b.apply === true) {
+      await applyImport(plan, source, req.user.id);
+      logAudit(req, { action: 'admin.ad_keyword_import', targetType: 'ad_keyword_stats', targetId: null, businessId: null, newValue: { source, ...plan.summary } });
+    }
+    return successResponse(res, { applied: b.apply === true, summary: plan.summary, groups: plan.groups.map((g) => ({ ...g, cost: Math.round(g.cost) })) });
+  } catch (err) {
+    if (err instanceof ImportError) return res.status(400).json({ success: false, message: err.code, detail: err.detail });
+    return next(err);
+  }
 });
 
 // ── 판정 결정값 ──

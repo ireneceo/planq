@@ -6,6 +6,7 @@
 // 쓰는 법 (운영 — 배포 없이 표준입력으로 넘긴다, 쓰기 0):
 //   ssh irene@<운영> "cd /opt/planq/backend && timeout 90 node - 2026-12-22 2027-01-03" < dev-backend/scripts/ad-campaign-brief.js
 //   개발: cd dev-backend && node scripts/ad-campaign-brief.js 2026-12-22 2027-01-03
+//   구글: node scripts/ad-campaign-brief.js 2027-01-04 2027-01-17 google 202701_search_kr — 키워드별 줄과 3·7·14일 권고(services/adVerdicts)가 더 붙는다
 // 인자: from to [source=chatgpt] [campaign=planq_campaign]. to 가 오늘 뒤면 오늘까지.
 const path = require('path');
 const base = process.argv[1] && process.argv[1] !== '-' ? path.join(__dirname, '..') : process.cwd();
@@ -55,5 +56,22 @@ const LABEL = { a: 'A', b: 'B', c: 'C' };
     verdict.join(' · '),
   ].filter(Boolean);
   console.log(parts.join(' · '));
+  const kw = (all.keywords || []).filter(mine);
+  if (SOURCE === 'google') {
+    const { trialVerdict } = require(path.join(base, 'services/adVerdicts'));
+    const day = Math.round((new Date(to) - new Date(from)) / 86400000) + 1;
+    const pc = (v) => (v == null ? '—' : `${v}%`);
+    const n = { day, spend: camp.spend || 0, clicks: camp.clicks || 0, visits: camp.visits || 0, visitors: camp.ad_visitors || 0, cta: camp.cta || 0, conversions: camp.conversions || 0, calls: camp.calls || 0 };
+    const TEXT = {
+      grow: '늘리기 후보 — 증액은 Irene 승인 뒤', stop: '멈추기 권고', repeat_once: '같은 예산으로 2주 한 번 더', not_enough_search: '판정 불가(클릭 100 미만) — 네이버 1주로 옮겨 보기',
+      check_arrival: '계속하되 도착률 70% 미만 — 랜딩 주소·추적 확인', continue: '계속 — 아직 끄지 않음',
+    };
+    console.log(`${day}일째 · 노출 ${camp.impressions ?? '—'} · 클릭 ${camp.clicks ?? '—'} · CTR ${pc(camp.ctr)} · CPC ${won(camp.cpc)} · 이탈 ${pc(camp.bounce_rate)} · 버튼 누름 ${n.cta} · 진단 신청 ${n.calls} · 전환 ${n.conversions}명 · 전환 단가 ${won(camp.conversion_cost)}`);
+    // 광고비를 아직 안 넣었으면 판정하지 않는다 — 0원으로 읽으면 «계속» 이 거짓말이 된다
+    console.log(`권고: ${camp.spend == null || camp.clicks == null ? '구글 보고서를 올리면 나옵니다(광고비·클릭 없음)' : TEXT[trialVerdict(n).code]}`);
+    if (n.conversions === 0 && n.clicks > 0 && n.clicks < 100) console.log(`※ 클릭 ${n.clicks}번의 전환 0 은 실패 증거가 아니다(진짜 전환율 3% 여도 40클릭이면 0건일 확률 30%)`);
+    const V = { keep: '유지', stop: '멈춤 후보', insufficient: '자료 부족' };
+    for (const k of kw) console.log(`- ${k.adgroup}/${k.code || '코드 없음'} ${k.keyword || ''} · 클릭 ${k.clicks ?? '—'} · 비용 ${won(k.cost)} · 방문 ${k.visitors} · 이탈 ${pc(k.bounce_rate)} · 전환 ${k.conversions} · ${V[k.verdict] || '확인 필요(키워드 코드 빠짐)'}`);
+  }
   process.exit(0);
 })().catch((e) => { console.error('[ad-campaign-brief]', e.message); process.exit(1); });

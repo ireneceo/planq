@@ -18,7 +18,17 @@ export interface PerfRow {
   revenue: number; revenue_other_n: number; revenue_open: boolean;
   spend: number | null; signup_cost: number | null; activation_cost: number | null; cac: number | null; roas: number | null;
   clicks: number | null; arrival_rate: number | null; platform_conversions: number | null; coverage: number | null;
+  // 2026-12-29 검색광고 — 매체 숫자(노출·클릭)와 광고 화면에서 한 일(이탈·버튼), 전환한 사람 수
+  impressions: number | null; ctr: number | null; cpc: number | null;
+  bounce_rate: number | null; ad_visitors: number; cta: number; calls: number;
+  conversions: number; conversion_cost: number | null; lead_cost: number | null;
   warn_arrival: boolean; warn_coverage: boolean;
+}
+export interface KeywordRow {
+  source: string; campaign: string; adgroup: string; code: string; keyword: string | null; match_type: string | null;
+  impressions: number | null; clicks: number | null; ctr: number | null; cpc: number | null; cost: number | null;
+  visitors: number; bounce_rate: number | null; cta: number; leads: number; signups: number;
+  conversions: number; conversion_cost: number | null; verdict: 'keep' | 'stop' | 'insufficient' | null;
 }
 interface Perf {
   from: string; to: string; attr: 'last' | 'first';
@@ -29,6 +39,7 @@ interface Perf {
     signup_to_paid: number | null; active_to_paid: number | null; assumed: boolean; needs_margin: boolean;
   };
   rows: PerfRow[];
+  keywords: KeywordRow[];
   warnings: { unregistered_visits: number };
 }
 
@@ -87,18 +98,31 @@ export default function AdPerformanceCard({ days }: { days: number }) {
   };
   const th = data?.thresholds;
 
+  const adOnly = (r: PerfRow, v: string) => (r.level === 'natural' ? '—' : v);
+  const kwName = (k: KeywordRow) => (k.match_type === 'default' ? t('adPerf.kwDefault') as string : k.keyword || (k.code === '(unregistered)' ? t('adPerf.unregistered') as string : t('adPerf.kwNoCode') as string));
+
   const row = (r: PerfRow, i: number) => (
     <tr key={`${r.level}-${i}`} data-level={r.level}>
       <Name $depth={{ source: 0, campaign: 1, adgroup: 2, creative: 3, natural: 0 }[r.level]} title={label(r)}>{label(r)}</Name>
+      <Num>{num(r.impressions)}</Num>
+      <Num>{num(r.clicks)}</Num>
+      <Num>{pct(r.ctr)}</Num>
+      <Num>{won(r.cpc)}</Num>
       {/* 방문은 광고 진입만 센다(landing_ad_visits) — 광고 아닌 줄은 «—» */}
       <Num>{r.level === 'natural' ? '—' : num(r.visits)}</Num>
+      <Num>{adOnly(r, pct(r.bounce_rate))}</Num>
+      <Num>{adOnly(r, num(r.cta))}</Num>
       <Num>{num(r.leads)}</Num>
+      <Num>{num(r.calls)}</Num>
       <Num>{num(r.signups)}</Num>
       <Num>{pct(r.signup_rate)}</Num>
       <Num title={t('adPerf.activeBase', { count: r.active_base }) as string}>{r.active_base ? num(r.active) : '—'}</Num>
       <Num>{pct(r.active_rate)}</Num>
       <Num>{r.paid_pending ? <Pending>{t('adPerf.pending')}</Pending> : num(r.paid)}</Num>
+      <Num>{num(r.conversions)}</Num>
       <Num>{won(r.spend)}</Num>
+      <Num>{won(r.conversion_cost)}</Num>
+      <Num>{won(r.lead_cost)}</Num>
       <Num $warn={r.signup_cost != null && th?.allowed_signup_cost != null && r.signup_cost > th.allowed_signup_cost}>{won(r.signup_cost)}</Num>
       <Num $warn={r.activation_cost != null && th?.allowed_activation_cost != null && r.activation_cost > th.allowed_activation_cost}>{won(r.activation_cost)}</Num>
       <Num $warn={r.cac != null && th?.allowed_cac != null && r.cac > th.allowed_cac}>{won(r.cac)}</Num>
@@ -110,10 +134,13 @@ export default function AdPerformanceCard({ days }: { days: number }) {
   const head = (first: string) => (
     <tr>
       <HName>{first}</HName>
-      <HNum>{t('adPerf.col.visits')}</HNum><HNum>{t('adPerf.col.leads')}</HNum>
+      <HNum>{t('adPerf.col.impressions')}</HNum><HNum>{t('adPerf.col.clicks')}</HNum><HNum>{t('adPerf.col.ctr')}</HNum><HNum>{t('adPerf.col.cpc')}</HNum>
+      <HNum>{t('adPerf.col.visits')}</HNum><HNum>{t('adPerf.col.bounce')}</HNum><HNum>{t('adPerf.col.cta')}</HNum>
+      <HNum>{t('adPerf.col.leads')}</HNum><HNum>{t('adPerf.col.calls')}</HNum>
       <HNum>{t('adPerf.col.signups')}</HNum><HNum>{t('adPerf.col.signupRate')}</HNum>
       <HNum>{t('adPerf.col.active')}</HNum><HNum>{t('adPerf.col.activeRate')}</HNum>
-      <HNum>{t('adPerf.col.paid')}</HNum><HNum>{t('adPerf.col.spend')}</HNum>
+      <HNum>{t('adPerf.col.paid')}</HNum><HNum>{t('adPerf.col.conversions')}</HNum><HNum>{t('adPerf.col.spend')}</HNum>
+      <HNum>{t('adPerf.col.conversionCost')}</HNum><HNum>{t('adPerf.col.leadCost')}</HNum>
       <HNum>{t('adPerf.col.signupCost')}</HNum><HNum>{t('adPerf.col.activationCost')}</HNum><HNum>{t('adPerf.col.cac')}</HNum>
       <HNum>{t('adPerf.col.revenue')}</HNum><HNum>{t('adPerf.col.arrival')}</HNum><HNum>{t('adPerf.col.coverage')}</HNum>
     </tr>
@@ -147,11 +174,35 @@ export default function AdPerformanceCard({ days }: { days: number }) {
           {paidRows.length === 0 ? <Dim>{t('adPerf.paidEmpty')}</Dim> : (
             <Scroll><Tbl><thead>{head(t('adPerf.col.name') as string)}</thead><tbody>{paidRows.map(row)}</tbody></Tbl></Scroll>
           )}
+          {data.keywords.length > 0 && (
+            <>
+              <Sub>{t('adPerf.kwTitle')}</Sub>
+              <Scroll><Tbl data-testid="ad-keywords"><thead><tr>
+                <HName>{t('adPerf.col.keyword')}</HName><HNum>{t('adPerf.col.match')}</HNum>
+                <HNum>{t('adPerf.col.impressions')}</HNum><HNum>{t('adPerf.col.clicks')}</HNum><HNum>{t('adPerf.col.ctr')}</HNum><HNum>{t('adPerf.col.cpc')}</HNum><HNum>{t('adPerf.col.cost')}</HNum>
+                <HNum>{t('adPerf.col.visits')}</HNum><HNum>{t('adPerf.col.bounce')}</HNum><HNum>{t('adPerf.col.cta')}</HNum><HNum>{t('adPerf.col.leads')}</HNum><HNum>{t('adPerf.col.signups')}</HNum>
+                <HNum>{t('adPerf.col.conversions')}</HNum><HNum>{t('adPerf.col.conversionCost')}</HNum><HNum>{t('adPerf.col.verdict')}</HNum>
+              </tr></thead><tbody>
+                {data.keywords.map((k) => (
+                  <tr key={`${k.source}|${k.campaign}|${k.adgroup}|${k.code}`} data-code={k.code}>
+                    <Name $depth={0} title={`${k.campaign} · ${k.adgroup} · ${k.code || '—'}`}>{kwName(k)}</Name>
+                    <Num>{k.match_type && k.match_type !== 'default' ? t(`adPerf.match.${k.match_type}`) : '—'}</Num>
+                    <Num>{num(k.impressions)}</Num><Num>{num(k.clicks)}</Num><Num>{pct(k.ctr)}</Num><Num>{won(k.cpc)}</Num><Num>{won(k.cost)}</Num>
+                    <Num>{num(k.visitors)}</Num><Num>{pct(k.bounce_rate)}</Num><Num>{num(k.cta)}</Num><Num>{num(k.leads)}</Num><Num>{num(k.signups)}</Num>
+                    <Num>{num(k.conversions)}</Num><Num>{won(k.conversion_cost)}</Num>
+                    <Num $warn={k.verdict === 'stop'}>{k.verdict ? t(`adPerf.verdict.${k.verdict}`) : '—'}</Num>
+                  </tr>
+                ))}
+              </tbody></Tbl></Scroll>
+              <Note>{t('adPerf.noteKw')}</Note>
+            </>
+          )}
           <Sub>{t('adPerf.naturalTitle')}</Sub>
           {naturalRows.length === 0 ? <Dim>{t('adPerf.naturalEmpty')}</Dim> : (
             <Scroll><Tbl><thead>{head(t('adPerf.col.channel') as string)}</thead><tbody>{naturalRows.map(row)}</tbody></Tbl></Scroll>
           )}
           <Note>{t('adPerf.noteDefs', { active: data.matured.active_until, paid: data.matured.paid_until, days: data.matured.paid_mature_days })}</Note>
+          <Note>{t('adPerf.noteAds')}</Note>
           <Note>{t('adPerf.noteRevenue', { days: data.matured.revenue_days })}</Note>
         </>
       )}

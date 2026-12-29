@@ -958,7 +958,12 @@
       "bulkLink": "Ask for a bulk migration quote →"
     },
     "quoteFreeHint": "Want to talk it through for free first? In a 30-minute video call we plan your workflow and the order to move your data.",
-    "scopeMigration": "Bulk data migration"
+    "scopeMigration": "Bulk data migration",
+    "diag": {
+      "title": "Free 30-minute work review",
+      "sub": "In a free 30-minute video call we listen to how you handle client requests, quotes and invoices today, then map out (1) where work slips through, (2) how to split the work in PlanQ, and (3) what to move in your first week. No sign-up needed.",
+      "submit": "Request the free review"
+    }
   },
   "blogPost": {
     "featureVideo": "See this feature in a video",
@@ -2466,15 +2471,13 @@
     "expertBtn": "Request a diagnosis"
   },
   "adLanding": {
-    "start": "Start free",
-    "startMid": "Start free →",
     "pricing": "See pricing →",
     "smallPrint": "No credit card · Free for 3 clients solo · 30-day team trial",
     "problemsTitle": "Sound familiar?",
     "flowTitle": "With PlanQ",
     "faqTitle": "FAQ",
-    "ctaTitle": "Start with today's requests",
-    "ctaSub": "Start free without a credit card — teams get a 30-day trial.",
+    "ctaTitle": "Let’s look at how you work today",
+    "ctaSub": "The 30-minute video review is free. Want to try it right away? Start without a credit card.",
     "pages": {
       "clientRequests": {
         "eyebrow": "Client requests",
@@ -2492,7 +2495,7 @@
           },
           {
             "name": "Chat to task",
-            "body": "One click turns a message into a task with an owner and due date."
+            "body": "One click turns a message into a task with an owner and due date, linked back to the original message."
           },
           {
             "name": "Share progress",
@@ -2565,7 +2568,7 @@
       "quotesInvoices": {
         "eyebrow": "Quotes · contracts · invoices",
         "title": "Quotes, e-signatures and invoices in one flow",
-        "sub": "Send quotes and contracts by link for signing without login, then email invoices and track payments and overdue bills in one place.",
+        "sub": "Send quotes and contracts by link to sign without login, then email invoices and track payments.",
         "problems": [
           "Quote and contract files go back and forth until versions get mixed up",
           "You print and scan just to get a signature",
@@ -2602,10 +2605,17 @@
           {
             "q": "Can I bill overseas clients?",
             "a": "Yes. Invoice in USD, EUR, JPY, CNY or KRW with your bank details, and accept card payments by connecting your Stripe account."
+          },
+          {
+            "q": "How much does it cost?",
+            "a": "It starts at $0. Solo use is free for up to 3 clients, and the $9/mo plan comes with a 14-day free trial. No credit card needed."
           }
         ]
       }
-    }
+    },
+    "diagnosis": "Book a free 30-minute work review",
+    "diagnosisMid": "Book a free 30-minute work review →",
+    "startFree": "Start free, no card needed →"
   },
   "homeSecurity": {
     "title": "How we protect your company data",

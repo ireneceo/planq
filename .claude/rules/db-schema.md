@@ -204,3 +204,7 @@ surface `drawer`(Q helper) / `talk`·`mail`(우측 패널 — 대상마다 1개,
 > **2026-12-27 — 새 메일 초안 여러 개** (`docs/MAIL_MULTI_DRAFT_DESIGN.md` · Fable design) — `email_drafts.created_via` VARCHAR NULL(`agent:<앱>` · 사람이면 NULL) · `client_key` VARCHAR NULL + UNIQUE(business_id, user_id, client_key)(화면의 첫 저장 이름 · 옛 화면 칸은 `legacy`) · `sending_at` DATETIME NULL(발송 잠금). 운영 `migrate-mail-multi-draft.js`(배포 슬롯).
 
 > **2026-12-28 — 고객 안내 메일** (`docs/CLIENT_NOTICE_MAIL_DESIGN.md` · Fable design) — `client_notices`(안내 1건 · UNIQUE idempotency_key — 전역) · `client_notice_recipients`(받는 사람 1줄 · queued→sending→sent/failed/unknown/skipped · `queued_at` = 만료·월 사용량 기준) · `client_notice_optouts`(워크스페이스×주소 · 풀면 `cleared_at`, 지우지 않는다). 백필 없음. `migrate-client-notices.js`(배포 슬롯, reload 앞).
+
+## 검색광고 측정 표 (2026-12-29 · `docs/ads/GOOGLE_SEARCH_2W_DESIGN.md`)
+- `ad_keywords` 키워드 대장(코드 a01… ↔ 글자 · 유형 `default` = 그룹 기본 코드) · `ad_keyword_stats` 키워드별 노출·클릭·비용(보고서 올리기로만) · `landing_ad_events` 광고 랜딩에서 한 일(하루 해시 한 사람 × 그룹 × 키워드 × visit/engaged/cta_diag/cta_signup, 400일 보관) · `ad_spend.impressions`.
+- **그룹·캠페인 단가는 `ad_spend`, 키워드 단가는 `ad_keyword_stats`** — 두 표를 더하는 식을 만들지 않는다(같은 돈).

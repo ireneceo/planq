@@ -201,6 +201,9 @@ const LandingAdVisit = require('./LandingAdVisit');
 const LandingAdVisitor = require('./LandingAdVisitor');
 const AdCampaign = require('./AdCampaign');
 const AdSpend = require('./AdSpend');
+const AdKeyword = require('./AdKeyword');
+const AdKeywordStat = require('./AdKeywordStat');
+const LandingAdEvent = require('./LandingAdEvent');
 const SocialAccount = require('./SocialAccount');
 const SocialPost = require('./SocialPost');
 const SocialPostLog = require('./SocialPostLog');
@@ -794,7 +797,7 @@ module.exports = {
   PayrollPerson, EmploymentContract, PayItem, ContractPayLine,
   PayrollRun, PayrollEntry, PayrollEntryLine, PayrollStatusHistory,
   LandingVisit, LandingVisitor,
-  SignupAttribution, LeadAttribution, LandingAdVisit, LandingAdVisitor, AdCampaign, AdSpend,
+  SignupAttribution, LeadAttribution, LandingAdVisit, LandingAdVisitor, AdCampaign, AdSpend, AdKeyword, AdKeywordStat, LandingAdEvent,
   SocialAccount, SocialPost, SocialPostLog, SocialDraftSet, MachineKey, ContentRun, ContentPlan,
   VideoProject, VideoVersion, VideoJob, VideoSetting, MarketingVideo,
   ProjectHistoryEntry,

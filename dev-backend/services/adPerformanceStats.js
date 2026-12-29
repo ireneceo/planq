@@ -14,10 +14,15 @@
 //            CAC = [from, 유료 성숙 끝] 광고비 ÷ 그 코호트 유료. 광고비는 매체·캠페인·광고그룹까지만(소재는 없음).
 //   · 귀속 커버리지 = L3 광고 귀속 가입 ÷ 플랫폼 보고 가입 전환(ad_spend.platform_conversions 합) — 매체별, 60% 미만 경고.
 //   · 분모 10 미만 = 비율 null(화면 «—»).
+//   2026-12-29 검색광고(Fable calc · docs/ads/GOOGLE_SEARCH_2W_DESIGN.md §5):
+//   · 이탈률 = 1 − 머문 사람(engaged: 10초 또는 버튼) ÷ 순방문(visit) — 둘 다 landing_ad_events 한 표. 순방문은 (날짜·해시) 중복 제거.
+//   · 전환한 사람 = 신청(문의)과 가입을 **이메일로 합친** 사람 수 — 둘 다 한 사람은 1명. 전환 단가 = 광고비 ÷ 전환한 사람. 이메일은 응답에 싣지 않는다.
+//   · 키워드 표의 노출·클릭·비용은 ad_keyword_stats 만, 그룹 위 단가는 ad_spend 만 — 두 표를 더하지 않는다.
 const { sequelize } = require('../config/database');
 const { TRIAL_DAYS_BY_PLAN } = require('../config/plans');
 const { activationFlags, isActive, WINDOW_H } = require('./activationStats');
-const { registry } = require('./adTouch');
+const { registry, keywordRegistry, foldTerm } = require('./adTouch');
+const { keywordVerdict } = require('./adVerdicts');
 const { UNREGISTERED } = require('./adChannel');
 
 const MIN_BASE = 10;
@@ -27,6 +32,7 @@ const REVENUE_DAYS = 90;
 const VAT_DIVISOR = 1.1;
 const TEST_SLUGS = ['planq-test', 'brand-partners-test'];
 const COVERAGE_WARN = 0.6;
+const { DIAGNOSIS_CALL_SOURCE: CALL_FORM } = require('./onboardingCall');   // «무료 업무 진단 30분» 신청
 
 const rate = (n, d) => (d >= MIN_BASE ? Math.round((n / d) * 1000) / 10 : null);
 const per = (money, n) => (n > 0 && money > 0 ? Math.round(money / n) : null);
@@ -101,9 +107,9 @@ async function thresholds(settings, baseCohort) {
 async function cohort(fromD, toD, attr, settings) {
   const domains = settings.internal_email_domains;
   const [users] = await sequelize.query(
-    `SELECT u.id, u.created_at, u.signup_source,
-            fa.channel f_channel, fa.source f_source, fa.medium f_medium, fa.campaign f_campaign, fa.adgroup f_adgroup, fa.creative f_creative,
-            la.channel l_channel, la.source l_source, la.medium l_medium, la.campaign l_campaign, la.adgroup l_adgroup, la.creative l_creative,
+    `SELECT u.id, u.email, u.created_at, u.signup_source,
+            fa.channel f_channel, fa.source f_source, fa.medium f_medium, fa.campaign f_campaign, fa.adgroup f_adgroup, fa.creative f_creative, fa.term f_term,
+            la.channel l_channel, la.source l_source, la.medium l_medium, la.campaign l_campaign, la.adgroup l_adgroup, la.creative l_creative, la.term l_term,
             EXISTS (SELECT 1 FROM businesses ob WHERE ob.owner_id = u.id AND ob.deleted_at IS NULL) has_owned,
             EXISTS (SELECT 1 FROM businesses pb JOIN payments p ON p.business_id = pb.id
                      WHERE pb.owner_id = u.id AND p.status = 'paid' AND p.kind = 'plan' AND p.is_revenue = 1) paid,
@@ -140,6 +146,8 @@ async function cohort(fromD, toD, attr, settings) {
       campaign: hasAttr ? r[`${p}campaign`] : null,
       adgroup: hasAttr ? r[`${p}adgroup`] : null,
       creative: hasAttr ? r[`${p}creative`] : null,
+      term: hasAttr ? r[`${p}term`] : null,
+      email: r.email ? String(r.email).trim().toLowerCase() : null,
       has_owned: !!Number(r.has_owned),
       active_mature: now - created >= WINDOW_H * 3600 * 1000,
       paid_mature: now - created >= PAID_MATURE_DAYS * DAY,
@@ -191,7 +199,7 @@ async function adPerformance({ from, to, attr = 'last' }) {
   const spendIn = async (a, b) => {
     if (b < a) return [];
     const [r] = await sequelize.query(
-      `SELECT source, campaign, adgroup, SUM(amount_krw) amt, SUM(clicks) clicks, SUM(platform_conversions) conv
+      `SELECT source, campaign, adgroup, SUM(amount_krw) amt, SUM(impressions) impr, SUM(clicks) clicks, SUM(platform_conversions) conv
          FROM ad_spend WHERE spend_date BETWEEN ? AND ? GROUP BY source, campaign, adgroup`, { replacements: [a, b] },
     );
     return r;
@@ -199,47 +207,38 @@ async function adPerformance({ from, to, attr = 'last' }) {
   const [spendAll, spendActive, spendPaid] = await Promise.all([
     spendIn(from, to), spendIn(from, minDate(to, activeEnd)), spendIn(from, minDate(to, paidEnd)),
   ]);
-  // 문의(리드) — 문의는 스팸 제외, 진단은 메일 받기를 한 것만
-  const [leads] = await sequelize.query(
-    `SELECT la.source, la.campaign, la.adgroup, la.creative, la.channel, COUNT(DISTINCT la.lead_kind, la.lead_id) n
+  // 문의(리드) 한 건씩 — 문의는 스팸 제외, 진단은 메일 받기를 한 것만. 귀속은 가입과 같은 규칙(last = 마지막 광고, 없으면 첫 접점).
+  const [touches] = await sequelize.query(
+    `SELECT la.lead_kind, la.lead_id, la.touch, la.source, la.campaign, la.adgroup, la.creative, la.term, la.channel,
+            LOWER(TRIM(COALESCE(ci.from_email, dr.email))) email, ci.source form
        FROM lead_attributions la
        LEFT JOIN contact_inquiries ci ON la.lead_kind = 'inquiry' AND ci.id = la.lead_id
        LEFT JOIN diagnosis_responses dr ON la.lead_kind = 'diagnosis' AND dr.id = la.lead_id
-      WHERE la.touch = :touch AND la.created_at >= :from AND la.created_at < :to
-        AND ((la.lead_kind = 'inquiry' AND ci.id IS NOT NULL AND ci.status <> 'spam') OR (la.lead_kind = 'diagnosis' AND dr.email IS NOT NULL))
-      GROUP BY la.source, la.campaign, la.adgroup, la.creative, la.channel`,
-    { replacements: { touch: attr === 'first' ? 'first' : 'last_paid', from: kstStart(from), to: new Date(kstStart(to).getTime() + DAY) } },
+      WHERE la.created_at >= :from AND la.created_at < :to
+        AND ((la.lead_kind = 'inquiry' AND ci.id IS NOT NULL AND ci.status <> 'spam') OR (la.lead_kind = 'diagnosis' AND dr.email IS NOT NULL))`,
+    { replacements: { from: kstStart(from), to: new Date(kstStart(to).getTime() + DAY) } },
   );
-  // last 귀속인데 마지막 광고 접점이 없는 문의는 첫 접점으로 — 가입과 같은 규칙
-  let leadRows = leads;
-  if (attr !== 'first') {
-    const [fl] = await sequelize.query(
-      `SELECT la.source, la.campaign, la.adgroup, la.creative, la.channel, COUNT(DISTINCT la.lead_kind, la.lead_id) n
-         FROM lead_attributions la
-         LEFT JOIN contact_inquiries ci ON la.lead_kind = 'inquiry' AND ci.id = la.lead_id
-         LEFT JOIN diagnosis_responses dr ON la.lead_kind = 'diagnosis' AND dr.id = la.lead_id
-        WHERE la.touch = 'first' AND la.created_at >= :from AND la.created_at < :to
-          AND NOT EXISTS (SELECT 1 FROM lead_attributions l2 WHERE l2.lead_kind = la.lead_kind AND l2.lead_id = la.lead_id AND l2.touch = 'last_paid')
-          AND ((la.lead_kind = 'inquiry' AND ci.id IS NOT NULL AND ci.status <> 'spam') OR (la.lead_kind = 'diagnosis' AND dr.email IS NOT NULL))
-        GROUP BY la.source, la.campaign, la.adgroup, la.creative, la.channel`,
-      { replacements: { from: kstStart(from), to: new Date(kstStart(to).getTime() + DAY) } },
-    );
-    leadRows = [...leads, ...fl];
+  const byLead = new Map();
+  for (const r of touches) {
+    const id = `${r.lead_kind}:${r.lead_id}`; const prev = byLead.get(id);
+    if (attr === 'first') { if (r.touch === 'first') byLead.set(id, r); } else if (!prev || r.touch === 'last_paid') byLead.set(id, r);
   }
+  let leadRows = [...byLead.entries()].map(([id, r]) => ({ ...r, id, n: 1, call: r.form === CALL_FORM }));
 
   // 가입·문의 귀속도 방문과 같은 양동이로 접는다 — 대장에 없는 값(오타·임의 문자열)은 «(대장에 없음)» 한 줄(Fable 완료 검증 비차단 3).
   const reg = await registry();
+  const kwReg = await keywordRegistry();
   const U = UNREGISTERED;
   const fold = (r) => {
     if (!r.source) return r;
     const g = reg.get(`${r.source}|${r.campaign}`);
     if (!g) {
       const known = [...reg.keys()].some((k) => k.startsWith(`${r.source}|`));
-      return { ...r, source: known ? r.source : U, campaign: U, adgroup: null, creative: null };
+      return { ...r, source: known ? r.source : U, campaign: U, adgroup: null, creative: null, term: '' };
     }
     const ag = r.adgroup || '';
-    if (!g.has(ag)) return { ...r, adgroup: U, creative: null };
-    return { ...r, creative: g.get(ag).has(r.creative || '') ? r.creative : U };
+    if (!g.has(ag)) return { ...r, adgroup: U, creative: null, term: '' };
+    return { ...r, creative: g.get(ag).has(r.creative || '') ? r.creative : U, term: foldTerm(kwReg, r, r.term) };
   };
   for (let i = 0; i < users.length; i += 1) if (users[i].paid_channel) users[i] = fold(users[i]);
   leadRows = leadRows.map((r) => (r.channel && r.channel.startsWith('paid:') ? fold(r) : r));
@@ -248,7 +247,7 @@ async function adPerformance({ from, to, attr = 'last' }) {
   const nodes = new Map();
   const node = (level, key) => {
     const id = `${level}|${key.source || ''}|${key.campaign || ''}|${key.adgroup || ''}|${key.creative || ''}|${key.channel || ''}`;
-    if (!nodes.has(id)) nodes.set(id, { level, ...key, ...emptyAgg(), visits: 0, visitors: 0, leads: 0, spend: 0, spend_active: 0, spend_paid: 0, clicks: 0, platform_conv: 0, has_spend: false });
+    if (!nodes.has(id)) nodes.set(id, { level, ...key, ...emptyAgg(), visits: 0, visitors: 0, leads: 0, spend: 0, spend_active: 0, spend_paid: 0, clicks: 0, impr: null, platform_conv: 0, has_spend: false, calls: 0, people: new Set(), ev: { visit: 0, engaged: 0, cta: 0 } });
     return nodes.get(id);
   };
   const paidKeys = (r) => {
@@ -260,12 +259,15 @@ async function adPerformance({ from, to, attr = 'last' }) {
   };
   const isPaidSource = (row) => (row.channel ? row.channel.startsWith('paid:') : true);
   for (const u of users) {
-    if (u.paid_channel) for (const [lv, k] of paidKeys(u)) addUser(node(lv, k), u);
-    else addUser(node('natural', { channel: u.channel }), u);
+    if (u.paid_channel) for (const [lv, k] of paidKeys(u)) { const n = node(lv, k); addUser(n, u); n.people.add(u.email || `u:${u.id}`); }
+    else { const n = node('natural', { channel: u.channel }); addUser(n, u); n.people.add(u.email || `u:${u.id}`); }
   }
+  // 우리 직원이 낸 시험 신청은 «문의» 줄에는 남되(종전 그대로) 전환·진단 수에는 넣지 않는다 — 늘리기/멈추기 판정에 섞인다. 가입은 cohort 가 이미 뺀다.
+  const isInternal = (r) => settings.internal_email_domains.some((d) => String(r.email || '').endsWith(`@${d}`));
+  const addLead = (n, r) => { n.leads += 1; if (isInternal(r)) return; if (r.call) n.calls += 1; n.people.add(r.email || r.id); };
   for (const r of leadRows) {
-    if (isPaidSource(r) && r.channel && r.channel.startsWith('paid:')) for (const [lv, k] of paidKeys(r)) node(lv, k).leads += Number(r.n);
-    else node('natural', { channel: r.channel || '(unknown)' }).leads += Number(r.n);
+    if (isPaidSource(r) && r.channel && r.channel.startsWith('paid:')) for (const [lv, k] of paidKeys(r)) addLead(node(lv, k), r);
+    else addLead(node('natural', { channel: r.channel || '(unknown)' }), r);
   }
   for (const r of visits) {
     for (const [lv, k] of paidKeys({ source: r.source, campaign: r.campaign || null, adgroup: r.adgroup || null, creative: r.creative || null })) node(lv, k).visits += Number(r.v);
@@ -273,12 +275,29 @@ async function adPerformance({ from, to, attr = 'last' }) {
   for (const r of visitors) {
     for (const [lv, k] of paidKeys({ source: r.source, campaign: r.campaign || null, adgroup: r.adgroup || null }).slice(0, 3)) node(lv, k).visitors += Number(r.n);
   }
+  // 광고 랜딩에서 한 일 — 층마다 «사람(날짜·해시)» 을 다시 센다(그룹 합 ≠ 캠페인: 한 사람이 두 그룹으로 들어올 수 있다)
+  const eventsBy = async (cols) => {
+    const who = "CONCAT(visit_date, visitor_hash)";
+    const [r] = await sequelize.query(
+      `SELECT ${cols.join(', ')}, COUNT(DISTINCT CASE WHEN event = 'visit' THEN ${who} END) visit, COUNT(DISTINCT CASE WHEN event = 'engaged' THEN ${who} END) engaged,
+              COUNT(DISTINCT CASE WHEN event IN ('cta_diag','cta_signup') THEN ${who} END) cta
+         FROM landing_ad_events WHERE visit_date BETWEEN ? AND ? GROUP BY ${cols.join(', ')}`, { replacements: [from, to] },
+    );
+    return r.map((x) => ({ ...x, visit: Number(x.visit), engaged: Number(x.engaged), cta: Number(x.cta) }));
+  };
+  const LV = ['source', 'campaign', 'adgroup', 'creative'];
+  for (let i = 0; i < LV.length; i += 1) {
+    for (const r of await eventsBy(LV.slice(0, i + 1))) {
+      const [lv, k] = paidKeys({ source: r.source, campaign: r.campaign || null, adgroup: r.adgroup || null, creative: r.creative || null })[i];
+      node(lv, k).ev = { visit: r.visit, engaged: r.engaged, cta: r.cta };
+    }
+  }
   const addSpend = (rows, field) => {
     for (const r of rows) {
       for (const [lv, k] of paidKeys({ source: r.source, campaign: r.campaign, adgroup: r.adgroup || null }).slice(0, 3)) {
         const n = node(lv, k);
         n[field] += Number(r.amt || 0); n.has_spend = true;
-        if (field === 'spend') { n.clicks += Number(r.clicks || 0); n.platform_conv += Number(r.conv || 0); }
+        if (field === 'spend') { n.clicks += Number(r.clicks || 0); if (r.impr != null) n.impr = (n.impr || 0) + Number(r.impr); n.platform_conv += Number(r.conv || 0); }
       }
     }
   };
@@ -298,6 +317,9 @@ async function adPerformance({ from, to, attr = 'last' }) {
     roas: n.has_spend && n.spend > 0 && n.rev_open === 0 ? Math.round((n.rev / n.spend) * 100) / 100 : null,
     clicks: n.has_spend ? n.clicks : null,
     arrival_rate: n.has_spend && n.clicks ? rate(n.visits, n.clicks) : null,
+    impressions: n.impr, ctr: n.impr != null ? rate(n.clicks, n.impr) : null, cpc: n.has_spend ? per(n.spend, n.clicks) : null,
+    bounce_rate: rate(n.ev.visit - n.ev.engaged, n.ev.visit), ad_visitors: n.ev.visit, cta: n.ev.cta,
+    calls: n.calls, conversions: n.people.size, conversion_cost: n.has_spend ? per(n.spend, n.people.size) : null, lead_cost: n.has_spend ? per(n.spend, n.leads) : null,
     platform_conversions: n.has_spend ? n.platform_conv : null,
     coverage: n.has_spend && n.platform_conv ? Math.round((n.signups / n.platform_conv) * 1000) / 10 : null,
   });
@@ -308,6 +330,34 @@ async function adPerformance({ from, to, attr = 'last' }) {
   }));
   const order = { source: 0, campaign: 1, adgroup: 2, creative: 3, natural: 4 };
   rows.sort((a, b) => (order[a.level] - order[b.level]) || ((b.signups + b.visits) - (a.signups + a.visits)));
+
+  // ── 키워드 — 대장에 키워드가 있는 캠페인만 ──
+  const kws = new Map();
+  const kwNode = (r) => {
+    if (!kwReg.has(`${r.source}|${r.campaign}|${r.adgroup || ''}`)) return null;
+    const id = `${r.source}|${r.campaign}|${r.adgroup}|${r.term || ''}`;
+    if (!kws.has(id)) kws.set(id, { source: r.source, campaign: r.campaign, adgroup: r.adgroup, code: r.term || '', visitors: 0, engaged: 0, cta: 0, leads: 0, signups: 0, people: new Set(), impr: null, clicks: null, cost: null });
+    return kws.get(id);
+  };
+  for (const r of await eventsBy(['source', 'campaign', 'adgroup', 'term'])) { const n = kwNode(r); if (n) { n.visitors = r.visit; n.engaged = r.engaged; n.cta = r.cta; } }
+  for (const r of leadRows) { if (!(r.channel || '').startsWith('paid:')) continue; const n = kwNode(r); if (n) { n.leads += 1; if (!isInternal(r)) n.people.add(r.email || r.id); } }
+  for (const u of users) { if (!u.paid_channel) continue; const n = kwNode(u); if (n) { n.signups += 1; n.people.add(u.email || `u:${u.id}`); } }
+  const [kwStats] = await sequelize.query(
+    `SELECT source, campaign, adgroup, keyword_code term, SUM(impressions) impr, SUM(clicks) clicks, SUM(cost_krw) cost FROM ad_keyword_stats
+      WHERE stat_date BETWEEN ? AND ? GROUP BY source, campaign, adgroup, keyword_code`, { replacements: [from, to] },
+  );
+  for (const r of kwStats) { const n = kwNode(r); if (n) { n.impr = Number(r.impr); n.clicks = Number(r.clicks); n.cost = Math.round(Number(r.cost)); } }
+  const keywords = [...kws.values()].map((n) => {
+    const meta = kwReg.get(`${n.source}|${n.campaign}|${n.adgroup || ''}`)?.get(n.code) || null;
+    const conversions = n.people.size;
+    return {
+      source: n.source, campaign: n.campaign, adgroup: n.adgroup, code: n.code, keyword: meta ? meta.keyword : null, match_type: meta ? meta.match_type : null,
+      impressions: n.impr, clicks: n.clicks, ctr: n.impr != null ? rate(n.clicks, n.impr) : null, cpc: n.cost != null ? per(n.cost, n.clicks) : null, cost: n.cost,
+      visitors: n.visitors, bounce_rate: rate(n.visitors - n.engaged, n.visitors), cta: n.cta, leads: n.leads, signups: n.signups,
+      conversions, conversion_cost: n.cost != null ? per(n.cost, conversions) : null,
+      verdict: meta && meta.match_type !== 'default' ? keywordVerdict({ visitors: n.visitors, engaged: n.engaged, conversions }) : null,
+    };
+  }).sort((a, b) => (b.conversions - a.conversions) || ((b.cost || 0) - (a.cost || 0)) || (b.visitors - a.visitors));
 
   // 허용 단가 — 기준 코호트 = 최근 180일 가입 중 성숙한 사람(채널 무관, 같은 술어)
   const baseFrom = kstDate(new Date(Date.now() - 180 * DAY));
@@ -326,7 +376,7 @@ async function adPerformance({ from, to, attr = 'last' }) {
     matured: { active_until: activeEnd, paid_until: paidEnd, paid_mature_days: PAID_MATURE_DAYS, revenue_days: REVENUE_DAYS },
     settings, thresholds: th,
     totals: users.reduce((g, u) => { addUser(g, u); return g; }, emptyAgg()),
-    rows,
+    rows, keywords,
     warnings: { unregistered_visits: unregistered },
   };
 }

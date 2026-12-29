@@ -84,6 +84,16 @@ router.post('/', visitLimiter, async (req, res) => {
     const p = allowedPath(b.p);
     if (!p) return res.status(204).end();
     const date = kstDate();
+    // 순방문자 표식 — IP·브라우저는 해시에만 쓰고 버린다. 비밀은 저장하지 않으므로 날이 바뀌면 이어지지 않는다.
+    const visitorHash = () => crypto.createHash('sha256').update(`${process.env.JWT_SECRET || 'planq'}:${date}:${req.ip}:${ua}`).digest('hex').slice(0, 32);
+    // 광고 랜딩에서 한 일(머묾·버튼) — 방문으로 세지 않는다. 광고로 들어온 /for/ 화면 · 정해진 이름만(services/adTouch.recordAdEvent)
+    if (b.ev !== undefined) {
+      const eu = adChannel.cleanUtm(b.u);
+      if (adTouch.AD_EVENTS.includes(b.ev) && adTouch.isAdLandingPath(p) && adChannel.classify({ utm: eu, clickKind: b.c }).paid) {
+        await adTouch.recordAdEvent({ date, utm: eu, hash: visitorHash(), event: b.ev });
+      }
+      return res.status(204).end();
+    }
     // 광고/자연 판정 — services/adChannel 한 곳(가입 귀속과 같은 함수). 진입 방문만 utm·클릭 종류를 싣는다(사이트 안 이동은 'internal').
     const utm = adChannel.cleanUtm(b.u);
     const inside = b.r === 'internal';
@@ -98,15 +108,14 @@ router.post('/', visitLimiter, async (req, res) => {
        ON DUPLICATE KEY UPDATE views = views + 1, updated_at = NOW()`,
       { replacements: [date, p, source, device, country] },
     );
-    // 순방문자 — IP·브라우저는 해시에만 쓰고 버린다. 비밀은 저장하지 않으므로 날이 바뀌면 이어지지 않는다.
-    const secret = process.env.JWT_SECRET || 'planq';
-    const hash = crypto.createHash('sha256').update(`${secret}:${date}:${req.ip}:${ua}`).digest('hex').slice(0, 32);
+    const hash = visitorHash();
     await sequelize.query(
       'INSERT IGNORE INTO landing_visitors (visit_date, visitor_hash, country, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())',
       { replacements: [date, hash, country] },
     );
     // 광고 진입 방문 세부(캠페인·광고그룹·소재) — 대장에 없는 값은 '(unregistered)' 한 양동이(Fable 차단 4)
     if (cls.paid) { try { await adTouch.recordAdVisit({ date, path: p, utm, hash }); } catch (e) { console.warn('[landing-ad-visit]', e.message); } }
+    if (cls.paid && adTouch.isAdLandingPath(p)) { try { await adTouch.recordAdEvent({ date, utm, hash, event: 'visit' }); } catch (e) { console.warn('[landing-ad-event]', e.message); } }
   } catch (e) { console.warn('[landing-visit]', e.message); }
   return res.status(204).end();
 });
@@ -184,10 +193,11 @@ async function pruneLandingVisits() {
   const cut = kstDate(new Date(Date.now() - 400 * 86400000));
   const a = await LandingVisit.destroy({ where: { visit_date: { [Op.lt]: cut } } });
   const b = await LandingVisitor.destroy({ where: { visit_date: { [Op.lt]: cut } } });
-  const { LandingAdVisit, LandingAdVisitor } = require('../models');
+  const { LandingAdVisit, LandingAdVisitor, LandingAdEvent } = require('../models');
   const c = await LandingAdVisit.destroy({ where: { visit_date: { [Op.lt]: cut } } });
   const d = await LandingAdVisitor.destroy({ where: { visit_date: { [Op.lt]: cut } } });
-  return { visits: a, visitors: b, ad_visits: c, ad_visitors: d };
+  const e = await LandingAdEvent.destroy({ where: { visit_date: { [Op.lt]: cut } } });
+  return { visits: a, visitors: b, ad_visits: c, ad_visitors: d, ad_events: e };
 }
 
 module.exports = router;

@@ -1824,6 +1824,12 @@ function checkPlanCopyGuard() {
   report('plancopy', `공개 글의 요금·한도 = plans.js (숫자 ${n}개)`, bad.length === 0, bad);
 }
 
+// adcopy — 켜 둔 검색광고 문구의 글자 수·요금·금지어 (2026-12-29). 본문은 scripts/lib/guard-ad-copy.js
+function checkAdCopyGuard() {
+  const { bad, n } = require('./lib/guard-ad-copy').checkAdCopy(ROOT);
+  report('adcopy', `검색광고 문구 = plans.js·글자 수 (${n}개)`, bad.length === 0, bad);
+}
+
 // aiowner — AI 를 부르는 곳은 누구 몫인지 밝힌다 (2026-12-25). 본문은 scripts/lib/guard-ai-owner.js
 function checkAiOwnerGuard() {
   const { bad, n } = require('./lib/guard-ai-owner').checkAiOwner(ROOT);
@@ -4921,6 +4927,7 @@ const CATEGORIES = {
   godfile: checkGodfile,
   dataclass: checkDataClass,
   plancopy: checkPlanCopyGuard,
+  adcopy: checkAdCopyGuard,
   aiowner: checkAiOwnerGuard,
   spalink: checkSpaLink,
   applinks: checkAppLinks,

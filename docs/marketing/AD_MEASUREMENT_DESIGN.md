@@ -97,7 +97,7 @@ L3 이 정본이려면 **귀속 커버리지**(§5-2)로 빠지는 양을 같이
 | `utm_medium` | `paid_<형태>` — **자연 유입은 절대 `paid_` 를 쓰지 않는다** | `paid_chat` | `paid_social` | `paid_search` / `paid_pmax` |
 | `utm_campaign` | `<yyyymm>_<목표>_<시장>` | `202612_click_kr` | `202612_signup_kr` | `202701_signup_kr` |
 | `utm_content` | `<광고그룹>__<소재id>` | `clientreq__c01` | `project__m02` | `billing__g01` |
-| `utm_term` | 컨텍스트 힌트 묶음 | `agency_crm` | `lal1_signup` | **비워 둔다**(`{keyword}` 는 한글·공백 — 키워드는 L1 에서) |
+| `utm_term` | 컨텍스트 힌트 묶음 | `agency_crm` | `lal1_signup` | **키워드 코드**(`{_k}` → `a01`… · 대장 `ad_keywords` · `{keyword}` 는 한글이라 안 씀 — 2026-12-29 `docs/ads/GOOGLE_SEARCH_2W_DESIGN.md`) |
 
 - 광고그룹 키 3개(전 매체 공통): `clientreq`(고객 요청 관리) · `project`(프로젝트 진행 관리) · `billing`(견적·계약·청구) → 매체가 달라도 같은 메시지끼리 L3 비교.
 - **예외 — 첫 ChatGPT 캠페인 (2026-12-20 · Irene 지시 구조 그대로)**: Ads Manager 이름이 «PlanQ campaign» · 광고그룹 «A·B·C» · 소재 «A-1 … C-2» 라 대장 키를 그 이름에 맞췄다 — `utm_campaign=planq_campaign` · 광고그룹 `a`(고객 요청)·`b`(프로젝트)·`c`(청구) · 소재 `a-1`…`c-2`(seed `scripts/seed-chatgpt-campaign.js`).

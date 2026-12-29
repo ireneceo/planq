@@ -84,3 +84,9 @@ dev 에만 있는 글이 운영에 샌다(그래서 배포 rsync 가 생성물�
 **★ 2026-12-25 — 공개 페이지 이동의 스크롤은 `components/Landing/PublicScrollManager` 한 곳.** 새 화면 = 맨 위 · 뒤로/앞으로 = 보던 자리(본문이 늦게 와도 다시 맞춤) ·
 주소의 `#id` = 그 항목 · 같은 화면의 거르기(`?q=`)와 언어(/en)만 바뀜 = 그대로. 페이지에 `window.scrollTo(0,0)` 을 넣지 않는다(뒤로 와도 맨 위로 튄다).
 경로가 바뀌는 거르기는 `navigate(…, { state: KEEP_SCROLL })`. 대상 경로 판정 `utils/publicSurface` `isDocumentScrollPath`(로그인 뒤 앱 화면·팝아웃은 아님). 검사 `--suite publicscroll`.
+
+**★ 2026-12-29 — 광고 랜딩(`/for/*`)의 주 버튼은 «무료 업무 진단 30분 신청», 가입은 보조 (Irene · D136 · `docs/ads/GOOGLE_SEARCH_2W_DESIGN.md`).**
+- 신청 주소는 `config/workDiagnosis.ts` 한 줄. 무료 자가진단(`/service/diagnosis`)과 다른 것이다. 접수는 kind `onboarding_call` + source `landing_contact:diagnosis_call`.
+- 광고로 들어온 사람의 머묾·버튼은 같은 비콘 주소에 `ev` 로 보낸다(`services/adTouch.recordAdEvent` 한 곳) — 대장에 없는 값은 `(unregistered)`, 방문 없는 사건은 버린다. gclid 값은 저장·전송하지 않는다.
+- 광고 문구·키워드 정본 `dev-backend/config/ads/google-*.json`. 요금·글자 폭은 가드 `--category=adcopy` 가 본다. 광고 화면에는 `scripts/export-google-ads.js` 가 만든 것만 넣는다.
+- 검사 `node dev-backend/scripts/check-ad-keywords.js` · `--suite adlanding`.
