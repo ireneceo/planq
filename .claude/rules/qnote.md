@@ -142,3 +142,6 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 - 폰(≤640): 녹음 버튼 44px + 글자 · 번역 17px 진하게, 원문은 색만 흐리게(크기 고정). 검사 `--suite recstart`(`RECSTART_ONLY=폰`).
 
 **받아쓰기 비교(그림자 · 2026-12-28 · `docs/QNOTE_STT_SHADOW.md`):** 우리 내부 회의 소리를 Soniox 로도 보내는 시험. 나가는 문은 `services/stt_shadow.gate` 한 곳(확인 못 하면 닫힘 — 고객·프로젝트·일정 연결, 상담, 멤버 아닌 참석자면 0바이트). `live.py` 는 `offer` 만 부르고 기다리지 않는다. 비교 글은 별도 파일에만 — 어떤 응답에도 싣지 않는다. 고치면 `scripts/check_stt_shadow.py` 를 다시 돌린다. 2027-01-31 에 저절로 닫히고 02-14 에 파일이 지워진다.
+
+**녹취 글의 왼쪽 시작 자리는 늘 같다 (2026-12-29 · Irene «글이 좌측 정렬에서 계속 뒤로 이동하는데 … 좌측 위치는 변함없어야 해»):**
+- 글 왼쪽(같은 줄)에 아무것도 두지 않는다 — 이름·[자동]·▾·배지·단추·시각은 글 **위** 줄 `SpeechMeta`(`pages/QNote/transcriptRow.tsx`) 안에. 말하는 중 줄도 같은 윗줄을 가진다. 질문 카드는 음수 여백으로 글 x 를 일반 발화와 맞춘다. 검사 `--suite qnoteleft`.

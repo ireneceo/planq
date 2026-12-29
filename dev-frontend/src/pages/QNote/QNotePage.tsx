@@ -103,6 +103,8 @@ import { PanelBackButton, PanelHeaderBar, DetailMetaBar } from '../../components
 import { isEnterAction } from '../../utils/imeKey';
 import { createInterimStore, LiveTypingLine, type InterimStore } from './liveInterim';
 import NoteAskDock from './NoteAskDock';
+import { SpeechBlockWrap, SpeechMeta, SpeakerInline, InlineTime, SpeakerAssignWrap, SpeakerAssignBtn, AutoMark,
+  QuestionCard, QuestionBodyCol, QuestionTopActions, ManualBadge } from './transcriptRow';
 import { useTranscriptFollow, TranscriptJumpButton, TranscriptFrame, TranscriptBody } from './useTranscriptFollow';
 import { withTimeout, isTimeoutError, MANUAL_TRANSLATE_TIMEOUT_MS, MANUAL_FIND_TIMEOUT_MS } from './manualQuestionTimeout';
 import { formatDayTime } from '../../utils/dateFormat';
@@ -2681,64 +2683,62 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
 
       return (
         <QuestionCard key={block.id} $heard={heardCard} data-answered={hasAnswer ? '1' : '0'} data-testid="qnote-question-card" data-role-badge={roleBadgeKind} data-block-id={block.id}>
-          <QuestionLeadCol>
+          <SpeechMeta>
             {liveLabel && <SpeakerInline $self={isSelfSpeaker}>{liveLabel}</SpeakerInline>}{autoMark}
             {renderAssignBtn()}
-          </QuestionLeadCol>
-          <QuestionBodyCol>
-            <QuestionTopRow>
-              <ManualBadge $tone={heardCard ? 'muted' : 'accent'} data-testid="qnote-question-role-badge">{roleBadgeText}</ManualBadge>
-              {isEditing ? (
-                <QuestionEditInput
-                  defaultValue={ad?.editedQuestion ?? shownQuestion}
-                  autoFocus
-                  onBlur={(e) => commitEdit(e.currentTarget.value)}
-                  onKeyDown={(e) => {
-                    if (isEnterAction(e)) { e.preventDefault(); commitEdit(e.currentTarget.value); }
-                    if (e.key === 'Escape') {
-                      setEditingQuestionId(null);
-                    }
-                  }}
-                />
-              ) : (
-                <QuestionOriginal data-q-text onClick={startEdit} title={t('page.header.editTitleHint')} style={{ cursor: 'text' }}>
-                  {ad?.editedQuestion || shownQuestion}
-                  {ad?.editedQuestion && <EditedMark>{t('page.question.editedMark')}</EditedMark>}
-                  {mergedCount > 0 && <MergedBadge>{t('page.question.mergedBadge', { count: mergedCount })}</MergedBadge>}
-                </QuestionOriginal>
+            <ManualBadge $tone={heardCard ? 'muted' : 'accent'} data-testid="qnote-question-role-badge">{roleBadgeText}</ManualBadge>
+            <QuestionTopActions>
+              {hasNextBlock && !isEditing && (
+                <MergeNextBtn onClick={handleMergeNext} title={t('page.question.mergeNextTitle')}>+</MergeNextBtn>
               )}
-              <QuestionTopActions>
-                {hasNextBlock && !isEditing && (
-                  <MergeNextBtn onClick={handleMergeNext} title={t('page.question.mergeNextTitle')}>+</MergeNextBtn>
-                )}
-                {mergedCount > 0 && !isEditing && (
-                  <UnmergeBtn onClick={handleUnmerge} title={t('page.question.unmergeTitle')}>{t('page.question.unmergeLabel')}</UnmergeBtn>
-                )}
-                {canMarkMine && !isEditing && (
-                  <MarkMineBtn type="button" onClick={markMine} disabled={assignSaving} data-testid="qnote-question-mark-mine"
-                    title={t('page.question.markMineTitle', '이 사람이 나예요 — 이 화자의 질문에는 답을 찾지 않아요') as string}>
-                    <UserIcon size={12} />{t('page.question.markMine', '내 질문이에요')}
-                  </MarkMineBtn>
-                )}
-                <InlineTime>{block.timestamp}</InlineTime>
-                {hasAnswer ? (
-                  <CollapseBtn onClick={handleBtnClick}>
-                    {isCollapsed ? t('page.question.showAnswer') : t('page.question.hideAnswer')}
-                  </CollapseBtn>
-                ) : activeSession && String(activeSession.user_id) === String(user?.id) && (
-                  // 답변 찾기는 쓰기(owner_only) — 공유받아 보는 사람에게는 눌러도 403 인 버튼을 보이지 않는다
-                  <FindAnswerBtn
-                    onClick={handleBtnClick}
-                    disabled={ad?.loading}
-                    $ready={hasReadyAnswer}
-                    $quiet={heardCard}
-                    data-testid="qnote-question-find"
-                  >
-                    {heardCard ? t('page.question.findAnswerListen', '답 찾기') : t('page.question.findAnswer')}
-                  </FindAnswerBtn>
-                )}
-              </QuestionTopActions>
-            </QuestionTopRow>
+              {mergedCount > 0 && !isEditing && (
+                <UnmergeBtn onClick={handleUnmerge} title={t('page.question.unmergeTitle')}>{t('page.question.unmergeLabel')}</UnmergeBtn>
+              )}
+              {canMarkMine && !isEditing && (
+                <MarkMineBtn type="button" onClick={markMine} disabled={assignSaving} data-testid="qnote-question-mark-mine"
+                  title={t('page.question.markMineTitle', '이 사람이 나예요 — 이 화자의 질문에는 답을 찾지 않아요') as string}>
+                  <UserIcon size={12} />{t('page.question.markMine', '내 질문이에요')}
+                </MarkMineBtn>
+              )}
+              <InlineTime>{block.timestamp}</InlineTime>
+              {hasAnswer ? (
+                <CollapseBtn onClick={handleBtnClick}>
+                  {isCollapsed ? t('page.question.showAnswer') : t('page.question.hideAnswer')}
+                </CollapseBtn>
+              ) : activeSession && String(activeSession.user_id) === String(user?.id) && (
+                // 답변 찾기는 쓰기(owner_only) — 공유받아 보는 사람에게는 눌러도 403 인 버튼을 보이지 않는다
+                <FindAnswerBtn
+                  onClick={handleBtnClick}
+                  disabled={ad?.loading}
+                  $ready={hasReadyAnswer}
+                  $quiet={heardCard}
+                  data-testid="qnote-question-find"
+                >
+                  {heardCard ? t('page.question.findAnswerListen', '답 찾기') : t('page.question.findAnswer')}
+                </FindAnswerBtn>
+              )}
+            </QuestionTopActions>
+          </SpeechMeta>
+          <QuestionBodyCol>
+            {isEditing ? (
+              <QuestionEditInput
+                defaultValue={ad?.editedQuestion ?? shownQuestion}
+                autoFocus
+                onBlur={(e) => commitEdit(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  if (isEnterAction(e)) { e.preventDefault(); commitEdit(e.currentTarget.value); }
+                  if (e.key === 'Escape') {
+                    setEditingQuestionId(null);
+                  }
+                }}
+              />
+            ) : (
+              <QuestionOriginal data-q-text onClick={startEdit} title={t('page.header.editTitleHint')} style={{ cursor: 'text' }}>
+                {ad?.editedQuestion || shownQuestion}
+                {ad?.editedQuestion && <EditedMark>{t('page.question.editedMark')}</EditedMark>}
+                {mergedCount > 0 && <MergedBadge>{t('page.question.mergedBadge', { count: mergedCount })}</MergedBadge>}
+              </QuestionOriginal>
+            )}
             {!isEditing && !ad?.editedQuestion && <QuestionInterpLine original={originalText} qi={qi} />}
             {!isEditing && (ad?.editedQuestion ? (
               <CardTranslation as={QuestionTranslation} sessionId={activeSession?.id} text={ad.editedQuestion}
@@ -2777,20 +2777,18 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
 
     return (
       <SpeechBlockWrap key={block.id} $dimmed={allOutOfScope} data-block-id={block.id}>
-        {liveLabel && <SpeakerInline $self={isSelfSpeaker}>{liveLabel}</SpeakerInline>}{autoMark}
-        {renderAssignBtn()}
-        <SpeechTextCol>
-          <SpeechRow>
-            <SpeechOriginal $translated={!allOutOfScope && hasAny}>{originalText}</SpeechOriginal>
-            <InlineTime>{block.timestamp}</InlineTime>
-          </SpeechRow>
-          {!allOutOfScope && (hasAny || translationFailed) && (
-            <SpeechTranslation>
-              {translatedText}
-              {translationFailed ? <TranslationFailedMark spaced={hasAny} /> : !allTranslated && <PendingHint> ...</PendingHint>}
-            </SpeechTranslation>
-          )}
-        </SpeechTextCol>
+        <SpeechMeta>
+          {liveLabel && <SpeakerInline $self={isSelfSpeaker}>{liveLabel}</SpeakerInline>}{autoMark}
+          {renderAssignBtn()}
+          <InlineTime>{block.timestamp}</InlineTime>
+        </SpeechMeta>
+        <SpeechOriginal data-speech-text $translated={!allOutOfScope && hasAny}>{originalText}</SpeechOriginal>
+        {!allOutOfScope && (hasAny || translationFailed) && (
+          <SpeechTranslation>
+            {translatedText}
+            {translationFailed ? <TranslationFailedMark spaced={hasAny} /> : !allTranslated && <PendingHint> ...</PendingHint>}
+          </SpeechTranslation>
+        )}
       </SpeechBlockWrap>
     );
   };
@@ -3342,16 +3340,16 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                   )}
                   renderLive={(liveText, liveTr) => (
                     <SpeechBlockWrap data-testid="qnote-live-typing">
-                      <SpeechTextCol>
-                        <SpeechOriginal $translated={!!liveTr}>
-                          {liveText}
-                          <LiveCaret aria-hidden="true" />
-                        </SpeechOriginal>
-                        {liveTr && (
-                          // 말하는 중 임시 번역 — 확정 블록 번역 줄과 같은 모양. 문장이 끝나면 최종 번역이 덮는다.
-                          <SpeechTranslation data-testid="qnote-live-translation">{liveTr}</SpeechTranslation>
-                        )}
-                      </SpeechTextCol>
+                      {/* 확정 블록과 같은 높이의 윗줄 — 확정될 때 글이 위아래로도 튀지 않게(이름은 아직 모르므로 적지 않는다) */}
+                      <SpeechMeta $live><InterimDot />{t('page.interim.listening')}</SpeechMeta>
+                      <SpeechOriginal data-speech-text $translated={!!liveTr}>
+                        {liveText}
+                        <LiveCaret aria-hidden="true" />
+                      </SpeechOriginal>
+                      {liveTr && (
+                        // 말하는 중 임시 번역 — 확정 블록 번역 줄과 같은 모양. 문장이 끝나면 최종 번역이 덮는다.
+                        <SpeechTranslation data-testid="qnote-live-translation">{liveTr}</SpeechTranslation>
+                      )}
                     </SpeechBlockWrap>
                   )}
                 />
@@ -4936,62 +4934,6 @@ const EmptyTranscript = styled.div`
 
 
 
-// ─── Speech 블록 (평문 transcript) ────────────────
-const SpeechBlockWrap = styled.div<{ $dimmed?: boolean }>`
-  display: flex;
-  align-items: baseline;
-  gap: 0;
-  opacity: ${(p) => (p.$dimmed ? 0.45 : 1)};
-`;
-
-const SpeechTextCol = styled.div`
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-`;
-
-const SpeakerInline = styled.span<{ $self: boolean }>`
-  flex-shrink: 0;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: ${(p) => (p.$self ? '#0d9488' : '#6366f1')};
-  margin-right: 6px;
-`;
-
-const SpeechRow = styled.div`
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-`;
-
-const InlineTime = styled.span`
-  font-size: 0.6875rem;
-  color: #cbd5e1;
-  white-space: nowrap;
-  flex-shrink: 0;
-`;
-
-const SpeakerAssignWrap = styled.span`
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-  margin-right: 8px;
-`;
-
-const SpeakerAssignBtn = styled.button`
-  font-size: 0.6875rem;
-  color: #94a3b8;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 4px;
-  cursor: pointer;
-  padding: 2px 6px;
-  white-space: nowrap;
-  &:hover { color: #0d9488; border-color: #99f6e4; background: #f0fdfa; }
-`;
-
 const BlockHeader = styled.div`
   display: flex;
   align-items: center;
@@ -4999,11 +4941,6 @@ const BlockHeader = styled.div`
   margin-bottom: 2px;
 `;
 
-const AutoMark = styled.span`
-  display: inline-flex; align-items: center; padding: 1px 5px; line-height: 14px; margin-left: 4px;
-  border-radius: 4px; background: #F0FDFA; color: #0F766E; font-size: 0.625rem; font-weight: 700;
-  vertical-align: middle; cursor: help;
-`;
 const BlockSpeaker = styled.span<{ $clickable?: boolean }>`
   font-size: 0.75rem;
   font-weight: 700;
@@ -5046,62 +4983,7 @@ const SpeechTranslation = styled.div`
   @media (max-width: 640px) { font-size: 1.0625rem; color: #0f172a; line-height: 1.5; }
 `;
 
-// ─── 질문 카드 — 좌측 화자열 + 우측 본문열 (원문·번역·답변 동일 좌측정렬) ─
-// 듣는 쪽 카드는 답을 찾아도 회색 그대로(빨강 = 내가 답할 것 · b4a79eb2f 약속) — 답 유무로 배경을 가르지 않는다.
-//   2026-12-10 고침: 옛 식 `$heard && !$answered` 는 답을 찾는 순간 흰색이 됐다. 카나리 qnotemyrole ⑥ 이 잰다.
-const QuestionCard = styled.div<{ $heard?: boolean }>`
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 10px;
-  background: ${(p) => (p.$heard ? '#f8fafc' : '#ffffff')};
-  border: 1px solid ${(p) => (p.$heard ? '#e2e8f0' : '#fecdd3')};
-  border-left: 4px solid ${(p) => (p.$heard ? '#94a3b8' : '#f43f5e')};
-  border-radius: 10px;
-  padding: 12px 16px;
-  container: qcard / inline-size;
-  box-shadow: ${(p) => (p.$heard ? 'none' : '0 1px 3px rgba(244, 63, 94, 0.06)')};
-`;
-
-const QuestionLeadCol = styled.div`
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  padding-top: 2px;
-`;
-
-const QuestionBodyCol = styled.div`
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-`;
-
-const QuestionTopRow = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  /* 좁은 카드: 배지·버튼 줄 위, 질문 글은 아래 한 줄 전체 — 배지가 생겨 글이 한 낱말 폭으로 접히던 것(2026-12-08 «내 역할»).
-     화면 폭이 아니라 **카드 폭**으로 정한다 — 컴퓨터도 준비 칸을 열면 카드가 330px 뿐이라 한 글자씩 섰다(2026-12-25) */
-  @container qcard (max-width: 620px) {
-    flex-wrap: wrap;
-    row-gap: 6px;
-    & > [data-q-text], & > input { order: 3; flex-basis: 100%; }
-  }
-`;
-
-const QuestionTopActions = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  margin-left: auto;
-`;
-
+// ─── 질문 카드 — 껍데기·화자 줄은 transcriptRow.tsx ─
 const CollapseBtn = styled.button`
   flex-shrink: 0;
   display: inline-flex;
@@ -5149,20 +5031,6 @@ const EditedMark = styled.span`
   font-weight: 400;
   color: #f43f5e;
   margin-left: 6px;
-`;
-
-const ManualBadge = styled.span<{ $tone?: 'accent' | 'muted' }>`
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  font-size: 0.625rem;
-  font-weight: 700;
-  color: ${(p) => (p.$tone === 'muted' ? '#475569' : '#ffffff')};
-  background: ${(p) => (p.$tone === 'muted' ? '#e2e8f0' : '#F43F5E')};
-  border-radius: 10px;
-  letter-spacing: 0.03em;
-  margin-right: 6px;
-  flex-shrink: 0;
 `;
 
 const MarkMineBtn = styled.button`
