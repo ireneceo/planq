@@ -1742,6 +1742,14 @@ send_mailbox_notice() {
     || warn "공용 메일함 안내 실패 — node scripts/send-mailbox-notice.js 미리보기 → --deploy 수동 재실행(받은 사람은 건너뜀)"
 }
 
+# 2026-12-29 이미 저장된 인증 메일 정리 — Irene 승인(상황판 «지우기») 받은 메일 6건·발송 기록 제목 9건 **번호만**. 정상 확인 뒤 · 안내 메일 앞.
+#   번호가 하나라도 승인 때와 다르면 아무것도 안 지우고 경고 · 다시 배포하면 «이미 다 지웠다» · 실패해도 배포 계속.
+purge_stored_secret_mail() {
+  if [ "$DRY_RUN" = true ]; then return 0; fi
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/purge-stored-secret-mail.js --apply --mail=537,4850,5334,6170,10689,12237 --logs=821,1868,1921,2117,2602,2941,2943,2955,3541 2>&1 | grep -E '승인|지웠다|❌' | tail -4" \
+    || warn "저장된 인증 메일 정리 안 됨 — 위 줄 확인(승인 때와 다르면 지우지 않는다)"
+}
+
 verify_deployment() {
   log "Verifying..."
 
@@ -2221,6 +2229,7 @@ main() {
   sync_nginx_headers
   reload_nginx
   verify_deployment
+  purge_stored_secret_mail
   send_mailbox_notice
   bump_policy_versions
   publish_release_note

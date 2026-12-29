@@ -2,6 +2,9 @@
 // 이미 저장된 PlanQ 인증 메일(로그인 코드·재설정·확인 링크) 내용을 지운다 — 2026-12-29. 메일 행은 남고 안내 글로 바뀐다.
 //   node scripts/purge-stored-secret-mail.js           # 세기만(기본 · 쓰지 않는다 · 비밀은 출력하지 않는다)
 //   node scripts/purge-stored-secret-mail.js --apply   # 지우기 — 운영은 Irene 승인 뒤에만
+//   node scripts/purge-stored-secret-mail.js --apply --mail=1,2 --logs=3,4
+//       # 승인받은 번호만 — 적은 번호가 **전부** 아직 대상일 때만 지운다(하나라도 다르면 아무것도 안 지우고 exit 3). 전부 이미 지웠으면 exit 0.
+//   ★ 운영은 번호를 적어야 지운다 — 판정 규칙이 승인 때보다 넓게 잡아도 승인받지 않은 메일은 건드리지 않는다.
 //   ★ 코드·링크는 되돌릴 수 없게 지워진다(원문은 원래 메일 앱에 그대로 있다). 여러 번 돌려도 같다.
 require('dotenv').config({ quiet: true });
 const { Op } = require('sequelize');
@@ -9,6 +12,10 @@ const fs = require('fs');
 
 (async () => {
   const APPLY = process.argv.includes('--apply');
+  const ids = (k) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3).split(',').map(Number) : null; };
+  const ONLY = ids('mail'); const ONLY_LOGS = ids('logs');
+  if (APPLY && process.env.NODE_ENV === 'production' && !(ONLY && ONLY_LOGS)) { console.error('❌ 운영은 승인받은 번호(--mail= --logs=)를 적어야 지운다'); process.exit(2); }
+  if ([...(ONLY || []), ...(ONLY_LOGS || [])].some((n) => !Number.isInteger(n) || n <= 0)) { console.error('❌ 번호를 읽지 못했다'); process.exit(2); }
   const M = require('../models');
   const { sequelize } = require('../config/database');
   const S = require('../services/mailSecretRedact');
@@ -32,13 +39,21 @@ const fs = require('fs');
       S.LINK_RE.lastIndex = 0;
     }
   }
-  const all = [...out.full, ...out.partial];
+  let all = [...out.full, ...out.partial];
   const threads = await M.EmailThread.findAll({ where: { id: { [Op.in]: all.map((m) => m.thread_id) } }, attributes: ['id', 'account_id', 'business_id', 'subject', 'last_message_preview', 'ai_summary'] });
   const accs = new Map((await M.EmailAccount.findAll({ where: { id: { [Op.in]: threads.map((t) => t.account_id) } }, attributes: ['id', 'owner_user_id'], raw: true })).map((a) => [a.id, a]));
   const kind = (m) => (accs.get(threads.find((t) => t.id === m.thread_id)?.account_id)?.owner_user_id ? '개인' : '공용');
-  const logs = await M.EmailLog.findAll({ where: { template: { [Op.in]: S.SECRET_TEMPLATES }, subject: { [Op.regexp]: '[0-9]{6}' } }, attributes: ['id', 'subject'] });
+  let logs = await M.EmailLog.findAll({ where: { template: { [Op.in]: S.SECRET_TEMPLATES }, subject: { [Op.regexp]: '[0-9]{6}' } }, attributes: ['id', 'subject'] });
   console.log(`저장된 인증 메일 ${out.full.length}건(공용 ${out.full.filter((m) => kind(m) === '공용').length} · 개인 ${out.full.filter((m) => kind(m) === '개인').length}) · 링크만 든 전달 ${out.partial.length}건 · 제목에 코드가 남은 발송 기록 ${logs.length}건`);
   for (const m of all) console.log(`  메일 ${m.id} · ws ${m.business_id} · ${kind(m)} · ${m.source_folder} · ${new Date(m.sent_at).toISOString().slice(0, 10)}`);
+  if (ONLY && ONLY_LOGS) {
+    const more = [all.filter((m) => !ONLY.includes(m.id)).length, logs.filter((l) => !ONLY_LOGS.includes(l.id)).length];
+    all = all.filter((m) => ONLY.includes(m.id)); logs = logs.filter((l) => ONLY_LOGS.includes(l.id));
+    console.log(`승인받은 번호 — 메일 ${all.length}/${ONLY.length} · 발송 기록 ${logs.length}/${ONLY_LOGS.length} · 승인에 없어 그대로 둘 것 메일 ${more[0]} · 기록 ${more[1]}`);
+    const doneMail = (await M.EmailMessage.findAll({ where: { id: { [Op.in]: ONLY } }, attributes: ['id', 'triage_headers'] })).filter((m) => m.triage_headers?.[S.MARK]).length;
+    if (!all.length && !logs.length && doneMail === ONLY.length) { console.log('이미 다 지웠다 — 할 것 없음'); process.exit(0); }
+    if (all.length !== ONLY.length || logs.length !== ONLY_LOGS.length) { console.error('❌ 승인 때와 다르다 — 아무것도 지우지 않았다'); process.exit(3); }
+  }
   if (!APPLY) { console.log('세기만 했다(쓰기 0). 지우려면 --apply'); process.exit(0); }
 
   const N = S.NOTE.verified;
