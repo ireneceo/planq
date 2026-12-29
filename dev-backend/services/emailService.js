@@ -1445,7 +1445,7 @@ async function sendPaymentReminderEmail({ to, cc, invoiceNumber, title, total, a
 function receiptIssuedEmailHtml({ kind, invoiceNumber, title, receiptNo, issuedAt, workspaceName, shareUrl, workspaceContact, lang }) {
   const L = mailLang(lang); const T = INVOICE_MAIL_TEXT[L];
   const isCash = kind === 'cash';
-  const issuedStr = issuedAt ? String(issuedAt).slice(0, 10) : '';
+  const issuedStr = issuedAt ? require('../utils/datetime').dateStrInTz(issuedAt, 'Asia/Seoul') : '';   // 화면·홈택스 파일과 같은 한국 날짜
   const body = `
     <div style="font-size:15px;font-weight:700;color:#0F172A;margin-bottom:6px;">${T.rcptHead(isCash)}</div>
     <div style="font-size:14px;color:#64748B;line-height:1.6;">${T.rcptIntro(isCash, workspaceName ? escapeHtml(workspaceName) : '')}</div>
