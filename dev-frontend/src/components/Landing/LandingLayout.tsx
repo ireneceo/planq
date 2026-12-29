@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { PublicLink as Link, PublicNavLink as NavLink } from './PublicLink';
+import { LAB_URL } from '../../config/labLinks';
 import LanguageBand from './LanguageBand';
 import { useLanguagePair } from '../../hooks/useLanguagePair';
 import { stripEn } from '../../utils/englishPath';
@@ -73,7 +74,8 @@ const isUnder = (pathname: string, to: string) => pathname === to || pathname.st
 // 리소스 묶음 — 이 GNB 의 유일한 드롭다운. 마우스를 올리면 열리고, 눌러도(터치·키보드) 열린다.
 //   투명 히어로 위에서도 패널은 흰색. 바깥 클릭·Esc·주소 이동으로 닫힌다.
 const ResourceMenu: React.FC<{ light: boolean }> = ({ light }) => {
-  const { t } = useTranslation('landing');
+  const { t, i18n } = useTranslation('landing');
+  const isKo = !(i18n.language || '').startsWith('en');
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -113,6 +115,8 @@ const ResourceMenu: React.FC<{ light: boolean }> = ({ light }) => {
           {RESOURCE_ITEMS.map(item => (
             <ResItem key={item.to} to={item.to}>{t(item.key)}</ResItem>
           ))}
+          {/* PlanQ Lab — 따로 운영하는 업무 연구 사이트(한국어 글뿐이라 한국어 화면에만) */}
+          {isKo && <ResExternal href={LAB_URL} target="_blank" rel="noopener" data-testid="landing-gnb-lab">{t('nav.lab')}</ResExternal>}
         </ResPanel>
       )}
     </ResWrap>
@@ -283,6 +287,7 @@ const LandingLayout: React.FC<Props> = ({ children, transparentTop = true, pill 
             {RESOURCE_ITEMS.map(item => (
               <MobileNavItem key={item.to} to={item.to}>{t(item.key)}</MobileNavItem>
             ))}
+            {isKo && <MobileExternal href={LAB_URL} target="_blank" rel="noopener" data-testid="landing-mobile-lab">{t('nav.lab')}</MobileExternal>}
             <MobileDivider />
             <MobileCtaRow>
               <SecondaryBtn to="/contact" $light={false}>{t('nav.contact')}</SecondaryBtn>
@@ -321,6 +326,7 @@ const LandingLayout: React.FC<Props> = ({ children, transparentTop = true, pill 
             <FooterCol>
               <FooterTitle>{t('footer.company', 'COMPANY')}</FooterTitle>
               <FooterLink to="/about">{t('nav.about')}</FooterLink>
+              {isKo && <FooterExternal href={LAB_URL} target="_blank" rel="noopener" data-testid="landing-footer-lab">{t('nav.lab')}</FooterExternal>}
               <FooterLink to="/contact">{t('nav.contact')}</FooterLink>
             </FooterCol>
             <FooterCol>
@@ -599,6 +605,11 @@ const ResItem = styled(NavLink)`
   &:hover { color: #0F172A; background: #F8FAFC; }
   &.active { color: #0D9488; }
 `;
+const ResExternal = styled.a`
+  display: block; padding: 8px 16px;
+  color: #334155; font-size: 0.875rem; font-weight: 500; text-decoration: none; white-space: nowrap;
+  &:hover { color: #0F172A; background: #F8FAFC; }
+`;
 const Hamburger = styled.button<{ $light: boolean }>`
   display: none; width: 36px; height: 36px;
   align-items: center; justify-content: center;
@@ -613,6 +624,12 @@ const MobileSheet = styled.div`
   padding: 16px;
   border-top: 1px solid #E2E8F0;
   background: #FFFFFF;
+`;
+const MobileExternal = styled.a`
+  display: block; padding: 12px 14px;
+  text-decoration: none; color: #0F172A; font-size: 0.9375rem; font-weight: 500;
+  border-radius: 8px;
+  &:hover { background: #F1F5F9; }
 `;
 const MobileNavItem = styled(NavLink)`
   display: block;
@@ -674,6 +691,12 @@ const FooterTitle = styled.div`
   margin-bottom: 6px;
 `;
 const FooterLink = styled(Link)`
+  font-size: 0.8125rem; color: #94A3B8;
+  text-decoration: none;
+  transition: color 0.15s;
+  &:hover { color: #FFFFFF; }
+`;
+const FooterExternal = styled.a`
   font-size: 0.8125rem; color: #94A3B8;
   text-decoration: none;
   transition: color 0.15s;

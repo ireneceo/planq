@@ -8,7 +8,7 @@ const { sequelize } = require('../config/database');
 const { generateSeoArtifacts } = require('../services/seoArtifacts');
 const { channelUrls } = require('../services/seoFeeds');
 const { run } = require('./indexnow-ping');
-const { sourceOf } = require('../services/adChannel');
+const { sourceOf, channelOf } = require('../services/adChannel');
 
 const SRC = path.join(__dirname, '../../dev-frontend');
 const BUILD = path.join(__dirname, '../../dev-frontend-build');
@@ -50,6 +50,12 @@ const ko = (s) => (s.match(/[가-힣]/g) || []).length;
       const en = (read(`en/${p}/index.html`).match(/<main id="seo-prerender"[\s\S]*?<nav>/) || [''])[0];
       ok(`/en/${p}/ 한글 0`, ko(en) === 0 && en.length > 1000);
     }
+
+    // PlanQ Lab 링크 — 화면과 검색용 본문이 같은 주소, 영어에는 없음
+    const labSrc = fs.readFileSync(path.join(SRC, 'src/config/labLinks.ts'), 'utf8');
+    const labUi = [...labSrc.matchAll(/\$\{LAB_URL\}([a-z0-9-]+\/)/g)].map((m) => `https://lab.planq.kr/${m[1]}`);
+    ok('기능 페이지 Lab 글 — 화면 목록과 검색용 본문이 같다', labUi.length === 3 && labUi.every((u) => read('features/index.html').includes(`href="${u}"`)), labUi.length);
+    ok('Lab 링크 — 한국어에만', read('index.html').includes('href="https://lab.planq.kr/"') && !read('en/features/index.html').includes('lab.planq.kr'));
 
     // IndexNow — 무엇을 보내나(보내는 함수를 가짜로)
     const sent = [];
@@ -98,6 +104,9 @@ const ko = (s) => (s.match(/[가-힣]/g) || []).length;
       'https://cafe.naver.com/a': 'naver:cafe', 'https://mail.naver.com/': 'naver:etc', 'https://www.google.com/': 'google', 'https://lab.planq.kr/': 'lab', '': 'direct' };
     const bad = Object.entries(cases).filter(([u, w]) => sourceOf(u) !== w);
     ok('네이버 유입 갈래', !bad.length, bad.map(([u]) => `${u}→${sourceOf(u)}`).join(' '));
+    const ch3 = (source, medium, referrer) => channelOf({ utm: { source, medium }, referrer });
+    ok('블로그 표식 = 블로그에서 온 사람 한 줄 · 광고는 따로', ch3('naver_blog', 'referral', '') === 'naver:blog' && channelOf({ referrer: 'https://m.blog.naver.com/x' }) === 'naver:blog'
+      && ch3('lab', 'referral', 'https://lab.planq.kr/a/') === 'lab' && ch3('naver', 'paid_search', '') === 'paid:naver' && ch3('threads', 'social', '') === 'utm:threads');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); await sequelize.close(); }
   console.log(fail ? `\n실패 ${fail}` : '\n모두 통과');
   process.exit(fail ? 1 : 0);

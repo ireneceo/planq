@@ -80,6 +80,7 @@ dev 에만 있는 글이 운영에 샌다(그래서 배포 rsync 가 생성물�
 - 공개 페이지를 `seo-pages.json` 에 더할 때 `sections` 를 빼면 본문이 한 줄뿐인 페이지가 나간다(자가진단 29자 실사례).
 - 유입 `naver` = 네이버 검색. 블로그·카페·그 밖은 `naver:blog`·`naver:cafe`·`naver:etc` — 네이버 전체는 합이다(12-28 이전 `naver` 줄은 갈래 없이 네이버 전체).
 - 검사 `node dev-backend/scripts/check-seo-feeds.js`.
+- **역할(D138, 2026-12-29)**: 업무 연구 글 = lab.planq.kr(정본) · 네이버 블로그 = 새로 쓴 실무판 · planq.kr 인사이트 = 제품 업데이트. 새 업무 연구 글을 인사이트에 쓰지 않는다. lab 링크는 `config/labLinks.ts` 와 `seo-pages.json`(`lab`·`labArticles`) 두 곳 — 한국어 화면에만.
 
 **★ 2026-12-25 — 공개 페이지 이동의 스크롤은 `components/Landing/PublicScrollManager` 한 곳.** 새 화면 = 맨 위 · 뒤로/앞으로 = 보던 자리(본문이 늦게 와도 다시 맞춤) ·
 주소의 `#id` = 그 항목 · 같은 화면의 거르기(`?q=`)와 언어(/en)만 바뀜 = 그대로. 페이지에 `window.scrollTo(0,0)` 을 넣지 않는다(뒤로 와도 맨 위로 튄다).

@@ -320,6 +320,7 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
   const hasEn = (p) => !p.noPrerender && !p.noindex && !EN_SKIP.has(p.path) && p.title && p.title.en && p.description && p.description.en;
 
   const nav = cfg.pages.filter((p) => !p.noPrerender && !p.noindex).map((p) => ({ href: p.path, label: p.label || (p.h1 && p.h1.ko) || p.title.ko }));
+  if (cfg.lab) nav.push({ href: cfg.lab, label: 'PlanQ Lab' });   // 화면 바닥글과 같은 링크(한국어 화면에만 있다)
   const org = { '@id': `${origin}/#org` };
 
   const out = [];      // { rel: 'features/index.html', html }
@@ -346,6 +347,11 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
       : wiki.filter((a) => !blogSlugSet.has(a.slug) && (!en || enOk(a)))
         .map((a) => ({ tag: 'a', href: `${pre}/guide/a/${encodeURIComponent(a.slug)}/`, text: pickT(a), sub: pickS(a) }));
   };
+  // PlanQ Lab 관련 글 — 화면(config/labLinks.ts)과 같은 주소·같은 문구, 한국어 페이지에만
+  const labBlocks = (items) => (items ? [
+    { tag: 'h2', text: landing.labLinks.title }, { tag: 'p', text: landing.labLinks.desc },
+    ...Object.entries(items).map(([k, href]) => ({ tag: 'a', href, text: landing.labLinks.items[k].title, sub: landing.labLinks.items[k].lead })),
+  ] : []);
   const navEn = cfg.pages.filter(hasEn).map((x) => ({ href: enPath(x.path), label: (x.h1 && x.h1.en) || x.title.en }));
 
   // ① 공개 정적 페이지 (홈 포함)
@@ -360,7 +366,7 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
     if (p.noPrerender) continue;
     urls.push({ loc, changefreq: p.changefreq, priority: p.priority });
     const intro = ((p.intro && p.intro.ko) || []).map((t) => ({ tag: 'p', text: t }));
-    const blocks = [...intro, ...sectionBlocks(landing, p.sections), ...(p.list ? listBlocks(p.list) : [])];
+    const blocks = [...intro, ...sectionBlocks(landing, p.sections), ...labBlocks(p.labArticles), ...(p.list ? listBlocks(p.list) : [])];
     const faq = p.faq ? faqPairs(landing, p.faq) : [];
     const graph = [
       { '@type': 'WebPage', name: p.title.ko, description: p.description.ko, url: loc, inLanguage: 'ko', isPartOf: { '@id': `${origin}/#site` }, publisher: org },

@@ -4,6 +4,7 @@
     "close": "닫기"
   },
   "nav": {
+    "lab": "PlanQ Lab",
     "features": "Features",
     "pricing": "Pricing",
     "blog": "Insights",
@@ -249,6 +250,25 @@
     },
     "cookieSettings": "Cookie settings",
     "security": "Security & data"
+  },
+  "labLinks": {
+    "tag": "PLANQ LAB",
+    "title": "Why we built it this way",
+    "desc": "Behind each feature is a view on how work should run. Read more on PlanQ Lab, our work research site (in Korean).",
+    "items": {
+      "talk": {
+        "title": "Status questions reach the owner when the record has no answer",
+        "lead": "What a record needs so the person in charge can answer clients right away"
+      },
+      "task": {
+        "title": "Two people agree on “done” before work starts",
+        "lead": "What to settle first when finished work keeps coming back"
+      },
+      "file": {
+        "title": "A handover passes on the state of materials, not the files",
+        "lead": "How to avoid asking a client for the same materials when owners change"
+      }
+    }
   },
   "featuresPage": {
     "shortLabel": "Watch the video",

@@ -14,6 +14,9 @@ const CLICK_KINDS = ['oppref', 'gclid', 'gbraid', 'wbraid', 'fbclid'];
 //   (2026-12-28 · 정의 정본 docs/seo/multisite-2026-12-28/05-CONVERSION-FLOW.md §3). 표식(utm_source)이 없어도 온 곳으로 가른다.
 const SISTER_SITES = { 'lab.planq.kr': 'lab', 'entry.planq.kr': 'entry' };
 const SISTER_NAMES = new Set(Object.values(SISTER_SITES));
+// 우리가 링크에 붙이는 표식 → 온 곳으로 판정한 이름과 같은 줄로 (2026-12-29 · D138). 블로그 글의 링크는 표식이 있고,
+//   사람이 다시 퍼 간 링크는 온 곳(blog.naver.com)만 있다 — 두 이름이면 «블로그에서 몇 명» 이 둘로 갈라진다.
+const UTM_ALIAS = { naver_blog: 'naver:blog', naver_cafe: 'naver:cafe' };
 const PAID_CLICK = new Set(['gclid', 'gbraid', 'wbraid']);   // Google 은 유료 클릭에만 붙인다. fbclid 는 자연 공유에도 붙는다 → 판정에 안 씀
 
 function cleanField(v, re = FIELD_RE) {
@@ -112,6 +115,7 @@ function classify({ utm, referrer, clickKind } = {}) {
 function visitSourceOf({ utm, referrer, clickKind } = {}) {
   const c = classify({ utm, referrer, clickKind });
   if (c.channel) return c.channel;
+  if (utm && Object.hasOwn(UTM_ALIAS, utm.source || '')) return UTM_ALIAS[utm.source];
   if (utm && utm.source && utm.source !== INVALID) return `utm:${utm.source}`.slice(0, 80);
   return sourceOf(referrer);
 }

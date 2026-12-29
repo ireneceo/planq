@@ -8,6 +8,7 @@
     "en": "PlanQ is a business management and collaboration platform: client chat, tasks, meeting notes, files and billing in one connected workflow."
   },
   "ogImage": "https://planq.kr/og-default.png",
+  "lab": "https://lab.planq.kr/",
   "pages": [
     {
       "path": "/",
@@ -51,6 +52,11 @@
     },
     {
       "path": "/features/",
+      "labArticles": {
+        "talk": "https://lab.planq.kr/customer-status-inquiry/",
+        "task": "https://lab.planq.kr/both-agree-completion-criteria-before-starting/",
+        "file": "https://lab.planq.kr/client-document-handover/"
+      },
       "changefreq": "monthly",
       "priority": "0.9",
       "title": {

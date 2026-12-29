@@ -74,7 +74,7 @@
 | 유료 | 플랜 결제 1건 이상. 체험이 끝나고 7일 지난 가입만 판정 | 광고 성과 |
 - 비율 = 다음 단계 ÷ 앞 단계, 가입한 날 기준 묶음. **네이버 방문·가입은 30건이 될 때까지 비율로 결론 내지 않고 건수만 본다**(화면은 10건부터 비율을 보여 준다).
 - 가입 설문의 «네이버 검색» + 검색어를 같이 본다 — 네이버 앱은 온 곳을 비워 보내는 일이 있어 «직접» 으로 떨어진다. 네이버는 검색어를 넘겨주지 않으므로 검색어는 서치어드바이저 «콘텐츠 노출/클릭» 과 이 설문뿐이다.
-- 블로그 링크 표식: `?utm_source=naver_blog&utm_medium=referral&utm_campaign=<글 이름>` → 유입 `utm:naver_blog`.
+- 블로그 링크 표식: `04-NAVER-BLOG-PLAN.md` 4절 → 유입 `naver:blog`(표식과 온 곳을 한 이름으로).
 - 검색광고를 시작하면 `utm_source=naver&utm_medium=paid_search` 를 꼭 붙인다 → `paid:naver`. 안 붙이면 자연 검색으로 섞인다(네이버 광고가 붙이는 `n_media` 는 읽지 않는다).
 - **기준선(9-22~12-28)**: 네이버 방문 5(12-28 의 3건은 우리가 찾아본 것일 수 있어 사실상 2) · 가입 0.
 
@@ -110,6 +110,6 @@ Yeti 서로 다른 페이지 9(한국어 3/267 · 영어 6/267) · 제품 0/13 �
 
 수집 요청 9개: `/compare/daouoffice-free-plan-alternatives/` · `/compare/planq-vs-naver-works/` · `/compare/client-work-tools-for-agencies/` · `/features/` · `/pricing/` · `/service/` · `/insights/agency-workflow/` · `/insights/dev-agency-workflow/` · `/insights/project-profitability/`
 
-## 8. Irene 이 정할 것 하나 — 공식 네이버 블로그
+## 8. 공식 네이버 블로그 — **(가) 연다** (Irene 2026-12-29 · D138 · 실행은 `04-NAVER-BLOG-PLAN.md`)
 (가) 연다 — 이미 있는 업종·문제·비교 글을 블로그용으로 **다시 써서**(복사하면 겹친 글로 본다) 주 1편, 8주. 8주 뒤 블로그 유입·가입으로 계속할지 정한다. **권고** — «업무관리 솔루션» 같은 말의 첫 화면에 닿는 길은 네이버에서 이것과 광고뿐이다.
 (나) 안 연다 — 이름 검색과 긴 말까지만 기대한다.

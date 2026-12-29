@@ -7,6 +7,7 @@ import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, SubHero, Eyebrow, Title, Sub, Anchors, Anchor, Group, GroupTag, GroupTitle, GroupDesc, SmallCard, SmallName, SmallLead, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
+import { FEATURE_LAB_ARTICLES } from '../../config/labLinks';
 import { useReveal } from '../../hooks/useReveal';
 import YouTubeLite from '../../components/Common/YouTubeLite';
 import { useMarketingVideos, pickFeatureVideo, type MarketingVideo } from '../../hooks/useMarketingVideos';
@@ -73,7 +74,8 @@ const FeatureShort: React.FC<{ videos: MarketingVideo[]; card: string }> = ({ vi
 };
 
 const FeaturesPage: React.FC = () => {
-  const { t } = useTranslation('landing');
+  const { t, i18n } = useTranslation('landing');
+  const isKo = !(i18n.language || '').startsWith('en');
   const { videos: shorts } = useMarketingVideos({ feature: CARD_FEATURE_KEYS, variant: 'short' });
 
   return (
@@ -240,6 +242,28 @@ const FeaturesPage: React.FC = () => {
         </Container>
       </Group>
 
+      {/* PlanQ Lab — 기능이 푸는 문제를 다룬 업무 연구 글 (2026-12-29 · 글이 한국어뿐이라 한국어 화면에만) */}
+      {isKo && (
+        <Group id="lab" data-testid="features-lab">
+          <Container>
+            <Reveal as="div"><GroupTag>{t('labLinks.tag')}</GroupTag></Reveal>
+            <Reveal as="h2"><GroupTitle>{t('labLinks.title')}</GroupTitle></Reveal>
+            <Reveal as="p"><GroupDesc>{t('labLinks.desc')}</GroupDesc></Reveal>
+            <CardGrid $cols={3}>
+              {FEATURE_LAB_ARTICLES.map(a => (
+                <Reveal key={a.key}>
+                  <LabCard href={a.url} target="_blank" rel="noopener">
+                    <FeatureLabel>Q {a.key}</FeatureLabel>
+                    <SmallName>{t(`labLinks.items.${a.key}.title`)}</SmallName>
+                    <SmallLead>{t(`labLinks.items.${a.key}.lead`)}</SmallLead>
+                  </LabCard>
+                </Reveal>
+              ))}
+            </CardGrid>
+          </Container>
+        </Group>
+      )}
+
       <CtaBand>
         <Container>
           <CtaTitle>{t('featuresPage.cta.title', '도구를 관리하지 말고 일을 하세요.')}</CtaTitle>
@@ -262,6 +286,10 @@ const StartGuideLink = styled(Link)`
   &:hover { text-decoration: underline; }
 `;
 
+
+const LabCard = styled(SmallCard).attrs({ as: 'a' })<{ href: string; target?: string; rel?: string }>`
+  height: 100%; box-sizing: border-box; text-decoration: none;
+`;
 
 // Q Series block (큰)
 const FeatureBlock = styled.div<{ $alt?: boolean }>`
