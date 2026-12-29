@@ -1,5 +1,7 @@
 {
  "_": "구글 검색광고 2주 시험 — 문구·키워드 정본(설계 docs/ads/GOOGLE_SEARCH_2W_DESIGN.md · Fable 판정 2026-12-29). 검사 node scripts/guard-invariants.js --category=adcopy (글자 폭·요금=config/plans.js·금지어). 대장 심기 scripts/seed-google-campaign.js · 광고 화면에 넣을 파일 scripts/export-google-ads.js. 광고 화면에는 여기서 만든 것만 넣는다. 끝나면 \"ended\": \"YYYY-MM-DD\" 를 적는다(옛 요금 검사에서 빠진다).",
+ "ended": "2026-12-29",
+ "ended_why": "집행 전 취소(Irene 2026-12-29 — 키워드 실측상 효과 작음). 보존용",
  "source": "google",
  "medium": "paid_search",
  "campaign": "202701_search_kr",

@@ -244,6 +244,7 @@ L3 이 정본이려면 **귀속 커버리지**(§5-2)로 빠지는 양을 같이
 - **12-28 23:48 접음(Irene)** — 크레딧을 쫓지 않고 ChatGPT 광고는 접는다. Ads Manager 초안은 그대로 둔다(게시 안 함 · 지출 0). 하루 예산 일정·아침 요약 예약은 지웠다. 대장 6줄(chatgpt/planq_campaign)·`ad-campaign-brief.js`·픽셀 코드는 남긴다(다시 켤 때 그대로). 픽셀은 OpenAI AAM 이 true 인 동안 안 실린다 — 다시 켤 계획이 없으면 관리자 › 광고 측정 관리 › 픽셀 ID 를 비워 둔다(AAM 이 나중에 꺼져도 안 실리게).
 
 ### 5-7. Google 검색광고로 넘기는 측정 자산 (2026-12-28 · 다음 방)
+> **Google 검색광고는 취소**(Irene 2026-12-29 · D136). 아래 측정 자산은 고객 유입 동선(진단 신청)에서 그대로 쓴다.
 매체가 바뀌어도 바탕(A)은 그대로 쓴다 — 새로 만들 것은 Google 쪽 연결(§7 E)뿐이다.
 - **유입 판정** `dev-backend/services/adChannel.js` `classify` — `utm_medium` 이 `paid_` 로 시작 + `utm_source` → `paid:<source>`. **gclid·gbraid·wbraid 만 있고 UTM 이 없어도 `paid:google`** 로 이미 잡는다(값은 받지 않고 종류만). 화면 쪽 같은 목록 `dev-frontend/src/services/firstTouch.ts`.
 - **방문 집계** `POST /api/landing-visits`(`routes/landing_visits.js` · 화면 `hooks/useLandingBeacon.ts`) → `landing_visits`·`landing_ad_visits`·`landing_ad_visitors`. 허용 경로 목록에 없는 랜딩은 안 센다 — 새 랜딩은 등록 세 곳(`seo-pages.json`·`marketingTags.LANDING_PAGES`·서버 허용 경로).
@@ -277,7 +278,7 @@ L3 이 정본이려면 **귀속 커버리지**(§5-2)로 빠지는 양을 같이
 | B1 켜기 | 배포 → 공지 7일 → 운영 관리자에서 Pixel ID 입력 → Ads Manager 이벤트 확인 → 가입 주 15~20건 넘으면 전환 목표 | Irene + 개발 | 공지 7일 |
 | **C Meta** | GTM Meta 태그 4개 게시 · 픽셀 ID · DNS TXT · AEM · 캠페인 | Irene(외부) + 개발 | 없음(처리방침 이미 됨) |
 | **D 서버 전송** | Meta CAPI → OpenAI Conversions API(`POST https://bzr.openai.com/v1/events?pid=…`, Bearer) → GA4 MP · 가입/활성/첫 결제 · `activated_at` 칸 · 키 암호화·발송 로그·재시도 | 개발 | Fable 설계(Q3·Q4) · 데이터 2~3주 |
-| **E Google** | gclid 허용 · Ads↔GA4 · 전환 가져오기 · 브랜드/비브랜드 분리 | 개발 + Irene(외부) | — |
+| ~~**E Google**~~ 취소(12-29 · D136) | gclid 허용 · Ads↔GA4 · 전환 가져오기 · 브랜드/비브랜드 분리 | 개발 + Irene(외부) | — |
 
 ---
 
