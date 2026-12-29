@@ -39,7 +39,7 @@ const isPublicFirstPath = !inNativeShell && (() => {
 // 회사 찾기·워크스페이스 공개 페이지·Q위키는 자기 묶음을 하나 더 쓴다 — 빼면 «dir.companies» 같은 이름이 보인다.
 const publicFirstNs = [
   ...PUBLIC_FIRST_NS,
-  ...(/^\/(en\/)?(directory|w)(\/|$)/.test(startPath) ? ['wspage', 'guest'] : []),
+  ...(/^\/(en\/)?(directory|w)(\/|$)/.test(startPath) ? ['wspage', 'guest', 'welcome'] : []),
   ...(/^\/(en\/)?guide(\/|$)/.test(startPath) ? ['wiki'] : []),
 ];
 // ★ 2026-12-25 — 공개 주소로 바로 열면 저장값·브라우저 언어와 상관없이 처음부터 그 주소의 언어로 시작한다(/en/… = 영어).

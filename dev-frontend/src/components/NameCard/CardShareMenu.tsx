@@ -9,6 +9,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import OverflowMenu, { type OverflowItem } from '../Common/OverflowMenu';
 import { isNativeApp, openSystemBrowser } from '../../services/native';
+import { canDeviceShare, copyText, deviceShare } from '../../utils/shareLink';
 import { SocialIcon } from './socialLinks';
 
 interface Props {
@@ -18,32 +19,9 @@ interface Props {
   onCopied: (ok: boolean) => void;
 }
 
-const canDeviceShare = () => isNativeApp() || (typeof navigator !== 'undefined' && typeof navigator.share === 'function');
-
-async function deviceShare(url: string, title: string): Promise<void> {
-  if (isNativeApp()) {
-    const { Share } = await import('@capacitor/share');
-    await Share.share({ title, url, dialogTitle: title });
-    return;
-  }
-  await navigator.share({ title, url });
-}
-
 async function openOut(href: string) {
   if (isNativeApp() && await openSystemBrowser(href)) return;
   window.open(href, '_blank', 'noopener,noreferrer');
-}
-
-async function copyText(text: string): Promise<boolean> {
-  try { await navigator.clipboard.writeText(text); return true; } catch { /* 아래 옛 방식 */ }
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.select();
-    const ok = document.execCommand('copy');
-    ta.remove();
-    return ok;
-  } catch { return false; }
 }
 
 const CardShareMenu: React.FC<Props> = ({ url, title, onCopied }) => {

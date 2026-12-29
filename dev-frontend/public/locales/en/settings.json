@@ -1515,6 +1515,7 @@
     "autoDesc": "Taken from your workspace info. Turn off anything you want to hide. Empty values are not shown.",
     "editInfo": "Edit info →",
     "auto": {
+      "industry": "Industry",
       "name": "Name & logo",
       "tagline": "Tagline"
     },

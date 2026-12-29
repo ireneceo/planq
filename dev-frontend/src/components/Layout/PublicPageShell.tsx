@@ -119,7 +119,7 @@ export const PublicToolbar: React.FC<{
   </Toolbar>
 );
 
-export type PublicWorkspace = { name: string | null; logo_url: string | null };
+export type PublicWorkspace = { name: string | null; logo_url: string | null; /** 회사색 — 창구(/g)에서만 값이 있다 */ color?: string | null };
 
 /** 발신 워크스페이스 로고 — 없으면 첫 글자. 게스트 프로젝트 화면처럼 **헤더를 직접 그리는 곳**도
  *  이것을 쓴다(베끼면 크기·모양이 갈라진다). */

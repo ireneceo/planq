@@ -300,14 +300,30 @@
     "keep": "Keep it"
   },
   "home": {
-    "title": "Home",
+    "title": "Company",
     "todo": "You have {{count}} {{count, plural(one: item; other: items)}} to check",
     "todoOpen": "Open To-do",
-    "loadFail": "Couldn't load your home.",
-    "tabsAria": "Home tabs",
-    "bills": "Bills",
-    "noIntroClient": "See your conversations, projects and invoices with {{ws}} here.",
-    "voiceToggle": "Show my name in meeting notes (optional)"
+    "loadFail": "Couldn't load company info.",
+    "tabsAria": "Company page tabs",
+    "bills": "Invoices",
+    "voiceToggle": "Show my name in meeting notes (optional)",
+    "tabAbout": "About",
+    "goProjects": "Projects",
+    "share": "Share link",
+    "shareTitle": "Share company page",
+    "shareDescPublic": "A public page about {{ws}} that anyone can view.",
+    "shareDescEntry": "People with this link can read about the company and send an inquiry or book a consultation.",
+    "shareText": "{{ws}} — about us & inquiries",
+    "shareDevice": "Share via app"
+  },
+  "auto": {
+    "sector": "Industry: {{sector}}.",
+    "services": "Services: {{names}}.",
+    "servicesMore": "Services include {{names}} and more ({{count}} in total).",
+    "home": "Here you can contact {{ws}} and check your projects and invoices.",
+    "inquiry": "You can send an inquiry right from this page.",
+    "booking": "You can also book a consultation.",
+    "previewNote": "Your own introduction replaces this automatic text once you write one."
   },
   "stats": {
     "bWaiting": "Waiting",

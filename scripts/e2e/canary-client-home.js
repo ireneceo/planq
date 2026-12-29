@@ -18,7 +18,7 @@ const VIEWPORTS = [
   { w: 768, h: 1024, mobile: false },
   { w: 1440, h: 900, mobile: false },
 ];
-const HOME_KEYS = 'client,conversation,entry,info_count,projects_count,workspace';
+const HOME_KEYS = 'client,conversation,entry,info_count,projects_count,share,workspace';
 
 let _seq = null;
 async function sql(q, replacements) {
@@ -192,7 +192,7 @@ async function run() {
         const tabs = {};
         for (const k of ['home-tab-info', 'home-tab-book', 'home-tab-mine', 'home-go-projects', 'home-go-bills']) tabs[k] = await visible(page, `[data-testid="${k}"]`);
         const ok = Object.values(tabs).every((v) => v && v.ok) && !tabs['home-tab-info'].hscroll;
-        push(`화면@${vp.w}: 홈 탭 5개가 보이고 가로 넘침 없음`, ok, JSON.stringify(Object.fromEntries(Object.entries(tabs).map(([k, v]) => [k, v && v.ok]))));
+        push(`화면@${vp.w}: 탭 3개·바로가기 2개가 보이고 가로 넘침 없음`, ok, JSON.stringify(Object.fromEntries(Object.entries(tabs).map(([k, v]) => [k, v && v.ok]))));
         {
           // 고객 화면에 «Cue» 라는 이름의 버튼이 없고, 도움 창은 사용법·문의 두 탭
           await page.goto(`${BASE}/tasks`, { waitUntil: 'networkidle2', timeout: 45000 });
@@ -213,7 +213,8 @@ async function run() {
         }
         if (vp.w === 1440) {
           const nav = await visible(page, '[data-testid="nav-home"]');
-          push('화면@1440: 사이드바 «홈» 이 보인다', !!nav?.ok, JSON.stringify(nav));
+          const navText = await page.$eval('[data-testid="nav-home"]', (e) => e.innerText.trim()).catch(() => '');
+          push('화면@1440: 사이드바 «회사 소개» 가 보인다', !!nav?.ok && navText === '회사 소개', `${navText} ${JSON.stringify(nav)}`);
           // 예약 끝까지
           await click(page, '[data-testid="home-tab-book"]');
           await click(page, '[data-testid="entry-book-purpose-new_project"]');

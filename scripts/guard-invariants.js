@@ -4866,6 +4866,16 @@ function checkRawStorage() {
     rt.fails.length === 0, rt.fails.length ? [...rt.fails, ...samples] : (opts.verbose ? samples : []));
 }
 
+// 로그인 없이 열리는 화면이 앱 셸 밖으로 판정되는가 (2026-12-29 — /w/ 가 빠져 로그인한 사람에게 빈 화면)
+function checkPublicRoutes() {
+  const { unjudged } = require('./check-public-routes');
+  const r = unjudged();
+  const surface = fs.readFileSync(path.join(ROOT, 'dev-frontend/src/utils/publicSurface.ts'), 'utf8');
+  const control = unjudged({ surface: surface.replace("'/w/', ", '') }).bad.includes('/w/x');   // 대조군 — 빼면 잡혀야 한다
+  report('publicroutes', `공개 화면이 앱 셸에 가로채이지 않음 (${r.total}개 · 대조군 ${control ? 'ok' : '실패'})`, r.bad.length === 0 && r.total >= 40 && control,
+    r.bad.map((p) => `App.tsx ${p} → utils/publicSurface.ts 또는 nonAppPath.ts 에 넣는다`));
+}
+
 const CATEGORIES = {
   rawstorage: checkRawStorage,
   datefmt: checkDateFmt,
@@ -4959,6 +4969,7 @@ const CATEGORIES = {
   deadroute: checkDeadRoute,
   todayparity: checkTodayParity,
   widgetrevoke: checkWidgetRevoke,
+  publicroutes: checkPublicRoutes,
 };
 
 try {

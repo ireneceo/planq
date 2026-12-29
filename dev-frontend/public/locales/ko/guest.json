@@ -300,14 +300,30 @@
     "keep": "그대로 두기"
   },
   "home": {
-    "title": "홈",
+    "title": "회사 소개",
     "todo": "확인할 일이 {{count}}건 있어요",
     "todoOpen": "확인필요 열기",
-    "loadFail": "홈 정보를 불러오지 못했어요.",
-    "tabsAria": "홈 탭",
-    "bills": "청구",
-    "noIntroClient": "{{ws}} 관련 대화·프로젝트·청구서를 여기서 봅니다.",
-    "voiceToggle": "회의록에 내 이름 표시하기 (선택)"
+    "loadFail": "회사 정보를 불러오지 못했어요.",
+    "tabsAria": "회사 소개 탭",
+    "bills": "청구서",
+    "voiceToggle": "회의록에 내 이름 표시하기 (선택)",
+    "tabAbout": "소개",
+    "goProjects": "프로젝트",
+    "share": "링크 공유",
+    "shareTitle": "회사 페이지 공유",
+    "shareDescPublic": "누구나 볼 수 있는 {{ws}} 소개 페이지예요.",
+    "shareDescEntry": "받은 사람은 회사 소개를 보고 문의·상담 예약을 남길 수 있어요.",
+    "shareText": "{{ws}} — 회사 소개·문의",
+    "shareDevice": "앱으로 보내기"
+  },
+  "auto": {
+    "sector": "{{sector}} 분야의 회사입니다.",
+    "services": "{{names}} 서비스를 제공합니다.",
+    "servicesMore": "{{names}} 등 {{count}}가지 서비스를 제공합니다.",
+    "home": "이곳에서 {{ws}}에 문의하고, 진행 중인 프로젝트와 청구서를 확인할 수 있습니다.",
+    "inquiry": "이 페이지에서 바로 문의를 남길 수 있습니다.",
+    "booking": "상담 예약도 할 수 있습니다.",
+    "previewNote": "소개글을 쓰면 이 자동 문장 대신 보입니다."
   },
   "stats": {
     "bWaiting": "대기",

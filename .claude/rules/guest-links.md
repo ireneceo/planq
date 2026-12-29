@@ -26,3 +26,9 @@ paths:
 - **멤버 소개(2026-12-23 · D85)** — 보이는 술어는 `services/workspaceMembersPublic` **한 곳**: 대표 스위치(`customer_entry.show_members`, 기본 꺼짐) ∧ 활성 멤버 ∧ **본인이 올린** 명함(`business_members.public_card_id`) ∧ 그 명함이 본인 것이고 링크가 열림. 기본 명함(`default_card_id`)으로 대신하지 않는다. 응답 키 8개(연락처·id 없음)·no-store·noindex. `publicView`·검색용 HTML 에 사람을 넣지 않는다. 회귀 `--suite wsmembers`
 - **창구(scope='workspace') 재확인은 개인 토큰을 다시 준다**(파생값 — 회전 아님). 다른 scope 는 첫 확인 때만.
 - 화면: 설정 «공개 페이지» 탭(`components/WorkspacePage/WorkspacePageSettings`) · 작은 창 `PageLinkDialog`(Q sale 머리 · 워크스페이스 메뉴). 회귀 `--suite wspage`(3폭 + 가림 대조군) · `--suite guestentry`(응답 키 11개·기본 가림 null).
+
+**고객의 «회사 소개»(/home) — 2026-12-29 · D141 · 설계 docs/CLIENT_COMPANY_PAGE_DESIGN.md**
+- 머리 카드는 `components/WorkspacePage/WorkspaceHero` 한 벌(/home·/w·설정 미리 보기), 본문은 `EntryInfoView`(`surface` 필수). 회사색은 `utils/brandTone` 을 지나 머리 띠·첫 글자·사진 없는 서비스 자리에만 — 버튼·글자에 쓰지 않는다.
+- 소개글이 없을 때의 문장은 **화면**이 `pages/Guest/autoIntro.ts` 에서 응답 값(`sector`·서비스 이름·폼·예약)만으로 짓는다. 서버가 만들거나 저장하지 않는다 — `criteriaOf`·검색용 HTML 에 영향이 없어야 한다. 평가·경력 문구 금지.
+- 로그인 없이 여는 새 화면은 `utils/publicSurface.ts`(또는 `nonAppPath.ts`)에 넣는다 — 빠지면 로그인한 데스크탑에서 빈 화면(2026-12-29 `/w/` 등 7개). 가드 `--category=publicroutes`.
+- 고객이 받는 공유 주소는 `workspacePage.shareTargetOf` 한 곳(찾기만 — 발급 없음). 개인·프로젝트 링크를 넣지 않는다. 회귀 `--suite clientcompany,clienthome,wspage,guestentry`.

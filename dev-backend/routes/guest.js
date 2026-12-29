@@ -70,6 +70,7 @@ const SYMBOL_PATH = /^\/api\/businesses\/symbol\/[0-9a-f-]+\.(png|jpe?g|gif|webp
 const workspaceOf = (b) => (b ? {
   name: b.brand_name || b.name || null,
   logo_url: b.brand_logo_url && SYMBOL_PATH.test(b.brand_logo_url) ? b.brand_logo_url : null,
+  color: require('../services/workspacePage').brandColorOf(b),
 } : null);
 
 /**

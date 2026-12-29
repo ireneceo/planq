@@ -33,6 +33,9 @@ import {
 /** 모양은 서버 services/workspacePage.js publicView 한 함수다(가린 항목은 null·없음). */
 export type EntryInfo = {
   tagline: string | null;
+  /** 업종(코드) — 이름은 화면이 번역에서 찾는다. 회사가 가렸으면 null. 옛 응답에는 없을 수 있다 */
+  sector?: { source: 'category' | 'industry'; code: string } | null;
+  region?: string | null;
   intro: string | null;
   services: { id: string; name: string; summary: string | null; price_text: string | null; image_url: string | null }[];
   contact: { phone: string | null; email: string | null; website: string | null; address: string | null };
@@ -211,7 +214,7 @@ export default function GuestWorkspacePage({
         <GuestTabPane data-testid="guest-tab-body-info">
           <EntryInfoView entry={entry} bookingOn={bookingOn}
             onAsk={() => go('chat')} onBook={() => { setReschedule(null); go('book'); }}
-            inquiryUrl={`/api/guest/${token}/inquiries`} workspaceName={workspace?.name || ''} members={members} />
+            surface="guest" color={workspace?.color} inquiryUrl={`/api/guest/${token}/inquiries`} workspaceName={workspace?.name || ''} members={members} />
         </GuestTabPane>
       )}
 

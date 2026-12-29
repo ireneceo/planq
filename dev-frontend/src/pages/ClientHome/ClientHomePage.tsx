@@ -1,5 +1,7 @@
-// 로그인 고객 홈 — `/home` (docs/CLIENT_ENTRY_DESIGN.md §4.7 · §5 P3)
+// 고객의 «회사 소개» — `/home` (docs/CLIENT_COMPANY_PAGE_DESIGN.md · 데이터·예약은 docs/CLIENT_ENTRY_DESIGN.md §4.7)
 //
+// ★ 로그인한 고객이 «내가 거래하는 이 회사가 누구이고 여기서 무엇을 할 수 있나» 를 보는 그 회사의 소개 페이지 겸 창구다(D141).
+//   숫자·일 목록은 대시보드 몫이다. 행동 버튼은 머리 카드에만 둔다.
 // ★ 고객 창구(`/g/<token>`)의 **app 모드**다. 새로 그리지 않는다 — 안내는 `EntryInfoView`, 예약은
 //   `GuestBookingPanel`, 내 문의는 `GuestBookingList` 를 **그대로** 얹고, 부르는 API 만 계정용
 //   (`/api/client-home/:biz`)으로 바꾼다. 서버도 같은 함수(services/booking.js)를 신원만 바꿔 부른다.
@@ -21,16 +23,22 @@ import { TabBar, Tab, Count } from '../Guest/guestShell';
 import type { EntryInfo } from '../Guest/GuestWorkspacePage';
 import VoiceProfileSection from '../../components/Profile/VoiceProfileSection';
 import ClientInfoTab from './ClientInfoTab';
+import ClientShareDialog, { type ShareTarget } from './ClientShareDialog';
+import WorkspaceHero, { HeroBtn, HeroIconBtn } from '../../components/WorkspacePage/WorkspaceHero';
+import { IconProject, IconReceipt } from '../../components/Layout/navIcons';
+import { regionLabel, sectorLabel } from '../Guest/autoIntro';
 import { onSocket } from '../../services/socket';
 
 type Home = {
-  workspace: { name: string | null; logo_url: string | null } | null;
+  workspace: { name: string | null; logo_url: string | null; color?: string | null } | null;
   entry: EntryInfo | null;
   client: { id: number; name: string | null };
   conversation: { id: number; title: string | null } | null;
   projects_count: number;
   /** 이 고객 범위 Q info 수 — «자료 N» 탭, 0 이면 탭 없음(docs/CLIENT_QINFO_VIEW_DESIGN.md ④) */
   info_count?: number;
+  /** 남에게 건넬 주소 — 없으면 [링크 공유] 가 없다 */
+  share?: ShareTarget | null;
 };
 
 const TAB_KEYS = ['info', 'kb', 'book', 'mine'] as const;
@@ -40,6 +48,7 @@ export default function ClientHomePage() {
   const { t, i18n } = useTranslation('guest');
   const contentLang = (i18n.language || '').startsWith('en') ? 'en' : 'ko';
   const { user } = useAuth();
+  const [shareOpen, setShareOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const navigate = useNavigate();
   const [sp, setSp] = useSearchParams();
@@ -91,21 +100,57 @@ export default function ClientHomePage() {
   const { items: members } = useWorkspaceMembers(bizId ? `/api/client-home/${bizId}/members` : null, true);
   const apiBase = bizId ? `/api/client-home/${bizId}` : undefined;
 
+  const ws = home?.workspace?.name || '';
+  const color = home?.workspace?.color || null;
+  const book = () => { setReschedule(null); go('book'); };
+
   return (
-    <PageShell title={home?.workspace?.name || t('home.title', { defaultValue: '홈' })}>
+    <PageShell title={t('home.title', { defaultValue: '회사 소개' })}>
       <Col data-testid="client-home">
+        {home && (
+          <WorkspaceHero data-testid="client-home-hero" name={ws} logoUrl={home.workspace?.logo_url} color={color} tagline={home.entry?.tagline}
+            sector={sectorLabel(home.entry?.sector, t)} region={regionLabel(home.entry?.region, t)}
+            actions={(
+              <>
+                <HeroBtn type="button" $primary onClick={openChat} data-testid="home-ask">{t('entry.goChat', { defaultValue: '문의하기' })}</HeroBtn>
+                {bookingOn && <HeroBtn type="button" onClick={book} data-testid="home-book">{t('entry.goBook', { defaultValue: '상담 예약' })}</HeroBtn>}
+                {home.share && (
+                  <HeroIconBtn type="button" onClick={() => setShareOpen(true)} data-testid="home-share"
+                    aria-label={t('home.share', { defaultValue: '링크 공유' }) as string} title={t('home.share', { defaultValue: '링크 공유' }) as string}>
+                    <LinkIcon /><span>{t('home.share', { defaultValue: '링크 공유' })}</span>
+                  </HeroIconBtn>
+                )}
+              </>
+            )} />
+        )}
         {todoTotal > 0 && (
           <TodoBar type="button" data-testid="client-home-todo" onClick={() => navigate('/inbox')}>
             <span>{t('home.todo', { count: todoTotal, defaultValue: '확인할 일이 {{count}}건 있어요' })}</span>
             <TodoGo>{t('home.todoOpen', { defaultValue: '확인필요 열기' })}</TodoGo>
           </TodoBar>
         )}
-        {err && <Warn data-testid="client-home-error">{t('home.loadFail', { defaultValue: '홈 정보를 불러오지 못했어요.' })}</Warn>}
+        {err && <Warn data-testid="client-home-error">{t('home.loadFail', { defaultValue: '회사 정보를 불러오지 못했어요.' })}</Warn>}
 
-        <TabBar role="tablist" aria-label={t('home.tabsAria', { defaultValue: '홈 탭' }) as string}>
+        {/* 앱의 제 화면으로 가는 문 — 탭이 아니므로 탭 줄에 두지 않는다 */}
+        <Tiles>
+          <Tile type="button" data-testid="home-go-projects" onClick={() => navigate('/projects')}>
+            <TileIcon><IconProject size={20} /></TileIcon>
+            <TileText>{t('home.goProjects', { defaultValue: '프로젝트' })}</TileText>
+            {!!home?.projects_count && <Count>{home.projects_count}</Count>}
+            <TileGo aria-hidden>›</TileGo>
+          </Tile>
+          <Tile type="button" data-testid="home-go-bills" onClick={() => navigate('/bills')}>
+            <TileIcon><IconReceipt size={20} /></TileIcon>
+            <TileText>{t('home.bills', { defaultValue: '청구서' })}</TileText>
+            <TileGo aria-hidden>›</TileGo>
+          </Tile>
+        </Tiles>
+
+        <Sheet>
+        <HomeTabs role="tablist" aria-label={t('home.tabsAria', { defaultValue: '회사 소개 탭' }) as string}>
           <Tab type="button" role="tab" aria-selected={tab === 'info'} $on={tab === 'info'}
             data-testid="home-tab-info" onClick={() => go('info')}>
-            {t('entry.tabInfo', { defaultValue: '안내' })}
+            {t('home.tabAbout', { defaultValue: '소개' })}
           </Tab>
           {infoCount > 0 && (
             <Tab type="button" role="tab" aria-selected={tab === 'kb'} $on={tab === 'kb'}
@@ -116,7 +161,7 @@ export default function ClientHomePage() {
           )}
           {bookingOn && (
             <Tab type="button" role="tab" aria-selected={tab === 'book'} $on={tab === 'book'}
-              data-testid="home-tab-book" onClick={() => { setReschedule(null); go('book'); }}>
+              data-testid="home-tab-book" onClick={book}>
               {t('entry.tabBook', { defaultValue: '상담 예약' })}
             </Tab>
           )}
@@ -124,21 +169,13 @@ export default function ClientHomePage() {
             data-testid="home-tab-mine" onClick={() => go('mine')}>
             {t('entry.tabMine', { defaultValue: '내 문의' })}
           </Tab>
-          {/* 앱의 제 화면으로 가는 문 — 탭 모양이지만 누르면 이동한다(§4.7 «누르면 앱 /projects») */}
-          <Tab type="button" $on={false} data-testid="home-go-projects" onClick={() => navigate('/projects')}>
-            {t('entry.tabProjects', { defaultValue: '프로젝트' })}
-            {!!home?.projects_count && <Count>{home.projects_count}</Count>}
-          </Tab>
-          <Tab type="button" $on={false} data-testid="home-go-bills" onClick={() => navigate('/bills')}>
-            {t('home.bills', { defaultValue: '청구' })}
-          </Tab>
-        </TabBar>
+        </HomeTabs>
+        <SheetBody>
 
         {tab === 'info' && (
           <Pane data-testid="home-body-info">
             <EntryInfoView entry={home?.entry || null} bookingOn={bookingOn} members={members}
-              onAsk={openChat} onBook={() => { setReschedule(null); go('book'); }}
-              emptyText={t('home.noIntroClient', { ws: home?.workspace?.name || '', defaultValue: '{{ws}} 관련 대화·프로젝트·청구서를 여기서 봅니다.' }) as string} />
+              surface="home" color={color} workspaceName={ws} hideActions onAsk={openChat} onBook={book} />
             {/* 2026-10-05 목소리 프로필 — 팀원 프로필과 **같은 컴포넌트**(VOICE_PROFILE_DESIGN §5-3).
                 고객은 로그인 계정이 있을 때만 등록할 수 있고, 연결된 상담 회의에서만 이름이 붙는다.
                 ★ 접힌 한 줄로 시작한다(2026-11-03 첫 길 점검 · Fable) — 처음 온 고객의 첫 화면에 목소리 특징값 동의 글이
@@ -174,16 +211,39 @@ export default function ClientHomePage() {
             </AskBtn>
           </Pane>
         )}
+        </SheetBody>
+        </Sheet>
+        {home?.share && <ClientShareDialog open={shareOpen} onClose={() => setShareOpen(false)} share={home.share} ws={ws} />}
       </Col>
     </PageShell>
   );
 }
 
-const Col = styled.div`display:flex;flex-direction:column;gap:14px;max-width:880px;width:100%;margin:0 auto;`;
-const Pane = styled.div`display:flex;flex-direction:column;gap:14px;`;
+const Col = styled.div`display:flex;flex-direction:column;gap:16px;max-width:960px;width:100%;margin:0 auto;`;
+const Pane = styled.div`display:flex;flex-direction:column;gap:28px;`;
+// 탭 줄과 본문이 한 장의 카드 — 탭 글자가 본문 왼쪽 선에 선다
+const Sheet = styled.div`background:#fff;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;`;
+const HomeTabs = styled(TabBar)`padding:0 10px;@media (max-width:640px){ padding:0 7px; }`;
+const SheetBody = styled.div`padding:24px;@media (max-width:640px){ padding:16px; }`;
+const Tiles = styled.div`display:grid;grid-template-columns:repeat(2, minmax(0, 320px));gap:12px;@media (max-width:640px){ gap:8px; }`;
+const Tile = styled.button`
+  display:flex;align-items:center;gap:10px;min-width:0;padding:20px 16px;border-radius:12px;cursor:pointer;text-align:left;
+  background:#fff;border:1px solid #E2E8F0;
+  &:hover{border-color:#14B8A6;}
+  &:focus-visible{outline:2px solid #0D9488;outline-offset:2px;}
+  @media (max-width:640px){ padding:20px 12px;gap:8px; }
+`;
+const TileIcon = styled.span`display:inline-flex;flex-shrink:0;color:#0D9488;`;
+const TileText = styled.span`flex:1;min-width:0;font-size:0.875rem;font-weight:700;color:#0F172A;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;`;
+const TileGo = styled.span`flex-shrink:0;font-size:1.125rem;line-height:1;color:#94A3B8;`;
+const LinkIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+  </svg>
+);
 const TodoBar = styled.button`
   display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
-  min-height:44px;padding:0 14px;border-radius:10px;cursor:pointer;text-align:left;
+  min-height:44px;padding:2px 16px;border-radius:12px;cursor:pointer;text-align:left;
   background:#FFF7ED;border:1px solid #FED7AA;color:#9A3412;font-size:0.8125rem;font-weight:600;
   &:hover{border-color:#FB923C;}
   &:focus-visible{outline:2px solid #14B8A6;outline-offset:2px;}
@@ -201,7 +261,4 @@ const VoiceChevron = styled.span<{ $open: boolean }>`
   transform:rotate(${(p) => (p.$open ? '90deg' : '0deg')});
 `;
 const VoiceBody = styled.div`margin-top:10px;`;
-const VoiceCard = styled.section`
-  background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:10px 18px;
-  @media (max-width:640px){padding:14px;}
-`;
+const VoiceCard = styled.section`border-top:1px solid #F1F5F9;padding-top:12px;`;

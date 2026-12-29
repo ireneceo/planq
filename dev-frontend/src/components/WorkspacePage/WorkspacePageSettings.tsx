@@ -21,6 +21,8 @@ import { SegmentedToggle, SegmentedBtn } from '../Common/segmentedToggle';
 import CustomerEntrySection from '../Permissions/CustomerEntrySection';
 import PublicListingCard, { type CriteriaGoKey } from './PublicListingCard';
 import EntryInfoView from '../../pages/Guest/EntryInfoView';
+import { regionLabel, sectorLabel } from '../../pages/Guest/autoIntro';
+import WorkspaceHero from './WorkspaceHero';
 import { useWorkspaceMembers } from '../../pages/Guest/WorkspaceMembers';
 import type { EntryInfo } from '../../pages/Guest/GuestWorkspacePage';
 import { formatWorkHours, type WorkHours } from '../../utils/workHoursText';
@@ -190,6 +192,7 @@ export default function WorkspacePageSettings({ businessId, isOwner }: Props) {
   const autoLabel = (k: string) => {
     switch (k) {
       case 'tagline': return t('wspage.auto.tagline', '한 줄 소개');
+      case 'industry': return t('wspage.auto.industry', '업종');
       case 'website': return tg('entry.website', { defaultValue: '홈페이지' });
       case 'phone': return tg('entry.phone', { defaultValue: '전화' });
       case 'email': return tg('entry.email', { defaultValue: '이메일' });
@@ -202,6 +205,7 @@ export default function WorkspacePageSettings({ businessId, isOwner }: Props) {
   };
   const autoValue = (k: string): string => {
     const v = auto[k];
+    if (k === 'industry') return sectorLabel(v as unknown as EntryInfo['sector'], t) || '';
     if (k === 'work_hours') return v && typeof v === 'object' ? (formatWorkHours(v as WorkHours, tg) || '') : '';
     return typeof v === 'string' ? v : '';
   };
@@ -417,15 +421,10 @@ export default function WorkspacePageSettings({ businessId, isOwner }: Props) {
             <Title>{t('wspage.previewTitle', '미리 보기')}</Title>
             <Desc>{t('wspage.previewDesc', '고객이 링크를 열면 보는 «안내» 화면입니다. 고치는 즉시 바뀝니다.')}</Desc>
           </CardHeader>
-          <PreviewHead>
-            {auto.logo_url ? <PLogo src={`${auto.logo_url}?w=80`} alt="" /> : <PInitial>{String(auto.name || '·').charAt(0)}</PInitial>}
-            <div>
-              <PName>{(auto.name as string) || '—'}</PName>
-              {preview?.tagline && <PSub>{preview.tagline}</PSub>}
-            </div>
-          </PreviewHead>
+          <WorkspaceHero data-testid="wspage-preview-hero" name={(auto.name as string) || '—'} logoUrl={(auto.logo_url as string) || null} color={(auto.color as string) || null}
+            tagline={preview?.tagline} sector={sectorLabel(preview?.sector, t)} region={regionLabel(preview?.region, t)} />
           <PreviewBody>
-            <EntryInfoView entry={preview} bookingOn={!!preview?.booking?.enabled} onAsk={() => {}} onBook={() => {}} preview members={members}
+            <EntryInfoView entry={preview} bookingOn={!!preview?.booking?.enabled} onAsk={() => {}} onBook={() => {}} preview surface="preview" color={(auto.color as string) || null} members={members}
               workspaceName={(auto.name as string) || ''} />
           </PreviewBody>
         </PreviewCard>
@@ -609,12 +608,4 @@ const Details = styled.details`
   summary{cursor:pointer;font-size:0.75rem;font-weight:600;color:#64748B;margin-bottom:6px;}
   &[open]{display:flex;}
 `;
-const PreviewHead = styled.div`display:flex;align-items:center;gap:10px;`;
-const PLogo = styled.img`width:40px;height:40px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid #E2E8F0;`;
-const PInitial = styled.span`
-  width:40px;height:40px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;
-  background:#14B8A6;color:#fff;font-weight:700;
-`;
-const PName = styled.div`font-size:0.9375rem;font-weight:700;color:#0F172A;`;
-const PSub = styled.div`font-size:0.75rem;color:#64748B;`;
-const PreviewBody = styled.div`display:flex;flex-direction:column;gap:14px;`;
+const PreviewBody = styled.div`padding:16px;background:#fff;border:1px solid #E2E8F0;border-radius:14px;`;

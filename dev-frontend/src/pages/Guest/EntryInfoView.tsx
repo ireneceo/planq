@@ -14,6 +14,9 @@ import { useRef, useState } from 'react';
 import InquiryForm from './InquiryForm';
 import WorkspaceMembers, { type PublicMember } from './WorkspaceMembers';
 import { formatWorkHours } from '../../utils/workHoursText';
+import { SecTitle } from './entrySection';
+import { autoIntroLines, type EntrySurface } from './autoIntro';
+import { brandTone } from '../../utils/brandTone';
 
 type Props = {
   entry: EntryInfo | null;
@@ -22,8 +25,10 @@ type Props = {
   onBook: () => void;
   /** 서비스 카드의 [이 서비스 문의] — 없으면 onAsk 로 간다 */
   onAskService?: (serviceId: string, name: string) => void;
-  /** 소개가 없을 때 대신 보일 말 — 로그인 고객 홈은 «아직 소개가 없어요» 대신 여기서 할 수 있는 것을 말한다 */
-  emptyText?: string;
+  /** 놓인 자리 — 소개글이 없을 때 자동 소개가 «여기서 되는 일» 을 맞게 말한다(autoIntro) */
+  surface: EntrySurface;
+  /** 회사 브랜드색 — 사진 없는 서비스 자리에만 옅게 */
+  color?: string | null;
   /** 미리 보기 — 버튼을 눌러도 아무 데도 가지 않는다(설정 화면) */
   preview?: boolean;
   /** 문의 폼 POST 주소 — 있으면(그리고 워크스페이스가 폼을 켰으면) 본문 맨 아래에 «문의 남기기» 폼(설계 §7 ①).
@@ -51,7 +56,7 @@ const servicesOf = (e: EntryInfo | null): Svc[] => (e?.services || []).map((s: u
 // href 는 서버가 준 값 그대로. 경로가 있는 주소(https://a.com/shop/)는 건드리지 않는다.
 const siteLabel = (u: string) => u.replace(/^(https?:\/\/[^/?#]+)\/$/, '$1');
 
-export default function EntryInfoView({ entry, bookingOn, onAsk, onBook, onAskService, emptyText, preview, inquiryUrl, workspaceName, hideActions, splitForm, members = [] }: Props) {
+export default function EntryInfoView({ entry, bookingOn, onAsk, onBook, onAskService, surface, color, preview, inquiryUrl, workspaceName, hideActions, splitForm, members = [] }: Props) {
   // 폼이 있으면 [문의하기]·[이 서비스 문의] 는 폼으로 내려간다(서비스를 미리 골라서) — 인증 없이 바로 남기는 문
   const formOn = !!entry?.form?.enabled && (!!inquiryUrl || !!preview);
   const formRef = useRef<HTMLDivElement>(null);
@@ -61,6 +66,10 @@ export default function EntryInfoView({ entry, bookingOn, onAsk, onBook, onAskSe
   const c = entry?.contact;
   const hours = entry?.work_hours ? formatWorkHours(entry.work_hours, t) : null;
   const extras = entry?.extras || [];
+  // 소개글이 없으면 회사가 고른 사실로 짧게 말한다 — 빈 화면을 두지 않는다
+  const autoLines = entry && !entry.intro ? autoIntroLines(entry, surface, workspaceName || '', t) : [];
+  const anyPhoto = services.some((s) => s.image_url);
+  const tone = brandTone(color);
   const infoRows: { key: string; label: string; node: React.ReactNode }[] = [];
   if (c?.website) infoRows.push({ key: 'website', label: t('entry.website', { defaultValue: '홈페이지' }),
     // 외부 주소는 새 탭 + noreferrer·nofollow — 우리 화면 주소가 제3자에게 가지 않게, 사용자 글 링크로 평판을 주지 않게.
@@ -111,24 +120,32 @@ export default function EntryInfoView({ entry, bookingOn, onAsk, onBook, onAskSe
 
       {entry?.intro ? (
         <Section data-testid="entry-sec-intro">
-          <Label>{t('entry.intro', { defaultValue: '소개' })}</Label>
+          <SecTitle>{t('entry.intro', { defaultValue: '소개' })}</SecTitle>
           <Para>{entry.intro}</Para>
         </Section>
+      ) : autoLines.length > 0 ? (
+        <Section data-testid="entry-sec-intro-auto">
+          <SecTitle>{t('entry.intro', { defaultValue: '소개' })}</SecTitle>
+          <Para>{autoLines.join(' ')}</Para>
+          {surface === 'preview' && <AutoNote data-testid="entry-auto-note">{t('auto.previewNote', { defaultValue: '소개글을 쓰면 이 자동 문장 대신 보입니다.' })}</AutoNote>}
+        </Section>
       ) : (services.length === 0 && infoRows.length === 0 && members.length === 0) ? (
-        <Empty>{emptyText || t('entry.noIntro', { defaultValue: '아직 소개가 등록되지 않았어요.' })}</Empty>
+        <Empty>{t('entry.noIntro', { defaultValue: '아직 소개가 등록되지 않았어요.' })}</Empty>
       ) : null}
 
       {services.length > 0 && (
         <Section data-testid="entry-sec-services">
-          <Label>{t('entry.services', { defaultValue: '서비스' })}</Label>
+          <SecTitle>{t('entry.services', { defaultValue: '서비스' })}</SecTitle>
           <Cards>
             {services.map((s) => (
               <SvcCard key={s.id} data-testid={`entry-service-card-${s.id}`}>
                 {s.image_url && <SvcImg src={`${s.image_url}?w=640`} alt="" loading="lazy" />}
+                {!s.image_url && anyPhoto && <SvcBlank style={{ background: tone.tintSoft }} aria-hidden>{s.name.replace(/^\[[^\]]*\]\s*/, '').charAt(0)}</SvcBlank>}
                 <SvcBody>
                   <SvcName>{s.name}</SvcName>
                   {s.summary && <SvcSummary>{s.summary}</SvcSummary>}
                   {s.price_text && <SvcPrice>{s.price_text}</SvcPrice>}
+                  <SvcFill />
                   <SvcAsk type="button" onClick={() => ask(s)} disabled={preview} data-testid={`entry-service-ask-${s.id}`}>
                     {t('entry.askService', { defaultValue: '이 서비스 문의' })}
                   </SvcAsk>
@@ -143,10 +160,12 @@ export default function EntryInfoView({ entry, bookingOn, onAsk, onBook, onAskSe
 
       {infoRows.length > 0 && (
         <Section data-testid="entry-sec-info">
-          <Label>{t('entry.companyInfo', { defaultValue: '회사 정보' })}</Label>
-          {infoRows.map((r) => (
-            <CRow key={r.key} data-testid={`entry-info-${r.key}`}><CKey>{r.label}</CKey><CVal>{r.node}</CVal></CRow>
-          ))}
+          <SecTitle>{t('entry.companyInfo', { defaultValue: '회사 정보' })}</SecTitle>
+          <InfoGrid>
+            {infoRows.map((r) => (
+              <CRow key={r.key} data-testid={`entry-info-${r.key}`}><CKey>{r.label}</CKey><CVal>{r.node}</CVal></CRow>
+            ))}
+          </InfoGrid>
         </Section>
       )}
       {!splitForm && form}
@@ -160,7 +179,7 @@ export default function EntryInfoView({ entry, bookingOn, onAsk, onBook, onAskSe
       </Split>
     );
   }
-  return body;
+  return <Single>{body}</Single>;
 }
 
 // 공개 주소 데스크탑 — 본문 | 오른쪽 문의 카드(스크롤해도 따라온다). 1024 이하 한 칸.
@@ -168,38 +187,48 @@ const Split = styled.div`
   display:grid;grid-template-columns:minmax(0, 1fr) minmax(300px, 360px);gap:24px;align-items:start;
   @media (max-width:1024px){ grid-template-columns:minmax(0, 1fr); }
 `;
-const SplitMain = styled.div`display:flex;flex-direction:column;gap:18px;min-width:0;`;
+const SplitMain = styled.div`display:flex;flex-direction:column;gap:28px;min-width:0;container:wsbody / inline-size;`;
 const SplitSide = styled.div`position:sticky;top:16px;min-width:0;@media (max-width:1024px){ position:static; }`;
-const Para = styled.p`margin:0;font-size:0.8125rem;color:#475569;line-height:1.6;white-space:pre-wrap;`;
-const Section = styled.div`display:flex;flex-direction:column;gap:8px;`;
+const Single = styled(SplitMain)``;
+const Para = styled.p`margin:0;max-width:68ch;font-size:0.9375rem;color:#334155;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;`;
+const AutoNote = styled.div`font-size:0.75rem;color:#64748B;`;
+const Section = styled.section`display:flex;flex-direction:column;gap:12px;`;
 export const Label = styled.div`font-size:0.6875rem;font-weight:600;color:#94a3b8;letter-spacing:-0.1px;`;
 // 서비스 카드 — 폰 한 줄 하나 · 넓으면 2~3열(고정 폭 없이 minmax).
 const Cards = styled.div`
-  display:grid;gap:10px;grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));
-  /* 카드는 제 높이 — 사진 없는 카드가 옆 사진 카드 높이로 늘어나 빈 칸이 크게 생기지 않게 */
-  align-items:start;
+  display:grid;gap:12px;grid-template-columns:repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  /* 같은 줄은 같은 높이 — 사진이 하나라도 있으면 없는 카드에도 같은 자리를 둬 줄이 맞는다(SvcBlank) */
+  align-items:stretch;
 `;
 const SvcCard = styled.div`
   display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;
 `;
 const SvcImg = styled.img`display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#F1F5F9;`;
-const SvcBody = styled.div`display:flex;flex-direction:column;gap:4px;padding:12px 14px 14px;flex:1;& > button{margin-top:auto;}`;
-const SvcName = styled.div`font-size:0.875rem;font-weight:700;color:#0F172A;word-break:keep-all;overflow-wrap:anywhere;`;
-const SvcSummary = styled.div`font-size:0.75rem;color:#475569;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;`;
-const SvcPrice = styled.div`font-size:0.75rem;font-weight:700;color:#0D9488;`;
+const SvcBlank = styled.div`display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:16/9;color:#94A3B8;font-size:1.5rem;font-weight:800;`;
+const SvcBody = styled.div`display:flex;flex-direction:column;gap:6px;padding:14px 16px 16px;flex:1;`;
+const SvcName = styled.div`font-size:0.9375rem;font-weight:700;color:#0F172A;word-break:keep-all;overflow-wrap:anywhere;`;
+const SvcSummary = styled.div`font-size:0.8125rem;color:#475569;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;`;
+const SvcPrice = styled.div`font-size:0.8125rem;font-weight:700;color:#0F766E;`;
+const SvcFill = styled.div`flex:1;min-height:4px;`;
 const SvcAsk = styled.button`
-  align-self:flex-start;margin-top:auto;min-height:32px;padding:0 12px;border-radius:8px;cursor:pointer;
+  align-self:flex-start;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer;
   border:1px solid #CBD5E1;background:#fff;color:#334155;font-size:0.75rem;font-weight:700;
   &:hover:not(:disabled){border-color:#14B8A6;color:#0D9488;}
   &:disabled{cursor:default;}
   &:focus-visible{outline:2px solid #0D9488;outline-offset:2px;}
 `;
-const CRow = styled.div`
-  display:flex;align-items:baseline;gap:8px;font-size:0.8125rem;color:#334155;min-width:0;
-  a{color:#0D9488;text-decoration:none;&:hover{text-decoration:underline;}}
+// 회사 정보 — 라벨 위 · 값 아래. 본문 칸이 넓으면 두 줄 격자, 좁으면(폰·설정 미리 보기) 한 줄.
+const InfoGrid = styled.div`
+  display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:14px 24px;
+  @container wsbody (max-width:520px){ grid-template-columns:minmax(0, 1fr); }
 `;
-const CKey = styled.span`flex-shrink:0;min-width:4.5rem;max-width:40%;font-size:0.75rem;color:#94A3B8;overflow-wrap:anywhere;`;
-const CVal = styled.span`min-width:0;overflow-wrap:anywhere;white-space:pre-wrap;`;
+const CRow = styled.div`
+  display:flex;flex-direction:column;gap:2px;min-width:0;
+  a{color:#0D9488;text-decoration:none;&:hover{text-decoration:underline;}}
+  @media (max-width:640px){ a{ display:inline-flex;align-items:center;min-height:44px; } }
+`;
+const CKey = styled.span`font-size:0.75rem;font-weight:600;color:#64748B;overflow-wrap:anywhere;`;
+const CVal = styled.span`min-width:0;font-size:0.875rem;line-height:1.55;color:#0F172A;overflow-wrap:anywhere;white-space:pre-wrap;`;
 // 주요 행동 — 3톤 규칙의 Primary. 프로젝트 화면 AskBtn 과 같은 값이다.
 export const AskBtn = styled.button`
   align-self:flex-start;min-height:40px;padding:0 16px;border-radius:10px;cursor:pointer;

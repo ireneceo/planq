@@ -31,9 +31,8 @@ router.get('/:businessId', authenticateToken, async (req, res, next) => {
   try {
     const actor = await actorOf(req);
     const { Business } = require('../models');
-    const biz = await Business.findByPk(actor.businessId, {
-      attributes: require('../services/workspacePage').PROFILE_ATTRS,
-    });
+    const wp = require('../services/workspacePage');
+    const biz = await Business.findByPk(actor.businessId, { attributes: [...wp.PUBLIC_ATTRS, 'guest_links_enabled'] });
     // 내 대화방 — 이 고객의 customer 방 중 가장 최근. 없으면 null(화면은 «대화» 줄을 그리지 않는다).
     const conv = await Conversation.findOne({
       where: { business_id: actor.businessId, client_id: actor.client.id, channel_type: 'customer', status: 'active' },
@@ -54,6 +53,8 @@ router.get('/:businessId', authenticateToken, async (req, res, next) => {
       client: { id: actor.client.id, name: actor.client.display_name || actor.client.company_name || null },
       conversation: conv ? { id: conv.id, title: conv.title || null } : null,
       projects_count: Number(pc.n) || 0,
+      // [링크 공유] 가 건네는 주소 — 없으면 null(버튼이 없다). 회사가 이미 밖에 나눠 주는 주소뿐이다
+      share: await wp.shareTargetOf(biz),
     });
   } catch (e) { return fail(res, next, e); }
 });

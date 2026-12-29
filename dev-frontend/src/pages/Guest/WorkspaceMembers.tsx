@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import { apiFetch } from '../../contexts/AuthContext';
+import { SecTitle } from './entrySection';
 import { usePublicRevalidate } from '../../hooks/usePublicRevalidate';
 
 export type PublicMember = {
@@ -41,7 +42,7 @@ export default function WorkspaceMembers({ items }: { items: PublicMember[] }) {
   const shown = all ? items : items.slice(0, FIRST);
   return (
     <Wrap data-testid="entry-sec-members" data-nosnippet="">
-      <Title>{t('entry.members', { defaultValue: '멤버' })}</Title>
+      <SecTitle>{t('entry.members', { defaultValue: '멤버' })}</SecTitle>
       <Grid>
         {shown.map((m) => {
           const name = (en && m.name_en) || m.name;
@@ -71,8 +72,7 @@ export default function WorkspaceMembers({ items }: { items: PublicMember[] }) {
   );
 }
 
-const Wrap = styled.div`display:flex;flex-direction:column;gap:8px;`;
-const Title = styled.div`font-size:0.6875rem;font-weight:600;color:#94a3b8;letter-spacing:-0.1px;`;
+const Wrap = styled.section`display:flex;flex-direction:column;gap:12px;`;
 const Grid = styled.div`display:grid;gap:10px;grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));`;
 const Item = styled.a`
   display:flex;align-items:flex-start;gap:12px;min-width:0;padding:12px 14px;background:#fff;border:1px solid #E2E8F0;border-radius:12px;
@@ -84,7 +84,7 @@ const Photo = styled.img`width:48px;height:48px;border-radius:50%;object-fit:cov
 const Initial = styled.span`width:48px;height:48px;border-radius:50%;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;
   background:#F0FDFA;color:#0F766E;font-size:1.125rem;font-weight:700;`;
 const Text = styled.div`display:flex;flex-direction:column;gap:2px;min-width:0;`;
-const Name = styled.div`font-size:0.875rem;font-weight:700;color:#0F172A;overflow-wrap:anywhere;`;
+const Name = styled.div`font-size:0.9375rem;font-weight:700;color:#0F172A;overflow-wrap:anywhere;`;
 const Role = styled.div`font-size:0.75rem;color:#475569;overflow-wrap:anywhere;`;
 const Intro = styled.div`font-size:0.75rem;color:#64748B;line-height:1.5;overflow-wrap:anywhere;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;`;

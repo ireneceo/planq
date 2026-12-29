@@ -42,7 +42,7 @@ const FORBIDDEN_WS = [/business_id/, /"slug"/, /user_id/, /legal_/, /tax_id/,
   /"hidden"/, /permissions/];
 // 2026-09-25 P2 — `booking`({enabled, duration_minutes}) 이 더해졌다(예약 탭을 보일지). 의도한 확장이고
 //   그 안의 키도 아래 ENTRY_BOOKING_KEYS 로 **정확히** 잰다(담당 멤버·하루 상한이 새면 실패).
-const ENTRY_KEYS = 'biz_type,booking,contact,extras,form,intro,representative,services,tagline,timezone,work_hours';
+const ENTRY_KEYS = 'biz_type,booking,contact,extras,form,intro,region,representative,sector,services,tagline,timezone,work_hours';
 const ENTRY_BOOKING_KEYS = 'duration_minutes,enabled';
 const ENTRY_CONTACT_KEYS = 'address,email,phone,website';
 const WS_TABS = ['info', 'chat', 'mine', 'projects'];
@@ -393,7 +393,7 @@ async function runDesk(browser, biz, push, unmeasured, issuedWs) {
   push('창구: scope=workspace', d.scope === 'workspace', String(d.scope));
   push('창구: 공유 링크에는 방이 없다 (conversation null)', d.conversation === null, JSON.stringify(d.conversation));
   const ek = Object.keys(d.entry || {}).sort().join(',');
-  push('창구: entry 키가 정확히 11개', ek === ENTRY_KEYS, ek || '없음');
+  push('창구: entry 키가 정확히 13개', ek === ENTRY_KEYS, ek || '없음');
   push('창구: 기본 가림(대표자·업태)은 값이 null', d.entry && d.entry.representative === null && d.entry.biz_type === null,
     `representative=${d.entry?.representative} biz_type=${d.entry?.biz_type}`);
   const bk = Object.keys(d.entry?.booking || {}).sort().join(',');
@@ -506,7 +506,7 @@ async function run() {
       let d = null; try { d = JSON.parse(raw).data; } catch { /* */ }
       if (r.status !== 200 || !d) { push(`[${kind}] 게스트 컨텍스트 200`, false, `${r.status}`); continue; }
       const wsKeys = Object.keys(d.workspace || {}).sort().join(',');
-      push(`[${kind}] workspace 는 정확히 두 필드 (name, logo_url)`, wsKeys === 'logo_url,name', wsKeys || '없음');
+      push(`[${kind}] workspace 는 정확히 세 필드 (name, logo_url, color)`, wsKeys === 'color,logo_url,name', wsKeys || '없음');
       push(`[${kind}] 발신자 이름이 비어 있지 않다`, !!(d.workspace && d.workspace.name), JSON.stringify(d.workspace));
       push(`[${kind}] 로고는 우리 심볼 경로이거나 null`,
         d.workspace && (d.workspace.logo_url === null || SYMBOL.test(d.workspace.logo_url)), String(d.workspace && d.workspace.logo_url));

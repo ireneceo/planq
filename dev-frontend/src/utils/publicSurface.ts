@@ -19,7 +19,7 @@ import { isNonAppPath } from './nonAppPath';
 //   ★ '/service' 는 2026-10-02 에 들어왔다 — 빠져 있어 로그인 데스크탑이 서비스 페이지에서 워크스페이스 크롬을 볼 수 있었다.
 //     그 아래 무료 자가진단(#426)도 공개다.
 //   ★ '/security' 는 2026-10-23(보안·데이터 정책) — 빠지면 로그인 사용자가 열 때 워크스페이스 탭 셸이 가로채 빈 화면이 된다.
-const EXACT = ['/', '/en', '/features', '/details', '/security', '/start', '/brochure', '/pricing', '/enterprise', '/insights', '/blog', '/about', '/contact', '/service', '/service/diagnosis'];
+const EXACT = ['/', '/en', '/features', '/details', '/security', '/start', '/brochure', '/pricing', '/enterprise', '/insights', '/blog', '/about', '/contact', '/service', '/service/diagnosis', '/service/check', '/directory'];
 
 /** 하위 경로까지 포함하는 prefix */
 //   ★ '/g/' — #259 무로그인 게스트 링크. 고객이 카톡·메일로 받은 링크로 들어오는 자리라
@@ -28,8 +28,10 @@ const EXACT = ['/', '/en', '/features', '/details', '/security', '/start', '/bro
 //     게스트가 옛 링크로 들어온 **그 순간** 워크스페이스 크롬이 번쩍인다.
 // '/en/' — 영어 공개 페이지(2026-10-04). 로그인 데스크탑에서도 워크스페이스 크롬 없이 랜딩으로.
 // '/r/' — 추천 링크 착지(2026-12-08). 로그인한 데스크탑이 열어도 워크스페이스 셸이 아니라 이 판(코드를 들고 /welcome 으로 넘긴다).
+// '/w/'(회사 공개 페이지)·'/directory/'·'/for/' — 2026-12-29. 빠져 있어 로그인한 고객·대표가 자기 회사 페이지를 열면 빈 화면이었다.
+//   빠짐은 scripts/check-public-routes.js 가 App.tsx 와 대조해 잡는다(guard-invariants).
 // '/compare/' — 비교 페이지(2026-12-09). 빠지면 로그인 데스크탑에서 탭 셸이 가로챈다.
-const PREFIX = ['/insights/', '/blog/', '/guide/', '/wiki/', '/g/', '/en/', '/r/', '/compare/'];
+const PREFIX = ['/insights/', '/blog/', '/guide/', '/wiki/', '/g/', '/en/', '/r/', '/compare/', '/w/', '/directory/', '/for/'];
 
 export function isPublicSurfacePath(pathname: string): boolean {
   // ★ 끝 슬래시를 벗겨 비교한다(2026-10-02 Fable 실측). 공개 페이지는 SEO 생성 디렉터리라 nginx 가

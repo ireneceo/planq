@@ -105,7 +105,7 @@ export default function AdminPublicPagesPage() {
       )}
 
       <StandardModal open={!!preview} onClose={() => setPreview(null)} size="lg" title={preview?.name || ''}>
-        {preview && <PreviewBody><EntryInfoView entry={preview.preview} bookingOn={false} onAsk={() => {}} onBook={() => {}} preview workspaceName={preview.name} /></PreviewBody>}
+        {preview && <PreviewBody><EntryInfoView entry={preview.preview} bookingOn={false} onAsk={() => {}} onBook={() => {}} preview surface="public" workspaceName={preview.name} /></PreviewBody>}
       </StandardModal>
 
       <StandardModal open={!!ask} onClose={() => { setAsk(null); setReason(''); setErr(null); }} size="sm"

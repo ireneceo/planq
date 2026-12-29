@@ -169,7 +169,7 @@
     "myFeedbackSub": "PlanQ",
     "landingVisits": "Landing visits",
     "cueQuestions": "Cue questions",
-    "home": "Home",
+    "home": "Company",
     "statsEntry": "Client acquisition",
     "activityLog": "Activity log",
     "beta": "Beta",
@@ -207,7 +207,7 @@
     "publicPages": "Public page review",
     "accessRequests": "Access requests",
     "desc": {
-      "home": "Your projects, chats and documents in one place",
+      "home": "About this company, inquiries and bookings",
       "dashboard": "Today's work, schedule and alerts at a glance",
       "inbox": "Only what needs your action",
       "talk": "Team and client chats by project",

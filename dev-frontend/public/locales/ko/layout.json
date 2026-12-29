@@ -169,7 +169,7 @@
     "myFeedbackSub": "PlanQ",
     "landingVisits": "랜딩 방문",
     "cueQuestions": "Cue 질문 분석",
-    "home": "홈",
+    "home": "회사 소개",
     "statsEntry": "고객 유입",
     "activityLog": "활동 기록",
     "beta": "베타",
@@ -207,7 +207,7 @@
     "publicPages": "공개 페이지 심사",
     "accessRequests": "열람 요청",
     "desc": {
-      "home": "내 프로젝트·대화·문서를 한곳에서 봐요",
+      "home": "이 회사의 소개·문의·상담 예약",
       "dashboard": "오늘 할 일·일정·알림을 한 화면에",
       "inbox": "내가 승인·답장·처리해야 할 것만 모았어요",
       "talk": "팀·고객과 프로젝트별로 나누는 대화",

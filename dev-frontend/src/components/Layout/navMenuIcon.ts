@@ -18,7 +18,7 @@ import {
 type NavIconComp = FC<NavIconProps>;
 
 const MENU_ICON: Record<string, NavIconComp> = {
-  home: IconDashboard,
+  home: IconBuilding,
   dashboard: IconDashboard,
   inbox: IconTodo,
   talk: IconTalk,

@@ -10,6 +10,8 @@ import { useTranslation } from 'react-i18next';
 import { navigateTab } from '../../hooks/useChromeNav';
 import { apiFetch } from '../../contexts/AuthContext';
 import StandardModal from '../Common/StandardModal';
+import LinkShareBody, { ShareBtn } from './LinkShareBody';
+import { copyText } from '../../utils/shareLink';
 
 type Props = { open: boolean; onClose: () => void; businessId: number };
 
@@ -18,8 +20,7 @@ export default function PageLinkDialog({ open, onClose, businessId }: Props) {
   const [url, setUrl] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState(false);
-  const [qr, setQr] = useState<string | null>(null);
-  const [copied, setCopied] = useState<null | 'url' | 'sig'>(null);
+  const [sigCopied, setSigCopied] = useState(false);
 
   useEffect(() => {
     if (!open || !businessId) return;
@@ -38,17 +39,9 @@ export default function PageLinkDialog({ open, onClose, businessId }: Props) {
     return () => { alive = false; };
   }, [open, businessId]);
 
-  useEffect(() => {
-    if (!url) { setQr(null); return; }
-    let alive = true;
-    import('qrcode').then((m) => m.toDataURL(url, { margin: 1, width: 180 }))
-      .then((d) => { if (alive) setQr(d); }).catch(() => { if (alive) setQr(null); });
-    return () => { alive = false; };
-  }, [url]);
-
-  const copy = async (text: string, which: 'url' | 'sig') => {
-    try { await navigator.clipboard.writeText(text); setCopied(which); setTimeout(() => setCopied(null), 1600); }
-    catch { /* 주소는 화면에 그대로 보인다 */ }
+  const copySig = async (text: string) => {
+    if (!(await copyText(text))) return;   // 주소는 화면에 그대로 보인다
+    setSigCopied(true); setTimeout(() => setSigCopied(false), 1600);
   };
   // 사이드바(크롬)에서도 열리게 — 활성 탭 이동
   const goSettings = () => { onClose(); navigateTab('/business/settings/public-page'); };
@@ -62,25 +55,22 @@ export default function PageLinkDialog({ open, onClose, businessId }: Props) {
           : url ? (
             <>
               <Muted>{t('wspage.dialogDesc', '고객에게 이 링크를 주세요. 회사 소개·서비스를 보고 바로 문의·상담 예약을 남길 수 있어요.')}</Muted>
-              <Url data-testid="wspage-link-url" title={url}>{url}</Url>
-              <Row>
-                <Btn type="button" $primary onClick={() => copy(url, 'url')} data-testid="wspage-link-copy">
-                  {copied === 'url' ? t('entry.copied', '복사됨') : t('entry.copy', '복사')}
-                </Btn>
-                <Btn type="button" onClick={() => copy(sigLine, 'sig')} data-testid="wspage-link-copy-sig">
-                  {copied === 'sig' ? t('entry.copied', '복사됨') : t('entry.copySignature', '메일 서명 한 줄 복사')}
-                </Btn>
-                <Btn type="button" onClick={() => window.open(url, '_blank', 'noopener,noreferrer')} data-testid="wspage-link-open">
-                  {t('wspage.open', '열어 보기')}
-                </Btn>
-              </Row>
-              {qr && <Qr src={qr} alt={t('entry.qrAlt', '창구 주소 QR 코드') as string} width={180} height={180} data-testid="wspage-link-qr" />}
+              <LinkShareBody url={url} extra={(
+                <>
+                  <ShareBtn type="button" onClick={() => { void copySig(sigLine); }} data-testid="wspage-link-copy-sig">
+                    {sigCopied ? t('entry.copied', '복사됨') : t('entry.copySignature', '메일 서명 한 줄 복사')}
+                  </ShareBtn>
+                  <ShareBtn type="button" onClick={() => window.open(url, '_blank', 'noopener,noreferrer')} data-testid="wspage-link-open">
+                    {t('wspage.open', '열어 보기')}
+                  </ShareBtn>
+                </>
+              )} />
               <LinkBtn type="button" onClick={goSettings} data-testid="wspage-link-settings">{t('wspage.decorate', '페이지 꾸미기 →')}</LinkBtn>
             </>
           ) : (
             <>
               <Muted>{t('wspage.noLink', '아직 우리 페이지 주소가 없어요. 대표가 «공개 페이지» 에서 만들 수 있어요.')}</Muted>
-              <Btn type="button" $primary onClick={goSettings} data-testid="wspage-link-create">{t('wspage.makePage', '페이지 만들기 →')}</Btn>
+              <ShareBtn type="button" $primary onClick={goSettings} data-testid="wspage-link-create">{t('wspage.makePage', '페이지 만들기 →')}</ShareBtn>
             </>
           )}
       </Body>
@@ -90,21 +80,6 @@ export default function PageLinkDialog({ open, onClose, businessId }: Props) {
 
 const Body = styled.div`display:flex;flex-direction:column;gap:12px;align-items:flex-start;`;
 const Muted = styled.div`font-size:0.8125rem;color:#64748b;line-height:1.5;`;
-const Url = styled.div`
-  width:100%;box-sizing:border-box;padding:0 12px;height:36px;display:flex;align-items:center;
-  background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;
-  font-size:0.8125rem;color:#334155;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-`;
-const Row = styled.div`display:flex;flex-wrap:wrap;gap:6px;`;
-const Btn = styled.button<{ $primary?: boolean }>`
-  height:36px;padding:0 12px;border-radius:8px;cursor:pointer;white-space:nowrap;font-size:0.8125rem;font-weight:600;
-  border:1px solid ${p => (p.$primary ? '#14B8A6' : '#cbd5e1')};
-  background:${p => (p.$primary ? '#14B8A6' : '#fff')};color:${p => (p.$primary ? '#fff' : '#334155')};
-  &:hover{border-color:#14B8A6;}
-  &:focus-visible{outline:2px solid #14B8A6;outline-offset:2px;}
-  @media (max-width:640px){ height:40px; }
-`;
-const Qr = styled.img`width:180px;height:180px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;`;
 const LinkBtn = styled.button`
   border:none;background:none;padding:0;cursor:pointer;color:#0D9488;font-size:0.8125rem;font-weight:600;
   &:hover{text-decoration:underline;}

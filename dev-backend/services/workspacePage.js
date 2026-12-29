@@ -19,7 +19,7 @@ const EXTRA_MAX = 8;
 const TAG_MAX = 5;
 
 /** 가릴 수 있는 자동 항목 키 — 화면의 «자동으로 들어간 정보» 줄과 같은 목록이다(이 순서로 그린다). */
-const AUTO_KEYS = ['tagline', 'website', 'phone', 'email', 'address', 'work_hours', 'representative', 'biz_type'];
+const AUTO_KEYS = ['tagline', 'industry', 'website', 'phone', 'email', 'address', 'work_hours', 'representative', 'biz_type'];
 /** 처음 저장하는 워크스페이스의 기본 가림 — 이메일(주소 수집 대상·문의 폼이 대신한다)·대표자·업태. */
 const DEFAULT_HIDDEN_NEW = ['email', 'representative', 'biz_type'];
 /** 이미 창구 설정이 있던 워크스페이스 — 지금 보이던 이메일이 조용히 사라지지 않게(설계 §4). 대표자·업태는 원래 안 나갔다. */
@@ -30,6 +30,7 @@ const PROFILE_ATTRS = [
   'id', 'name', 'brand_name', 'brand_name_en', 'brand_logo_url', 'brand_tagline', 'brand_tagline_en',
   'phone', 'email', 'website', 'address', 'address_en', 'representative', 'representative_en',
   'biz_type', 'biz_item', 'work_hours', 'timezone', 'permissions',
+  'brand_color', 'industry', 'public_category', 'public_region',
 ];
 
 /** 서비스 사진·로고 — 우리 심볼 서빙 길만(공개 무인증 · UUID 파일명). 그 밖의 주소는 그리지 않는다. */
@@ -53,6 +54,20 @@ function webUrl(v) {
 function httpsUrl(v) {
   const u = webUrl(v);
   return u && u.startsWith('https:') ? u : null;
+}
+/** 브랜드색 — `#rrggbb` 로 맞춘다(3자리는 펼치고 8자리는 투명도를 버린다). 그 밖은 null(화면이 기본색). */
+function brandColorOf(biz) {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(String((biz && biz.brand_color) || '').trim());
+  if (!m) return null;
+  const h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1].slice(0, 6);
+  return `#${h.toLowerCase()}`;
+}
+/** 업종 — «회사 찾기» 업종이 있으면 그것, 없으면 가입 때 고른 업종. 코드만 준다(이름은 화면 번역). «기타» 는 말해 주는 것이 없어 뺀다. */
+function sectorOf(biz) {
+  const { isIndustryCode } = require('../config/industries');
+  if (biz.public_category !== 'other' && CATEGORIES.includes(biz.public_category)) return { source: 'category', code: biz.public_category };
+  if (biz.industry !== 'other' && isIndustryCode(biz.industry)) return { source: 'industry', code: biz.industry };
+  return null;
 }
 const newId = () => crypto.randomBytes(6).toString('hex');
 
@@ -160,6 +175,9 @@ function publicView(biz, { lang = 'ko' } = {}) {
 
   return {
     tagline: shown('tagline') ? orNull(str(pick(biz.brand_tagline, biz.brand_tagline_en), 200)) : null,
+    // 회사가 고른 사실 두 가지 — 소개글이 비었을 때 화면이 문장을 짓는 재료(문장은 서버가 만들지 않는다 · CLIENT_COMPANY_PAGE_DESIGN §3)
+    sector: shown('industry') ? sectorOf(biz) : null,
+    region: REGIONS.includes(biz.public_region) ? biz.public_region : null,
     intro: orNull(pick(e.intro, e.intro_en)),
     services: e.services.map((s) => ({
       id: s.id,
@@ -196,7 +214,9 @@ function autoValuesOf(biz) {
   return {
     name: biz.brand_name || biz.name || '',
     logo_url: biz.brand_logo_url && SYMBOL_PATH.test(biz.brand_logo_url) ? biz.brand_logo_url : null,
+    color: brandColorOf(biz),
     tagline: biz.brand_tagline || '',
+    industry: sectorOf(biz),
     website: biz.website || '',
     phone: biz.phone || '',
     email: biz.email || '',
@@ -277,8 +297,7 @@ function criteriaOf(biz, { ownerEmailVerified = false } = {}) {
   return list.map(([key, ok]) => ({ key, ok }));
 }
 
-const PUBLIC_ATTRS = [...PROFILE_ATTRS, 'slug', 'deleted_at', 'public_page_status', 'public_category', 'public_region',
-  'public_published_at', 'updatedAt'];
+const PUBLIC_ATTRS = [...PROFILE_ATTRS, 'slug', 'deleted_at', 'public_page_status', 'public_published_at', 'updatedAt'];
 
 /** 공개 주소 화면의 모양 — publicView + 머리(이름·로고·업종·지역·주소) + 창구 링크(예약·채팅으로 보낼 곳). */
 function publicPageView(biz, { lang = 'ko', entryUrl = null } = {}) {
@@ -287,12 +306,33 @@ function publicPageView(biz, { lang = 'ko', entryUrl = null } = {}) {
     ...v,
     name: (lang === 'en' && biz.brand_name_en) || biz.brand_name || biz.name,
     logo_url: biz.brand_logo_url && SYMBOL_PATH.test(biz.brand_logo_url) ? biz.brand_logo_url : null,
+    color: brandColorOf(biz),
     slug: biz.slug,
     category: CATEGORIES.includes(biz.public_category) ? biz.public_category : null,
-    region: REGIONS.includes(biz.public_region) ? biz.public_region : null,
     // 예약·채팅은 인증 뒤 창구에서 — 창구 링크가 없으면 null(버튼 자체가 없다)
     entry_url: entryUrl || null,
   };
+}
+
+/**
+ * 고객이 남에게 건넬 수 있는 이 회사 주소 — 공개 주소 > 살아 있는 창구 **공유** 링크 > 없음(null).
+ *   찾기만 한다. 발급·교체는 대표만(routes/customer_entry.js) · 개인 링크·프로젝트 링크는 절대 주지 않는다.
+ *   `biz` 는 PUBLIC_ATTRS + guest_links_enabled 가 실린 행.
+ */
+async function shareTargetOf(biz) {
+  if (!biz) return null;
+  if (await isPubliclyListed(biz)) {
+    const origin = String(require('./platformNotify').APP_URL).replace(/\/$/, '');
+    return { url: `${origin}/w/${biz.slug}`, kind: 'public' };
+  }
+  if (biz.guest_links_enabled === false) return null;
+  // 플랫폼 전체 스위치가 꺼졌으면 창구가 열리지 않는다 — 죽은 주소를 건네지 않는다(guest_link 해석과 같은 조건)
+  const platform = await require('../models').PlatformSetting.findOne({ attributes: ['guest_links_enabled'] });
+  if (!platform || platform.guest_links_enabled !== true) return null;
+  const { findLiveSharedLink, urlForSharedLink } = require('./guest_link');
+  const live = await findLiveSharedLink({ businessId: biz.id, scope: 'workspace' });
+  const url = live ? urlForSharedLink(live) : null;
+  return url ? { url, kind: 'entry' } : null;
 }
 
 /** 회사 찾기 카드 — 공개 주소 화면의 부분집합. */
@@ -321,4 +361,5 @@ module.exports = {
   normalizeEntry, entryOf, savedEntryOf, newDefaults, publicView, autoValuesOf, webUrl,
   CATEGORIES, REGIONS, PUBLIC_STATUSES, PUBLIC_ATTRS, slugProblem, publicPagesOn, invalidatePublicSwitch,
   listingEligible, isPubliclyListed, criteriaOf, publicPageView, directoryCard, matchesQuery,
+  brandColorOf, shareTargetOf,
 };

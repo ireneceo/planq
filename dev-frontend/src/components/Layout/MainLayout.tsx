@@ -1585,14 +1585,14 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
             <>
               {/* nav-registry:workspace:start — 이 구간의 링크 경로는 전부 config/navMenus WORKSPACE_MENUS 에 있어야 한다(가드 navregistry) */}
               <NavSection>
-                {/* P3 — 고객의 첫 화면(창구의 app 모드). 메뉴 표(navMenus 'home')와 같은 값·같은 역할 */}
+                {/* 고객이 보는 이 회사의 소개 페이지(D141) — 로그인 첫 화면. 메뉴 표(navMenus 'home')와 같은 값·같은 역할 */}
                 {show('/home') && (
                   <NavItem to="/home" $isCollapsed={isCollapsed} $active={isActive('/home')}
-                    data-testid="nav-home" title={isCollapsed ? t('nav.home', '홈') : undefined}>
+                    data-testid="nav-home" title={isCollapsed ? t('nav.home', '회사 소개') : undefined}>
                     <NavIcon $isCollapsed={isCollapsed}>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
+                      <IconBuilding />
                     </NavIcon>
-                    <NavLabel $isCollapsed={isCollapsed}>{t('nav.home', '홈')}</NavLabel>
+                    <NavLabel $isCollapsed={isCollapsed}>{t('nav.home', '회사 소개')}</NavLabel>
                   </NavItem>
                 )}
                 {show('/dashboard') && (

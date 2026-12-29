@@ -1,3 +1,10 @@
+### ✅ 고객 «홈» → «회사 소개» 재구성 · 로그인한 사람에게 비던 공개 페이지 고침 (방 9f07fe56 · 2026-12-29 · [Fable] 설계 READY · [Opus] 구현 · [Fable] 완료 PASS 차단 0 · D141)
+- 설계 `docs/CLIENT_COMPANY_PAGE_DESIGN.md` · 규칙 `.claude/rules/guest-links.md` 끝 절 · 검사 `--suite clientcompany` · 가드 `--category=publicroutes`
+- 전부터의 결함: 로그인한 데스크탑이 `/w/`·`/directory`·`/for/`·`/service/check`·`/account-deletion`·`/notice/` 를 열면 빈 화면 → 고침
+- Fable 판정 뒤 고침(자체 검증): 플랫폼이 게스트 링크를 끄면 공유 주소도 없음
+- 남김: 업종을 가려도 `/w` 의 «회사 찾기» 경로 줄에는 업종이 나옴(전부터 · 공개 때 고른 분류) · 운영 DB 의 소개 채움 분포는 확인 못 함
+- `guestentry` 는 1시간 10회 한도가 있어 연달아 돌리면 미측정 · 운영 반영: 다음 배포 때
+
 ### ✅ 외부 파트너 — 고객과 나눠 보이고 프로젝트에서 바로 추가 (방 b2dd1cd4 · 2026-12-29 · [Fable] 설계 READY · [Opus] 구현 · [Fable] 완료 PASS 차단 0 · D140)
 - 명단은 `clients` 하나, 화면만 유형으로 나눔(규칙 `.claude/rules/qsale.md` 끝 절). 검사 `dev-backend/scripts/check-external-partner.js` · 화면 `--suite externalpartner`(폭마다 `EP_VP=phone|tablet|desktop`)
 - Fable 비차단으로 짚은 /welcome «받은 초대» 의 «고객» 표시는 판정 뒤 고침(자체 검증). 남김: 계정 있는 사람을 이메일로 프로젝트에 추가하면 고객 줄이 «초대 중» 으로 남음(전부터)

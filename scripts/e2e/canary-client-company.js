@@ -84,6 +84,12 @@ async function run() {
       h = await home();
       push('A6 주소를 되살릴 수 없는 옛 링크 → null', h.body?.data?.share === null, JSON.stringify(h.body?.data?.share));
       await sql('UPDATE guest_links SET token_hash=? WHERE id=?', [realHash, made.id]);
+      // 플랫폼 스위치 — 공용 값을 실제로 끄지 않고 이 프로세스 안에서만 «꺼짐» 으로 읽힌다(대조: 켜짐이면 주소가 나온다)
+      const bizNow = await M.Business.findByPk(BIZ); const real = M.PlatformSetting.findOne;
+      const onUrl = (await wp.shareTargetOf(bizNow))?.url;
+      M.PlatformSetting.findOne = async () => ({ guest_links_enabled: false });
+      const offShare = await wp.shareTargetOf(bizNow).finally(() => { M.PlatformSetting.findOne = real; });
+      push('A6 플랫폼이 게스트 링크를 끄면 → null', !!onUrl && offShare === null, `on=${!!onUrl} off=${JSON.stringify(offShare)}`);
       await setBiz({ guest_links_enabled: 0 });
       h = await home();
       push('A6 게스트 링크를 끈 회사 → null', h.body?.data?.share === null, JSON.stringify(h.body?.data?.share));
@@ -134,6 +140,14 @@ async function run() {
         if (w === 1440) {
           const opened = await fetch(url.text.trim().replace(/^https?:\/\/[^/]+\/g\//, `${API}/api/guest/`)).then((r) => r.json()).catch(() => null);
           push('A6 공유 주소로 열면 소개만 — 대화·프로젝트 없음', opened?.success && !opened.data.conversation && !opened.data.project && opened.data.scope === 'workspace', JSON.stringify({ c: opened?.data?.conversation, p: opened?.data?.project, s: opened?.data?.scope }));
+          // 로그인한 고객이 공개 주소를 열어도 그 회사 페이지가 나온다 — 앱 셸이 가로채면 빈 화면(2026-12-29 실제로 그랬다)
+          await setBiz({ public_page_status: 'public' });
+          const pubUrl = (await home()).body?.data?.share?.url;
+          await page.goto(`${BASE}${new URL(pubUrl).pathname}`, { waitUntil: 'domcontentloaded' });
+          await page.waitForSelector('[data-testid="wspage-public-head"]', { timeout: 15000 }).catch(() => null);
+          const ph = await see(page, '[data-testid="wspage-public-head"]');
+          push('로그인한 고객이 공유 주소(/w/)를 열면 회사 페이지가 보인다 · 앱 메뉴 없음', ph.ok && !(await page.$('[data-testid="nav-home"]')), ph.text.slice(0, 60));
+          await setBiz({ public_page_status: 'off' });
           // 업종을 가리면 칩·문장·응답에서 빠진다(위가 대조군)
           await setBiz({ permissions: permsWith({ hidden: ['industry'] }) });
           const hid = await home();
@@ -141,6 +155,14 @@ async function run() {
           await page.waitForSelector('[data-testid="entry-sec-intro-auto"]', { timeout: 15000 }).catch(() => null);
           const t2 = await page.$eval('[data-testid="client-home"]', (x) => x.innerText).catch(() => '');
           push('A3 업종 가림 → 응답 null · 칩·문장에 없음', hid.body?.data?.entry?.sector === null && t2.length > 0 && !/디자인·브랜딩/.test(t2) && !(await page.$('[data-testid="workspace-hero-chips"]')), JSON.stringify(hid.body?.data?.entry?.sector));
+          // 영어 — 언어는 계정 값이 정한다
+          await sql("UPDATE users SET language='en' WHERE id=?", [uid]);
+          await setBiz({ permissions: permsWith({}) });
+          await page.reload({ waitUntil: 'domcontentloaded' });
+          await page.waitForFunction(() => /contact/.test(document.querySelector('[data-testid="entry-sec-intro-auto"]')?.innerText || ''), { timeout: 15000 }).catch(() => null);
+          const en = await page.evaluate(() => `${document.querySelector('[data-testid="nav-home"]')?.innerText} | ${document.querySelector('[data-testid="client-home"]')?.innerText}`);
+          push('영어: 메뉴 «Company» · 본문에 한글·번역 키 없음', /^Company/.test(en) && /Industry: [A-Z]/.test(en) && !/[가-힣]/.test(en.replace(/브랜드 파트너스/g, '').replace(/브(?=\s)/, '')) && !/\b(home|entry|auto|wspage)\.[a-z]/.test(en), en.replace(/\s+/g, ' ').slice(0, 260));
+          await sql("UPDATE users SET language='ko' WHERE id=?", [uid]);
           await setBiz({ guest_links_enabled: 0 });
           await page.reload({ waitUntil: 'domcontentloaded' });
           await page.waitForSelector('[data-testid="home-ask"]', { timeout: 15000 }).catch(() => null);

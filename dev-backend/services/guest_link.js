@@ -93,7 +93,7 @@ async function resolveGuestToken(raw, { touch = false, ip = null } = {}) {
     const platform = await PlatformSetting.findOne({ attributes: ['guest_links_enabled'] });
     if (!platform || platform.guest_links_enabled !== true) return null;
     // 이름·로고는 **게스트 화면의 발신자 표시**용(docs/CLIENT_ENTRY_DESIGN.md P0-①).
-    //   내보내는 것은 routes/guest.js 의 `workspace:{name, logo_url}` 두 필드뿐이다 — 여기서 더 읽어도
+    //   내보내는 것은 routes/guest.js 의 `workspace:{name, logo_url, color}` 뿐이다(color 는 창구에서만 값이 있다) — 여기서 더 읽어도
     //   화이트리스트가 막는다. 그래도 필요 없는 칸(법인·연락처·slug)은 애초에 읽지 않는다.
     // ★ 워크스페이스 창구(scope='workspace')만 «안내 탭» 자료를 더 읽는다 — 연락처·소개.
     //   그 외 scope 에서는 **애초에 읽지 않는다**: 읽어 두면 다음 사람이 화이트리스트를 한 줄
