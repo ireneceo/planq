@@ -209,3 +209,8 @@ import DetailDrawer from 'components/Common/DetailDrawer';
 
 ---
 
+
+## 떠 있는 메뉴 — 밖 스크롤로 닫는 것은 사람이 굴렸거나 여는 단추가 움직였을 때만 (2026-12-29)
+
+`popoverAnchor.useDismissOnOuterScroll` 한 곳. 화면이 스스로 굴린 스크롤(채팅이 맨 아래로 따라감)에는 닫지 않는다 — 채팅 «+» 가 저절로 닫히던 원인.
+새 메뉴도 자기 스크롤 리스너를 달지 말고 `usePopoverAnchor`·`useFloatingPanel` 을 쓴다. 검사 `--suite chatplusstay`(사람이 굴림·행이 움직임 대조군 포함).

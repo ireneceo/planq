@@ -80,24 +80,43 @@ function samePos(a: AnchorPos | null, b: AnchorPos) {
 }
 
 // 밑에서 스크롤하면 닫는다 — 아래 usePopoverAnchor 의 같은 이름 절 주석이 이유다(2026-10-07 순찰 실측).
-function useDismissOnOuterScroll(open: boolean, panelRef: React.RefObject<HTMLElement | null>, onDismiss?: () => void) {
+//   ★ 단, **사람이 굴렸거나(휠·손가락) 트리거가 움직였을 때만** (2026-12-29). 채팅은 방을 연 직후·새 메시지마다 스스로 맨 아래로
+//     내려가는데 그 스크롤에도 닫혀, 입력줄의 «+» 메뉴가 저절로 사라졌다. 트리거가 제자리면 메뉴도 제자리라 닫을 까닭이 없다.
+const GESTURE_MS = 1200;   // 손가락을 뗀 뒤 관성으로 구르는 것까지
+function useDismissOnOuterScroll(open: boolean, panelRef: React.RefObject<HTMLElement | null>, getAnchor: () => HTMLElement | null, onDismiss?: () => void) {
   // 호출부가 화살표 함수를 매번 새로 넘겨도 구독을 다시 걸지 않는다(다시 걸면 400ms 유예가 렌더마다 새로 시작된다).
   const dismissRef = useRef(onDismiss);
   dismissRef.current = onDismiss;
+  const anchorRef = useRef(getAnchor);
+  anchorRef.current = getAnchor;
   const enabled = open && !!onDismiss;
   useEffect(() => {
     if (!enabled) return;
     const since = Date.now();
+    const from = anchorRef.current()?.getBoundingClientRect();
+    let gestureAt = 0;
+    const onGesture = (e: Event) => { if (!panelRef.current?.contains(e.target as Node | null)) gestureAt = Date.now(); };
     const onScroll = (e: Event) => {
       if (Date.now() - since < 400) return;
       const tgt = e.target as Node | null;
       if (tgt && panelRef.current?.contains(tgt)) return;
       const ae = document.activeElement;
       if (ae && panelRef.current?.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+      const a = anchorRef.current();
+      const now = a?.isConnected ? a.getBoundingClientRect() : null;
+      const still = !!from && !!now && Math.abs(now.top - from.top) <= 2 && Math.abs(now.left - from.left) <= 2;
+      if (still && Date.now() - gestureAt > GESTURE_MS) return;
       dismissRef.current?.();
     };
+    const passive = { capture: true, passive: true } as const;
     window.addEventListener('scroll', onScroll, true);
-    return () => window.removeEventListener('scroll', onScroll, true);
+    window.addEventListener('wheel', onGesture, passive);
+    window.addEventListener('touchmove', onGesture, passive);
+    return () => {
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('wheel', onGesture, true);
+      window.removeEventListener('touchmove', onGesture, true);
+    };
   }, [enabled, panelRef]);
 }
 
@@ -136,7 +155,7 @@ export function useFloatingPanel<T extends HTMLElement = HTMLDivElement>(
     window.addEventListener('resize', place);
     return () => { ro?.disconnect(); window.removeEventListener('resize', place); };
   }, [anchor, align, gap, prefer, contentKey, matchWidth]);
-  useDismissOnOuterScroll(!!anchor, ref, onDismiss);
+  useDismissOnOuterScroll(!!anchor, ref, () => anchor, onDismiss);
   return { ref, style: { ...anchorStyle(pos, zIndex), ...(minWidth ? { minWidth, boxSizing: 'border-box' as const } : {}) } };
 }
 
@@ -166,7 +185,7 @@ export function usePopoverAnchor({ placement = 'down', align = 'end' }: AnchorOp
   //   ★ 패널 안 입력칸에 포커스가 있으면 닫지 않는다 — 폰 키보드가 올라오며 main.tsx 가 조상을 스크롤하는데
   //     그걸 «밑에서 스크롤» 로 읽으면 검색칸을 누르는 순간 팝오버가 닫힌다. 같은 이유로 resize 는 보지 않는다.
   //   여는 순간의 스크롤(첫 칸 focus 로 인한 스크롤·관성 스크롤 끝자락)은 닫는 이유가 아니다(400ms).
-  useDismissOnOuterScroll(open, panelRef, close);
+  useDismissOnOuterScroll(open, panelRef, () => wrapRef.current, close);
 
   // ★ Esc 는 **프로젝트 표준 스택**으로 (CLAUDE.md 드로어 접근성 규칙).
   //   직접 document 에 keydown 을 달고 stopPropagation 으로 막던 옛 코드는 **동작하지 않았다** —
