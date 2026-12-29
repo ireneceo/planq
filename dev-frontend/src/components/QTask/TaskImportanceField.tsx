@@ -20,7 +20,7 @@ interface Props {
 export default function TaskImportanceField({ value, onChange, showUrgentHint, Field, Label }: Props) {
   const { t } = useTranslation('qtask');
   return (
-    <Field data-field="importance" data-testid="task-add-importance" style={{ flex: '0 1 150px' }}>
+    <Field data-field="importance" data-testid="task-add-importance">
       <Label>{t('importance.label', '중요도')}</Label>
       <PlanQSelect size="sm" isClearable
         placeholder={t('importance.unset', '미지정') as string}

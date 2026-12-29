@@ -20,6 +20,7 @@ const measure = () => {
   est.scrollIntoView({ block: 'center' });
   const r = (e) => e.getBoundingClientRect();
   const cols = getComputedStyle(est.parentElement).gridTemplateColumns.split(' ').length;
+  const narrow = r(est.children[1]).top >= r(est.children[0]).bottom - 1;   // 좁은 칸은 이름이 값 위(2026-12-29) — 그래도 2열
   const over = [];
   for (const [n, c] of [['예측', est], ['실제', act], ['진행', prog]]) {
     for (const e of [...c.querySelectorAll('input,button,span,label')].filter((x) => x.getClientRects().length)) {
@@ -28,7 +29,7 @@ const measure = () => {
     }
     // 이름 칸의 글자가 값 칸을 덮나
     for (const e of [...c.firstElementChild.querySelectorAll('*')].filter((x) => x.getClientRects().length)) {
-      if (r(e).right > r(c.children[1]).left + 0.5) over.push(`${n} 이름이 값을 ${Math.round(r(e).right - r(c.children[1]).left)}px 덮음`);
+      if (!narrow && r(e).right > r(c.children[1]).left + 0.5) over.push(`${n} 이름이 값을 ${Math.round(r(e).right - r(c.children[1]).left)}px 덮음`);
     }
   }
   const hidden = [est.querySelector('input'), est.querySelector('[data-testid="detail-cue-estimate"]'), act.querySelector('input'), prog.querySelector('input')].filter((e) => {
@@ -38,13 +39,13 @@ const measure = () => {
   }).length;
   const mark = est.querySelector('[data-testid="cue-estimate-mark"]');
   return {
-    cols, sameRow: Math.abs(r(est).top - r(act).top) < 2, progHalf: r(prog).width <= r(est).width + 1, w: Math.round(r(est).width),
+    cols, narrow, sameRow: Math.abs(r(est).top - r(act).top) < 2, progHalf: r(prog).width <= r(est).width + 1, w: Math.round(r(est).width),
     h: [est, act, prog].map((e) => Math.round(r(e).height)), num: [est, act].map((e) => Math.round(r(e.querySelector('input')).width)),
     over, hidden, mark: mark ? mark.innerText : null,
   };
 };
 // 진행 칸은 반 칸일 때만 옆 칸과 폭이 같다 — 예측까지 한 줄 전체로 늘어난 경우는 sameRow 가 잡는다
-const good = (m) => !!m && !m.over.length && m.hidden === 0 && m.num.every((n) => n >= 56) && !!m.mark && m.h.every((h) => h <= 34) && (m.cols < 2 || (m.sameRow && m.progHalf));
+const good = (m) => !!m && !m.over.length && m.hidden === 0 && m.num.every((n) => n >= 56) && !!m.mark && m.h.every((h) => h <= (m.narrow ? 58 : 34)) && m.cols === 2 && m.sameRow && m.progHalf;
 
 /** 공개 범위 단추(2026-12-29) — 서랍 폭이 창을 따라가 1280 에서만 글자가 두 줄로 넘쳤다. 폭마다 **다시 열어** 잰다. */
 const measureVis = () => {

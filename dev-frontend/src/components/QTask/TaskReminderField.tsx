@@ -16,9 +16,11 @@ interface Props {
   onChange: (v: number | null) => void;
   /** 방금 아래 항목 칩으로 꺼낸 칸 — 고르기 메뉴를 바로 연다 */
   autoOpen?: boolean;
+  /** 업무 추가 폼 — 옆 칸들과 같은 테두리 상자 */
+  boxed?: boolean;
 }
 
-const TaskReminderField: React.FC<Props> = ({ dueDate, value, canEdit, onChange, autoOpen }) => {
+const TaskReminderField: React.FC<Props> = ({ dueDate, value, canEdit, onChange, autoOpen, boxed }) => {
   const { t } = useTranslation('qtask');
   const { t: tCal } = useTranslation('qcalendar');
   const { workspaceTz } = useTimezones();
@@ -38,7 +40,7 @@ const TaskReminderField: React.FC<Props> = ({ dueDate, value, canEdit, onChange,
   const curAt = cur !== REMINDER_NONE ? taskReminderAt(dueDate, cur, workspaceTz) : null;
   return (
     <Wrap data-testid="task-detail-reminder">
-      <PlanQSelect size="sm" variant="inline" isSearchable={false}
+      <PlanQSelect size="sm" variant={boxed ? 'box' : 'inline'} isSearchable={false}
         isDisabled={!canEdit || !hasDue} {...(autoOpen && canEdit && hasDue ? { openMenuOnFocus: true } : {})}
         aria-label={t('reminder.label', '마감 알림') as string}
         value={hasDue ? selected : null}

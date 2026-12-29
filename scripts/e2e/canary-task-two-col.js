@@ -2,11 +2,12 @@
 //
 //   Irene: «여기 2열씩 잡아. 제대로 좀 정리되게. 고정들은 불필요한 영역 만들지 말라니까... 업무등록/수정/상세 다»
 //   옛 모양: 추진과제 혼자 한 줄 · 태그 2개면 진행 옆이 빔 · 공개/보안은 점선 묶음으로 따로 · 등록 폼은 줄마다 칸 수·폭이 다름 · 폰 상세는 1열.
-//   재는 것: 칸 왼쪽 선이 정확히 2개 · 뒤에 칸이 더 있는데 반쪽이 빈 줄 0 · 칸 밖으로 넘친 것 0 · 격자 1개.
+//   재는 것: 칸 왼쪽 선이 정확히 2개 · 뒤에 메울 반 칸이 더 있는데 반쪽이 빈 줄 0 · 칸 밖으로 넘친 것 0 · 격자 1개.
 //   만든 [확인용] 업무는 지운다(TC_KEEP=1 이면 남김). TC_SHOTS=<폴더> 사진.
 require('./lib/mem-slot');
 const { devLogin } = require('./lib/dev-login');
 const b = require('./lib/browser');
+const PART = process.env.TC_PART || '';   // ws|plain|form — 나눠 돌릴 때(비우면 전부)
 const PROJECT = Number(process.env.TC_PROJECT) || 1873;   // 추진과제가 있는 ws 6 시험 프로젝트
 
 const VPS = [['PC', 1440, 1000], ['PC 서랍 430', 1440, 1000, 430], ['PC 서랍 360', 1440, 1000, 360], ['태블릿', 834, 1112], ['폰', 390, 844], ['작은 폰', 360, 740]];
@@ -22,7 +23,7 @@ const measureGrid = (sel) => {
     const name = (c) => c.e.dataset.testid || c.e.dataset.field || c.e.dataset.optKey || c.e.innerText.split('\n')[0];
     const tops = [...new Set(cells.map((c) => Math.round(c.r.top)))].sort((x, y) => x - y);
     const rows = tops.map((t) => cells.filter((c) => Math.round(c.r.top) === t));
-    const holes = rows.filter((r, i) => i < rows.length - 1 && r.length === 1 && half(r[0])).map((r) => name(r[0]));
+    const holes = rows.filter((r, i) => r.length === 1 && half(r[0]) && rows.slice(i + 1).some((q) => q.some(half))).map((r) => name(r[0]));
     const over = [];
     for (const c of cells) for (const x of c.e.querySelectorAll('input,button,label,select')) {
       if (x.closest('[aria-hidden="true"]') || !x.getClientRects().length) continue;
@@ -31,8 +32,8 @@ const measureGrid = (sel) => {
     return { lefts: [...new Set(cells.map((c) => Math.round(c.r.left)))].length, halves: cells.filter(half).length, holes, over, rows: rows.map((r) => r.map(name).join(' | ')) };
   });
 };
-// 반 칸 개수가 홀수면 어딘가 한 자리는 남는다 — 그때만 1 허용
-const good = (m) => !!m && m.length >= 1 && m.every((g) => g.lefts === 2 && !g.over.length && g.holes.length <= g.halves % 2);
+// holes = 옆이 비었는데 **뒤에 그 자리를 메울 반 칸이 더 있는** 줄 — 하나도 없어야 한다
+const good = (m) => !!m && m.length >= 1 && m.every((g) => g.lefts === 2 && !g.over.length && !g.holes.length);
 
 async function run() {
   const results = [];
@@ -61,12 +62,13 @@ async function run() {
       await page.evaluate((v) => (v ? localStorage.setItem('qtask_drawer_width', String(v)) : localStorage.removeItem('qtask_drawer_width')), dw || 0);
       await page.goto(`${b.BASE}/tasks?task=${id}`, { waitUntil: 'domcontentloaded' }).catch(() => null);
       await page.waitForSelector('[data-testid="task-detail-progress"]', { timeout: 25000 }).catch(() => null);
+      if (id === made[0][1]) await page.waitForSelector('[data-testid="task-detail-workstream"]', { timeout: 15000 }).catch(() => null);
       await b.sleep(1200); await b.dismissBlockers(page).catch(() => null);
       await page.evaluate(() => document.querySelector('[data-testid="task-detail-meta-toggle"][aria-expanded="false"]')?.click());
       await b.sleep(400);
     };
     const shot = async (n) => { if (process.env.TC_SHOTS) await page.screenshot({ path: `${process.env.TC_SHOTS}/${n}.png` }); };
-    for (const [nm, id] of made) {
+    if (PART !== 'form') for (const [nm, id] of made.filter((x, i) => !PART || (PART === 'ws') === (i === 0))) {
       for (const [vn, w, h, dw] of VPS) {
         await open(id, w, h, dw);
         const m0 = await page.evaluate(measureGrid, GRID);
@@ -89,18 +91,18 @@ async function run() {
         if (vn === 'PC' && nm === '추진과제 있음') {
           const s = await page.addStyleTag({ content: '[data-testid="task-detail-workstream"]{grid-column:1 / -1 !important}[data-testid="task-detail-grid"]{grid-auto-flow:row !important}[data-testid="task-detail-tags"]{grid-column:1 / -1 !important}' });
           await b.sleep(150); const y = await page.evaluate(measureGrid, GRID); await s.evaluate((e) => e.remove());
-          push('대조군: 옛 배치(추진과제·태그 한 줄)는 빨강', !good(y), y);
+          push('대조군: 옛 배치(추진과제·태그 한 줄)는 빨강', !!y && !good(y), y);
         }
       }
     }
     await page.evaluate(() => localStorage.removeItem('qtask_drawer_width'));
     // 태그 3개를 붙여도 구멍이 없나
-    if (dict.length >= 3) {
+    if (dict.length >= 3 && (!PART || PART === 'ws')) {
       await api('PUT', `/api/tasks/${made[0][1]}/tags`, { tag_ids: dict.slice(0, 3).map((x) => x.id) });
       for (const [vn, w, h] of [VPS[0], VPS[4]]) { await open(made[0][1], w, h); const m = await page.evaluate(measureGrid, GRID); push(`태그 3개 ${vn}`, good(m), m || '미측정'); await shot(`tag-${w}`); }
     }
     // 등록 폼
-    for (const [vn, w, h] of [VPS[0], VPS[3], VPS[4], VPS[5]]) {
+    if (!PART || PART === 'form') for (const [vn, w, h] of [VPS[0], VPS[3], VPS[4], VPS[5]]) {
       await page.setViewport({ width: w, height: h });
       await page.goto(`${b.BASE}/tasks`, { waitUntil: 'domcontentloaded' }).catch(() => null);
       await page.waitForSelector('[data-testid="task-add-btn"]', { timeout: 25000 }).catch(() => null);
@@ -109,11 +111,12 @@ async function run() {
       await page.waitForSelector('[data-testid="task-create-grid"]', { timeout: 8000 }).catch(() => null);
       await b.sleep(1200);
       const m = await page.evaluate(measureGrid, '[data-testid="task-create-form"] [data-testid="task-create-grid"]');
-      push(`등록 폼 ${vn} ${w}`, good(m) && m.length === 2, m || '미측정 — 폼 없음'); await shot(`form-${w}`);
+      const tall = await page.evaluate(() => [...document.querySelectorAll('[data-testid="task-create-grid"] [data-field="dates"] button,[data-testid="task-create-grid"] [data-field="est"] input')].map((e) => Math.round(e.getBoundingClientRect().height)));
+      push(`등록 폼 ${vn} ${w}`, good(m) && m.length === 2 && tall.length === 2 && tall.every((x) => x === 36), m || '미측정 — 폼 없음'); await shot(`form-${w}`);
       if (vn === 'PC' && m) {
         const s = await page.addStyleTag({ content: '[data-testid="task-create-grid"]{display:flex !important;flex-wrap:wrap}[data-testid="task-create-grid"]>*{flex:1 1 140px}' });
         await b.sleep(150); const y = await page.evaluate(measureGrid, '[data-testid="task-create-grid"]'); await s.evaluate((e) => e.remove());
-        push('대조군: 줄바꿈 배치는 빨강', !good(y), y);
+        push('대조군: 줄바꿈 배치는 빨강', !!y && !good(y), y);
       }
     }
   } finally {

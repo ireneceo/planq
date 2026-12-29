@@ -1786,6 +1786,18 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           };
           const showTags = !isClientView && (canEditTags || (detailTask.tags || []).length > 0);
           const optShown = optFields.shownMap(optHas, optCanAdd, pendingReviewerAdd ? 'reviewers' : null);
+          // 칸 폭(2026-12-29 Irene «2열씩 … 고정들은 불필요한 영역 만들지 말라니까») — 여럿 든 칸만 한 줄 전체, 나머지는 반 칸. 구멍은 dense 가 뒤의 반 칸으로 메운다.
+          const optFull = {
+            collaborators: collabs.length > 1 || collabs.some(c => c.user_id === myId),
+            reviewers: reviewers.length > 1 || reviewers.some(rv => !!reviewerStateSuffix(rv, myId, detailTask.status, t as never)),
+            watchers: watchers.length > 1,
+            recur: (recurEnabled && !!recurAnchorDue) || !!detailTask.recurrence_parent_id,
+          };
+          const hasWorkstream = !isPopout && detailTask.project_id != null && projectWorkstreams.length > 0;
+          // 추진과제가 있으면 태그가 줄의 첫 칸 — 뒤에 짝이 될 반 칸이 없을 때만 한 줄 전체
+          const optHalfCount = (['collaborators', 'reviewers', 'watchers', 'recur'] as const).filter(k => optShown[k] && !optFull[k]).length
+            + (optShown.reminder && myWsRole !== 'client' ? 1 : 0) + (optShown.milestone && detailTask.project_id != null ? 1 : 0);  // 공개·보안은 두 칸이라 짝수
+          const tagsFull = hasWorkstream && optHalfCount % 2 === 0;
           // 꺼낸 칸의 고르기 메뉴를 바로 연다 — 마우스 기기만(터치는 키보드가 올라와 폼을 덮는다)
           const optAutoOpen = (k: OptKey) => finePointer && optFields.autoOpenFor(k);
           const memberOptions = members.filter(m => m.user_id !== detailTask.assignee_id && !reviewers.some(rv => rv.user_id === m.user_id));
@@ -2038,7 +2050,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   <MetaToggleAction>{metaOpen ? t('detail.meta.toggleClose', '접기') : t('detail.meta.toggleOpen', '펼치기')}</MetaToggleAction>
                 </MetaToggle>
               )}
-              <MetaGrid $hidden={metaCollapsible && !metaOpen}>
+              <MetaBox><MetaGrid data-testid="task-detail-grid" $hidden={metaCollapsible && !metaOpen}>
                 {/* 2026-10-12 Irene «공개범위·보안등급 추가하고 더 난장판» — 매일 보는 것(담당자·기간)을 맨 위로,
                     라벨은 왼쪽·값은 오른쪽(속성 줄), 셀렉트는 테두리 없는 inline 모양. 공개 범위·보안등급은
                     한 번 정하고 잘 안 바꾸는 것이라 아래 «설정» 묶음(반복하기와 함께)으로 내렸다.
@@ -2157,9 +2169,9 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     }}
                     options={['urgent', 'high', 'normal', 'low'].map((k) => ({ value: k, label: t(`importance.${k}`) as string }))} />
                 </MetaCell>
-                {/* 추진과제 — 프로젝트 다음. 그룹이 있는 프로젝트일 때만 · 팝아웃(오늘 내 업무 체크용 축약판)에는 넣지 않는다 */}
-                {!isPopout && detailTask.project_id != null && projectWorkstreams.length > 0 && (
-                  <MetaCell $full data-testid="task-detail-workstream">
+                {/* 추진과제 — 프로젝트 다음, 진행과 한 줄. 그룹이 있는 프로젝트일 때만 · 팝아웃(오늘 내 업무 체크용 축약판)에는 넣지 않는다 */}
+                {hasWorkstream && (
+                  <MetaCell data-testid="task-detail-workstream">
                     <MetaLabel>{t('detail.meta.workstream', '추진과제')}
                       {!canEditProject && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}
                     </MetaLabel>
@@ -2172,7 +2184,23 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                 {(() => {
                   const isAssignee = detailTask.assignee_id === myId;
                   const eHours = Number(detailTask.estimated_hours) || 0;
+                  const progressCell = (
+                <MetaCell data-testid="task-detail-progress">
+                  <MetaLabel>{t('detail.meta.progress', '진행')}</MetaLabel>
+                  <MetaValueRow>
+                    <MetaRangeInput type="range" min="0" max="100" step="5" value={detailTask.progress_percent || 0}
+                      disabled={!isAssignee}
+                      title={isAssignee ? undefined : t('detail.meta.assigneeOnly', '담당자만 수정 가능 (참고용)') as string}
+                      style={{ '--pq-fill': `${detailTask.progress_percent || 0}%` } as React.CSSProperties}
+                      onChange={e => { if (!isAssignee) return; const v = Number(e.target.value); setDetailTask(prev => prev ? { ...prev, progress_percent: v } : prev); }}
+                      onMouseUp={e => { if (isAssignee) saveField('progress_percent', Number((e.target as HTMLInputElement).value)); }}
+                      onTouchEnd={e => { if (isAssignee) saveField('progress_percent', Number((e.target as HTMLInputElement).value)); }} />
+                    <MetaProgressPct>{detailTask.progress_percent || 0}%</MetaProgressPct>
+                  </MetaValueRow>
+                </MetaCell>
+                  );
                   return (<>
+                    {hasWorkstream && progressCell}
                     {!isClientView && <><MetaCell data-testid="task-detail-est">
                       <MetaLabel>
                         <MetaLabelStack>{t('detail.meta.est', '예측')}
@@ -2238,19 +2266,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                         )}
                       </MetaValueRow>
                     </MetaCell></>}
-                    <MetaCell data-testid="task-detail-progress">
-                      <MetaLabel>{t('detail.meta.progress', '진행')}</MetaLabel>
-                      <MetaValueRow>
-                        <MetaRangeInput type="range" min="0" max="100" step="5" value={detailTask.progress_percent || 0}
-                          disabled={!isAssignee}
-                          title={isAssignee ? undefined : t('detail.meta.assigneeOnly', '담당자만 수정 가능 (참고용)') as string}
-                          style={{ '--pq-fill': `${detailTask.progress_percent || 0}%` } as React.CSSProperties}
-                          onChange={e => { if (!isAssignee) return; const v = Number(e.target.value); setDetailTask(prev => prev ? { ...prev, progress_percent: v } : prev); }}
-                          onMouseUp={e => { if (isAssignee) saveField('progress_percent', Number((e.target as HTMLInputElement).value)); }}
-                          onTouchEnd={e => { if (isAssignee) saveField('progress_percent', Number((e.target as HTMLInputElement).value)); }} />
-                        <MetaProgressPct>{detailTask.progress_percent || 0}%</MetaProgressPct>
-                      </MetaValueRow>
-                    </MetaCell>
+                    {!hasWorkstream && progressCell}
                   </>);
                 })()}
                 {/* #250 업무 태그 — 사전에서 고른다(자유 입력 아님). 오타로 태그가 갈라지지 않게.
@@ -2260,7 +2276,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                       "새 태그" 별도 줄이 사라져(입력창 안 만들기) 실제 높이는 오히려 줄었다. */}
                 {/* ★ 2026-12-28 Irene «태그는 업무관리에서 계속 쓰는데 가려둬도 되는 거 맞아?» — 드문 항목 칩에서 빼고 늘 보이는 칸으로(진행 옆 빈 반 칸). */}
                 {showTags && (
-                <MetaCell $full={(detailTask.tags || []).length > 1} data-testid="task-detail-tags">
+                <MetaCell $full={tagsFull} data-testid="task-detail-tags">
                   <MetaLabel>{t('detail.meta.tags', '태그')}
                     {!canEditTags && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}
                   </MetaLabel>
@@ -2277,7 +2293,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     아래 드문 칸(추가 담당자·컨펌자·참조·마감 알림·주요 업무·공개 범위/보안·반복)은 값이 있거나 아래 칩으로 꺼냈거나 고정했을 때만(TaskDetailOptionalFields).
                     기본 반 칸(2열) · 값이 2개 이상이거나 내 시간 칸이 있으면 한 줄 전체. */}
                 {optShown.collaborators && (
-                <MetaCell $full={collabs.length > 1 || collabs.some(c => c.user_id === myId)} data-testid="task-detail-collaborators" data-opt-key="collaborators">
+                <MetaCell $full={optFull.collaborators} data-testid="task-detail-collaborators" data-opt-key="collaborators">
                   <MetaLabel>{t('collab.label', '추가 담당자')}{!canAddReviewer && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}</MetaLabel>
                   <TaskCollaboratorsField key={detailTask.id} taskId={detailTask.id} businessId={bizId} myId={myId} rows={collabs} canManage={canAddReviewer}
                     excludeIds={[detailTask.assignee_id, ...reviewers.map(rv => rv.user_id)]} watcherIds={watchers.map(w => w.user_id)}
@@ -2288,7 +2304,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     맨 아래 접힌 «컨펌자 (N)» 칸을 담당자 옆 속성 줄로. 업무 추가 폼(TaskCreateForm)과 같은 여러 명 고르기.
                     서버에는 차이만 보낸다(추가 POST · 빼기 DELETE) — 확인 중 추가면 종전대로 «회차 초기화» 경고. */}
                 {optShown.reviewers && (
-                <MetaCell $full={reviewers.length > 1 || reviewers.some(rv => !!reviewerStateSuffix(rv, myId, detailTask.status, t as never))} data-testid="task-detail-reviewers" data-opt-key="reviewers">
+                <MetaCell $full={optFull.reviewers} data-testid="task-detail-reviewers" data-opt-key="reviewers">
                   <MetaLabel>{t('add.reviewers', '컨펌자')}
                     {!canAddReviewer && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}
                   </MetaLabel>
@@ -2323,7 +2339,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                 </MetaCell>
                 )}
                 {optShown.watchers && (
-                <MetaCell $full={watchers.length > 1} data-testid="task-detail-watchers" data-opt-key="watchers">
+                <MetaCell $full={optFull.watchers} data-testid="task-detail-watchers" data-opt-key="watchers">
                   <MetaLabel>{t('watchers.label', '참조')}
                     {!canAddReviewer && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}
                   </MetaLabel>
@@ -2374,38 +2390,11 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     </MilestoneToggle>
                   </MetaCell>
                 )}
-              </MetaGrid>
-              {/* 시간 자동 누적 안내 — tooltip 만으론 모바일/터치 환경에서 발견 불가 → «실제» 옆 ⓘ 를 누르면 펼친다
-                  (2026-10-12 — 상시 상자가 메타 영역 한 줄을 늘 먹었다). */}
-              {timeHintOpen && !(metaCollapsible && !metaOpen) && <TimeAutoHint>
-                <TimeAutoHintIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-                </TimeAutoHintIcon>
-                {t('detail.meta.timeHint', { defaultValue: '진행 시작·완료 시 실제 시간이 자동 누적됩니다 (값을 바꿔 입력하면 확정)' })}
-              </TimeAutoHint>}
-              {/* 100% 도달 + reviewer 있는 task — 자동 completed 안 됨. "확인 요청 보내기" 명시 클릭 안내. */}
-              {(detailTask.progress_percent || 0) === 100
-                && reviewers.length > 0
-                && detailTask.status !== 'completed'
-                && detailTask.status !== 'reviewing' && (
-                <ReviewReminderHint>
-                  <ReviewReminderIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                    <polyline points="20 6 9 17 4 12"/>
-                  </ReviewReminderIcon>
-                  {t('detail.meta.reviewReminder', {
-                    defaultValue: '진행 100% 도달 — 컨펌자({{count}}명)에게 "확인 요청 보내기" 버튼을 눌러 완료 흐름을 시작하세요',
-                    count: reviewers.length,
-                  })}
-                </ReviewReminderHint>
-              )}
-
-              {showSecurity && optShown.security && (
-              <MetaGrid $settings $hidden={metaCollapsible && !metaOpen} data-opt-key="security">
                 {/* 공개 범위·보안등급(2026-10-12, docs/TASK_SECURITY_LEVEL_DESIGN.md) — 문서(Q docs)와 **같은 컴포넌트**.
                     공개: VisibilityChip → VisibilityChangeModal(나만·특정 프로젝트·특정 멤버·워크스페이스, 외부는 공유 창으로) ·
                     보안: 일반·내부·기밀(일반 밖이면 외부 공유가 막히고 나가 있던 링크가 끊긴다). 바꾸는 사람은 작성자·대표·관리자. */}
-                {showSecurity && (
-                  <MetaCell data-testid="task-visibility">
+                {showSecurity && optShown.security && (
+                  <MetaCell data-opt-key="security" data-testid="task-visibility">
                     <MetaLabel>{t('visibility.label', '공개 범위')}
                       {!canEditSecurity && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}
                     </MetaLabel>
@@ -2414,8 +2403,8 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                       onClick={canEditSecurity ? () => setVisOpen(true) : undefined} />
                   </MetaCell>
                 )}
-                {showSecurity && (
-                  <MetaCell data-testid="task-security-level">
+                {showSecurity && optShown.security && (
+                  <MetaCell data-opt-key="security" data-testid="task-security-level">
                     <MetaLabel>{t('securityLevel.label', { ns: 'common', defaultValue: '보안등급' }) as string}
                       {!canEditSecurity && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}
                     </MetaLabel>
@@ -2447,28 +2436,16 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     )}
                   </MetaCell>
                 )}
-              </MetaGrid>
-              )}
-              {/* 정기업무 인스턴스 표시 — cron 자동 생성된 자식 task.
-                  ★ 여기서 **편집 UI 를 숨기지 않는다.** 숨겨 두었더니 사용자는 반복을 아예 바꿀 수 없었다
-                    (Irene: "처음 업무에서만 수정되는 것 같은데"). 회차에서 바꾼 규칙은 시리즈 부모에
-                    적용되고, 적용 범위는 저장 직전에 묻는다(SeriesScopeDialog, variant='recurrence'). */}
-              {/* 반복 설정도 «상세 정보» 묶음이다 — 접혀 있으면(팝아웃·폰) 같이 접고 요약에 «반복» 을 붙인다(2026-11-27).
-                  숨기는 것이 아니라 접는 것이다 — [펼치기] 한 번으로 아래 편집 UI 가 그대로 나온다. */}
-              {!(metaCollapsible && !metaOpen) && optShown.recur && (<>
-              {detailTask.recurrence_parent_id && (
-                <MetaRecurRow $disabled>
-                  <MetaRecurToggle as="div">
-                    <span aria-hidden="true" style={{ fontSize: '0.75rem' }}>↻</span>
-                    <span>{t('series.recurInstanceNote', { defaultValue: '이 회차는 반복 업무에서 자동으로 만들어졌어요. 여기서 반복 설정을 바꾸면 시리즈 전체에 적용됩니다.' })}</span>
-                  </MetaRecurToggle>
-                </MetaRecurRow>
-              )}
-              {/* 반복하기 — 정기업무 (추가 폼과 동일 옵션). 권한: 작성자/owner/admin. */}
-              {(
-              <MetaRecurRow $disabled={!canEditRecurrence} data-opt-key="recur">
-                <MetaRecurToggle>
-                  <input type="checkbox" checked={recurEnabled} disabled={!canEditRecurrence || !recurAnchorDue}
+                {/* 반복 — 꺼져 있으면 반 칸, 켜져 있으면 규칙까지 한 줄 전체. 권한: 작성자/owner/admin.
+                    ★ 회차(cron 이 만든 자식)에서도 편집 UI 를 숨기지 않는다 — 숨겼더니 반복을 아예 바꿀 수 없었다. 회차에서 바꾼 규칙은
+                      시리즈 부모에 적용되고 범위는 저장 직전에 묻는다(SeriesScopeDialog, variant='recurrence'). */}
+                {optShown.recur && (
+                <MetaCell $full={optFull.recur} data-testid="task-detail-recur" data-opt-key="recur">
+                  <MetaLabel as="span">{t('detail.meta.chip.recur', '반복')}
+                    {!canEditRecurrence && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}
+                  </MetaLabel>
+                  <MetaRecurToggle>
+                    <input type="checkbox" checked={recurEnabled} disabled={!canEditRecurrence || !recurAnchorDue}
                     onChange={(e) => {
                       if (!canEditRecurrence) return;
                       const enabled = e.target.checked;
@@ -2481,10 +2458,10 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                         if (rule) saveField('recurrence_rule', rule);
                       }
                     }} />
-                  <span>{t('recur.toggle', '반복하기')}</span>
-                  {!canEditRecurrence && <ReadOnlyHint>{t('detail.readOnly', '읽기 전용')}</ReadOnlyHint>}
-                  {canEditRecurrence && !recurAnchorDue && <MetaRecurHint>{t('recur.needDueDate', '반복하려면 마감일이 필요해요')}</MetaRecurHint>}
-                </MetaRecurToggle>
+                    {canEditRecurrence && !recurAnchorDue
+                      ? <MetaRecurHint>{t('recur.needDueDate', '반복하려면 마감일이 필요해요')}</MetaRecurHint>
+                      : <span>{t('recur.toggle', '반복하기')}</span>}
+                  </MetaRecurToggle>
                 {recurEnabled && recurAnchorDue && (() => {
                   // overrides: setState 비동기 우회 — 새 값을 직접 전달
                   const saveRule = (overrides?: { preset?: RecurPreset; endType?: RecurEndType; endCount?: string; endUntil?: string }) => {
@@ -2583,9 +2560,36 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     </MetaRecurOptions>
                   );
                 })()}
-              </MetaRecurRow>
+                  {detailTask.recurrence_parent_id && (
+                    <MetaRecurHint>{t('series.recurInstanceNote', { defaultValue: '이 회차는 반복 업무에서 자동으로 만들어졌어요. 여기서 반복 설정을 바꾸면 시리즈 전체에 적용됩니다.' })}</MetaRecurHint>
+                  )}
+                </MetaCell>
+                )}
+              </MetaGrid></MetaBox>
+              {/* 시간 자동 누적 안내 — tooltip 만으론 모바일/터치 환경에서 발견 불가 → «실제» 옆 ⓘ 를 누르면 펼친다
+                  (2026-10-12 — 상시 상자가 메타 영역 한 줄을 늘 먹었다). */}
+              {timeHintOpen && !(metaCollapsible && !metaOpen) && <TimeAutoHint>
+                <TimeAutoHintIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                </TimeAutoHintIcon>
+                {t('detail.meta.timeHint', { defaultValue: '진행 시작·완료 시 실제 시간이 자동 누적됩니다 (값을 바꿔 입력하면 확정)' })}
+              </TimeAutoHint>}
+              {/* 100% 도달 + reviewer 있는 task — 자동 completed 안 됨. "확인 요청 보내기" 명시 클릭 안내. */}
+              {(detailTask.progress_percent || 0) === 100
+                && reviewers.length > 0
+                && detailTask.status !== 'completed'
+                && detailTask.status !== 'reviewing' && (
+                <ReviewReminderHint>
+                  <ReviewReminderIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </ReviewReminderIcon>
+                  {t('detail.meta.reviewReminder', {
+                    defaultValue: '진행 100% 도달 — 컨펌자({{count}}명)에게 "확인 요청 보내기" 버튼을 눌러 완료 흐름을 시작하세요',
+                    count: reviewers.length,
+                  })}
+                </ReviewReminderHint>
               )}
-              </>)}
+
               {!(metaCollapsible && !metaOpen) && wfLoadedId === detailTask.id && (
                 <OptionalFieldChips fields={optFields} has={optHas} canEdit={optCanAdd} shown={optShown} finePointer={finePointer} />
               )}
@@ -3635,19 +3639,20 @@ const MetaToggle = styled.button<{ $open: boolean }>`
 const MetaToggleTitle = styled.span`flex-shrink:0;font-weight:700;color:#334155;`;
 const MetaToggleSummary = styled.span`flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#64748B;`;
 const MetaToggleAction = styled.span`flex-shrink:0;margin-left:auto;font-weight:600;color:#0F766E;`;
-const MetaGrid = styled.div<{ $hidden?: boolean; $settings?: boolean }>`
-  /* 속성 줄 격자 (2026-10-12) — 칸마다 «위 라벨 + 36px 상자» 이던 것을 «왼쪽 라벨 · 오른쪽 값» 줄로.
-     넓으면 2열(서랍 480 → 칸 ≈218px), 좁으면(폰·팝아웃 좁은 창) 1열. */
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+// 좁은 칸(폰 · 줄인 서랍)에서도 2열 — 대신 이름을 값 위로 올린다(아래 @container). 기준은 화면이 아니라 이 칸의 폭.
+const MetaBox = styled.div`container: taskmeta / inline-size;`;
+const MetaGrid = styled.div<{ $hidden?: boolean }>`
+  /* 속성 줄 격자 (2026-10-12 «왼쪽 라벨 · 오른쪽 값» 줄) — 어느 폭이든 2열. dense = 한 줄 전체 칸 앞에 남은 반 칸을 뒤의 반 칸이 메운다(2026-12-29). */
+  display: grid; grid-auto-flow: dense;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px 16px;
   margin-top: 12px; padding-top: 10px;
   border-top: 1px solid #F1F5F9;
-  ${p => p.$settings ? 'margin-top:8px;padding-top:8px;border-top-style:dashed;' : ''}
   /* ★ display 뒤에 와야 이긴다 — 앞에 두면 위 display 가 덮어써 접힘이 안 먹는다. */
   ${p => p.$hidden ? 'display:none;' : ''}
   /* #290 — 좁은 창에서 항목 간격이 헐렁하게 보인다. 팝아웃에서만 조인다. */
   body[data-popout='1'] &{ margin-top:8px; padding-top:8px; }
+  @container taskmeta (max-width: 395px) { gap: 6px 12px; }
 `;
 const SecNote = styled.div`margin-top: 4px; font-size: 0.6875rem; color: #B45309; line-height: 1.45;`;
 const MetaCell = styled.div<{ $full?: boolean }>`
@@ -3656,12 +3661,14 @@ const MetaCell = styled.div<{ $full?: boolean }>`
   display: grid; grid-template-columns: 72px minmax(0, 1fr); column-gap: 8px; align-items: start;
   /* 첫 자식(라벨) 뒤의 것은 모두 값 칸 — 담당자 소속 줄처럼 값 아래 덧붙는 것도 같은 칸에 쌓인다. */
   > :not(:first-child) { grid-column: 2; }
+  @container taskmeta (max-width: 395px) { grid-template-columns: minmax(0, 1fr); align-content: start; > :not(:first-child) { grid-column: 1; } }
 `;
 const MetaLabel = styled.label`
   display: flex; align-items: center; gap: 4px; min-width: 0;
   min-height: 32px; font-size: 0.75rem; color: #64748B; font-weight: 500;
   /* 2026-12-16 — 라벨 폭 72px · 낱말 경계에서 두 줄 허용(«함께 하는 / 사람» 이 «함께 하는 사» 로 잘렸다) */
   white-space: normal; line-height: 1.3; overflow: visible; word-break: keep-all;
+  @container taskmeta (max-width: 395px) { min-height: 18px; }
 `;
 // 공개 범위 칩 — 값 칸을 꽉 채우지 않고 글자만큼(옆 셀렉트 값과 같은 줄 가운데).
 const MetaVisChip = styled(VisibilityChip)`justify-self: start; align-self: center;`;
@@ -3670,6 +3677,7 @@ const MetaLabelStack = styled.span`
   display: flex; flex-direction: column; min-width: 0; line-height: 1.2;
   [data-testid='cue-estimate-mark'] { font-size: 0.625rem; line-height: 1.2; }
   [data-testid='cue-estimate-mark'] svg { display: none; }
+  @container taskmeta (max-width: 395px) { flex-direction: row; align-items: center; gap: 4px; }
 `;
 const MetaInfoBtn = styled.button`
   flex-shrink: 0; width: 16px; height: 16px; padding: 0; border-radius: 50%;
@@ -3714,23 +3722,15 @@ const ReviewReminderHint = styled.div`
   font-size: 0.75rem; color: #0F766E; font-weight: 500; line-height: 1.4;
 `;
 const ReviewReminderIcon = styled.svg`width: 14px; height: 14px; flex-shrink: 0; color: #14B8A6; margin-top: 1px;`;
-const MetaRecurRow = styled.div<{ $disabled?: boolean }>`
-  /* 2026-10-12 — 테두리 상자를 걷고 «설정» 묶음(공개 범위·보안등급) 아래 한 줄로. */
-  display: flex; flex-direction: column; gap: 6px;
-  padding: 4px 0;
-  margin-top: 2px;
-  opacity: ${p => p.$disabled ? 0.7 : 1};
-`;
 const MetaRecurToggle = styled.label`
-  display: inline-flex; align-items: center; gap: 8px;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 32px; justify-self: start;
   font-size: 0.8125rem; color: #0F172A; cursor: pointer;
   input { cursor: pointer; }
   input:disabled { cursor: not-allowed; }
 `;
-const MetaRecurHint = styled.span`font-size: 0.75rem; color: #94A3B8; margin-left: 6px;`;
+const MetaRecurHint = styled.span`font-size: 0.6875rem; line-height: 1.3; color: #64748B;`;
 const MetaRecurOptions = styled.div`
-  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
-  padding-top: 4px; border-top: 1px dashed #E2E8F0;
+  display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding-bottom: 4px;
 `;
 const MetaNumInput = styled.input.attrs({ type: 'number', step: '0.5', min: '0' })<{ $ai?: boolean }>`
   width: 60px; flex-shrink: 0;  /* 반 칸(값 ≈122px)에 숫자·h·별 단추(28px)까지 — 글자 단추·표지를 여기 넣으면 넘친다(12-26 겹침). 한 줄 전체로 늘리지도 않는다(12-28 Irene) */

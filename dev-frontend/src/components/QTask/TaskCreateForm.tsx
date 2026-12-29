@@ -20,7 +20,6 @@
 import { fetchAssignableExternals } from '../../services/assignableExternals';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
-import { mediaPhone } from '../../theme/breakpoints';
 import { useTranslation } from 'react-i18next';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import { useIsClientHere } from '../../hooks/useWorkspaceCue';
@@ -460,6 +459,9 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
     else if (assigneeId == null) setAssigneeId(assigneeFixedToMe ? myId : null);
   };
 
+  // 태그 = 마지막 칸. 앞(프로젝트·담당자 / 추가 담당자·컨펌자 / 참조·중요도 / 기간 …)이 홀수면 반 칸으로 짝을 채우고, 짝수면 한 줄 전체
+  const tagsFull = (1 + (canPickSecurity ? 1 : 0) + (capacityMine ? 1 : 0) + (workstreams ? 1 : 0)) % 2 === 0;
+
   // 불러온 초안 안내 한 줄(제목·설명 묶음) — 조용히 채워지면 «이게 왜 있지» 가 된다.
   const draftNote = combineDrafts(titleDraft, descDraft);
   const fields = (
@@ -497,7 +499,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
           {t('add.titleHintWhy', '')}
         </HelpDot>
       </TitleHint>
-      <AddOptRow>
+      <AddOptRow data-testid="task-create-grid">
         {!fixedProjectId && (
         <AddOptField data-field="project">
           <AddOptLabel>{t('add.project', '프로젝트')}</AddOptLabel>
@@ -513,7 +515,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
             options={projectOptions} />
         </AddOptField>
         )}
-        <AddOptField data-field="assignee">
+        <AddOptField data-field="assignee" $full={!!fixedProjectId}>
           <AddOptLabel>{t('add.assignee', '담당자')}{isRequest && ' *'}</AddOptLabel>
           <PlanQSelect size="sm" isClearable={!isRequest && !assigneeLockedToMe} isDisabled={assigneeLockedToMe}
             placeholder={assigneePlaceholder as string}
@@ -533,15 +535,14 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
             name={members.find((m) => m.user_id === assigneeId)?.name || externals.find((e) => e.user_id === assigneeId)?.name || ''} />
         </AddOptField>
         {/* 2026-12-06 Irene «함께 일하는 사람은 담당자 다음에 바로 … 모바일에서 추가 담당자랑 컨펌자 2열로» —
-            순서 담당자 → 함께 → 컨펌자 → 참조(업무 상세와 같다). 폰에서는 두 칸을 한 줄 2열로 묶는다. */}
-        <AddOptPair>
-          <AddOptField data-field="collaborators" data-testid="task-add-collaborators" style={{ flex: '1 1 200px' }}>
+            순서 담당자 → 함께 → 컨펌자 → 참조(업무 상세와 같다). 칸은 어느 폭이든 2열(2026-12-29). */}
+          <AddOptField data-field="collaborators" data-testid="task-add-collaborators">
             <AddOptLabel>{t('collab.createLabel', '추가 담당자')}</AddOptLabel>
             <TaskWatcherSelect businessId={bizId ? Number(bizId) : null} myId={myId} value={collaboratorIds}
               placeholder={t('collab.placeholder', '선택 — 이 일을 같이 하는 사람') as string}
               excludeIds={[assigneeId, ...reviewerIds, ...watcherIds, ...(autoMeReviewer ? [myId] : [])]} onChange={setCollabIds} />
           </AddOptField>
-          <AddOptField data-field="reviewers" data-testid="task-add-reviewers" style={{ flex: '1 1 200px' }}>
+          <AddOptField data-field="reviewers" data-testid="task-add-reviewers">
             <AddOptLabel>{t('add.reviewers', '컨펌자')}</AddOptLabel>
             <PlanQSelect<true> size="sm" isMulti isClearable={reviewerIds.length > 0} isSearchable
               placeholder={t('add.reviewersPh', '선택 — 끝내기 전에 확인할 사람') as string}
@@ -565,15 +566,14 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
                   .map((e) => ({ value: String(e.user_id), label: e.name, icon: <PartnerKindBadge kind={e.kind} size="xs" /> })),
               ]} />
           </AddOptField>
-        </AddOptPair>
-        <AddOptField data-field="watchers" data-testid="task-add-watchers" style={{ flex: '1 1 200px' }}>
+        <AddOptField data-field="watchers" data-testid="task-add-watchers">
           <AddOptLabel>{t('watchers.label', '참조')}</AddOptLabel>
           <TaskWatcherSelect businessId={bizId ? Number(bizId) : null} myId={myId} value={watcherIds}
             excludeIds={[assigneeId, myId, ...reviewerIds, ...collaboratorIds]} onChange={setWatcherIds} />
         </AddOptField>
         <TaskImportanceField value={priorityLevel} onChange={(v) => setPriorityLevel(v, assignedToOther)}
           showUrgentHint={assignedToOther} Field={AddOptField} Label={AddOptLabel} />
-        <AddOptField data-field="dates" style={{ flex: '1 1 200px' }}>
+        <AddOptField data-field="dates">
           <AddOptLabel>{t('add.dateRange', '시작 ~ 마감')}</AddOptLabel>
           <AddDateTrigger ref={dateAnchorRef} type="button" onClick={() => setDatePickerOpen((v) => !v)}>
             {(startDate || dueDate) ? formatDateRange(startDate, dueDate) : <AddDatePH>{t('add.dateRangePlaceholder', '기간 선택')}</AddDatePH>}
@@ -587,15 +587,15 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
           )}
         </AddOptField>
         {canPickSecurity && (
-          <AddOptField data-field="reminder" data-testid="task-add-reminder" style={{ flex: '1 1 200px' }}>
+          <AddOptField data-field="reminder" data-testid="task-add-reminder">
             <AddOptLabel>{t('reminder.label', '마감 알림')}</AddOptLabel>
-            <TaskReminderField dueDate={dueDate || (isRequest ? null : createDefaults?.due_date) || null} value={reminderMinutes} canEdit onChange={setReminderMinutes} />
+            <TaskReminderField dueDate={dueDate || (isRequest ? null : createDefaults?.due_date) || null} value={reminderMinutes} canEdit boxed onChange={setReminderMinutes} />
           </AddOptField>
         )}
         {/* 요청에서는 예측시간·AI 추천을 숨긴다 — estimated_hours 는 담당자만(PERMISSION_MATRIX §5.7).
             요청자는 명세만 쓴다(기대 시간은 설명에). */}
         {capacityMine && (
-          <AddOptField data-field="est" style={{ flex: '0 0 200px' }}>
+          <AddOptField data-field="est">
             <AddOptLabel>{t('add.estHours', '예측(h)')}</AddOptLabel>
             <AddEstWrap>
               <AddEstNumberInput type="number" step="0.5" min="0" placeholder="—"
@@ -613,7 +613,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
         {/* 운영 #236/#250 — 태그를 여기서 고르고 새로 만든다. 사전이 비어 있어도 항상 보인다:
             이 자리가 유일한 진입점이므로 숨기면 태그 기능 전체가 발견 불가가 된다. */}
         {workstreams && (
-          <AddOptField data-field="workstream" style={{ flex: '1 1 200px' }}>
+          <AddOptField data-field="workstream">
             <AddOptLabel>{t('add.workstream', '업무 그룹')}</AddOptLabel>
             <PlanQSelect size="sm" isClearable
               placeholder={t('add.workstreamNone', '그룹 없음') as string}
@@ -626,7 +626,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
                 .map((w) => ({ value: String(w.id), label: w.title }))} />
           </AddOptField>
         )}
-        <AddOptField data-field="tags" style={{ flex: '1 1 220px', minWidth: 200 }}>
+        <AddOptField data-field="tags" $full={tagsFull}>
           <AddOptLabel>{t('add.tags', '태그')}</AddOptLabel>
           <TagPicker
             bizId={bizId || null}
@@ -645,15 +645,15 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
       {/* 공개 범위·보안등급 — 업무 상세와 같은 자리(반복 아래 «설정» 줄, 2026-10-12). 매일 고르는 칸들 사이에 두면
           폼이 길고 어수선해진다(Irene «공개범위랑 보안등급이 위에 붙어야 할까? 하단에 있는 게 맞지 않을까»). */}
       {canPickSecurity && (
-      <AddOptRow data-field="settings">
+      <AddOptRow data-field="settings" data-testid="task-create-grid">
         {canPickSecurity && (
-          <AddOptField data-field="visibility" style={{ flex: '0 1 160px' }}>
+          <AddOptField data-field="visibility">
             <AddOptLabel>{t('visibility.label', '공개 범위')}</AddOptLabel>
-            <VisibilityChip data-testid="task-add-visibility" level={vis.vlevel} onClick={() => setVisOpen(true)} />
+            <AddVisChip data-testid="task-add-visibility" level={vis.vlevel} onClick={() => setVisOpen(true)} />
           </AddOptField>
         )}
         {canPickSecurity && (
-          <AddOptField data-field="security" style={{ flex: '0 1 160px' }}>
+          <AddOptField data-field="security">
             <AddOptLabel>{t('securityLevel.label', { ns: 'common', defaultValue: '보안등급' }) as string}</AddOptLabel>
             <PlanQSelect size="sm"
               value={{ value: securityLevel, label: secLabel(securityLevel) }}
@@ -769,24 +769,23 @@ const TitleHint = styled.div`display:flex;align-items:center;gap:6px;margin-top:
 const TitleHintMark = styled.svg`width:14px;height:14px;flex-shrink:0;color:#F43F5E;`;
 const ModeRow = styled.div`display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;`;
 const TemplateBtn = styled.button`height:32px;padding:0 12px;background:#F0FDFA;color:#0F766E;border:1px solid #14B8A6;border-radius:8px;font-size:0.75rem;font-weight:600;font-family:inherit;white-space:nowrap;cursor:pointer;transition:background 0.15s,color 0.15s;&:hover{background:#14B8A6;color:#FFF;}`;
-const AddOptRow = styled.div`display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;`;
+const AddOptRow = styled.div`display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start;`;
 const DescEditorWrap = styled.div`background:#FFF;border:1px solid #E2E8F0;border-radius:8px;padding:0;overflow:hidden;&:focus-within{border-color:#14B8A6;}`;
 const AttachToggleRow = styled.div`display:flex;`;
 const AttachToggleBtn = styled.button`display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:6px;font-size:0.75rem;font-weight:600;color:#475569;cursor:pointer;font-family:inherit;&:hover{background:#F1F5F9;border-color:#CBD5E1;}`;
 const AttachCount = styled.span`display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;background:#14B8A6;color:#FFF;border-radius:8px;font-size:0.625rem;font-weight:700;`;
 const AttachInlineBox = styled.div`background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:14px;`;
-const AddOptField = styled.div`flex:1 1 140px;min-width:120px;display:flex;flex-direction:column;gap:3px;`;
-// 넓은 폭: 묶음이 없는 것처럼(display:contents — 칸이 AddOptRow 의 flex 항목 그대로). 폰: 한 줄 2열.
-const AddOptPair = styled.div`display:contents;${mediaPhone}{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;flex:1 1 100%;min-width:0;& > *{min-width:0;}}`;
+const AddOptField = styled.div<{ $full?: boolean }>`${(p) => (p.$full ? 'grid-column:1 / -1;' : '')}min-width:0;display:flex;flex-direction:column;gap:3px;`;
+const AddVisChip = styled(VisibilityChip)`align-self:flex-start;margin:4px 0;`;
 const AddOptLabel = styled.label`font-size:0.6875rem;color:#64748B;font-weight:600;`;
 const AddEstWrap = styled.div`display:flex;gap:6px;align-items:stretch;`;
-const AddEstNumberInput = styled.input`width:60px;flex-shrink:0;height:30px;padding:0 8px;font-size:0.8125rem;color:#0F172A;border:1px solid #E2E8F0;border-radius:6px;background:#FFF;font-family:inherit;text-align:right;&:focus{outline:none;border-color:#14B8A6;}`;
-const AddEstAiBtn = styled.button`flex:1;min-width:0;height:30px;padding:0 10px;font-size:0.75rem;font-weight:600;color:#0D9488;background:#F0FDFA;border:1px solid #99F6E4;border-radius:6px;cursor:pointer;font-family:inherit;letter-spacing:0.2px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;&:hover:not(:disabled){background:#CCFBF1;border-color:#14B8A6;}&:disabled{opacity:0.5;cursor:not-allowed;}`;
-const AddEstReason = styled.div`font-size:0.625rem;color:#64748B;margin-top:2px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;`;
-const AddDateTrigger = styled.button`height:30px;padding:0 10px;font-size:0.8125rem;color:#0F172A;border:1px solid #E2E8F0;border-radius:6px;background:#FFF;font-family:inherit;cursor:pointer;text-align:left;display:inline-flex;align-items:center;&:hover{border-color:#CBD5E1;}&:focus{outline:none;border-color:#14B8A6;box-shadow:0 0 0 2px rgba(20,184,166,0.15);}`;
+const AddEstNumberInput = styled.input`flex:1 1 48px;width:48px;min-width:48px;box-sizing:border-box;height:36px;padding:0 12px;font-size:0.8125rem;color:#0F172A;border:1px solid #E2E8F0;border-radius:8px;background:#FFF;font-family:inherit;&:focus{outline:none;border-color:#14B8A6;}`;
+const AddEstAiBtn = styled.button`flex:0 0 auto;height:36px;padding:0 10px;font-size:0.75rem;font-weight:600;color:#0D9488;background:#F0FDFA;border:1px solid #99F6E4;border-radius:8px;cursor:pointer;font-family:inherit;letter-spacing:0.2px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;&:hover:not(:disabled){background:#CCFBF1;border-color:#14B8A6;}&:disabled{opacity:0.5;cursor:not-allowed;}`;
+const AddEstReason = styled.div`font-size:0.625rem;color:#64748B;margin-top:2px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`;
+const AddDateTrigger = styled.button`height:36px;padding:0 12px;font-size:0.8125rem;color:#0F172A;border:1px solid #E2E8F0;border-radius:8px;background:#FFF;font-family:inherit;cursor:pointer;text-align:left;display:inline-flex;align-items:center;&:hover{border-color:#CBD5E1;}&:focus{outline:none;border-color:#14B8A6;box-shadow:0 0 0 2px rgba(20,184,166,0.15);}`;
 const AddDatePH = styled.span`color:#94A3B8;`;
 const AddBtnRow = styled.div`display:flex;justify-content:flex-end;gap:6px;`;
 const AddSaveBtn = styled.button`flex:0 0 auto;padding:6px 14px;font-size:0.8125rem;font-weight:600;background:#14B8A6;color:#FFFFFF;border:none;border-radius:6px;cursor:pointer;&:hover:not(:disabled){background:#0D9488;}&:disabled{background:#CBD5E1;cursor:not-allowed;}`;
 const AddCancelBtn = styled.button`flex:0 0 auto;padding:6px 10px;font-size:0.8125rem;color:#64748B;background:transparent;border:1px solid #E2E8F0;border-radius:6px;cursor:pointer;&:hover{background:#F8FAFC;color:#0F172A;}`;
-const RecurRow = styled.div`display:flex;flex-direction:column;gap:6px;padding:8px 10px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:6px;`;
+const RecurRow = styled.div`min-width:0;`;  // 상자는 RecurrencePicker 가 그린다 — 여기서 또 그리면 두 겹
 const SubmitNote = styled.div`margin-top:8px;font-size:0.8125rem;color:#dc2626;`;
