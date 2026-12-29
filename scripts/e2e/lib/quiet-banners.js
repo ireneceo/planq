@@ -8,6 +8,8 @@
 //   사용자가 [닫기] 를 누른 것과 같은 값(localStorage planq_announce_dismissed:policy:<id>=1)을 **문서마다 먼저** 심는다.
 //   id 는 policyNotices.ts 에서 읽는다 — 새 개정을 넣어도 여기를 고칠 필요가 없다.
 //   ② 는 사용자가 [나중에] 를 누른 것과 같은 값(planq.install.dismissed_at = 지금 — 7일 숨김)이다.
+//   ③ 폰 «PlanQ 앱으로 볼까요?» 띠(MobileAppOpenBand — 12-28 9d231b604, 폰 72px): 두 번 닫은 것과 같은 값. 12-28 밤 agendatoday 360 이
+//   이 높이만큼 밀려 빨갰다(236→308). seed 표시가 있어 canary-mobile-open 은 심은 값만 지우고 자기가 닫은 기록은 남긴다.
 //   이 띠 자체를 재는 카나리는 그 페이지에서 키를 지운다(canary-app-nudge — evaluateOnNewDocument 가 이것 뒤에 돈다). 전부 끄려면 E2E_KEEP_POLICY_NOTICE=1.
 //   붙는 곳: puppeteer.launch·connect 로 연 브라우저의 browser.newPage() · context.newPage() (run.js·lib/browser.js 가 불러 둔다).
 const fs = require('fs');
@@ -29,15 +31,17 @@ function policyIds() {
 function warn(e) { console.warn(`  [harness] 안내 띠 닫기 심기 실패: ${e && e.message}`); }
 
 const INSTALL_KEY = 'planq.install.dismissed_at';
+const APP_OPEN_KEY = 'pq_mobile_open_dismiss';
 
 async function prime(page, keys) {
   try {
-    await page.evaluateOnNewDocument((ks, ik) => {
+    await page.evaluateOnNewDocument((ks, ik, ok) => {
       try {
         for (const k of ks) localStorage.setItem(k, '1');
         if (!localStorage.getItem(ik)) localStorage.setItem(ik, String(Date.now()));
+        if (!localStorage.getItem(ok)) localStorage.setItem(ok, JSON.stringify({ n: 2, at: Date.now(), seed: 1 }));
       } catch { /* about:blank 등 저장소 없는 문서 */ }
-    }, keys, INSTALL_KEY);
+    }, keys, INSTALL_KEY, APP_OPEN_KEY);
   } catch (e) { warn(e); }
   return page;
 }
@@ -76,4 +80,4 @@ function install() {
 
 install();
 
-module.exports = { install, policyIds, INSTALL_KEY };
+module.exports = { install, policyIds, INSTALL_KEY, APP_OPEN_KEY };

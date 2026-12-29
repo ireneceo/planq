@@ -73,6 +73,8 @@ async function run() {
       await page.setViewport(vp);
       if (ua) await page.setUserAgent(ua);
       await page.evaluateOnNewDocument(() => { try { localStorage.removeItem('planq.install.dismissed_at'); } catch { /* */ } });
+      // 하니스(lib/quiet-banners)가 심은 «닫음» 만 걷는다 — 이 카나리가 직접 닫은 기록은 그대로
+      await page.evaluateOnNewDocument(() => { try { if (JSON.parse(localStorage.getItem('pq_mobile_open_dismiss') || '{}').seed) localStorage.removeItem('pq_mobile_open_dismiss'); } catch { /* */ } });
       const nav = [];
       const cdp = await page.createCDPSession();
       await cdp.send('Page.enable');
