@@ -1,3 +1,11 @@
+### ✅ 무료 시작 상담 신청 길 — 1단계 화면 (방 3c502ee8 · 2026-12-29 · [Fable] 설계 READY · [Opus] 구현 · D144 · [검증 전])
+- `/start-call`(+/en) 한 곳 · 칸 6 · 옛 `?type=onboarding`·`diagnosis-call` 은 이동 · 상단 «컨설팅» → 푸터 «업무체계 설계 (워프로랩)» · 앱 신청 창도 같은 칸. 설계 `docs/START_CALL_DESIGN.md` · 점검표·SNS 고칠 글 `docs/marketing/START_CALL_FUNNEL_AUDIT_2026-12-29.md`(SNS 방 my8c6kpu 가 볼 것)
+- 지금은 희망 시간 방식 — 사람이 하루 안에 메일로 확정해야 한다. 실제 시간 고르기·Meet·확인 메일·서버 옛 이름·측정·월요일 요약 = 2단계 my8ph9xw(대기열 앞)
+- 검사: 빌드 0 · 가드 0 · startcall·landinggnb·adlanding 실패 0. 묶음 검증에서 볼 것: 태블릿 신청 창, /en 푸터, 소개자료 PDF 마지막 쪽 링크
+- 운영 반영: 다음 배포 때
+
+### 답 기다림 — 1월 제품 순서(상담 길·첫날 먼저, Cue 는 비용 실측만) · 상황판 askmy8p16lqtb · 답이 오면 대기열 순서만 바꾼다(방 3c502ee8)
+
 ### ✅ 메일함 보안을 강화했습니다 (방 ceeb9616 · 2026-12-29 · [Opus] · f9f057efc · e4542107f · Fable 완료 검증 PASS)
 - 규칙 `.claude/rules/qmail.md` 끝 절 · 결정 D143 · 가드 `--category=mailsecret` · 검사 `dev-backend/scripts/checks/mail-secret-redact.js`(55항목)
 - 운영: 다음 배포로 나간 뒤 `node scripts/purge-stored-secret-mail.js`(세기) → **Irene 승인 뒤에만** `--apply`. 해당 워크스페이스 3곳 안내 초안 `.claude/plans/mailbox-notice-draft.md`(보내지 않음)
