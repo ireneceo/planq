@@ -23,10 +23,9 @@
 - 중복 일 `my7f8nlh` 는 이 방이 같이 끝냄. 대기열 `my7hkidh`(진단 신청 동선)는 `config/workDiagnosis.ts` 와 `/contact?type=diagnosis-call` 을 이어받는다 — 새로 만들지 않는다
 - 운영 반영: 다음 배포 때
 
-### ⏸ 답 기다림 — AI 테스트 묶음 문제 1개를 PlanQ 고칠 일로 넣을까요? (방 0a231a51 · 2026-12-29 · [Opus] · 확인만, 코드 변경 0)
+### ✅ AI 테스트 묶음 5개 — 문제 1개 고칠 일로 넣음(대기열) (방 0a231a51 · 2026-12-29 · [Opus] · 확인만, 코드 변경 0)
 - 14줄 중 통과 12 · 문제 1 · 못 봄 1(운영 /inbox — 로그인 필요·메일 수정 배포 전). 문제: 휴대폰에서 Cue 에게 «업무리스트 팝아웃 열어줄래?» → `/tasks` 로 바뀌지만 Cue 서랍이 그대로 덮어 안 보임. «캘린더 열어 줘»(메뉴 길)는 서랍이 닫혀 정상
 - 볼 곳: `CueOpenCard.tsx` 의 `tool` 갈래는 `onOpen` 을 안 불러 서랍이 안 닫힌다. `cue-open-screen-canary.js` 폰 줄은 주소만 봐서 초록 — «업무 화면이 실제로 보이나» 로 바꿔야 함
-- 답이 오면: 고치기 = `/api/rooms` queue:true · 그대로 = 그대로 둠 보고. 사진 `~/.claude/jobs/0a231a51/shots/4-2-after8s-m.png` · `4-2-menu-m.png`
 
 ### ✅ 채팅에 올린 그림이 상대에게 미리보기 안 되던 것 (방 c02ea55a · 2026-12-29 · [Opus] 구현 · [Fable] 설계+완료 PASS · 결정 D135)
 - 원인: 프로젝트 없는 방의 그림은 «나만 보기» 로 저장돼 미리보기만 막히고 내려받기는 됨(폰·PC 공통, 운영 거절 126건 전부 이 모양). 미리보기 판정을 내려받기와 같게 — `message_attachments.js` `conversationAllowsCopy`
