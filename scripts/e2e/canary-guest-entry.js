@@ -132,11 +132,11 @@ async function measure(browser, token, vp, strip) {
 }
 
 /** 창구 화면 한 폭 — 4탭이 **그려져 있는가**(좌표 + elementFromPoint). */
-async function measureDesk(browser, token, vp) {
+async function measureDesk(browser, token, vp, qs = '') {
   const page = await browser.newPage();
   try {
     await page.setViewport({ width: vp.w, height: vp.h, isMobile: vp.mobile, hasTouch: vp.mobile });
-    await page.goto(`${BASE}/g/${token}`, { waitUntil: 'networkidle2', timeout: 45000 });
+    await page.goto(`${BASE}/g/${token}${qs}`, { waitUntil: 'networkidle2', timeout: 45000 });
     await page.waitForFunction(() => !!document.querySelector('[data-testid="guest-tab-info"]'), { timeout: 20000 })
       .catch(() => null);
     await sleep(900);
@@ -164,6 +164,8 @@ async function measureDesk(browser, token, vp) {
         notify: shot('[data-testid="guest-notify"]'),
         // 창구에서는 신원 띠에 닫기(×)가 없어야 한다 — 닫으면 방문자가 갈 곳이 없다.
         hasClose: !!document.querySelector('[data-testid="guest-notify"] button[aria-label]'),
+        dupBtns: document.querySelectorAll('[data-testid="guest-tab-body-info"] [data-testid="entry-go-chat"], [data-testid="guest-tab-body-info"] [data-testid="entry-go-book"]').length,
+        ownerGuide: !!document.querySelector('[data-testid="entry-owner-guide"]'),
         hscroll: document.documentElement.scrollWidth > window.innerWidth + 1,
       };
     }, WS_TABS);
@@ -424,8 +426,12 @@ async function runDesk(browser, biz, push, unmeasured, issuedWs) {
       `그려진탭=${drawn.length}/${WS_TABS.length} body=${m.body ? m.body.drawn : '없음'} `
       + `mark=${m.mark ? m.mark.drawn : '없음'} hscroll=${m.hscroll}`);
     if (vp.w === 375) {
-      push('창구@375: 신원 띠에 닫기(×)가 없다 (닫으면 갈 곳이 없다)', m.notify && !m.hasClose,
-        `notify=${!!m.notify} hasClose=${m.hasClose}`);
+      // 2026-12-29 — 안내 탭에는 띠도 [문의하기][상담 예약] 도 없다(탭과 겹쳐 버튼만 쌓였다). 띠는 「문의하기」 탭의 폼 위에 있다.
+      push('창구@375: 안내 탭에 신원 띠·겹친 버튼·주인 안내가 없다 (로그인 안 한 손님)', !m.notify && m.dupBtns === 0 && !m.ownerGuide,
+        `notify=${!!m.notify} 버튼=${m.dupBtns} 주인안내=${m.ownerGuide}`);
+      const c = await measureDesk(browser, token, vp, '?tab=chat');
+      push('창구@375: 문의하기 탭의 신원 띠에 닫기(×)가 없다 (닫으면 갈 곳이 없다)', c.notify && !c.hasClose,
+        `notify=${!!c.notify} hasClose=${c.hasClose}`);
     }
   }
 

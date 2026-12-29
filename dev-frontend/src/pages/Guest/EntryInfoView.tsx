@@ -36,8 +36,10 @@ type Props = {
   inquiryUrl?: string | null;
   /** 폼 문구의 회사 이름 */
   workspaceName?: string;
-  /** 공개 주소(/w/) — 머리에 이미 [문의하기][상담 예약] 이 있어 본문 첫 줄 버튼을 감춘다 */
+  /** 공개 주소(/w/)는 머리에, 창구(/g/)는 탭에 이미 [문의하기][상담 예약] 이 있어 본문 첫 줄 버튼을 감춘다 */
   hideActions?: boolean;
+  /** 부모가 «비어 있다» 를 이미 말했을 때(주인 안내 카드) — 빈 문장을 또 쓰지 않는다 */
+  hideEmpty?: boolean;
   /** 공개 주소 데스크탑 — 본문 | 오른쪽에 따라오는 문의 카드(설계 §7 ①). 1024 이하는 한 칸(폼은 맨 아래) */
   splitForm?: boolean;
   /** 멤버 소개 — 따로 읽은 목록(useWorkspaceMembers). 없거나 비면 구역이 없다 */
@@ -56,7 +58,7 @@ const servicesOf = (e: EntryInfo | null): Svc[] => (e?.services || []).map((s: u
 // href 는 서버가 준 값 그대로. 경로가 있는 주소(https://a.com/shop/)는 건드리지 않는다.
 const siteLabel = (u: string) => u.replace(/^(https?:\/\/[^/?#]+)\/$/, '$1');
 
-export default function EntryInfoView({ entry, bookingOn, onAsk, onBook, onAskService, surface, color, preview, inquiryUrl, workspaceName, hideActions, splitForm, members = [] }: Props) {
+export default function EntryInfoView({ entry, bookingOn, onAsk, onBook, onAskService, surface, color, preview, inquiryUrl, workspaceName, hideActions, hideEmpty, splitForm, members = [] }: Props) {
   // 폼이 있으면 [문의하기]·[이 서비스 문의] 는 폼으로 내려간다(서비스를 미리 골라서) — 인증 없이 바로 남기는 문
   const formOn = !!entry?.form?.enabled && (!!inquiryUrl || !!preview);
   const formRef = useRef<HTMLDivElement>(null);
@@ -129,8 +131,8 @@ export default function EntryInfoView({ entry, bookingOn, onAsk, onBook, onAskSe
           <Para>{autoLines.join(' ')}</Para>
           {surface === 'preview' && <AutoNote data-testid="entry-auto-note">{t('auto.previewNote', { defaultValue: '소개글을 쓰면 이 자동 문장 대신 보입니다.' })}</AutoNote>}
         </Section>
-      ) : (services.length === 0 && infoRows.length === 0 && members.length === 0) ? (
-        <Empty>{t('entry.noIntro', { defaultValue: '아직 소개가 등록되지 않았어요.' })}</Empty>
+      ) : (services.length === 0 && infoRows.length === 0 && members.length === 0 && !hideEmpty) ? (
+        <Empty>{t('entry.noIntro', { defaultValue: '아직 소개를 준비하고 있어요. 궁금한 점은 문의로 남겨 주세요.' })}</Empty>
       ) : null}
 
       {services.length > 0 && (

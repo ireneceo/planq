@@ -40,7 +40,14 @@ router.get('/:token/auth-check',
         const { assertWorkspaceAccess } = require('../middleware/access_scope');
         const ws = await assertWorkspaceAccess(req.user.id, link.business_id, req.user.platform_role);
         // `/projects` 는 고객 역할 메뉴에도 있는 실존 라우트다(config/navMenus.ts).
-        return successResponse(res, { canAccess: !!ws, appUrl: ws ? require('../services/notification_link').withWorkspace('/projects', link.business_id) : null });
+        const { withWorkspace } = require('../services/notification_link');
+        // 이 페이지를 고칠 수 있는 사람에게만 «꾸미기» 주소 — 저장 권한(customer_entry.js assertEntryAdmin)과 같은 기준.
+        const canEdit = !!ws && !!(ws.isPlatformAdmin || ws.isOwner);
+        return successResponse(res, {
+          canAccess: !!ws,
+          appUrl: ws ? withWorkspace('/projects', link.business_id) : null,
+          editUrl: canEdit ? withWorkspace('/business/settings/public-page', link.business_id) : null,
+        });
       }
 
       // 프로젝트 링크만 앱 안에 대응하는 화면이 있다. 대화 링크는 별도(#259 1차 범위 밖).

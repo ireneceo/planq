@@ -32,3 +32,7 @@ paths:
 - 소개글이 없을 때의 문장은 **화면**이 `pages/Guest/autoIntro.ts` 에서 응답 값(`sector`·서비스 이름·폼·예약)만으로 짓는다. 서버가 만들거나 저장하지 않는다 — `criteriaOf`·검색용 HTML 에 영향이 없어야 한다. 평가·경력 문구 금지.
 - 로그인 없이 여는 새 화면은 `utils/publicSurface.ts`(또는 `nonAppPath.ts`)에 넣는다 — 빠지면 로그인한 데스크탑에서 빈 화면(2026-12-29 `/w/` 등 7개). 가드 `--category=publicroutes`.
 - 고객이 받는 공유 주소는 `workspacePage.shareTargetOf` 한 곳(찾기만 — 발급 없음). 개인·프로젝트 링크를 넣지 않는다. 회귀 `--suite clientcompany,clienthome,wspage,guestentry`.
+
+**창구 «안내» 탭은 버튼을 겹치지 않는다 (2026-12-29, Irene «안내 탭에 버튼들만 죄다 겹쳐 있잖아»)**
+- 신원 띠는 확인 전에는 「문의하기」 탭(문의 폼 위)에만, 확인을 마친 개인 링크에서는 늘(메일 `?unsub=1` 이 여기로 온다). 본문 [문의하기][상담 예약] 은 탭과 같은 일이라 `hideActions`.
+- 비어 있는 칸(소개글·서비스)은 고칠 수 있는 사람에게만 말한다 — `auth-check.editUrl`(기준 = `customer_entry.assertEntryAdmin`). 무인증 응답(`GET /:token`)에는 싣지 않는다. 회귀 `--suite guestentry`.

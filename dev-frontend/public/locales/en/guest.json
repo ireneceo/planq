@@ -198,13 +198,13 @@
     "useMailLink": "Verified. Open the link in the email we sent you to see your conversation and bookings.",
     "replyMailNote": "Reply alerts will also go to this address.",
     "title": "Customer desk",
-    "identityCta": "Verify your email to chat with us and read replies here.",
-    "identityVerify": "Verify",
+    "identityCta": "Contacted us before? Confirm your email to pick up your conversation.",
+    "identityVerify": "See my conversation",
     "tabInfo": "About",
     "tabChat": "Ask",
     "tabMine": "My inquiries",
     "tabProjects": "Projects",
-    "noIntro": "No introduction has been added yet.",
+    "noIntro": "Our introduction is on its way. Feel free to send us a question.",
     "services": "Services",
     "contact": "Contact",
     "phone": "Phone",
@@ -237,7 +237,15 @@
     "sendCode": "Get a code",
     "unlockBook": "Verify your email and pick a time right away. We'll email you when the booking is confirmed.",
     "unlockChat": "Verify your email to start a conversation right here.",
-    "unlockMine": "Verify your email to see your conversation and bookings here."
+    "unlockMine": "Verify your email to see your conversation and bookings here.",
+    "owner": {
+      "title": "This is the page your customers see",
+      "body": "Still empty: {{items}}. Fill these in so customers know who you are before they ask.",
+      "edit": "Edit page",
+      "note": "Only admins see this note.",
+      "itemIntro": "introduction",
+      "itemServices": "services"
+    }
   },
   "booking": {
     "sentBody": "Request sent. We'll let you know here and by email once it's reviewed.",

@@ -231,11 +231,11 @@ export default function GuestNotifySection({ token, onGone, variant = 'notify', 
       {!open ? (
         <Row>
           <Line>{isEntry
-            ? t('entry.identityCta', { defaultValue: '이메일을 확인하면 대화로 문의하고 답을 여기서 볼 수 있어요.' })
+            ? t('entry.identityCta', { defaultValue: '전에 문의하셨나요? 이메일로 본인 확인을 하면 주고받은 대화를 이어서 볼 수 있어요.' })
             : t('notify.cta', { defaultValue: '답글 오면 알려드릴까요?' })}</Line>
           <Btn type="button" onClick={() => setOpen(true)} data-testid="guest-notify-open">
             {isEntry
-              ? t('entry.identityVerify', { defaultValue: '확인하기' })
+              ? t('entry.identityVerify', { defaultValue: '이전 대화 보기' })
               : t('notify.submit', { defaultValue: '알림 신청' })}
           </Btn>
           {/* ★ 창구에서는 닫기를 두지 않는다 — 이 띠가 유일한 진입이라 닫으면 방문자가 갈 곳이 없다. */}
@@ -267,7 +267,9 @@ export default function GuestNotifySection({ token, onGone, variant = 'notify', 
         </>
       ) : (
         <>
-          <Line>{unlock || t('notify.lead', { defaultValue: '이름과 이메일을 남기시면 답글이 올 때 메일로 알려드려요.' })}</Line>
+          <Line>{unlock || (isEntry
+            ? t('entry.unlockMine', { defaultValue: '이메일을 확인하면 나눈 대화와 상담 예약을 여기서 다시 볼 수 있어요.' })
+            : t('notify.lead', { defaultValue: '이름과 이메일을 남기시면 답글이 올 때 메일로 알려드려요.' }))}</Line>
           <Row>
             <Input value={name} onChange={(e) => setName(e.target.value.slice(0, 30))}
               placeholder={t('notify.namePh', { defaultValue: '이름' }) as string}

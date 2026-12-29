@@ -424,7 +424,7 @@ export default function WorkspacePageSettings({ businessId, isOwner }: Props) {
           <WorkspaceHero data-testid="wspage-preview-hero" name={(auto.name as string) || '—'} logoUrl={(auto.logo_url as string) || null} color={(auto.color as string) || null}
             tagline={preview?.tagline} sector={sectorLabel(preview?.sector, t)} region={regionLabel(preview?.region, t)} />
           <PreviewBody>
-            <EntryInfoView entry={preview} bookingOn={!!preview?.booking?.enabled} onAsk={() => {}} onBook={() => {}} preview surface="preview" color={(auto.color as string) || null} members={members}
+            <EntryInfoView entry={preview} bookingOn={!!preview?.booking?.enabled} onAsk={() => {}} onBook={() => {}} preview hideActions surface="preview" color={(auto.color as string) || null} members={members}
               workspaceName={(auto.name as string) || ''} />
           </PreviewBody>
         </PreviewCard>

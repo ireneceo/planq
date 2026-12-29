@@ -87,7 +87,7 @@ export default function GuestWorkspacePage({
 
   // 내가 이 워크스페이스를 앱에서 볼 수 있나 — 로그인한 사람에게만 답이 온다(무인증이면 조용히 지나간다).
   //   판정은 서버 `auth-check` 하나이고, 앱 목록이 쓰는 술어를 그대로 부른다.
-  const [access, setAccess] = useState<{ canAccess: boolean; appUrl: string | null } | null>(null);
+  const [access, setAccess] = useState<{ canAccess: boolean; appUrl: string | null; editUrl?: string | null } | null>(null);
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -144,8 +144,16 @@ export default function GuestWorkspacePage({
   const resuming = isLocked && (resume.checking || !!resume.token);
 
   const formOn = !!entry?.form?.enabled;
-  // 확인 칸을 탭 안에 그리는 동안은 위 띠를 접는다 — 같은 확인 칸이 둘이면 어느 쪽인지 모른다.
-  const unlockInTab = isLocked && !(tab === 'chat' && formOn);
+  // 신원 띠 — 확인을 마친 사람에겐 늘(알림 끄기 자리 · 메일의 `?unsub=1` 이 여기로 온다).
+  //   확인 전에는 「문의하기」 탭의 문의 폼 위에서만 — 「예약」·「내 문의」 는 탭 안에 확인 칸이 있고,
+  //   「안내」 에서는 탭·본문 버튼과 겹쳐 버튼만 쌓여 보였다(2026-12-29 Irene).
+  const showBand = hasRoom || (tab === 'chat' && formOn && !resuming);
+  // 이 페이지를 고칠 수 있는 사람(서버가 editUrl 을 준 사람)에게만 — 비어 있는 칸을 채우라고 말한다.
+  //   한 줄 소개는 일부러 가렸을 수 있어(응답으로는 구별 안 됨) 세지 않는다.
+  const ownerMissing = access?.editUrl && entry ? [
+    !entry.intro && t('entry.owner.itemIntro', { defaultValue: '소개글' }),
+    !(entry.services || []).length && t('entry.owner.itemServices', { defaultValue: '서비스' }),
+  ].filter(Boolean) as string[] : [];
   const unlock = (lead: string) => (resuming
     ? <Empty>{t('loading', { defaultValue: '불러오는 중…' })}</Empty>
     : <GuestNotifySection key={`unlock-${tab}`} token={token} onGone={onGone} variant="entry" onVerified={onVerified} unlock={lead} />);
@@ -203,8 +211,8 @@ export default function GuestWorkspacePage({
         </Tab>
       </TabBar>
 
-      {/* 신원 띠 — `GuestNotifySection` **그대로**다. 문구만 «문의·예약» 이고 닫기가 없다. */}
-      {!unlockInTab && (
+      {/* 신원 띠 — `GuestNotifySection` **그대로**다. 문구만 «이전 대화 이어 보기» 이고 닫기가 없다. */}
+      {showBand && (
         <NotifyColumn>
           <GuestNotifySection token={token} onGone={onGone} variant="entry" onVerified={onVerified} />
         </NotifyColumn>
@@ -212,7 +220,19 @@ export default function GuestWorkspacePage({
 
       {tab === 'info' && (
         <GuestTabPane data-testid="guest-tab-body-info">
-          <EntryInfoView entry={entry} bookingOn={bookingOn}
+          {ownerMissing.length > 0 && (
+            <OwnerCard data-testid="entry-owner-guide">
+              <OwnerTitle>{t('entry.owner.title', { defaultValue: '고객에게 보이는 우리 회사 페이지예요' })}</OwnerTitle>
+              <OwnerText>{t('entry.owner.body', { items: ownerMissing.join(', '), defaultValue: '아직 비어 있어요: {{items}}. 채우면 고객이 문의하기 전에 어떤 회사인지 알 수 있어요.' })}</OwnerText>
+              <AskBtn type="button" data-testid="entry-owner-edit"
+                onClick={() => window.location.assign(access?.editUrl as string)}>
+                {t('entry.owner.edit', { defaultValue: '페이지 꾸미기' })}
+              </AskBtn>
+              <OwnerNote>{t('entry.owner.note', { defaultValue: '이 안내는 관리자에게만 보여요.' })}</OwnerNote>
+            </OwnerCard>
+          )}
+          {/* [문의하기][상담 예약] 은 바로 위 탭이 한다 — 본문에 또 두지 않는다 */}
+          <EntryInfoView entry={entry} bookingOn={bookingOn} hideActions hideEmpty={ownerMissing.length > 0}
             onAsk={() => go('chat')} onBook={() => { setReschedule(null); go('book'); }}
             surface="guest" color={workspace?.color} inquiryUrl={`/api/guest/${token}/inquiries`} workspaceName={workspace?.name || ''} members={members} />
         </GuestTabPane>
@@ -310,6 +330,13 @@ const Notice = styled.div`
   padding:10px 12px;background:#f1f5f9;border-radius:8px;
   font-size:0.75rem;line-height:1.5;color:#64748b;
 `;
+const OwnerCard = styled.div`
+  display:flex;flex-direction:column;gap:8px;padding:16px;
+  background:#F0FDFA;border:1px solid #99F6E4;border-radius:12px;
+`;
+const OwnerTitle = styled.div`font-size:0.9375rem;font-weight:700;color:#0F172A;word-break:keep-all;`;
+const OwnerText = styled.div`font-size:0.8125rem;line-height:1.6;color:#334155;word-break:keep-all;overflow-wrap:anywhere;`;
+const OwnerNote = styled.div`font-size:0.75rem;color:#64748B;`;
 const MineRow = styled.button`
   display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
   padding:12px 14px;background:#fff;border:1px solid #E2E8F0;border-radius:12px;cursor:pointer;
