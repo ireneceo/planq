@@ -20,7 +20,7 @@
  */
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import Select, { components } from 'react-select';
+import Select, { components, createFilter } from 'react-select';
 // 새 값을 그 자리에서 만들 수 있는 변형 — 태그처럼 "사전에서 고르되 없으면 즉시 추가" 하는 곳에 쓴다.
 //   별도 "+ 새 태그" 버튼을 옆에 두면 사용자가 두 곳을 오간다(Irene: "새태그는 왜 만들기 따로 나와?").
 import CreatableSelect from 'react-select/creatable';
@@ -437,6 +437,9 @@ const TouchMenuList = (props: any) => {
   );
 };
 
+// 이름 옆에 보이는 부가 설명도 찾아진다 — «영어 English» 로 보이는데 «English» 로 0건이던 것(2026-12-29)
+const matchVisibleText = createFilter<any>({ stringify: (o) => `${o.label} ${o.value} ${o.data?.description || ''}` });
+
 // ─────────────────────────────────────────────────────────
 // 메인 컴포넌트
 // ─────────────────────────────────────────────────────────
@@ -467,6 +470,7 @@ function PlanQSelect<IsMulti extends boolean = false>(
 
   return (
     <Cmp
+      filterOption={matchVisibleText}
       {...rest}
       {...touchProps}
       onMenuClose={() => { setTyping(false); rest.onMenuClose?.(); }}
