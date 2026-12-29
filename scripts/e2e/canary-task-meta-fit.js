@@ -99,7 +99,7 @@ async function run() {
     for (const lang of ['ko', 'en']) {
       want = lang;
       await page.setViewport({ width: 1440, height: 1000 });
-      await page.goto(`${b.BASE}/tasks?task=${id}`, { waitUntil: 'domcontentloaded' }).catch(() => null);
+      await b.goto(page, `/tasks?task=${id}`).catch(() => null);   // 요청 한도(429)면 기다렸다 다시 연다
       await page.waitForSelector('[data-testid="task-detail-est"]', { timeout: 25000 }).catch(() => null);
       await b.sleep(900);
       await b.dismissBlockers(page).catch(() => null);
@@ -120,12 +120,17 @@ async function run() {
         }
       }
     }
+    // 단추를 못 찾으면 까닭(거절된 요청·패널 상태)을 같이 남긴다 — «단추 없음» 만으로는 화면 탓인지 요청 한도 탓인지 못 가른다(2026-12-29)
+    const refused = [];
+    page.on('response', (r) => { if (r.status() >= 400 && r.url().includes('/api/')) refused.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+    page.on('requestfailed', (r) => { if (r.url().includes('/api/')) refused.push(`${r.failure()?.errorText} ${new URL(r.url()).pathname}`); });
     for (const lang of ['ko', 'en']) {
       want = lang;
       for (const [nm, w, h, dw] of VIS_VPS) {
+        refused.length = 0;
         await page.setViewport({ width: w, height: h });
         await page.evaluate((v) => (v ? localStorage.setItem('qtask_drawer_width', String(v)) : localStorage.removeItem('qtask_drawer_width')), dw || 0);
-        await page.goto(`${b.BASE}/tasks?task=${id}`, { waitUntil: 'domcontentloaded' }).catch(() => null);
+        await b.goto(page, `/tasks?task=${id}`).catch(() => null);   // 요청 한도(429)면 기다렸다 다시 연다
         await page.waitForSelector('[data-testid="task-detail-est"]', { timeout: 25000 }).catch(() => null);
         await b.sleep(900);
         await b.dismissBlockers(page).catch(() => null);
@@ -133,7 +138,7 @@ async function run() {
         await b.sleep(300);
         if (!(await page.evaluate(measureVis))) { await page.evaluate(() => { const p = document.querySelector('[data-testid="task-detail-chip-security"]'); (p?.querySelector('button') || p)?.click(); }); await b.sleep(400); }
         const v = await page.evaluate(measureVis);
-        push(`${lang} ${nm} ${w} 공개 범위 단추`, goodVis(v), v || '미측정 — 단추 없음');
+        push(`${lang} ${nm} ${w} 공개 범위 단추`, goodVis(v), v || `미측정 — 단추 없음 · ${JSON.stringify({ ...(await page.evaluate(() => ({ est: !!document.querySelector('[data-testid="task-detail-est"]'), chips: document.querySelectorAll('[data-testid^="task-detail-chip-"]').length, cell: !!document.querySelector('[data-testid="task-visibility"]'), at: window.location.pathname + window.location.search }))), refused: refused.slice(0, 8) })}`);
         if (process.env.TM_SHOTS) await page.screenshot({ path: `${process.env.TM_SHOTS}/vis-${lang}-${w}-${dw || 'auto'}.png` });
         if (v && lang === 'ko' && w === 1280) {   // 대조군 — 옛 모양(줄바꿈 허용 + 좁은 칸)이면 빨강
           const s = await page.addStyleTag({ content: '[data-testid="task-visibility-chip"]{white-space:normal !important;width:70px !important}' }); await b.sleep(150);

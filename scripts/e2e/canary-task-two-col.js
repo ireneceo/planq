@@ -60,7 +60,7 @@ async function run() {
     const open = async (id, w, h, dw) => {
       await page.setViewport({ width: w, height: h });
       await page.evaluate((v) => (v ? localStorage.setItem('qtask_drawer_width', String(v)) : localStorage.removeItem('qtask_drawer_width')), dw || 0);
-      await page.goto(`${b.BASE}/tasks?task=${id}`, { waitUntil: 'domcontentloaded' }).catch(() => null);
+      await b.goto(page, `/tasks?task=${id}`).catch(() => null);   // 요청 한도(429)면 기다렸다 다시 연다
       await page.waitForSelector('[data-testid="task-detail-progress"]', { timeout: 25000 }).catch(() => null);
       if (id === made[0][1]) await page.waitForSelector('[data-testid="task-detail-workstream"]', { timeout: 15000 }).catch(() => null);
       await b.sleep(1200); await b.dismissBlockers(page).catch(() => null);
@@ -104,7 +104,7 @@ async function run() {
     // 등록 폼
     if (!PART || PART === 'form') for (const [vn, w, h] of [VPS[0], VPS[3], VPS[4], VPS[5]]) {
       await page.setViewport({ width: w, height: h });
-      await page.goto(`${b.BASE}/tasks`, { waitUntil: 'domcontentloaded' }).catch(() => null);
+      await b.goto(page, `/tasks`).catch(() => null);   // 요청 한도(429)면 기다렸다 다시 연다
       await page.waitForSelector('[data-testid="task-add-btn"]', { timeout: 25000 }).catch(() => null);
       await b.sleep(1500); await b.dismissBlockers(page).catch(() => null);
       await page.evaluate(() => [...document.querySelectorAll('[data-testid="task-add-btn"]')].find((e) => e.getClientRects().length)?.click());
