@@ -94,7 +94,8 @@
     "workspaceVisible": "Visible to all",
     "moveTop": "Move to top",
     "moveUp": "Move up",
-    "moveDown": "Move down"
+    "moveDown": "Move down",
+    "partnersCount": "Partners {{count}}"
   },
   "common": {
     "cancel": "Cancel",
@@ -355,7 +356,8 @@
     "projClients": "Participating clients",
     "editInfo": "Overview",
     "members": "Project members",
-    "strategy": "Strategy"
+    "strategy": "Strategy",
+    "projPartners": "External partners"
   },
   "info": {
     "type": "Type",
@@ -915,8 +917,9 @@
     "stakeholders": {
       "title": "Stakeholders",
       "members": "Team",
-      "clients": "External partners",
-      "empty": "No participants"
+      "clients": "Clients",
+      "empty": "No participants",
+      "partners": "External partners"
     },
     "risks": {
       "title": "Risks · Issues",
@@ -1134,5 +1137,14 @@
     "desc": "Load a template for work you do often, then split it into tasks with owners.",
     "template": "Load a template",
     "ai": "Add tasks with Cue"
+  },
+  "partners": {
+    "hint": "Freelancers and vendors you work with. They see only their own tasks and what is open to clients.",
+    "openProfile": "Open partner details",
+    "managed": "No account",
+    "managedTitle": "No account yet, so they can’t be assigned tasks. Click the name to invite them.",
+    "linkExisting": "Link existing partner",
+    "pick": "Select a partner",
+    "add": "+ Add external partner"
   }
 }

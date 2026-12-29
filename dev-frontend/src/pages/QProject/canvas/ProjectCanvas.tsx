@@ -3,7 +3,7 @@
 import CanvasDraftPreview from './CanvasDraftPreview';
 import { useCueButton } from '../../../hooks/useCueCost';
 import PersonName from '../../../components/Common/PersonName';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import styled, { keyframes } from 'styled-components';
 import CueStar from '../../../components/Common/CueStar';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +12,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { joinRoom, leaveRoom, onSocket } from '../../../services/socket';
 import { useVisibilityRefresh } from '../../../hooks/useVisibilityRefresh';
 import AutoSaveField from '../../../components/Common/AutoSaveField';
-import PartnerKindBadge from '../../../components/Common/PartnerKindBadge';
+import PartnerKindBadge, { isExternalPartner } from '../../../components/Common/PartnerKindBadge';
 import ScheduleTimeline from '../../../components/Common/ScheduleTimeline';
 import { STATUS_COLOR, type StatusCode } from '../../../utils/taskLabel';
 import { FileTextIcon, AlertTriangleIcon } from '../../../components/Common/Icons';
@@ -296,12 +296,19 @@ export default function ProjectCanvas({ projectId, businessId, readOnly = false 
                     </Person>
                   ))}
                 </People>
-                {data.stakeholders.clients.length > 0 && <GroupLabel>{t('canvas.stakeholders.clients')}</GroupLabel>}
-                <People>
-                  {data.stakeholders.clients.map((c) => (
-                    <Person key={`c-${c.id}`}><PName><PersonName clientId={c.id} name={c.name} /></PName><PartnerKindBadge kind={c.kind} size="xs" /></Person>
-                  ))}
-                </People>
+                {[false, true].map((partner) => {
+                  const list = data.stakeholders.clients.filter((c) => isExternalPartner(c.kind) === partner);
+                  return list.length === 0 ? null : (
+                    <Fragment key={String(partner)}>
+                      <GroupLabel>{t(partner ? 'canvas.stakeholders.partners' : 'canvas.stakeholders.clients')}</GroupLabel>
+                      <People>
+                        {list.map((c) => (
+                          <Person key={`c-${c.id}`}><PName><PersonName clientId={c.id} name={c.name} /></PName>{partner && <PartnerKindBadge kind={c.kind} size="xs" />}</Person>
+                        ))}
+                      </People>
+                    </Fragment>
+                  );
+                })}
               </>
             )}
           </Card>

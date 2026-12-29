@@ -315,7 +315,15 @@
     "sourceChat": "저장하면 이 대화가 이 고객에 연결됩니다.",
     "relayUseManual": "웹폼으로 들어온 문의라 보낸 주소가 사람이 아닙니다. 본문에 적힌 이름·연락처로 넣어 주세요.",
     "readFromBody": "본문에서 연락처 읽기",
-    "phonePlaceholder": "010-1234-5678"
+    "phonePlaceholder": "010-1234-5678",
+    "titlePartner": "외부 파트너 추가",
+    "titlePartnerInvite": "외부 파트너 초대",
+    "modeInviteHelpPartner": "초대 메일을 보냅니다. 가입하면 업무 담당자로 지정하고 맡긴 업무와 공유한 자료를 함께 볼 수 있어요.",
+    "modeManagedHelpPartner": "메일을 보내지 않습니다. 정보만 넣어 두고 나중에 언제든 초대할 수 있어요.",
+    "partnerNoAccount": "계정이 없으면 업무 담당자·컨펌자로 지정할 수 없어요.",
+    "partnerToInvite": "초대 보내기로 바꾸기",
+    "kindKept": "저장했어요. 이미 «{{kind}}» 유형으로 등록된 분이라 유형은 그대로 두었어요. 유형은 고객 정보에서 바꿀 수 있어요.",
+    "openInfo": "고객 정보 열기"
   },
   "managed": {
     "title": "직접 관리 고객",

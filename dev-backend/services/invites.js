@@ -23,6 +23,9 @@ async function isBizAlive(businessId) {
 }
 
 /** routes/invites.js 에서 옮겼다(동작 무변경) + business_id 를 같이 돌려준다. */
+// 초대 화면 문구용 — 원래 유형(kind)은 내보내지 않고 둘 중 하나만(2026-12-29 D140)
+const inviteeRoleOf = (client) => (require('./clientAccess').isExternalPartner(client?.kind) ? 'partner' : 'client');
+
 async function resolveInviteToken(token) {
   if (!token) return null;
   // 1) 프로젝트 고객 초대
@@ -33,7 +36,8 @@ async function resolveInviteToken(token) {
     });
     if (project?.Business?.deleted_at) return null;
     // 보관된 고객의 묵은 초대는 없는 것으로 — 수락이 status 를 active 로 돌려 스스로 접근을 되살린다(2026-12-24 D97)
-    if (pc.client_id && await Client.count({ where: { id: pc.client_id, status: 'archived' } })) return null;
+    const pcClient = pc.client_id ? await Client.findByPk(pc.client_id, { attributes: ['status', 'kind'] }) : null;
+    if (pcClient?.status === 'archived') return null;
     return {
       type: 'project_client',
       record: pc,
@@ -47,6 +51,7 @@ async function resolveInviteToken(token) {
         workspace_name: project.Business?.brand_name || project.Business?.name,
         contact_name: pc.contact_name,
         contact_email: pc.contact_email,
+        invitee_role: inviteeRoleOf(pcClient),
       } : null,
     };
   }
@@ -67,6 +72,7 @@ async function resolveInviteToken(token) {
         contact_name: client.display_name,
         contact_email: client.invite_email,
         company_name: client.company_name,
+        invitee_role: inviteeRoleOf(client),
       } : null,
     };
   }
@@ -487,4 +493,4 @@ async function notifyInviterOnAccept(inviterUserId, projectId, kind, accepterUse
   });
 }
 
-module.exports = { resolveInviteToken, acceptInvite, InviteError, notifyInviterOnAccept, inviteeAccountOf, inviteClientSeatOk };
+module.exports = { resolveInviteToken, acceptInvite, InviteError, notifyInviterOnAccept, inviteeAccountOf, inviteClientSeatOk, inviteeRoleOf };

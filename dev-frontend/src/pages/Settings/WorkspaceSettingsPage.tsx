@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import styled from 'styled-components';
 import { tabStore } from '../../stores/tabStore';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import AutoSaveField from '../../components/Common/AutoSaveField';
 import PlanQSelect from '../../components/Common/PlanQSelect';
@@ -1585,6 +1585,10 @@ export default function WorkspaceSettingsPage() {
                 <InviteMessage rows={2} maxLength={500} value={inviteMessage} onChange={(e) => setInviteMessage(e.target.value)} data-testid="invite-message"
                   placeholder={t('members.bulkInvite.messagePlaceholder', '함께 보낼 말 (선택) — 초대 메일에 그대로 실립니다') as string} />
                 <InviteHintText>{t('members.inviteHint', '받은 사람이 초대 메일의 링크로 가입(이미 계정이 있으면 로그인)하면 바로 팀원이 됩니다. 링크는 30일 동안 열립니다.')}</InviteHintText>
+                {/* 멤버 자리를 쓰지 않는 길 — 한도 창에서만 알려 주던 것(2026-12-29 D140) */}
+                <InviteHintText data-testid="invite-partner-hint">{t('members.partnerHint', '계약한 프리랜서·협력사는 외부 파트너로 추가하면 멤버 자리를 쓰지 않아요.')}{' '}
+                  <Link to="/sale?tab=clients&new=1&kind=freelancer" style={{ color: '#0F766E', fontWeight: 600 }}>{t('members.partnerLink', '외부 파트너 추가')}</Link>
+                </InviteHintText>
                 {inviteError && <InviteError>{inviteError}</InviteError>}
                 {inviteResults && inviteResults.length > 0 && (
                   <InviteResultList data-testid="invite-results">

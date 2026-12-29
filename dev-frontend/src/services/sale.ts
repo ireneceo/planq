@@ -109,6 +109,8 @@ export interface SaleQuota {
 
 export interface SaleSummary {
   stage_counts: Record<SaleStage, number>;
+  /** 고객 / 외부 파트너 수(워크스페이스 전체) */
+  kind_counts?: { customer: number; partner: number };
   in_progress: number;
   this_month: { won: number; lost: number };
   quota: SaleQuota;
@@ -268,6 +270,7 @@ export interface ListParams {
   q?: string;
   stage?: string;        // 'in_progress' | SaleStage
   access?: string;       // AccessKind
+  kind?: string;         // 'customer' | 'partner'(외부 파트너)
   assignee?: string;     // userId | 'none'
   status?: string;       // 빈 값 = 전부 · active = 보관 안 한 것 · archived = 보관만
   limit?: number;

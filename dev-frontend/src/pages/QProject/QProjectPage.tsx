@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { isExternalPartner } from '../../components/Common/PartnerKindBadge';
 import { displayName } from '../../utils/displayName';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import { cacheKey, readCache, hasCache, writeCache } from '../../lib/pageCache';
@@ -52,6 +53,7 @@ interface ProjectClientRow {
   contact_name?: string | null;
   contact_email?: string | null;
   contact_user_id?: number | null;
+  kind?: string | null;
 }
 interface ProjectRow {
   id: number;
@@ -807,7 +809,11 @@ const ListView: React.FC<{
                 <MetaIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
                 </MetaIcon>
-                <span>{p.projectClients.length}{t('card.clientsCount')}</span>
+                <span>{(() => {   // 고객만 세고, 외부 파트너는 있을 때만 덧붙인다(D140)
+                  const partners = p.projectClients.filter((c) => isExternalPartner(c.kind)).length;
+                  const own = p.projectClients.length - partners;
+                  return [own > 0 && `${own}${t('card.clientsCount')}`, partners > 0 && t('card.partnersCount', { count: partners })].filter(Boolean).join(' · ');
+                })()}</span>
               </ClientChip>
             )}
           </PeopleRow>

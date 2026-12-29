@@ -1,3 +1,8 @@
+### ✅ 외부 파트너 — 고객과 나눠 보이고 프로젝트에서 바로 추가 (방 b2dd1cd4 · 2026-12-29 · [Fable] 설계 READY · [Opus] 구현 · [Fable] 완료 PASS 차단 0 · D140)
+- 명단은 `clients` 하나, 화면만 유형으로 나눔(규칙 `.claude/rules/qsale.md` 끝 절). 검사 `dev-backend/scripts/check-external-partner.js` · 화면 `--suite externalpartner`(폭마다 `EP_VP=phone|tablet|desktop`)
+- Fable 비차단으로 짚은 /welcome «받은 초대» 의 «고객» 표시는 판정 뒤 고침(자체 검증). 남김: 계정 있는 사람을 이메일로 프로젝트에 추가하면 고객 줄이 «초대 중» 으로 남음(전부터)
+- 확인용 프로젝트 5325·5326(ws 6) · 운영 반영: 다음 배포 때
+
 ### ✅ 첨부 형식 — html 등 흔한 형식 허용 (방 8d527e78 · 2026-12-29 · [Opus] · Fable 안 씀 — 허용 목록 추가, 검증 전)
 - 허용 목록은 `services/uploadPolicy.js` 하나(채팅·업무 `ATTACHMENT_EXT` · Drive 가져오기·AI 앱 `IMPORT_EXT`). 두 번 누르면 실행되는 형식(exe·bat·js·apk)은 계속 막음
 - Q note 회의 자료도 html · 확인용 업무 21638(ws6)

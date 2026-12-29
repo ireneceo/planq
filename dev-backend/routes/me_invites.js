@@ -12,7 +12,7 @@ const { authenticateToken } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { User, Business, BusinessMember, Client, ProjectClient, Project } = require('../models');
 const { isExpired, INVITE_EXPIRY_MS } = require('../services/inviteExpiry');
-const { resolveInviteToken, acceptInvite, InviteError } = require('../services/invites');
+const { resolveInviteToken, acceptInvite, InviteError, inviteeRoleOf } = require('../services/invites');
 
 const EXPIRED_SHOW_MS = 7 * 24 * 60 * 60 * 1000;   // 만료된 초대는 7일만 «만료» 로 보여 준다(«왜 안 보이지» 방지)
 const TYPES = ['workspace_member', 'workspace_client', 'project_client'];
@@ -67,13 +67,13 @@ async function collectInvites(addrs, userId) {
     where: { accepted_at: null, status: { [Op.ne]: 'archived' }, invite_token: { [Op.ne]: null },
       [Op.and]: [lowerIn('Client.invite_email', addrs), { [Op.or]: [{ user_id: null }, { user_id: userId }] }] },
     include: [{ model: Business, required: true, where: { deleted_at: null }, attributes: ['id', 'brand_name', 'name', 'brand_logo_url'] }],
-    attributes: ['id', 'business_id', 'invited_by', 'invited_at', 'company_name'],
+    attributes: ['id', 'business_id', 'invited_by', 'invited_at', 'company_name', 'kind'],
     order: [['invited_at', 'DESC']], limit: MAX_ROWS,
   });
   // 프로젝트 고객 초대는 계정이 있으면 초대 때 contact_user_id 를 채워 곧바로 보인다 — 남은 대기는 계정 없던 것뿐
   const pcs = await ProjectClient.findAll({
     where: { contact_user_id: null, invite_token: { [Op.ne]: null }, [Op.and]: [lowerIn('ProjectClient.contact_email', addrs)] },
-    attributes: ['id', 'project_id', 'invited_by', 'invited_at'],
+    attributes: ['id', 'project_id', 'client_id', 'invited_by', 'invited_at'],
     order: [['invited_at', 'DESC']], limit: MAX_ROWS,
   });
   const projects = pcs.length ? await Project.findAll({
@@ -82,6 +82,8 @@ async function collectInvites(addrs, userId) {
     attributes: ['id', 'name', 'business_id'],
   }) : [];
   const projById = new Map(projects.map((p) => [p.id, p]));
+  const pcIds = [...new Set(pcs.map((p) => p.client_id).filter(Boolean))];
+  const pcClientById = new Map((pcIds.length ? await Client.findAll({ where: { id: pcIds }, attributes: ['id', 'kind'] }) : []).map((c) => [c.id, c]));
   const names = await inviterNames([...members, ...clients, ...pcs]);
 
   for (const m of members) {
@@ -92,13 +94,13 @@ async function collectInvites(addrs, userId) {
   for (const c of clients) {
     const e = expiryOf(c.invited_at, nowMs); if (!keep(e)) continue;
     out.push({ type: 'workspace_client', id: c.id, business_id: c.business_id, biz: c.Business, invited_by: c.invited_by, invited_at: c.invited_at, ...e,
-      role: 'client', company_name: c.company_name || null });
+      role: 'client', invitee_role: inviteeRoleOf(c), company_name: c.company_name || null });
   }
   for (const p of pcs) {
     const proj = projById.get(p.project_id); if (!proj) continue;   // 지운 워크스페이스·프로젝트
     const e = expiryOf(p.invited_at, nowMs); if (!keep(e)) continue;
     out.push({ type: 'project_client', id: p.id, business_id: proj.business_id, biz: proj.Business, invited_by: p.invited_by, invited_at: p.invited_at, ...e,
-      role: 'client', project_name: proj.name });
+      role: 'client', invitee_role: inviteeRoleOf(pcClientById.get(p.client_id)), project_name: proj.name });
   }
   // 이미 활성 멤버인 워크스페이스의 초대(고객·만료 멤버 초대)는 뺀다 — 눌러도 409 already_member 뿐이다(Fable 비차단 지적 3)
   const memberOf = new Set((await BusinessMember.findAll({ where: { user_id: userId, removed_at: null }, attributes: ['business_id'] })).map((m) => m.business_id));
@@ -118,6 +120,7 @@ function shape(r) {
     invited_at: r.invited_at, expires_at: r.expires_at, expired: !!r.expired,
     role: r.role,
   };
+  if (r.invitee_role) o.invitee_role = r.invitee_role;   // 고객/외부 파트너 — 원래 유형은 싣지 않는다(D140)
   if (r.project_name) o.project_name = r.project_name;
   if (r.company_name) o.company_name = r.company_name;
   return o;

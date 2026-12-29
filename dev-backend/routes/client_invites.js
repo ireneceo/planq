@@ -9,11 +9,12 @@ const { successResponse, errorResponse } = require('../middleware/errorHandler')
 const { createAuditLog } = require('../middleware/audit');
 const { perUserDaily } = require('../middleware/costGuard');
 const { requireMenu } = require('../middleware/menu_permission');
+const { isExternalPartner } = require('../services/clientAccess');
 const { broadcastClient, stripClientSecrets } = require('../services/clientResponse');
 
 // 초대 메일 한 통 — 새 초대·승격 두 분기가 같이 쓴다(베끼면 한쪽만 고쳐진다).
 //   sendEmail 은 던지지 않고 false 를 돌려준다 — 결과를 응답에 싣는다(0-F F-1).
-async function sendClientInviteMail(req, { to, targetName, token, message }) {
+async function sendClientInviteMail(req, { to, targetName, token, message, kind }) {
   try {
     const { sendInviteEmail } = require('../services/emailService');
     const sender = await require('../services/workspaceSender').loadWorkspaceSender(req.params.businessId);
@@ -24,6 +25,7 @@ async function sendClientInviteMail(req, { to, targetName, token, message }) {
       inviterName: inviter?.name || '',
       targetName,
       kind: 'workspace_client',
+      partner: isExternalPartner(kind),
       token,
       message,
       businessId: req.params.businessId,
@@ -111,7 +113,7 @@ router.post('/:businessId/invite', authenticateToken, checkBusinessAccess, requi
       });
       await linkSrc.attachSourceToClient({ businessId: Number(businessId), actorUserId: req.user.id, client: target, resolved, req, inquiryStage: true });
       await require('../services/mailLink').afterClientAddressesChanged(Number(businessId), target.id, { actorUserId: req.user.id, req, reason: 'invite' });   // 지난 메일 붙이기(docs/QSALE_CLIENT_TOUCHPOINT_DESIGN.md B)
-      const inviteEmailSent = await sendClientInviteMail(req, { to: email.trim(), targetName: target.display_name || name.trim(), token, message: (req.body || {}).message });
+      const inviteEmailSent = await sendClientInviteMail(req, { to: email.trim(), targetName: target.display_name || name.trim(), kind: target.kind, token, message: (req.body || {}).message });
       await notifyClientInvitee(req, { email: email.trim(), entityId: target.id, token });
       // 문의 → 정식 고객으로 한도 계수가 바뀐다. 사용량 캐시(30초)를 비워야 플랜 화면이 바로 맞는다
       try { planEngine.invalidateBusinessCache(businessId); } catch { /* 캐시일 뿐이다 */ }
@@ -155,7 +157,7 @@ router.post('/:businessId/invite', authenticateToken, checkBusinessAccess, requi
     await require('../services/mailLink').afterClientAddressesChanged(Number(businessId), created.id, { actorUserId: req.user.id, req, reason: 'invite' });   // 지난 메일 붙이기(docs/QSALE_CLIENT_TOUCHPOINT_DESIGN.md B)
 
     // 초대 이메일 발송 (실패해도 초대 레코드는 유지) — 실패를 **응답에 싣는다**(0-F F-1).
-    const inviteEmailSent = await sendClientInviteMail(req, { to: email.trim(), targetName: name.trim(), token, message: (req.body || {}).message });
+    const inviteEmailSent = await sendClientInviteMail(req, { to: email.trim(), targetName: name.trim(), kind: created.kind, token, message: (req.body || {}).message });
     if (existingUser) await notifyClientInvitee(req, { userId: existingUser.id, entityId: created.id, token });
     try { planEngine.invalidateBusinessCache(businessId); } catch { /* 캐시일 뿐이다 */ }
 
@@ -309,6 +311,7 @@ router.post('/:businessId/:id/resend-invite', authenticateToken, checkBusinessAc
         inviterName: inviter?.name || '',
         targetName: client.display_name || '',
         kind: 'workspace_client',
+        partner: isExternalPartner(client.kind),
         token,
         businessId: req.params.businessId,
       });

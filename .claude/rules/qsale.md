@@ -140,3 +140,10 @@ paths:
 ## 연결 제안 (2026-12-29 · D137 · `docs/LINK_SUGGEST_DESIGN.md`)
 - 메일·문서를 고객에 **자동으로 붙이는 것은 메일 주소 완전일치(`mailLink`)뿐**이다. 이름·회사 도메인 단서는 `services/linkSuggest.js` 한 곳에서 판정하고 **묻기만** 한다. 단서·문턱 변경은 Fable.
 - 문서↔고객(`post_clients`, 문 `services/postClients.js`)은 이름표다 — 고객·멤버에게 문서를 열어 주는 데 쓰지 않는다. 검사 `check-link-suggest.js` · e2e `linksuggest`.
+
+## 고객 / 외부 파트너 (2026-12-29 · D140 · Fable 설계)
+- 명단은 `clients` 하나. `kind === 'customer'` = 고객, 그 밖(vendor·freelancer·other) = **외부 파트너**. 술어는 서버 `services/clientAccess.isExternalPartner`·화면 `PartnerKindBadge.isExternalPartner` 두 곳뿐 — `kind !== 'customer'` 를 새로 쓰지 않는다.
+- 권한은 고객과 같다(맡은 업무 + 고객에게 열린 것). 내부까지 봐야 하면 멤버 초대.
+- 프로젝트에 추가할 때 이미 있는 고객의 유형은 **바꾸지 않는다** — 응답 `client_kind`·`kind_kept` 로 화면이 알린다. 유형은 고객 정보에서만 바꾼다.
+- 고객·게스트 응답에 `kind` 를 싣지 않는다(`projectForClient` 가 지운다). 초대 토큰 조회만 `invitee_role: client|partner`.
+- 초대 메일·알림은 파트너에게 «고객으로» 라고 쓰지 않는다. 검사 `dev-backend/scripts/check-external-partner.js`.

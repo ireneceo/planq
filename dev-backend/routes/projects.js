@@ -54,6 +54,7 @@ const { fetchProjectStats } = require('../services/weeklyReviewSnapshot');
 // 접근 판정은 services/projectAccess.js **한 곳**이다 — 여기 지역 선언으로 두었더니
 //   새 라우트가 export 를 못 써서 손으로 다시 쓸 수밖에 없는 상태였다(2026-09-10).
 //   호출부 64곳은 그대로 이 이름을 쓴다.
+const { isExternalPartner, keptKind } = require('../services/clientAccess');
 const { loadProjectOrForbidden, requireBusinessMember, visibleProjectWhere, projectForClient, loadStandaloneConvOrForbidden } = require('../services/projectAccess');
 const { serializeTasksForClient } = require('../utils/taskClientView');
 // 고객용 업무 목록 — 내부 칸·공유 열쇠는 taskClientView 한 곳이 뺀다.
@@ -365,8 +366,8 @@ router.get('/', authenticateToken, async (req, res, next) => {
     // 고객 이름은 고객 행이 정본(#470 — 상세 enrichment 와 같은 순서). 프로젝트 행의 이름은 붙일 때 복사해 둔 것이다.
     const linkedClientIds = [...new Set(projects.flatMap((p) => (p.projectClients || []).map((c) => c.client_id)).filter(Boolean))];
     const clientNames = new Map(linkedClientIds.length
-      ? (await Client.findAll({ where: { id: linkedClientIds, business_id: businessId }, attributes: ['id', 'display_name', 'company_name', 'biz_name'] }))
-        .map((c) => [c.id, c.display_name || c.company_name || c.biz_name || null])
+      ? (await Client.findAll({ where: { id: linkedClientIds, business_id: businessId }, attributes: ['id', 'display_name', 'company_name', 'biz_name', 'kind'] }))
+        .map((c) => [c.id, { name: c.display_name || c.company_name || c.biz_name || null, kind: c.kind || 'customer' }])
       : []);
 
     const result = projects.map(p => {
@@ -374,7 +375,8 @@ router.get('/', authenticateToken, async (req, res, next) => {
       if (Array.isArray(json.projectClients)) {
         for (const pc of json.projectClients) {
           const nm = pc.client_id ? clientNames.get(pc.client_id) : null;
-          if (nm) pc.contact_name = nm;
+          if (nm?.name) pc.contact_name = nm.name;
+          if (nm) pc.kind = nm.kind;   // 고객/외부 파트너 — 고객 응답에서는 projectForClient 가 지운다
         }
       }
       const pref = prefMap.get(json.id);
@@ -3276,7 +3278,7 @@ router.post('/:id/clients', authenticateToken, ...require('../middleware/costGua
       if (clientRow.status === 'archived') return errorResponse(res, 'client_archived', 409, 'client_archived');
       // 이미 붙어 있으면 또 만들지 않는다 — 두 번 누르면 목록에 두 줄이 생긴다
       const dup = await ProjectClient.findOne({ where: { project_id: project.id, client_id: cid } });
-      if (dup) return successResponse(res, { id: dup.id, client_id: cid, already: true });
+      if (dup) return successResponse(res, { id: dup.id, client_id: cid, already: true, ...keptKind(clientRow, newKind) });
       contact_user_id = clientRow.user_id || null;
     }
     // 이미 이 워크스페이스 멤버인 계정은 고객으로 붙이지 않는다 — 프로젝트 멤버로 넣는다(2026-10-16, services/clientToMember).
@@ -3325,6 +3327,8 @@ router.post('/:id/clients', authenticateToken, ...require('../middleware/costGua
         business_id: project.business_id,
         user_id: null,
         display_name: String(name).trim(),
+        company_name: newCompany,
+        ...(newKind ? { kind: newKind } : {}),   // 예전엔 유형·회사를 말없이 버렸다(2026-12-29)
         status: 'managed',
       });
     }
@@ -3385,6 +3389,7 @@ router.post('/:id/clients', authenticateToken, ...require('../middleware/costGua
           inviterName: inviter?.name || '',
           targetName: row.contact_name,
           kind: 'project',
+          partner: isExternalPartner(clientRow?.kind),
           contextName: project.name,
           token,
           businessId: project.business_id,
@@ -3404,7 +3409,7 @@ router.post('/:id/clients', authenticateToken, ...require('../middleware/costGua
 
     // 초대 토큰은 계정을 «그 고객으로» 붙이는 열쇠다 — 응답에 싣지 않는다(clients.js stripClientSecrets 와 같은 이유,
     //   2026-10-09 보안점검). 메일로만 간다.
-    const out = row.toJSON(); delete out.invite_token;
+    const out = { ...row.toJSON(), ...keptKind(clientRow, newKind) }; delete out.invite_token;
     return successResponse(res, out);
   } catch (err) { next(err); }
 });
@@ -3433,6 +3438,7 @@ router.post('/:id/clients/:clientId/resend-invite', authenticateToken, async (re
         inviterName: inviter?.name || '',
         targetName: row.contact_name,
         kind: 'project',
+        partner: isExternalPartner(row.client_id ? (await Client.findByPk(row.client_id, { attributes: ['kind'] }))?.kind : null),
         contextName: project.name,
         token: row.invite_token,
         businessId: project.business_id,
@@ -3662,7 +3668,7 @@ async function loadProjectDetail(projectId) {
       const clients = await Client.findAll({
         where: { id: cids, business_id: project.business_id },
         attributes: ['id', 'display_name', 'company_name', 'biz_name', 'user_id', 'status',
-          'invite_email', 'tax_invoice_email', 'billing_contact_email', 'job_title', 'department'],
+          'invite_email', 'tax_invoice_email', 'billing_contact_email', 'job_title', 'department', 'kind'],
       });
       const cMap = new Map(clients.map(c => [c.id, c]));
       json.projectClients = json.projectClients.map(pc => {
@@ -3674,6 +3680,7 @@ async function loadProjectDetail(projectId) {
           // 연결된 Client 가 실제 사용자(user_id)면 '참여 중'. (contact_user_id 가 명단의 joined 판정 기준)
           if (!pc.contact_user_id && cli.user_id && cli.status === 'active') pc.contact_user_id = cli.user_id;
           pc.client_status = cli.status;
+          pc.kind = cli.kind || 'customer';   // 고객/외부 파트너(D140) — 고객 응답에서는 projectForClient 가 지운다
           // 사람 카드(components/People) — 회사·직책·부서. 값은 고객 행이 정본(프로젝트 행에 복사해 두지 않는다)
           pc.company_name = cli.company_name || cli.biz_name || null;
           pc.job_title = cli.job_title || null;

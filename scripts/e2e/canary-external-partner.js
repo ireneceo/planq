@@ -25,11 +25,12 @@ async function run() {
     await api('POST', `/api/projects/${pid}/clients`, { client_id: cl.id });
     cids.push((await api('POST', `/api/projects/${pid}/clients`, { name: 'EP 프리', kind: 'freelancer' })).client_id);
 
-    browser = await b.launch();
+    ({ browser } = await b.launch());
     for (const v of VPS) {
       const ctx = await browser.createBrowserContext();
       const page = await ctx.newPage();
       await page.setViewport({ width: v.w, height: v.h, isMobile: v.n === 'phone', hasTouch: v.n === 'phone' });
+      let n429 = 0; page.on('response', (r) => { if (r.status() === 429) n429 += 1; });
       const shot = async (n) => { if (SHOT) await page.screenshot({ path: `${SHOT}/${v.n}-${n}.png` }); };
       const see = (sel) => page.evaluate((s) => {
         const el = document.querySelector(s); if (!el) return { ok: false, why: '없음' };
@@ -38,7 +39,9 @@ async function run() {
         return { ok: r.width > 1 && r.height > 1 && r.right <= window.innerWidth + 1 && !!hit && (el === hit || el.contains(hit)), text: el.innerText, w: Math.round(r.width) };
       }, sel);
       const open = async (url, sel) => { await page.goto(b.BASE + url, { waitUntil: 'domcontentloaded' }); await page.waitForSelector(sel, { timeout: 20000 }).catch(() => null); await b.sleep(1200); };
-      const click = async (sel) => { await page.waitForSelector(sel, { timeout: 10000 }); await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'center' }), sel); await b.sleep(200); await page.click(sel); await b.sleep(700); };
+      // 늦게 오는 칸이 버튼을 밀면 빈 곳을 누른다 — 자리가 0.6초 그대로일 때까지 기다린다
+      const settle = async (sel) => { let prev = ''; let same = 0; for (let i = 0; i < 40 && same < 3; i++) { const y = await page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? `${r.x},${r.y}` : ''; }, sel); same = y && y === prev ? same + 1 : 0; prev = y; await b.sleep(200); } };
+      const click = async (sel) => { await page.waitForSelector(sel, { timeout: 10000 }); await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'center' }), sel); await settle(sel); await page.click(sel); await b.sleep(700); };
 
       if (!await devLogin(page, 'owner', `/projects/p/${pid}?tab=settings`)) { push(`login:${v.n}`, false, '로그인 실패'); continue; }
       await page.waitForSelector('[data-testid="project-partners-card"]', { timeout: 20000 }).catch(() => null);
@@ -63,6 +66,7 @@ async function run() {
       push(`sale:${v.n}`, kf.ok && /외부 파트너 \d+/.test(kf.text) && rows.length > 0 && rows.every((r) => /프리랜서|협력사|기타/.test(r)), `${kf.text} · ${rows.length}줄`);
 
       await open('/business/members', 'body');
+      await page.waitForFunction(() => document.body.innerText.includes('owner@test.planq.kr') && [...document.querySelectorAll('button')].some((x) => x.textContent.trim() === '멤버 초대'), { timeout: 20000 }).catch(() => null);
       await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === '멤버 초대')?.click()); await b.sleep(700);
       const hint = await see('[data-testid="invite-partner-hint"]'); await shot('members');
       push(`members:${v.n}`, hint.ok, hint.text || hint.why);
@@ -71,7 +75,8 @@ async function run() {
       // 새 프로젝트 창 — 추가 창이 위에 뜨고, 만든 사람이 줄에 붙는다
       await open('/projects', 'body');
       await page.evaluate((nm) => { const c = [...document.querySelectorAll('*')].filter((x) => x.textContent.includes(nm)).pop(); c?.scrollIntoView({ block: 'center' }); }, `EP카나리 ${T0}`);
-      const card = await page.evaluate(() => /파트너 1/.test(document.body.innerText)); await shot('list');
+      await page.waitForFunction((nm) => !document.body.innerText.includes('불러오는 중') && document.body.innerText.split(nm).length > (window.innerWidth > 600 ? 2 : 1), { timeout: 20000 }, `EP카나리 ${T0}`).catch(() => null);
+      const card = await page.evaluate((nm) => { const n = [...document.querySelectorAll('*')].filter((x) => x.children.length === 0 && x.textContent.trim() === nm).pop(); let e = n; for (let i = 0; e && i < 8; i++, e = e.parentElement) if (/1명 · 파트너 1/.test(e.innerText)) return e.innerText.split('EP카나리').length === 2; return false; }, `EP카나리 ${T0}`); await shot('list');
       push(`card:${v.n}`, card);
       await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => /새 프로젝트/.test(x.textContent + (x.getAttribute('aria-label') || '')))?.click()); await b.sleep(1500);
       await click('[data-testid="newproject-partner-add"]');
@@ -84,6 +89,8 @@ async function run() {
       const row = await page.evaluate(() => [...document.querySelectorAll('[data-testid="newproject-client-row"]')].map((r) => r.innerText).join('|')); await shot('newproject');
       const made = await M.Client.findOne({ where: { business_id: BIZ, display_name: nm }, order: [['id', 'DESC']] }); if (made) cids.push(made.id);
       push(`newproject:${v.n}`, over.ok && row.includes(nm) && /프리랜서/.test(row) && made?.kind === 'freelancer' && made?.status === 'managed', `창 위 ${over.ok} · 줄 ${row}`);
+      // 요청 한도에 걸렸으면 위 빨강은 화면 탓이 아니다 — 따로 다시 잰다
+      if (n429) results.push({ name: `ratelimit:${v.n}`, unmeasured: true, details: [`⚪ 429 ${n429}건 — 단독으로 다시`] });
       await ctx.close();
 
       const cctx = await browser.createBrowserContext(); const cp = await cctx.newPage(); await cp.setViewport({ width: v.w, height: v.h });

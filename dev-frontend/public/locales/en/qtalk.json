@@ -329,7 +329,8 @@
     "clientSearchPlaceholder": "Search existing clients",
     "clientNewTag": "New invite",
     "clientRemove": "Remove",
-    "createFailed": "Couldn't create the project. Your input is kept — please try again shortly."
+    "createFailed": "Couldn't create the project. Your input is kept — please try again shortly.",
+    "addPartner": "+ New external partner"
   },
   "chat": {
     "noProject": "Start a conversation",

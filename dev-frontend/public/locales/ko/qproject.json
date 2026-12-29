@@ -94,7 +94,8 @@
     "workspaceVisible": "전체 공개",
     "moveTop": "맨 위로",
     "moveUp": "위로",
-    "moveDown": "아래로"
+    "moveDown": "아래로",
+    "partnersCount": "파트너 {{count}}"
   },
   "common": {
     "cancel": "취소",
@@ -355,7 +356,8 @@
     "projClients": "참여 고객",
     "editInfo": "기본 정보",
     "members": "프로젝트 멤버",
-    "strategy": "추진 전략"
+    "strategy": "추진 전략",
+    "projPartners": "외부 파트너"
   },
   "info": {
     "type": "타입",
@@ -915,8 +917,9 @@
     "stakeholders": {
       "title": "이해관계자",
       "members": "팀",
-      "clients": "외부 파트너",
-      "empty": "참여자가 없습니다"
+      "clients": "고객",
+      "empty": "참여자가 없습니다",
+      "partners": "외부 파트너"
     },
     "risks": {
       "title": "리스크 · 이슈",
@@ -1134,5 +1137,14 @@
     "desc": "자주 하는 일은 템플릿으로 한 번에 불러오고, 담당자를 정해 업무를 나눠요.",
     "template": "템플릿 불러오기",
     "ai": "Cue 업무 추가"
+  },
+  "partners": {
+    "hint": "계약한 프리랜서·협력사입니다. 맡은 업무와 고객에게 공개된 자료만 봅니다.",
+    "openProfile": "외부 파트너 정보 열기",
+    "managed": "계정 없음",
+    "managedTitle": "계정이 없어 업무 담당자로 지정할 수 없습니다. 이름을 눌러 초대하세요.",
+    "linkExisting": "기존 외부 파트너 연결",
+    "pick": "외부 파트너 선택",
+    "add": "+ 외부 파트너 추가"
   }
 }

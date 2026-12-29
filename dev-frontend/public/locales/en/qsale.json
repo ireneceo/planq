@@ -30,6 +30,7 @@
     "label": "Access",
     "prospect": "Inquiry",
     "prospect_hint": "Consultation contact · not registered yet · not counted",
+    "managedPartner": "No account",
     "managed": "Added",
     "managed_hint": "Added by us · no account",
     "invited": "Invited",
@@ -619,5 +620,10 @@
     "failed": "Couldn’t save. Please try again in a moment.",
     "allTitle": "Link all emails from this address?",
     "allMessage": "{{address}} will be added as a contact of client “{{name}}”. Past and future emails from this address will be linked to this client."
+  },
+  "kindFilter": {
+    "label": "Type",
+    "customer": "Clients",
+    "partner": "External partners"
   }
 }

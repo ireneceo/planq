@@ -14,7 +14,7 @@ const {
 } = require('../models');
 const { successResponse, errorResponse, parsePagination, paginatedResponse } = require('../middleware/errorHandler');
 const { createAuditLog } = require('../services/auditService');
-const { accessWhere } = require('../services/clientAccess');
+const { accessWhere, partnerWhere, isExternalPartner } = require('../services/clientAccess');
 const { applyMemberDisplayName, applyMemberDisplayNameOne } = require('../services/displayName');
 const { setStage, StageError, STAGES } = require('../services/salesStage');
 const planEngine = require('../services/plan');
@@ -38,7 +38,7 @@ const quotaOf = async (businessId) => {
 };
 
 // ─── 목록 ─────────────────────────────────────────────────────────
-// ?q= ?stage=(in_progress|none|<stage>) ?access=(prospect|managed|invited|member) ?assignee=(<userId>|none) ?limit ?page
+// ?kind=(customer|partner) ?q= ?stage=(in_progress|none|<stage>) ?access=(prospect|managed|invited|member) ?assignee=(<userId>|none) ?limit ?page
 router.get('/:businessId/clients', ...readChain, async (req, res, next) => {
   try {
     const businessId = Number(req.params.businessId);
@@ -51,6 +51,9 @@ router.get('/:businessId/clients', ...readChain, async (req, res, next) => {
 
     const aw = accessWhere(String(req.query.access || ''));
     if (aw) and.push(aw);
+
+    const kw = partnerWhere(String(req.query.kind || ''));   // 고객 / 외부 파트너(D140)
+    if (kw) and.push(kw);
 
     // 보관 축(2026-10-16 설정 > 고객 을 합치며 옮겼다) — active = 보관 안 한 것 전부(NULL 포함) · archived = 보관만
     const statusAxis = String(req.query.status || '');
@@ -139,6 +142,10 @@ router.get('/:businessId/summary', ...readChain, async (req, res, next) => {
     const stage_counts = Object.fromEntries(STAGES.map((s) => [s, 0]));
     for (const r of rows) stage_counts[r.sales_stage] = Number(r.n) || 0;
 
+    const byKind = await Client.findAll({ where: { business_id: businessId }, attributes: ['kind', [Client.sequelize.fn('COUNT', Client.sequelize.col('id')), 'n']], group: ['kind'], raw: true });
+    const kind_counts = { customer: 0, partner: 0 };
+    for (const r of byKind) kind_counts[isExternalPartner(r.kind) ? 'partner' : 'customer'] += Number(r.n) || 0;
+
     // 이달 성사·종결 — 이력 기준(지금 단계가 아니라 이번 달에 그 단계로 간 고객 수)
     const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
     const monthly = await ClientStageHistory.findAll({
@@ -153,7 +160,7 @@ router.get('/:businessId/summary', ...readChain, async (req, res, next) => {
     for (const r of monthly) this_month[r.to_stage] = Number(r.n) || 0;
 
     return successResponse(res, {
-      stage_counts,
+      stage_counts, kind_counts,
       in_progress: IN_PROGRESS.reduce((s, k) => s + stage_counts[k], 0),
       this_month,
       quota: await quotaOf(businessId),

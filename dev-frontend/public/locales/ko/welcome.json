@@ -16,6 +16,7 @@
     "roleMember": "팀원",
     "roleAdmin": "관리자",
     "roleClient": "고객",
+    "rolePartner": "외부 파트너",
     "by": "{{name}} 님이 초대",
     "daysLeft": "{{n}}일 남음",
     "enter": "들어가기",

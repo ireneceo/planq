@@ -16,6 +16,7 @@
     "roleMember": "Member",
     "roleAdmin": "Admin",
     "roleClient": "Client",
+    "rolePartner": "External partner",
     "by": "Invited by {{name}}",
     "daysLeft": "{{n}} {{n, plural(one: day; other: days)}} left",
     "enter": "Join",

@@ -838,7 +838,9 @@
       }
     },
     "mailAll": "전체 멤버에게 메일",
-    "announce": "공지 보내기"
+    "announce": "공지 보내기",
+    "partnerHint": "계약한 프리랜서·협력사는 외부 파트너로 추가하면 멤버 자리를 쓰지 않아요.",
+    "partnerLink": "외부 파트너 추가"
   },
   "cue": {
     "sectionTitle": "Cue 설정",

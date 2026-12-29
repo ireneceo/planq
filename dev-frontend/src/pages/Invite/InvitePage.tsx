@@ -10,6 +10,8 @@ import { mapApiError } from '../../utils/apiError';
 type InviteType = 'project_client' | 'workspace_client' | 'workspace_member';
 interface InviteInfo {
   type: InviteType;
+  /** 고객 / 외부 파트너 — 문구용 파생값 */
+  invitee_role?: 'client' | 'partner';
   already_linked: boolean;
   // 받는 이메일에 이미 PlanQ 계정이 있나 — 있으면 그 계정만 수락할 수 있다(서버 services/invites.inviteeAccountOf)
   invitee_has_account?: boolean;
@@ -123,8 +125,9 @@ const InvitePage: React.FC = () => {
     return code;
   };
 
-  const subtitleKey = (type?: InviteType) => {
+  const subtitleKey = (type?: InviteType, role?: 'client' | 'partner') => {
     if (type === 'project_client') return t('invite.subtitle.project', '이 프로젝트에 초대되었습니다');
+    if (type === 'workspace_client' && role === 'partner') return t('invite.subtitle.workspacePartner', '이 워크스페이스에 초대되었습니다');
     if (type === 'workspace_client') return t('invite.subtitle.workspaceClient', '이 워크스페이스에 고객으로 초대되었습니다');
     if (type === 'workspace_member') return t('invite.subtitle.workspaceMember', '이 워크스페이스에 팀원으로 초대되었습니다');
     return '';
@@ -174,7 +177,7 @@ const InvitePage: React.FC = () => {
       <Inner>
         <Logo src="/planQ-slogan_color.svg" alt="PlanQ" />
         <Title>{info.workspace_name}</Title>
-        <Subtitle>{subtitleKey(info.type)}</Subtitle>
+        <Subtitle>{subtitleKey(info.type, info.invitee_role)}</Subtitle>
         {info.project_name && <ProjectName>{info.project_name}</ProjectName>}
         {info.client_company && <CompanyName>{info.client_company}</CompanyName>}
         {info.company_name && <CompanyName>{info.company_name}</CompanyName>}

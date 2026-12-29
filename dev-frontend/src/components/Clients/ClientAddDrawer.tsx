@@ -15,7 +15,7 @@ import CreateDrawer from '../Common/CreateDrawer';
 import TrustNote from '../Common/TrustNote';
 import PlanQSelect from '../Common/PlanQSelect';
 import { SegmentedToggle, SegmentedBtn } from '../Common/segmentedToggle';
-import { usePartnerKindLabel } from '../Common/PartnerKindBadge';
+import { isExternalPartner, usePartnerKindLabel } from '../Common/PartnerKindBadge';
 import { Helper } from './clientDetailStyles';
 
 type Kind = 'customer' | 'vendor' | 'freelancer' | 'other';
@@ -66,6 +66,8 @@ export default function ClientAddDrawer({ open, onClose, businessId, prefill, fr
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [company, setCompany] = useState('');
+  // 이미 있던 고객이라 고른 유형이 쓰이지 않았다 — 말없이 닫지 않고 알린다(유형은 고객 정보에서만 바꾼다 · D140)
+  const [kept, setKept] = useState<{ id: number; kind: string } | null>(null);
   const [phone, setPhone] = useState('');
   const [jobTitle, setJobTitle] = useState('');
   const [department, setDepartment] = useState('');
@@ -90,7 +92,7 @@ export default function ClientAddDrawer({ open, onClose, businessId, prefill, fr
     // 명함에서 왔으면 «직접 관리» 로 연다 — 받은 명함은 아직 초대할 사이가 아닌 경우가 대부분이다
     //   메일 서명에서 왔을 때도 «직접 관리» — 서명이 주는 전화·직함·부서 칸이 그 모드에만 있다(초대로 바꿀 수 있다)
     //   2026-10-23 — 기본은 언제나 «추가»(메일이 안 나가는 쪽). 초대는 사람이 고른다.
-    setMode('managed'); setError(null); setExistingId(null); setMailWarn(false); setBoundId(null); setRelay(false); setConfirmInvite(false); setInviteMessage('');
+    setKept(null); setMode('managed'); setError(null); setExistingId(null); setMailWarn(false); setBoundId(null); setRelay(false); setConfirmInvite(false); setInviteMessage('');
     setPhone(prefill?.phone || ''); setJobTitle(prefill?.job_title || ''); setDepartment(prefill?.department || '');
     if (inviteFor) {
       setName(inviteFor.display_name || inviteFor.company_name || '');
@@ -148,7 +150,10 @@ export default function ClientAddDrawer({ open, onClose, businessId, prefill, fr
   };
 
   const managed = mode === 'managed' && !inviteFor;
-  const disabled = !!fromCard?.colleague || (managed ? (!name.trim() && !company.trim()) : (!name.trim() || !email.trim()));
+  const partner = isExternalPartner(kind);
+  // 유형 칸 자리는 **연 자리**로 정한다 — 고르는 중에 칸이 옮겨 다니지 않게
+  const kindFirst = isExternalPartner(prefill?.kind);
+  const disabled = !!kept || !!fromCard?.colleague || (managed ? (!name.trim() && !company.trim()) : (!name.trim() || !email.trim()));
 
   // 이미 있는 고객에 이 명함을 담당자로 붙인다(서버가 대표/추가를 가른다) — 끝나면 그 고객을 연다
   const attachTo = async (clientId: number) => {
@@ -169,6 +174,13 @@ export default function ClientAddDrawer({ open, onClose, businessId, prefill, fr
     } catch (e) {
       setError((e as Error).message === 'already_member' ? t('fromCard.colleague') : t('fromCard.attachFailed'));
     } finally { setAttaching(false); }
+  };
+
+  // 저장이 끝난 뒤 — 실제 유형이 고른 것과 다르면 창을 두고 알린다
+  const finish = (id: number | null, actualKind?: string | null) => {
+    if (id && actualKind && actualKind !== kind) setKept({ id, kind: actualKind });
+    else onClose();
+    onDone?.(id);
   };
 
   const submitManaged = async () => {
@@ -194,8 +206,7 @@ export default function ClientAddDrawer({ open, onClose, businessId, prefill, fr
     }
     if (j.data?.id) await keepPhoto(Number(j.data.id));
     if (projectId && j.data?.id) await linkToProject(Number(j.data.id));
-    onClose();
-    onDone?.(j.data?.id ?? null);
+    finish(j.data?.id ?? null, j.data?.kind);
   };
 
   // 프로젝트에 붙이기 — 서버가 직접 관리 고객이면 토큰·메일·알림 없이 붙인다
@@ -259,8 +270,7 @@ export default function ClientAddDrawer({ open, onClose, businessId, prefill, fr
       });
       const pj = await r.json().catch(() => null);
       if (!r.ok || !pj?.success) throw new Error(pj?.message === 'already_member' ? t('addModal.errAlreadyMember') : pj?.message === 'client_archived' ? t('addModal.errClientArchived') : (pj?.message || t('inviteModal.errFailed')));
-      onClose();
-      onDone?.((pj.data?.client_id as number | undefined) ?? null);
+      finish((pj.data?.client_id as number | undefined) ?? null, pj.data?.client_kind);
       return;
     }
     const res = await apiFetch(`/api/clients/${businessId}/invite`, {
@@ -278,8 +288,7 @@ export default function ClientAddDrawer({ open, onClose, businessId, prefill, fr
     if (!res.ok || !j?.success) throw new Error(j?.message === 'already_member' ? t('addModal.errAlreadyMember') : (j?.message || t('inviteModal.errFailed')));
     const id = (j.data?.id as number | undefined) ?? null;
     if (j.data && j.data.invite_email_sent === false) { setMailWarn(true); onDone?.(id); return; }
-    onClose();
-    onDone?.(id);
+    finish(id, j.data?.kind);
   };
 
   const run = async (fn: () => Promise<void>) => {
@@ -297,11 +306,19 @@ export default function ClientAddDrawer({ open, onClose, businessId, prefill, fr
     setConfirmInvite(true);
   };
 
+  const kindField = (
+    <Field data-testid="clients-add-kind"><FieldLabel>{t('kind.label', { defaultValue: '유형' }) as string}</FieldLabel>
+        <PlanQSelect size="md" isClearable={false} isSearchable={false}
+          value={kindOptions.find((o) => o.value === kind)} options={kindOptions}
+          onChange={(o) => setKind((((o as { value?: string })?.value) as Kind) || 'customer')} />
+      </Field>
+  );
+
   return (
     <CreateDrawer
       open={open}
       onClose={onClose}
-      title={inviteFor ? t('addModal.inviteThisTitle') : managed ? t('addModal.titleManaged') : t('inviteModal.title')}
+      title={inviteFor ? t('addModal.inviteThisTitle') : managed ? t(partner ? 'addModal.titlePartner' : 'addModal.titleManaged') : t(partner ? 'addModal.titlePartnerInvite' : 'inviteModal.title')}
       onSubmit={submit}
       submitting={submitting}
       submitLabel={managed ? t('addModal.submitManaged') : t('inviteModal.submit')}
@@ -356,11 +373,20 @@ export default function ClientAddDrawer({ open, onClose, businessId, prefill, fr
               {t('addModal.modeInvite')}
             </SegmentedBtn>
           </SegmentedToggle>
-          <Helper>{managed ? t('addModal.modeManagedHelp') : t('addModal.modeInviteHelp')}</Helper>
+          <Helper>{managed ? t(partner ? 'addModal.modeManagedHelpPartner' : 'addModal.modeManagedHelp') : t(partner ? 'addModal.modeInviteHelpPartner' : 'addModal.modeInviteHelp')}</Helper>
+          {managed && partner && (
+            <InfoBlock data-testid="clients-add-partner-noaccount">
+              <span>{t('addModal.partnerNoAccount')}</span>
+              <AttachBtn type="button" onClick={() => { setMode('invite'); setError(null); setExistingId(null); }} data-testid="clients-add-partner-to-invite">
+                {t('addModal.partnerToInvite')}
+              </AttachBtn>
+            </InfoBlock>
+          )}
         </ModeRow>
       )}
       {source && <Helper data-testid="clients-add-source-hint">{t(source.kind === 'email_thread' ? 'addModal.sourceMail' : 'addModal.sourceChat')}</Helper>}
       <Field><FieldLabel>{t('inviteModal.name')} {!managed && <Req>*</Req>}</FieldLabel><FieldInput autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t('inviteModal.namePlaceholder') as string} /></Field>
+      {kindFirst && kindField}
       <Field><FieldLabel>{managed ? t('addModal.emailOptional') : <>{t('inviteModal.email')} <Req>*</Req></>}</FieldLabel><FieldInput value={email} onChange={(e) => setEmail(e.target.value)} placeholder="client@example.com" type="email" /></Field>
       {managed && (
         <Field><FieldLabel>{t('addModal.phone')}</FieldLabel><FieldInput value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t('addModal.phonePlaceholder')} type="tel" inputMode="tel" /></Field>
@@ -372,11 +398,7 @@ export default function ClientAddDrawer({ open, onClose, businessId, prefill, fr
           <Field><FieldLabel>{t('contacts.field.department')}</FieldLabel><FieldInput value={department} maxLength={100} onChange={(e) => setDepartment(e.target.value)} data-testid="clients-add-department" /></Field>
         </>
       )}
-      <Field><FieldLabel>{t('kind.label', { defaultValue: '유형' }) as string}</FieldLabel>
-        <PlanQSelect size="md" isClearable={false} isSearchable={false}
-          value={kindOptions.find((o) => o.value === kind)} options={kindOptions}
-          onChange={(o) => setKind((((o as { value?: string })?.value) as Kind) || 'customer')} />
-      </Field>
+      {!kindFirst && kindField}
       {!managed && (
         <Field><FieldLabel>{t('inviteModal.message', '함께 보낼 말 (선택)')}</FieldLabel>
           {/* draft-exempt: 확인창까지 한 화면에서 끝나는 초대 메일 문구 — 창을 닫으면 버린다 */}
@@ -385,7 +407,7 @@ export default function ClientAddDrawer({ open, onClose, businessId, prefill, fr
             data-testid="clients-invite-message" />
         </Field>
       )}
-      {!managed && <Helper>{t('inviteModal.helper')}</Helper>}
+      {!managed && !partner && <Helper>{t('inviteModal.helper')}</Helper>}
       {!managed && <TrustNote spot="clientInvite" />}
       {error && (
         <WarnBlock role="alert" data-testid="clients-add-error">
@@ -416,6 +438,14 @@ export default function ClientAddDrawer({ open, onClose, businessId, prefill, fr
             </ExistingLink>
           )}
         </WarnBlock>
+      )}
+      {kept && (
+        <InfoBlock role="status" data-testid="clients-add-kind-kept">
+          <span>{t('addModal.kindKept', { kind: kindLabel(kept.kind) })}</span>
+          {onOpenExisting && (
+            <AttachBtn type="button" onClick={() => { const id = kept.id; onClose(); onOpenExisting(id); }}>{t('addModal.openInfo')}</AttachBtn>
+          )}
+        </InfoBlock>
       )}
       {mailWarn && <WarnBlock role="alert" data-testid="clients-invite-mail-failed">{t('inviteModal.emailFailed')}</WarnBlock>}
       <ConfirmDialog

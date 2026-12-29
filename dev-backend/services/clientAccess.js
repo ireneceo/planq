@@ -237,7 +237,25 @@ async function syncProjectClientNames(client) {
   return n;
 }
 
+// ─── 고객 / 외부 파트너 (2026-12-29 D140) ───
+//   명단은 하나(clients)이고 유형(kind)으로만 가른다: customer = «고객», 그 밖(vendor·freelancer·other) = «외부 파트너».
+//   화면 쪽 같은 술어는 components/Common/PartnerKindBadge.isExternalPartner. 권한은 둘이 같다.
+const CLIENT_KINDS = ['customer', 'vendor', 'freelancer', 'other'];
+const isExternalPartner = (kind) => CLIENT_KINDS.includes(kind) && kind !== 'customer';
+/** 목록 필터 ?kind=customer|partner — 그 밖의 값은 null(거르지 않음). */
+function partnerWhere(v) {
+  if (v === 'customer') return { kind: 'customer' };
+  if (v === 'partner') return { kind: { [Op.in]: CLIENT_KINDS.filter(isExternalPartner) } };
+  return null;
+}
+/** 고른 유형과 이미 있는 고객의 유형이 다르면 **바꾸지 않고 알린다** — 유형은 워크스페이스 전체 속성이다. */
+function keptKind(client, asked) {
+  if (!client) return {};
+  return { client_kind: client.kind || 'customer', ...(CLIENT_KINDS.includes(asked) && asked !== (client.kind || 'customer') ? { kind_kept: true } : {}) };
+}
+
 module.exports = {
+  isExternalPartner, partnerWhere, keptKind,
   accessKindOf, accessWhere, withAccess, canInviteClient, projectInviteQuiet, emailEditable, reactivatedStatusOf,
   projectLinkWhere, projectsByClient, liveProjectLinks, archivedClientUserIds, syncProjectClientNames,
 };

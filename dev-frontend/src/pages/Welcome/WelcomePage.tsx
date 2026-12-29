@@ -43,6 +43,7 @@ interface InviteRow {
   expires_at: string;
   expired: boolean;
   role: 'member' | 'admin' | 'client';
+  invitee_role?: 'client' | 'partner';
   project_name?: string;
 }
 
@@ -232,7 +233,7 @@ const WelcomePage: React.FC = () => {
     }
   };
 
-  const roleText = (r: InviteRow) => r.role === 'admin' ? t('invites.roleAdmin') : r.role === 'client' ? t('invites.roleClient') : t('invites.roleMember');
+  const roleText = (r: InviteRow) => r.role === 'admin' ? t('invites.roleAdmin') : r.role === 'client' ? t(r.invitee_role === 'partner' ? 'invites.rolePartner' : 'invites.roleClient') : t('invites.roleMember');
   const daysLeft = (r: InviteRow) => Math.max(0, Math.ceil((new Date(r.expires_at).getTime() - Date.now()) / DAY_MS));
 
   return (

@@ -7,17 +7,12 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import HistoryNote, { type HistoryNoteFields } from '../../components/Common/HistoryNote';
 import { lazyRetry } from '../../utils/lazyWithRetry';
 // 연결 입력 문구는 한 곳에서 온다 (화면마다 적으면 갈라진다)
-import { CONNECT_PROMPT } from '../../components/Common/connectPrompts';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { clientOptionLabel } from '../../utils/clientLabel';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import { fetchMembers } from '../../services/memberList';
 import ClientAddDrawer from '../../components/Clients/ClientAddDrawer';
 import ClientPanel from '../../components/QSale/ClientPanel';
-import PersonBasics from '../../components/People/PersonBasics';
-import { fromProjectClient } from '../../components/People/personBasics';
-import { canManageClients } from '../../components/Clients/clientPermissions';
 import { isOtherWorkspace } from '../../utils/workspaceMatch';
 import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
 import DetailFallback from '../../components/Common/DetailFallback';
@@ -34,7 +29,8 @@ import AutoSaveField, { type AutoSaveHandle } from '../../components/Common/Auto
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import ProjectCanvas from './canvas/ProjectCanvas'; // 기본 탭 — 즉시 로드(로딩 플래시 없음)
-import ProjectChatInvitePicker, { ClientChatState, ClientRoomPicker, hasPickableRooms } from './ProjectChatInvitePicker';
+import ProjectClientsCard, { type ProjectClientRow, type BizClientRow } from './ProjectClientsCard';
+import ProjectChatInvitePicker, { hasPickableRooms } from './ProjectChatInvitePicker';
 // 노트 탭 = **Q Note 본체**(문서 탭이 PostsPage 를 그대로 쓰는 것과 같은 방식, 2026-09-13).
 //   목록만 베껴 그리면 프로젝트 안에서 회의록을 만들지도 고치지도 못한다.
 const QNotePage = lazyRetry(() => import('../QNote/QNotePage'));
@@ -100,12 +96,6 @@ import {
   ConvMenuBtn,
   ConvChannel,
   ConvTitle,
-  ClientList,
-  ClientRow,
-  ClientStatusPill,
-  ClientDelBtn,
-  InviteSentAt,
-  ResendBtn,
   CloseBackdrop,
   CloseDialog,
   CloseHeader,
@@ -122,12 +112,6 @@ import {
   StatusNoteLabel,
   StatusNoteInput,
   StatusNoteHint,
-  LinkClientBar,
-  LinkClientLabel,
-  AddClientRow,
-  ClientMain, ClientSide,
-  ClientNameBtn,
-  AddClientBtn,
   Dim,
   MemberList,
   MemberRow,
@@ -200,7 +184,7 @@ interface ProjectDetail {
   my_pinned_at?: string | null;
   Business?: { id: number; name: string; brand_name?: string };
   projectMembers?: { user_id: number; role: string | null; is_pm?: boolean; User?: { id: number; name: string; display_name?: string | null }}[];
-  projectClients?: { id: number; client_id?: number | null; contact_name: string; contact_email: string | null; contact_user_id?: number | null; invite_token?: string | null; invited_at?: string | null; client_status?: string | null; company_name?: string | null; job_title?: string | null; department?: string | null; chat_rooms?: { id: number; title: string | null }[]; chat_room_on_accept?: { id: number; title: string | null } | null }[];
+  projectClients?: ProjectClientRow[];
 }
 interface Conv {
   id: number;
@@ -264,8 +248,6 @@ const ProjectDescriptionEditor = ({ projectId, initial, onSave }: {
 
 const QProjectDetailPage: React.FC = () => {
   const { t } = useTranslation('qproject');
-  const { t: tc } = useTranslation('common');   // 연결 문구 정본
-  const { t: tSale } = useTranslation('qsale');   // 고객 관계 글자(utils/clientLabel)
   const { formatDateTime } = useTimeFormat();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
@@ -318,7 +300,7 @@ const QProjectDetailPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialTab]);
   // 프로젝트 > 고객 [+ 고객 추가] — Q sale 과 같은 «초대 / 직접 관리» 폼(ClientAddDrawer, Fable 판정 3)
-  const [clientAddOpen, setClientAddOpen] = useState(false);
+  const [clientAddOpen, setClientAddOpen] = useState<'customer' | 'freelancer' | null>(null);   // 어느 칸에서 열었나 — 유형 기본값
   const [panelClientId, setPanelClientId] = useState<number | null>(null);
   const [issues, setIssues] = useState<{ id: number; body: string; author?: { id?: number; name: string }; created_at: string }[]>([]);
   const [notes, setNotes] = useState<{ id: number; body: string; visibility: string; author?: { id?: number; name: string }; created_at: string }[]>([]);
@@ -363,7 +345,7 @@ const QProjectDetailPage: React.FC = () => {
   const [mailCount, setMailCount] = useState<number | null>(null);
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [bizMembers, setBizMembers] = useState<BizMember[]>([]);
-  const [bizClients, setBizClients] = useState<{ id: number; display_name: string | null; company_name: string | null; invite_email?: string | null; status?: string | null; user?: { id: number; name: string; email: string } }[]>([]);
+  const [bizClients, setBizClients] = useState<BizClientRow[]>([]);
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [addMemberQuery, setAddMemberQuery] = useState('');
   // 방금 추가한 멤버 — 저장이 성공한 뒤에만 «채팅방에도 초대할까요?» 상자를 띄운다(2026-12-14)
@@ -419,26 +401,6 @@ const QProjectDetailPage: React.FC = () => {
   useEffect(() => {
     if (tab === 'details') loadStatusHistory();
   }, [tab, project?.status, loadStatusHistory]);
-  const [resendingIds, setResendingIds] = useState<Set<number>>(new Set());
-  const [resentIds, setResentIds] = useState<Set<number>>(new Set());
-  const [resendFailedId, setResendFailedId] = useState<number | null>(null);   // 메일이 못 나간 고객 — 버튼에 적는다
-
-  // 프로젝트 고객 초대 재발송 (대기 중인 고객만)
-  const resendProjectInvite = async (clientId: number) => {
-    if (resendingIds.has(clientId)) return;
-    setResendingIds(prev => new Set(prev).add(clientId)); setResendFailedId(null);
-    try {
-      const r = await apiFetch(`/api/projects/${projectId}/clients/${clientId}/resend-invite`, { method: 'POST' });
-      const j = await r.json();
-      if (j.success) {
-        setProject(prev => prev ? { ...prev, projectClients: (prev.projectClients || []).map(x => x.id === clientId ? { ...x, invited_at: j.data.invited_at } : x) } : prev);
-        setResentIds(prev => new Set(prev).add(clientId));
-        setTimeout(() => setResentIds(prev => { const n = new Set(prev); n.delete(clientId); return n; }), 3000);
-      } else setResendFailedId(clientId);
-    } catch { setResendFailedId(clientId); } finally {
-      setResendingIds(prev => { const n = new Set(prev); n.delete(clientId); return n; });
-    }
-  };
   const [closing, setClosing] = useState(false);
   const [loading, setLoading] = useState(true);
   // 채팅방 ⋮ 메뉴 — 연결 끊기 / 삭제 (둘 다 ConfirmDialog 후 실행)
@@ -1190,112 +1152,18 @@ const QProjectDetailPage: React.FC = () => {
             })()}
           </Card>
 
-          <Card>
-            <CardTitle>{t('section.projClients', '참여 고객')} <small>{(project.projectClients || []).length}</small></CardTitle>
-            {(project.projectClients || []).length === 0 ? <Dim>{t('clients.empty', '고객이 없습니다')}</Dim> : (
-              <ClientList>
-                {(project.projectClients || []).map(c => {
-                  const joined = !!c.contact_user_id;
-                  // 직접 관리(초대 없이 정보만) — 초대를 보낸 적이 없으니 «초대 대기»·재발송이 아니다
-                  const managedOnly = !joined && (c.client_status === 'managed' || c.client_status === 'prospect');
-                  const person = fromProjectClient(c);
-                  return (
-                    <ClientRow key={c.id} data-testid="project-client-row">
-                      <ClientMain>
-                        {c.client_id ? (
-                          <ClientNameBtn type="button" onClick={() => setPanelClientId(Number(c.client_id))}
-                            title={t('clients.openProfile', '고객 프로필 열기') as string}>
-                            {c.contact_name}
-                          </ClientNameBtn>
-                        ) : <strong><PersonName userId={c.contact_user_id} bizId={project?.business_id} name={c.contact_name} /></strong>}
-                        <PersonBasics person={person} inline />
-                        <ClientChatState joined={joined} managedOnly={managedOnly} rooms={c.chat_rooms} onAccept={c.chat_room_on_accept}
-                          canChoose={!isClient} onOpen={(id) => navigate(`/talk?conv=${id}`)}
-                          onChoose={() => setClientRoomPickFor({ pcId: c.id, clientId: c.client_id ?? null, name: c.contact_name })} />
-                        {clientRoomPickFor?.pcId === c.id && (
-                          <ClientRoomPicker key={c.id} businessId={Number(project.business_id)} projectId={projectId}
-                            projectName={project.name} pcId={c.id} clientId={c.client_id} clientName={c.contact_name}
-                            onClose={(changed) => { setClientRoomPickFor(null); if (changed) void load({ silent: true }); }} />
-                        )}
-                      </ClientMain>
-                      <ClientSide>
-                      {!joined && !managedOnly && c.invited_at && (
-                        <InviteSentAt title={t('clients.invitedAtTitle', '초대 발송 시각') as string}>
-                          {t('clients.invitedAt', { defaultValue: '{{date}} 발송', date: formatDateTime(c.invited_at) })}
-                        </InviteSentAt>
-                      )}
-                      <ClientStatusPill $joined={joined}
-                        title={(joined ? t('clients.joinedTitle', '워크스페이스 사용자로 참여 중')
-                          : managedOnly ? t('clients.managedTitle', '가입·초대 없이 정보만 관리하는 고객')
-                          : t('clients.pendingTitle', '초대 발송 — 수락 대기 중')) as string}>
-                        {joined ? t('clients.joined', '참여 중') : managedOnly ? t('clients.managed', '추가한 고객') : t('clients.pending', '초대 중')}
-                      </ClientStatusPill>
-                      {!joined && !managedOnly && c.contact_email && (
-                        <ResendBtn type="button" disabled={resendingIds.has(c.id)}
-                          onClick={() => resendProjectInvite(c.id)}>
-                          {resentIds.has(c.id)
-                            ? t('clients.resent', '발송됨')
-                            : resendingIds.has(c.id)
-                              ? t('clients.resending', '발송 중…')
-                              : resendFailedId === c.id ? t('clients.resendFailed', '못 보냄 · 다시 보내기') : t('clients.resend', '재발송')}
-                        </ResendBtn>
-                      )}
-                      <ClientDelBtn type="button" onClick={async () => {
-                        const r = await apiFetch(`/api/projects/${projectId}/clients/${c.id}`, { method: 'DELETE' });
-                        if ((await r.json()).success) {
-                          setProject(prev => prev ? { ...prev, projectClients: (prev.projectClients || []).filter(x => x.id !== c.id) } : prev);
-                        }
-                      }}>×</ClientDelBtn>
-                      </ClientSide>
-                    </ClientRow>
-                  );
-                })}
-              </ClientList>
-            )}
-            {/* 기존 워크스페이스 고객 연결 — **고객 id 로** 붙인다(이름·이메일로 다시 찾으면 계정 없는 고객이 한 줄 더 생겼다) */}
-            {(() => {
-              const joinedClientIds = new Set((project.projectClients || []).map((c) => c.client_id).filter(Boolean));
-              // 보관된 고객은 붙일 수 없다(서버 409 client_archived) — 목록에서 뺀다
-              const candidates = bizClients.filter((b) => !joinedClientIds.has(b.id) && b.status !== 'archived');
-              if (candidates.length === 0) return null;
-              return (
-                <LinkClientBar>
-                  <LinkClientLabel>{t('clients.linkExisting', '기존 고객 연결')}</LinkClientLabel>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                  <PlanQSelect
-                    size="sm" isClearable
-                    placeholder={tc(CONNECT_PROMPT.clientPick) as string}
-                    value={null}
-                    onChange={async (opt) => {
-                      const v = (opt as { value?: string } | null)?.value;
-                      if (!v) return;
-                      clientIdsBeforeAddRef.current = new Set((project.projectClients || []).map((x) => x.id));
-                      const r = await apiFetch(`/api/projects/${projectId}/clients`, {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ client_id: Number(v) }),
-                      });
-                      const j = await r.json().catch(() => null);
-                      if (j?.success) void load({ silent: true });
-                    }}
-                    options={candidates.map((c) => ({
-                      value: String(c.id),
-                      label: clientOptionLabel(`${c.display_name || c.user?.name || c.company_name || ''}${c.company_name && c.display_name ? ' · ' + c.company_name : ''}${(c.user?.email || c.invite_email) ? ' (' + (c.user?.email || c.invite_email) + ')' : ''}`, c, tSale),
-                    }))}
-                  />
-                  </div>
-                </LinkClientBar>
-              );
-            })()}
-
-            {/* 새 고객 — Q sale 고객 탭과 같은 폼(초대 / 직접 관리). 고객을 관리하는 손이 있는 사람에게만 */}
-            {canManageClients(authUser) && (
-              <AddClientRow>
-                <AddClientBtn type="button" data-testid="project-client-add" onClick={() => setClientAddOpen(true)}>
-                  {t('clients.addClient', '+ 고객 추가')}
-                </AddClientBtn>
-              </AddClientRow>
-            )}
-          </Card>
+          {/* 고객 · 외부 파트너 — 명단은 하나, 유형으로 두 칸(2026-12-29 D140) */}
+          {[false, true].map((partner) => (
+            <ProjectClientsCard key={String(partner)} partner={partner} bizClients={bizClients}
+              project={{ id: Number(projectId), name: project.name, business_id: Number(project.business_id) }}
+              rows={project.projectClients || []}
+              onRows={(fn) => setProject(prev => prev ? { ...prev, projectClients: fn(prev.projectClients || []) } : prev)}
+              reload={() => { void load({ silent: true }); }}
+              beforeAdd={() => { clientIdsBeforeAddRef.current = new Set((project.projectClients || []).map((x) => x.id)); }}
+              onOpenClient={setPanelClientId} onAdd={() => setClientAddOpen(partner ? 'freelancer' : 'customer')}
+              onOpenChat={(id) => navigate(`/talk?conv=${id}`)}
+              roomPickFor={clientRoomPickFor} setRoomPickFor={setClientRoomPickFor} />
+          ))}
 
           <Card>
             <CardTitle>{t('section.chats', '연결된 채팅방')} <small>{convs.length}</small></CardTitle>
@@ -1328,8 +1196,9 @@ const QProjectDetailPage: React.FC = () => {
           </Card></SettingsSideCol>
         </InfoBody>
           <ClientAddDrawer
-            open={clientAddOpen}
-            onClose={() => setClientAddOpen(false)}
+            open={!!clientAddOpen}
+            onClose={() => setClientAddOpen(null)}
+            prefill={clientAddOpen === 'freelancer' ? { kind: 'freelancer' } : null}
             businessId={project.business_id}
             projectId={projectId}
             onDone={() => { clientIdsBeforeAddRef.current = new Set((project.projectClients || []).map((x) => x.id)); void load({ silent: true }); }}

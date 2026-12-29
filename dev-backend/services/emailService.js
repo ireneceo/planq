@@ -557,10 +557,12 @@ function normalizeInviteMessage(raw) {
 // ★ 2026-12-08 — 초대 메일 영어판. lang = 받는 사람(계정이 있으면 그 사람 언어, 없으면 워크스페이스 기본 언어).
 const INVITE_MAIL_TEXT_EN = {
   hello: (n) => `Hi${n ? ` ${n}` : ''},`,
-  role: (kind, ctx) => (kind === 'workspace_member' ? 'as a team member.'
+  // partner(프리랜서·협력사)에게는 «고객으로» 라고 하지 않는다(2026-12-29 D140)
+  role: (kind, ctx, partner) => (kind === 'workspace_member' ? 'as a team member.'
+    : partner ? (kind === 'workspace_client' ? '' : `to work on the project <b>${escapeHtml(ctx || '')}</b>.`)
     : kind === 'workspace_client' ? 'as a client.'
       : `as a client on the project <b>${escapeHtml(ctx || '')}</b>.`),
-  lead: (inviter, ws, role) => `<b>${escapeHtml(inviter || '')}</b> invited you to the <b>${escapeHtml(ws || '')}</b> workspace ${role}`,
+  lead: (inviter, ws, role) => `<b>${escapeHtml(inviter || '')}</b> invited you to the <b>${escapeHtml(ws || '')}</b> workspace${role ? ` ${role}` : '.'}`,
   cta: 'Accept invitation',
   valid: 'This invitation link is valid for <b>30 days</b>. If this wasn\'t meant for you, you can ignore this email.',
   title: 'PlanQ invitation',
@@ -569,13 +571,13 @@ const INVITE_MAIL_TEXT_EN = {
   subjectClient: (inviter, ctx) => `${inviter || 'Someone'} invited you${ctx ? ` to ${ctx}` : ''}`,
 };
 
-function inviteEmailHtml({ workspaceName, inviterName, targetName, kind, contextName, inviteUrl, message, lang }) {
+function inviteEmailHtml({ workspaceName, inviterName, targetName, kind, contextName, inviteUrl, message, lang, partner }) {
   if (mailLang(lang) === 'en') {
     const E = INVITE_MAIL_TEXT_EN;
     const bodyEn = `
     <div style="font-size:14px;color:#64748B;margin-bottom:8px;">${escapeHtml(E.hello(targetName))}</div>
     <div style="font-size:15px;line-height:1.7;color:#0F172A;margin-bottom:8px;">
-      ${E.lead(inviterName, workspaceName, E.role(kind, contextName))}
+      ${E.lead(inviterName, workspaceName, E.role(kind, contextName, partner))}
     </div>
     ${quoteBlock(normalizeInviteMessage(message))}
     <div style="margin-top:20px;text-align:center;">
@@ -590,8 +592,8 @@ function inviteEmailHtml({ workspaceName, inviterName, targetName, kind, context
   const roleLine = kind === 'workspace_member'
     ? '에서 팀원으로 초대하셨습니다.'
     : kind === 'workspace_client'
-      ? '에 고객으로 초대하셨습니다.'
-      : `의 프로젝트 <b>${escapeHtml(contextName || '')}</b> 에 고객으로 초대하셨습니다.`;
+      ? (partner ? '에 초대하셨습니다.' : '에 고객으로 초대하셨습니다.')
+      : `의 프로젝트 <b>${escapeHtml(contextName || '')}</b> 에 ${partner ? '' : '고객으로 '}초대하셨습니다.`;
   const body = `
     <div style="font-size:14px;color:#64748B;margin-bottom:8px;">안녕하세요${targetName ? ` ${escapeHtml(targetName)}님` : ''},</div>
     <div style="font-size:15px;line-height:1.7;color:#0F172A;margin-bottom:8px;">
@@ -624,7 +626,7 @@ async function resolveRecipientLang({ email, businessId }) {
   return 'ko';
 }
 
-async function sendInviteEmail({ to, workspaceName, inviterName, targetName, kind, contextName, token, fromName, replyTo, message, lang, businessId }) {
+async function sendInviteEmail({ to, workspaceName, inviterName, targetName, kind, contextName, token, fromName, replyTo, message, lang, businessId, partner = false }) {
   if (!to) return false;
   if (!lang) lang = await resolveRecipientLang({ email: to, businessId });
   const inviteUrl = `${APP_URL}/invite/${token}`;
@@ -636,7 +638,7 @@ async function sendInviteEmail({ to, workspaceName, inviterName, targetName, kin
     : (en ? INVITE_MAIL_TEXT_EN.subjectClient(inviterName, contextName) : `${inviterName || ''}님이 ${contextName ? `${contextName} 에 ` : ''}초대했습니다`);
   return sendEmail({
     to, subject,
-    html: inviteEmailHtml({ workspaceName, inviterName, targetName, kind, contextName, inviteUrl, message, lang }),
+    html: inviteEmailHtml({ workspaceName, inviterName, targetName, kind, contextName, inviteUrl, message, lang, partner }),
     ...(member ? {} : { fromName, replyTo }),
     template: 'invite', relatedEntityType: 'invite_token',
   });

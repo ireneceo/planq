@@ -838,7 +838,9 @@
       }
     },
     "mailAll": "Email all members",
-    "announce": "Send announcement"
+    "announce": "Send announcement",
+    "partnerHint": "Freelancers and vendors can be added as external partners without using a member seat.",
+    "partnerLink": "Add external partner"
   },
   "cue": {
     "sectionTitle": "Cue Settings",

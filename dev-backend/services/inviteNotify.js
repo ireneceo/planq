@@ -59,14 +59,17 @@ async function notifyExistingInvitee(p) {
     const pending = p.kind !== 'project_client_added';
     if (pending && !p.token) return { sent: false, reason: 'no_token' };
 
+    // 프리랜서·협력사에게는 «고객으로» 라고 하지 않는다(2026-12-29 D140)
+    const partner = p.kind === 'workspace_client' && p.entityType === 'client'
+      && require('./clientAccess').isExternalPartner((await require('../models').Client.findByPk(p.entityId, { attributes: ['kind'] }))?.kind);
     const TEXT = {
       workspace_member: {
         title: (l) => (l === 'en' ? `Invitation to ${ws}` : `${ws} 워크스페이스 초대`),
         body: (l) => (l === 'en' ? `${who} invited you as a team member. Open to accept.` : `${who} 님이 팀원으로 초대했습니다. 열어서 수락하세요.`),
       },
       workspace_client: {
-        title: (l) => (l === 'en' ? `Invitation from ${ws}` : `${ws} 고객 초대`),
-        body: (l) => (l === 'en' ? `${who} invited you as a client. Open to accept.` : `${who} 님이 고객으로 초대했습니다. 열어서 수락하세요.`),
+        title: (l) => (l === 'en' ? `Invitation from ${ws}` : (partner ? `${ws} 워크스페이스 초대` : `${ws} 고객 초대`)),
+        body: (l) => (l === 'en' ? `${who} invited you${partner ? '' : ' as a client'}. Open to accept.` : `${who} 님이 ${partner ? '' : '고객으로 '}초대했습니다. 열어서 수락하세요.`),
       },
       project_client_pending: {
         title: (l) => (l === 'en' ? `Project invitation: ${proj}` : `프로젝트 초대 · ${proj}`),

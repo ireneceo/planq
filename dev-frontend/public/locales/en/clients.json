@@ -315,7 +315,15 @@
     "sourceChat": "Saving links this chat to this client.",
     "relayUseManual": "This inquiry came through a web form, so the sender is not a person. Enter the name and contact written in the message.",
     "readFromBody": "Read contact from the message",
-    "phonePlaceholder": "+1 415 555 0123"
+    "phonePlaceholder": "+1 415 555 0123",
+    "titlePartner": "Add external partner",
+    "titlePartnerInvite": "Invite external partner",
+    "modeInviteHelpPartner": "Sends an invite email. Once they sign up, you can assign them tasks and share files with them.",
+    "modeManagedHelpPartner": "No email is sent. Keep their details now and invite them any time later.",
+    "partnerNoAccount": "Without an account, they can’t be assigned tasks or reviews.",
+    "partnerToInvite": "Switch to invitation",
+    "kindKept": "Saved. This person is already registered as “{{kind}}”, so the type was kept. You can change it in their client details.",
+    "openInfo": "Open client details"
   },
   "managed": {
     "title": "Managed client",

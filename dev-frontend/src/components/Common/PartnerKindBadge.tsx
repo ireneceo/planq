@@ -19,6 +19,9 @@ export const PARTNER_KIND_META: Record<PartnerKind, { bg: string; fg: string }> 
   other: { bg: '#F1F5F9', fg: '#64748B' },
 };
 
+/** 고객 / 외부 파트너 — 화면의 단일 술어(2026-12-29 D140). customer 와 모르는 값은 고객. 서버 같은 술어는 services/clientAccess.isExternalPartner. */
+export const isExternalPartner = (kind?: string | null): boolean => !!kind && kind in PARTNER_KIND_META && kind !== 'customer';
+
 const normalizeKind = (k?: string): PartnerKind =>
   (k && k in PARTNER_KIND_META ? k : 'customer') as PartnerKind;
 

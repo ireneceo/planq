@@ -16,6 +16,7 @@ import { onSocket } from '../../services/socket';
 import PageShell from '../../components/Layout/PageShell';
 import ClientPanel from '../../components/QSale/ClientPanel';
 import ClientLink from '../../components/QSale/ClientLink';
+import SaleKindFilter, { useSaleKindFilter } from '../../components/QSale/SaleKindFilter';
 import PlanQSelect from '../../components/Common/PlanQSelect';
 // 새 노트 메뉴는 Q note 사이드바의 ＋ 와 **같은 한 벌** — 베끼지 않고 가져다 쓴다
 import { NewNoteMenu, NewSessionWrap, openQNoteWithKind } from '../../components/QNote/newNoteMenu';
@@ -28,7 +29,7 @@ import { ChipRow, FilterChip, ChipDivider, ChipRight } from '../../components/Co
 import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmentedToggle';
 import ActionButton from '../../components/Common/ActionButton';
 import LetterAvatar from '../../components/Common/LetterAvatar';
-import PartnerKindBadge from '../../components/Common/PartnerKindBadge';
+import PartnerKindBadge, { isExternalPartner } from '../../components/Common/PartnerKindBadge';
 import ClientAddDrawer from '../../components/Clients/ClientAddDrawer';
 import CardPhotoButton from '../../components/Clients/CardPhotoButton';
 import { downloadRowsAsCsv } from '../../utils/csv';
@@ -184,10 +185,11 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
     setClientAddOpen(true);
   }, [urlNew, searchParams, setSearchParams, businessId]);
 
+  const [kindFilter, setKindFilter] = useSaleKindFilter();   // 고객 / 외부 파트너(D140)
   // 상담 목록을 다시 읽게 하는 신호 — 문의를 추가하면 **그 목록에** 들어와야 한다
   const [inboxRefresh, setInboxRefresh] = useState(0);
 
-  const filters = useMemo(() => ({ q, stage, access, assignee, status: statusAxis }), [q, stage, access, assignee, statusAxis]);
+  const filters = useMemo(() => ({ q, stage, access, assignee, status: statusAxis, kind: kindFilter }), [q, stage, access, assignee, statusAxis, kindFilter]);
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
 
@@ -217,7 +219,7 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
   useEffect(() => {
     const h = window.setTimeout(() => { load({ page: 1 }); }, q ? 300 : 0);
     return () => window.clearTimeout(h);
-  }, [q, stage, access, assignee, statusAxis, load]);
+  }, [q, stage, access, assignee, statusAxis, kindFilter, load]);
 
   // 실시간 — 다른 사람이 고객을 저장·수정하면 즉시 반영 (CLAUDE.md 운영 안정성 16)
   const silentLoad = useCallback(() => { load({ silent: true, page: 1 }); }, [load]);
@@ -420,11 +422,12 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
         {/* 문의 후보에는 단계·접근·담당이 아직 없다 — 검색만 남긴다 */}
         {tab !== 'candidates' && <><FilterMoreToggle testId="sale-filter-toggle" open={filtersOpen}
           onToggle={() => setFiltersOpen((v) => { const n = !v; try { localStorage.setItem('planq.sale.filtersOpen', n ? '1' : '0'); } catch { /* private mode */ } return n; })}
-          activeCount={(stage ? 1 : 0) + (access ? 1 : 0) + (assignee ? 1 : 0) + (tab === 'clients' && statusAxis ? 1 : 0) + (tab === 'inbox' && replyOnly ? 1 : 0) + (tab === 'inbox' && !hideClosed ? 1 : 0)}
+          activeCount={(stage ? 1 : 0) + (access ? 1 : 0) + (assignee ? 1 : 0) + (tab === 'clients' && statusAxis ? 1 : 0) + (tab === 'clients' && kindFilter ? 1 : 0) + (tab === 'inbox' && replyOnly ? 1 : 0) + (tab === 'inbox' && !hideClosed ? 1 : 0)}
           label={t('list.filters', { defaultValue: '필터' }) as string} />
         {tab === 'clients' && <NoticeMailButton businessId={businessId} place="list" />}
         {/* 폰에서는 접힌다(#447) — 데스크탑·태블릿은 이 상자가 레이아웃에 끼어들지 않는다 */}
         <FilterCollapsible $open={filtersOpen}>
+        {tab === 'clients' && <SaleKindFilter value={kindFilter} onChange={setKindFilter} counts={summary?.kind_counts} />}
         <FilterSlot width={130} testId="sale-stage-filter">
           <PlanQSelect size="sm" isSearchable={false} options={stageOptions}
             aria-label={t('stage.label') as string}
@@ -554,8 +557,8 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
       ) : error ? (
         <Center>{t('error.loadFailed') as string}</Center>
       ) : items.length === 0 ? (
-        <SaleClientsEmpty filtered={!!(q.trim() || stage || access || assignee || statusAxis)} onAdd={canManage ? openClientAdd : undefined}
-          onClearFilter={() => { setQ(''); setStage(''); setAccess(''); setAssignee(''); setStatusAxis(''); }} />
+        <SaleClientsEmpty filtered={!!(q.trim() || stage || access || assignee || statusAxis || kindFilter)} onAdd={canManage ? openClientAdd : undefined}
+          onClearFilter={() => { setQ(''); setStage(''); setAccess(''); setAssignee(''); setStatusAxis(''); if (kindFilter) setKindFilter(''); }} />
       ) : (
         <>
           {/* 좁은 폭(태블릿·폰)에서는 표를 눌러 담지 않고 옆으로 민다 — 눌러 담으면 담당자 이름이 37px 로 3줄이 되고
@@ -593,7 +596,7 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
                       </NameCell>
                     </Td>
                     <Td><EmailLine title={c.email || undefined}>{c.email || '—'}</EmailLine></Td>
-                    <Td><AccessBadge $kind={c.access_kind} title={t(`access.${c.access_kind}_hint`) as string}>{t(`access.${c.access_kind}`) as string}</AccessBadge></Td>
+                    <Td><AccessBadge $kind={c.access_kind} title={t(`access.${c.access_kind}_hint`) as string}>{t(c.access_kind === 'managed' && isExternalPartner(c.kind) ? 'access.managedPartner' : `access.${c.access_kind}`) as string}</AccessBadge></Td>
                     <Td><StageBadge $stage={c.sales_stage} title={t(`stage.${c.sales_stage}_hint`) as string}>{t(`stage.${c.sales_stage}`) as string}</StageBadge></Td>
                     <Td><OneLine>{c.assigned_member?.name ? <PersonName userId={c.assigned_member.id} name={c.assigned_member.name} testId="sale-assignee-name" /> : '—'}</OneLine></Td>
                     <Td>
