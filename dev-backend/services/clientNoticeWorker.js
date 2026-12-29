@@ -99,7 +99,7 @@ async function afterFailure(noticeId, errorText) {
 }
 async function alertAdmins(noticeId, quotaHit) {
   const { User } = require('../models');
-  const { notify } = require('../routes/notifications');
+  const { notify } = require('../routes/notifications');   // notifylang-exempt: 플랫폼 관리자(우리 운영자)에게만 — 한국어로 둔다
   const admins = await User.findAll({ where: { platform_role: 'platform_admin', status: 'active' }, attributes: ['id'] });
   await Promise.all(admins.map((a) => notify({
     userId: a.id, businessId: null, eventKind: 'feedback', skipChannels: ['email'],

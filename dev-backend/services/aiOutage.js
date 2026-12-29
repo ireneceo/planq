@@ -168,6 +168,7 @@ async function sendAlert(id, expected = 0) {
       : `할 일: ${meta.label} 에서 충전해 주세요. 충전하면 저절로 다시 되고 «다시 됩니다» 알림이 갑니다. 그 뒤 관리자 화면에 새 잔액을 입력해 주세요.`,
     ...(expected > 0 ? ['', `아직 풀리지 않아 다시 알립니다 (${expected + 1}번째).`] : []),
   ];
+  // notifylang-exempt: 플랫폼 관리자(우리 운영자)에게만 — 한국어로 둔다
   await send({ title: IS_PROD() ? `[긴급] ${head}` : `[개발서버 감지] ${head}`, body: lines.join('\n'), link: meta.defaultTopup, ctaLabel: `${meta.label} 열기`, id });
   return true;
 }
@@ -182,6 +183,7 @@ async function sendRecovery(id, settled) {
   const row = await load(id);
   const { w, cause } = describe(row);
   const min = Math.max(1, Math.round(Number(row.down_sec) / 60));
+  // notifylang-exempt: 플랫폼 관리자(우리 운영자)에게만 — 한국어로 둔다
   await send({
     title: `[복구] ${w.stopped}가 다시 됩니다 — 멈춘 시간 ${min}분`,
     body: [`${cause} 로 멈췄던 ${w.works}이(가) 다시 됩니다.`, '', `· ${fmt(row.opened_at)} ~ ${fmt(row.resolved_at)}`, `· 실패 ${row.fail_count}번`].join('\n'),

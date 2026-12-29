@@ -42,6 +42,7 @@ const { resolveSubject, assertMenuWrite, fail, done } = require('./_subject');
 const { dateOnlyOf } = require('../../utils/dateOnly');
 const { serializeTaskComment } = require('../../utils/rowTimestamps');
 const { appUrl } = require('../../utils/appUrl');
+const { tr, CTA } = require('../notifyCopy');
 
 // #353 ⑤ 중요도 허용값 — models/Task.js 의 ENUM 과 **같은 순서·같은 값**이어야 한다.
 //   갈라지면 한쪽만 아는 값이 생기고, 그 값은 저장 시점에 조용히 떨어진다.
@@ -113,7 +114,7 @@ function notifyTask({ userId, task, title, action, body, ctaLabel, wsName, exclu
     return notify({
       userId, businessId: task.business_id, eventKind: 'task',
       title: finalTitle, body: body || `"${task.title}"`,
-      link: taskLink(task.id), ctaLabel: ctaLabel || '업무 보기',
+      link: taskLink(task.id), ctaLabel: ctaLabel || CTA.viewTask,
       workspaceName: wsName, tag: `task:${task.id}`,
       previewPolicy,   // 사람이 쓴 사유·댓글은 밖(푸시·메일)으로 앞 40자만(excerpt)
       skipChannels,
@@ -245,7 +246,7 @@ async function afterAssigneeChange({ task, prevAssigneeId, actorUserId, cueInstr
     if (await require('../urgentTaskNotify').notifyUrgentRequest(task, { actorUserId, wsName })) return;
     notifyTask({
       userId: next, task, wsName,
-      action: 'task_assigned', body: `"${task.title}"`, ctaLabel: '업무 보기',
+      action: 'task_assigned', body: `"${task.title}"`, ctaLabel: CTA.viewTask,
     });
   }
 }
@@ -580,7 +581,7 @@ async function moveToProject(task, actor, { projectId } = {}) {
   if (task.assignee_id && task.assignee_id !== subjectId) {
     notifyTask({
       userId: task.assignee_id, task, wsName: await workspaceName(task.business_id),
-      action: 'task_project_moved', body: `"${task.title}"`, ctaLabel: '업무 보기', skipChannels: ['email'],
+      action: 'task_project_moved', body: `"${task.title}"`, ctaLabel: CTA.viewTask, skipChannels: ['email'],
     });
   }
   audit(actor, {
@@ -1057,9 +1058,9 @@ async function afterCreate({ task, businessId, projectId, subjectId, actor, isRe
         feature: 'task', action: 'task_assigned', subject: `"${task.title}"`,
         lang: await recipientLang(task.assignee_id),
       }),
-      body: `"${task.title}"${task.due_date ? ` · 마감 ${String(task.due_date).slice(0, 10)}` : ''}`,
+      body: tr(`"${task.title}"${task.due_date ? ` · 마감 ${String(task.due_date).slice(0, 10)}` : ''}`, `"${task.title}"${task.due_date ? ` · due ${String(task.due_date).slice(0, 10)}` : ''}`),
       link: taskLink(task.id),
-      ctaLabel: '업무 보기',
+      ctaLabel: CTA.viewTask,
       workspaceName: biz?.brand_name || biz?.name || null,
       // 자기 액션이 자기 토스트로 돌아오지 않게 (경로마다 달랐던 시그니처를 여기서 통일)
       actorUserId: actor.userId,
@@ -1205,7 +1206,7 @@ async function notifyComment({ task, comment, subjectId, actor, io }) {
       // #281 — notifyMany 는 수신자마다 언어가 다르므로 titleSpec 으로 넘긴다.
       //   notify() 가 1인씩 부를 때 수신자 언어로 해석한다.
       titleSpec: { feature: 'task', action: 'task_comment_mention', subject: `"${task.title}"` },
-      body: preview, link, ctaLabel: '댓글 보기', workspaceName: wsName,
+      body: preview, link, ctaLabel: CTA.viewComment, workspaceName: wsName,
     // ★ 2026-10-05 (Irene: *"새 댓글은 왜 알림에서 내용이 안보이고 플랜큐에서 확인하라고 해?
     //   메시지처럼 댓글도 미리보기 되어야"*) — 채팅과 같은 «앞 40자»(services/outsidePreview).
     //   #407 의 걱정(긴 내용·붙여넣은 값)은 40자 자르기로 막고, 누가 무슨 얘기인지는 보이게 한다.
@@ -1233,12 +1234,12 @@ async function notifyComment({ task, comment, subjectId, actor, io }) {
   const author = await User.findByPk(subjectId, { attributes: ['email', 'name'] });
   const { getMemberDisplayName } = require('../displayName');
   const dn = await getMemberDisplayName(task.business_id, subjectId, author?.name || null).catch(() => null);
-  const authorName = dn?.name || author?.email?.split('@')[0] || '누군가';
+  const authorName = dn?.name || author?.email?.split('@')[0];
   notifyMany({
     userIds: [...recipients], businessId: task.business_id, eventKind: 'task',
     // #281 — `Q Task · 새 댓글 · {작성자} · "{업무명}"`. 첫 토큰이 기능명이라 출처가 먼저 읽힌다.
-    titleSpec: { feature: 'task', action: 'task_comment', subject: `${authorName} · "${task.title}"` },
-    body: preview, link, ctaLabel: '댓글 보기', workspaceName: wsName,
+    titleSpec: { feature: 'task', action: 'task_comment', subject: (lang) => `${authorName || tr('누군가', 'Someone')(lang)} · "${task.title}"` },
+    body: preview, link, ctaLabel: CTA.viewComment, workspaceName: wsName,
     // ★ 2026-10-05 (Irene: *"새 댓글은 왜 알림에서 내용이 안보이고 플랜큐에서 확인하라고 해?
     //   메시지처럼 댓글도 미리보기 되어야"*) — 채팅과 같은 «앞 40자»(services/outsidePreview).
     //   #407 의 걱정(긴 내용·붙여넣은 값)은 40자 자르기로 막고, 누가 무슨 얘기인지는 보이게 한다.
@@ -1309,7 +1310,7 @@ async function ack(task, actor) {
     userId: task.request_by_user_id || task.created_by,
     task, wsName: await workspaceName(task.business_id), excludeUserId: actor.userId,
     action: 'task_ack',
-    ctaLabel: '업무 보기',
+    ctaLabel: CTA.viewTask,
   });
   return done(task);
 }
@@ -1485,7 +1486,7 @@ async function complete(task, actor) {
     userId: requesterDone,
     task, wsName: wsNameDone, excludeUserId: actor.userId,
     action: 'task_completed',
-    ctaLabel: '결과 확인',
+    ctaLabel: CTA.viewResult,
   });
   notifyWatchersCompleted(task, actor.userId, wsNameDone);
   return done(task);
@@ -1602,21 +1603,21 @@ async function approve(task, actor, { note = null } = {}) {
       task, wsName, excludeUserId: actor.userId,
       // ★ «완료» 가 아니라 «컨펌 승인» — 진짜 완료 알림은 담당자가 «최종 완료» 를 누를 때(complete) 한 번.
       //   옛: 여기서도 task_completed 라 요청자(고객)가 «완료» 를 두 번 받았다(2026-11-06 Irene «완료했는데 또 다시 뜸»).
-      action: 'task_approved', ctaLabel: '업무 보기',
-      body: `"${task.title}" — 컨펌이 끝났습니다(담당자 마무리 대기)`,
+      action: 'task_approved', ctaLabel: CTA.viewTask,
+      body: tr(`"${task.title}" — 컨펌이 끝났습니다(담당자 마무리 대기)`, `"${task.title}" — approved (waiting for the assignee to finish)`),
     });
     notifyTask({
       userId: task.assignee_id, task, wsName, excludeUserId: actor.userId,
       action: 'task_approved',
-      body: `"${task.title}" — 컨펌이 끝났습니다. 내용을 확인하고 마무리해 주세요`,
-      ctaLabel: '마무리하기',
+      body: tr(`"${task.title}" — 컨펌이 끝났습니다. 내용을 확인하고 마무리해 주세요`, `"${task.title}" — approved. Please check it and finish the task`),
+      ctaLabel: tr('마무리하기', 'Finish task'),
     });
   } else {
     notifyTask({
       userId: task.assignee_id, task, wsName, excludeUserId: actor.userId,
       action: 'task_approved',
-      body: `"${task.title}" — 다른 컨펌자 대기 중`,
-      ctaLabel: '업무 보기',
+      body: tr(`"${task.title}" — 다른 컨펌자 대기 중`, `"${task.title}" — waiting for other reviewers`),
+      ctaLabel: CTA.viewTask,
     });
   }
   return done({ task, newStatus });
@@ -1675,7 +1676,7 @@ async function requestRevision(task, actor, { note } = {}) {
     // 2026-10-21 (Irene: *"Q task 알림 중 PlanQ에서 내용을 확인하세요 라고 오는게 있어 … 내용 요약이 나오는게 기본"*)
     //   — 댓글·채팅과 같은 «앞 40자»(services/outsidePreview). 옛 internal_only 는 중립 문구만 보냈다.
     previewPolicy: 'excerpt',
-    ctaLabel: '수정 시작',
+    ctaLabel: CTA.startRevision,
   });
   // 함께 하는 사람에게도 — 같이 한 일이 되돌아왔다(2026-12-05 설계 2.3). 담당·행위자와 겹치면 한 통.
   try {
@@ -2046,8 +2047,8 @@ async function addReviewer(task, actor, { userId } = {}) {
     userId, task, wsName: await workspaceName(task.business_id), excludeUserId: actor.userId,
     // #281 — 제목 규약. 지금 검토 라운드면 '컨펌 요청', 아니면 '컨펌자 지정'.
     action: isActive ? 'task_review_request' : 'task_reviewer_added',
-    body: isActive ? `"${task.title}" 검토를 요청받았습니다` : `"${task.title}"`,
-    ctaLabel: isActive ? '검토하기' : '업무 보기',
+    body: isActive ? tr(`"${task.title}" 검토를 요청받았습니다`, `You were asked to review "${task.title}"`) : `"${task.title}"`,
+    ctaLabel: isActive ? CTA.review : CTA.viewTask,
   });
 
   // 컨펌자 추가 = 책임선 변경 → 감사
@@ -2270,7 +2271,7 @@ async function addWatcher(task, actor, { userId } = {}) {
   broadcastTask(task, 'task:updated', actor.userId);
   notifyTask({
     userId: uid, task, wsName: await workspaceName(task.business_id), excludeUserId: actor.userId,
-    action: 'task_watcher_added', body: `"${task.title}"`, ctaLabel: '업무 보기',
+    action: 'task_watcher_added', body: `"${task.title}"`, ctaLabel: CTA.viewTask,
   });
   audit(actor, {
     action: 'task.watcher_add', targetType: 'task', targetId: task.id, businessId: task.business_id,
@@ -2312,7 +2313,7 @@ async function notifyWatchersCompleted(task, actorUserId, wsName) {
     const ids = (await activeWatcherIds(task)).filter((id) => !skip.has(id));
     if (!ids.length) return;
     const name = wsName === undefined ? await workspaceName(task.business_id) : wsName;
-    for (const id of ids) notifyTask({ userId: id, task, wsName: name, action: 'task_completed', ctaLabel: '결과 확인' });
+    for (const id of ids) notifyTask({ userId: id, task, wsName: name, action: 'task_completed', ctaLabel: CTA.viewResult });
   } catch (e) { console.warn('[notify watchers completed]', e.message); }
 }
 

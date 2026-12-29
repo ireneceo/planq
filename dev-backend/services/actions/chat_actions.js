@@ -196,7 +196,7 @@ async function postChatMessage(prep, o = {}) {
     const { notifyMany } = require('../../routes/notifications');
     const biz = await Business.findByPk(conv.business_id, { attributes: ['name', 'brand_name'] });
     const wsName = biz?.brand_name || biz?.name || null;
-    const { attachmentBody } = require('../outsidePreview');
+    const { attachmentBody } = require('../outsidePreview'); const { tr, CTA } = require('../notifyCopy');
     const attachHint = (!cleaned && attachmentBody(attachKind, attachCount, 'ko')) ? { kind: attachKind, count: attachCount } : null;
     const previewBody = secret
       ? (lang) => chatSecret.secretPreview({ content: cleaned }, lang)   // 값은 원래 여기 없다 — 빈 알림 대신 «🔒 비밀값 · 설명»(FIX 6)
@@ -209,7 +209,7 @@ async function postChatMessage(prep, o = {}) {
     const { getMemberDisplayName } = require('../displayName');
     const senderDisp = await getMemberDisplayName(conv.business_id, senderId, senderUser?.name);
     const senderName = senderDisp.name || 'PlanQ';
-    const convTitle = conv.title || conv.display_name || '대화';
+    const convTitle = conv.title || conv.display_name;
 
     const mentioned = await resolveVisibleMentions(conv, cleaned, senderId);
 
@@ -229,8 +229,8 @@ async function postChatMessage(prep, o = {}) {
     if (mentioned.length > 0) {
       notifyMany({
         userIds: mentioned, businessId: conv.business_id, eventKind: 'mention',
-        titleSpec: { feature: 'chat', action: 'chat_mention', subject: convTitle },
-        body: previewBody, link, ctaLabel: '대화 보기', workspaceName: wsName,
+        titleSpec: { feature: 'chat', action: 'chat_mention', subject: (lang) => convTitle || tr('대화', 'Conversation')(lang) },
+        body: previewBody, link, ctaLabel: CTA.viewChat, workspaceName: wsName,
         // ★ #407 — 채팅 본문은 울타리 안에만. 메일·푸시엔 앞 40자만(2026-09-20 Irene 결정 `excerpt`).
         previewPolicy: 'excerpt',
         tag: `conv:${conv.id}`,
@@ -240,8 +240,8 @@ async function postChatMessage(prep, o = {}) {
     if (plainRecipients.length > 0) {
       notifyMany({
         userIds: plainRecipients, businessId: conv.business_id, eventKind: 'message',
-        titleSpec: { feature: 'chat', action: 'chat_message', subject: `${senderName} · ${convTitle}` },
-        body: previewBody, link, ctaLabel: '대화 보기', workspaceName: wsName,
+        titleSpec: { feature: 'chat', action: 'chat_message', subject: (lang) => `${senderName} · ${convTitle || tr('대화', 'Conversation')(lang)}` },
+        body: previewBody, link, ctaLabel: CTA.viewChat, workspaceName: wsName,
         previewPolicy: 'excerpt',
         tag: `conv:${conv.id}`,
         entityType: 'conversation', entityId: conv.id,

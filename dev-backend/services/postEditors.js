@@ -11,6 +11,7 @@
 const { Post, PostEditor, User } = require('../models');
 const { canReadPost, canManagePostEditors, isActiveWorkspaceMember } = require('./postAccess');
 const { getMemberDisplayName } = require('./displayName');
+const { tr, CTA } = require('./notifyCopy');
 
 const fail = (code, http) => ({ ok: false, code, http });
 
@@ -55,14 +56,14 @@ async function notifyAdded({ post, userId, actorId, io }) {
   const actor = await User.findByPk(actorId, { attributes: ['id', 'name'] });
   const actorName = await nameOf(post.business_id, actorId, actor?.name || '');
   const common = {
-    businessId: post.business_id, link: `/docs?post=${post.id}`, ctaLabel: '문서 열기',
+    businessId: post.business_id, link: `/docs?post=${post.id}`, ctaLabel: CTA.openDoc,
     skipChannels: ['email'], suppressEscalation: true,
     actorUserId: actorId, entityType: 'post', entityId: post.id, ioApp: io,
   };
   if (userId !== actorId) {
     notifyMany({ ...common, userIds: [userId], eventKind: 'doc_editor',
       titleSpec: { feature: 'docs', action: 'doc_editor_added', subject: `"${post.title}"` },
-      body: `${actorName} 님이 이 문서의 공동 편집자로 지정했어요.` })
+      body: tr(`${actorName} 님이 이 문서의 공동 편집자로 지정했어요.`, `${actorName} made you a co-editor of this document.`) })
       .catch((e) => console.warn('[notify doc_editor]', e.message));
   }
   // 작성자가 아닌 사람(owner·admin)이 넣었으면 작성자도 안다 — 조용한 백도어가 아니게.
@@ -70,7 +71,7 @@ async function notifyAdded({ post, userId, actorId, io }) {
     const who = await nameOf(post.business_id, userId, (await User.findByPk(userId, { attributes: ['name'] }))?.name || '');
     notifyMany({ ...common, userIds: [post.author_id], eventKind: 'doc_editor',
       titleSpec: { feature: 'docs', action: 'doc_editor_added_by_other', subject: `"${post.title}"` },
-      body: `${actorName} 님이 ${who} 님을 공동 편집자로 지정했어요.` })
+      body: tr(`${actorName} 님이 ${who} 님을 공동 편집자로 지정했어요.`, `${actorName} made ${who} a co-editor.`) })
       .catch((e) => console.warn('[notify doc_editor author]', e.message));
   }
 }

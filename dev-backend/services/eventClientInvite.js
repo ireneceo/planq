@@ -10,6 +10,7 @@
 //   원장 = calendar_event_attendees.invite_mail_* (같은 주소 × 같은 지문은 다시 안 보냄) + EmailLog + 감사.
 const crypto = require('crypto');
 const { Op } = require('sequelize');
+const { isEn } = require('./notifyCopy');
 
 const M = () => require('../models');
 const MAIL_PER_HOUR = 30;      // 사용자당 1시간 고객 메일 상한
@@ -51,18 +52,18 @@ async function clientInviteTargets(businessId, clientIds) {
       order: [['id', 'DESC']], attributes: ['contact_email', 'locale'],
     });
     if (link && validEmail(normEmail(link.contact_email))) {
-      out.push({ client_id: c.id, name, email: normEmail(link.contact_email), via: 'guest_link', reason: null, locale: link.locale === 'en' ? 'en' : 'ko' });
+      out.push({ client_id: c.id, name, email: normEmail(link.contact_email), via: 'guest_link', reason: null, locale: isEn(link.locale) ? 'en' : 'ko' });
       continue;
     }
     if (c.user_id) {
       const u = await User.findByPk(c.user_id, { attributes: ['email', 'is_guest', 'language'] });
       if (u && !u.is_guest && validEmail(normEmail(u.email))) {
-        out.push({ client_id: c.id, name, email: normEmail(u.email), via: 'account', reason: null, locale: u.language === 'en' ? 'en' : 'ko' });
+        out.push({ client_id: c.id, name, email: normEmail(u.email), via: 'account', reason: null, locale: isEn(u.language) ? 'en' : 'ko' });
         continue;
       }
     }
     if (validEmail(normEmail(c.invite_email))) {
-      out.push({ client_id: c.id, name, email: normEmail(c.invite_email), via: 'invite_email', reason: null, locale: 'ko' });
+      out.push({ client_id: c.id, name, email: normEmail(c.invite_email), via: 'invite_email', reason: null, locale: await require('./emailService').resolveRecipientLang({ email: normEmail(c.invite_email), businessId }) });
       continue;
     }
     out.push({ client_id: c.id, name, email: null, via: null, reason: 'no_email', locale: 'ko' });

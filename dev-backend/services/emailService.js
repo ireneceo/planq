@@ -2284,7 +2284,7 @@ module.exports = {
   sendSurveyInviteEmail,
   sendInvoiceEmail, sendPaymentReminderEmail, sendReceiptIssuedEmail, sendReceiptCorrectionEmail, sendVerificationCodeEmail,
   sendUnreadNotificationEmail,
-  sendGuestVerifyCodeEmail, sendGuestReplyNotifyEmail, sendGuestBookingEmail, sendGuestLinkEmail,
+  resolveRecipientLang, sendGuestVerifyCodeEmail, sendGuestReplyNotifyEmail, sendGuestBookingEmail, sendGuestLinkEmail,
   sendWorkspaceInquiryAckEmail,
   sendBillingInstructionEmail,
   sendInquiryReceivedEmail,

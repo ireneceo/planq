@@ -945,7 +945,7 @@ router.put('/:id', authenticateToken, async (req, res, next) => {
       //   ★ 전이는 이미 커밋됐다. 알림 실패가 완료 처리를 되돌리지 않는다(fire-and-forget + 로그).
       setImmediate(async () => {
         try {
-          const { notifyMany } = require('./notifications');
+          const { notifyMany } = require('./notifications'); const { tr, CTA } = require('../services/notifyCopy');
           const [members, clients] = await Promise.all([
             ProjectMember.findAll({ where: { project_id: project.id }, attributes: ['user_id'], raw: true }),
             ProjectClient.findAll({ where: { project_id: project.id }, attributes: ['contact_user_id'], raw: true }),
@@ -959,10 +959,10 @@ router.put('/:id', authenticateToken, async (req, res, next) => {
               userIds: staffIds,
               businessId: project.business_id,
               eventKind: 'system',
-              title: `프로젝트 완료 — ${project.name}`,
-              body: '연결된 대화방은 보관함으로 옮겨졌어요. 내용은 그대로 볼 수 있습니다.',
+              title: tr(`프로젝트 완료 — ${project.name}`, `Project completed — ${project.name}`),
+              body: tr('연결된 대화방은 보관함으로 옮겨졌어요. 내용은 그대로 볼 수 있습니다.', 'Its conversations were moved to the archive. You can still read everything.'),
               link: `/projects/p/${project.id}`,
-              ctaLabel: '프로젝트 보기',
+              ctaLabel: CTA.viewProject,
               entityType: 'project', entityId: project.id,
               actorUserId: req.user.id,
               excludeUserId: req.user.id,   // 완료를 누른 본인에게는 보내지 않는다
@@ -976,10 +976,10 @@ router.put('/:id', authenticateToken, async (req, res, next) => {
               userIds: clientIds,
               businessId: project.business_id,
               eventKind: 'system',
-              title: `프로젝트가 완료되었습니다 — ${project.name}`,
-              body: '그동안 함께해 주셔서 감사합니다. 지난 기록은 계속 확인하실 수 있어요.',
+              title: tr(`프로젝트가 완료되었습니다 — ${project.name}`, `Your project is complete — ${project.name}`),
+              body: tr('그동안 함께해 주셔서 감사합니다. 지난 기록은 계속 확인하실 수 있어요.', 'Thank you for working with us. You can still view past records.'),
               link: `/projects/p/${project.id}`,
-              ctaLabel: '프로젝트 보기',
+              ctaLabel: CTA.viewProject,
               entityType: 'project', entityId: project.id,
               actorUserId: req.user.id,
               excludeUserId: req.user.id,

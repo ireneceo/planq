@@ -29,7 +29,6 @@ router.post('/:id/guest-links/:linkId/email', authenticateToken, // audit-exempt
       if (!conv) return errorResponse(res, 'not_found', 404);
       const r = await sendGuestLinkMail({
         link, url: urlForSharedLink(link), conv, businessId: project.business_id, userId: req.user.id,
-        locale: req.body?.locale === 'en' ? 'en' : 'ko',
         expectEmail: typeof req.body?.expect_email === 'string' ? req.body.expect_email : null,
       });
       if (!r.ok) return errorResponse(res, r.code, r.status);

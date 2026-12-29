@@ -5,6 +5,7 @@
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
 const { WorkspaceJoinRequest, BusinessMember, Business, User } = require('../models');
+const { tr } = require('./notifyCopy');
 
 const DAY_MS = 86400000;
 const PENDING_MS = DAY_MS * 14;       // 대기 14일
@@ -88,8 +89,8 @@ async function createOrReapply({ businessId, user, source, message, io, actorReq
   for (const uid of managers) {
     notify({
       userId: uid, businessId, eventKind: 'invite',
-      title: '참여 신청이 왔습니다', body: `${user.name || ''} (${user.email || ''})`,
-      link: '/business/members?tab=requests', ctaLabel: '참여 신청 보기', workspaceName: wsName,
+      title: tr('참여 신청이 왔습니다', 'New request to join'), body: `${user.name || ''} (${user.email || ''})`,
+      link: '/business/members?tab=requests', ctaLabel: tr('참여 신청 보기', 'View request'), workspaceName: wsName,
       actorUserId: user.id, entityType: 'workspace_join_request', entityId: row.id, ioApp: io,
     }).catch((e) => console.warn('[join notify managers]', e.message));
   }
@@ -167,7 +168,7 @@ async function approve({ businessId, requestId, role, approver, io, actorReq }) 
   const { notify } = require('../routes/notifications');
   notify({
     userId: row.user_id, businessId, eventKind: 'invite',
-    title: `${wsName} 참여가 승인됐어요`, body: '', link: '/dashboard', ctaLabel: '들어가기', workspaceName: wsName,
+    title: tr(`${wsName} 참여가 승인됐어요`, `You can now join ${wsName}`), body: '', link: '/dashboard', ctaLabel: tr('들어가기', 'Open'), workspaceName: wsName,
     actorUserId: approver.id, entityType: 'workspace_join_request', entityId: row.id, ioApp: io,
   }).catch((e) => console.warn('[join notify approve]', e.message));
   emitSignal(io, `user:${row.user_id}`, 'join_request:decided', { id: row.id, business_id: businessId, status: 'approved' });
@@ -195,7 +196,7 @@ async function reject({ businessId, requestId, note, approver, io, actorReq }) {
   // 아직 그 워크스페이스 사람이 아니다 — 범위 없는 알림(inviteNotify 와 같은 규칙)
   notify({
     userId: row.user_id, businessId: null, eventKind: 'invite',
-    title: `${wsName} 참여가 승인되지 않았어요`, body: n || '', link: '/welcome', ctaLabel: '시작하기',
+    title: tr(`${wsName} 참여가 승인되지 않았어요`, `Your request to join ${wsName} was not approved`), body: n || '', link: '/welcome', ctaLabel: tr('시작하기', 'Get started'),
     actorUserId: approver.id, entityType: 'workspace_join_request', entityId: row.id, ioApp: io,
   }).catch((e) => console.warn('[join notify reject]', e.message));
   emitSignal(io, `user:${row.user_id}`, 'join_request:decided', { id: row.id, business_id: businessId, status: 'rejected' });

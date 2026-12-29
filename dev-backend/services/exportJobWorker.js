@@ -11,6 +11,7 @@ const { ExportJob, File, Document, Post, BusinessStorageUsage } = require('../mo
 const exportRoutes = require('../routes/export');
 const notifications = require('../routes/notifications');
 const planEngine = require('./plan');
+const { tr } = require('./notifyCopy');
 
 const UPLOAD_DIR = exportRoutes.UPLOAD_DIR || path.join(__dirname, '..', 'uploads');
 const EXPORT_DIR = path.join(UPLOAD_DIR, 'exports');
@@ -457,22 +458,23 @@ async function processExport(job) {
 async function notifyDone(job, ok) {
   try {
     const confSkipped = ok ? Number(job.result?.confidential_skipped || 0) : 0;
-    const confTail = confSkipped > 0 ? ` 기밀 자료 ${confSkipped}건은 대표·관리자만 내보낼 수 있어 빠졌습니다.` : '';
+    const conf = confSkipped > 0 ? { ko: ` 기밀 자료 ${confSkipped}건은 대표·관리자만 내보낼 수 있어 빠졌습니다.`, en: ` ${confSkipped} confidential item(s) were left out because only owners and admins can export them.` } : { ko: '', en: '' };
+    const retry = tr('잠시 후 다시 시도해주세요.', 'Please try again in a moment.');
     // 개인 내보내기·자료 이동은 «내 데이터» 화면으로 — 범위 없이 열면 워크스페이스 백업 화면(관리자 전용)이었다(2026-12-14 알림 링크 점검)
     const link = job.scope === 'workspace' ? '/settings/data-export' : '/settings/data-export?scope=personal';
     if (job.kind === 'transfer') {
       await notifications.notify({
         userId: job.user_id, businessId: job.business_id, eventKind: 'feedback',
-        title: ok ? '자료 이동 완료' : '자료 이동 실패',
-        body: ok ? `파일 ${job.result?.files_copied || 0}건·문서 ${(job.result?.documents_copied || 0) + (job.result?.qnote_copied || 0)}건 처리됐어요.${confTail}` : '잠시 후 다시 시도해주세요.',
+        title: ok ? tr('자료 이동 완료', 'Data transfer complete') : tr('자료 이동 실패', 'Data transfer failed'),
+        body: ok ? tr(`파일 ${job.result?.files_copied || 0}건·문서 ${(job.result?.documents_copied || 0) + (job.result?.qnote_copied || 0)}건 처리됐어요.${conf.ko}`, `Files: ${job.result?.files_copied || 0} · Documents: ${(job.result?.documents_copied || 0) + (job.result?.qnote_copied || 0)} processed.${conf.en}`) : retry,
         link, tag: `exportjob-${job.id}`, entityType: 'export_job', entityId: job.id,
         ioApp: global.__io || null,
       });
     } else {
       await notifications.notify({
         userId: job.user_id, businessId: job.business_id, eventKind: 'feedback',
-        title: ok ? (job.scope === 'workspace' ? '워크스페이스 백업 준비 완료' : '내보내기 준비 완료') : '내보내기 실패',
-        body: ok ? `설정 > 데이터 내보내기에서 다운로드하세요 (30일간 유효).${job.scope === 'workspace' ? '' : confTail}` : '잠시 후 다시 시도해주세요.',
+        title: ok ? (job.scope === 'workspace' ? tr('워크스페이스 백업 준비 완료', 'Workspace backup ready') : tr('내보내기 준비 완료', 'Export ready')) : tr('내보내기 실패', 'Export failed'),
+        body: ok ? tr(`설정 > 데이터 내보내기에서 다운로드하세요 (30일간 유효).${job.scope === 'workspace' ? '' : conf.ko}`, `Download it from Settings > Data export (valid for 30 days).${job.scope === 'workspace' ? '' : conf.en}`) : retry,
         link, tag: `exportjob-${job.id}`, entityType: 'export_job', entityId: job.id,
         ioApp: global.__io || null,
       });

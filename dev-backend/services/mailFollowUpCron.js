@@ -198,7 +198,7 @@ async function runMailFollowUpCron(now = new Date(), ioApp = null) {
           eventKind: 'mail_followup',
           // 제목은 **수신자 언어**로 만들어진다(titleSpec 규약 — 운영 #281). 받는 사람·메일 제목을 싣는다.
           titleSpec: { feature: 'mail', action: 'mail_awaiting_reply', subject: titleSubject(toLabel, t.subject, null) },
-          title: `답장 없음 — ${titleSubject(toLabel, t.subject, 'ko')}`,   // titleSpec 이 해석되지 않을 때의 대비
+          title: `답장 없음 — ${titleSubject(toLabel, t.subject, 'ko')}`,   // notifylang-exempt: titleSpec 이 해석되지 않을 때의 대비
           body: (lang) => followUpBody({ lang, to: toLabel, sentAt, days: it.days, fromAddr }),
           // 그 메일로 바로 — 메일 화면이 ?thread= 를 열고, 다른 워크스페이스 것이면 전환 안내(findOtherWorkspaceOf)
           link: `/mail?thread=${t.id}`,

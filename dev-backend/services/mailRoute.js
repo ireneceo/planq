@@ -124,7 +124,7 @@ async function reportRelayDown(reason) {
     const { notify } = require('../routes/notifications');
     const { User } = require('../models');
     const admins = await User.findAll({ where: { platform_role: 'platform_admin' }, attributes: ['id'] });
-    for (const u of admins) {
+    for (const u of admins) {   // notifylang-exempt: 플랫폼 관리자(우리 운영자)에게만 — 한국어로 둔다
       await notify({
         userId: u.id, businessId: null, eventKind: 'system',
         title: '메일 한국 중계 서버에 연결할 수 없음',

@@ -10,6 +10,7 @@ const {
   AttendanceFixRequest, AttendanceDay, AttendanceEvent, Business, BusinessMember, User,
 } = require('../models');
 const A = require('./attendanceTransition');
+const { tr } = require('./notifyCopy');
 const { ymd, addDaysStr, startOfDayInTz } = require('../utils/datetime');
 const { sequelize } = require('../config/database');
 
@@ -199,15 +200,15 @@ async function submit({ day, userId, origin, events, reason, before: beforeOverr
   // 알림 — 끔 모드: 정정 창(manual)만 관리자에게(매일 생기는 묻는 창 수정은 목록에만) · 켬 모드: 대기가 생기면 관리자에게.
   if (origin === 'manual' || needApproval) {
     const me = await require('./displayName').getMemberDisplayNameByUser(businessId, userId).catch(() => null);
-    const name = me?.name || '멤버';
+    const name = me?.name;
     // 받는 사람 = 결재자 판정 한 곳(services/approvers 'attendance_fix') — 지정 없음이면 대표·관리자 전원(옛 동작).
     const targets = (await require('./approvers').resolver(businessId, 'attendance_fix')).targets(userId);
     for (const m of targets) {
       if (m === userId) continue;
       await notifyOne({
         userId: m, businessId, actorUserId: userId, requestId: request.id, workDate, ioApp,
-        title: needApproval ? '근태 수정 승인 요청' : '근태 기록 정정',
-        body: `${name} 님 ${workDate} — ${String(reason).slice(0, 120)}`,
+        title: needApproval ? tr('근태 수정 승인 요청', 'Attendance change needs approval') : tr('근태 기록 정정', 'Attendance record corrected'),
+        body: tr(`${name || '멤버'} 님 ${workDate} — ${String(reason).slice(0, 120)}`, `${name || 'A member'} · ${workDate} — ${String(reason).slice(0, 120)}`),
       });
     }
   }
@@ -275,7 +276,7 @@ async function approve({ businessId, id, actorUserId, decideNote, ioApp, isPlatf
   if (r.user_id !== actorUserId) {
     await notifyOne({
       userId: r.user_id, businessId, actorUserId, requestId: r.id, workDate: ymd(r.work_date), ioApp,
-      title: '근태 수정이 승인됐어요', body: `${ymd(r.work_date)}`, link: '/attendance',
+      title: tr('근태 수정이 승인됐어요', 'Your attendance change was approved'), body: `${ymd(r.work_date)}`, link: '/attendance',
     });
   }
   return { request: r, day: updated };
@@ -294,7 +295,7 @@ async function reject({ businessId, id, actorUserId, decideNote, ioApp, isPlatfo
   emitFix(r.id, [r.user_id, ...(await managerIds(businessId))]);
   await notifyOne({
     userId: r.user_id, businessId, actorUserId, requestId: r.id, workDate: ymd(r.work_date), ioApp,
-    title: '근태 수정이 반려됐어요', body: `${ymd(r.work_date)} — ${r.decide_note}`, link: '/attendance',
+    title: tr('근태 수정이 반려됐어요', 'Your attendance change was declined'), body: `${ymd(r.work_date)} — ${r.decide_note}`, link: '/attendance',
   });
   return { request: r };
 }

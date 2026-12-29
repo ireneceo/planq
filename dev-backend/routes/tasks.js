@@ -2,6 +2,7 @@ const express = require('express');
 const { writeAudit, logAudit, auditDiff } = require('../services/auditService');
 const { Op, fn, col, literal } = require('sequelize');
 const { appUrl } = require('../utils/appUrl');
+const { tr, CTA } = require('../services/notifyCopy');
 const router = express.Router();
 // 공개 링크 — 워크스페이스가 지워졌으면 이 라우터의 모든 :token 주소(하위 PDF·다운로드 포함)가 닫힌다(services/shareOpenable).
 router.param('token', (req, res, next, token) => {
@@ -1805,7 +1806,7 @@ router.put('/by-business/:businessId/:id', authenticateToken, async (req, res, n
             notify({
               userId: requesterId, businessId: task.business_id, eventKind: 'task',
               titleSpec: { feature: 'task', action: 'task_completed', subject: `"${task.title}"` }, body: `"${task.title}"`,
-              link: taskLink, ctaLabel: '결과 확인', workspaceName: wsName,
+              link: taskLink, ctaLabel: CTA.viewResult, workspaceName: wsName,
             }).catch((e) => console.warn('[notify completed]', e.message));
           }
           taskActions.notifyWatchersCompleted(task, req.user.id, wsName);   // 참조자에게도(행동 계층 complete 와 같은 함수)
@@ -1817,8 +1818,8 @@ router.put('/by-business/:businessId/:id', authenticateToken, async (req, res, n
           });
           notifyMany({
             userIds: reviewers.map((r) => r.user_id), businessId: task.business_id, eventKind: 'task',
-            titleSpec: { feature: 'task', action: 'task_review_request', subject: `"${task.title}"` }, body: `"${task.title}" 검토를 요청받았습니다.`,
-            link: taskLink, ctaLabel: '검토하기', workspaceName: wsName,
+            titleSpec: { feature: 'task', action: 'task_review_request', subject: `"${task.title}"` }, body: tr(`"${task.title}" 검토를 요청받았습니다.`, `You were asked to review "${task.title}".`),
+            link: taskLink, ctaLabel: CTA.review, workspaceName: wsName,
             excludeUserId: req.user.id,
           }).catch((e) => console.warn('[notify reviewing]', e.message));
         }
@@ -1827,7 +1828,7 @@ router.put('/by-business/:businessId/:id', authenticateToken, async (req, res, n
           notify({
             userId: task.assignee_id, businessId: task.business_id, eventKind: 'task',
             titleSpec: { feature: 'task', action: 'task_revision', subject: `"${task.title}"` }, body: `"${task.title}"` ,
-            link: taskLink, ctaLabel: '수정 시작', workspaceName: wsName,
+            link: taskLink, ctaLabel: CTA.startRevision, workspaceName: wsName,
           }).catch((e) => console.warn('[notify revision]', e.message));
         }
         // #206 보류 / 외부컨펌 / 해제 → 담당자 + 의뢰자 (§13. 드롭다운 경로도 알림이 나가야 한다)
@@ -1852,7 +1853,7 @@ router.put('/by-business/:businessId/:id', authenticateToken, async (req, res, n
             // 보류 사유는 사람이 쓴 글이다 — 밖(푸시·메일)으로는 앞 40자만(2026-10-21, 댓글·채팅과 같은 규칙.
             //   옛 internal_only 는 «PlanQ 에서 내용을 확인하세요» 만 보냈다).
             previewPolicy: task.hold_reason ? 'excerpt' : undefined,
-            link: taskLink, ctaLabel: '업무 보기', workspaceName: wsName,
+            link: taskLink, ctaLabel: CTA.viewTask, workspaceName: wsName,
             excludeUserId: req.user.id,
           }).catch((e) => console.warn('[notify hold]', e.message));
         }

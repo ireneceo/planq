@@ -25,6 +25,7 @@ async function isBizAlive(businessId) {
 /** routes/invites.js 에서 옮겼다(동작 무변경) + business_id 를 같이 돌려준다. */
 // 초대 화면 문구용 — 원래 유형(kind)은 내보내지 않고 둘 중 하나만(2026-12-29 D140)
 const inviteeRoleOf = (client) => (require('./clientAccess').isExternalPartner(client?.kind) ? 'partner' : 'client');
+const { tr } = require('./notifyCopy');
 
 async function resolveInviteToken(token) {
   if (!token) return null;
@@ -462,11 +463,11 @@ async function notifyInviterOnAccept(inviterUserId, projectId, kind, accepterUse
     const biz = await Business.findByPk(businessId, { attributes: ['name', 'brand_name'] });
     wsName = biz?.brand_name || biz?.name || null;
   }
-  const accepterLabel = accepter?.name || accepter?.email || '초대받은 사용자';
+  const who = accepter?.name || accepter?.email;
   const titleMap = {
-    workspace_member: '초대한 멤버가 가입했습니다',
-    workspace_client: '초대한 고객이 가입했습니다',
-    project_client: '프로젝트 고객이 초대를 수락했습니다',
+    workspace_member: tr('초대한 멤버가 가입했습니다', 'The member you invited has joined'),
+    workspace_client: tr('초대한 고객이 가입했습니다', 'The client you invited has joined'),
+    project_client: tr('프로젝트 고객이 초대를 수락했습니다', 'A project client accepted your invitation'),
   };
   // 고객 관리는 Q sale 하나다(2026-10-16 — 설정 > 고객 화면을 합쳤다). 멤버 초대 수락은 멤버 화면으로.
   const link = projectId ? `/projects/p/${projectId}`
@@ -474,7 +475,7 @@ async function notifyInviterOnAccept(inviterUserId, projectId, kind, accepterUse
     : (kind === 'workspace_member' ? `/business/members?member=${accepterUserId}` : (clientId ? `/sale/${clientId}` : '/sale?tab=clients'));
   // 프로젝트 고객이 아무 고객 채팅방에도 안 들어갔으면 «채팅방 미정» — 고객 추가·수락은 방을 만들지 않는다
   //   (docs/CUSTOMER_ROOM_CREATION_DESIGN.md §7). 프로젝트 상세 고객 줄 [채팅방 정하기] 로 정한다.
-  let roomNote = '';
+  let noRoom = false;
   if (kind === 'project_client' && projectId) {
     try {
       const { Conversation, ConversationParticipant } = require('../models');
@@ -482,14 +483,14 @@ async function notifyInviterOnAccept(inviterUserId, projectId, kind, accepterUse
       const inAny = rooms.length
         ? await ConversationParticipant.count({ where: { conversation_id: rooms.map((r) => r.id), user_id: accepterUserId } })
         : 0;
-      if (!inAny) roomNote = ' · 채팅방 미정';
+      if (!inAny) noRoom = true;
     } catch { /* 표시 한 줄일 뿐 — 알림은 그대로 */ }
   }
   await notify({
     userId: inviterUserId, businessId, eventKind: 'invite',
-    title: titleMap[kind] || '초대 수락',
-    body: `${accepterLabel}${projectName ? ` · ${projectName}` : ''}${roomNote}`,
-    link, ctaLabel: '확인하기', workspaceName: wsName,
+    title: titleMap[kind] || tr('초대 수락', 'Invitation accepted'),
+    body: tr(`${who || '초대받은 사용자'}${projectName ? ` · ${projectName}` : ''}${noRoom ? ' · 채팅방 미정' : ''}`, `${who || 'The invited person'}${projectName ? ` · ${projectName}` : ''}${noRoom ? ' · no chat room yet' : ''}`),
+    link, ctaLabel: tr('확인하기', 'View'), workspaceName: wsName,
   });
 }
 

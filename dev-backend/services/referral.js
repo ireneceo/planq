@@ -18,6 +18,7 @@ const crypto = require('crypto');
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
 const { REFERRAL_POLICY: P } = require('../config/plans');
+const { tr } = require('./notifyCopy');
 
 const DAY = 86400e3;
 // 달 더하기 — 31일에서 한 달 뒤가 다음다음 달 1~3일로 넘치지 않게 그 달 마지막 날로 맞춘다(Fable 비차단 9)
@@ -271,9 +272,9 @@ async function notifyReferrer(r) {
   const { notifyMany } = require('../routes/notifications');
   await notifyMany({
     userIds, businessId: biz.id, eventKind: 'subscription',
-    title: `추천 혜택 — ${until} 까지 요금 ${P.referrer_discount_pct}% 할인`,
-    body: '추천하신 곳이 PlanQ 를 이어서 쓰고 있어요. 다음 청구부터 할인이 적용됩니다.',
-    link: '/business/settings/plan', ctaLabel: '추천 현황 보기',
+    title: tr(`추천 혜택 — ${until} 까지 요금 ${P.referrer_discount_pct}% 할인`, `Referral reward — ${P.referrer_discount_pct}% off until ${until}`),
+    body: tr('추천하신 곳이 PlanQ 를 이어서 쓰고 있어요. 다음 청구부터 할인이 적용됩니다.', 'The workspace you referred is staying with PlanQ. Your discount applies from the next bill.'),
+    link: '/business/settings/plan', ctaLabel: tr('추천 현황 보기', 'View referrals'),
     workspaceName: biz.brand_name || biz.name || null,
     entityType: 'referral_reward', entityId: r.id,
     skipChannels: ['email'], suppressEscalation: true,

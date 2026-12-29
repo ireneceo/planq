@@ -1053,17 +1053,17 @@ async function notifyExemptExpiring() {
       if (!userIds.length) continue;
 
       const dateTxt = until.toISOString().slice(0, 10);
-      const { notifyMany } = require('../routes/notifications');
+      const { notifyMany } = require('../routes/notifications'); const { tr, CTA } = require('./notifyCopy');
       await notifyMany({
         userIds,
         businessId: biz.id,
         eventKind: 'subscription',
-        title: past ? '무료 이용 기간이 끝났습니다' : `무료 이용이 ${dateTxt} 에 종료됩니다`,
+        title: past ? tr('무료 이용 기간이 끝났습니다', 'Your free access has ended') : tr(`무료 이용이 ${dateTxt} 에 종료됩니다`, `Your free access ends on ${dateTxt}`),
         body: past
-          ? '결제 면제 기간이 종료되어 다음 결제 주기부터 정상 요금제로 청구됩니다.'
-          : `종료일 이후에는 정상 요금제로 청구됩니다. 결제 정보를 미리 확인해 주세요.`,
+          ? tr('결제 면제 기간이 종료되어 다음 결제 주기부터 정상 요금제로 청구됩니다.', 'Your payment exemption has ended. The regular plan price applies from the next billing cycle.')
+          : tr('종료일 이후에는 정상 요금제로 청구됩니다. 결제 정보를 미리 확인해 주세요.', 'After that date the regular plan price applies. Please check your billing details.'),
         link: '/business/settings/plan',
-        ctaLabel: '구독 상태 보기',
+        ctaLabel: CTA.subscription,
         workspaceName: biz.brand_name || biz.name || null,
         entityType,
         entityId: Number(untilKey),

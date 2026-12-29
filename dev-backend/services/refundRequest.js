@@ -4,8 +4,9 @@
 //   · notifyRefundOwner — 처리·반려 결과를 그 워크스페이스 대표에게. 앱 알림만이 기본, 무료 전환 건은 메일도(새 템플릿 없음).
 const { Business, Subscription, Payment } = require('../models');
 const billing = require('./billing');
+const { tr } = require('./notifyCopy');
 
-const moneyStr = (p) => (p.currency === 'KRW' ? `${Number(p.amount).toLocaleString()}원` : `${p.currency} ${Number(p.amount).toLocaleString()}`);
+const moneyStr = (p, lang = 'ko') => (p.currency === 'KRW' && lang !== 'en' ? `${Number(p.amount).toLocaleString()}원` : `${p.currency} ${Number(p.amount).toLocaleString()}`);
 
 async function trialRequestIds(rows) {
   const out = new Set();
@@ -81,12 +82,14 @@ function notifyAfterManualRefund(r) {
   const pay = r.payment;
   if (r.restoredTo !== 'free' && !pay.refund_requested_at) return;
   setImmediate(() => notifyRefundOwner(pay, r.restoredTo === 'free' ? {
-    title: '환불이 처리됐습니다',
-    body: `${moneyStr(pay)} 결제가 환불됐고 워크스페이스가 무료 플랜으로 바뀌었습니다. 유료 기능은 다시 결제하면 이어서 쓸 수 있습니다(초과 데이터는 읽기 전용).`,
+    title: tr('환불이 처리됐습니다', 'Your refund was processed'),
+    body: tr(`${moneyStr(pay)} 결제가 환불됐고 워크스페이스가 무료 플랜으로 바뀌었습니다. 유료 기능은 다시 결제하면 이어서 쓸 수 있습니다(초과 데이터는 읽기 전용).`,
+      `Your ${moneyStr(pay, 'en')} payment was refunded and the workspace moved to the Free plan. Pay again to pick up the paid features (data over the limit is read-only).`),
     withEmail: true,
   } : {
-    title: '환불이 처리됐습니다',
-    body: `${moneyStr(pay)} 결제의 환불 요청이 처리됐습니다. 돌려받는 데 카드사·은행 사정으로 며칠 걸릴 수 있습니다.`,
+    title: tr('환불이 처리됐습니다', 'Your refund was processed'),
+    body: tr(`${moneyStr(pay)} 결제의 환불 요청이 처리됐습니다. 돌려받는 데 카드사·은행 사정으로 며칠 걸릴 수 있습니다.`,
+      `Your refund request for the ${moneyStr(pay, 'en')} payment was processed. It may take a few days to arrive, depending on your card issuer or bank.`),
   }));
 }
 

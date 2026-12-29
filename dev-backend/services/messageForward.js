@@ -11,6 +11,7 @@
 //
 // 멘션은 다시 울리지 않는다 — resolveMentions 를 부르지 않는다. 알림은 묶음당 1건(chatPost.notifyNewMessage).
 const { Op } = require('sequelize');
+const { tr } = require('./notifyCopy');
 
 const MAX_MESSAGES = 20;
 const MAX_ATTACHMENTS = 30;
@@ -151,7 +152,7 @@ async function forwardMessages(req) {
   const firstAtt = (first.attachments || []).length;
   const body = firstText
     ? firstText.slice(0, 140)
-    : (firstAtt ? (firstAtt === 1 ? '[첨부 1개]' : `[첨부 ${firstAtt}개]`) : '');
+    : (firstAtt ? tr(`[첨부 ${firstAtt}개]`, `[${firstAtt} attachment${firstAtt === 1 ? '' : 's'}]`) : '');
   await notifyNewMessage({ conv: target, senderId: req.user.id, body });
 
   // 감사는 라우트가 남긴다(routes/conversation_forward.js — 원본 id 는 감사에만).

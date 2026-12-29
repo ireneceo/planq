@@ -1,5 +1,6 @@
 const express = require('express');
 const { appUrl } = require('../utils/appUrl');
+const { tr, CTA, receiptKindLabel: kindLabelOf } = require('../services/notifyCopy');
 const router = express.Router();
 // 공개 링크 — 워크스페이스가 지워졌으면 이 라우터의 모든 :token 주소(하위 PDF·다운로드 포함)가 닫힌다(services/shareOpenable).
 router.param('token', (req, res, next, token) => {
@@ -322,14 +323,14 @@ async function notifyOwnerPaymentNotified(invoice, { label, payerName, ioApp }) 
     // 수신자: owner/admin 멤버 + 청구 담당자(owner_user_id) + 워크스페이스 기본 청구담당자
     const { userIds, workspaceName } = await resolveBillingRecipients(invoice);
     if (userIds.length === 0) return;
-    const who = payerName ? `${payerName} 님이` : '고객이';
     await notifyMany({
       userIds,
       businessId: invoice.business_id, eventKind: 'payment',
       titleSpec: { feature: 'bill', action: 'bill_payment_notice' },
-      body: `${invoice.invoice_number}${label ? ` ${label}` : ''} — ${who} 송금 완료를 알렸습니다. 입금 확인 후 처리해주세요.`,
+      body: tr(`${invoice.invoice_number}${label ? ` ${label}` : ''} — ${payerName ? `${payerName} 님이` : '고객이'} 송금 완료를 알렸습니다. 입금 확인 후 처리해주세요.`,
+        `${invoice.invoice_number}${label ? ` ${label}` : ''} — ${payerName || 'The client'} says the transfer is done. Please confirm the deposit.`),
       link: `${appUrl()}/bills?tab=invoices&invoice=${invoice.id}`,
-      ctaLabel: '청구서 보기',
+      ctaLabel: CTA.viewInvoice,
       workspaceName,
       entityType: 'invoice', entityId: invoice.id, ioApp,
     });
@@ -606,15 +607,16 @@ router.post('/public/:token/receipt-request', publicReceiptLimiter, async (req, 
       // 받는 사람 = 청구를 처리할 수 있는 사람(owner/admin·청구 담당) — 일반 멤버 전원이 아니다(2026-10-23 D1)
       const { userIds: billIds } = await require('../services/billingRecipients').resolveBillingRecipients(invoice);
       const members = billIds.map((user_id) => ({ user_id }));
-      const kindLabel = receiptType === 'tax_invoice' ? '세금계산서' : '현금영수증';
+      const kindL = kindLabelOf(receiptType === 'tax_invoice' ? 'tax' : 'cash');
       notifyMany({
         userIds: members.map((m) => m.user_id),
         businessId: invoice.business_id, eventKind: 'tax_invoice',
-        title: `${kindLabel} 발행 요청 도착`,
+        title: tr(`${kindL.ko} 발행 요청 도착`, `${kindL.en} requested`),
         // 분할 발행 방식 희망이 바뀌면 증빙 큐의 회차 행이 들어가거나 빠진다 — 발행자가 알 수 있게 알림에 같이 적는다
-        body: `${invoice.invoice_number} — 고객이 ${kindLabel} 정보를 확인·제출했습니다${issueChosen ? ` (희망 발행 방식: ${issueChosen === 'once' ? '한 번에' : '회차마다'})` : ''}${timingChosen === 'before_payment' ? ' · 결제 전에 세금계산서를 먼저 받기를 요청했습니다' : ''}`,
+        body: tr(`${invoice.invoice_number} — 고객이 ${kindL.ko} 정보를 확인·제출했습니다${issueChosen ? ` (희망 발행 방식: ${issueChosen === 'once' ? '한 번에' : '회차마다'})` : ''}${timingChosen === 'before_payment' ? ' · 결제 전에 세금계산서를 먼저 받기를 요청했습니다' : ''}`,
+          `${invoice.invoice_number} — the client confirmed and submitted their ${kindL.en.toLowerCase()} details${issueChosen ? ` (preferred: ${issueChosen === 'once' ? 'all at once' : 'one per installment'})` : ''}${timingChosen === 'before_payment' ? ' · they asked to receive the tax invoice before paying' : ''}`),
         link: `${appUrl()}/bills?tab=invoices&invoice=${invoice.id}`,
-        ctaLabel: '청구서 보기',
+        ctaLabel: CTA.viewInvoice,
         workspaceName: biz?.brand_name || biz?.name || null,
       }).catch((e) => console.warn('[notify receipt]', e.message));
     } catch (e) { console.warn('[receipt notify outer]', e.message); }
@@ -1930,9 +1932,9 @@ router.post('/:businessId/:id/installments/:installId/mark-tax-invoice', authent
         userIds: members.map((m) => m.user_id),
         businessId: invoice.business_id, eventKind: 'tax_invoice',
         titleSpec: { feature: 'bill', action: 'bill_receipt_issued' },
-        body: `${invoice.invoice_number} ${inst.label || ''} 회차 발행번호 ${no}`,
+        body: tr(`${invoice.invoice_number} ${inst.label || ''} 회차 발행번호 ${no}`, `${invoice.invoice_number} installment ${inst.label || ''} · issue no. ${no}`),
         link: `${appUrl()}/bills?tab=invoices&invoice=${invoice.id}`,
-        ctaLabel: '청구서 보기',
+        ctaLabel: CTA.viewInvoice,
         workspaceName: biz?.brand_name || biz?.name || null,
         excludeUserId: req.user.id,
       }).catch((e) => console.warn('[notify tax_invoice]', e.message));
@@ -1979,10 +1981,10 @@ router.post('/:businessId/:id/installments/:installId/mark-cash-receipt', authen
       notifyMany({
         userIds: members.map((m) => m.user_id),
         businessId: invoice.business_id, eventKind: 'tax_invoice',
-        title: '현금영수증 발행 완료',
-        body: `${invoice.invoice_number} ${inst.label || ''} 회차 승인번호 ${no}`,
+        title: tr('현금영수증 발행 완료', 'Cash receipt issued'),
+        body: tr(`${invoice.invoice_number} ${inst.label || ''} 회차 승인번호 ${no}`, `${invoice.invoice_number} installment ${inst.label || ''} · approval no. ${no}`),
         link: `${appUrl()}/bills?tab=invoices&invoice=${invoice.id}`,
-        ctaLabel: '청구서 보기',
+        ctaLabel: CTA.viewInvoice,
         workspaceName: biz?.brand_name || biz?.name || null,
         excludeUserId: req.user.id,
       }).catch((e) => console.warn('[notify cash_receipt]', e.message));
@@ -1997,7 +1999,8 @@ router.post('/:businessId/:id/installments/:installId/mark-cash-receipt', authen
 
 // ─── 단건 청구서 증빙 발행 마킹 (분할 아님) — 세금계산서 / 현금영수증 ───
 // 외부 발행(홈택스/팝빌) 후 발행번호 수동 마킹. 재무 mutation → owner_only (assertInvoiceMutationOwner).
-async function notifyReceiptIssued(req, invoice, kindLabel, no) {
+async function notifyReceiptIssued(req, invoice, kind, no) {
+  const kindL = kindLabelOf(kind);
   try {
     const { Op } = require('sequelize');
     const { BusinessMember, Business } = require('../models');
@@ -2009,10 +2012,10 @@ async function notifyReceiptIssued(req, invoice, kindLabel, no) {
     notifyMany({
       userIds: members.map((m) => m.user_id),
       businessId: invoice.business_id, eventKind: 'tax_invoice',
-      title: `${kindLabel} 발행 완료`,
-      body: `${invoice.invoice_number} 발행번호 ${no}`,
+      title: tr(`${kindL.ko} 발행 완료`, `${kindL.en} issued`),
+      body: tr(`${invoice.invoice_number} 발행번호 ${no}`, `${invoice.invoice_number} · issue no. ${no}`),
       link: `${appUrl()}/bills?tab=invoices&invoice=${invoice.id}`,
-      ctaLabel: '청구서 보기',
+      ctaLabel: CTA.viewInvoice,
       workspaceName: biz?.brand_name || biz?.name || null,
       excludeUserId: req.user.id,
     }).catch((e) => console.warn('[notify receipt issued]', e.message));
@@ -2065,7 +2068,7 @@ async function notifyReceiptCorrectionNeeded(req, invoice) {
     const hadInstTax = insts.some((i) => !!i.tax_invoice_no);
     if (!hadTax && !hadCash && !hadInstTax) return; // 발행된 증빙 없으면 안내 불필요
 
-    const kindLabel = (hadCash && !hadTax && !hadInstTax) ? '현금영수증' : '세금계산서';
+    const kindL = kindLabelOf((hadCash && !hadTax && !hadInstTax) ? 'cash' : 'tax');
     require('../services/auditService').logAudit(req, {
       action: 'invoice.receipt_correction_needed', targetType: 'invoice', targetId: invoice.id,
       newValue: { invoice_number: invoice.invoice_number, had_tax: hadTax || hadInstTax, had_cash: hadCash },
@@ -2081,10 +2084,11 @@ async function notifyReceiptCorrectionNeeded(req, invoice) {
     await notifyMany({
       userIds: members.map((m) => m.user_id),
       businessId: invoice.business_id, eventKind: 'tax_invoice',
-      title: `${kindLabel} 취소·수정 필요`,
-      body: `${invoice.invoice_number} 청구서가 취소되었습니다. 이미 발행된 ${kindLabel}는 홈택스/팝빌에서 ${hadCash && !hadTax && !hadInstTax ? '취소' : '수정(수정세금계산서)'} 처리가 필요합니다.`,
+      title: tr(`${kindL.ko} 취소·수정 필요`, `${kindL.en} needs to be canceled or amended`),
+      body: tr(`${invoice.invoice_number} 청구서가 취소되었습니다. 이미 발행된 ${kindL.ko}는 홈택스/팝빌에서 ${hadCash && !hadTax && !hadInstTax ? '취소' : '수정(수정세금계산서)'} 처리가 필요합니다.`,
+        `Invoice ${invoice.invoice_number} was canceled. The ${kindL.en.toLowerCase()} already issued must be ${hadCash && !hadTax && !hadInstTax ? 'canceled' : 'amended (amended tax invoice)'} in Hometax/Popbill.`),
       link: `${appUrl()}/bills?tab=invoices&invoice=${invoice.id}`,
-      ctaLabel: '청구서 보기',
+      ctaLabel: CTA.viewInvoice,
       workspaceName: biz?.brand_name || biz?.name || null,
     }).catch((e) => console.warn('[receipt correction notify]', e.message));
   } catch (e) { console.warn('[receipt correction outer]', e.message); }
@@ -2112,7 +2116,7 @@ router.post('/:businessId/:id/mark-tax-invoice', authenticateToken, checkBusines
     const io = req.app.get('io');
     if (io) io.to(`business:${invoice.business_id}`).emit('inbox:refresh', { reason: 'tax_invoice_issued', invoice_id: invoice.id });
     if (invoice?.project_id) require('../services/projectStageEngine').onInvoiceChanged(invoice.id).catch(() => null);
-    await notifyReceiptIssued(req, invoice, '세금계산서', no);
+    await notifyReceiptIssued(req, invoice, 'tax', no);
     if (wantsCustomerNotify(req)) await notifyCustomerReceiptIssued(req, invoice, 'tax', no, at);
     // Q Bill 타임라인 — 세금계산서 발행(단건)
     await logBillEvent('invoice', invoice.id, 'tax_issued', { actorUserId: req.user?.id, detail: { kind: 'tax', no } });
@@ -2136,7 +2140,7 @@ router.post('/:businessId/:id/mark-cash-receipt', authenticateToken, checkBusine
     });
     const io = req.app.get('io');
     if (io) io.to(`business:${invoice.business_id}`).emit('inbox:refresh', { reason: 'cash_receipt_issued', invoice_id: invoice.id });
-    await notifyReceiptIssued(req, invoice, '현금영수증', no);
+    await notifyReceiptIssued(req, invoice, 'cash', no);
     if (wantsCustomerNotify(req)) await notifyCustomerReceiptIssued(req, invoice, 'cash', no, at);
     // Q Bill 타임라인 — 현금영수증 발행(단건)
     await logBillEvent('invoice', invoice.id, 'tax_issued', { actorUserId: req.user?.id, detail: { kind: 'cash', no } });
@@ -2180,15 +2184,15 @@ async function notifyMembersReceiptCorrected(req, invoice, corr) {
     // 받는 사람 = 청구를 처리할 수 있는 사람(owner/admin·청구 담당) — 일반 멤버 전원이 아니다(2026-10-23 D1)
     const { userIds: billIds } = await require('../services/billingRecipients').resolveBillingRecipients(invoice);
     const members = billIds.map((user_id) => ({ user_id }));
-    const kindLabel = corr.kind === 'cash' ? '현금영수증' : '세금계산서';
-    const verb = (corr.reason === 'cancel' || corr.reason === 'duplicate') ? '취소' : '수정';
+    const kindL = kindLabelOf(corr.kind);
+    const canceled = corr.reason === 'cancel' || corr.reason === 'duplicate';
     await notifyMany({
       userIds: members.map((m) => m.user_id),
       businessId: invoice.business_id, eventKind: 'tax_invoice',
-      title: `${kindLabel} ${verb} 발행`,
-      body: `${invoice.invoice_number} ${kindLabel} ${verb} — 번호 ${corr.corrected_no}`,
+      title: tr(`${kindL.ko} ${canceled ? '취소' : '수정'} 발행`, `${kindL.en} ${canceled ? 'canceled' : 'amended'}`),
+      body: tr(`${invoice.invoice_number} ${kindL.ko} ${canceled ? '취소' : '수정'} — 번호 ${corr.corrected_no}`, `${invoice.invoice_number} ${kindL.en.toLowerCase()} ${canceled ? 'canceled' : 'amended'} — no. ${corr.corrected_no}`),
       link: `${appUrl()}/bills?tab=invoices&invoice=${invoice.id}`,
-      ctaLabel: '청구서 보기',
+      ctaLabel: CTA.viewInvoice,
       workspaceName: biz?.brand_name || biz?.name || null,
       excludeUserId: req.user.id,
     }).catch((e) => console.warn('[notify correction]', e.message));

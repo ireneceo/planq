@@ -1356,7 +1356,7 @@ async function tick() {
             const { notify } = require('../routes/notifications');
             const { User } = require('../models');
             const owners = await User.findAll({ where: { platform_role: 'platform_admin' }, attributes: ['id'] });
-            for (const u of owners) {
+            for (const u of owners) {   // notifylang-exempt: 플랫폼 관리자(우리 운영자)에게만
               await notify({
                 userId: u.id, businessId: acc.business_id,
                 eventKind: 'system',
@@ -1373,7 +1373,7 @@ async function tick() {
           //   잘못 등록된 주소로 반송이 쌓이는 것도 막아야 한다. 인앱·푸시는 보낸다.
           //   fail_count === 임계값 정확히 일치할 때만 발화하므로 반복 알림은 구조적으로 없다.
           try {
-            const { notify } = require('../routes/notifications');
+            const { notify } = require('../routes/notifications'); const { tr } = require('./notifyCopy');
             const { BusinessMember } = require('../models');
             const targets = new Set();
             if (acc.owner_user_id) {
@@ -1389,8 +1389,8 @@ async function tick() {
               await notify({
                 userId: uid, businessId: acc.business_id,
                 eventKind: 'system',
-                title: `메일 계정 재연결이 필요합니다 — ${acc.email}`,
-                body: '인증이 만료되어 메일 수신·발송이 중단됐습니다. 설정에서 다시 연결해 주세요.',
+                title: tr(`메일 계정 재연결이 필요합니다 — ${acc.email}`, `Reconnect your email account — ${acc.email}`),
+                body: tr('인증이 만료되어 메일 수신·발송이 중단됐습니다. 설정에서 다시 연결해 주세요.', 'Sign-in has expired, so sending and receiving stopped. Please reconnect it in settings.'),
                 // 개인 메일은 «내 메일 계정» 화면으로(멤버가 회사 메일 화면에 떨어졌다 — 2026-12-14 알림 링크 점검, mailAutoAck 와 같은 규칙)
                 link: acc.owner_user_id ? '/business/settings/mail-accounts?scope=personal' : '/business/settings/mail-accounts',
                 skipChannels: ['email'],

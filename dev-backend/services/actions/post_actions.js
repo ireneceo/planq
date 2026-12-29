@@ -12,6 +12,7 @@
 // canEditPost, 서명이 걸린 문서는 blockIfSigned 와 같은 판정(isPostSignatureLocked)으로 막는다.
 const { Post, Project } = require('../../models');
 const { resolveSubject, fail, done } = require('./_subject');
+const { CTA } = require('../notifyCopy');
 
 function getIO() { return global.__planqIo || null; }
 function postsRoute() { return require('../../routes/posts'); }
@@ -478,7 +479,7 @@ async function notifyComment({ post, comment, subjectId, actor }) {
   const preview = text.length > 80 ? text.slice(0, 80) + '…' : text;
   const link = `/docs?post=${post.id}&comment=${comment.id}`;
   const common = {
-    businessId: post.business_id, body: preview, link, ctaLabel: '댓글 보기', workspaceName: wsName,
+    businessId: post.business_id, body: preview, link, ctaLabel: CTA.viewComment, workspaceName: wsName,
     // 사람이 쓴 글 — 밖(푸시 미리보기·재알림 메일)으로는 앞부분만. 메일은 보내지 않는다(앱 안 협업).
     previewPolicy: 'excerpt', skipChannels: ['email'], suppressEscalation: true,
     actorUserId: actor.userId, entityType: 'post', entityId: post.id, ioApp: getIO(),

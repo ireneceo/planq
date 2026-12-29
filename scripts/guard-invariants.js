@@ -4239,6 +4239,16 @@ function checkAutoSaveKey() {
 //     ② stats.js 가 쓰는 code 가 카탈로그에 전부 있어야
 //     ③ 카탈로그 ko/en 필드·보간 변수 일치 + en 에 한국어 없음
 //     ④ 탭 라우트가 sendTab 을 거쳐야 — 하나라도 빼먹으면 그 탭만 한국어가 된다
+// notifylang — 알림·메일 호출에 언어 구분 없는 한국어 0 (2026-12-29 · scripts/lib/guard-notify-lang.js) + 메일 틀 두 언어(check-mail-lang)
+function checkNotifyLang() {
+  const r = require('./lib/guard-notify-lang').scan(ROOT);
+  const bad = r.bad.map((b) => `${b} → services/notifyCopy 의 tr(ko, en) 으로`);
+  if (r.calls < 200) bad.push(`알림 호출을 ${r.calls}곳만 찾았다 — 검사기가 못 보고 있다`);
+  try { require('child_process').execFileSync(process.execPath, ['scripts/check-mail-lang.js'], { cwd: `${ROOT}/dev-backend`, stdio: 'pipe', timeout: 60000 }); }
+  catch (e) { bad.push(`check-mail-lang 실패: ${String(e.stdout || e.message).split('\n').filter((l) => /FAIL|실패/.test(l)).join(' · ') || e.message}`); }
+  report('notifylang', `알림·메일 문구가 받는 사람 언어를 따르나 (호출 ${r.calls} · 하드 게이트)`, bad.length === 0, bad);
+}
+
 function checkStatsText() {
   const bad = [];
   const statsPath = `${ROOT}/dev-backend/services/stats.js`;
@@ -5005,6 +5015,7 @@ const CATEGORIES = {
   sharedrive: checkSharedDrive,
   rawmarkup: checkRawMarkup,
   statstext: checkStatsText,
+  notifylang: checkNotifyLang,
   auditentry: checkAuditEntry,
   auditcover: checkAuditCover,
   adminpredicate: checkAdminPredicate,

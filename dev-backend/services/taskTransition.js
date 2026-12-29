@@ -12,6 +12,7 @@ const { sequelize } = require('../config/database');
 const { Task, TaskReviewer, TaskStatusHistory, Business, TaskAttachment, TaskDeliverableVersion } = require('../models');
 const { syncFocusOnTaskStatus } = require('./focusSync');
 const { appUrl } = require('../utils/appUrl');
+const { tr, CTA } = require('./notifyCopy');
 
 // 라우트(req.app.get('io'))가 없는 실행 경로(Cue·cron)에서도 broadcast 하기 위한 global ref.
 // server.js 가 부팅 시 설정 (N+63 부터 notify() 가 쓰던 것과 같은 참조).
@@ -263,9 +264,9 @@ async function submitForReview({
       businessId: task.business_id,
       eventKind: 'task',
       titleSpec: { feature: 'task', action: 'task_review_request', subject: `"${task.title}"` },
-      body: `"${task.title}" 검토를 요청받았습니다`,
+      body: tr(`"${task.title}" 검토를 요청받았습니다`, `You were asked to review "${task.title}"`),
       link: taskLink(task.id),
-      ctaLabel: '검토하기',
+      ctaLabel: CTA.review,
       workspaceName: wsName,
       tag: `task:${task.id}`,
     }).catch((e) => console.warn('[taskTransition notify]', e.message));
@@ -286,9 +287,9 @@ async function submitForReview({
       businessId: task.business_id,
       eventKind: 'task',
       titleSpec: { feature: 'task', action: 'task_review_started', subject: `"${task.title}"` },
-      body: `요청하신 "${task.title}" 이(가) 컨펌 단계에 들어왔습니다`,
+      body: tr(`요청하신 "${task.title}" 이(가) 컨펌 단계에 들어왔습니다`, `"${task.title}", which you requested, is now in review`),
       link: taskLink(task.id),
-      ctaLabel: '보기',
+      ctaLabel: tr('보기', 'View'),
       workspaceName: wsName,
       tag: `task:${task.id}`,
     }).catch((e) => console.warn('[taskTransition notify requester]', e.message));
@@ -345,7 +346,7 @@ async function cancelReview({ task, actorUserId, actorRole = 'assignee' }) {
       titleSpec: { feature: 'task', action: 'task_review_canceled', subject: `"${task.title}"` },
       body: `"${task.title}"`,
       link: taskLink(task.id),
-      ctaLabel: '업무 보기',
+      ctaLabel: CTA.viewTask,
       workspaceName: wsName,
       tag: `task:${task.id}`,
     }).catch((e) => console.warn('[taskTransition notify]', e.message));

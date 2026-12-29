@@ -46,7 +46,7 @@ async function recipientsByConversation(links, businessId) {
  * 발송 본체. 부르는 쪽(두 라우트)이 권한·링크 소속을 이미 확인했다.
  * @returns {Promise<{ ok: true, to: string, suppressed: boolean } | { ok: false, code: string, status: number }>}
  */
-async function sendGuestLinkMail({ link, url, conv, businessId, userId, locale, expectEmail }) {
+async function sendGuestLinkMail({ link, url, conv, businessId, userId, expectEmail }) {
   if (!link || link.revoked_at || (link.expires_at && new Date(link.expires_at).getTime() <= Date.now())) {
     return { ok: false, code: 'link_not_live', status: 409 };
   }
@@ -66,7 +66,10 @@ async function sendGuestLinkMail({ link, url, conv, businessId, userId, locale, 
 
   const { loadWorkspaceSender } = require('./workspaceSender');
   const { workspaceName, fromName, replyTo } = await loadWorkspaceSender(businessId);
-  const { sendGuestLinkEmail, emailSendingDisabled } = require('./emailService');
+  const { sendGuestLinkEmail, emailSendingDisabled, resolveRecipientLang } = require('./emailService');
+  // 언어는 **받는 사람** 것 — 손님이 알림을 켜며 고른 언어(link.locale) → 그 주소의 계정 언어 → 워크스페이스 기본 언어.
+  //   옛 코드는 보내는 사람 화면 언어였다: 영어 화면을 쓰는 직원이 보내면 한국 고객이 영어 메일을 받았다(2026-12-29).
+  const locale = link.locale || await resolveRecipientLang({ email: rcpt.email, businessId });
   // 개발 서버는 메일을 실제로 보내지 않는다(EmailLog 에 skipped 로만 남는다) — «보냈다» 고 말하지 않고 그 사실을 돌려준다.
   const suppressed = emailSendingDisabled();
   const sent = await sendGuestLinkEmail({

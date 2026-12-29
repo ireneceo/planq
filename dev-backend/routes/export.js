@@ -16,6 +16,7 @@ const { successResponse, errorResponse } = require('../middleware/errorHandler')
 const UPLOAD_DIR = path.join(__dirname, '..', 'uploads');
 
 const { renderDocHtml, uniqueName } = require('../services/exportRender');
+const { tr } = require('../services/notifyCopy');
 
 // 공통 zip 스트리밍
 async function streamExport(res, label, files, docs) {
@@ -216,8 +217,8 @@ router.post('/:businessId/workspace', authenticateToken, checkBusinessAccess, as
           if (!o.user_id || o.user_id === req.user.id) continue;
           await notifications.notify({
             userId: o.user_id, businessId, eventKind: 'feedback',
-            title: '워크스페이스 백업 요청됨',
-            body: `${(me && me.name) || '관리자'} 님이 워크스페이스 백업(ZIP)을 요청했어요.`,
+            title: tr('워크스페이스 백업 요청됨', 'Workspace backup requested'),
+            body: tr(`${(me && me.name) || '관리자'} 님이 워크스페이스 백업(ZIP)을 요청했어요.`, `${(me && me.name) || 'An admin'} requested a workspace backup (ZIP).`),
             link: '/settings/data-export', tag: `exportjob-owner-${job.id}`, entityType: 'export_job', entityId: job.id,
             ioApp: global.__io || null,
           });

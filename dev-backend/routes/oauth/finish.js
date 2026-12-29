@@ -62,7 +62,9 @@ const SIGNUP_START_PATHS = new Set(['/work-check']);
 async function createOauthUser(req, { provider, profile, via }) {
   let user;
   const browserLang = String(req.headers['accept-language'] || '').toLowerCase();
-  const wantsKo = browserLang.startsWith('ko') || (profile.locale && profile.locale.startsWith('ko'));
+  // 브라우저가 적은 순서대로 보고 처음 나오는 ko/en 을 쓴다(«ja,ko,en» → ko) — 이 값이 알림·메일 언어가 된다
+  const firstLang = browserLang.split(',').map((s) => s.trim().slice(0, 2)).find((l) => l === 'ko' || l === 'en');
+  const wantsKo = firstLang === 'ko' || (profile.locale && profile.locale.startsWith('ko'));
   const t = await sequelize.transaction();
   try {
     user = await User.create({

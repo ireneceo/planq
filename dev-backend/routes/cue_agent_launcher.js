@@ -56,7 +56,7 @@ function notePairFail() {
       (async () => {
         const { User } = require('../models');
         const admins = await User.findAll({ where: { platform_role: 'platform_admin', status: 'active' }, attributes: ['id'] });
-        const { notify } = require('./notifications');
+        const { notify } = require('./notifications');   // notifylang-exempt: 플랫폼 관리자(우리 운영자)에게만 — 한국어로 둔다
         await Promise.all(admins.map((a) => notify({
           userId: a.id, businessId: null, eventKind: 'system', title: '[운영] Cue 연결 프로그램 짝짓기 실패 급증 — 5분 닫음',
           body: '1분 안에 짝짓기 실패 30번. 코드 맞히기 시도일 수 있습니다.', link: '/admin', skipChannels: ['email', 'push'],

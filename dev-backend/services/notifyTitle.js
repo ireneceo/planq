@@ -157,7 +157,7 @@ function pickLang(lang) {
  *
  * @param {string} feature FEATURES 키 (mail/task/chat/calendar/bill/docs/note/system)
  * @param {string} action  ACTIONS 키. 표에 없으면 rawAction 문자열을 그대로 쓴다.
- * @param {string} [subject] 대상 이름(업무명·발신자·방이름 등). 없으면 생략.
+ * @param {string|function} [subject] 대상 이름(업무명·발신자·방이름 등). 없으면 생략. 우리 문구가 섞이면 (lang)=>문자열.
  * @param {string} [lang]  수신자 언어 (User.language). 기본 ko.
  * @param {string} [rawAction] ACTIONS 에 아직 없는 행위를 임시로 넘길 때.
  * @param {object} [params] 행위 문구의 {{키}} 자리값(예: { n: 3 }).
@@ -169,7 +169,7 @@ function buildTitle({ feature, action, subject, lang, rawAction, params }) {
   const a = String(ACTIONS[action]?.[L] || ACTIONS[action]?.ko || rawAction || '')
     .replace(/\{\{(\w+)\}\}/g, (m, k) => (params && params[k] != null ? String(params[k]) : m));
   const parts = [f, a].filter(Boolean);
-  const s = String(subject || '').trim();
+  const s = String((typeof subject === 'function' ? subject(L) : subject) || '').trim();
   if (s) parts.push(s.length > 60 ? `${s.slice(0, 60)}…` : s);
   return parts.join(' · ');
 }

@@ -9,6 +9,7 @@ const { TaskWatcher } = require('../../models');
 const { broadcastTask } = require('../taskTransition');
 const { fail, done } = require('./_subject');
 const taskActions = require('./task_actions');
+const { CTA } = require('../notifyCopy');
 
 const MAX_COLLABORATORS = 10;
 
@@ -45,7 +46,7 @@ async function addCollaborator(task, actor, { userId } = {}) {
   broadcastTask(task, 'task:updated', actor.userId);
   notifyTask({
     userId: uid, task, wsName: await workspaceName(task.business_id), excludeUserId: actor.userId,
-    action: 'task_collaborator_added', body: `"${task.title}"`, ctaLabel: '업무 보기',
+    action: 'task_collaborator_added', body: `"${task.title}"`, ctaLabel: CTA.viewTask,
   });
   audit(actor, {
     action: 'task.collaborator_add', targetType: 'task', targetId: task.id, businessId: task.business_id,

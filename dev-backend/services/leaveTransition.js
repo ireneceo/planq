@@ -12,6 +12,7 @@ const {
   LeaveRequest, LeaveGrant, BusinessMember, Business, AuditLog, User,
 } = require('../models');
 const { ymd } = require('../utils/datetime');
+const { tr } = require('./notifyCopy');
 
 function getIO() { return global.__planqIo || null; }
 
@@ -167,7 +168,7 @@ async function notifyManagers(request, actorUserId) {
       userIds: targets,
       businessId: request.business_id,
       eventKind: 'leave',
-      title: `휴가 신청 — ${applicant?.name || ''}`,
+      title: tr(`휴가 신청 — ${applicant?.name || ''}`, `Leave request — ${applicant?.name || ''}`),
       body: `${ymd(request.start_date)}${ymd(request.end_date) !== ymd(request.start_date) ? ` ~ ${ymd(request.end_date)}` : ''}`,
       // 승인은 설정 > 근태 관리에서 한다(#208). 옛 `/attendance?tab=team` 은 없는 탭이라 흰 화면이었다.
       link: `/business/settings/attendance?leave=${request.id}`,
@@ -184,12 +185,12 @@ async function notifyApplicant(request, actorUserId, kind) {
   try {
     const { notify } = require('../routes/notifications');
     const biz = await Business.findByPk(request.business_id, { attributes: ['name'] });
-    const titleMap = { approved: '휴가가 승인되었습니다', rejected: '휴가가 반려되었습니다', canceled: '휴가가 취소되었습니다' };
+    const titleMap = { approved: tr('휴가가 승인되었습니다', 'Your leave was approved'), rejected: tr('휴가가 반려되었습니다', 'Your leave was declined'), canceled: tr('휴가가 취소되었습니다', 'Your leave was canceled') };
     await notify({
       userId: request.user_id,
       businessId: request.business_id,
       eventKind: 'leave',
-      title: titleMap[kind] || '휴가 상태가 변경되었습니다',
+      title: titleMap[kind] || tr('휴가 상태가 변경되었습니다', 'Your leave status changed'),
       body: `${ymd(request.start_date)}${ymd(request.end_date) !== ymd(request.start_date) ? ` ~ ${ymd(request.end_date)}` : ''}`,
       link: `/attendance?tab=leave&leave=${request.id}`,
       workspaceName: biz?.name,

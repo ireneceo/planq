@@ -1,7 +1,8 @@
 // 메일 언어 회귀 — 영어 받는 사람 메일에 한글 0, 한국어 메일은 종전 그대로(한글 있음).
 //   2026-12-08 외국인 사용성 점검 P0-4·5·6 (docs/FOREIGN_USER_AUDIT_2026-12-08.md). 보내지 않고 HTML 만 만든다.
-//   사용: node scripts/check-mail-lang.js
+//   사용: node scripts/check-mail-lang.js  ·  가드 notifylang 이 매번 같이 돌린다(2026-12-29)
 const T = require('../services/emailService')._mailLangTest;
+const { trialMailText } = require('../services/trial');
 const HANGUL = /[가-힣]/;
 const strip = (h) => h.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<!--[\s\S]*?-->/g, '');
 const cases = [
@@ -23,6 +24,8 @@ const cases = [
   ['receipt-amend', (l) => T.receiptCorrectionEmailHtml({ kind: 'tax', reason: 'amount', invoiceNumber: 'INV-1', title: 'Web build', correctedNo: 'M-1', writtenAt: '2026-12-08', workspaceName: 'Acme', shareUrl: 'https://x/p', customerNote: 'note', lang: l })],
   ['receipt-cash-cancel', (l) => T.receiptCorrectionEmailHtml({ kind: 'cash', reason: 'cancel', invoiceNumber: 'INV-1', title: 'Web build', correctedNo: 'C-1', workspaceName: 'Acme', lang: l })],
   ['notify', (l) => T.notificationEmailHtml({ title: 'Task done', body: 'x', link: 'https://x/t', workspaceName: 'Acme', lang: l })],
+  ['trial-pre-bill', (l) => T.notificationEmailHtml({ ...trialMailText('basic', 'pre_bill', l), link: 'https://x/t', workspaceName: 'Acme', lang: l })],
+  ['trial-expired', (l) => T.notificationEmailHtml({ ...trialMailText('basic', 'expired', l), link: 'https://x/t', workspaceName: 'Acme', lang: l })],
 ];
 let fail = 0;
 for (const [name, fn] of cases) {

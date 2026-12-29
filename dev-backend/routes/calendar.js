@@ -1,6 +1,7 @@
 const express = require('express');
 const { Op } = require('sequelize');
 const { appUrl } = require('../utils/appUrl');
+const { tr } = require('../services/notifyCopy');
 const router = express.Router();
 // 공개 링크 — 워크스페이스가 지워졌으면 이 라우터의 모든 :token 주소(하위 PDF·다운로드 포함)가 닫힌다(services/shareOpenable).
 router.param('token', (req, res, next, token) => {
@@ -1106,14 +1107,14 @@ router.put('/by-business/:businessId/:id/attendees/:attendeeId', authenticateTok
         const { notify } = require('./notifications');
         const Business = require('../models').Business;
         const biz = await Business.findByPk(businessId, { attributes: ['name', 'brand_name'] });
-        const respLabel = { accepted: '수락', declined: '거절', tentative: '미정', pending: '미응답' }[response] || response;
-        const respName = req.user.email?.split('@')[0] || '참석자';
+        const resp = { accepted: ['수락', 'accepted'], declined: ['거절', 'declined'], tentative: ['미정', 'tentatively accepted'], pending: ['미응답', 'has not responded to'] }[response] || [response, response];
+        const respName = req.user.email?.split('@')[0];
         notify({
           userId: event.created_by, businessId, eventKind: 'event',
-          title: `${respName} 님이 "${event.title}" ${respLabel}`,
+          title: tr(`${respName || '참석자'} 님이 "${event.title}" ${resp[0]}`, `${respName || 'An attendee'} ${resp[1]} "${event.title}"`),
           body: null,
           link: `${appUrl()}/calendar?event=${event.id}`,
-          ctaLabel: '일정 보기',
+          ctaLabel: tr('일정 보기', 'View event'),
           workspaceName: biz?.brand_name || biz?.name || null,
           actorUserId: req.user.id, entityType: 'calendar_event', entityId: event.id,
           ioApp: req.app.get('io'),

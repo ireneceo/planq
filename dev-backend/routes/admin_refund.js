@@ -7,6 +7,7 @@ const router = express.Router();
 const { Payment } = require('../models');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { moneyStr, notifyRefundOwner } = require('../services/refundRequest');
+const { tr } = require('../services/notifyCopy');
 
 // POST /api/admin/payments/:id/refund-request/decline — 환불 요청 반려(약관 기준 밖 등). body { reason }
 //   결제·구독은 그대로, 요청 칸만 비운다(환불 계좌 암호문 파기). 사유는 감사와 대표 알림에 남는다.
@@ -29,8 +30,8 @@ router.post('/payments/:id/refund-request/decline', async (req, res, next) => {
       newValue: { reason, requested_at: new Date(requestedAt).toISOString() },
     });
     setImmediate(() => notifyRefundOwner(p, {
-      title: '환불 요청이 반려됐습니다',
-      body: `${moneyStr(p)} 결제의 환불 요청이 반려됐습니다. 사유: ${reason}`,
+      title: tr('환불 요청이 반려됐습니다', 'Your refund request was declined'),
+      body: tr(`${moneyStr(p)} 결제의 환불 요청이 반려됐습니다. 사유: ${reason}`, `Your refund request for the ${moneyStr(p, 'en')} payment was declined. Reason: ${reason}`),
     }));
     return successResponse(res, { declined: true, payment_id: p.id });
   } catch (err) { next(err); }

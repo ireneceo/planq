@@ -20,36 +20,47 @@ const { Business, Subscription, BusinessMember, User } = require('../models');
 const billing = require('./billing');
 const emailService = require('./emailService');
 const { appUrl } = require('../utils/appUrl');
+const { tr } = require('./notifyCopy');
 
 const TRIAL_PRE_BILL_DAYS_BEFORE = 7;
 const GRACE_DAYS = 7;
 
+// 체험 메일 문구 — 받는 사람 언어로. scripts/check-mail-lang.js 가 같은 함수를 잰다.
+function trialMailText(plan, kind, lang) {
+  // 제목 접두어는 emailService 의 subjectPrefix 가 [워크스페이스명] 으로 붙인다 (#149).
+  // 여기서 [PlanQ] 를 또 박으면 '[워크스페이스] [PlanQ] 워크스페이스 — …' 처럼 세 겹이 된다.
+  const subjects = {
+    pre_bill: tr('체험 7일 남음, 결제 안내', 'Your trial ends in 7 days'),
+    expired: tr('체험 종료 — 무료 플랜으로 바뀌었습니다', 'Trial ended — you are now on the Free plan'),
+  };
+  // 어느 플랜으로 체험 중인지 말한다 — 가입 때 플랜을 고르게 되면서(2026-10-09) 금액이 사람마다 다르다.
+  const { getPlan } = require('../config/plans');
+  const pl = getPlan(plan);
+  const won = pl && pl.price_monthly && pl.price_monthly.KRW ? Number(pl.price_monthly.KRW).toLocaleString('ko-KR') : '';
+  const bodies = {
+    pre_bill: tr(`체험이 7일 남았습니다.${won ? ` 체험 중인 플랜: ${pl.name_ko || pl.name} 월 ${won}원.` : ''} 결제 페이지에서 입금 정보를 확인하세요. 결제하지 않아도 워크스페이스는 잠기지 않고 무료 플랜으로 바뀝니다.`,
+      `Your trial ends in 7 days.${won ? ` Trial plan: ${pl.name}, KRW ${won} per month.` : ''} See the billing page for payment details. If you don't pay, your workspace is not locked — it moves to the Free plan.`),
+    expired: tr('체험이 끝나 무료 플랜으로 바뀌었습니다. 지금까지의 기록은 그대로 남아 있습니다. 무료 플랜은 멤버 1명·고객 3명·진행 중 프로젝트 2개까지이고, 결제하면 체험하던 플랜으로 바로 이어서 씁니다.',
+      'Your trial has ended and your workspace is now on the Free plan. Everything you recorded is still there. The Free plan covers 1 member, 3 clients and 2 active projects. Pay to pick up your trial plan right where you left off.'),
+  };
+  return {
+    title: (subjects[kind] || tr('결제 안내', 'Billing notice'))(lang),
+    body: bodies[kind] ? bodies[kind](lang) : '',
+    ctaLabel: tr('결제 페이지 열기', 'Open billing page')(lang),
+  };
+}
+
 async function safeNotify(biz, kind) {
   try {
-    const owner = await User.findByPk(biz.owner_id, { attributes: ['email', 'name'] });
+    const owner = await User.findByPk(biz.owner_id, { attributes: ['email', 'name', 'language'] });
     if (!owner?.email) return;
     const wsName = biz.brand_name || biz.name;
-    // 제목 접두어는 emailService 의 subjectPrefix 가 [워크스페이스명] 으로 붙인다 (#149).
-    // 여기서 [PlanQ] 를 또 박으면 '[워크스페이스] [PlanQ] 워크스페이스 — …' 처럼 세 겹이 된다.
-    const subjects = {
-      pre_bill: '체험 7일 남음, 결제 안내',
-      expired: '체험 종료 — 무료 플랜으로 바뀌었습니다',
-    };
-    // 어느 플랜으로 체험 중인지 말한다 — 가입 때 플랜을 고르게 되면서(2026-10-09) 금액이 사람마다 다르다.
-    const { getPlan } = require('../config/plans');
-    const pl = getPlan(biz.plan);
-    const planLabel = pl && pl.price_monthly && pl.price_monthly.KRW
-      ? `${pl.name_ko || pl.name} 월 ${Number(pl.price_monthly.KRW).toLocaleString('ko-KR')}원` : '';
-    const bodies = {
-      pre_bill: `체험이 7일 남았습니다.${planLabel ? ` 체험 중인 플랜: ${planLabel}.` : ''} 결제 페이지에서 입금 정보를 확인하세요. 결제하지 않아도 워크스페이스는 잠기지 않고 무료 플랜으로 바뀝니다.`,
-      expired: '체험이 끝나 무료 플랜으로 바뀌었습니다. 지금까지의 기록은 그대로 남아 있습니다. 무료 플랜은 멤버 1명·고객 3명·진행 중 프로젝트 2개까지이고, 결제하면 체험하던 플랜으로 바로 이어서 씁니다.',
-    };
+    const text = trialMailText(biz.plan, kind, owner.language);
     await emailService.sendNotificationEmail({
       to: owner.email,
-      title: subjects[kind] || '결제 안내',
-      body: bodies[kind] || '',
+      ...text,
       link: `${appUrl()}/business/settings/plan`,
-      ctaLabel: '결제 페이지 열기',
+      lang: owner.language,
       workspaceName: wsName,
       businessId: biz.id,
       eventKind: `trial_${kind}`,
@@ -212,4 +223,4 @@ async function expireTrialToFree(businessId, { note = null } = {}) {
   }
 }
 
-module.exports = { runDailyTrialCron, expireTrialToFree, GRACE_DAYS, TRIAL_PRE_BILL_DAYS_BEFORE };
+module.exports = { trialMailText, runDailyTrialCron, expireTrialToFree, GRACE_DAYS, TRIAL_PRE_BILL_DAYS_BEFORE };

@@ -9,6 +9,7 @@ const { Invoice, InvoiceInstallment, InvoiceStatusHistory, InvoicePayment, Messa
 const { logBillEvent } = require('./billEvents');
 const { appUrl } = require('../utils/appUrl');
 const { openStatusOf } = require('./invoiceOverdue');
+const { tr, CTA } = require('./notifyCopy');
 
 // 결제수단 → InvoicePayment.method ENUM(portone|bank_transfer|cash|other) 매핑.
 //   stripe 는 ENUM 에 없어 other + pg_provider='stripe' 로 기록(portone 전환 대비 최소 변경).
@@ -70,7 +71,7 @@ async function updateInvoiceChatCards(invoiceId, patches, transaction = null) {
 
 // 카드 결제 확정 시 발행자(owner/admin/청구담당) 알림 — 고객 주도 결제라 owner 가 즉시 알아야 함.
 //   수동 mark-paid(owner 본인 액션)는 호출 안 함. notifyOwnerPaymentNotified(bank notified) 와 대칭.
-//   서버 생성 알림 문구는 기존 관례대로 한국어(Notification row 텍스트 — 프론트 t() 대상 아님).
+//   알림 문구는 받는 사람 언어로(services/notifyCopy tr).
 async function notifyOwnerCardPaid({ invoice, label, amount, io }) {
   try {
     const { Op } = require('sequelize');
@@ -89,10 +90,10 @@ async function notifyOwnerCardPaid({ invoice, label, amount, io }) {
     await notifyMany({
       userIds: [...ids],
       businessId: invoice.business_id, eventKind: 'payment',
-      title: '카드 결제 완료',
-      body: `${invoice.invoice_number}${label ? ` ${label}` : ''} — 고객이 카드로 ${amtStr} 결제했습니다.`,
+      title: tr('카드 결제 완료', 'Card payment received'),
+      body: tr(`${invoice.invoice_number}${label ? ` ${label}` : ''} — 고객이 카드로 ${amtStr} 결제했습니다.`, `${invoice.invoice_number}${label ? ` ${label}` : ''} — the client paid ${amtStr} by card.`),
       link: `${appUrl()}/bills?tab=invoices&invoice=${invoice.id}`,
-      ctaLabel: '청구서 보기',
+      ctaLabel: CTA.viewInvoice,
       workspaceName: biz?.brand_name || biz?.name || null,
       entityType: 'invoice', entityId: invoice.id, ioApp: io,
     });

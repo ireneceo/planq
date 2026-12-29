@@ -19,6 +19,7 @@ const { sequelize } = require('../config/database');
 const { Payment, Subscription, Business, BusinessPlanHistory, User } = require('../models');
 const billing = require('./billing');
 const PLANS = require('../config/plans');
+const { tr } = require('./notifyCopy');
 
 const GRACE_DAYS = 7;
 
@@ -301,7 +302,8 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
             });
             await require('../routes/notifications').notify({
               userId: owner.id, businessId: pay.business_id, eventKind: 'payment',
-              title: '환불이 완료됐습니다', body: restoredTo === 'trialing' ? '체험이 그대로 이어집니다.' : '체험 기간이 끝나 결제가 필요합니다.',
+              title: tr('환불이 완료됐습니다', 'Your refund is complete'),
+              body: restoredTo === 'trialing' ? tr('체험이 그대로 이어집니다.', 'Your trial continues as before.') : tr('체험 기간이 끝나 결제가 필요합니다.', 'Your trial has ended, so payment is needed.'),
               link: '/business/settings/plan', skipChannels: ['email'],   // 전용 메일을 이미 보냈다(두 통 방지)
             });
           }
