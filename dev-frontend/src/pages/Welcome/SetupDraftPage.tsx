@@ -4,6 +4,7 @@
 //   ★ 대표만 온다(ModeGate · utils/setupGate). 관리자가 주소로 직접 열면 서버가 권한 줄을 skipped_not_owner 로 남긴다.
 //   «시작하기»(/welcome) 와 같은 전체 화면 틀 — 모달 없음. 나가는 길: «나중에» (skipped) · 끝(대시보드).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import StuckHelp from '../../components/Common/StuckHelp';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useAuth } from '../../contexts/AuthContext';
@@ -44,6 +45,7 @@ const SetupDraftPage: React.FC = () => {
   const [loadErr, setLoadErr] = useState<'denied' | 'failed' | null>(null);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [answers, setAnswers] = useState<SetupAnswers | null>(null);
+  const [industryOpen, setIndustryOpen] = useState(false);
   const [customDraft, setCustomDraft] = useState('');
   const [plan, setPlan] = useState<SetupPlan | null>(null);
   const [choices, setChoices] = useState<Record<string, Choice>>({});
@@ -59,6 +61,7 @@ const SetupDraftPage: React.FC = () => {
     try {
       const s = await getSetupState(businessId);
       setState(s);
+      setIndustryOpen(!(s.defaults.industry && INDUSTRIES.includes(s.defaults.industry)));
       const industry = s.defaults.industry && INDUSTRIES.includes(s.defaults.industry) ? s.defaults.industry : 'other';
       const size = s.defaults.size_guess;
       const def = s.catalog.industry_defaults[industry];
@@ -220,11 +223,17 @@ const SetupDraftPage: React.FC = () => {
             </Card>
             <Card>
               <FieldLabel>{t('q.industry')}</FieldLabel>
+              {/* 만들 때 이미 고른 업종 — 다시 묻지 않고 한 줄로만 보인다(두 번 묻던 것, 2026-12-29) */}
+              {!industryOpen && <Chips>
+                <Chip type="button" $on onClick={() => setIndustryOpen(true)} data-testid="setup-industry-known">{t(`welcome:industries.${answers.industry}`)} · {t('q.change')}</Chip>
+              </Chips>}
+              {industryOpen && (
               <Chips role="radiogroup" aria-label={t('q.industry') as string}>
                 {INDUSTRIES.map((k) => (
                   <Chip key={k} type="button" role="radio" aria-checked={answers.industry === k} $on={answers.industry === k} onClick={() => setIndustry(k)} data-testid={`setup-industry-${k}`}>{t(`welcome:industries.${k}`)}</Chip>
                 ))}
               </Chips>
+              )}
               {def?.sub && (
                 <>
                   <FieldLabel>{t('q.sub_industry')}</FieldLabel>
@@ -350,6 +359,7 @@ const SetupDraftPage: React.FC = () => {
         {step === 4 && (
           <SetupNextStep businessId={businessId} size={answers.size} suggestedRoles={createdRoles} onFinish={finish} />
         )}
+        <StuckHelp screen="setup" businessId={businessId} />
       </Main>
     </Page>
   );

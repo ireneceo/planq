@@ -20,6 +20,7 @@ async function deleteUserUsage(userId, transaction) {
   await sequelize.query('DELETE FROM usage_hourly WHERE user_id = :uid', o);
   await sequelize.query('DELETE FROM ai_work_daily WHERE user_id = :uid', o);
   await sequelize.query('DELETE FROM adoption_milestones WHERE user_id = :uid', o);
+  await sequelize.query('DELETE FROM onboarding_events WHERE user_id = :uid', o);
 }
 
 async function deleteWorkspaceUsage(businessId, transaction) {
@@ -33,6 +34,7 @@ async function deleteWorkspaceUsage(businessId, transaction) {
   await sequelize.query('DELETE FROM ai_work_daily WHERE business_id = :biz', o);
   await sequelize.query('DELETE FROM menu_work_daily WHERE business_id = :biz', o); // 4차 — 사람 칸이 없어 탈퇴 연결은 없다
   await sequelize.query('DELETE FROM adoption_milestones WHERE business_id = :biz AND user_id <> 0', o);
+  await sequelize.query('DELETE FROM onboarding_events WHERE business_id = :biz', o);
 }
 
 async function pruneUsage(now = new Date()) {
@@ -44,6 +46,10 @@ async function pruneUsage(now = new Date()) {
     const [res] = await sequelize.query(`DELETE FROM ${t} WHERE usage_date < :d`, { replacements: { d } });
     out[t] = Number((res && res.affectedRows) || 0);
   }
+  // 첫날 기록은 1년(docs/FIRST_DAY_DESIGN.md §8)
+  const evCut = new Date(now.getTime() - require('../onboardingEvents').KEEP_DAYS * 24 * 60 * 60 * 1000);
+  const [ev] = await sequelize.query('DELETE FROM onboarding_events WHERE created_at < :c', { replacements: { c: evCut } });
+  out.onboarding_events = Number((ev && ev.affectedRows) || 0);
   return out;
 }
 

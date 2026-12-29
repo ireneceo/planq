@@ -211,3 +211,6 @@ surface `drawer`(Q helper) / `talk`·`mail`(우측 패널 — 대상마다 1개,
 
 ## 연결 제안 표 (2026-12-29 · `docs/LINK_SUGGEST_DESIGN.md` · D137)
 - `post_clients` 문서↔고객 이름표(UNIQUE post_id+client_id · via manual/suggest) — **접근 술어에 넣지 않는다** · `link_suggest_dismissals` 연결 제안 [아니요] 기억(UNIQUE source_type+source_id+client_id). 마이그레이션 `migrate-link-suggest.js`.
+
+## 첫날 기록 (2026-12-29 · `docs/FIRST_DAY_DESIGN.md` §8 · D147)
+- `onboarding_events` 가입 직후 화면에서 무엇을 보고 골랐나(user_id · business_id NULL 허용 · kind · surface · meta · created_at, FK 둘 다 CASCADE). kind·meta 사전은 `services/onboardingEvents` 한 곳, 자유 글 금지, 보관 1년. 마이그레이션 `migrate-onboarding-events.js`(배포 슬롯).

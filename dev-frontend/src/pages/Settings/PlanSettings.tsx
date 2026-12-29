@@ -27,6 +27,7 @@ import { browserRegion } from '../../utils/countries';
 import BillingCountryPicker from './BillingCountryPicker';
 import { Seg, SegBtn } from './planSegStyles';
 import { canPurchaseInApp } from '../../utils/purchase';
+import { recordOnboarding } from '../../services/onboardingEvents';
 import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 interface Props { businessId: number; }
@@ -36,6 +37,9 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
   const { formatDate } = useTimeFormat();
   const { user } = useAuth();
   const isOwnerRole = user?.business_role === 'owner' || actsAsPlatformAdmin(user);
+
+  // 요금 화면을 열었나 — 결제 전에 멈춘 곳을 세는 기록(docs/FIRST_DAY_DESIGN.md §8). 대표만.
+  useEffect(() => { if (user?.business_role === 'owner') recordOnboarding('plan_view', undefined, businessId); }, [businessId, user?.business_role]);
 
   const [catalog, setCatalog] = useState<PlanDef[]>([]);
   const [status, setStatus] = useState<PlanStatus | null>(null);

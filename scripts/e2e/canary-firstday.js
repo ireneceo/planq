@@ -5,13 +5,14 @@
 //   ④ 앱: 만들기·체험·요금 낱말 0 · «같이 해 주세요» 없음 (대조군: 웹에는 있다)
 //   ⑤ 막힘 한 줄 → 문의 원장(source stuck:welcome) · «같이 해 주세요» → /start-call 에 미리 채움
 //   ⑥ 접힌 그대로 만들기 → 워크스페이스가 생긴다 · 기록(welcome_view·welcome_choice)이 남는다
-//   3폭. ★ 만든 계정·워크스페이스·문의는 create() 가 돌려준 id 로만 지운다.
+//   3폭. ★ 만든 계정 id 로만 지운다(lib/purge-fixture — 못 지우면 빨강).
 //   대조군 FD_CONTROL=1 — 체험 문장을 가리고 앱 판정을 끈다 → ②·④ 가 빨강이어야 한다.
 const bcrypt = require('/opt/planq/dev-backend/node_modules/bcryptjs');
 const b = require('./lib/browser');
 require('/opt/planq/dev-backend/node_modules/dotenv').config({ path: '/opt/planq/dev-backend/.env' });
 const { sequelize } = require('/opt/planq/dev-backend/config/database');
 const M = require('/opt/planq/dev-backend/models');
+const { purgeFixture } = require('./lib/purge-fixture');
 
 const PASSWORD = 'FirstDay2026!';
 const CONTROL = process.env.FD_CONTROL === '1';
@@ -35,26 +36,25 @@ const topOf = (page, sel) => page.$eval(sel, (el) => Math.round(el.getBoundingCl
 async function run() {
   const results = [];
   const push = (name, ok, msg) => results.push({ name, fail: ok ? 0 : 1, details: [String(msg ?? '')] });
-  const made = { users: [], biz: [], members: [], inq: [] };
+  const made = { users: [] };
   let browser = null;
   const ctxs = [];
   try {
     const [ps] = await sequelize.query('SELECT terms_version, privacy_version FROM platform_settings LIMIT 1');
     const hash = await bcrypt.hash(PASSWORD, 12);
     const stamp = Date.now();
-    const mkUser = async (tag) => {
+    const mkUser = async (tag, domain = 'test.planq.kr') => {
       const u = await M.User.create({
-        email: `fd-${tag}-${stamp}@test.planq.kr`, username: `fd${tag}${stamp}`, password_hash: hash, name: '첫날 시험', language: 'ko', platform_role: 'user',
+        email: `fd-${tag}-${stamp}@${domain}`, username: `fd${tag}${stamp}`, password_hash: hash, name: '첫날 시험', language: 'ko', platform_role: 'user',
         email_verified_at: new Date(), terms_accepted_at: new Date(), terms_version: ps[0].terms_version, privacy_accepted_at: new Date(), privacy_version: ps[0].privacy_version,
       });
       made.users.push(u.id); return u;
     };
-    const plain = await mkUser('plain'); const invited = await mkUser('inv');
+    // plain 은 회사 메일로 열린 곳이 없는 주소(접힘) · 메일이 나갈 수 있는 만들기·막힘은 maker 가 한다
+    const plain = await mkUser('plain', 'firstday.example'); const maker = await mkUser('maker'); const invited = await mkUser('inv');
     const host = await mkUser('host');
     const hb = await M.Business.create({ name: `[확인용] 첫날 ${stamp}`, brand_name: `[확인용] 첫날 ${stamp}`, slug: `fd-${stamp}`, owner_id: host.id });
-    made.biz.push(hb.id);
-    const inv = await M.BusinessMember.create({ business_id: hb.id, user_id: null, role: 'member', invited_role: 'member', invited_by: host.id, invited_at: new Date(), invite_token: `fd${stamp}`, invite_email: invited.email });
-    made.members.push(inv.id);
+    await M.BusinessMember.create({ business_id: hb.id, user_id: null, role: 'member', invited_role: 'member', invited_by: host.id, invited_at: new Date(), invite_token: `fd${stamp}`, invite_email: invited.email });
 
     ({ browser } = await b.launch({}));
     const open = async (user, vp, { app = false } = {}) => {
@@ -105,7 +105,7 @@ async function run() {
     }
 
     // ⑤⑥ 폰 한 번
-    const page = await open(plain, VPS[0].vp);
+    const page = await open(maker, VPS[0].vp);
     await page.click('[data-testid=stuck-open]');
     const webTxt = await page.$eval('[data-testid=welcome-page]', (e) => e.innerText);
     push('④ 대조군 — 웹에는 만들기·체험이 있다', APP_BANNED.test(webTxt), '');
@@ -113,44 +113,33 @@ async function run() {
     await page.type('[data-testid=stuck-line]', line);
     await page.click('[data-testid=stuck-send]');
     await page.waitForSelector('[data-testid=stuck-note]', { timeout: 8000 });
-    let rows = await M.ContactInquiry.findAll({ where: { from_user_id: plain.id } }); made.inq.push(...rows.map((r) => r.id));
+    const rows = await M.ContactInquiry.findAll({ where: { from_user_id: maker.id } });
     push('⑤ 막힘 한 줄 → 문의 원장', rows.length === 1 && rows[0].source === 'stuck:welcome' && rows[0].message === line, rows.map((r) => r.source).join());
     await page.type('[data-testid=stuck-line]', line);
     await Promise.all([page.waitForNavigation({ timeout: 15000 }).catch(() => null), page.click('[data-testid=stuck-together]')]);
     await page.waitForSelector('#start-call-name', { timeout: 15000 });
     const pre = await page.evaluate((l) => ({ name: document.querySelector('#start-call-name').value, mail: document.querySelector('#start-call-contact').value, line: [...document.querySelectorAll('input,textarea')].some((x) => x.value === l) }), line);
-    push('⑤ 같이 해 주세요 → 신청 칸이 채워짐', pre.name === '첫날 시험' && pre.mail === plain.email && pre.line, JSON.stringify(pre));
-    rows = await M.ContactInquiry.findAll({ where: { from_user_id: plain.id } }); made.inq = rows.map((r) => r.id);
+    push('⑤ 같이 해 주세요 → 신청 칸이 채워짐', pre.name === '첫날 시험' && pre.mail === maker.email && pre.line, JSON.stringify(pre));
 
     await page.goto(b.BASE + '/welcome', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-testid=welcome-create-name]');
     await page.type('[data-testid=welcome-create-name]', `[확인용] 첫날 만들기 ${stamp}`);
-    await page.click('[data-testid=welcome-create-industry] input'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    await page.focus('[data-testid=welcome-create-industry] input'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
     await page.click('[data-testid=welcome-create-submit]');
     await page.waitForFunction(() => !location.pathname.startsWith('/welcome'), { timeout: 20000 }).catch(() => null);
-    const own = await M.Business.findOne({ where: { owner_id: plain.id } }); if (own) made.biz.push(own.id);
+    const own = await M.Business.findOne({ where: { owner_id: maker.id } });
     push('⑥ 접힌 그대로 만들기', !!own && own.plan === 'basic', own ? `${own.plan} ${await page.evaluate(() => location.pathname)}` : '안 생김');
-    const ev = await M.OnboardingEvent.findAll({ where: { user_id: plain.id }, raw: true });
+    const ev = await M.OnboardingEvent.findAll({ where: { user_id: maker.id }, raw: true });
     const has = (k, f = () => true) => ev.some((e) => e.kind === k && f(typeof e.meta === 'string' ? JSON.parse(e.meta) : e.meta || {}));
     push('⑥ 기록이 남는다', has('welcome_view') && has('stuck_sent') && has('welcome_choice', (m) => m.step === 'start') && has('welcome_choice', (m) => m.step === 'submit'), ev.map((e) => e.kind).join());
   } catch (e) {
     push('오류', false, e.message.slice(0, 300));
   } finally {
     if (browser) await browser.close().catch(() => {});
-    const w = (n) => (e) => console.warn('cleanup', n, e.message);
-    if (made.inq.length) await M.ContactInquiry.destroy({ where: { id: made.inq } }).catch(w('inq'));
-    if (made.users.length) {
-      await M.RefreshToken.destroy({ where: { user_id: made.users } }).catch(w('rt'));
-      await sequelize.query('UPDATE users SET active_business_id = NULL WHERE id IN (?)', { replacements: [made.users] }).catch(w('active'));
-    }
-    for (const id of made.biz) {
-      const cue = await M.BusinessMember.unscoped().findAll({ where: { business_id: id, role: 'ai' }, attributes: ['user_id'], raw: true });
-      await M.BusinessMember.unscoped().destroy({ where: { business_id: id } }).catch(w('bm'));
-      await sequelize.query('DELETE FROM audit_logs WHERE business_id = ?', { replacements: [id] }).catch(w('audit'));
-      await M.Business.destroy({ where: { id }, force: true }).catch(w('biz'));
-      made.users.push(...cue.map((c) => c.user_id).filter(Boolean));
-    }
-    if (made.users.length) await M.User.destroy({ where: { id: made.users }, force: true }).catch(w('users'));
+    try {
+      const r = await purgeFixture(made.users);
+      push('뒷정리 — 만든 계정·워크스페이스·문의·알림을 다 지웠다', r.users === made.users.length, JSON.stringify(r));
+    } catch (e) { push('뒷정리', false, e.message.slice(0, 200)); }
   }
   return results;
 }

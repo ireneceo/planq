@@ -789,6 +789,8 @@ app.use('/api', require('./routes/signature_round'));
 app.use('/api', require('./routes/signature_reject'));
 app.use('/api/inquiries', require('./routes/inquiries'));
 app.use('/api/diagnosis', require('./routes/diagnosis'));   // #426 무료 업무체계 자가진단 — 공개 제출 + 관리자 통계
+app.use('/api/onboarding-events', require('./routes/stuck').events);   // 첫날 기록 (docs/FIRST_DAY_DESIGN.md §8)
+app.use('/api/stuck', require('./routes/stuck').stuck);                // «여기서 막히셨나요?» §7
 app.use('/api/work-check', require('./routes/work_check'));   // 무료 «내 업무 점검» (2026-12-11, docs/diagnosis/WORK_CHECK_DESIGN.md) — 로그인 멤버 본인 것만
 app.use('/api', require('./routes/kb'));
 app.use('/api/weekly-reviews', require('./routes/weekly_reviews'));

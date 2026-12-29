@@ -46,11 +46,15 @@
     "taxIdPlaceholder": "Company registration or VAT number — you can add it later in Settings",
     "taxIdInvalid": "Use 4–50 characters: digits, letters or hyphens.",
     "required": "Required",
-    "nativeNone": "You're not in any workspace yet. When your organization invites you, it will appear here.",
+    "nativeNone": "This app is for teams that already have a workspace. You can join with an invitation or a company code.",
     "referralLabel": "Referral code (optional)",
     "referralPlaceholder": "8-character code from your referral link",
     "referralHint": "Once your referral code is confirmed, you get 1 extra month free with your first payment.",
-    "referralNotFound": "This referral code does not exist. Check it or leave the field empty."
+    "referralNotFound": "This referral code does not exist. Check it or leave the field empty.",
+    "more": "Optional (registration number · referral code)",
+    "moreTax": "Optional (registration number)",
+    "planLine": "{{plan}} · {{days}}-day trial",
+    "planChange": "Change plan"
   },
   "join": {
     "title": "Join your company's workspace",
@@ -72,7 +76,8 @@
     "alreadyMember": "Already a member",
     "failed": "Couldn't send the request. Please try again shortly.",
     "myRequests": "Your join requests",
-    "note": "Reason: {{note}}"
+    "note": "Reason: {{note}}",
+    "fold": "Were you invited, or do you have a company code?"
   },
   "industries": {
     "agency": "Advertising & marketing agency",
@@ -87,5 +92,6 @@
     "construction": "Construction & interior",
     "health": "Healthcare, beauty & wellness",
     "other": "Other business"
-  }
+  },
+  "subtitleCreate": "{{name}}, add your business name and industry to start."
 }

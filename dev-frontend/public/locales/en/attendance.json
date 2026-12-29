@@ -170,7 +170,8 @@
       "after": "Today's asking window ({{from}}–{{until}}) has passed.",
       "error": "Couldn't check whether to ask right now. Please reopen in a moment.",
       "askAgain": "Ask again",
-      "not_tracked": "You don't clock in at this workspace, so we won't ask."
+      "not_tracked": "You don't clock in at this workspace, so we won't ask.",
+      "joined_today": "You joined today, so we won't ask until tomorrow."
     },
     "autoOffice": "Clock in when I open the app at the office",
     "autoOfficeHint": "Opening PlanQ on the office network clocks you in without asking. You can undo it within 30 minutes. We never clock you out automatically.",

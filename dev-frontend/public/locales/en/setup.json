@@ -14,6 +14,7 @@
     "sub": "We'll preview teams, roles, leave and task templates from your answers. Nothing is created yet.",
     "size": "How many people work together?",
     "industry": "Industry",
+    "change": "Change",
     "sub_industry": "What kind of work do you do?",
     "workstyles": "How you work (up to 3)",
     "departments_small": "How do you split the work? (we'll make these roles)",

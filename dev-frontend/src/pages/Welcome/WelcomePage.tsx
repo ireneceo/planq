@@ -1,9 +1,10 @@
 // «시작하기» /welcome — 워크스페이스 0개 계정의 착지 · 두 번째 워크스페이스 만들기 (2026-11-06)
 //   설계 docs/SIGNUP_START_JOIN_DESIGN.md §3 (Fable DESIGN-READY). Irene: *"우린 무료가 아닌데 모르는 새 그냥 만들어지면
 //   안되잖아. 워크스페이스를 만들건지 다른 초대에 대응할건지 다른 워크스페이스 초대받은 걸 표시해야지."*
-//   (a) 나에게 온 초대(이메일 인증 뒤에만) → (b) 우리 회사 워크스페이스에 참여 신청(도메인 추천·참여 코드) → (c) 새로 만들기(«14일 무료 체험» 문장을 읽고 누름).
+//   순서(2026-12-29 · docs/FIRST_DAY_DESIGN.md §2): 받은 초대가 있으면 초대가 맨 위 · 없으면 새로 만들기가 맨 위(체험 문장은 단추 바로 위에 늘 보인다) ·
+//   참여 신청(도메인 추천·참여 코드)은 한 줄로 접는다. 가입 7명 중 4명이 만들기를 못 하고 여기서 떠났다.
 //   들어가기·만들기 뒤에는 문서 이동 — 모드 판정(탭 셸 진입)이 워크스페이스 수를 다시 보게 한다.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { startNextOf } from '../../utils/welcomeGate';
 import { useTranslation } from 'react-i18next';
@@ -24,6 +25,8 @@ import { purchaseCopyKeys } from '../../utils/purchase';
 import { isNativeApp } from '../../services/native';
 import { INDUSTRY_CODES } from '../../config/industries';
 import { readReferralCode, clearReferralCode, normalizeReferralCode } from '../../utils/referralCode';
+import StuckHelp from '../../components/Common/StuckHelp';
+import { recordOnboarding } from '../../services/onboardingEvents';
 import { Page, TopBar, Brand, TopBtn } from './welcomeShell';
 
 // 새 워크스페이스 시간대 = 만드는 사람 브라우저 시간대(2026-12-08 외국인 사용성 — 전엔 늘 Asia/Seoul 이라
@@ -50,7 +53,7 @@ interface InviteRow {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const WelcomePage: React.FC = () => {
-  const { t } = useTranslation('welcome');
+  const { t } = useTranslation(['welcome', 'auth']);
   const { user, logout } = useAuth();
   const location = useLocation();
   const qs = new URLSearchParams(location.search);
@@ -84,7 +87,20 @@ const WelcomePage: React.FC = () => {
     return () => { document.removeEventListener('visibilitychange', onVis); window.removeEventListener('focus', onVis); off(); };
   }, [verified, loadInvites]);
 
+  // 첫날 기록 — 이 화면에서 무엇을 보고 골랐나(docs/FIRST_DAY_DESIGN.md §8). 글·이름은 싣지 않는다.
+  const viewed = useRef(false);
+  const listReady = !verified || !!invites || loadErr;
+  const liveInvites = (invites || []).filter((r) => !r.expired);
+  useEffect(() => {
+    if (viewed.current || !listReady || hasWorkspace) return;
+    viewed.current = true;
+    recordOnboarding('welcome_view', { invites: liveInvites.length, verified });
+  }, [listReady, hasWorkspace, liveInvites.length, verified]);
+  const started = useRef(false);
+  const markCreateStart = () => { if (!started.current) { started.current = true; recordOnboarding('welcome_choice', { choice: 'create', step: 'start' }); } };
+
   const enter = async (row: InviteRow) => {
+    recordOnboarding('welcome_choice', { choice: 'invite', step: 'submit' });
     const k = `${row.type}:${row.id}`;
     setRowState((s) => ({ ...s, [k]: { busy: true } }));
     try {
@@ -148,6 +164,7 @@ const WelcomePage: React.FC = () => {
   };
   const sendJoin = async (w: JoinWorkspaceCard, source: 'domain' | 'code') => {
     setJoinBusy(w.business_id); setJoinMsg('');
+    recordOnboarding('welcome_choice', { choice: 'join', step: 'submit' });
     try {
       await requestJoin({ business_id: w.business_id, source, ...(source === 'code' ? { code: code.trim() } : {}) });
       if (source === 'code') { try { setFound(await lookupJoinCode(code.trim())); } catch { setFound(null); } }
@@ -204,6 +221,10 @@ const WelcomePage: React.FC = () => {
   // 추천 코드 — /r/<code> 로 왔으면 미리 채운다. 혜택 판정은 서버(services/referral) 한 곳.
   const [refCode, setRefCode] = useState<string>(() => readReferralCode());
   const fromReferralLink = useState<boolean>(() => !!readReferralCode())[0];
+  // 꼭 필요한 것만 보이고 나머지는 접는다 — 주소로 요금제·추천 코드가 왔으면 편 채로
+  const [planOpen, setPlanOpen] = useState<boolean>(() => !!parseTrialPlan(qs.get('plan')));
+  const [moreOpen, setMoreOpen] = useState<boolean>(() => !!readReferralCode());
+  const [joinOpen, setJoinOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createErr, setCreateErr] = useState('');
   const create = async () => {
@@ -211,6 +232,7 @@ const WelcomePage: React.FC = () => {
     if (!name.trim()) { setCreateErr(t('create.nameRequired') as string); return; }
     if (!industry) { setCreateErr(t('create.industryRequired') as string); return; }
     setCreating(true); setCreateErr('');
+    recordOnboarding('welcome_choice', { choice: 'create', step: 'submit' });
     try {
       const lang = (user?.language === 'en') ? 'en' : 'ko';
       const r = await apiFetch('/api/businesses', {
@@ -236,46 +258,13 @@ const WelcomePage: React.FC = () => {
   const roleText = (r: InviteRow) => r.role === 'admin' ? t('invites.roleAdmin') : r.role === 'client' ? t(r.invitee_role === 'partner' ? 'invites.rolePartner' : 'invites.roleClient') : t('invites.roleMember');
   const daysLeft = (r: InviteRow) => Math.max(0, Math.ceil((new Date(r.expires_at).getTime() - Date.now()) / DAY_MS));
 
-  return (
-    <Page data-testid="welcome-page">
-      <TopBar>
-        <Brand>Plan<span>Q</span></Brand>
-        <TopActions>
-          {fromSwitcher && hasWorkspace && <TopLink href="/dashboard">{t('back')}</TopLink>}
-          <TopBtn type="button" onClick={() => { void logout(); }}>{t('logout')}</TopBtn>
-        </TopActions>
-      </TopBar>
-      <Main>
-        <Title>{t('title')}</Title>
-        <Sub>{t('subtitle', { name: user?.name || '' })}</Sub>
-
-        {!verified && (
-          <VerifyBanner data-testid="welcome-verify">
-            <span>{t('verify.banner', { email: user?.email || '' })}</span>
-            <VerifyActions>
-              <SecondaryBtn type="button" disabled={verifyBusy} onClick={() => { void resend(); }} data-testid="welcome-resend">
-                {t('verify.resend')}
-              </SecondaryBtn>
-              {verifyMsg && <Hint>{verifyMsg}</Hint>}
-            </VerifyActions>
-          </VerifyBanner>
-        )}
-
-        {verified && (
+  const native = isNativeApp();
+  // 회사 메일로 열려 있는 곳이 있거나 이미 신청했으면 접지 않는다
+  const showJoin = joinOpen || (sugg?.workspaces || []).length > 0 || mine.length > 0;
+  const invitesCard = verified && (loadErr || (invites || []).length > 0) && (
           <Card data-testid="welcome-invites">
             <CardTitle>{t('invites.title')}</CardTitle>
             {loadErr && <ErrText>{t('invites.loadFailed')}</ErrText>}
-            {!loadErr && invites && invites.length === 0 && <Empty>{t('invites.empty')}</Empty>}
-            {/* 초대받은 메일이 따로 있는데 다른 메일(개인 gmail 등)로 들어온 경우 — 2026-12-15 운영 사고. 지금 어느 메일로
-                로그인했는지 보여 주고 바꿔 들어갈 문을 둔다(다른 계정의 존재는 알리지 않는다 — 자기 이메일만). */}
-            {!loadErr && invites && !invites.some((r) => !r.expired) && (
-              <OtherEmailLine data-testid="welcome-other-email">
-                <span>{t('invites.otherEmail', { email: user?.email || '' })}</span>
-                <SecondaryBtn type="button" onClick={() => { void logout(); }} data-testid="welcome-other-email-login">
-                  {t('invites.otherEmailBtn')}
-                </SecondaryBtn>
-              </OtherEmailLine>
-            )}
             {(invites || []).map((r) => {
               const k = `${r.type}:${r.id}`;
               const st = rowState[k] || {};
@@ -301,8 +290,8 @@ const WelcomePage: React.FC = () => {
               );
             })}
           </Card>
-        )}
-
+        );
+  const joinCard = (
         <Card data-testid="welcome-join">
           <CardTitle>{t('join.title')}</CardTitle>
           {!verified && <Empty>{t('join.needVerify')}</Empty>}
@@ -339,41 +328,26 @@ const WelcomePage: React.FC = () => {
             </>
           )}
           {joinMsg && <ErrText>{joinMsg}</ErrText>}
+          {/* 초대받은 메일이 따로 있는데 다른 메일(개인 gmail 등)로 들어온 경우 — 2026-12-15 운영 사고. 지금 어느 메일로
+              로그인했는지 보여 주고 바꿔 들어갈 문을 둔다(다른 계정의 존재는 알리지 않는다 — 자기 이메일만). */}
+          {verified && !loadErr && invites && !invites.some((r) => !r.expired) && (
+            <OtherEmailLine data-testid="welcome-other-email">
+              <span>{t('invites.otherEmail', { email: user?.email || '' })}</span>
+              <SecondaryBtn type="button" onClick={() => { void logout(); }} data-testid="welcome-other-email-login">
+                {t('invites.otherEmailBtn')}
+              </SecondaryBtn>
+            </OtherEmailLine>
+          )}
         </Card>
-
-        {/* App Store 3.1.3(f) — 앱에서는 워크스페이스를 만들지 않는다(체험·요금 표면이 따라온다). 초대·참여만.
-            워크스페이스는 조직 관리자가 웹에서 만든다 — 2026-11-29 Fable 판정 가) */}
-        {isNativeApp() ? (
+  );
+  /* App Store 3.1.3(f) — 앱에서는 워크스페이스를 만들지 않는다(체험·요금 표면이 따라온다). 초대·참여만.
+            워크스페이스는 조직 관리자가 웹에서 만든다 — 2026-11-29 Fable 판정 가) */
+  const nativeCard = (
           <Card data-testid="welcome-native-none">
-            <Empty>{t('create.nativeNone', '참여 중인 워크스페이스가 없습니다. 조직의 초대를 받으면 여기에 나타납니다.')}</Empty>
+            <Empty>{t('create.nativeNone')}</Empty>
           </Card>
-        ) : (
-        <Card data-testid="welcome-create">
-          <CardTitle>{t('create.title')}</CardTitle>
-          <Hint data-testid="welcome-biz-notice">{t('create.bizNotice')}</Hint>
-          <FieldLabel htmlFor="welcome-create-name">{t('create.nameLabel')} <Req>*</Req></FieldLabel>
-          <NameInput
-            id="welcome-create-name"
-            value={name}
-            maxLength={60}
-            placeholder={t('create.namePlaceholder') as string}
-            onChange={(e) => { setName(e.target.value); setCreateErr(''); }}
-            data-testid="welcome-create-name"
-            autoComplete="organization"
-            aria-required="true"
-          />
-          <FieldLabel as="div">{t('create.industryLabel')} <Req>*</Req></FieldLabel>
-          <div data-testid="welcome-create-industry">
-            <PlanQSelect
-              value={industry ? { value: industry, label: t(`industries.${industry}`) as string } : null}
-              onChange={(opt) => { setIndustry(String((opt as { value: string } | null)?.value ?? '')); setCreateErr(''); }}
-              options={INDUSTRY_CODES.map((c) => ({ value: c, label: t(`industries.${c}`) as string }))}
-              placeholder={t('create.industryPlaceholder') as string}
-              aria-label={t('create.industryLabel') as string}
-              isDisabled={creating}
-              isSearchable={false}
-            />
-          </div>
+  );
+  const more = (<>
           <FieldLabel htmlFor="welcome-create-taxid">{t('create.taxIdLabel')}</FieldLabel>
           <NameInput
             id="welcome-create-taxid"
@@ -402,7 +376,43 @@ const WelcomePage: React.FC = () => {
             <Hint data-testid="welcome-referral-hint">{t('create.referralHint', '추천 코드가 확인되면 첫 결제 때 1개월을 무료로 더 드려요.')}</Hint>
           )}
           </>)}
-          <PickerGap><TrialPlanPicker value={plan} onChange={setPlan} disabled={creating} /></PickerGap>
+  </>);
+  const createCard = (
+        <Card data-testid="welcome-create">
+          <CardTitle>{t('create.title')}</CardTitle>
+          <Hint data-testid="welcome-biz-notice">{t('create.bizNotice')}</Hint>
+          <FieldLabel htmlFor="welcome-create-name">{t('create.nameLabel')} <Req>*</Req></FieldLabel>
+          <NameInput
+            id="welcome-create-name"
+            value={name}
+            maxLength={60}
+            placeholder={t('create.namePlaceholder') as string}
+            onChange={(e) => { setName(e.target.value); setCreateErr(''); markCreateStart(); }}
+            data-testid="welcome-create-name"
+            autoComplete="organization"
+            aria-required="true"
+          />
+          <FieldLabel as="div">{t('create.industryLabel')} <Req>*</Req></FieldLabel>
+          <div data-testid="welcome-create-industry">
+            <PlanQSelect
+              value={industry ? { value: industry, label: t(`industries.${industry}`) as string } : null}
+              onChange={(opt) => { setIndustry(String((opt as { value: string } | null)?.value ?? '')); setCreateErr(''); }}
+              options={INDUSTRY_CODES.map((c) => ({ value: c, label: t(`industries.${c}`) as string }))}
+              placeholder={t('create.industryPlaceholder') as string}
+              aria-label={t('create.industryLabel') as string}
+              isDisabled={creating}
+              isSearchable={false}
+            />
+          </div>
+          {moreOpen ? more : (
+            <FoldBtn type="button" onClick={() => setMoreOpen(true)} data-testid="welcome-more">{t(hasWorkspace ? 'create.moreTax' : 'create.more')}</FoldBtn>
+          )}
+          {planOpen ? <PickerGap><TrialPlanPicker value={plan} onChange={setPlan} disabled={creating} /></PickerGap> : (
+            <PlanLine data-testid="welcome-plan-line">
+              <span>{t('create.planLine', { plan: t(`auth:trialPlan.${plan === 'starter' ? 'solo' : plan === 'pro' ? 'bigTeam' : 'team'}.label`), days: plan === 'starter' ? 14 : 30 /* TrialPlanPicker 안내·서버 TRIAL_DAYS_BY_PLAN 과 같은 숫자 */ })}</span>
+              <FoldBtn type="button" onClick={() => setPlanOpen(true)} data-testid="welcome-plan-change">{t('create.planChange')}</FoldBtn>
+            </PlanLine>
+          )}
           <Notice data-testid="welcome-trial-notice">{t(purchaseCopyKeys('create.trialNotice'))}</Notice>
           {createErr && <ErrText>{createErr}</ErrText>}
           <CreateRow>
@@ -411,7 +421,43 @@ const WelcomePage: React.FC = () => {
             </PrimaryBtn>
           </CreateRow>
         </Card>
+  );
+
+  return (
+    <Page data-testid="welcome-page">
+      <TopBar>
+        <Brand>Plan<span>Q</span></Brand>
+        <TopActions>
+          {fromSwitcher && hasWorkspace && <TopLink href="/dashboard">{t('back')}</TopLink>}
+          <TopBtn type="button" onClick={() => { void logout(); }}>{t('logout')}</TopBtn>
+        </TopActions>
+      </TopBar>
+      <Main>
+        <Title>{t('title')}</Title>
+        <Sub>{t(native || liveInvites.length > 0 ? 'subtitle' : 'subtitleCreate', { name: user?.name || '' })}</Sub>
+
+        {!verified && (
+          <VerifyBanner data-testid="welcome-verify">
+            <span>{t('verify.banner', { email: user?.email || '' })}</span>
+            <VerifyActions>
+              <SecondaryBtn type="button" disabled={verifyBusy} onClick={() => { void resend(); }} data-testid="welcome-resend">
+                {t('verify.resend')}
+              </SecondaryBtn>
+              {verifyMsg && <Hint>{verifyMsg}</Hint>}
+            </VerifyActions>
+          </VerifyBanner>
         )}
+
+        {listReady && invitesCard}
+        {listReady && (native ? <>{nativeCard}{joinCard}</> : (
+          <>
+            {createCard}
+            {showJoin ? joinCard : (
+              <FoldBtn type="button" onClick={() => setJoinOpen(true)} data-testid="welcome-join-open">{t('join.fold')}</FoldBtn>
+            )}
+          </>
+        ))}
+        {listReady && !hasWorkspace && <StuckHelp screen="welcome" />}
       </Main>
     </Page>
   );
@@ -467,6 +513,16 @@ const NameInput = styled.input`
   width: 100%; box-sizing: border-box; padding: 11px 13px; font-size: 0.875rem; min-height: 44px;
   border: 1px solid #CBD5E1; border-radius: 8px; color: #0F172A; outline: none;
   &:focus { border-color: #14B8A6; box-shadow: 0 0 0 3px rgba(20,184,166,0.18); }
+`;
+const FoldBtn = styled.button`
+  align-self: flex-start; background: none; border: none; cursor: pointer; padding: 0; min-height: 44px;
+  font-size: 0.8125rem; font-weight: 600; color: #0F766E; text-align: left;
+  &:hover { text-decoration: underline; }
+  &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 2px; border-radius: 6px; }
+`;
+const PlanLine = styled.div`
+  display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap;
+  font-size: 0.8125rem; color: #334155;
 `;
 const PickerGap = styled.div`margin-top: 4px;`;
 const FieldLabel = styled.label`font-size: 0.8125rem; font-weight: 600; color: #334155; margin: 4px 0 -4px;`;

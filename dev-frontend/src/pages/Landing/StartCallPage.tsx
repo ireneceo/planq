@@ -13,6 +13,7 @@ import OnboardingCallFields, {
   emptyOnboardingCall, toDetails, hasValidSlot, browserTimezone, type OnboardingCallValue,
 } from '../../components/Common/OnboardingCallFields';
 import { track } from '../../services/marketingTags';
+import { takeStartCallPrefill, clearStartCallPrefill } from '../../services/onboardingEvents';
 import { touchesPayload } from '../../services/firstTouch';
 import { mapApiError } from '../../utils/apiError';
 
@@ -24,10 +25,14 @@ const StartCallPage: React.FC = () => {
   const { t: tErr } = useTranslation('errors');
   const S = (k: string) => t(`startCall.${k}`) as string;
   const [params] = useSearchParams();
-  const [call, setCall] = useState<OnboardingCallValue>(() => emptyOnboardingCall(params.get('topic') === 'migration' ? ['migration'] : undefined));
-  const [name, setName] = useState('');
-  const [company, setCompany] = useState('');
-  const [email, setEmail] = useState('');
+  // 앱 화면의 «같이 해 주세요» 에서 왔으면 이름·회사·메일·적은 한 줄을 미리 채운다(이 탭 안에서만)
+  const [prefill] = useState(takeStartCallPrefill);
+  // 읽었으면 바로 지운다 — 같은 탭의 다음 사람에게 남지 않게
+  useEffect(() => { clearStartCallPrefill(); }, []);
+  const [call, setCall] = useState<OnboardingCallValue>(() => ({ ...emptyOnboardingCall(params.get('topic') === 'migration' ? ['migration'] : undefined), focus: prefill.focus || '' }));
+  const [name, setName] = useState(prefill.name || '');
+  const [company, setCompany] = useState(prefill.company || '');
+  const [email, setEmail] = useState(prefill.email || '');
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
   const [err, setErr] = useState<string | null>(null);

@@ -149,6 +149,14 @@ function snoozed(row, now) {
   return !!(row.prompt_snooze_until && new Date(row.prompt_snooze_until) > now);
 }
 
+/** 합류한 날에는 출근을 묻지 않는다 — 처음 들어온 사람의 첫 화면을 이 창이 덮어 맡은 일이 안 보였다(docs/FIRST_DAY_DESIGN.md §4). */
+async function joinedToday({ businessId, userId, workDate, tz }) {
+  const bm = await require('../models').BusinessMember.findOne({
+    where: { business_id: businessId, user_id: userId, removed_at: null }, attributes: ['joined_at'],
+  });
+  return !!(bm && bm.joined_at && dateStrInTz(bm.joined_at, tz) === workDate);
+}
+
 /**
  * /today 가 부르는 판정. 돌려주는 값: { prompt, close_check } (각 null 가능).
  *   prompt      = { kind:'check_in', proposed_at, first_seen_at }
@@ -198,6 +206,7 @@ async function promptFor({ businessId, userId, day, now = new Date(), ignorePref
   else if (!win) status = { state: 'day_off' };
   else if (now < win[0]) status = { state: 'before', from: win[0], until: win[1] };
   else if (now > win[1]) status = { state: 'after', from: win[0], until: win[1] };
+  else if (!ignorePref && await joinedToday({ businessId, userId, workDate, tz })) status = { state: 'joined_today' };
   else if (await onFullDayLeave({ businessId, userId, workDate })) status = { state: 'leave' };
   else {
     const seen = await observedStart({ businessId, userId, now });

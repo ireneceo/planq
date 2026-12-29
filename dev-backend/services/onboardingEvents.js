@@ -1,0 +1,42 @@
+// 첫날 기록을 쓰는 한 곳 (docs/FIRST_DAY_DESIGN.md §8) — «멈춘 곳» 을 셀 때 모름을 없애려고 남긴다.
+//   ★ 사전에 있는 kind 와 meta 값만 받는다. 자유 글·IP·기기 문자열은 받지 않는다.
+//   보관 1년(usageAnalytics/retention.pruneUsage) · 계정·워크스페이스를 지우면 같이 지운다.
+const SURFACES = ['web', 'ios', 'android'];
+const oneOf = (list) => (v) => (list.includes(v) ? v : undefined);
+const intIn = (min, max) => (v) => (Number.isInteger(v) && v >= min && v <= max ? v : undefined);
+const SCREENS = ['welcome', 'setup', 'first', 'dashboard', 'tasks', 'invited'];
+
+const KINDS = {
+  welcome_view: { invites: intIn(0, 99), verified: (v) => (typeof v === 'boolean' ? v : undefined) },
+  welcome_choice: { choice: oneOf(['create', 'invite', 'join']), step: oneOf(['start', 'submit']) },
+  first_view: { n: intIn(1, 4) },
+  first_skip: { n: intIn(1, 4) },
+  first_done: {},
+  paste_open: {},
+  paste_done: { count: intIn(0, 99), ms: intIn(0, 3600000) },
+  delegate_sent: {},
+  plan_view: {},
+  stuck_sent: { screen: oneOf(SCREENS) },
+};
+const KEEP_DAYS = 365;
+
+/** 아는 kind 면 { kind, surface, meta }, 아니면 null. 모르는 meta 칸은 버린다. */
+function normalizeEvent({ kind, surface, meta }) {
+  const spec = Object.prototype.hasOwnProperty.call(KINDS, kind) ? KINDS[kind] : null;
+  if (!spec) return null;
+  const out = {};
+  for (const [k, pick] of Object.entries(spec)) {
+    const v = pick((meta || {})[k]);
+    if (v !== undefined) out[k] = v;
+  }
+  return { kind, surface: SURFACES.includes(surface) ? surface : 'web', meta: Object.keys(out).length ? out : null };
+}
+
+async function recordOnboardingEvent({ userId = null, businessId = null, kind, surface, meta }) {
+  const e = normalizeEvent({ kind, surface, meta });
+  if (!e) return null;
+  const { OnboardingEvent } = require('../models');
+  return OnboardingEvent.create({ user_id: userId, business_id: businessId, ...e, created_at: new Date() });
+}
+
+module.exports = { recordOnboardingEvent, normalizeEvent, KINDS, SCREENS, KEEP_DAYS };

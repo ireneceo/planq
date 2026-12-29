@@ -46,11 +46,15 @@
     "taxIdPlaceholder": "예: 123-45-67890 — 나중에 설정에서 넣어도 돼요",
     "taxIdInvalid": "사업자등록번호는 숫자·영문·- 만 4~50자로 적어 주세요.",
     "required": "필수",
-    "nativeNone": "참여 중인 워크스페이스가 없습니다. 조직의 초대를 받으면 여기에 나타납니다.",
+    "nativeNone": "이 앱은 워크스페이스에 들어와 있는 팀이 쓰는 앱입니다. 받은 초대나 회사 코드로 들어올 수 있습니다.",
     "referralLabel": "추천 코드 (선택)",
     "referralPlaceholder": "받은 추천 링크의 코드 8자리",
     "referralHint": "추천 코드가 확인되면 첫 결제 때 1개월을 무료로 더 드려요.",
-    "referralNotFound": "없는 추천 코드예요. 코드를 확인하거나 칸을 비워 주세요."
+    "referralNotFound": "없는 추천 코드예요. 코드를 확인하거나 칸을 비워 주세요.",
+    "more": "선택 항목 (사업자등록번호 · 추천 코드)",
+    "moreTax": "선택 항목 (사업자등록번호)",
+    "planLine": "{{plan}} · {{days}}일 체험",
+    "planChange": "요금제 바꾸기"
   },
   "join": {
     "title": "우리 회사 워크스페이스에 참여",
@@ -72,7 +76,8 @@
     "alreadyMember": "이미 멤버입니다",
     "failed": "신청하지 못했어요. 잠시 뒤 다시 해 주세요.",
     "myRequests": "보낸 참여 신청",
-    "note": "사유: {{note}}"
+    "note": "사유: {{note}}",
+    "fold": "초대받았거나 회사 코드가 있나요?"
   },
   "industries": {
     "agency": "광고·마케팅 대행",
@@ -87,5 +92,6 @@
     "construction": "건설·인테리어",
     "health": "의료·뷰티·웰니스",
     "other": "기타 사업"
-  }
+  },
+  "subtitleCreate": "{{name}} 님, 상호와 업종만 정하면 시작합니다."
 }

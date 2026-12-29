@@ -226,6 +226,7 @@ memory `feedback_unwired_guard_is_no_guard` 와 같은 계열이다.
 | `db-schema.md` | DB 테이블 목록·스키마 이력 |
 | `desktop-app.md` | 데스크탑 앱(윈도우·맥, Electron) — 판정·preload 표면·탐색 잠금·핀·알림·시험 표면 |
 | `dev-status.md` | 플랫폼 운영 — 배포별 개발 현황(dev_status_reports) |
+| `first-day.md` | 첫날 — 가입 직후 화면·막힘 한 줄·첫날 기록 |
 | `guest-links.md` | 게스트 링크(guest_links) |
 | `leave.md` | 휴가 종류(leave_types) |
 | `native-app.md` | 네이티브 앱(Capacitor) — 딥링크·오프라인 화면 |
