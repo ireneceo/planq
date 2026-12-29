@@ -59,7 +59,7 @@
 
 ### ✅ 메일함 보안을 강화했습니다 (방 ceeb9616 · 2026-12-29 · [Opus] · f9f057efc · e4542107f · Fable 완료 검증 PASS)
 - 규칙 `.claude/rules/qmail.md` 끝 절 · 결정 D143 · 가드 `--category=mailsecret` · 검사 `dev-backend/scripts/checks/mail-secret-redact.js`(55항목)
-- 운영: 저장분 정리는 Irene 승인(12-29) — 배포 스크립트가 정상 확인 뒤 **승인받은 번호만**(메일 6·발송 기록 9) 지운다. 번호가 다르면 안 지우고 경고. 승인에 없는 2건(메일 2141·2183)은 그대로 둔다. 안내 메일은 Irene 승인(12-29) — 배포 스크립트가 정상 확인 뒤 `send-mailbox-notice.js --deploy` 로 3곳 대표 4명에게 한 번 보낸다
+- 운영: 저장분 정리는 Irene 승인(12-29) — 배포 스크립트가 정상 확인 뒤 **승인받은 번호만**(메일 6·발송 기록 9) 지운다. 번호가 다르면 안 지우고 경고. 끊기면 이어서 한다 · Fable 통과(527da2aac). 배포 출력 «그대로 둘 것 메일 N» 은 0 이 정상 — 0 이 아니면 승인 뒤 새로 저장된 것이라 Irene 추가 승인. **배포가 한 번 성공하면** `deploy-planq.sh` 의 `purge_stored_secret_mail`·`send_mailbox_notice` 두 단계를 뺀다. 안내 메일은 Irene 승인(12-29) — 배포 스크립트가 정상 확인 뒤 `send-mailbox-notice.js --deploy` 로 3곳 대표 4명에게 한 번 보낸다
 - 이어서: 계정 보안 1단계 — 설계 `docs/ACCOUNT_SECURITY_DESIGN.md`(Fable 판정 8절 FIX 13개가 앞 절보다 우선). 코드 0
 
 ### ✅ 화면 고침 3개 — 타임라인 달 이름 · 채팅 «+» 저절로 닫힘 · 노트 글 시작 자리 (방 c4e18e11 · 2026-12-29 · [Opus] · ae4fdda34 · d3eceea0a · «+» 커밋 · Fable 안 씀 — 화면 · [검증 전])
