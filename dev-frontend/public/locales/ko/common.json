@@ -1307,12 +1307,12 @@
       "kb": "개인 정보 없음",
       "kbBody": "Q info 에서 '개인'으로 저장한 정보가 여기에 모입니다.",
       "notes": "개인 노트 없음",
-      "notesBody": "Q note 에서 만든 회의 메모·받아쓴 기록이 여기에 모입니다."
+      "notesBody": "Q note 에서 만든 회의 메모·음성 기록이 여기에 모입니다."
     },
     "visOpenLabel": "공개",
     "visChangeHint": "공개 범위 변경",
     "note": {
-      "recording": "받아쓰는 중",
+      "recording": "기록 중",
       "completed": "완료",
       "utteranceCount": "발화 {{n}}",
       "minutes": "{{min}}분"
@@ -1352,8 +1352,8 @@
       "desc": "현재 플랜의 멤버 한도에 도달했습니다. 멤버를 1명씩 추가하거나 더 큰 요금제로 바꿀 수 있어요.",
       "desc_native": "멤버 한도에 도달했습니다. 워크스페이스 관리자에게 문의해 주세요.",
       "addon": "멤버 추가: 1명당 월 {{price}} — 바로 추가할 수 있어요",
-      "addonStarter": "멤버 추가: 1명당 월 {{price}} (Cue {{cue}}회·녹음 {{minutes}}분 포함) — {{left}}명 더 추가할 수 있어요",
-      "starterFull": "Starter 는 모두 {{max}}명까지예요. {{next}}명부터는 Basic 요금제예요 — {{included}}명까지 월 {{price}} · Cue 월 {{cue}}회 · 녹음 월 {{rec}}.",
+      "addonStarter": "멤버 추가: 1명당 월 {{price}} (Cue {{cue}}회·음성 기록 {{minutes}}분 포함) — {{left}}명 더 추가할 수 있어요",
+      "starterFull": "Starter 는 모두 {{max}}명까지예요. {{next}}명부터는 Basic 요금제예요 — {{included}}명까지 월 {{price}} · Cue 월 {{cue}}회 · 음성 기록 월 {{rec}}.",
       "starterFullShort": "Starter 는 모두 {{max}}명까지예요. {{next}}명부터는 Basic 요금제예요.",
       "starterFullDesc": "지금 요금제에서 쓸 수 있는 인원을 모두 쓰고 있어요.",
       "toBasic": "Basic 요금제 보기"
@@ -1394,9 +1394,9 @@
     },
     "qnote": {
       "title": "Q Note 월 사용 시간 도달",
-      "desc": "이번 달 Q Note 녹음 시간을 다 썼어요.",
-      "desc_native": "이번 달 Q Note 녹음 시간을 다 썼어요.",
-      "addon": "한 번 충전 — 녹음 5시간 ₩5,000 (자동 결제 없음, 다음 달 말일까지)"
+      "desc": "이번 달 Q Note 음성 기록 시간을 다 썼어요.",
+      "desc_native": "이번 달 Q Note 음성 기록 시간을 다 썼어요.",
+      "addon": "한 번 충전 — 음성 기록 5시간 ₩5,000 (자동 결제 없음, 다음 달 말일까지)"
     },
     "feature": {
       "title": "현재 플랜에서 지원 안 됨",
@@ -1464,7 +1464,7 @@
       "noAiTitle": "AI 없이 이렇게 쓰세요",
       "noAiCue": "업무·일정·문서는 [+] 로 직접 추가하고, 자주 하는 업무는 업무 템플릿으로 만들어 두세요. 메일 답장은 직접 쓰고, 찾을 때는 위 검색창(⌘K)을 쓰세요 — 모두 AI 를 쓰지 않아요.",
       "noAiCuePhone": "업무·일정·문서는 [+] 로 직접 추가하고, 자주 하는 업무는 업무 템플릿으로 만들어 두세요. 메일 답장은 직접 쓰고, 찾을 때는 메뉴의 검색을 쓰세요 — 모두 AI 를 쓰지 않아요.",
-      "noAiQnote": "회의 내용은 Q Note 의 메모에 직접 적어 두세요. 녹음 파일은 다음 달에 올려 받아쓰기를 받을 수 있어요.",
+      "noAiQnote": "회의 내용은 Q Note 의 메모에 직접 적어 두세요. 녹음 파일은 다음 달에 올리면 글로 바꿔 드려요.",
       "resetTitle": "다시 채워지는 날",
       "resetDesc": "{{date}}에 이번 달 몫이 다시 채워져요.",
       "membersHead": "늘 함께 일하는 직원이 아니면 멤버로 넣지 않아도 돼요",
@@ -1475,10 +1475,10 @@
       "payHead": "그래도 부족하면 결제로 늘릴 수 있어요",
       "payHead_native": "",
       "freeCueUpgrade": "무료 플랜에는 추가 구매가 없어요. 가장 싼 길은 Starter(₩9,900/월 · Cue 300회)예요.",
-      "freeQnoteUpgrade": "무료 플랜에는 추가 구매가 없어요. 가장 싼 길은 Starter(₩9,900/월 · 녹음 180분)예요."
+      "freeQnoteUpgrade": "무료 플랜에는 추가 구매가 없어요. 가장 싼 길은 Starter(₩9,900/월 · 음성 기록 180분)예요."
     },
     "topup": {
-      "title_qnote": "녹음 시간 충전",
+      "title_qnote": "음성 기록 시간 충전",
       "title_cue": "Cue 충전",
       "title_agent": "Cue 에이전트 사용량 충전",
       "loading": "이번 달 사용량을 보고 있어요…",
@@ -1520,14 +1520,14 @@
       "offTitle": "관리자가 {{what}} 사용을 꺼 두었어요",
       "offDesc": "필요하면 대표·관리자에게 켜 달라고 요청하세요.",
       "what_cue": "Cue",
-      "what_qnote": "녹음",
+      "what_qnote": "음성 기록",
       "request": "늘려 달라고 요청하기"
     }
   },
   "trialBanner": {
     "trial": {
       "title": "{{plan}} 체험 {{days}}일 남음",
-      "desc": "체험 기간 동안 {{plan}} 기능을 쓸 수 있습니다(AI 실행·녹음은 체험 한도 안에서)."
+      "desc": "체험 기간 동안 {{plan}} 기능을 쓸 수 있습니다(AI 실행·음성 기록은 체험 한도 안에서)."
     },
     "trialEnding": {
       "title": "체험 {{days}}일 남음 — 결제 안내",
@@ -2065,9 +2065,9 @@
     "unpin": "고정 해제",
     "unpinHint": "고정을 풀면 원래 창으로 돌아옵니다.",
     "holderNote": "고정창에서 보고 있습니다",
-    "recordingTitle": "받아쓰는 중입니다",
-    "recordingMessage": "지금 해제하면 고정창이 닫히며 받아쓰기가 중단됩니다. 계속할까요?",
-    "recordingConfirm": "받아쓰기를 멈추고 해제",
+    "recordingTitle": "기록 중입니다",
+    "recordingMessage": "지금 해제하면 고정창이 닫히며 음성 기록이 중단됩니다. 계속할까요?",
+    "recordingConfirm": "기록을 멈추고 해제",
     "failed": "고정하지 못했어요. 핀을 한 번 더 눌러 주세요.",
     "desktopPinHint": "이 창을 다른 창 위에 항상 보이게 고정합니다. 여러 창을 함께 고정할 수 있어요.",
     "desktopUnpinHint": "고정을 풀면 보통 창이 됩니다."
@@ -2716,17 +2716,17 @@
     "category": "분류"
   },
   "recordingLeave": {
-    "title": "받아쓰기가 진행 중입니다",
-    "message": "지금 나가면 받아쓰기가 멈춥니다. 지금까지 기록된 내용은 저장되어 있고, 나중에 «받아쓰기 이어하기» 로 이어갈 수 있어요.",
-    "keep": "받아쓰기 계속하기",
+    "title": "음성 기록이 진행 중입니다",
+    "message": "지금 나가면 음성 기록이 멈춥니다. 지금까지 기록된 내용은 저장되어 있고, 나중에 «기록 이어하기» 로 이어갈 수 있어요.",
+    "keep": "기록 계속하기",
     "confirm": {
-      "navigate": "받아쓰기 멈추고 이동",
-      "close": "받아쓰기 멈추고 탭 닫기",
-      "logout": "받아쓰기 멈추고 로그아웃",
-      "workspace": "받아쓰기 멈추고 전환",
-      "account": "받아쓰기 멈추고 계정 전환"
+      "navigate": "기록 멈추고 이동",
+      "close": "기록 멈추고 탭 닫기",
+      "logout": "기록 멈추고 로그아웃",
+      "workspace": "기록 멈추고 전환",
+      "account": "기록 멈추고 계정 전환"
     },
-    "diverted": "받아쓰기는 Q note 탭에서 계속됩니다. 새 화면은 새 탭에 열었어요."
+    "diverted": "음성 기록은 Q note 탭에서 계속됩니다. 새 화면은 새 탭에 열었어요."
   },
   "mobileHandoff": {
     "title": "PlanQ 앱으로 볼까요?",
@@ -3126,7 +3126,7 @@
     "each": "글마다 Cue {{n}}회",
     "bundle": "묶음마다 Cue {{n}}회",
     "savedFree": "저장된 요약은 다시 봐도 안 써요",
-    "recording": "녹음 시간에 포함",
+    "recording": "음성 기록 시간에 포함",
     "ask": "질문 한 번 = Cue {{n}}회 · 사용법 안내는 안 써요",
     "reply": "답마다 Cue {{n}}회",
     "item": "항목마다 Cue {{n}}회"

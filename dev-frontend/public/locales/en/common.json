@@ -1352,8 +1352,8 @@
       "desc": "You've hit your plan's member cap. You can add members one at a time or move to a larger plan.",
       "desc_native": "This workspace has reached its member limit. Please contact your workspace admin.",
       "addon": "Extra member: {{price}}/month each — available right away",
-      "addonStarter": "Extra member: {{price}}/month each, with {{cue}} Cue actions and {{minutes}} recording minutes — {{left}} more available",
-      "starterFull": "Starter covers up to {{max}} people. From {{next}} people it's the Basic plan — {{included}} members for {{price}}/mo, with {{cue}} Cue actions and {{rec}} of recording a month.",
+      "addonStarter": "Extra member: {{price}}/month each, with {{cue}} Cue actions and {{minutes}} transcription minutes — {{left}} more available",
+      "starterFull": "Starter covers up to {{max}} people. From {{next}} people it's the Basic plan — {{included}} members for {{price}}/mo, with {{cue}} Cue actions and {{rec}} of transcription a month.",
       "starterFullShort": "Starter covers up to {{max}} people. From {{next}} people it's the Basic plan.",
       "starterFullDesc": "Everyone this plan allows is already in.",
       "toBasic": "See the Basic plan"
@@ -1394,9 +1394,9 @@
     },
     "qnote": {
       "title": "Q Note monthly hours reached",
-      "desc": "You've used this month's Q Note recording time.",
-      "desc_native": "You've used this month's Q Note recording time.",
-      "addon": "One-time top-up — 5 recording hours $5 (no auto-renewal, valid until the end of next month)"
+      "desc": "You've used this month's Q Note transcription time.",
+      "desc_native": "You've used this month's Q Note transcription time.",
+      "addon": "One-time top-up — 5 transcription hours $5 (no auto-renewal, valid until the end of next month)"
     },
     "feature": {
       "title": "Not in your plan",
@@ -1475,10 +1475,10 @@
       "payHead": "Still not enough? You can pay for more",
       "payHead_native": "",
       "freeCueUpgrade": "The Free plan has no add-ons. The cheapest option is Starter ($9/month · 300 Cue actions).",
-      "freeQnoteUpgrade": "The Free plan has no add-ons. The cheapest option is Starter ($9/month · 180 recording minutes)."
+      "freeQnoteUpgrade": "The Free plan has no add-ons. The cheapest option is Starter ($9/month · 180 transcription minutes)."
     },
     "topup": {
-      "title_qnote": "Top up recording time",
+      "title_qnote": "Top up transcription time",
       "title_cue": "Top up Cue",
       "title_agent": "Top up Cue agent usage",
       "loading": "Checking this month's usage…",
@@ -1520,14 +1520,14 @@
       "offTitle": "Your admin has turned off {{what}} for you",
       "offDesc": "If you need it, ask your owner or an admin to turn it on.",
       "what_cue": "Cue",
-      "what_qnote": "recording",
+      "what_qnote": "transcription",
       "request": "Ask for a higher limit"
     }
   },
   "trialBanner": {
     "trial": {
       "title": "{{days}} {{days, plural(one: day; other: days)}} left in your {{plan}} trial",
-      "desc": "You can use {{plan}} features during the trial (AI actions and recording within the trial limits)."
+      "desc": "You can use {{plan}} features during the trial (AI actions and transcription within the trial limits)."
     },
     "trialEnding": {
       "title": "{{days}} {{days, plural(one: day; other: days)}} left — pay to keep going",
@@ -3126,7 +3126,7 @@
     "each": "{{n}} Cue per message",
     "bundle": "{{n}} Cue per batch",
     "savedFree": "Viewing a saved summary again is free",
-    "recording": "Included in recording time",
+    "recording": "Included in transcription time",
     "ask": "Each question uses {{n}} Cue · How-to answers are free",
     "reply": "{{n}} Cue per reply",
     "item": "{{n}} Cue per item"
