@@ -54,7 +54,7 @@ export default function RecordingPill() {
   const now = useTick(!!st);
   if (!st) return null;
   const reconnecting = st.status === 'reconnecting';
-  const label = reconnecting ? t('recorderBar.pillReconnecting', '다시 잇는 중') : t('recorderBar.pill', '녹음 중');
+  const label = reconnecting ? t('recorderBar.pillReconnecting', '다시 잇는 중') : t('recorderBar.pill', '받아쓰는 중');
   return (
     <Pill to={`/notes/${st.sessionId}`} data-testid="recording-pill" aria-label={`${label} ${fmt(now - st.startedAt)}`} $warn={reconnecting}>
       <Dot aria-hidden $warn={reconnecting} />
@@ -74,7 +74,7 @@ export function TabStripRecordingPill() {
   const reconnecting = rec.status === 'reconnecting';
   const inWindow = !!any.remote;
   const label = reconnecting ? t('recorderBar.pillReconnecting', '다시 잇는 중')
-    : inWindow ? t('recorderBar.pillWindow', '새 창에서 녹음 중') : t('recorderBar.pill', '녹음 중');
+    : inWindow ? t('recorderBar.pillWindow', '새 창에서 받아쓰는 중') : t('recorderBar.pill', '받아쓰는 중');
   const go = () => {
     if (any.remote?.winName) { focusPopoutWindow(any.remote.winName); return; }
     const tid = any.local?.tabId;
@@ -83,7 +83,7 @@ export function TabStripRecordingPill() {
   };
   return (
     <StripPill type="button" onClick={go} data-testid="tabstrip-recording" $warn={reconnecting}
-      aria-label={`${label} ${fmt(now - rec.startedAt)}`} title={t('recorderBar.pillGo', '녹음 중인 노트로 가기') as string}>
+      aria-label={`${label} ${fmt(now - rec.startedAt)}`} title={t('recorderBar.pillGo', '받아쓰는 중인 노트로 가기') as string}>
       <Dot aria-hidden $warn={reconnecting} />
       <span>{label}</span>
       <Time>{fmt(now - rec.startedAt)}</Time>
@@ -96,9 +96,9 @@ export function NoteNavRecording({ collapsed }: { collapsed: boolean }) {
   const { t } = useTranslation('qnote');
   const any = useAnyRecording();
   if (!any) return null;
-  const label = t('recorderBar.navChip', '녹음') as string;
+  const label = t('recorderBar.navChip', '받아쓰기') as string;
   return (
-    <NavRec data-testid="nav-note-recording" $collapsed={collapsed} aria-label={t('recorderBar.pill', '녹음 중') as string}>
+    <NavRec data-testid="nav-note-recording" $collapsed={collapsed} aria-label={t('recorderBar.pill', '받아쓰는 중') as string}>
       <Dot aria-hidden />
       {!collapsed && <span>{label}</span>}
     </NavRec>

@@ -2,22 +2,19 @@
   "page": {
     "sidebarTitle": "Q note",
     "help": {
-      "body": "Add participants, docs, and meeting language at start for better STT.\n\n• Mic mode: records your voice only\n• Web meeting mode: me / others (multiple others are split by voice as Other 1·2)\n• Question cards' 'Find answer' → meeting docs first (RAG)\n• You can also type questions directly (shown in primary language + translated to the secondary)",
-      "cuePrefill": "Tell me how Q note start, recording mode, find-answer, and speaker recognition work"
+      "body": "Add participants, docs, and meeting language at start for better transcription.\n\n• In-person meeting: transcribes from one microphone\n• Online meeting: me / others (multiple others are split by voice as Other 1·2)\n• Question cards' 'Find answer' → looks in your meeting docs first\n• You can also type questions directly (shown in primary language + translated to the secondary)",
+      "cuePrefill": "Tell me how starting a Q note meeting, meeting types, answer finder, and speaker recognition work"
     },
     "newMeeting": "New Note",
-    "newMeetingStart": "Start New Note",
     "memoStatus": "Memo",
     "newNoteOrMemo": "New voice note or memo",
-    "menuVoice": "Start voice note",
-    "menuVoiceDesc": "Recording + STT + answer search",
     "menuMemo": "Write memo",
     "menuMemoDesc": "Text memo — code blocks / formatting",
     "sessionSearchPlaceholder": "Search notes",
     "emptySessionList": "No notes yet.",
     "sessionUtteranceCount": "{{count}} {{count, plural(one: utterance; other: utterances)}}",
     "sessionStatus": {
-      "recording": "Recording",
+      "recording": "Transcribing",
       "paused": "Paused",
       "completed": "Ended",
       "prepared": "Ready",
@@ -29,23 +26,21 @@
     "sidebarCollapse": "Collapse sidebar",
     "empty": {
       "title": "Start a note",
-      "line1": "Write a memo, record now, transcribe a meeting, or upload a recording.",
-      "line2": "What you record becomes text you can translate and summarize."
+      "line1": "Write a memo, transcribe on the spot, transcribe a meeting, or upload a recording.",
+      "line2": "What you say becomes text you can translate and summarize."
     },
     "newNoteDropdown": {
       "memoLabel": "Memo",
       "memoDesc": "Jot things down in text",
-      "voiceLabel": "Voice note (interactive)",
-      "voiceDesc": "Meeting recording + STT + answer finder",
-      "quickLabel": "Record now",
-      "quickDesc": "Record right now with no setup · add settings later",
+      "quickLabel": "Transcribe now",
+      "quickDesc": "Your speech becomes text · audio is not saved",
       "uploadLabel": "Upload a recording",
       "uploadDesc": "Turn a recording you already have into text",
       "groupWrite": "Write",
-      "groupRecord": "Record & transcribe",
+      "groupRecord": "Live transcription",
       "groupFile": "File",
       "onlineLabel": "Online meeting",
-      "onlineDesc": "Zoom · Meet · Teams on the web — records your voice and others’ separately",
+      "onlineDesc": "Zoom · Meet · Teams on the web — transcribes your voice and others’ separately",
       "onlineUnavailable": "Available in Chrome or Edge on a computer",
       "offlineLabel": "In-person meeting",
       "offlineDesc": "Same room, your mic — add title, people and materials first"
@@ -57,17 +52,17 @@
     },
     "phase": {
       "prepared": "Ready",
-      "recording": "Recording",
+      "recording": "Transcribing",
       "paused": "Paused",
       "review": "Review",
-      "recordingElsewhere": "Recording on another device"
+      "recordingElsewhere": "Transcribing on another device"
     },
     "controls": {
-      "startRecording": "Start Recording",
-      "recordingNow": "Recording",
+      "startRecording": "Start Transcribing",
+      "recordingNow": "Transcribing",
       "pause": "Pause",
       "endMeeting": "End",
-      "resume": "Resume Recording",
+      "resume": "Resume Transcribing",
       "starting": "Starting…",
       "settings": "Settings"
     },
@@ -76,15 +71,15 @@
       "self": "Me"
     },
     "start": {
-      "preparing": "Getting ready to record…",
+      "preparing": "Getting ready to transcribe…",
       "creating": "Creating note…",
       "close": "Close",
       "tapToShare": "Tap once more to choose what to share.",
       "tapAgain": "Tap once more to turn on the microphone."
     },
     "prepared": {
-      "ready": "Ready to record.",
-      "hint": "Press \"Start Recording\" to begin real-time speech recognition."
+      "ready": "Ready to transcribe.",
+      "hint": "Press \"Start Transcribing\" to turn speech into text in real time."
     },
     "interim": {
       "listening": "Listening..."
@@ -124,7 +119,7 @@
       "saveDocVisHint": "Choose who can see the saved document. You can attach it in task and comment attachments.",
       "viewDoc": "View"
     },
-    "reviewEmpty": "No utterances recorded.",
+    "reviewEmpty": "No utterances yet.",
     "speaker": {
       "self": "Me",
       "other": "Other",
@@ -193,11 +188,11 @@
       "hide": "Hide",
       "show": "Show",
       "skipTitle": "Skip processing my speech entirely (fastest)",
-      "hideTitle": "Record and save my speech but hide it on screen",
+      "hideTitle": "Transcribe my speech too, but hide it on screen",
       "showTitle": "Show my speech too"
     },
     "manualQuestion": {
-      "placeholder": "Type a question directly (any language OK — auto-translated to the recording language)",
+      "placeholder": "Type a question directly (any language OK — auto-translated to the meeting language)",
       "submit": "Generate Answer",
       "submitting": "Processing...",
       "retry": "Try again",
@@ -207,7 +202,7 @@
       "summaryReady": "Ready · Docs {{docs}} · Q&A {{qa}} · Vocab {{voc}}",
       "summaryPending": "Preparing materials...",
       "toggleTitle": "Click to expand/collapse",
-      "allReady": "All materials ready — you can start recording",
+      "allReady": "All materials ready — you can start transcribing",
       "pending": "Preparing materials...",
       "expand": "Details ▾",
       "collapse": "Collapse ▴",
@@ -218,7 +213,7 @@
       "priorityLabel": "Priority Q&A",
       "priorityNone": "None",
       "priorityEmbedded": "{{embedded}}/{{total}} embedded",
-      "vocabLabel": "Vocabulary (STT correction)",
+      "vocabLabel": "Vocabulary (fixes transcription)",
       "vocabCount": "{{count}} ready",
       "vocabNone": "Not generated",
       "hintLine1": "You can manage materials, Q&A, and vocabulary from the \"Settings\" button.",
@@ -230,27 +225,27 @@
       "permissionDenied": "Microphone or tab-share permission denied. Please allow it from the lock icon in the browser address bar.",
       "shareCancelled": "Tab audio sharing was cancelled. When retrying, make sure \"Share tab audio\" is checked.",
       "serverConnection": "Failed to connect to the Q note server. Please refresh and try again.",
-      "startPrefix": "Failed to start recording: {{hint}}",
+      "startPrefix": "Failed to start transcribing: {{hint}}",
       "noBusiness": "No business information.",
       "sessionCreate": "Could not create the note",
-      "recorderLocked": "This note is already being recorded in another tab or device. Please pause or end it there first.",
-      "recorderLost": "Another tab took over the recording, so this tab has stopped.",
-      "recorderLockedBanner": "This note is being recorded in another tab or device. Duplicate recording is not allowed.",
-      "quotaExceeded": "You've used up this month's Q Note minutes. Upgrade your plan to keep recording.",
+      "recorderLocked": "This note is already being transcribed in another tab or device. Please pause or end it there first.",
+      "recorderLost": "Another tab took over transcribing, so this tab has stopped.",
+      "recorderLockedBanner": "This note is being transcribed in another tab or device. It can only run in one place at a time.",
+      "quotaExceeded": "You've used up this month's Q Note minutes. Upgrade your plan to keep transcribing.",
       "quotaExceeded_native": "You've used all of this month's Q Note minutes. They reset next month.",
-      "notMember": "You're not a member of this workspace, so recording isn't allowed.",
-      "tooManyRecordings": "A recording is already in progress elsewhere. Please stop it first.",
-      "sessionTimeLimit": "Recording stopped — the maximum session length (4 hours) was reached.",
+      "notMember": "You're not a member of this workspace, so transcribing isn't allowed.",
+      "tooManyRecordings": "Transcription is already running elsewhere. Please stop it first.",
+      "sessionTimeLimit": "Transcription stopped — the maximum session length (4 hours) was reached.",
       "creditExhausted": "Transcription is temporarily unavailable because of an issue on PlanQ's side. We're fixing it. Notes and everything else still work.",
       "noAudio": "We're not receiving any sound from your microphone. Check whether another app is using it, or whether the right input device is selected.",
       "sttReconnecting": "Transcription connection dropped — reconnecting…",
-      "sttDisconnected": "Transcription connection was lost. Press [Resume Recording].",
-      "connectionClosed": "The connection dropped, so recording stopped. Press [Resume Recording] to continue.",
-      "recorderMoved": "Recording moved to another device or window, so it stopped here.",
+      "sttDisconnected": "Transcription connection was lost. Press [Resume Transcribing].",
+      "connectionClosed": "The connection dropped, so transcription stopped. Press [Resume Transcribing] to continue.",
+      "recorderMoved": "Transcription moved to another device or window, so it stopped here.",
       "recorderReconnecting": "Connection dropped — reconnecting…",
-      "recorderResumed": "Recording resumed — the last {{sec}} seconds were not recorded.",
-      "recorderNeedsTapGap": "Recording stopped — nothing was recorded for {{min}} min. Press [Resume Recording].",
-      "phoneTip": "Recording stops if you turn off the screen or leave the app. We'll keep the screen on while recording."
+      "recorderResumed": "Transcription resumed — the last {{sec}} seconds were missed.",
+      "recorderNeedsTapGap": "Transcription stopped — {{min}} min were missed. Press [Resume Transcribing].",
+      "phoneTip": "Transcription stops if you turn off the screen or leave the app. We'll keep the screen on while transcribing."
     },
     "tasks": {
       "title": "Tasks",
@@ -267,24 +262,24 @@
     },
     "sessionDeleteTitle": "Delete this note?",
     "sessionDeleteDesc": "All data — transcript, documents, Q&A — is deleted with it. This cannot be undone.",
-    "sessionDeleteRecording": "This note is recording. Deleting it also stops the recording.",
+    "sessionDeleteRecording": "This note is transcribing. Deleting it also stops transcription.",
     "recordingGuard": {
-      "title": "Recording in progress",
-      "message": "Leaving will stop the recording. Everything captured so far is already saved.",
+      "title": "Transcription in progress",
+      "message": "Leaving will stop transcription. Everything captured so far is already saved.",
       "confirm": "Stop and leave",
-      "cancel": "Keep recording"
+      "cancel": "Keep transcribing"
     },
     "backToList": "Back to list",
     "quickRecord": {
-      "title": "Voice memo {{time}}"
+      "title": "Transcript {{time}}"
     },
     "translateFailed": "Not translated",
     "quota": {
-      "soon": "This month's recording time ends in about {{minutes}} min. This recording continues for up to 30 minutes after that, but new recordings can't start. Your records, notes and everything else keep working.",
-      "grace": "This month's recording time is used up. This recording continues for about {{minutes}} more min, then transcription stops. Your records, notes and everything else keep working.",
+      "soon": "This month's recording time ends in about {{minutes}} min. This transcription continues for up to 30 minutes after that, but new ones can't start. Your records, notes and everything else keep working.",
+      "grace": "This month's recording time is used up. This transcription continues for about {{minutes}} more min, then stops. Your records, notes and everything else keep working.",
       "stopped": "This month's recording time is used up, so transcription has stopped. Your records, notes and everything else keep working.",
-      "soonMember": "Your recording limit for this month, set by your admin, ends in about {{minutes}} min. This recording continues for up to 30 minutes after that, but new recordings can't start. Your records, notes and everything else keep working.",
-      "graceMember": "You've used your recording limit for this month, set by your admin. This recording continues for about {{minutes}} more min, then transcription stops. Your records, notes and everything else keep working.",
+      "soonMember": "Your recording limit for this month, set by your admin, ends in about {{minutes}} min. This transcription continues for up to 30 minutes after that, but new ones can't start. Your records, notes and everything else keep working.",
+      "graceMember": "You've used your recording limit for this month, set by your admin. This transcription continues for about {{minutes}} more min, then stops. Your records, notes and everything else keep working.",
       "stoppedMember": "Transcription isn't available because of the recording limit your admin set. Your records, notes and everything else keep working."
     },
     "sameLang": {
@@ -293,7 +288,7 @@
       "pick": "Choose a language"
     },
     "translationGap": {
-      "aiUnavailableLive": "Translation is paused because Cue is unavailable. Recording and transcription continue, and missing lines will be filled in when it is back.",
+      "aiUnavailableLive": "Translation is paused because Cue is unavailable. Transcription continues, and missing lines will be filled in when it is back.",
       "aiUnavailable": "Cue is still unavailable, so nothing was translated. Please try again later.",
       "count": "Lines missing a translation: {{count}}",
       "retry": "Translate again",
@@ -321,8 +316,8 @@
     "loadingMore": "Loading…",
     "notices": {
       "settingsApplying": "Applying your new settings…",
-      "settingsApplied": "Recording continues with the new settings.",
-      "settingsRestart": "Transcription language or vocabulary changed, so recording is paused. Press [Resume recording] to continue with the new settings."
+      "settingsApplied": "Transcription continues with the new settings.",
+      "settingsRestart": "Transcription language or vocabulary changed, so transcription is paused. Press [Resume Transcribing] to continue with the new settings."
     },
     "myRole": {
       "label": "My role",
@@ -346,8 +341,8 @@
       "notFoundSaved": "This note (transcript and materials) doesn't cover that.",
       "unverified": "Some numbers couldn't be found in this note: {{nums}}",
       "truncated": "The transcript is long, so only the part after {{time}} was checked",
-      "until": "Based on the transcript up to {{time}} of recording",
-      "errEmpty": "Nothing to search yet. Record or attach materials first, then ask.",
+      "until": "Based on the transcript up to {{time}}",
+      "errEmpty": "Nothing to search yet. Start transcribing or attach materials first, then ask.",
       "errBudget": "You've reached today's limit. Please try again tomorrow.",
       "errRate": "Too many questions. Please wait a moment and ask again.",
       "errGeneric": "Couldn't create an answer.",
@@ -425,7 +420,7 @@
     "briefHint": "Adding purpose, caveats, and topics greatly improves translation, summary, and answer quality.",
     "briefPlaceholder": "Example:\n- Purpose: Investor pitch for a new SaaS product\n- Materials: Pitch deck v3 attached\n- Caveat: Revenue figures are under NDA",
     "participantsLabel": "Participants (optional)",
-    "participantsHint": "Pick from members & clients or type names. Used to match speakers after recording.",
+    "participantsHint": "Pick from members & clients or type names. Used to match speakers after the meeting.",
     "participantPickPlaceholder": "Pick from members & clients",
     "participantPickEmpty": "No one to pick",
     "participantClientTag": "Client",
@@ -436,8 +431,8 @@
     "fromWorkspace": "+ From workspace files",
     "fromWorkspaceHint": "Link existing files without re-upload",
     "workspaceTag": "Existing",
-    "meetingLanguageLabel": "Recording Language",
-    "meetingLanguagePlaceholder": "Language used during recording",
+    "meetingLanguageLabel": "Spoken language",
+    "meetingLanguagePlaceholder": "Language spoken in the meeting",
     "advancedShow": "Advanced settings",
     "advancedHide": "Hide advanced settings",
     "translationLanguageLabel": "Translate into",
@@ -463,9 +458,9 @@
     "captureLabel": "Capture Mode",
     "unavailable": " (not supported)",
     "cancel": "Cancel",
-    "start": "Start Recording",
+    "start": "Start Transcribing",
     "prepareOnly": "Save for later",
-    "startHint": "Start Recording begins right away. To add notes and materials first, choose Save for later. You can change settings even while recording.",
+    "startHint": "Start Transcribing begins right away. To add notes and materials first, choose Save for later. You can change settings even while transcribing.",
     "fileError": {
       "unsupported": "\"{{name}}\" — unsupported format. Only PDF·DOCX·TXT·MD.",
       "empty": "\"{{name}}\" — empty file.",
@@ -522,7 +517,7 @@
       "templateDownloadFail": "Failed to download template"
     },
     "vocabulary": {
-      "label": "Vocabulary (STT correction)",
+      "label": "Vocabulary (fixes transcription)",
       "countSuffix": "{{count}}",
       "hintPart1": "Words registered here are ",
       "hintStrong1": "recognized first by speech recognition",
@@ -555,12 +550,12 @@
     "mode": {
       "online": "Online meeting",
       "offline": "In-person meeting",
-      "onlineHint": "Records your voice (mic) and others’ (meeting tab audio) separately. When you start, pick the meeting tab and turn on “Share tab audio”.",
-      "offlineHint": "Records with one microphone. You can link speakers to names afterwards.",
+      "onlineHint": "Transcribes your voice (mic) and others’ (meeting tab audio) separately. When you start, pick the meeting tab and turn on “Share tab audio”.",
+      "offlineHint": "Transcribes from one microphone. You can link speakers to names afterwards.",
       "onlineUnavailable": "Online meetings work in Chrome or Edge on a computer.",
-      "onlineHintDesktop": "Records your voice (mic) and others’ (sound playing on this computer) separately — Zoom and Teams app meetings too. When you start, choose “Start recording” in the confirmation window.",
-      "onlineUnavailableDesktop": "Online meeting recording isn’t available in this desktop app yet — use the Windows app or Chrome/Edge.",
-      "locked": "The recording method can’t be changed — start a new note to use another method.",
+      "onlineHintDesktop": "Transcribes your voice (mic) and others’ (sound playing on this computer) separately — Zoom and Teams app meetings too. When you start, choose “Start recording” in the confirmation window.",
+      "onlineUnavailableDesktop": "Online meeting transcription isn’t available in this desktop app yet — use the Windows app or Chrome/Edge.",
+      "locked": "The meeting type can’t be changed — start a new note to use another one.",
       "change": "Change",
       "toOnline": "Switch to online meeting",
       "toOffline": "Switch to in-person meeting"
@@ -616,9 +611,9 @@
         "long": "Long"
       }
     },
-    "footerNote": "You can change settings even while recording",
-    "editRecordingHint": "Recording is on — if you change the transcription language or vocabulary, recording pauses and [Resume recording] continues with the new settings. Translation, purpose and participants apply right away.",
-    "editRecordingHintMic": "Recording is on — saving applies your changes right away and recording continues. Changing the language or vocabulary may cause a 1–2 second gap.",
+    "footerNote": "You can change settings even while transcribing",
+    "editRecordingHint": "Transcribing now — if you change the language or vocabulary, it pauses and [Resume Transcribing] continues with the new settings. Translation, purpose and participants apply right away.",
+    "editRecordingHintMic": "Transcribing now — saving applies your changes right away and transcription continues. Changing the language or vocabulary may cause a 1–2 second gap.",
     "myRole": {
       "label": "My role",
       "answer": "I answer",
@@ -640,9 +635,9 @@
     "kindMemo": "Memo",
     "kindMemoHint": "Text — code blocks / formatting",
     "kindVoice": "Voice note",
-    "kindVoiceHint": "Recording + STT + answer search",
+    "kindVoiceHint": "Live transcription + answer finder",
     "memoDesc": "Starts with an empty body. The first line auto-becomes the title.",
-    "voiceDesc": "Next step sets the recording mode, language, and participants before starting.",
+    "voiceDesc": "Next step sets the meeting type, language, and participants before starting.",
     "client": "Link client",
     "clientPh": "Pick client — auto-fills company / contact (optional)",
     "clientEmpty": "No clients registered",
@@ -732,7 +727,7 @@
     "errFailed": "Could not save",
     "saveOnly": "Save to Consultations",
     "endConfirmTitle": "End the meeting?",
-    "endConfirmMessage": "To save as a consultation, the meeting needs to end first. Recording stops and the consultation is saved with what has been recorded so far.",
+    "endConfirmMessage": "To save as a consultation, the meeting needs to end first. Transcription stops and the consultation is saved with what has been captured so far.",
     "endConfirm": "End and save"
   },
   "extract": {
@@ -840,24 +835,24 @@
     }
   },
   "recorderBar": {
-    "recordingOn": "Recording on {{where}}",
+    "recordingOn": "Transcribing on {{where}}",
     "watching": "The transcript appears here live too.",
-    "notWatching": "A note can be recorded in only one place at a time.",
-    "takeover": "Record on this device",
-    "takeoverTitle": "Move recording to this device?",
-    "takeoverMessage": "Recording on {{where}} will stop and continue on this device. About 1–2 seconds are not recorded while switching.",
-    "takeoverConfirm": "Move and record",
-    "pill": "Recording",
+    "notWatching": "A note can be transcribed in only one place at a time.",
+    "takeover": "Transcribe on this device",
+    "takeoverTitle": "Move transcription to this device?",
+    "takeoverMessage": "Transcription on {{where}} will stop and continue on this device. About 1–2 seconds are missed while switching.",
+    "takeoverConfirm": "Move and transcribe",
+    "pill": "Transcribing",
     "pillReconnecting": "Reconnecting",
-    "takeoverHere": "Record in this window",
-    "pillWindow": "Recording in a window",
-    "pillGo": "Go to the note being recorded",
-    "navChip": "REC"
+    "takeoverHere": "Transcribe in this window",
+    "pillWindow": "Transcribing in a window",
+    "pillGo": "Go to the note being transcribed",
+    "navChip": "LIVE"
   },
   "window": {
     "open": "Open in new window",
     "recordingTitle": "Open in a new window?",
-    "recordingMessage": "Recording continues in this window. To record in the new window, press [Record in this window] there — recording here stops at that moment."
+    "recordingMessage": "Transcription continues in this window. To move it, press [Transcribe in this window] in the new window — it stops here at that moment."
   },
   "prep": {
     "tab": {
@@ -911,7 +906,7 @@
       "empty": "No materials yet. Use [Add material] to attach files, links or text."
     },
     "mode": {
-      "cannotOnline": "This device can't record an online meeting.",
+      "cannotOnline": "This device can't transcribe an online meeting.",
       "startOffline": "Switch to in-person"
     },
     "review": {

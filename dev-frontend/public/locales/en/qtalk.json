@@ -877,7 +877,7 @@
         "any": {
           "attendance": "Clock in and out from your phone",
           "calendar": "Get reminders before events start",
-          "note": "Record meetings and get transcripts on your phone",
+          "note": "Transcribe meetings live on your phone",
           "mail": "Read and reply to work mail on your phone"
         }
       },

@@ -1729,7 +1729,7 @@
     },
     "note": {
       "name": "Q note live help",
-      "when": "Translates, detects questions and suggests answers while recording, and prepares answers from uploaded materials.",
+      "when": "Translates, detects questions and suggests answers while transcribing, and prepares answers from uploaded materials.",
       "where": "Change it in each note's settings"
     },
     "index": {

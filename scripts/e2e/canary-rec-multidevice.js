@@ -50,14 +50,14 @@ async function ui(page) {
       takeoverVisible: vis(document.querySelector('[data-testid="qnote-recorder-takeover"]')),
       recording: stopBtn,
       flag: document.body.dataset.recordingActive === '1',
-      movedCount: (text.match(/다른 기기·창에서 녹음을 이어받아|Recording moved to another device/g) || []).length,
-      lockedMsg: (text.match(/다른 탭\/기기에서 이 회의를 녹음 중|already being recorded/g) || []).length,
+      movedCount: (text.match(/다른 기기·창에서 받아쓰기를 이어받아|Transcription moved to another device/g) || []).length,
+      lockedMsg: (text.match(/다른 탭\/기기에서 이미 받아쓰는 중|already being transcribed/g) || []).length,
       blocks: document.querySelectorAll('[data-utterance-id], [data-block-id]').length,
       // 다른 기기 녹음 중일 때 머리줄 시작·이어하기·종료 단추 · 상태 칩 · 빈 화면 «준비 완료» 글 (2026-12-10 방 3bdbede9 발견)
-      micBtn: [...document.querySelectorAll('button')].some((b) => /^(녹음 시작|녹음 이어하기|Start Recording|Resume Recording)$/i.test((b.getAttribute('aria-label') || '').trim()) && vis(b)),
+      micBtn: [...document.querySelectorAll('button')].some((b) => /^(받아쓰기 시작|받아쓰기 이어하기|Start Transcribing|Resume Transcribing)$/i.test((b.getAttribute('aria-label') || '').trim()) && vis(b)),
       endBtn: vis(document.querySelector('[data-testid="qnote-end"]')),
       chip: (() => { const c = document.querySelector('[data-testid="qnote-phase-chip"]'); return c ? (c.innerText || '').trim() : null; })(),
-      readyText: /준비가 완료되었습니다|Ready to (start|record)/i.test((document.querySelector('[data-testid="qnote-transcript"]') || {}).innerText || ''),
+      readyText: /준비가 완료되었습니다|Ready to (start|record|transcribe)/i.test((document.querySelector('[data-testid="qnote-transcript"]') || {}).innerText || ''),
       words: (() => { const t = document.querySelector('[data-testid="qnote-transcript"]'); return t ? (t.innerText || '').replace(/\s+/g, '').length : -1; })(),
     };
   });
@@ -65,7 +65,7 @@ async function ui(page) {
 async function startRec(page, sid) {
   await page.waitForSelector(`[data-qnote-session="${sid}"]`, { timeout: 20000 }).catch(() => null);
   const ok = await page.evaluate(() => {
-    const b = [...document.querySelectorAll('button')].find((x) => /^(녹음 시작|녹음 이어하기|Start recording|Resume recording)$/i.test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0 && !x.disabled);
+    const b = [...document.querySelectorAll('button')].find((x) => /^(받아쓰기 시작|받아쓰기 이어하기|Start transcribing|Resume transcribing)$/i.test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0 && !x.disabled);
     if (!b) return false; b.click(); return true;
   });
   if (!ok) return false;
@@ -111,7 +111,7 @@ async function run() {
     await B.goto(`${BASE}/notes/${sid}`, { waitUntil: 'domcontentloaded' });
     const tBar = await waitUntil(async () => (await ui(B)).barVisible, 12000);
     const b1 = await ui(B);
-    push('W1 B(폰) 배너 «…에서 녹음 중» 보임', tBar >= 0 && /녹음 중|Recording on/.test(b1.bar || ''), [JSON.stringify(b1)]);
+    push('W1 B(폰) 배너 «…에서 녹음 중» 보임', tBar >= 0 && /받아쓰는 중|Transcribing on/.test(b1.bar || ''), [JSON.stringify(b1)]);
     // 뜬 뒤 깜빡이지 않는다 — 3초 동안 0.1초마다 봐서 한 번도 안 사라짐(노트 전환이 배너를 지웠다가 다시 세우던 것)
     let gaps = 0;
     for (let i = 0; i < 30; i++) { if (!(await ui(B)).barVisible) gaps++; await sleep(100); }
@@ -127,7 +127,7 @@ async function run() {
       const u = await ui(B);
       push(`W1 배너·[옮겨 녹음] 보임 ${w}px`, u.barVisible && u.takeoverVisible, [JSON.stringify(u)]);
       push(`W1 머리줄 마이크·종료 숨김 · 칩 «다른 기기에서 녹음 중» · 준비 글 없음 ${w}px`,
-        !u.micBtn && !u.endBtn && /다른 기기에서 녹음 중|Recording on another device/.test(u.chip || '') && !u.readyText, [JSON.stringify(u)]);
+        !u.micBtn && !u.endBtn && /다른 기기에서 받아쓰는 중|Transcribing on another device/.test(u.chip || '') && !u.readyText, [JSON.stringify(u)]);
     }
     // W2 — A 의 받아쓰기가 B 화면에 늘어난다
     await waitUntil(async () => /실시간|live too/.test((await ui(B)).bar || ''), 8000);
@@ -140,8 +140,8 @@ async function run() {
     await B.click('[data-testid="qnote-recorder-takeover"]');
     await sleep(600);
     const confirmed = await B.evaluate(() => {
-      const d = [...document.querySelectorAll('[aria-modal="true"]')].find((e) => /옮겨 녹음할까요|Move recording to this device/.test(e.innerText || ''));
-      const b = d && [...d.querySelectorAll('button')].find((x) => /^(옮겨서 녹음|Move and record)$/.test((x.innerText || '').trim()));
+      const d = [...document.querySelectorAll('[aria-modal="true"]')].find((e) => /옮겨 받아쓸까요|Move transcription to this device/.test(e.innerText || ''));
+      const b = d && [...d.querySelectorAll('button')].find((x) => /^(옮겨서 받아쓰기|Move and transcribe)$/.test((x.innerText || '').trim()));
       if (!b) return false; b.click(); return true;
     });
     push('T1 확인창(어디서 녹음 중인지 적힘)', confirmed, []);

@@ -1,11 +1,11 @@
 // scripts/e2e/canary-rec-start.js — Q note 녹음 켜기 (2026-12-23 Irene «바로 녹음하는거 안되서 마이크 누르려는데 작고 눌러도 바로 반응 안해서 또 눌렀더니 꺼졌어»)
 //   가짜 마이크에 실제 말소리를 흘린다 — STT 과금 폭마다 30초 안팎.
-//     Q1 «바로 녹음» 한 번 → 더 누르지 않아도 녹음(잠금·소리 조각까지)      P1 [준비만 해두기] → 잠금·연결 0
-//     R1 설정 창 [녹음 시작] → 바로 녹음                                      T1 잠금 응답을 2초 늦추고 세 번 연타 → 잠금 요청 1 · 녹음 1개로 계속
+//     Q1 «바로 받아쓰기» 한 번 → 더 누르지 않아도 녹음(잠금·소리 조각까지)      P1 [준비만 해두기] → 잠금·연결 0
+//     R1 설정 창 [받아쓰기 시작] → 바로 녹음                                      T1 잠금 응답을 2초 늦추고 세 번 연타 → 잠금 요청 1 · 녹음 1개로 계속
 //     T2 여는 중 버튼이 «시작하는 중» 으로 바뀌고 눌리지 않는다 · 켜진 직후 [중지]·[종료] 는 받아넘긴다
 //     L1 여는 중 노트를 떠나면 마이크·연결 0                                   D1 마이크 거부 → 준비 상태 + 까닭 + 큰 버튼
 //     S1 폰: 버튼 44px·글자·가려짐 없음 · 번역 글씨 > 원문 / 데스크탑: 번역 13px 그대로
-//     V1 새 버전이 나온 직후 «바로 녹음» → 여는 중에 화면이 새로고침되지 않는다(2026-12-28 Irene «버튼을 여러 번 눌러서 겨우 열렸어요»)
+//     V1 새 버전이 나온 직후 «바로 받아쓰기» → 여는 중에 화면이 새로고침되지 않는다(2026-12-28 Irene «버튼을 여러 번 눌러서 겨우 열렸어요»)
 //   만든 노트는 끝에 지운다. RECSTART_CASE=V1 이면 그것만. RECSTART_ONLY=폰 처럼 폭을 고를 수 있다.
 require('./lib/mem-slot');
 require('./lib/quiet-banners');
@@ -21,7 +21,7 @@ const VPS = [
   { name: '태블릿', width: 820, height: 1180, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
   { name: '데스크탑', width: 1440, height: 900 },
 ].filter((v) => !process.env.RECSTART_ONLY || process.env.RECSTART_ONLY === v.name);
-const START = '^(녹음 시작|녹음 이어하기|Start recording|Resume recording)$';
+const START = '^(받아쓰기 시작|받아쓰기 이어하기|Start transcribing|Resume transcribing)$';
 
 async function run() {
   const results = [];
@@ -90,7 +90,7 @@ async function run() {
       await fresh('/notes');
       await openMenuItem('qnote-quick-record');
       let s = await until((x) => x.status === 'recording' && x.bytes > 20000, 12000);
-      push('Q1 «바로 녹음» 한 번으로 녹음 · 소리가 감', s.status === 'recording' && s.open === 1 && s.bytes > 20000 && s.locks === 1, s);
+      push('Q1 «바로 받아쓰기» 한 번으로 녹음 · 소리가 감', s.status === 'recording' && s.open === 1 && s.bytes > 20000 && s.locks === 1, s);
       if (vp.name === '폰') {
         const b = await box('[data-testid="qnote-record-pause"]'); const e = await box('[data-testid="qnote-end"]'); const c = await box('[data-testid="qnote-settings"]');
         push('S1 녹음 중 버튼 44px · 글자 · 안 가림', [b, e, c].every((x) => x && x.h >= 44 && x.w >= 44 && x.seen && x.inside) && !!b.label, { b, e, c });
@@ -110,10 +110,10 @@ async function run() {
         if (name === 'P1') {
           await until((x) => x.id && x.btn, 10000); await sleep(2500); s = await st();
           push('P1 [준비만 해두기] → 준비 상태, 잠금·연결 0', !!s.id && !s.status && s.total === 0 && s.locks === 0 && !!s.btn && !s.btnOff, s);
-          if (vp.name === '폰') { const b = await box('[data-testid="qnote-record-start"]'); push('S1 [녹음 시작] 44px · 글자 · 안 가림', !!b && b.h >= 44 && b.w >= 44 && b.seen && b.inside && !!b.label, b); }
+          if (vp.name === '폰') { const b = await box('[data-testid="qnote-record-start"]'); push('S1 [받아쓰기 시작] 44px · 글자 · 안 가림', !!b && b.h >= 44 && b.w >= 44 && b.seen && b.inside && !!b.label, b); }
         } else {
           s = await until((x) => x.status === 'recording' && x.bytes > 0, 12000);
-          push('R1 [녹음 시작] → 바로 녹음', s.status === 'recording' && s.open === 1 && s.locks === 1, s);
+          push('R1 [받아쓰기 시작] → 바로 녹음', s.status === 'recording' && s.open === 1 && s.locks === 1, s);
         }
       }
 

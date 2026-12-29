@@ -44,7 +44,7 @@ const OpenNoteWindowButton: React.FC<{ sessionId: number; as: React.ElementType 
         onClose={() => setAsk(false)}
         onConfirm={() => { setAsk(false); openNoteWindow(sessionId); }}
         title={t('window.recordingTitle', '새 창으로 열까요?') as string}
-        message={t('window.recordingMessage', '녹음은 지금 이 창에서 계속돼요. 새 창에서 녹음하려면 새 창의 [이 창으로 옮겨 녹음] 을 누르세요 — 이 창 녹음은 그때 멈춰요.') as string}
+        message={t('window.recordingMessage', '받아쓰기는 지금 이 창에서 계속돼요. 새 창에서 받아쓰려면 새 창의 [이 창으로 옮겨 받아쓰기] 를 누르세요 — 이 창 받아쓰기는 그때 멈춰요.') as string}
         confirmText={t('window.open', '새 창으로 열기') as string}
       />
     </>

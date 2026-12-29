@@ -87,7 +87,7 @@ const VP = [['폰', 375, 740, true], ['태블릿', 820, 1180, true], ['컴퓨터
       const sid = s.data?.id;
       try {
         await b.goto(page, `/notes/${sid}`); await b.sleep(2500);
-        await page.evaluate(() => { const e = document.querySelector('[data-testid="qnote-record-start"]') || [...document.querySelectorAll('button')].find((x) => /^(녹음 시작|Start recording)$/i.test((x.getAttribute('aria-label') || '').trim())); if (e) e.click(); });
+        await page.evaluate(() => { const e = document.querySelector('[data-testid="qnote-record-start"]') || [...document.querySelectorAll('button')].find((x) => /^(받아쓰기 시작|Start transcribing)$/i.test((x.getAttribute('aria-label') || '').trim())); if (e) e.click(); });
         await page.waitForSelector(T('qnote-quota-bar'), { timeout: 12000 }).catch(() => {});
         await b.sleep(1500); const bar = await see(page, 'qnote-quota-bar');
         ok(`${tag} 녹음 거절 — «관리자가 정한 내 한도», 충전 단추 없음`, bar?.on && (lang === 'ko' ? /관리자가 정한 내 녹음 한도/ : /limit your admin set/).test(bar.t) && !(await page.$(T('limit-approve'))) && !!(await page.$(T('member-cap-request'))) && bar.over <= 0, bar?.t);

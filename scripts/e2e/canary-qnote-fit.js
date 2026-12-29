@@ -122,7 +122,7 @@ async function run() {
         if (l.row && row) {
           await row.tap(); await sleep(1500);
           const r = await page.evaluate(probe);
-          const dlg = await page.evaluate(() => [...document.querySelectorAll('[aria-modal="true"]')].some((e) => /녹음이 진행 중|중단/.test(e.innerText)));
+          const dlg = await page.evaluate(() => [...document.querySelectorAll('[aria-modal="true"]')].some((e) => /받아쓰기가 진행 중|중단/.test(e.innerText)));
           push(`${tag} ③ 그 노트를 누르면 묻지 않고 돌아온다`, !dlg && r.rec && r.pauseOrStart && page.url().endsWith(`/notes/${sid}`), `확인창 ${dlg} · ${JSON.stringify(r)}`);
         } else push(`${tag} ③ 그 노트로 돌아오기`, false, '목록이 안 보여 못 누름');
       }

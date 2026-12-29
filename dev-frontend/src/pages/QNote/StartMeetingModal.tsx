@@ -890,8 +890,8 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
           {editMode && recordingActive && (
             <EditModeBanner data-testid="qnote-edit-recording-hint">
               {captureMode === 'microphone'
-                ? t('startModal.editRecordingHintMic', '녹음 중이에요 — 저장하면 바꾼 설정이 바로 적용되고 녹음은 이어져요. 언어·어휘를 바꾸면 1~2초쯤 끊길 수 있어요.')
-                : t('startModal.editRecordingHint', '녹음 중이에요 — 받아쓰기 언어·어휘를 바꾸면 녹음이 잠시 멈추고, [녹음 이어하기]를 누르면 새 설정으로 녹음돼요. 번역·회의 목적·참석자는 바로 적용돼요.')}
+                ? t('startModal.editRecordingHintMic', '받아쓰는 중이에요 — 저장하면 바꾼 설정이 바로 적용되고 받아쓰기는 이어져요. 언어·어휘를 바꾸면 1~2초쯤 끊길 수 있어요.')
+                : t('startModal.editRecordingHint', '받아쓰는 중이에요 — 언어·어휘를 바꾸면 잠시 멈추고, [받아쓰기 이어하기]를 누르면 새 설정으로 이어져요. 번역·회의 목적·참석자는 바로 적용돼요.')}
             </EditModeBanner>
           )}
           <Field>

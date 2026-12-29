@@ -17,7 +17,7 @@ const BASE = process.env.E2E_BASE || 'https://dev.planq.kr';
 const WAV = '/opt/planq/scripts/e2e/fixtures/voice/orion-b.wav';
 const CREDS = { email: process.env.E2E_EMAIL || 'health-check@planq.kr', password: process.env.E2E_PASSWORD || 'HealthCheck2026!' };
 
-const START = /^(녹음 시작|녹음 이어하기|Start recording|Resume recording)$/i.source;
+const START = /^(받아쓰기 시작|받아쓰기 이어하기|Start transcribing|Resume transcribing)$/i.source;
 async function clickStart(page) {
   await page.waitForFunction((re) => [...document.querySelectorAll('button')].some((x) => new RegExp(re, 'i').test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0 && !x.disabled), { timeout: 20000 }, START);
   await page.evaluate((re) => [...document.querySelectorAll('button')].find((x) => new RegExp(re, 'i').test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0 && !x.disabled).click(), START);
@@ -44,12 +44,12 @@ async function runBadge(push) {
     // 제목이 든 목록 줄(제목·상태가 같이 든 가장 작은 상자)의 상태 글자
     const badge = () => page.evaluate((title) => {
       const list = document.querySelector('[data-testid="qnote-list"]');
-      const re = /(녹음 중|일시 중지|준비됨|Recording|Paused|Ready|Prepared)/;
+      const re = /(받아쓰는 중|일시 중지|준비됨|Transcribing|Paused|Ready|Prepared)/;
       let el = list && [...list.querySelectorAll('*')].find((x) => !x.children.length && x.textContent.trim() === title);
       while (el && el !== list) { const m = el.innerText.replace(title, '').match(re); if (m) return m[1]; el = el.parentElement; }
       return null;
     }, TITLE);
-    const LIVE = /^(녹음 중|Recording)$/;
+    const LIVE = /^(받아쓰는 중|Transcribing)$/;
     await page.goto(`${BASE}/notes/${sid}`, { waitUntil: 'domcontentloaded' });
     await clickStart(page);
     await page.waitForFunction(() => window.__pqRecorder && (window.__pqRecorder.state() || {}).status === 'recording', { timeout: 15000 });

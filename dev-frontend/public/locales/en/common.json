@@ -1306,10 +1306,16 @@
       "kb": "No personal knowledge",
       "kbBody": "Knowledge saved as 'Personal' in Q info ends up here.",
       "notes": "No personal notes yet",
-      "notesBody": "Meeting memos, recordings and transcripts you create in Q note collect here."
+      "notesBody": "Meeting memos and transcripts you create in Q note collect here."
     },
     "visOpenLabel": "Visibility",
-    "visChangeHint": "Change visibility"
+    "visChangeHint": "Change visibility",
+    "note": {
+      "recording": "Transcribing",
+      "completed": "Completed",
+      "utteranceCount": "{{n}} lines",
+      "minutes": "{{min}} min"
+    }
   },
   "usageWarn": {
     "title": "Approaching plan limits",
@@ -2058,9 +2064,9 @@
     "unpin": "Unpin",
     "unpinHint": "Unpinning brings this back to a regular window.",
     "holderNote": "Showing in the pinned window",
-    "recordingTitle": "Recording in progress",
-    "recordingMessage": "Unpinning now closes the pinned window and stops the recording. Continue?",
-    "recordingConfirm": "Stop recording and unpin",
+    "recordingTitle": "Transcription in progress",
+    "recordingMessage": "Unpinning now closes the pinned window and stops transcription. Continue?",
+    "recordingConfirm": "Stop transcribing and unpin",
     "failed": "Couldn't pin it. Please press the pin once more.",
     "desktopPinHint": "Keep this window on top of other windows. You can pin several windows at once.",
     "desktopUnpinHint": "Unpinning turns it back into a normal window."
@@ -2709,9 +2715,9 @@
     "category": "Categories"
   },
   "recordingLeave": {
-    "title": "Recording in progress",
-    "message": "Leaving now will pause the recording. Everything recorded so far is saved, and you can pick it up later with «Resume recording».",
-    "keep": "Keep recording",
+    "title": "Transcription in progress",
+    "message": "Leaving now will pause transcription. Everything captured so far is saved, and you can pick it up later with «Resume Transcribing».",
+    "keep": "Keep transcribing",
     "confirm": {
       "navigate": "Pause and leave",
       "close": "Pause and close tab",
@@ -2719,7 +2725,7 @@
       "workspace": "Pause and switch",
       "account": "Pause and switch account"
     },
-    "diverted": "Recording continues in the Q note tab. The new screen opened in a new tab."
+    "diverted": "Transcription continues in the Q note tab. The new screen opened in a new tab."
   },
   "mobileHandoff": {
     "title": "Open this in the PlanQ app?",

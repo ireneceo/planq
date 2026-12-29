@@ -3,8 +3,8 @@
 //   Irene: «대화형이 온라인 화상이랑 마이크 두 가지로 나눠져 있잖아. 분리하는 게 좋지 않을까? … 보면 뭘 하는지 바로 알게.
 //          설정 팝업도 … 다 나열된 상태에서 뭘 어떻게 설정하면 어떻게 되는지 모르겠어» → «권고대로» (+ Fable 설계 판정 반영)
 //
-//   ① + 를 누르면 5항목(메모 · 바로 녹음 · 온라인 회의 · 대면 회의 · 녹음 파일)이 실제로 보이고(elementFromPoint) 묶음 이름 3개 · 항목마다 아이콘·설명
-//   ② 대면 회의 → 창 제목 «새 대면 회의» · 녹음 방식 줄 microphone · 옛 «캡처 방식» 칸 0 · 카드 6장 모두 접힘 · [녹음 시작] 이 보임
+//   ① + 를 누르면 5항목(메모 · 바로 받아쓰기 · 온라인 회의 · 대면 회의 · 녹음 파일)이 실제로 보이고(elementFromPoint) 묶음 이름 3개 · 항목마다 아이콘·설명
+//   ② 대면 회의 → 창 제목 «새 대면 회의» · 녹음 방식 줄 microphone · 옛 «캡처 방식» 칸 0 · 카드 6장 모두 접힘 · [받아쓰기 시작] 이 보임
 //   ③ 카드 두 장을 차례로 열면 둘 다 열린 채(아코디언 아님) · 요약이 실제 값으로 바뀜(참여자 이름)
 //   ④ 메뉴의 선택이 초안을 이긴다 — 온라인에서 제목을 쓰고 닫은 뒤 대면으로 열면 제목은 복원 + 녹음 방식은 microphone (Fable 판정 1)
 //   ⑤ [바꾸기] → web_conference · 제목 «새 온라인 회의»
@@ -45,7 +45,7 @@ function probeModal() {
   if (!d) return { open: false };
   const cards = [...d.querySelectorAll('[data-testid^="qnote-card-"]')].filter((e) => !/-summary$/.test(e.dataset.testid));
   const heads = cards.map((c) => c.querySelector('button[aria-expanded]'));
-  const start = [...d.querySelectorAll('button')].find((b) => /녹음 시작|Start recording|^저장$|^Save$/.test((b.innerText || '').trim()));
+  const start = [...d.querySelectorAll('button')].find((b) => /받아쓰기 시작|Start transcribing|^저장$|^Save$/.test((b.innerText || '').trim()));
   let startSeen = false;
   if (start) {
     start.scrollIntoView({ block: 'nearest' });
@@ -112,7 +112,7 @@ async function run() {
         `열림 ${d.open} · mode=${d.mode} · 제목 «${d.title}»`);
       push(`${vp.name}/② 옛 «캡처 방식» 칸 없음 · 카드 6장 모두 접힘`, d.open && !d.oldCapture && d.cards.length === 6 && d.expanded.every((x) => x === 'false'),
         `캡처칸 ${d.oldCapture} · 카드 [${(d.cards || []).join(',')}] · 펼침 [${(d.expanded || []).join(',')}]`);
-      push(`${vp.name}/② [녹음 시작] 이 화면에 보인다`, d.startSeen, `보임=${d.startSeen}`);
+      push(`${vp.name}/② [받아쓰기 시작] 이 화면에 보인다`, d.startSeen, `보임=${d.startSeen}`);
 
       // ③ 두 장 열기 + 요약
       await page.click('[data-testid="qnote-card-people"] button[aria-expanded]');

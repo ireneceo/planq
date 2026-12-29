@@ -301,7 +301,7 @@
       },
       "record_meeting": {
         "label": "Record a meeting in Q note",
-        "why": "Record or upload and get a summary plus task suggestions",
+        "why": "Transcribe a meeting or upload a recording to get a summary plus task suggestions",
         "wikiQuery": "Record and summarize a meeting"
       },
       "upload_file": {

@@ -86,14 +86,14 @@ const NewNoteModal: React.FC<Props> = ({ open, onClose, businessId, onStart }) =
             </Tab>
             <Tab type="button" role="tab" aria-selected={kind === 'voice'} $active={kind === 'voice'} onClick={() => setKind('voice')}>
               <TabTitle>{t('newNoteModal.kindVoice', { defaultValue: '음성 노트' }) as string}</TabTitle>
-              <TabHint>{t('newNoteModal.kindVoiceHint', { defaultValue: '회의 녹음 + STT + 답변 찾기' }) as string}</TabHint>
+              <TabHint>{t('newNoteModal.kindVoiceHint', { defaultValue: '실시간 받아쓰기 + 답변 찾기' }) as string}</TabHint>
             </Tab>
           </Tabs>
 
           <Intro>
             {kind === 'memo'
               ? (t('newNoteModal.memoDesc', { defaultValue: '빈 본문으로 시작합니다. 제목은 첫 줄에서 자동 추출돼요.' }) as string)
-              : (t('newNoteModal.voiceDesc', { defaultValue: '다음 단계에서 녹음 모드·언어·참여자를 설정한 후 시작합니다.' }) as string)
+              : (t('newNoteModal.voiceDesc', { defaultValue: '다음 단계에서 회의 방식·언어·참여자를 설정한 후 시작합니다.' }) as string)
             }
           </Intro>
 
