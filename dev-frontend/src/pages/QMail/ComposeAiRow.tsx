@@ -8,6 +8,7 @@
 // 그래서 지시가 비면 버튼이 비활성이고, 서버도 instruction 없이는 400 을 준다.
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { mailCatchText } from './mailNetError';
 // apiFetch 정본은 AuthContext 다 (MailPage.tsx 와 동일 경로). `utils/api` 는 존재하지 않는다.
 import { apiFetch } from '../../contexts/AuthContext';
 // 모양·Enter 동작은 답장과 같은 AI 요청 바(별표·빨간 라인 — Q task Cue 바 껍데기)를 쓴다.
@@ -66,7 +67,7 @@ export default function ComposeAiRow({ businessId, to, subject, body, isEmptyBod
       if (j.data?.suggestion) onBody(j.data.suggestion);
       setInstruction('');
     } catch (e) {
-      onError((e as Error).message);
+      onError(mailCatchText(e, t));
     } finally {
       setBusy(false);
     }

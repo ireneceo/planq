@@ -23,3 +23,6 @@ paths:
 
 
 - **시작 파일이 끊기면 React 밖에서 복구한다** (2026-12-23) — 시작 모듈이 받는 파일 하나라도 끊기면 브라우저가 앱을 아예 안 띄우고 다시 받지도 않는다(위 11번의 lazy 복구는 React 가 떠야 돈다). `public/boot-recover.js`(모듈보다 먼저 · classic)가 1분에 2번까지 새로 열고, 그래도 안 되면 «다시 시도» 를 보인다. index.html 에서 이 줄을 시작 모듈 뒤로 옮기지 않는다.
+
+- **몰려 있을 때 끊긴 조회도 한 번은 다시 보낸다 — 예산 안에서** (2026-12-29, 메일 링크 재발 3번째) — nginx 는 HTTP/2 연결 하나를 1000번째 요청에서 닫고(기본 `keepalive_requests`), 그 순간 나가던 요청을 크롬이 `ERR_FAILED` 로 버린다. `apiFetch` 는 «진행 중 12개 이상이면 재시도 안 함»(폭풍 대책)이라 요청 40개가 한꺼번에 나가는 **첫 화면에서만 재시도가 꺼져** 있었다. → 조회 1건당 1번, 앱 전체 10초에 8건(`takeBurstRetry`). 12개 상한·폭주 차단·쓰기 재시도 금지는 그대로 둔다. nginx 쪽은 PlanQ server 블록에만 `keepalive_requests 100000`(`scripts/apply-nginx-keepalive.sh`, sudo). 연결 수명 1시간 제한은 남아 GOAWAY 가 0 이 되지는 않으니 둘 다 필요하다.
+  재현은 «빠르게 여러 번 열기» 로 하지 않는다 — 분당 600건 한도(429)에 걸려 안 뜬 것이 섞인다. 화면 catch 는 `(e as Error).message` 를 그대로 띄우지 않는다(메일은 `mailNetError.mailCatchText`, 보내기는 «보냈는지 확인 못 함»).

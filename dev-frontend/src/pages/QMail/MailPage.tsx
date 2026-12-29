@@ -184,6 +184,7 @@ import {
   PromoteErrTag, InquiryFilterBar, InquiryFilterClear, SentViaBar, SentViaHint,
 } from './MailPage.styles';
 import { loadServerDraft, type ServerDraft } from './draftLoad';
+import { mailCatchText } from './mailNetError';
 import { useComposeDraft } from './useComposeDraft';
 import { ComposeDraftList, ComposeDraftNotes, ComposeDraftStatusLine, type RestoredDraft } from './ComposeDraftList';
 import { pickableMembers } from '../../utils/pickableMembers';
@@ -821,7 +822,7 @@ const MailPage: React.FC = () => {
       }
       setThreads(fresh);
     } catch (e) {
-      setErrorMsg((e as Error).message);
+      setErrorMsg(mailCatchText(e, t));
     } finally {
       if (!silent) setListLoading(false);
     }
@@ -1312,8 +1313,7 @@ const MailPage: React.FC = () => {
       }
     } catch (e) {
       if (stale()) return;
-      setDetailStatus('error');
-      setErrorMsg((e as Error).message);
+      setDetailStatus('error');   // 까닭·[다시 시도] 는 본문 자리에 나온다 — 멀쩡한 목록 위에 오류를 또 띄우지 않는다
     } finally {
       if (!stale()) setDetailLoading(false);
     }
@@ -1382,7 +1382,7 @@ const MailPage: React.FC = () => {
         loadCounts();
       }
     } catch (e) {
-      setErrorMsg((e as Error).message);
+      setErrorMsg(mailCatchText(e, t));
     }
   };
 
@@ -1684,7 +1684,7 @@ const MailPage: React.FC = () => {
       setAiFaqSources(j.data?.faq_used ? (j.data.faq_sources || []) : []);
       if (instruction) setAiInstruction(''); // 반영됐으니 요청란 비움
     } catch (e) {
-      setAiError((e as Error).message);
+      setAiError(mailCatchText(e, t));
     } finally { window.clearTimeout(slowTimer); setAiSlow(false); setAiBusy(false); }
   }, [detail, businessId, aiBusy, t, aiInstruction, replyHtml]);
 
@@ -2070,7 +2070,7 @@ const MailPage: React.FC = () => {
       // 실패 — 임시 카드를 걷어내고 컴포저를 다시 연다. 작성 내용은 그대로 남아 있다.
       setDetail((prev) => removePending(prev, tempId));
       setReplyOpen(true);
-      setReplyError((e as Error).message);
+      setReplyError(mailCatchText(e, t, 'send'));
     } finally {
       setSending(false);
     }
@@ -2537,7 +2537,7 @@ const MailPage: React.FC = () => {
       if (j.data?.thread_id) navigateToThread(j.data.thread_id);
     } catch (e) {
       if (!fwdFromMsgId) draft.sendFailed(gone);
-      setCError((e as Error).message);
+      setCError(mailCatchText(e, t, 'send'));
     } finally { setCSending(false); }
   };
 

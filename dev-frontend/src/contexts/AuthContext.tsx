@@ -474,6 +474,20 @@ const NET_RETRY_DELAYS_MS = [600, 1800, 3600];
 //   폭주 상황(요청 수십 개)에서는 조용히 한 번만 보내고 끝낸다.
 const RETRY_INFLIGHT_LIMIT = 12;
 let inFlight = 0;
+// ★ 2026-12-29 — 그런데 화면을 처음 열 때는 **정상이어도 40개가 한꺼번에** 나간다. 위 규칙대로면 그때 끊긴 한 건은
+//   재시도 없이 바로 «Failed to fetch» 가 됐다(메일 링크가 14번 중 1번 안 뜬 까닭 — nginx 가 연결 하나를 1000번째 요청에서
+//   닫는 순간과 겹친 요청을 크롬이 버린다). 끊김은 한두 건, 폭풍은 수백 건이라 **개수로** 가른다:
+//   몰려 있을 때는 조회 한 건당 한 번만, 앱 전체로 10초에 8건까지만 다시 보낸다. 넘으면 종전처럼 바로 던진다.
+const BURST_WINDOW_MS = 10_000;
+const BURST_BUDGET = 8;
+let burstRetries: number[] = [];
+function takeBurstRetry(): boolean {
+  const now = Date.now();
+  burstRetries = burstRetries.filter((at) => now - at < BURST_WINDOW_MS);
+  if (burstRetries.length >= BURST_BUDGET) return false;
+  burstRetries.push(now);
+  return true;
+}
 
 const apiFetch = async (url: string, options: ApiFetchOptions = {}): Promise<Response> => {
   // 폭주 차단 중 — 네트워크로 내보내지 않고 즉시 실패 응답을 만든다(호출부는 !r.ok 로 처리).
@@ -543,8 +557,12 @@ const apiFetch = async (url: string, options: ApiFetchOptions = {}): Promise<Res
     }
     // 정말 오프라인이면 기다릴 이유가 없다 — 끊긴 사람을 6초 세워두지 않는다.
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-    // 연결이 이미 몰려 있으면 재시도가 곧 폭풍이다(위 설명). 한 번만 보내고 끝낸다.
+    // 연결이 이미 몰려 있으면 재시도가 곧 폭풍이다(위 설명). 끊긴 조회 몇 건만 예산 안에서 한 번 더.
     const flooded = inFlight >= RETRY_INFLIGHT_LIMIT;
+    if (flooded && !offline && netErr && attempt === 0 && (method === 'GET' || method === 'HEAD') && takeBurstRetry()) {
+      await new Promise((r) => setTimeout(r, 150 + Math.random() * 250));
+      continue;
+    }
     if (offline || flooded || attempt >= NET_RETRY_DELAYS_MS.length - 1) {
       if (netErr) { noteFailure(url); throw netErr; }
       break;   // 502/504 를 끝내 못 넘겼다 — 응답을 그대로 돌려준다(호출부가 상태로 판단)

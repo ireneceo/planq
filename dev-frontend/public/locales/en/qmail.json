@@ -401,7 +401,9 @@
     "toInvalid": "Check the recipient address: {{list}}"
   },
   "errors": {
-    "loadList": "Failed to load inbox"
+    "loadList": "Failed to load inbox",
+    "network": "The connection dropped, so this couldn't load. Please try again in a moment.",
+    "networkSend": "The connection dropped, so we couldn't confirm it was sent. Check Sent first, and send again only if it isn't there."
   },
   "context": {
     "panelTitle": "Context",
