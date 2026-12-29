@@ -21,10 +21,13 @@ const MARK = 'x-planq-redacted';   // triage_headers 안의 표시: 'verified' |
 // 표식 줄 — 원문 어디에 있든(첨부로 통째 전달·반송 메일 안의 원문) 걸린다.
 const NOTICE_RE = new RegExp(`^X-PlanQ-Notice:[ \\t]*(?:${SECRET_TEMPLATES.join('|')})[ \\t]*\\r?$`, 'im');
 // 로그인·인증 링크 — 메일 검사기가 주소를 바꿔 써도(%2F·%252F) 걸린다.
-const LINK_RE = /(reset-password|verify-email)((?:\/|%(?:25)*2F)+)[0-9a-f]{64}/gi;
+const LINK_RE = /((?:reset(?:-|[-%]2D)password|verify(?:-|[-%]2D)email))((?:\/|_|%(?:25)*2F)+)[0-9a-f]{64}/gi;
 // 표식이 떨어졌거나 본문에 옮겨 적은 전달 — 우리 인증 메일의 제목·머리말이 있으면 6자리 숫자를 가린다.
-const TITLE_RE = /PlanQ 로그인 코드|PlanQ sign-in code|이메일 변경 (?:확인 )?코드|email change code|서명 (?:인증|확인) ?코드|signing code|PlanQ 서명 인증|확인 코드|(?:^|\s)Your code\b|verification code/i;
-const CODE_RE = /(?<![#\w&/=+.-])\d{6}(?![\w/=+-])/g;
+//   ★ 우리 메일에만 있는 말만 적는다 — «확인 코드»·«verification code» 처럼 누구나 쓰는 말을 넣으면 다른 회사 메일·견적 금액까지 가린다(Fable 12-29).
+const TITLE_RE = /PlanQ 로그인 코드|PlanQ sign-in code|이메일 변경 (?:확인 )?코드|email change code|서명 (?:본인 확인 )?인증 ?코드|서명 확인 ?코드|signing code|PlanQ 서명 인증|PlanQ 확인 코드|답글 알림 신청 확인 코드|PlanQ verification code|code (?:to turn on|for) reply alerts/i;
+// 보낸 주소가 우리일 때만 보는 제목 — 표식이 떨어지고 링크까지 바뀐 재설정·가입 확인 메일
+const OWN_TITLE_RE = /비밀번호 재설정 안내|Reset your PlanQ password|이메일 인증 안내|Verify your email for PlanQ/i;
+const CODE_RE = /(?<![#\w&/=+.-])\d{6}(?![\w/=+-]|\s*원)/g;
 const HIDE = '••••••';
 
 const NOTE = {
@@ -48,7 +51,7 @@ function isSecretMail(parsed, raw) {
   if ((parsed.attachments || []).some((a) => { const b = bytesOf(a); return NOTICE_RE.test(b) || hasLink(b); })) return true;
   // 표식이 떨어진 채 온 우리 메일 — 보낸 주소가 우리이고 인증 링크·제목이 있다
   if (!require('./mailSentOrigin').platformAddresses().has(addrs(parsed.from)[0])) return false;
-  return hasLink(`${parsed.html || ''}\n${parsed.text || ''}`) || TITLE_RE.test(String(parsed.subject || ''));
+  return hasLink(`${parsed.html || ''}\n${parsed.text || ''}`) || TITLE_RE.test(String(parsed.subject || '')) || OWN_TITLE_RE.test(String(parsed.subject || ''));
 }
 
 /** 발송 기록과 맞는가 — 우리 주소에서 · 같은 종류 · 같은 제목 · 받는 주소 · 보낸 시각 ±10분. 못 읽으면 «확인 안 됨». */
@@ -57,6 +60,9 @@ async function sentByUs(parsed) {
     const at = parsed.date ? new Date(parsed.date).getTime() : NaN;
     const to = addrs(parsed.to);
     if (!Number.isFinite(at) || !to.length || !require('./mailSentOrigin').platformAddresses().has(addrs(parsed.from)[0])) return false;
+    // 받는 서버가 «보낸 곳이 아니다» 라고 적었으면 발송 기록과 맞아도 보증하지 않는다(코드 요청은 누구나 걸 수 있다 — Fable 12-29)
+    const auth = [].concat((parsed.headers && parsed.headers.get && parsed.headers.get('authentication-results')) || []).join(' ');
+    if (/\b(?:dkim|dmarc|spf)=(?:fail|softfail|none|permerror)\b/i.test(auth) && !/\bdmarc=pass\b/i.test(auth)) return false;
     const { EmailLog } = require('../models');
     const kind = String((parsed.headers && parsed.headers.get && parsed.headers.get('x-planq-notice')) || '').trim();
     const rows = await EmailLog.findAll({ where: {
@@ -93,7 +99,7 @@ async function redactParsed(parsed, raw) {
     return withMark(parsed, { subject: n.subject, text: n.body, html: null, textAsHtml: null, attachments: [] }, mark);
   }
   const all = `${parsed.subject || ''}\n${parsed.text || ''}\n${parsed.html || ''}`;
-  const codes = TITLE_RE.test(all) && /planq/i.test(all);
+  const codes = TITLE_RE.test(all) && /planq/i.test(all.replace(/[\w.+-]+@[\w.-]+/g, ' '));   // 받는 주소가 @planq.kr 인 것만으로는 우리 메일이 아니다
   if (!codes && !hasLink(all)) {
     if (parsed.headers && typeof parsed.headers.delete === 'function') parsed.headers.delete(MARK);   // 바깥에서 붙여 온 표시는 믿지 않는다
     return parsed;

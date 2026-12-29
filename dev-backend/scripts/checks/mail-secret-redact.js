@@ -174,6 +174,17 @@ async function leakScan(secrets, since) {
     judge('보통 메일의 6자리 숫자는 그대로', plain.m.body_text.includes('123456') && !plain.m.triage_headers?.['x-planq-redacted']);
     const other = await deliver(wrap('text/plain; charset=utf-8', '[은행] 인증번호 654321', { 'Auto-Submitted': 'auto-generated' }));
     judge('다른 회사 인증 코드는 이번에 안 바꿈(보고용)', other.m.body_text.includes('654321'), `AI 연결에 ${(await spySees(other.m)).ai.includes('654321') ? '그대로 나감' : '안 나감'}`);
+    // 가림의 경계 — 다른 회사 메일·금액은 그대로, 표식이 떨어진 우리 메일은 가림 (Fable 12-29 비차단 2·3)
+    for (const [n, from, subject, text, want] of [
+      ['받는 주소만 @planq.kr 인 다른 회사 코드는 그대로', 'g@other.example', 'Sign in', 'Your verification code for a@planq.kr is 483920', null],
+      ['표식·링크가 바뀐 우리 재설정 메일은 가림', process.env.SMTP_FROM, '비밀번호 재설정 안내', 'https://t.example/x', 'unverified'],
+      ['다른 방식으로 바꿔 쓴 재설정 링크는 가림', 'm@other.example', 'FW', `https://u.example/v3/reset-2Dpassword_${'a'.repeat(64)}&d`, 'partial'],
+    ]) {
+      const S = require('../../services/mailSecretRedact');
+      const src = `From: ${from}\r\nTo: x@planq.kr\r\nSubject: =?UTF-8?B?${Buffer.from(subject).toString('base64')}?=\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${text}`;
+      const got = await S.redactParsed(await require('mailparser').simpleParser(src), src);
+      judge(n, (got.headers.get(S.MARK) || null) === want && (want ? !got.text.includes('a'.repeat(64)) && !got.text.includes('t.example') : got.text.includes('483920')));
+    }
     const inv = await deliver(await send(() => MAIL.sendInviteEmail({ to: VICTIM, inviterName: 'x', workspaceName: 'y', inviteUrl: 'https://dev.planq.kr/invite/zzz', role: 'member', businessId: BIZ })));
     // ── 5. 전체 표 한 번에 — 읽는 길(화면·검색·알림·AI·Cue·내보내기)을 열거하지 않고 «저장된 곳» 을 본다 ──
     const uniq = [...new Set(watch.map((w) => w[1]))];
