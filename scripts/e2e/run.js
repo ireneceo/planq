@@ -145,6 +145,7 @@ const SUITES = {
   consultlinks: () => require('./canary-consult-links'),
   // 알림을 눌러 **그 화면에 닿는가** + 오프라인 폴백에서 서버로 돌아오는가 (앱이 좌초하던 계열)
   pushdeeplink: () => require('./canary-push-deeplink'),
+  traysync: () => require('./canary-tray-sync'),   // 앱에서 읽은 알림이 휴대폰 알림창(삼성 아이콘 숫자)에서도 지워지는가(fb#484)
   // 데스크탑 앱(Electron, desktop/) — 실제 앱을 xvfb 로 띄워 팝아웃 다중 고정·알림 1회·로그인 복귀·탐색 잠금(docs/DESKTOP_APP_DESIGN.md §8)
   desktop: () => require('./canary-desktop'),
   // 데스크탑 앱 2단계 C·E — 빠른 업무 추가 단축키(수식키 검증 양성 대조군)·점프 목록 허용 목록(docs/DESKTOP_APP_PHASE2.md §4-3·§4-5)
