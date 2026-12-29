@@ -1681,6 +1681,12 @@ post_restart_backfills() {
     prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/clear-candidate-role-guess.js --apply 2>&1 | grep -E 'cand-role-guess' | tail -4" \
       || warn "업무 후보 역할 추정 비우기 실패 — node scripts/clear-candidate-role-guess.js --apply 수동 재실행"
   fi
+  # 2026-12-29 공용 메일함 안내 메일 — 정해 둔 워크스페이스 3곳 대표에게 한 번(Irene «배포 뒤 보내기»). 재시작 뒤 — 새 코드가 떠 있어야 안내 내용이 참이다.
+  #   이미 받은 주소는 건너뛴다(다시 배포해도 0통) · 실패해도 배포 계속.
+  if [ "$DRY_RUN" != true ]; then
+    prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/send-mailbox-notice.js --deploy 2>&1 | grep -E 'mailbox-notice' | tail -4" \
+      || warn "공용 메일함 안내 실패 — node scripts/send-mailbox-notice.js 미리보기 → --deploy 수동 재실행(받은 주소는 건너뜀)"
+  fi
   # 남은 옛 부호화 0건 단언 — 운영엔 health-check 가 없어 노란 줄 하나로 묻히지 않게 빨간 줄로(Fable 권고 ③).
   [ "$DRY_RUN" = true ] && return 0
   local LEFT
