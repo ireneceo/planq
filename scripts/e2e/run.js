@@ -264,6 +264,8 @@ const SUITES = {
   diagnosis: () => require('./canary-diagnosis'),   // #426 무료 자가진단 — 3폭 진입·12문항·결과·서버 합계
   // M3-d 시작 안내 체크리스트 — 묶음·자격·단계 양성/음성·사람별 닫기(실 HTTP) · 대시보드/설정 최상단 3폭
   onboarding: () => require('./canary-onboarding'),
+  // 가입 직후(/welcome)·막힘 한 줄 (2026-12-29 docs/FIRST_DAY_DESIGN.md) (FD_CONTROL=1 대조군)
+  firstday: () => require('./canary-firstday'),
   // 알림 켠 직후 «근무 시간에만 받을까요?» 한 번 (2026-12-15 · Fable UX 설계)
   workhoursnudge: () => require('./canary-workhours-nudge'),
   // 앱 설치 권유(데스크탑 앱·폰 앱) — 노출 매트릭스·쉼·양보·데스크탑 앱 안 폰 QR·폰 배너 주소 (2026-12-15 · Fable UX 설계)
