@@ -58,7 +58,7 @@ async function startRec(page, sid) {
   // 화면이 노트를 다 열기 전 누름은 삼켜질 수 있다 — 두 번까지 누른다
   for (let attempt = 0; attempt < 2; attempt++) {
     const ok = await page.evaluate(() => {
-      const b = [...document.querySelectorAll('button')].find((x) => /^(받아쓰기 시작|받아쓰기 이어하기|Start transcribing|Resume transcribing)$/i.test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0 && !x.disabled);
+      const b = [...document.querySelectorAll('button')].find((x) => /^(기록 시작|기록 이어하기|Start transcribing|Resume transcribing)$/i.test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0 && !x.disabled);
       if (!b) return false; b.click(); return true;
     });
     if (!ok) return false;
@@ -107,7 +107,7 @@ async function run() {
     if (!started) return results;
     await waitUntil(async () => (await ui(A)).pillVis, 5000);
     const u1 = await ui(A);
-    push('I1 탭바 «녹음 중 m:ss» 보임', u1.pillVis && /받아쓰는 중\s*\d+:\d\d/.test(u1.pill || ''), [JSON.stringify(u1)]);
+    push('I1 탭바 «녹음 중 m:ss» 보임', u1.pillVis && /기록 중\s*\d+:\d\d/.test(u1.pill || ''), [JSON.stringify(u1)]);
     push('I1 좌측 메뉴 Q note 옆 «녹음» 보임', navOk(u1), [JSON.stringify(u1)]);
     const pillBox = await A.evaluate(() => { const r = document.querySelector('[data-testid="tabstrip-recording"]').getBoundingClientRect(); return { right: Math.round(r.right), top: Math.round(r.top), h: Math.round(r.height) }; });
     await A.screenshot({ path: `${process.env.RECIND_SHOT_DIR || '/tmp'}/recind-${MAIN_W}.png` }).catch(() => null);
@@ -136,18 +136,18 @@ async function run() {
     await waitUntil(async () => !!(await ui(W)).takeover, 20000);
     const w1 = await ui(W);
     push('W1 새 창 — 사이드바·탭바 없음', !w1.sidebar && !w1.strip, [JSON.stringify(w1)]);
-    push('W1 새 창 — «…에서 녹음 중» + [이 창으로 옮겨 녹음]', /받아쓰는 중/.test(w1.lockbar || '') && /이 창으로 옮겨 받아쓰기/.test(w1.takeover || ''), [JSON.stringify(w1)]);
+    push('W1 새 창 — «…에서 녹음 중» + [이 창으로 옮겨 녹음]', /기록 중/.test(w1.lockbar || '') && /이 창으로 옮겨 기록/.test(w1.takeover || ''), [JSON.stringify(w1)]);
     push('W1 본 창은 계속 녹음 중', (await ui(A)).recording, [JSON.stringify(await ui(A))]);
 
     // W2 — 새 창으로 옮겨 녹음
     await W.click('[data-testid="qnote-recorder-takeover"]');
     await sleep(600);
-    push('W2 옮겨 녹음 확인창', await clickConfirm(W, '옮겨 받아쓸까요|Move transcription', '^(옮겨서 받아쓰기|Move and transcribe)$'), []);
+    push('W2 옮겨 녹음 확인창', await clickConfirm(W, '옮겨 기록할까요|Move transcription', '^(옮겨서 기록|Move and transcribe)$'), []);
     const tW = await waitUntil(async () => (await ui(W)).recording, 10000);
     push('W2 새 창 녹음 중', tW >= 0, [JSON.stringify(await ui(W))]);
     const tA = await waitUntil(async () => !(await ui(A)).recording, 6000);
     push('W2 본 창 녹음 멈춤', tA >= 0, [JSON.stringify(await ui(A))]);
-    const tPill = await waitUntil(async () => /새 창에서 받아쓰는 중/.test((await ui(A)).pill || ''), 8000);
+    const tPill = await waitUntil(async () => /새 창에서 기록 중/.test((await ui(A)).pill || ''), 8000);
     const a2 = await ui(A);
     await A.screenshot({ path: `${process.env.RECIND_SHOT_DIR || '/tmp'}/recind-main-window.png` }).catch(() => null);
     await W.screenshot({ path: `${process.env.RECIND_SHOT_DIR || '/tmp'}/recind-popout.png` }).catch(() => null);

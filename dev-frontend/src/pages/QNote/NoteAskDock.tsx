@@ -144,7 +144,7 @@ const NoteAskDock: React.FC<Props> = ({ sessionId, title, isOwner, inProgress, l
               <Foot>{t('page.noteAsk.materialOnly', '아직 녹취가 없어 자료만 봤어요')}</Foot>
             )}
             {a.during_recording && a.until_time && (
-              <Foot>{t('page.noteAsk.until', '{{time}}까지 받아쓴 내용 기준', { time: a.until_time })}</Foot>
+              <Foot>{t('page.noteAsk.until', '{{time}}까지 기록한 내용 기준', { time: a.until_time })}</Foot>
             )}
             <CueRow>
               {a.found

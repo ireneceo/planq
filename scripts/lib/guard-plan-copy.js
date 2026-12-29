@@ -1,5 +1,5 @@
 // 요금·한도 숫자 가드 — 공개 글(landing.json ko/en · llms.txt)이 dev-backend/config/plans.js 와 같은 숫자를 말하는가 (2026-12-24).
-//   까닭: Pro 녹음 한도를 60→30시간으로 바꿨는데(D90) llms.txt 는 60시간 그대로였다 — AI 검색이 틀린 요금을 읽는다.
+//   까닭: Pro 음성 기록 한도를 60→30시간으로 바꿨는데(D90) llms.txt 는 60시간 그대로였다 — AI 검색이 틀린 요금을 읽는다.
 //   방식: 숫자가 들어가는 칸마다 plans.js 로 «있어야 할 글자» 를 만들고 그 글자가 없으면 실패.
 //   새 문장에 요금 숫자를 적으면 CELLS 에 한 줄 더한다. 소개자료(PDF)는 plans.js 를 직접 읽는다 —
 //     그래서 거꾸로 `brochure`·`brochurePage` 문구에 금액이 글자로 적혀 있으면 실패한다(자리표시 {{basic.price}} 를 쓴다).
@@ -62,8 +62,8 @@ function expected(P) {
   add('ko', 'pricingPage.faq.items.team.a', `Basic은 ${L('basic').members_max}명`, `Pro는 ${L('pro').members_max}명`, `${T.basic}일`, `6명째부터 1명당 월 ${krw(seat('basic', 'KRW'))}`, `11명째부터 1명당 월 ${krw(seat('pro', 'KRW'))}`, `(15명이면 월 ${krw(pl.pro.price_monthly.KRW + 5 * seat('pro', 'KRW'))})`, `${stMax - 1}명까지 더할`, `${stMax + 1}명부터는 Basic`, `월 ${krw(pl.basic.price_monthly.KRW)}`, `월 ${krw(pl.pro.price_monthly.KRW)}`, krw(seat('starter', 'KRW')), krw(st.KRW + seat('starter', 'KRW')), krw(st.KRW + 2 * seat('starter', 'KRW')));
   add('en', 'pricingPage.faq.items.team.a', `Pro covers ${L('pro').members_max} for $${pl.pro.price_monthly.USD}`, `${T.basic}-day`, `${T.starter}-day`, `covers ${L('basic').members_max} people for $${pl.basic.price_monthly.USD}/mo, then $${seat('basic', 'USD')}/mo each from the 6th`, `$${seat('pro', 'USD')}/mo each from the 11th (15 people is $${pl.pro.price_monthly.USD + 5 * seat('pro', 'USD')}/mo)`, `up to ${stMax - 1} more`, `From ${stMax + 1} people`, `$${seat('starter', 'USD')}/mo`, `$${st.USD + seat('starter', 'USD')}`, `$${st.USD + 2 * seat('starter', 'USD')}`);
   add('ko', 'pricingPage.plans.starter.features.0', `${stMax - 1}명까지 추가 (1명당 월 ${krw(seat('starter', 'KRW'))})`); add('en', 'pricingPage.plans.starter.features.0', `add up to ${stMax - 1} more at $${seat('starter', 'USD')}/mo`);
-  add('ko', 'pricingPage.addon.items.0.desc', krw(seat('starter', 'KRW')), `${stMax - 1}명까지`, `Cue ${ai.cue}회·녹음 ${ai.qnote}분`); add('en', 'pricingPage.addon.items.0.desc', `Starter $${seat('starter', 'USD')}`, `up to ${stMax - 1}`, `${ai.cue} Cue actions and ${ai.qnote} recording minutes`);
-  add('ko', 'pricingPage.seatNote', `Cue 월 ${ai.cue}회·녹음 월 ${ai.qnote}분`); add('en', 'pricingPage.seatNote', `${ai.cue} Cue actions and ${ai.qnote} recording minutes`);
+  add('ko', 'pricingPage.addon.items.0.desc', krw(seat('starter', 'KRW')), `${stMax - 1}명까지`, `Cue ${ai.cue}회·음성 기록 ${ai.qnote}분`); add('en', 'pricingPage.addon.items.0.desc', `Starter $${seat('starter', 'USD')}`, `up to ${stMax - 1}`, `${ai.cue} Cue actions and ${ai.qnote} transcription minutes`);
+  add('ko', 'pricingPage.seatNote', `Cue 월 ${ai.cue}회·음성 기록 월 ${ai.qnote}분`); add('en', 'pricingPage.seatNote', `${ai.cue} Cue actions and ${ai.qnote} transcription minutes`);
   add('ko', 'startPage.closingSub', `고객 ${L('free').clients_max}명`, `${T.starter}일`, `${T.basic}일`); add('en', 'startPage.closingSub', `${L('free').clients_max} customers`, `${T.starter} days`, `${T.basic} days`);
   for (const k of ['featuresPage.cta.sub', 'blogPage.cta.sub', 'aboutPage.cta.sub', 'pricingPage.cta.title']) add('ko', k, `고객 ${L('free').clients_max}명`);
   add('ko', 'detailsPage.closingSub', `고객 ${L('free').clients_max}명`, `${T.basic}일`); add('en', 'detailsPage.closingSub', `${L('free').clients_max} customers`, `${T.basic} days`);
@@ -72,12 +72,12 @@ function expected(P) {
   for (const [i, p] of addon) { add('ko', `pricingPage.addon.items.${i}.price`, `${krw(p.KRW)}/`); add('en', `pricingPage.addon.items.${i}.price`, `$${p.USD}/`); }
 
   add('ko', 'pricingPage.addon.items.0.price', `${krw(Math.min(...['starter', 'basic', 'pro'].map((c) => seat(c, 'KRW'))))}부터`); add('en', 'pricingPage.addon.items.0.price', `From $${Math.min(...['starter', 'basic', 'pro'].map((c) => seat(c, 'USD')))}/`);
-  const rec = (c) => (L(c).qnote_minutes_monthly > 180 ? `${L(c).qnote_minutes_monthly / 60} recording hours` : `${L(c).qnote_minutes_monthly} recording minutes`);
+  const rec = (c) => (L(c).qnote_minutes_monthly > 180 ? `${L(c).qnote_minutes_monthly / 60} transcription hours` : `${L(c).qnote_minutes_monthly} transcription minutes`);
   const llms = [`- Free: $0 — ${L('free').members_max} person, ${L('free').clients_max} clients, ${L('free').projects_max} active projects, ${rec('free')} a month`,
     `- Starter: $${pl.starter.price_monthly.USD}/month — ${L('starter').members_max} person (up to ${stMax} at $${seat('starter', 'USD')} per extra person), ${L('starter').clients_max} clients, ${L('starter').projects_max === Infinity ? 'unlimited' : L('starter').projects_max} projects, ${rec('starter')} · ${T.starter}-day free trial`,
     ...['basic', 'pro'].map((c) => `- ${pl[c].name}: $${pl[c].price_monthly.USD}/month — ${L(c).members_max} people included, ${L(c).clients_max} clients, unlimited projects, ${rec(c)} · ${T[c]}-day free trial`),
     `- Add-ons: extra members $${seat('basic', 'USD')} each on Basic (from the ${L('basic').members_max + 1}th), $${seat('pro', 'USD')} each on Pro (from the ${L('pro').members_max + 1}th), $${A.clients_10.price_monthly.USD} per ${A.clients_10.unit} clients, $${A.storage_5gb.price_monthly.USD} per ${size(A.storage_5gb.unit)} storage (monthly)`,
-    `- One-time top-ups: $${U.qnote_5h.price.USD} per ${U.qnote_5h.units / 60} recording hours, $${U.cue_200_once.price.USD} per ${U.cue_200_once.units} AI actions (no auto-renewal)`,
+    `- One-time top-ups: $${U.qnote_5h.price.USD} per ${U.qnote_5h.units / 60} transcription hours, $${U.cue_200_once.price.USD} per ${U.cue_200_once.units} AI actions (no auto-renewal)`,
     `무료 플랜(${L('free').members_max}명) · 무료 체험(혼자 ${T.starter}일 · 팀 ${T.basic}일)`];
   return { cells, llms };
 }
@@ -145,7 +145,7 @@ if (require.main === module) {
   console.log(`숫자 ${now.n}개 · 어긋남 ${now.bad.length}`); now.bad.forEach((b) => console.log('  ✗', b));
   let rc = now.bad.length ? 1 : 0;
   if (process.argv.includes('--selftest')) {
-    const text = fs.readFileSync(path.join(root, 'dev-frontend/public/llms.txt'), 'utf8').replace('30 recording hours', '60 recording hours');
+    const text = fs.readFileSync(path.join(root, 'dev-frontend/public/llms.txt'), 'utf8').replace('30 transcription hours', '60 transcription hours');
     const a = checkPlanCopy(root, { llmsText: text }).bad.length;
     const src = require(path.join(root, 'dev-backend/config/plans.js'));
     const p2 = { ...src, PLANS: { ...src.PLANS, basic: { ...src.PLANS.basic, price_monthly: { KRW: 45000, USD: 45 } } } };

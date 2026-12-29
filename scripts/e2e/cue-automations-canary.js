@@ -107,7 +107,7 @@ const uids = []; let br;
         const l = []; for (const k of ROWS) l.push(await look(p, T(`cue-auto-row-${k}`)));
         const txt = l.map((x) => x?.t).join('\n');
         ok(`${who} ${lang} ${nm} 열 줄이 보이고 안 넘침`, l.every((x) => x && x.on && x.over <= 0), l.map((x) => x && [x.on, x.over]));
-        ok(`${who} ${lang} ${nm} 문구`, !/cueAuto\.|cueCost|\{\{|undefined|NaN/.test(txt) && (lang === 'ko' ? /답마다 Cue 1회/.test(txt) && /하루 20통/.test(txt) && /녹음 시간에 포함/.test(txt) : !/[가-힣]/.test(txt) && /1 Cue per reply/.test(txt)), txt);
+        ok(`${who} ${lang} ${nm} 문구`, !/cueAuto\.|cueCost|\{\{|undefined|NaN/.test(txt) && (lang === 'ko' ? /답마다 Cue 1회/.test(txt) && /하루 20통/.test(txt) && /음성 기록 시간에 포함/.test(txt) : !/[가-힣]/.test(txt) && /1 Cue per reply/.test(txt)), txt);
         if (who === '대표') ok(`${lang} ${nm} 링크로 오면 표가 보인다`, top >= 0 && top < h, top);
         if (SHOT) { await p.evaluate((x) => document.querySelector(x).scrollIntoView({ block: 'start' }), T('cue-automations')); await b.sleep(200); await p.screenshot({ path: `${SHOT}/ca-${who === '대표' ? 'owner' : 'member'}-${lang}-${w}.png` }); }
       }

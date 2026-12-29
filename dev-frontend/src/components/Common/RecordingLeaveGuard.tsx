@@ -32,15 +32,15 @@ const RecordingLeaveGuard: React.FC = () => {
         onConfirm={confirmLeave}
         variant="warning"
         zIndex={10100}
-        title={t('recordingLeave.title', '받아쓰기가 진행 중입니다') as string}
-        message={t('recordingLeave.message', '지금 나가면 받아쓰기가 멈춥니다. 지금까지 기록된 내용은 저장되어 있고, 나중에 «받아쓰기 이어하기» 로 이어갈 수 있어요.') as string}
-        confirmText={t(`recordingLeave.confirm.${pending?.reason || 'navigate'}`, '받아쓰기 멈추고 이동') as string}
-        cancelText={t('recordingLeave.keep', '받아쓰기 계속하기') as string}
+        title={t('recordingLeave.title', '음성 기록이 진행 중입니다') as string}
+        message={t('recordingLeave.message', '지금 나가면 음성 기록이 멈춥니다. 지금까지 기록된 내용은 저장되어 있고, 나중에 «기록 이어하기» 로 이어갈 수 있어요.') as string}
+        confirmText={t(`recordingLeave.confirm.${pending?.reason || 'navigate'}`, '기록 멈추고 이동') as string}
+        cancelText={t('recordingLeave.keep', '기록 계속하기') as string}
       />
       {notice && (
         <Notice role="status" data-testid="recording-diverted" onClick={clearDivertNotice}>
           <Dot aria-hidden />
-          {t('recordingLeave.diverted', '받아쓰기는 Q note 탭에서 계속됩니다. 새 화면은 새 탭에 열었어요.')}
+          {t('recordingLeave.diverted', '음성 기록은 Q note 탭에서 계속됩니다. 새 화면은 새 탭에 열었어요.')}
         </Notice>
       )}
     </>

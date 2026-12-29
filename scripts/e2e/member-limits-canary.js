@@ -1,5 +1,5 @@
 // 멤버별 AI 월 한도(D90 ⑥) — 대표가 정하기(3폭×ko/en) · 멤버가 실제로 막혀 «내 한도» 창 · 녹음 거절 안내 · 요청.
-//   1회용 워크스페이스·계정. AI·받아쓰기는 부르기 전에 막혀 비용 0. 실행: node scripts/e2e/member-limits-canary.js
+//   1회용 워크스페이스·계정. AI·음성 기록은 부르기 전에 막혀 비용 0. 실행: node scripts/e2e/member-limits-canary.js
 require('./lib/mem-slot');
 const path = require('path'); const b = require('./lib/browser');
 const B = path.resolve(__dirname, '../../dev-backend') + '/';
@@ -87,10 +87,10 @@ const VP = [['폰', 375, 740, true], ['태블릿', 820, 1180, true], ['컴퓨터
       const sid = s.data?.id;
       try {
         await b.goto(page, `/notes/${sid}`); await b.sleep(2500);
-        await page.evaluate(() => { const e = document.querySelector('[data-testid="qnote-record-start"]') || [...document.querySelectorAll('button')].find((x) => /^(받아쓰기 시작|Start transcribing)$/i.test((x.getAttribute('aria-label') || '').trim())); if (e) e.click(); });
+        await page.evaluate(() => { const e = document.querySelector('[data-testid="qnote-record-start"]') || [...document.querySelectorAll('button')].find((x) => /^(기록 시작|Start transcribing)$/i.test((x.getAttribute('aria-label') || '').trim())); if (e) e.click(); });
         await page.waitForSelector(T('qnote-quota-bar'), { timeout: 12000 }).catch(() => {});
         await b.sleep(1500); const bar = await see(page, 'qnote-quota-bar');
-        ok(`${tag} 녹음 거절 — «관리자가 정한 내 한도», 충전 단추 없음`, bar?.on && (lang === 'ko' ? /관리자가 정한 내 녹음 한도/ : /limit your admin set/).test(bar.t) && !(await page.$(T('limit-approve'))) && !!(await page.$(T('member-cap-request'))) && bar.over <= 0, bar?.t);
+        ok(`${tag} 녹음 거절 — «관리자가 정한 내 한도», 충전 단추 없음`, bar?.on && (lang === 'ko' ? /관리자가 정한 내 음성 기록 한도/ : /limit your admin set/).test(bar.t) && !(await page.$(T('limit-approve'))) && !!(await page.$(T('member-cap-request'))) && bar.over <= 0, bar?.t);
         if (SHOT) await page.screenshot({ path: `${SHOT}/ml-rec-${lang}-${w}.png` });
       } finally { if (sid) await page.evaluate(async (t, i) => { await fetch(`/qnote/api/sessions/${i}`, { method: 'DELETE', headers: { Authorization: `Bearer ${t}` } }); }, tok, sid); }
       await br.close();

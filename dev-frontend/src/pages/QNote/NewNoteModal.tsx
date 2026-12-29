@@ -86,7 +86,7 @@ const NewNoteModal: React.FC<Props> = ({ open, onClose, businessId, onStart }) =
             </Tab>
             <Tab type="button" role="tab" aria-selected={kind === 'voice'} $active={kind === 'voice'} onClick={() => setKind('voice')}>
               <TabTitle>{t('newNoteModal.kindVoice', { defaultValue: '음성 노트' }) as string}</TabTitle>
-              <TabHint>{t('newNoteModal.kindVoiceHint', { defaultValue: '실시간 받아쓰기 + 답변 찾기' }) as string}</TabHint>
+              <TabHint>{t('newNoteModal.kindVoiceHint', { defaultValue: '음성 기록 + 답변 찾기' }) as string}</TabHint>
             </Tab>
           </Tabs>
 

@@ -120,7 +120,7 @@ export function useRecorderBinding({ activeSessionId, phase, setPhase, reallyVis
 
 /** 엔진이 녹음을 멈추고 보낸 사건의 안내 한 줄 — 서버 거절 코드는 그 문구, 옮겨짐·눌러야 함·그 밖 끊김 */
 export function recorderStopText(ev: LiveEvent, t: (k: string, o?: any) => unknown): string {
-  if (ev.type === 'recorder_moved') return t('page.errors.recorderMoved', '다른 기기·창에서 받아쓰기를 이어받아 여기서는 멈췄어요.') as string;
+  if (ev.type === 'recorder_moved') return t('page.errors.recorderMoved', '다른 기기·창에서 기록을 이어받아 여기서는 멈췄어요.') as string;
   const codeKey: Record<number, string> = {
     4030: 'page.errors.quotaExceeded',
     4032: 'page.errors.creditExhausted',   // 우리 쪽 문제 — 결제를 권하지 않는다
@@ -132,10 +132,10 @@ export function recorderStopText(ev: LiveEvent, t: (k: string, o?: any) => unkno
   if (ev.type === 'recorder_needs_tap') {
     const min = Math.round(ev.gapSec / 60);
     return (min >= 1
-      ? t('page.errors.recorderNeedsTapGap', { defaultValue: '받아쓰기가 멈췄어요 — {{min}}분 동안 받아쓰지 못했어요. [받아쓰기 이어하기]를 눌러 주세요.', min })
-      : t('page.errors.connectionClosed', '연결이 끊겨 받아쓰기가 멈췄어요. [받아쓰기 이어하기]를 누르면 이어서 받아써요.')) as string;
+      ? t('page.errors.recorderNeedsTapGap', { defaultValue: '음성 기록이 멈췄어요 — {{min}}분 동안 기록하지 못했어요. [기록 이어하기]를 눌러 주세요.', min })
+      : t('page.errors.connectionClosed', '연결이 끊겨 음성 기록이 멈췄어요. [기록 이어하기]를 누르면 이어서 기록해요.')) as string;
   }
-  return t('page.errors.connectionClosed', '연결이 끊겨 받아쓰기가 멈췄어요. [받아쓰기 이어하기]를 누르면 이어서 받아써요.') as string;
+  return t('page.errors.connectionClosed', '연결이 끊겨 음성 기록이 멈췄어요. [기록 이어하기]를 누르면 이어서 기록해요.') as string;
 }
 
 /** 폰·태블릿에서 처음 녹음할 때 한 번 — «화면을 끄거나 앱을 내리면 멈춰요» */

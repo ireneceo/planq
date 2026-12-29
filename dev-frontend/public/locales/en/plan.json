@@ -107,7 +107,7 @@
       "byMember": "By member",
       "thisMonth": "This month",
       "lastMonth": "Last month",
-      "recording": "Recording",
+      "recording": "Transcription",
       "meetings": "Meetings: {{count}}",
       "left": "Former member ({{name}})",
       "auto": "Automatic (no person)",
@@ -129,13 +129,13 @@
       "cap": {
         "title": "Monthly limit",
         "cue": "Cue",
-        "qnote": "Recording",
+        "qnote": "Transcription",
         "unit_cue": "times",
         "unit_qnote": "hours",
         "none": "No limit",
         "off": "Off",
         "of": "limit {{amount}}",
-        "hint": "Leave it empty for no limit, or enter 0 to turn it off for this member. Automatic work, tasks assigned to Cue and automatic chat translation are never blocked. If the limit is reached while recording, that recording continues for up to 30 minutes."
+        "hint": "Leave it empty for no limit, or enter 0 to turn it off for this member. Automatic work, tasks assigned to Cue and automatic chat translation are never blocked. If the limit is reached mid-meeting, that transcription continues for up to 30 minutes."
       }
     }
   },
@@ -159,7 +159,7 @@
     "contactSales": "Contact Sales",
     "startTeamTrial": "30-day team trial",
     "usdNote": "USD prices are for reference. Payment is made in Korean won (₩).",
-    "trialCapNote": "During the trial you can use up to {{cue}} Cue {{cue, plural(one: action; other: actions)}} and {{minutes}} recording {{minutes, plural(one: minute; other: minutes)}} a month; paying raises them to the plan limits below.",
+    "trialCapNote": "During the trial you can use up to {{cue}} Cue {{cue, plural(one: action; other: actions)}} and {{minutes}} transcription {{minutes, plural(one: minute; other: minutes)}} a month; paying raises them to the plan limits below.",
     "billingCountry": "Billing country",
     "countryKr": "Korea · ₩",
     "countryIntl": "Outside Korea · $",
@@ -437,7 +437,7 @@
   "trialSwitch": {
     "cta": "Try this plan",
     "payNow": "Pay now",
-    "note": "During the trial you can switch plans at no charge. Your trial end date stays the same; trial limits are 150 AI actions and 60 recording minutes a month on a solo trial, and 300 AI actions and 300 minutes a month on a team trial.",
+    "note": "During the trial you can switch plans at no charge. Your trial end date stays the same; trial limits are 150 AI actions and 60 transcription minutes a month on a solo trial, and 300 AI actions and 300 minutes a month on a team trial.",
     "overLimit": "Current usage is over that plan's limits, so you can't switch — {{items}}",
     "error": "Couldn't switch. Please try again shortly."
   },

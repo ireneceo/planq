@@ -720,7 +720,7 @@
         {
           "name": "Extra members",
           "price": "From $4/seat/mo",
-          "desc": "Per person, per month: Pro $4 (from the 11th member) · Basic $5 (from the 6th) · Starter $7 (up to 2, each adding 150 Cue actions and 60 recording minutes)."
+          "desc": "Per person, per month: Pro $4 (from the 11th member) · Basic $5 (from the 6th) · Starter $7 (up to 2, each adding 150 Cue actions and 60 transcription minutes)."
         },
         {
           "name": "Extra storage",
@@ -738,9 +738,9 @@
           "desc": "Add customer slots in blocks of 10 when you need more than your plan includes."
         },
         {
-          "name": "Q note recording top-up",
+          "name": "Q note transcription top-up",
           "price": "$5/5 hours · one-time",
-          "desc": "Top up recording and transcription time only when you run short. Valid until the end of next month, with no automatic renewal."
+          "desc": "Top up transcription time only when you run short. Valid until the end of next month, with no automatic renewal."
         }
       ]
     },
@@ -766,7 +766,7 @@
         },
         "addon": {
           "q": "When are add-ons charged?",
-          "a": "Add-ons are available on the paid Starter, Basic and Pro plans. Extra members, clients and storage are billed monthly together with your plan. Recording time and Cue are one-time top-ups that never renew by themselves. Add-ons can't be bought during a trial; once you pay for a plan you can add them right away."
+          "a": "Add-ons are available on the paid Starter, Basic and Pro plans. Extra members, clients and storage are billed monthly together with your plan. Transcription time and Cue are one-time top-ups that never renew by themselves. Add-ons can't be bought during a trial; once you pay for a plan you can add them right away."
         },
         "enterprise": {
           "q": "Is there an enterprise plan for larger teams?",
@@ -788,7 +788,7 @@
       "text": "Need help setting it up? Experts can design and build your operating system with you (WOR-PRO Lab Studio)",
       "link": "See consulting →"
     },
-    "seatNote": "Each extra member on Starter adds 150 Cue actions and 60 recording minutes a month. Extra members on Basic and Pro don't add Cue, recording or storage allowance. For teams of more than 50, we arrange terms separately.",
+    "seatNote": "Each extra member on Starter adds 150 Cue actions and 60 transcription minutes a month. Extra members on Basic and Pro don't add Cue, transcription or storage allowance. For teams of more than 50, we arrange terms separately.",
     "freeNote": "Free plan limits may be adjusted as the service evolves. Clients always join for free on every plan — only clients who accept your invite count toward your client limit.",
     "teamTrialCta": "Working as a team? Try it together for 30 days first",
     "referral": {
@@ -2267,7 +2267,7 @@
       "rows": {
         "region": {
           "label": "What stays free",
-          "planq": "1 person — 3 clients, 2 projects, 60 recording minutes a month.",
+          "planq": "1 person — 3 clients, 2 projects, 60 transcription minutes a month.",
           "them": "DaouOffice: six months for workspaces opened from Jan 5, 2027 (earlier ones until Jul 5, 2027). NAVER WORKS: up to 30 — messenger, calendar, board, to-dos. Dooray: up to 25, no time limit (storage cap). Flow: free to try; headcount not confirmed."
         },
         "price": {
@@ -2360,7 +2360,7 @@
         },
         "region": {
           "label": "Free plan",
-          "planq": "1 person — 3 clients, 2 projects, 60 recording minutes a month. 30-day team trial.",
+          "planq": "1 person — 3 clients, 2 projects, 60 transcription minutes a month. 30-day team trial.",
           "them": "Up to 30 — messenger, calendar, board, to-dos. Mail, drive and projects are paid."
         }
       },
@@ -2428,7 +2428,7 @@
         },
         "price": {
           "label": "Monthly price for five",
-          "planq": "Basic ₩39,000 in Korea, VAT included (per workspace; 20 clients, 15 recording hours). The free plan is for one person.",
+          "planq": "Basic ₩39,000 in Korea, VAT included (per workspace; 20 clients, 15 transcription hours). The free plan is for one person.",
           "them": "DaouOffice 5-user package from ₩20,000. NAVER WORKS Lite ₩20,000, Standard ₩42,500 (monthly contract). Flow ₩45,000 for up to 5 (annual billing). Notion charges per member. Dooray free up to 25. DaouOffice and NAVER WORKS exclude VAT."
         }
       },
@@ -2853,13 +2853,13 @@
           "{{basic.members}} members · {{basic.clients}} clients",
           "Unlimited projects · {{basic.storage}} storage",
           "{{basic.cue}} Cue actions a month",
-          "{{basic.qnoteHours}} recording hours a month"
+          "{{basic.qnoteHours}} transcription hours a month"
         ],
         "pro": [
           "{{pro.members}} members · {{pro.clients}} clients",
           "Unlimited projects · {{pro.storage}} storage",
           "{{pro.cue}} Cue actions a month",
-          "{{pro.qnoteHours}} recording hours a month · priority support"
+          "{{pro.qnoteHours}} transcription hours a month · priority support"
         ],
         "solo": "Working solo? Free {{free.price}} ({{free.clients}} clients · {{free.projects}} active projects) · Starter {{starter.price}}/mo (up to {{starter.maxMembers}} people, {{addon.memberStarter}} per extra person)",
         "bigger": "Bigger team? Extra seats {{addon.member.pro}} (Pro) or {{addon.member.basic}} (Basic) a month · 50+: talk to us",

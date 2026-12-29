@@ -1347,11 +1347,11 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
     }
     // 2026-12-08 «2중언어 … 다 멈춰버려» — 받아쓰기 연결이 끊기면 서버가 다시 잇는다. 그동안 안내를 띄우고, 이어지면 그 안내만 지운다.
     if (ev.type === 'warning' && ev.code === 'stt_reconnecting') {
-      setLiveError(t('page.errors.sttReconnecting', '받아쓰기 연결이 끊겨 다시 잇는 중입니다…') as string);
+      setLiveError(t('page.errors.sttReconnecting', '음성 기록 연결이 끊겨 다시 잇는 중입니다…') as string);
       return;
     }
     if (ev.type === 'warning' && ev.code === 'stt_resumed') {
-      const reconnectingMsg = t('page.errors.sttReconnecting', '받아쓰기 연결이 끊겨 다시 잇는 중입니다…') as string;
+      const reconnectingMsg = t('page.errors.sttReconnecting', '음성 기록 연결이 끊겨 다시 잇는 중입니다…') as string;
       setLiveError((prev) => (prev === reconnectingMsg ? null : prev));
       return;
     }
@@ -1384,8 +1384,8 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
     if (ev.type === 'recorder_reconnecting') { setLiveError(t('page.errors.recorderReconnecting', '연결이 끊겨 다시 잇는 중이에요…') as string); return; }
     if (ev.type === 'recorder_resumed') {
       setLiveError(null);
-      if (ev.settings) setLiveNotice(t('page.notices.settingsApplied', '바꾼 설정으로 이어서 받아쓰고 있어요.') as string);
-      if (ev.gapSec >= 5) setLiveNotice(t('page.errors.recorderResumed', { defaultValue: '다시 이어서 받아써요 — {{sec}}초 동안은 받아쓰지 못했어요.', sec: ev.gapSec }) as string);
+      if (ev.settings) setLiveNotice(t('page.notices.settingsApplied', '바꾼 설정으로 이어서 기록하고 있어요.') as string);
+      if (ev.gapSec >= 5) setLiveNotice(t('page.errors.recorderResumed', { defaultValue: '다시 이어서 기록해요 — {{sec}}초 동안은 기록하지 못했어요.', sec: ev.gapSec }) as string);
       return;
     }
   }, [commitPendingAsBlock, liveErrorText, t, clearInterim, flushPending]);
@@ -1461,7 +1461,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       await startRecorder({ sessionId: sess.id, captureMode, tabId, takeover: opts?.takeover });
       setOtherLock(null);
       setPhase('recording');
-      if (shouldShowPhoneTip()) setLiveNotice(t('page.errors.phoneTip', '화면을 끄거나 앱을 내리면 받아쓰기가 멈춰요. 받아쓰는 동안 화면을 켜 둘게요.') as string);
+      if (shouldShowPhoneTip()) setLiveNotice(t('page.errors.phoneTip', '화면을 끄거나 앱을 내리면 음성 기록이 멈춰요. 기록하는 동안 화면을 켜 둘게요.') as string);
     } catch (err: any) {
       if (err instanceof RecorderCancelledError) return;   // 여는 중에 멈췄거나 서버가 까닭을 이미 말했다
       if (err?.status === 409) { setOtherLock(err.lock || { active: true, heartbeat_at: err.heartbeat_at ?? null }); return; }
@@ -1516,7 +1516,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
           // 종료 후 다른 세션으로 이동했으면 덮어쓰지 않음
           setActiveSession((prev) => (prev && prev.id === sid ? refreshed : prev));
           // ★ 목록도 같이 갱신한다 (운영 신고 2026-09-03 — Irene: "녹음 종료 했는데도 리스트에 녹음중이라고 나와").
-          //   여태 activeSession 만 고쳐서, 상세는 종료로 바뀌는데 **왼쪽 목록의 빨간 '받아쓰는 중' 뱃지는 그대로**였다.
+          //   여태 activeSession 만 고쳐서, 상세는 종료로 바뀌는데 **왼쪽 목록의 빨간 '기록 중' 뱃지는 그대로**였다.
           //   DB 는 completed 로 잘 바뀌어 있었다(운영 세션 50 실측) — 화면만 옛 값을 들고 있었다.
           setSessions((prev) => prev.map((x) => (x.id === sid ? { ...x, ...refreshed } : x)));
           speakersRef.current = refreshed.speakers || [];
@@ -1690,7 +1690,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
   };
 
   // ── 새 회의 생성 ──────────────────────────────────────
-  // ── 음성메모 (구 "바로 받아쓰기", Irene 2026-08-29 · 2026-09-11 이름 변경) ─────────────
+  // ── 음성메모 (구 "바로 음성 기록", Irene 2026-08-29 · 2026-09-11 이름 변경) ─────────────
   //   "번역없고 그냥 바로 짧은 미팅이나 통화할 때 열어두게 해야 하는데 바로 들어가는 버튼이 없어서."
   //   회의 준비 모달(제목·참석자·자료·언어)은 준비된 회의를 위한 것이다. 통화가 걸려온 순간에는
   //   그걸 채울 시간이 없다. 그래서 **준비 없이 시작하는 경로**를 따로 둔다.
@@ -1700,7 +1700,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
     const lang = user?.language || getDefaultLanguageFromBrowser();
     void handleStartMeeting({
       title: t('page.quickRecord.title', {
-        defaultValue: '받아쓰기 {{time}}',
+        defaultValue: '음성 기록 {{time}}',
         time: formatDayTime(new Date()),
       }) as string,
       brief: '',
@@ -2029,7 +2029,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       <SelfModeGroup data-testid="qnote-self-mode" $follow>
         <SelfModeLabel>{t('page.selfMode.label', '내 발화')}</SelfModeLabel>
         <SelfModeBtn $active={selfMode === 'skip'} onClick={() => setSelfMode('skip')} title={t('page.selfMode.skipTitle', '내 발화는 아예 처리 안 함 (가장 빠름)')}>{t('page.selfMode.skip', '처리 안 함')}</SelfModeBtn>
-        <SelfModeBtn $active={selfMode === 'hide'} onClick={() => setSelfMode('hide')} title={t('page.selfMode.hideTitle', '내 말도 받아쓰되 화면에서 숨김')}>{t('page.selfMode.hide', '숨김')}</SelfModeBtn>
+        <SelfModeBtn $active={selfMode === 'hide'} onClick={() => setSelfMode('hide')} title={t('page.selfMode.hideTitle', '내 말도 기록하되 화면에서 숨김')}>{t('page.selfMode.hide', '숨김')}</SelfModeBtn>
         <SelfModeBtn $active={selfMode === 'show'} onClick={() => setSelfMode('show')} title={t('page.selfMode.showTitle', '내 발화도 다 보여줌')}>{t('page.selfMode.show', '보기')}</SelfModeBtn>
       </SelfModeGroup>
       {myRoleNotice && (
@@ -3028,7 +3028,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
               <SessDelDesc>{t('page.sessionDeleteDesc', { defaultValue: '발화·문서·QA 등 모든 데이터가 함께 삭제됩니다. 되돌릴 수 없습니다.' }) as string}</SessDelDesc>
               {/* 지우려는 세션이 지금 녹음 중이면 그 사실을 같은 다이얼로그에서 알린다 (팝업 위 팝업 금지) */}
               {getRecorderState()?.sessionId === sessionDeleteConfirmId && (
-                <SessDelDesc>{t('page.sessionDeleteRecording', { defaultValue: '이 노트는 받아쓰는 중입니다. 삭제하면 받아쓰기도 함께 중단됩니다.' }) as string}</SessDelDesc>
+                <SessDelDesc>{t('page.sessionDeleteRecording', { defaultValue: '이 노트는 기록 중입니다. 삭제하면 음성 기록도 함께 중단됩니다.' }) as string}</SessDelDesc>
               )}
               <SessDelActions>
                 <SessDelCancel type="button" onClick={() => setSessionDeleteConfirmId(null)} disabled={sessionDeleting}>
@@ -3226,7 +3226,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
             {translationGapBar}
             {settingsRestart && phase === 'paused' && (
               <NoticeBar role="status" data-testid="qnote-settings-restart">
-                {t('page.notices.settingsRestart', '받아쓰기 언어·어휘 설정이 바뀌어 받아쓰기를 잠시 멈췄어요. [받아쓰기 이어하기]를 누르면 새 설정으로 이어서 받아써요.')}
+                {t('page.notices.settingsRestart', '말하는 언어·어휘 설정이 바뀌어 음성 기록을 잠시 멈췄어요. [기록 이어하기]를 누르면 새 설정으로 이어서 기록해요.')}
               </NoticeBar>
             )}
             {lockedByOther && phase !== 'recording' && otherLock && (
@@ -3253,7 +3253,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                 >
                   <ReadinessHeader $collapsed={collapsed}>
                     <ReadinessDot $ready={readiness.allReady} />
-                    {collapsed ? summary : (readiness.allReady ? t('page.readiness.allReady', '모든 자료 준비 완료 — 받아쓰기 시작 가능') : t('page.readiness.pending', '자료 준비 중...'))}
+                    {collapsed ? summary : (readiness.allReady ? t('page.readiness.allReady', '모든 자료 준비 완료 — 기록 시작 가능') : t('page.readiness.pending', '자료 준비 중...'))}
                     {readiness.allReady && (
                       <ReadinessToggleHint>{collapsed ? t('page.readiness.expand', '자세히 ▾') : t('page.readiness.collapse', '접기 ▴')}</ReadinessToggleHint>
                     )}
@@ -3277,7 +3277,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                           </ReadinessValue>
                         </ReadinessItem>
                         <ReadinessItem>
-                          <ReadinessLabel>{t('page.readiness.vocabLabel', '어휘사전 (받아쓰기 교정)')}</ReadinessLabel>
+                          <ReadinessLabel>{t('page.readiness.vocabLabel', '어휘사전 (음성 인식 교정)')}</ReadinessLabel>
                           <ReadinessValue $ok={readiness.keywordsCount > 0}>
                             {readiness.keywordsCount > 0 ? t('page.readiness.vocabCount', { count: readiness.keywordsCount }) : t('page.readiness.vocabNone', '미생성')}
                           </ReadinessValue>
@@ -3647,7 +3647,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
         onConfirm={() => { setConfirmEndSave(false); void endMeeting({ thenSaveToSale: true }); }}
         variant="warning"
         title={t('saveToSale.endConfirmTitle', '회의를 종료할까요?') as string}
-        message={t('saveToSale.endConfirmMessage', '상담으로 저장하려면 먼저 회의를 종료해야 해요. 종료하면 받아쓰기가 멈추고, 지금까지 기록된 내용으로 상담을 저장합니다.') as string}
+        message={t('saveToSale.endConfirmMessage', '상담으로 저장하려면 먼저 회의를 종료해야 해요. 종료하면 음성 기록이 멈추고, 지금까지 기록된 내용으로 상담을 저장합니다.') as string}
         confirmText={t('saveToSale.endConfirm', '종료하고 저장') as string}
       />
       <ConfirmDialog
@@ -3660,10 +3660,10 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
           g?.run();
         }}
         variant="warning"
-        title={t('page.recordingGuard.title', '받아쓰기가 진행 중입니다') as string}
-        message={t('page.recordingGuard.message', '이동하면 받아쓰기가 중단됩니다. 지금까지 기록된 내용은 저장되어 있습니다.') as string}
+        title={t('page.recordingGuard.title', '음성 기록이 진행 중입니다') as string}
+        message={t('page.recordingGuard.message', '이동하면 음성 기록이 중단됩니다. 지금까지 기록된 내용은 저장되어 있습니다.') as string}
         confirmText={t('page.recordingGuard.confirm', '중단하고 이동') as string}
-        cancelText={t('page.recordingGuard.cancel', '받아쓰기 계속하기') as string}
+        cancelText={t('page.recordingGuard.cancel', '기록 계속하기') as string}
       />
 
       {/* #383 — 녹음 파일 올려 텍스트로. 서버가 즉시 session_id 를 주고 STT 는 백그라운드라

@@ -16,9 +16,9 @@ paths:
 > **Q Note 진짜 사적 공간 (코드 정합):** `q-note/routers/sessions.py` 의 모든 라우트가 `_load_session_or_403(db, session_id, user['user_id'])` 강제. 기본(L1)은 본인 세션 외 무조건 403 — owner 도 admin 도 백도어 없음. **생성자가 개방한 범위만** 열린다(L2 같은 프로젝트 멤버 · L3/L4 같은 워크스페이스 멤버 — 둘 다 Node internal API 로 **지금** 멤버인지 확인, 실패=거부, 고객 제외). ★ 2026-09-11 전까지 L3/L4 는 토큰에 없는 `businessId` 클레임과 비교해 **한 번도 열리지 않았다**. PERMISSION_MATRIX §5.8 박제. memory `feedback_qnote_personal_tool.md` 와 일치.
 
 
-**화면 말 — 실시간은 «받아쓰기», «녹음» 은 진짜 소리일 때만 (2026-12-29 · Irene «우린 녹음하는게 아니라 텍스트로 남기잖아» · D139):** 메뉴·단추·상태는 «바로 받아쓰기»·«받아쓰기 시작/이어하기»·«받아쓰는 중»(en Transcribe/Transcribing). «녹음» 은 사용자가 올리는 녹음 파일·목소리 등록·말로 입력에만. 소리 원본은 우리 서버에 남기지 않는다 — 남기게 바꾸면 `quickDesc`·도움말의 «소리는 저장하지 않아요» 도 같이. 코드 이름·상태값(`recording`)·testid 는 그대로.
+**화면 말 — 실시간은 «음성 기록», «녹음» 은 진짜 소리일 때만 (2026-12-29 · Irene «우린 녹음하는게 아니라 텍스트로 남기잖아» → «받아쓰기도 말을 기록한다는 걸 모르겠는 이름» → «권고대로» · D139):** 메뉴 «바로 음성 기록» · 단추 «기록 시작/이어하기» · 상태 «기록 중» · 요금 단위 «음성 기록 시간»(en Transcribe/Transcribing · transcription hours). «받아쓰기» 는 화면 이름으로 쓰지 않는다(말로 입력 `voice_capture` 만 예외). «녹음» 은 사용자가 올리는 녹음 파일·목소리 등록·말로 입력에만. 소리 원본은 우리 서버에 남기지 않는다 — 남기게 바꾸면 `quickDesc`·도움말의 «소리는 저장하지 않아요» 도 같이. 코드 이름·상태값(`recording`)·testid 는 그대로.
 
-**새 노트 메뉴·회의 설정 창 (2026-11-08 · Irene «권고대로» · Fable 설계 DESIGN-FIX → 완성 PASS):** 녹음 방식은 **+ 메뉴에서 정한다** — 온라인 회의(`voice_online`=web_conference) · 대면 회의(`voice_offline`=microphone) · 바로 받아쓰기(quick). 메뉴 목록·순서는 `components/QNote/newNoteMenu.tsx` 한 곳(Q note·Q sale·일정 공용), 온라인 가능 판정은 `webConferenceCapability.isAvailable()` 하나(데스크탑 앱·폰·화면 공유 없는 브라우저 = 비활성+이유). 옛 `?new=voice` 는 `resolveVoiceKind`.
+**새 노트 메뉴·회의 설정 창 (2026-11-08 · Irene «권고대로» · Fable 설계 DESIGN-FIX → 완성 PASS):** 녹음 방식은 **+ 메뉴에서 정한다** — 온라인 회의(`voice_online`=web_conference) · 대면 회의(`voice_offline`=microphone) · 바로 음성 기록(quick). 메뉴 목록·순서는 `components/QNote/newNoteMenu.tsx` 한 곳(Q note·Q sale·일정 공용), 온라인 가능 판정은 `webConferenceCapability.isAvailable()` 하나(데스크탑 앱·폰·화면 공유 없는 브라우저 = 비활성+이유). 옛 `?new=voice` 는 `resolveVoiceKind`.
 설정 창(`StartMeetingModal`)은 녹음 방식 줄 + 필수(제목·목적·언어) + «더 정확하게» 접힌 카드(`startMeetingCards.tsx` — 여러 장 동시 열림·요약은 실제 값). 메뉴의 `presetCaptureMode` 가 초안의 captureMode 를 이긴다. **편집 때 녹음 방식은 잠금** — `handleSaveSessionEdit` 이 capture_mode 를 보내지 않고, 녹음 뒤 바꾸면 화자 구분이 섞인다. 새 칸은 «캡처 방식» 같은 맨 아래 칸으로 되살리지 말고 카드로. 회귀 `--suite qnotenewnote`(3폭 · 양성 대조군 getDisplayMedia 제거).
 
 **질문 AI 정리 (2026-11-11 · Irene «질문 맥락에 맞게 보완·수정» · Fable 설계 DESIGN-FIX → 완료 2차 PASS · 기록 `docs/FABLE_GATE_QUEUE.md`):** 녹취(`utterances.original_text`)는 **들린 그대로**, 질문 답 찾기만 정리문으로 한다. 정리는 따로 부르지 않고 정제 호출(`translate_and_detect_question`)의 `core_question`/`clarity` 두 필드 → 기계 가드 `guard_core_question`(길이 ≤1.2× · 원문·최근 6발화·용어집에 없는 숫자/영문 고유어 = unclear · 짧음+지시어 = unclear, 단 풀린 ok 는 살림).
@@ -49,7 +49,7 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 **여러 기기 녹음 — 잠금 = 서버가 보는 살아 있는 녹음 연결 (2026-12-08 · Irene «데스크탑이랑 모바일이랑 누른 곳에서 제대로 … 한쪽은 보여주기만» · «다시 키면 자꾸 다른 디바이스에서 하고 있대» · Fable 설계 DESIGN-READY · `docs/QNOTE_MULTIDEVICE_RECORDING_DESIGN.md`):**
 - 잠금은 `/ws/live?lock_token=` 연결이 쥔다 — 서버가 소리를 받는 동안 5초마다 심박, 연결이 닫히면 `finally` 에서 반납(화면 심박·pagehide 반납 없음 — pagehide 반납은 살아 돌아오는 창을 4009 로 끊는다). 다른 토큰 연결 = 4009 `recorder_moved`. 같은 노트 연결은 하나(`services/live_registry.evict`). 잠금 쓰기는 생성자만(403). 토큰·기기 id 는 응답에 없다(`_strip_lock_cols`). ★ 토큰 없는 옛 연결은 **이번 배포만** 통과(경고 로그) — 다음 배포에서 거절로 바꾼다.
 - 화면 쪽 녹음은 **엔진 한 곳** `services/qnoteRecorder.ts`(화면 밖 — 폰에서 메뉴를 옮겨도 이어진다, 미러 모드는 이동에 묻지 않고 머리줄 `RecordingPill`). 정리(마이크·연결·잠금)는 엔진 `teardown` 하나 — 화면이 따로 타이머를 들지 않는다(D1 원인).
-- 다른 기기가 녹음 중이면 `RecorderLockBar` 한 곳(어느 기기·경과 시간·[이 기기로 옮겨 받아쓰기] 확인창) + `/ws/watch`(생성자만·과금 없음·2개 상한에 안 셈·사건 화이트리스트)로 받아쓰기를 실시간으로. 오류 줄에 같은 안내를 또 띄우지 않는다.
+- 다른 기기가 녹음 중이면 `RecorderLockBar` 한 곳(어느 기기·경과 시간·[이 기기로 옮겨 기록] 확인창) + `/ws/watch`(생성자만·과금 없음·2개 상한에 안 셈·사건 화이트리스트)로 받아쓰기를 실시간으로. 오류 줄에 같은 안내를 또 띄우지 않는다.
 - 옮겨 녹음 = 이 기기 마이크 먼저 → `POST /recorder/takeover` → 옛 연결 4009(옛 기기는 다시 잇지 않음).
 - 끊김 자동 재개는 **보이는 화면에서만**(1·3·8초 3번 · 30분 창) — 숨은 화면에서 과금 연결을 열지 않는다. 다 실패하면 «n분 동안 받아쓰지 못했어요» + [받아쓰기 이어하기].
 - 폰은 화면이 꺼지거나 앱을 내리면 녹음이 멈춘다(백그라운드 오디오 권한 없음 — 네이티브 단계는 별도 설계). 녹음 중 화면 켜 둠(wakeLock).
@@ -136,7 +136,7 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 - 목록 줄에 세션 상세를 넣을 때는 **합친다**(`{ ...s, ...detail }`) — `recorder_live` 는 목록 응답에만 있어 통째로 바꾸면 문장 0개 노트가 녹음 중인데 «준비됨» 이 된다(2026-12-24).
 
 **녹음 켜기 — 한 번 누르면 켜진다 (2026-12-23 · Irene «준비할지 녹음시작할지 설정에서 알게» · «눌러도 바로 반응 안해서 또 눌렀더니 꺼졌어»):**
-- 설정 창 = [준비만 해두기] / [받아쓰기 시작](바로 시작) · «바로 받아쓰기» = 만들고 바로 녹음. 모두 `handleStartMeeting(cfg, { record })` 한 곳. 다른 창에서 온 `/notes?new=quick` 는 메뉴만 연다(누름이 없다).
+- 설정 창 = [준비만 해두기] / [기록 시작](바로 시작) · «바로 음성 기록» = 만들고 바로 녹음. 모두 `handleStartMeeting(cfg, { record })` 한 곳. 다른 창에서 온 `/notes?new=quick` 는 메뉴만 연다(누름이 없다).
 - 여는 중 중복 누름은 **엔진이** 막는다 — `startRecorder` 는 같은 노트면 같은 약속을 돌려주고, 여는 동안 `getRecorderState()` 는 null(다 열리기 전엔 «녹음 중» 이라고 하지 않는다). 여는 중 멈춤 = `RecorderCancelledError`(화면은 말하지 않는다).
 - 켜진 뒤 0.8초 안의 [중지]·[종료] 는 받아넘긴다(`RecordControls.notLateTap`) — [시작] 자리에 둘 중 하나가 온다.
 - 폰(≤640): 녹음 버튼 44px + 글자 · 번역 17px 진하게, 원문은 색만 흐리게(크기 고정). 검사 `--suite recstart`(`RECSTART_ONLY=폰`).

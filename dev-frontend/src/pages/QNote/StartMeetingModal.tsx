@@ -890,8 +890,8 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
           {editMode && recordingActive && (
             <EditModeBanner data-testid="qnote-edit-recording-hint">
               {captureMode === 'microphone'
-                ? t('startModal.editRecordingHintMic', '받아쓰는 중이에요 — 저장하면 바꾼 설정이 바로 적용되고 받아쓰기는 이어져요. 언어·어휘를 바꾸면 1~2초쯤 끊길 수 있어요.')
-                : t('startModal.editRecordingHint', '받아쓰는 중이에요 — 언어·어휘를 바꾸면 잠시 멈추고, [받아쓰기 이어하기]를 누르면 새 설정으로 이어져요. 번역·회의 목적·참석자는 바로 적용돼요.')}
+                ? t('startModal.editRecordingHintMic', '기록 중이에요 — 저장하면 바꾼 설정이 바로 적용되고 음성 기록은 이어져요. 언어·어휘를 바꾸면 1~2초쯤 끊길 수 있어요.')
+                : t('startModal.editRecordingHint', '기록 중이에요 — 언어·어휘를 바꾸면 잠시 멈추고, [기록 이어하기]를 누르면 새 설정으로 이어져요. 번역·회의 목적·참석자는 바로 적용돼요.')}
             </EditModeBanner>
           )}
           <Field>
@@ -974,10 +974,10 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
                 </div>
                 <Hint data-testid="qnote-start-langs-hint">
                   {!extraLang
-                    ? t('startModal.multiLang.oneHint', '고른 언어만 받아씁니다 — 회의에서 두 언어를 섞어 쓰면 두 번째 언어도 고르세요 (최대 2개)')
+                    ? t('startModal.multiLang.oneHint', '고른 언어만 알아듣고 기록합니다 — 회의에서 두 언어를 섞어 쓰면 두 번째 언어도 고르세요 (최대 2개)')
                     : captureMode === 'web_conference'
-                      ? t('startModal.multiLang.twoHintOnline', '두 언어를 따로 받아써서 합칩니다 · 언어 2개 — 녹음 시간이 1.5배로 차감됩니다 (온라인 회의는 내 소리·상대 소리 두 채널이라 합쳐 3배)')
-                      : t('startModal.multiLang.twoHint', '두 언어를 따로 받아써서 합칩니다 · 언어 2개 — 녹음 시간이 1.5배로 차감됩니다')}
+                      ? t('startModal.multiLang.twoHintOnline', '두 언어를 따로 기록해서 합칩니다 · 언어 2개 — 음성 기록 시간이 1.5배로 차감됩니다 (온라인 회의는 내 소리·상대 소리 두 채널이라 합쳐 3배)')
+                      : t('startModal.multiLang.twoHint', '두 언어를 따로 기록해서 합칩니다 · 언어 2개 — 음성 기록 시간이 1.5배로 차감됩니다')}
                 </Hint>
               </>
             ) : (

@@ -84,9 +84,9 @@ const PopoutPinButton: React.FC<Props> = ({ host }) => {
         isOpen={confirmOpen}
         onClose={() => setConfirmOpen(false)}
         onConfirm={() => { setConfirmOpen(false); host.toggle(); }}
-        title={t('popoutPin.recordingTitle', '받아쓰는 중입니다') as string}
-        message={t('popoutPin.recordingMessage', '지금 해제하면 고정창이 닫히며 받아쓰기가 중단됩니다. 계속할까요?') as string}
-        confirmText={t('popoutPin.recordingConfirm', '받아쓰기를 멈추고 해제') as string}
+        title={t('popoutPin.recordingTitle', '기록 중입니다') as string}
+        message={t('popoutPin.recordingMessage', '지금 해제하면 고정창이 닫히며 음성 기록이 중단됩니다. 계속할까요?') as string}
+        confirmText={t('popoutPin.recordingConfirm', '기록을 멈추고 해제') as string}
         cancelText={t('cancel', '취소') as string}
         variant="warning"
         /* Q Note 팝아웃의 MemoPopup 이 2301 — 기본 2100 이면 확인창이 뒤에 깔려 무반응처럼 보인다(2026-07-31 실측) */

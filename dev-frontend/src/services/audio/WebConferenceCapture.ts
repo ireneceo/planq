@@ -208,7 +208,7 @@ export class WebConferenceCapture implements AudioCaptureSource {
 export const webConferenceCapability: CaptureCapabilities = {
   mode: 'web_conference',
   label: '웹 화상회의',
-  description: 'Google Meet · MS Teams 웹 · Zoom 웹 · 온라인 강의 — 마이크와 상대방 목소리를 함께 받아씁니다 (Chrome/Edge)',
+  description: 'Google Meet · MS Teams 웹 · Zoom 웹 · 온라인 강의 — 마이크와 상대방 목소리를 함께 기록합니다 (Chrome/Edge)',
   // ★ 데스크탑 앱(Electron)은 공유 고르기 창이 없다 — main 이 «시스템 소리 + 자기 창» 을 주는 껍데기(윈도우 메인 창)만 된다
   //   (docs/DESKTOP_APP_PHASE2.md §1-B·§7). 그 밖(맥·팝아웃 창·옛 껍데기)은 부르면 실패하므로 «지원 안 함» 으로 그린다.
   isAvailable: () =>

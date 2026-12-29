@@ -46,26 +46,26 @@ export default function RecorderLockBar({ lock, watching, onTakeover }: {
     <Bar role="status" data-testid="qnote-recorder-lockbar">
       <Dot aria-hidden />
       <Text>
-        <strong>{t('recorderBar.recordingOn', { defaultValue: '{{where}}에서 받아쓰는 중', where: label }) as string}</strong>
+        <strong>{t('recorderBar.recordingOn', { defaultValue: '{{where}}에서 기록 중', where: label }) as string}</strong>
         {time && <Time>{time}</Time>}
         <Sub>
           {watching
-            ? t('recorderBar.watching', '받아쓰기가 이 화면에도 실시간으로 보여요.')
-            : t('recorderBar.notWatching', '같은 노트는 한 곳에서만 받아쓸 수 있어요.')}
+            ? t('recorderBar.watching', '기록되는 내용이 이 화면에도 실시간으로 보여요.')
+            : t('recorderBar.notWatching', '같은 노트는 한 곳에서만 기록할 수 있어요.')}
         </Sub>
       </Text>
       <TakeBtn type="button" onClick={() => setAsk(true)} data-testid="qnote-recorder-takeover">
         {/* 같은 기기(본 창 ↔ 노트 새 창)면 «이 창으로» — 2026-12-11 새 창 열기 */}
-        {lock.same_device ? t('recorderBar.takeoverHere', '이 창으로 옮겨 받아쓰기') : t('recorderBar.takeover', '이 기기로 옮겨 받아쓰기')}
+        {lock.same_device ? t('recorderBar.takeoverHere', '이 창으로 옮겨 기록') : t('recorderBar.takeover', '이 기기로 옮겨 기록')}
       </TakeBtn>
       <ConfirmDialog
         isOpen={ask}
         onClose={() => setAsk(false)}
         onConfirm={() => { setAsk(false); onTakeover(); }}
         variant="warning"
-        title={t('recorderBar.takeoverTitle', '이 기기로 옮겨 받아쓸까요?') as string}
-        message={t('recorderBar.takeoverMessage', { defaultValue: '{{where}}의 받아쓰기를 멈추고 이 기기에서 이어서 받아써요. 옮기는 1~2초 동안은 받아쓰지 못해요.', where: label }) as string}
-        confirmText={t('recorderBar.takeoverConfirm', '옮겨서 받아쓰기') as string}
+        title={t('recorderBar.takeoverTitle', '이 기기로 옮겨 기록할까요?') as string}
+        message={t('recorderBar.takeoverMessage', { defaultValue: '{{where}}의 기록을 멈추고 이 기기에서 이어서 기록해요. 옮기는 1~2초 동안은 기록하지 못해요.', where: label }) as string}
+        confirmText={t('recorderBar.takeoverConfirm', '옮겨서 기록') as string}
       />
     </Bar>
   );

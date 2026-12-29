@@ -275,12 +275,12 @@
     },
     "translateFailed": "Not translated",
     "quota": {
-      "soon": "This month's recording time ends in about {{minutes}} min. This transcription continues for up to 30 minutes after that, but new ones can't start. Your records, notes and everything else keep working.",
-      "grace": "This month's recording time is used up. This transcription continues for about {{minutes}} more min, then stops. Your records, notes and everything else keep working.",
-      "stopped": "This month's recording time is used up, so transcription has stopped. Your records, notes and everything else keep working.",
-      "soonMember": "Your recording limit for this month, set by your admin, ends in about {{minutes}} min. This transcription continues for up to 30 minutes after that, but new ones can't start. Your records, notes and everything else keep working.",
-      "graceMember": "You've used your recording limit for this month, set by your admin. This transcription continues for about {{minutes}} more min, then stops. Your records, notes and everything else keep working.",
-      "stoppedMember": "Transcription isn't available because of the recording limit your admin set. Your records, notes and everything else keep working."
+      "soon": "This month's transcription time ends in about {{minutes}} min. This transcription continues for up to 30 minutes after that, but new ones can't start. Your records, notes and everything else keep working.",
+      "grace": "This month's transcription time is used up. This transcription continues for about {{minutes}} more min, then stops. Your records, notes and everything else keep working.",
+      "stopped": "This month's transcription time is used up, so transcription has stopped. Your records, notes and everything else keep working.",
+      "soonMember": "Your transcription limit for this month, set by your admin, ends in about {{minutes}} min. This transcription continues for up to 30 minutes after that, but new ones can't start. Your records, notes and everything else keep working.",
+      "graceMember": "You've used your transcription limit for this month, set by your admin. This transcription continues for about {{minutes}} more min, then stops. Your records, notes and everything else keep working.",
+      "stoppedMember": "Transcription isn't available because of the limit your admin set. Your records, notes and everything else keep working."
     },
     "sameLang": {
       "text": "This note is set to translate {{lang}} into {{lang}}, so no translation appears.",
@@ -625,8 +625,8 @@
     },
     "multiLang": {
       "oneHint": "Only the chosen languages are transcribed — if the meeting mixes two languages, pick the second one too (up to 2)",
-      "twoHint": "Each language is transcribed separately and merged · 2 languages — recording time counts 1.5×",
-      "twoHintOnline": "Each language is transcribed separately and merged · 2 languages — recording time counts 1.5× (online meetings record your audio and the other side as two channels, so 3× in total)"
+      "twoHint": "Each language is transcribed separately and merged · 2 languages — transcription time counts 1.5×",
+      "twoHintOnline": "Each language is transcribed separately and merged · 2 languages — transcription time counts 1.5× (online meetings record your audio and the other side as two channels, so 3× in total)"
     }
   },
   "newNoteModal": {
@@ -677,7 +677,7 @@
     "processingNotice": "Turning the recording into text. It will appear here automatically when it is done.",
     "failedNotice": "Transcription failed. Please try uploading the file again.",
     "translateHint": "When on, each line gets a translation in the chosen language after transcription. This can make the note take a little longer.",
-    "errMemberCap": "This file is longer than what's left of your recording limit this month. Ask your owner or an admin to raise it."
+    "errMemberCap": "This file is longer than what's left of your transcription limit this month. Ask your owner or an admin to raise it."
   },
   "link": {
     "project": "Project",

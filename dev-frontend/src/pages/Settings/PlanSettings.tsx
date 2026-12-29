@@ -646,7 +646,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
           <UsdNote data-testid="plan-trial-cap-note">{t('comparison.trialCapNote', {
             cue: Number(status.effective_limits.cue_actions_monthly ?? 0).toLocaleString(),
             minutes: Number(status.effective_limits.qnote_minutes_monthly ?? 0).toLocaleString(),
-            defaultValue: '체험 중에는 Cue 월 {{cue}}회 · 녹음 월 {{minutes}}분까지 쓸 수 있고, 결제하면 아래 플랜 한도로 늘어납니다.',
+            defaultValue: '체험 중에는 Cue 월 {{cue}}회 · 음성 기록 월 {{minutes}}분까지 쓸 수 있고, 결제하면 아래 플랜 한도로 늘어납니다.',
           })}</UsdNote>
         )}
         {currency === 'USD' && billing && !billing.methods.includes('card') && (
@@ -699,7 +699,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
             );
           }} />
         {trialSwitchErr && <TrialSwitchErr role="alert" data-testid="plan-trial-switch-error">{trialSwitchErr}</TrialSwitchErr>}
-        {canTrialSwitch && <TrialSwitchNote>{t('trialSwitch.note', '체험 중에는 결제 없이 플랜을 바꿔 써 볼 수 있어요. 체험 종료일은 바뀌지 않고, 체험 중 AI 실행·녹음 한도는 혼자 체험 월 150회·60분, 팀 체험 월 300회·300분이에요.')}</TrialSwitchNote>}
+        {canTrialSwitch && <TrialSwitchNote>{t('trialSwitch.note', '체험 중에는 결제 없이 플랜을 바꿔 써 볼 수 있어요. 체험 종료일은 바뀌지 않고, 체험 중 AI 실행·음성 기록 한도는 혼자 체험 월 150회·60분, 팀 체험 월 300회·300분이에요.')}</TrialSwitchNote>}
       </Section>
       )}
 

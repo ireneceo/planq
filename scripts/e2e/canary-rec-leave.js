@@ -40,17 +40,17 @@ async function lockActive(page, tok, sid) {
 async function local(page) {
   return page.evaluate(() => ({
     flag: document.body.dataset.recordingActive === '1',
-    dom: !!document.querySelector('[aria-label="받아쓰는 중"], [aria-label="Transcribing"]') || [...document.querySelectorAll('button')].some((b) => /^(중지|Pause)$/.test((b.getAttribute('aria-label') || '').trim())),
+    dom: !!document.querySelector('[aria-label="기록 중"], [aria-label="Transcribing"]') || [...document.querySelectorAll('button')].some((b) => /^(중지|Pause)$/.test((b.getAttribute('aria-label') || '').trim())),
     path: location.pathname + location.search,
-    dialog: (() => { const d = [...document.querySelectorAll('[aria-modal="true"]')].find((e) => /받아쓰기가 진행 중|Transcription in progress/.test(e.innerText || '')); return d ? (d.innerText || '').replace(/\s+/g, ' ').slice(0, 160) : null; })(),
-    tabs: [...document.querySelectorAll('[data-testid^="tabstrip-tab-"]')].map((e) => ({ id: e.dataset.testid.slice('tabstrip-tab-'.length), sel: e.getAttribute('aria-selected') === 'true', rec: !!e.querySelector('[aria-label="받아쓰는 중"], [aria-label="Transcribing"]') })),
+    dialog: (() => { const d = [...document.querySelectorAll('[aria-modal="true"]')].find((e) => /음성 기록이 진행 중|Transcription in progress/.test(e.innerText || '')); return d ? (d.innerText || '').replace(/\s+/g, ' ').slice(0, 160) : null; })(),
+    tabs: [...document.querySelectorAll('[data-testid^="tabstrip-tab-"]')].map((e) => ({ id: e.dataset.testid.slice('tabstrip-tab-'.length), sel: e.getAttribute('aria-selected') === 'true', rec: !!e.querySelector('[aria-label="기록 중"], [aria-label="Transcribing"]') })),
     diverted: !!document.querySelector('[data-testid="recording-diverted"]'),
   }));
 }
 async function clickDialogBtn(page, re) {
   return page.evaluate((src) => {
     const rx = new RegExp(src);
-    const d = [...document.querySelectorAll('[aria-modal="true"]')].find((e) => /받아쓰기가 진행 중|Transcription in progress/.test(e.innerText || ''));
+    const d = [...document.querySelectorAll('[aria-modal="true"]')].find((e) => /음성 기록이 진행 중|Transcription in progress/.test(e.innerText || ''));
     const b = d && [...d.querySelectorAll('button')].find((x) => rx.test((x.innerText || '').trim()));
     if (!b) return false; b.click(); return true;
   }, re.source);
@@ -64,7 +64,7 @@ async function clickSidebar(page, href) {
 async function startRec(page, sid) {
   await page.waitForSelector(`[data-qnote-session="${sid}"]`, { timeout: 20000 }).catch(() => null);
   const ok = await page.evaluate(() => {
-    const b = [...document.querySelectorAll('button')].find((x) => /^(받아쓰기 시작|받아쓰기 이어하기|Start transcribing|Resume transcribing)$/i.test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0 && !x.disabled);
+    const b = [...document.querySelectorAll('button')].find((x) => /^(기록 시작|기록 이어하기|Start transcribing|Resume transcribing)$/i.test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0 && !x.disabled);
     if (!b) return false; b.click(); return true;
   });
   if (!ok) return false;
@@ -150,7 +150,7 @@ async function run() {
     await sleep(1000);
     const t3 = await local(page);
     push('T3 녹음 탭 X = 확인창', !!t3.dialog, [JSON.stringify(t3)]);
-    await clickDialogBtn(page, /^(받아쓰기 계속하기|Keep transcribing)$/);
+    await clickDialogBtn(page, /^(기록 계속하기|Keep transcribing)$/);
     await aliveAfter('T3 취소 → 탭·녹음 생존', (l) => l.tabs.some((t) => t.id === recTab) && !l.dialog);
 
     // T5 새로고침 → beforeunload 창 → dismiss = 생존
@@ -168,13 +168,13 @@ async function run() {
     await sleep(1200);
     const t6 = await local(page);
     push('T6 로그아웃 = 확인창', !!t6.dialog && /로그아웃|log out/i.test(t6.dialog), [JSON.stringify(t6)]);
-    await clickDialogBtn(page, /^(받아쓰기 계속하기|Keep transcribing)$/);
+    await clickDialogBtn(page, /^(기록 계속하기|Keep transcribing)$/);
     await aliveAfter('T6 취소 → 로그인 유지·녹음 생존', (l) => !l.path.startsWith('/login'));
 
     // P1 양성 대조군 — [녹음 멈추고 탭 닫기] → 판정이 죽음을 잡는다
     await page.click(`[data-testid="tabstrip-close-${recTab}"]`).catch(() => null);
     await sleep(800);
-    await clickDialogBtn(page, /^(받아쓰기 멈추고 탭 닫기|Pause and close tab)$/);
+    await clickDialogBtn(page, /^(기록 멈추고 탭 닫기|Pause and close tab)$/);
     await sleep(LOCK_WAIT);
     const p1 = await local(page);
     const p1lock = await lockActive(page, tok, sid);

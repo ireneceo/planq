@@ -6,7 +6,7 @@
 //   ② 제목줄 왼쪽을 누르면 접힌다
 //   ③ 녹음 중 «뒤로» = 목록이 보임 · 녹음 계속(깃발·서버 잠금) · 그 노트를 누르면 묻지 않고 돌아와 [중지] 가 보임
 //   ④ 태블릿 820·컴퓨터 1440 넘침 0
-//   질문 목록은 가로채 채운다(AI 비용 0). 녹음은 가짜 마이크 — 받아쓰기 1분 안팎. 노트는 끝에 지운다.
+//   질문 목록은 가로채 채운다(AI 비용 0). 녹음은 가짜 마이크 — 음성 기록 1분 안팎. 노트는 끝에 지운다.
 require('./lib/mem-slot');
 const { launch, login, sleep, BASE, CREDS } = require('./lib/browser');
 const { policyIds } = require('./lib/quiet-banners');
@@ -122,7 +122,7 @@ async function run() {
         if (l.row && row) {
           await row.tap(); await sleep(1500);
           const r = await page.evaluate(probe);
-          const dlg = await page.evaluate(() => [...document.querySelectorAll('[aria-modal="true"]')].some((e) => /받아쓰기가 진행 중|중단/.test(e.innerText)));
+          const dlg = await page.evaluate(() => [...document.querySelectorAll('[aria-modal="true"]')].some((e) => /음성 기록이 진행 중|중단/.test(e.innerText)));
           push(`${tag} ③ 그 노트를 누르면 묻지 않고 돌아온다`, !dlg && r.rec && r.pauseOrStart && page.url().endsWith(`/notes/${sid}`), `확인창 ${dlg} · ${JSON.stringify(r)}`);
         } else push(`${tag} ③ 그 노트로 돌아오기`, false, '목록이 안 보여 못 누름');
       }

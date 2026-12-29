@@ -270,7 +270,7 @@ const PersonalVaultPage: React.FC = () => {
         sessions.length === 0 ? (
           <EmptyWrap>
             <EmptyState title={t('common:vault.empty.notes', '개인 노트 없음') as string}
-              description={t('common:vault.empty.notesBody', { defaultValue: 'Q note 에서 만든 회의 메모·받아쓴 기록이 여기에 모입니다.' }) as string} />
+              description={t('common:vault.empty.notesBody', { defaultValue: 'Q note 에서 만든 회의 메모·음성 기록이 여기에 모입니다.' }) as string} />
           </EmptyWrap>
         ) : (
           <ListWrap>
@@ -279,7 +279,7 @@ const PersonalVaultPage: React.FC = () => {
                 <CardTitle>{s.title}</CardTitle>
                 <CardMeta>
                   {s.status === 'recording'
-                    ? (t('common:vault.note.recording', { defaultValue: '받아쓰는 중' }) as string)
+                    ? (t('common:vault.note.recording', { defaultValue: '기록 중' }) as string)
                     : s.status === 'completed'
                       ? (t('common:vault.note.completed', { defaultValue: '완료' }) as string)
                       : s.status}

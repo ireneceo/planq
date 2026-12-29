@@ -136,7 +136,7 @@ export default function TabStrip({ leftOffset = 0, onMenu }: {
             >
               <TabLabel>{label(tab)}</TabLabel>
               <BetaChip path={tab.path} />{/* #449 — 베타 메뉴 탭(navMenus maturity 한 곳) */}
-              {tab.indicator === 'recording' && <RecDot aria-label={t('tabs.recording', { defaultValue: '받아쓰는 중' }) as string} />}
+              {tab.indicator === 'recording' && <RecDot aria-label={t('tabs.recording', { defaultValue: '기록 중' }) as string} />}
               {tabs.length > 1 && (
                 <Close
                   type="button"

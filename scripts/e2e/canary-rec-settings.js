@@ -1,6 +1,6 @@
 // scripts/e2e/canary-rec-settings.js — Q note 녹음 중 설정 변경이 녹음에 먹는가 (2026-12-23 Irene «녹음할때 중간에 설정 바꾸면 적용이 안되는데»)
 //   가짜 마이크에 실제 말소리를 흘린다 — STT 과금 1분 안팎.
-//     L1 설정 창에서 받아쓰기 언어를 바꿔 저장 → 누르지 않아도 녹음이 이어지고, 저장한 값·새 연결이 새 언어
+//     L1 설정 창에서 음성 기록 언어를 바꿔 저장 → 누르지 않아도 녹음이 이어지고, 저장한 값·새 연결이 새 언어
 //     E1 회의 안내를 비우고 저장 → 다시 읽어도 비어 있다(전엔 되살아났다)
 //     K1 다른 창(API)에서 어휘를 3번 잇따라 저장 → 연결 교체는 **1번**
 //     T1 다른 창에서 번역만 켬 → 연결 교체 0 · 서버는 새 설정을 읽음
@@ -17,7 +17,7 @@ const BASE = process.env.E2E_BASE || 'https://dev.planq.kr';
 const WAV = '/opt/planq/scripts/e2e/fixtures/voice/orion-b.wav';
 const CREDS = { email: process.env.E2E_EMAIL || 'health-check@planq.kr', password: process.env.E2E_PASSWORD || 'HealthCheck2026!' };
 
-const START = /^(받아쓰기 시작|받아쓰기 이어하기|Start transcribing|Resume transcribing)$/i.source;
+const START = /^(기록 시작|기록 이어하기|Start transcribing|Resume transcribing)$/i.source;
 async function clickStart(page) {
   await page.waitForFunction((re) => [...document.querySelectorAll('button')].some((x) => new RegExp(re, 'i').test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0 && !x.disabled), { timeout: 20000 }, START);
   await page.evaluate((re) => [...document.querySelectorAll('button')].find((x) => new RegExp(re, 'i').test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0 && !x.disabled).click(), START);
@@ -44,12 +44,12 @@ async function runBadge(push) {
     // 제목이 든 목록 줄(제목·상태가 같이 든 가장 작은 상자)의 상태 글자
     const badge = () => page.evaluate((title) => {
       const list = document.querySelector('[data-testid="qnote-list"]');
-      const re = /(받아쓰는 중|일시 중지|준비됨|Transcribing|Paused|Ready|Prepared)/;
+      const re = /(기록 중|일시 중지|준비됨|Transcribing|Paused|Ready|Prepared)/;
       let el = list && [...list.querySelectorAll('*')].find((x) => !x.children.length && x.textContent.trim() === title);
       while (el && el !== list) { const m = el.innerText.replace(title, '').match(re); if (m) return m[1]; el = el.parentElement; }
       return null;
     }, TITLE);
-    const LIVE = /^(받아쓰는 중|Transcribing)$/;
+    const LIVE = /^(기록 중|Transcribing)$/;
     await page.goto(`${BASE}/notes/${sid}`, { waitUntil: 'domcontentloaded' });
     await clickStart(page);
     await page.waitForFunction(() => window.__pqRecorder && (window.__pqRecorder.state() || {}).status === 'recording', { timeout: 15000 });
