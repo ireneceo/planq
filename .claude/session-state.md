@@ -17,13 +17,15 @@
 - 발견(안 고침): «확인 요청» 도 받는 분 메일은 «서명 요청» 문구로 나간다(`routes/signatures.js` 발송이 kind 를 안 넘김, 전부터)
 - 확인용 문서 20450·20451(ws6) · 운영 반영: 다음 배포 때
 
-### 답 기다림 — Q note 실시간 기능 이름을 «음성 기록» 으로 할까요? (방 28dae128 · 2026-12-29 · [Opus])
-- 왜: Irene «받아쓰기도 말을 기록한다는 걸 모르겠는 이름» — 개발서버에 들어간 «받아쓰기»(0ca683c2f)는 확정이 아니다
-- 답이 오면: 정한 이름으로 화면·도움말·시험 글자·D139·qnote.md 를 다시 맞추고, 요금 안내의 «녹음 시간» 도 같은 이름으로(`.claude/plans/qmy85iqmu.md` 3묶음 · 금액·한도·저장된 결제 기록은 그대로) · 배포 막기를 걸었으면 푼다
+### ✅ Q note 실시간 기능 이름 «음성 기록» 으로 확정 (방 28dae128 · 2026-12-29 · [Opus] · D139 · Fable 미검증(자체 검증))
+- Irene «권고대로 (① 음성 기록)» — 메뉴 «바로 음성 기록» · 단추 «기록 시작» · 상태 «기록 중» · 요금 단위 «음성 기록 시간»(en transcription). 화면·도움말 13편·요금 안내·소개 글·llms.txt·시험 글자. 금액·한도 그대로
+- 검사: 빌드 0 · 가드 0 · rec 5묶음·qnotefit·qnotenewnote·starterseats·member-limits·cue-automations 0(recsettings 는 다른 빌드와 겹친 1차에 1건, 다시 0) · 공개 12쪽 ko/en 3폭 잘림 0
+- 남은 것(대기열 앞 2건): 서버가 보내는 문구(plans.js 충전 이름·한도 알림·Cue 설명 — 서버 다시 켜기) · settings/qtalk 문구 6줄과 D139(외부 파트너 방이 고치던 파일)
+- 운영 반영: 다음 배포 때
 
 ### ✅ 작은 일 2건 — 폰 Cue 가림 · 녹음→받아쓰기 이름 (방 28dae128 · 2026-12-29 · [Opus] · Fable 미검증(자체 검증))
 - 폰·앱에서 Cue 가 «○○ 창» 을 열면 `openCuePopout` 이 옮긴 뒤 `closeQhelper()` 로 서랍·전체 검색창을 닫는다. 검사 `cue-open-screen-canary.js`(주소가 아니라 «보이고 안 덮인다», `PART=phone`)
-- Q note 실시간 이름은 «받아쓰기»(D139 · `.claude/rules/qnote.md` 맨 위). 도움말 3편도 같이
+- Q note 실시간 이름은 «받아쓰기» 였다가 위 절에서 «음성 기록» 으로(D139 · `.claude/rules/qnote.md` 맨 위). 도움말 3편도 같이
 - 고르기 칸은 이름 옆 부가 설명으로도 찾아진다(`PlanQSelect` `matchVisibleText`) — «English» 로 언어 찾기 0건이던 것
 - 3번째로 받은 «알림 메일 언어 점검» 은 30여 파일이라 대기열 앞으로 되돌림(계획 `.claude/plans/qmy863s6m.md`, 손댄 것 없음)
 - 운영 반영: 다음 배포 때
