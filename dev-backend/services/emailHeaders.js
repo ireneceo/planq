@@ -66,6 +66,8 @@ const TRIAGE_HEADER_KEYS = [
   'authentication-results', 'received-spf', 'reply-to', 'return-path',
   // PlanQ 알림 표식(2026-10-22 Fable D5) — 저장돼야 재판정도 같은 판정을 한다(emailTriage.isFromOurPlatform).
   'x-planq-notice',
+  // 우리가 가린 메일이라는 표시(services/mailSecretRedact) — 바깥에서 온 값은 redactParsed 가 지운다.
+  'x-planq-redacted',
 ];
 
 /** 수집 시점 — mailparser 헤더에서 판정용 키만 골라 평문 객체로. 없으면 null (빈 객체 X:

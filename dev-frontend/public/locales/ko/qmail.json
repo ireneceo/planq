@@ -1150,7 +1150,13 @@
     "removeResponsibleNote": "메일함 책임자 지정도 해제됩니다.",
     "errorEmpty": "볼 수 있는 사람을 한 명 이상 골라 주세요.",
     "errorNotViewer": "이 메일함을 볼 수 있는 사람만 지정할 수 있습니다.",
-    "toAllConfirmBody": "이 워크스페이스의 모든 멤버가 이 메일함의 지난 메일까지 보게 됩니다."
+    "toAllConfirmBody": "이 워크스페이스의 모든 멤버가 이 메일함의 지난 메일까지 보게 됩니다.",
+    "loginOwnerMe": "이 주소는 내 PlanQ 로그인 이메일입니다.",
+    "loginOwnerNamed": "이 주소는 {{names}} 님의 PlanQ 로그인 이메일입니다.",
+    "loginOwnerOther": "이 주소는 다른 사람의 PlanQ 로그인 이메일입니다.",
+    "loginOwnerBody": "PlanQ 로그인 코드와 비밀번호 재설정 메일은 내용을 가립니다. 원래 메일 앱에서 확인하세요. 다른 회사에서 온 인증 메일은 이 메일함을 보는 사람 모두에게 보입니다.",
+    "addConfirmTitle": "볼 수 있는 사람 추가",
+    "addConfirmBody": "{{names}} 님이 이 메일함의 지난 메일까지 보게 됩니다."
   },
   "popout": {
     "open": "새 창으로 열기",

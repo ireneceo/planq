@@ -52,7 +52,8 @@ router.get('/:businessId/email-accounts/:id/viewers', authenticateToken, checkBu
     const viewers = acc.viewer_mode === 'list'
       ? await MV.storedViewers(acc)
       : await MV.viewerIdsOf(acc.business_id, acc);
-    return successResponse(res, { mode: acc.viewer_mode || 'all', viewers, can_manage: manage });
+    const login_owner = await require('../services/mailLoginOwner').loginOwnersOf(acc, req.user.id);   // 이 주소로 PlanQ 에 로그인하는 사람(있으면 화면이 알린다)
+    return successResponse(res, { mode: acc.viewer_mode || 'all', viewers, can_manage: manage, login_owner });
   } catch (err) { next(err); }
 });
 

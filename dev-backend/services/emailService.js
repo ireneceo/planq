@@ -827,7 +827,7 @@ async function sendSignatureOtpEmail({ to, docTitle, code, fromName, replyTo, bu
   if (!to) return false;
   const L = mailLang(lang || await resolveRecipientLang({ email: to, businessId }));
   docTitle = docTitleFor(docTitle, L);
-  const subject = L === 'en' ? `Your signing code: ${code}` : `서명 인증 코드 ${code}`;
+  const subject = L === 'en' ? 'Your signing code' : '서명 인증 코드';   // ★ 제목에 코드를 넣지 않는다 — email_logs·발송 경고·폰 알림에 남는다
   // 보낸 사람 = 서명을 요청한 워크스페이스 — 요청은 «워프로랩», 코드는 «PlanQ» 로 오면 피싱처럼 보인다(Fable 2026-10-22).
   return sendEmail({
     to, subject, html: otpEmailHtml({ docTitle, code, lang: L }),
@@ -849,7 +849,7 @@ async function sendSignatureOtpEmail({ to, docTitle, code, fromName, replyTo, bu
 //   여기서 처음으로 두 벌을 갖는다 — 링크는 카톡·메일로 국경을 넘어 다닌다.
 const GUEST_MAIL_TEXT = {
   ko: {
-    otpSubject: (code) => `확인 코드 ${code}`,
+    otpSubject: 'PlanQ 확인 코드',
     otpTitle: `${PLATFORM.brand} 확인 코드`,
     otpLead: '답글 알림 신청 확인 코드입니다.',
     otpTtl: (m) => `코드는 <b>${m}분간</b> 유효합니다.`,
@@ -864,7 +864,7 @@ const GUEST_MAIL_TEXT = {
     replyPre: '새 답글이 도착했습니다',
   },
   en: {
-    otpSubject: (code) => `Your code ${code}`,
+    otpSubject: 'Your PlanQ verification code',
     otpTitle: `${PLATFORM.brand} verification code`,
     otpLead: 'Here is your code to turn on reply alerts.',
     otpTtl: (m) => `This code is valid for <b>${m} minutes</b>.`,
@@ -903,7 +903,7 @@ async function sendGuestVerifyCodeEmail({ to, code, ttlMinutes = 10, businessId,
   const T = guestText(locale);
   return sendEmail({
     to,
-    subject: T.otpSubject(code),
+    subject: T.otpSubject,
     html: guestVerifyCodeEmailHtml({ code, ttlMinutes, locale }),
     template: 'guest_verify_otp',
     // ★ businessId 는 EmailLog 귀속용이다. 메일 본문에는 워크스페이스가 나오지 않는다.
@@ -1530,7 +1530,7 @@ async function sendVerificationCodeEmail({ to, code, ttlMinutes = 10, userName =
   if (!to || !code) return false;
   return sendEmail({
     to,
-    subject: ACCOUNT_MAIL_TEXT[mailLang(lang)].codeSubject(code),
+    subject: ACCOUNT_MAIL_TEXT[mailLang(lang)].codeSubject,
     html: verificationCodeEmailHtml({ code, ttlMinutes, userName, lang }),
     template: 'email_change_otp',
   });
@@ -1993,7 +1993,7 @@ const ACCOUNT_MAIL_TEXT = {
     verifyLead: '아래 버튼을 눌러 이메일 주소 인증을 완료해주세요.',
     verifyCta: '이메일 인증하기',
     validHours: (h) => `이 링크는 <b>${h}시간</b> 동안 유효합니다.`,
-    codeTitle: '이메일 변경 확인 코드', codeSubject: (c) => `이메일 변경 코드 ${c}`,
+    codeTitle: '이메일 변경 확인 코드', codeSubject: '이메일 변경 확인 코드',
     codeLead: (n) => `${n ? `${n}님, ` : ''}새 이메일 주소로 변경하기 위한 확인 코드입니다. 아래 코드를 입력해 주세요.`,
     codeTtl: (m) => `이 코드는 ${m}분 동안 유효합니다. 본인이 요청한 게 아니면 이 메일을 무시하세요.`,
   },
@@ -2008,7 +2008,7 @@ const ACCOUNT_MAIL_TEXT = {
     verifyLead: 'Click the button below to verify your email address.',
     verifyCta: 'Verify email',
     validHours: (h) => `This link is valid for <b>${h} hours</b>.`,
-    codeTitle: 'Email change code', codeSubject: (c) => `Your email change code: ${c}`,
+    codeTitle: 'Email change code', codeSubject: 'Your PlanQ email change code',
     codeLead: (n) => `${n ? `Hi ${n}, h` : 'H'}ere is the code to confirm your new email address. Enter it in PlanQ.`,
     codeTtl: (m) => `This code is valid for ${m} minutes. If you didn't ask for this, you can ignore this email.`,
   },

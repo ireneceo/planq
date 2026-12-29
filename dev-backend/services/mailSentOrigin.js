@@ -155,5 +155,5 @@ async function fetchPersonSent(conn, uids, { isBackfill, limit }) {
 
 module.exports = {
   headerOf, hasAutomatedMark, isPersonWritten, isPlatformSenderAccount, isPlatformLogged,
-  acceptSentCopy, isPlatformMail, uidRuns, fetchPersonSent, SCAN_CHUNK,
+  acceptSentCopy, isPlatformMail, platformAddresses, uidRuns, fetchPersonSent, SCAN_CHUNK,
 };

@@ -1150,7 +1150,13 @@
     "removeResponsibleNote": "The mailbox owner assignment will also be cleared.",
     "errorEmpty": "Select at least one person.",
     "errorNotViewer": "Only people who can see this mailbox can be assigned.",
-    "toAllConfirmBody": "Every member of this workspace will see this mailbox, including past mail."
+    "toAllConfirmBody": "Every member of this workspace will see this mailbox, including past mail.",
+    "loginOwnerMe": "This address is your PlanQ sign-in email.",
+    "loginOwnerNamed": "This address is the PlanQ sign-in email of {{names}}.",
+    "loginOwnerOther": "This address is someone else's PlanQ sign-in email.",
+    "loginOwnerBody": "PlanQ sign-in codes and password reset emails are hidden here. Open them in the original mail app. Verification emails from other companies are visible to everyone who can see this mailbox.",
+    "addConfirmTitle": "Add people to this mailbox",
+    "addConfirmBody": "{{names}} will see this mailbox, including past mail."
   },
   "popout": {
     "open": "Open in new window",

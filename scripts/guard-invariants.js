@@ -3823,6 +3823,49 @@ function checkMailViewers() {
 }
 
 // ═══════════════════════════════════════════════
+// mailsecret — PlanQ 인증 메일(로그인 코드·재설정 링크)은 Q mail 에 저장하지 않는다 (2026-12-29 · 규칙 .claude/rules/qmail.md)
+//   ① 원문을 푸는 곳은 emailImapCron 하나, 저장·스레드 만들기 **앞에서** redactParsed 를 거친다.
+//   ② 시스템 메일의 종류(template)는 전부 «코드가 든 것 / 아닌 것» 둘 중 하나에 적혀 있다 — 새 메일이 조용히 새지 않게.
+//   ③ 제목에 코드를 넣지 않는다(email_logs·폰 알림에 남는다).
+// ═══════════════════════════════════════════════
+function checkMailSecret() {
+  const base = path.join(ROOT, 'dev-backend');
+  const bad = [];
+  const cron = read(path.join(base, 'services/emailImapCron.js'));
+  const body = cron.slice(cron.indexOf('async function ingestMessage('));
+  const at = (x) => body.indexOf(x);
+  const red = at("parsed = await require('./mailSecretRedact').redactParsed(parsed, fullBody);");
+  if (red < 0) bad.push('emailImapCron.ingestMessage 가 redactParsed 를 부르지 않는다');
+  for (const x of ['createProviderSpamThread({', 'findOrCreateThread({', 'EmailMessage.create(', 'saveAttachmentAsFile(', 'notifyInboundMail(']) {
+    if (at(x) < 0 || at(x) < red) bad.push(`emailImapCron.ingestMessage: ${x} 이 가리기보다 앞이거나 없다`);
+  }
+  const files = ['routes', 'services'].flatMap((d) => walk(path.join(base, d), ['.js']));
+  const S = require(path.join(base, 'services/mailSecretRedact.js'));
+  const known = new Set([...S.SECRET_TEMPLATES, ...S.OPEN_TEMPLATES]);
+  let kinds = 0;
+  for (const f of files) {
+    const src = read(f); const r = rel(f);
+    if (/\bsimpleParser\(/.test(src) && !/services\/emailImapCron\.js$/.test(r)) bad.push(`${r}: 메일 원문을 푸는 곳이 또 생겼다 — ingestMessage 를 거친다`);
+    if (!/\b(sendEmail|deliverEmail)\(/.test(src)) continue;
+    src.split('\n').forEach((ln, i) => {
+      if (/^\s*(\/\/|\*)/.test(ln)) return;
+      const m = /\btemplate:\s*(.+)$/.exec(ln);
+      if (!m) return;
+      const expr = m[1].split(/,\s*(?:related|version|status|created|initiated|business)/)[0];
+      for (const q of expr.matchAll(/'([a-z][\w:.]*)'|`([^`]+)`/g)) {
+        const k = q[1] || q[2].replace(/\$\{[^}]*\}/g, '*');
+        if (k === 'plan' || k === 'generic') continue;
+        kinds++;
+        if (!known.has(k)) bad.push(`${r}:${i + 1}  메일 종류 «${k}» 가 mailSecretRedact 의 SECRET/OPEN 어디에도 없다`);
+      }
+    });
+    for (const m of src.matchAll(/(?:codeSubject|otpSubject|subject)\s*[:=]\s*[^\n]*\$\{(?:code|c|otp)\}/g)) bad.push(`${r}: 메일 제목에 코드가 들어간다 — ${m[0].slice(0, 80)}`);
+  }
+  if (kinds < 25) bad.push(`메일 종류를 ${kinds}개만 읽었다 — 이 가드가 재지 못하고 있다`);
+  report('mailsecret', `PlanQ 인증 메일은 Q mail 에 저장 0 — 저장 앞 가리기 · 메일 종류 ${kinds}곳 분류 · 제목에 코드 0`, bad.length === 0, bad);
+}
+
+// ═══════════════════════════════════════════════
 // platformrole — 플랫폼 관리자 판정은 services/platformRole 한 곳 (2026-12-19 · 설계 docs/MAIL_VIEWER_LIST_DESIGN.md §6.2)
 //   첫 겹(middleware/auth)이 «들어가 있는 워크스페이스» 요청에서 req.user.platform_role 을 내리므로 옛 직접 비교는 닫히는 쪽으로 실패한다.
 //   ① 직접 비교 줄 수 래칫 — 새 코드는 platformRole.isPlatformStaff(플랫폼 업무) · getUserScope(워크스페이스 판정)를 쓴다.
@@ -4903,6 +4946,7 @@ const CATEGORIES = {
   mailread: checkMailRead,
   platformrole: checkPlatformRole,
   mailviewers: checkMailViewers,
+  mailsecret: checkMailSecret,
   richtext: checkRichText,
   leavetypes: checkLeaveTypes,
   navmenu: checkNavMenu,

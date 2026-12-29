@@ -20,6 +20,8 @@ import type { MailMemberOption } from './MailResponsibleSection';
 
 type Mode = 'all' | 'list';
 interface Viewer { user_id: number; name: string | null }
+/** 이 주소로 PlanQ 에 로그인하는 사람 — 서버 services/mailLoginOwner */
+interface LoginOwner { me: boolean; names: string[]; other: boolean }
 interface Props {
   businessId: number;
   accountId: number;
@@ -41,6 +43,7 @@ export default function MailViewersSection({ businessId, accountId, members, can
   const want = useRef<{ mode: Mode; ids: number[] }>({ mode: 'all', ids: [] });    // 화면이 바라는 값(저장 직전)
   const [pending, setPending] = useState<Pending | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [loginOwner, setLoginOwner] = useState<LoginOwner | null>(null);
   // 래퍼는 바로 아래 자식의 onChange 만 감싼다 — 이 칸은 단추 둘 + 고르기 칸이라 손잡이로 저장을 건다
   const saveRef = useRef<AutoSaveHandle>(null);
   // 부르는 쪽이 매 렌더 새 함수를 넘겨도 다시 읽기가 돌지 않게 ref 로 든다
@@ -57,7 +60,7 @@ export default function MailViewersSection({ businessId, accountId, members, can
       const listIds = m === 'list' ? v : [];
       saved.current = { mode: m, ids: listIds };
       want.current = { mode: m, ids: listIds };
-      setMode(m); setIds(listIds); setLoaded(true);
+      setMode(m); setIds(listIds); setLoaded(true); setLoginOwner(j.data.login_owner || null);
       changedRef.current?.({ mode: m, viewerIds: v, responsibleCleared: false, fromSave: false });
     } catch { /* 명단 없이도 설정 화면은 돈다 */ }
   }, [base]);
@@ -73,6 +76,15 @@ export default function MailViewersSection({ businessId, accountId, members, can
   const ask = (p: Omit<Pending, 'resolve'>) => new Promise<boolean>((resolve) => setPending({ ...p, resolve }));
   const nameOf = (uid: number) => members.find((m) => m.user_id === uid)?.name || `#${uid}`;
 
+  // 이 주소가 누군가의 로그인 이메일이면 — 늘 보이는 안내이자, 볼 사람을 늘릴 때 확인창에 붙는 글
+  const loginNote = loginOwner ? [
+    loginOwner.me ? t('viewers.loginOwnerMe') : null,
+    loginOwner.names.length ? t('viewers.loginOwnerNamed', { names: loginOwner.names.join(', ') }) : null,
+    loginOwner.other && !loginOwner.names.length ? t('viewers.loginOwnerOther') : null,
+    t('viewers.loginOwnerBody'),
+  ].filter(Boolean).join(' ') : '';
+  const withNote = (message: string) => (loginNote ? `${message}\n\n${loginNote}` : message);
+
   const persist = async () => {
     const next = want.current;
     const prev = saved.current;
@@ -85,7 +97,7 @@ export default function MailViewersSection({ businessId, accountId, members, can
     const body = { mode: next.mode, user_ids: next.ids };
     // 넓히기(고른 사람만 → 모든 멤버) — 지난 메일까지 전원에게 열린다
     if (prev.mode === 'list' && next.mode === 'all') {
-      const ok = await ask({ mode: 'all', ids: [], title: t('viewers.modeAll') as string, message: t('viewers.toAllConfirmBody') as string });
+      const ok = await ask({ mode: 'all', ids: [], title: t('viewers.modeAll') as string, message: withNote(t('viewers.toAllConfirmBody') as string) });
       if (!ok) { revert(); return; }
     } else {
       // 빼는 사람이 있으면 서버 미리보기 숫자로 확인창
@@ -97,6 +109,12 @@ export default function MailViewersSection({ businessId, accountId, members, can
         let message = t('viewers.removeConfirmBody', { names, count: pv.data.cleared.assigned }) as string;
         if (pv.data.cleared.responsible) message += `\n${t('viewers.removeResponsibleNote') as string}`;
         const ok = await ask({ mode: next.mode, ids: next.ids, title: t('viewers.removeConfirmTitle') as string, message });
+        if (!ok) { revert(); return; }
+      }
+      // 로그인 이메일인 메일함은 사람을 더할 때도 묻는다
+      const added = next.mode === 'list' && prev.mode === 'list' ? next.ids.filter((x) => !prev.ids.includes(x)) : [];
+      if (loginNote && added.length > 0) {
+        const ok = await ask({ mode: next.mode, ids: next.ids, title: t('viewers.addConfirmTitle') as string, message: withNote(t('viewers.addConfirmBody', { names: added.map(nameOf).join(', ') }) as string) });
         if (!ok) { revert(); return; }
       }
     }
@@ -129,6 +147,7 @@ export default function MailViewersSection({ businessId, accountId, members, can
     <Wrap data-testid={`mail-viewers-${accountId}`}>
       <Title>{t('viewers.title') as string}</Title>
       <Desc>{t('viewers.help') as string}</Desc>
+      {loginNote && <Notice role="note" data-testid={`mail-viewers-login-owner-${accountId}`}>{loginNote}</Notice>}
       {canEdit ? (
         <AutoSaveField ref={saveRef} key={`mail-viewers-${accountId}`} type="select" onSave={persist}>
           <Body>
@@ -187,6 +206,7 @@ const Wrap = styled.div`
 `;
 const Title = styled.div`font-size: 0.8125rem; font-weight: 700; color: #0F172A;`;
 const Desc = styled.p`margin: 0; font-size: 0.75rem; color: #94A3B8; line-height: 1.6;`;
+const Notice = styled.p`margin: 0; padding: 10px 12px; border-radius: 8px; background: #FFFBEB; border: 1px solid #FDE68A; font-size: 0.8125rem; color: #92400E; line-height: 1.6;`;
 const Body = styled.div`display: flex; flex-direction: column; gap: 8px; align-items: flex-start; width: 100%;`;
 const SelectWrap = styled.div`max-width: 480px; width: 100%;`;
 const ReadOnly = styled.div`font-size: 0.8125rem; font-weight: 600; color: #334155;`;

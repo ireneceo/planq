@@ -362,7 +362,7 @@ async function canViewMailFile(fileId, userId) {
 }
 
 module.exports = {
-  isClosedAccount,
+  isClosedAccount, activeHumanMemberIds,
   attachmentGateSql, canViewMailFile,
   storedViewers, removalImpact, setViewers, startAsList, clearForPersonal,
   sharedOrOwnWhere, viewableWhere,

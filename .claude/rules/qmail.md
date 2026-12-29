@@ -187,3 +187,11 @@ paths:
 ## 연결 제안 (2026-12-29 · D137 · `docs/LINK_SUGGEST_DESIGN.md`)
 - 메일·문서를 고객에 **자동으로 붙이는 것은 메일 주소 완전일치(`mailLink`)뿐**이다. 이름·회사 도메인 단서는 `services/linkSuggest.js` 한 곳에서 판정하고 **묻기만** 한다. 단서·문턱 변경은 Fable.
 - 문서↔고객(`post_clients`, 문 `services/postClients.js`)은 이름표다 — 고객·멤버에게 문서를 열어 주는 데 쓰지 않는다. 검사 `check-link-suggest.js` · e2e `linksuggest`.
+
+## PlanQ 인증 메일은 저장하지 않는다 (2026-12-29 · D143)
+- 로그인 코드·비밀번호 재설정·이메일 확인·게스트/서명 확인 코드 메일은 **내용을 저장하지 않고 안내 글로 바꿔 넣는다.** 판정·가리기는 `services/mailSecretRedact.js` 한 곳, 자리는 `emailImapCron.ingestMessage` 하나(사칭 검사 뒤·스레드 만들기 앞). 읽는 길(화면·검색·알림·AI·Cue)마다 따로 막지 않는다 — 저장이 없으면 샐 것도 없다.
+- 표식 헤더는 누구나 붙일 수 있다 → **가리는 쪽으로만** 쓴다. «PlanQ 가 보냈다» 는 발송 기록(보낸 주소·종류·제목·받는 주소·±10분)과 맞을 때만 말한다(`x-planq-redacted` = verified / unverified / partial).
+- 표식이 떨어진 사본·첨부로 통째 전달·반송 원문·바꿔 쓴 링크도 가린다. 사람이 옮겨 적은 전달은 코드·링크만 가리고 글은 둔다. **다른 회사의 인증 메일은 건드리지 않는다**(AI 연결에도 그대로 나간다 — 바꾸려면 따로 결정).
+- **새 시스템 메일을 만들면** `SECRET_TEMPLATES`/`OPEN_TEMPLATES` 중 하나에 적는다. **제목에 코드를 넣지 않는다**(발송 기록·폰 알림에 남는다). 메일 원문을 푸는 곳을 새로 만들지 않는다. 가드 `--category=mailsecret`.
+- 공용 메일함 주소(별칭 포함)가 누군가의 로그인 이메일이면 «볼 수 있는 사람» 칸이 늘 알리고, 볼 사람을 늘릴 때 확인창을 띄운다(`services/mailLoginOwner.js`). 막지는 않는다.
+- 회귀 `node dev-backend/scripts/checks/mail-secret-redact.js`(`--mutate=off` 는 빨강이어야 한다) · 옛 저장분 `scripts/purge-stored-secret-mail.js`(기본 세기만, 운영 `--apply` 는 Irene 승인).

@@ -778,7 +778,7 @@ async function ingestMessage(ctx, { r, uid, box, role = 'inbox', isBackfill: fir
   const { account, ownEmails, ownMatcher, selfEmails, ownerId, io } = ctx;
   const { mergeParticipants } = require('./emailAddress');
   const fullBody = r.parts.find(p => p.which === '').body;
-  const parsed = await simpleParser(fullBody);
+  let parsed = await simpleParser(fullBody);
   // 뒤늦게 들어온 옛 보낸 메일은 증분이어도 «과거분» 이다 — 자동 추출을 예약하지 않는다(멈췄던 폴더가 다시 돌 때 53일치).
   const isBackfill = firstImport || (role === 'sent' && !!parsed.date && Date.now() - new Date(parsed.date).getTime() > 48 * 3600 * 1000);
   // ★ 2026-09-29 운영 #438 — Message-ID 가 없는 메일을 **버리지 않는다.**
@@ -857,6 +857,8 @@ async function ingestMessage(ctx, { r, uid, box, role = 'inbox', isBackfill: fir
       quarantined = role === 'inbox' && IMP.shouldQuarantine(impersonation, criteriaOff);
     } catch (e) { console.warn('[mailImpersonation] assess', e.message); }
   }
+  // ★ PlanQ 인증 메일(로그인 코드·재설정 링크)은 여기서 안내 글로 바뀐다 — 아래로는 가린 것만 간다(services/mailSecretRedact · 가드 mailsecret).
+  parsed = await require('./mailSecretRedact').redactParsed(parsed, fullBody);
   // 스팸 취급(고객 연결·첨부 파일 저장·알림·자동 추출 제외)은 업체 스팸과 사칭 격리가 같다.
   const spammy = role === 'spam' || quarantined;
   const { thread, isNew } = spammy
