@@ -36,8 +36,11 @@
 - 검사: 빌드 0 · guard 0 · `--suite homestory` 실패 0(대조군 7 빨강) · 폰 16,266→16,112px
 - 답이 «넣기» 면: `homeScenes.promise` 를 HeroHeadline 과 HeroCtaRow 사이에 한 줄 → 빌드 → homestory / «그대로» 면 닫음
 
-### 진행 중 — 회사 나라 칸 + 국내/해외 고객 구분 (방 ebd1d5f3 · 2026-12-30 · Irene «둘 다 권고대로»)
-- 설계 초안 `docs/TAX_COUNTRY_DESIGN.md` → Fable design 판정 받는 중 → 구현(DB 칸 · 증빙 판정 · 화면) → 검산 · Fable gate · 이 방에서 끝까지
+### ✅ 회사 나라 칸 + 국내/해외 고객 구분 (방 ebd1d5f3 · 2026-12-30 · [Opus] 구현 · [Fable] 설계 FIX 반영 → 완료 PASS · D149)
+- 설계 `docs/TAX_COUNTRY_DESIGN.md` · 판정 `services/receiptCountry.js` · 바꾸는 문 `services/receiptCountryChange.js` · 규칙 `.claude/rules/qbill.md` 마지막 절
+- 검사: `node scripts/check-receipt-country.js` · `node scripts/e2e/run.js --suite receiptcountry`(한 폭만 RC_VP=390)
+- 운영 반영: 다음 배포 때(마이그레이션 `migrate-business-tax-country.js` 배포 슬롯 넣음)
+- 확인용 데이터: ws 6 고객 16963(일본)·16964(국내)
 
 ### ✅ 묶음 검증 — 볼 일 5개 통과 (방 04ca6e1f · 2026-12-29 · [Opus] 자체 검증 · Fable 안 씀 — 문구·화면·본인 알림 읽기, 돈·권한 쪽 커밋은 앞서 [Fable] PASS)
 - 검증 기준 커밋 `375b5fca97471b9823efdb66d6698b4f690bcfd6` (제품 코드는 `3bb984bfd`~`10d755d85` 이후 그대로) · 고친 코드 0

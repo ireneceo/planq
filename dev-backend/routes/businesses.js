@@ -734,7 +734,8 @@ router.put('/:businessId/legal', authenticateToken, checkBusinessAccess, async (
     }
 
     await business.update(updates);
-    if (countryChanged) await require('../services/receiptCountryChange').afterChange(req, business.id);
+    // 프로젝트가 많으면 오래 걸린다 — 단계 다시 계산은 기다리지 않는다(저장은 이미 끝났다)
+    if (countryChanged) require('../services/receiptCountryChange').afterChange(req, business.id).catch((e) => console.warn('[receipt country] after', e.message));
 
     await createAuditLog({
       userId: req.user.id,
