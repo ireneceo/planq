@@ -38,6 +38,7 @@ const SUITES = {
   aiusage: () => require('./canary-ai-usage'),   // 관리자 AI 사용량 — 운영·개발·OpenAI 한 화면(3폭×ko/en)
   usagemembers: () => require('./canary-usage-members'),   // 사용 통계 — 줄을 누르면 멤버 표가 화면 안에(3폭) (2026-12-29)
   usagetags: () => require('./canary-usage-tags'),   // 사용 통계 — 이름이 길어도 꼬리표는 온전(3폭·대조군) (2026-12-29)
+  usagedevices: () => require('./canary-usage-devices'),   // 사용 통계 — 기기별 사용 카드·많이 연 메뉴(3폭) · 신호의 device 값 (2026-12-30)
   l1: () => require('./canary-l1'),             // L1 개인자원 누출 카나리 (백엔드 API 크롤)
   tenant: () => require('./canary-tenant'),     // 멀티테넌트 격리 카나리 (비멤버 biz 403 실증) — **GET 전용**
   // 일괄 **쓰기** 격리 (2026-09-17 Fable 22차 소견). 정적 문자열 검사는 우회된다 —
