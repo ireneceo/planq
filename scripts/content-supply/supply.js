@@ -6,6 +6,7 @@
 //     node supply.js settings|inventory|metrics
 //     node supply.js call <GET|POST|PATCH> <path> [본문.json]   예) call POST /runs '{"kind":"plan"}' 대신 파일 경로
 //   응답은 JSON 그대로 표준출력(열쇠·해시 없음). 실패는 exit 1 + 상태 줄.
+//   금요일 보고: KST 금요일 16시에도 exit 0(README «금요일 보고» 절만 한다 · 숫자는 friday.js). 주간 계획이 꺼져 있어도 연다.
 //   «차례» 판정(due): 서버 설정 plan.enabled ∧ (KST 지금 요일 = plan.weekday ∧ 지금 시 = plan.time 의 시) — 또는 화면 [지금 한 번 돌리기](run_request_at)가
 //     이 기계가 마지막으로 연 시각(상태 파일 ~/.cache/planq-content-supply.json)보다 나중. 한 번 열면 상태 파일에 적어 같은 시간에 두 번 열지 않는다.
 const fs = require('fs');
@@ -45,14 +46,19 @@ async function due() {
   const now = new Date();
   const k = kst(now);
   if (s.run_request_at && (!st.opened_at || new Date(s.run_request_at) > new Date(st.opened_at))) {
-    writeState({ opened_at: now.toISOString(), why: 'run_request' });
+    writeState({ ...st, opened_at: now.toISOString(), why: 'run_request' });
     console.log(`열기: 화면 [지금 한 번 돌리기] (${s.run_request_at})`); process.exit(0);
+  }
+  const fri = `${k.day}T16-friday`;
+  if (k.wd === 5 && k.hh === 16 && st.friday !== fri) {
+    writeState({ ...st, friday: fri });
+    console.log(`열기: 금요일 보고 — README «금요일 보고» 절만 한다 (KST ${k.day})`); process.exit(0);
   }
   if (!s.plan || !s.plan.enabled) { console.log('안 염: ① 계획 꺼짐'); process.exit(3); }
   const hh = Number(String(s.plan.time || '21:00').slice(0, 2));
   const slot = `${k.day}T${String(hh).padStart(2, '0')}`;
   if (k.wd === s.plan.weekday && k.hh === hh && st.slot !== slot) {
-    writeState({ opened_at: now.toISOString(), slot, why: 'weekly' });
+    writeState({ ...st, opened_at: now.toISOString(), slot, why: 'weekly' });
     console.log(`열기: 주간 계획 (KST ${k.day} ${s.plan.time})`); process.exit(0);
   }
   console.log(`안 염: 계획 시각 아님 (설정 요일 ${s.plan.weekday} ${s.plan.time} · 지금 KST 요일 ${k.wd} ${k.hh}시)`); process.exit(3);

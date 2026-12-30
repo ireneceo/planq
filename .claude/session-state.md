@@ -1,3 +1,9 @@
+### 오거닉 소재 장면형 전환 — 1단계 끝 (방 f379e686 · 2026-12-30 · [Opus] · 원고 검사 [Fable])
+- 정본 `docs/marketing/scene/README.md`(D150). 한국어 대기 글 20건 멈춤 `scene/STOPPED_2026-12-30.md` · 운영 열쇠 문으로만(run 9) · 지운 글 없음 · 영어 그대로
+- 스레드 8편 `scene/posts.json` 글자 그대로 — **아직 자동으로 안 나간다**(서버 코드 필요 · 2단계 대기열 앞) · 블로그 4편 `scene/blog/`(lab 01·03 은 my8i7nbp 가 올림 · 네이버 02·04 복사용) · 첫 글은 /start-call 이 운영에 나간 뒤
+- 금요일 16시(KST) 보고 방이 저절로 열림(`supply.js due` · 숫자 `friday.js`) · 글별 반응은 아직 못 읽음 · 글감 `scene/SOURCES.md` 0건
+- 옛 카드 todomy6s38oe(창업자 글 3편) 뺌 — 8편이 대신함
+
 ### ✅ 한국어 홈 장면형 개편 (방 77327eaf · 2026-12-30 · [Opus] · Fable 완료 검증 PASS)
 - 워프로랩 숫자 줄은 **숨긴 채 둔다**(Irene 2026-12-30 결정) — `config/homeCase.ts` null 유지. 다시 묻지 않는다
 - 끝난 것: 한국어 홈 장면형(D148) · 영어 홈 그대로 · 비교표 /features/ 로 · 검색 제목·설명. 운영 반영은 다음 배포 때
