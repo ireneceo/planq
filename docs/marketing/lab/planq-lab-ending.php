@@ -1,11 +1,11 @@
 <?php
 /**
  * Plugin Name: PlanQ Lab 글 끝맺음
- * Description: 업무 글 끝에 «무료 시작 상담 30분» 안내를 한 벌로 붙입니다. 이 파일을 지우면 예전 모양으로 돌아갑니다. 글 내용은 바꾸지 않습니다.
+ * Description: 업무 글 끝에 «무료 시작 상담 30분» 안내를 한 벌로 붙입니다. 끄면 예전 모양으로 돌아갑니다. 글 내용은 바꾸지 않습니다.
  * Version: 1.0
  *
- * 넣는 곳: lab.planq.kr 의 wp-content/mu-plugins/planq-lab-ending.php (폴더가 없으면 만든다). 켜는 단추 없이 바로 켜진다.
- *   /start-call 이 운영에 나간 뒤에 넣는다. 그 전에는 단추가 planq.kr 홈으로 간다.
+ * 넣는 곳: lab.planq.kr 관리자 > 플러그인 > 새로 추가 > 플러그인 업로드(zip) > 활성화. 끄면 예전 모양으로 돌아간다.
+ *   /start-call 이 운영에 나간 뒤에 켠다. 그 전에는 단추가 planq.kr 홈으로 간다.
  * 정본: PlanQ 저장소 docs/marketing/lab/planq-lab-ending.php — 고칠 때는 거기부터 고친다.
  */
 if ( ! defined( 'ABSPATH' ) ) {

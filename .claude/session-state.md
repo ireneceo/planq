@@ -44,11 +44,10 @@
 - **나중에 — fb#485 완료 답장 · 197334a0b 가 운영에 나가면** (Irene 12-30 «배포 뒤 이 글 그대로 보내 주세요» — 다시 묻지 않는다). 상황판 «완료 답장·닫기» 일이 보낸다(한 번만 · 보내기 전에 지금 답글·상태·고객 새 글 읽기).
   글은 `docs/feedback/fb485-replies-1.json`(반영중) → `-2.json`(완료) 순서로 `scripts/feedback-reply.js` 시험 실행 → `--apply`. 글자를 바꾸지 않는다
 
-### 답 기다림 — lab 글 끝맺음을 이 모양으로 업무 글 57편에 넣어도 될까요? (방 73225b50 · 2026-12-30 · [Opus] · 문구 검토 [Fable])
-- 끝난 것(D151): 규칙 `docs/marketing/lab/README.md` · 날짜와 원고 검사 `scripts/content-supply/lab.js`(금요일 보고가 부름) · lab 원고 2편 1,200자 이상 · planq.kr → lab 링크 표식(다음 배포)
-- 끝맺음 파일 `docs/marketing/lab/planq-lab-ending.php` 는 워드프레스에 **아직 안 넣음** — 이 서버에 lab 열쇠가 없다. /start-call 이 운영에 나간 뒤에 넣는다
-- 답이 오면: 범위(업무 글만 / 전부 / 고칠 것)를 파일에 반영 → `https://planq.kr/start-call/` 이 홈으로 안 튕기는지 확인 → 넣는 순서를 이 방에서 안내 → README 5절 «볼 것 셋» 을 공개 화면으로 확인
-- lab 글을 자동으로 만들던 곳은 못 찾음(PlanQ 서버·상황판 정기 일·클로드 예약에 없음, 앞날 예약 글도 안 보임). 다음 lab 글 2027-01-13, 원고 `scene/blog/01`
+### 나중에 — lab 글 끝 상담 안내 켜기 · 상담 신청 화면이 운영에 나간 뒤 (방 73225b50 · 2026-12-30 · [Opus] · 문구 검토 [Fable])
+- Irene 결정 12-30: 사진 모양 그대로 업무 글 57편에만. 파일 `docs/marketing/lab/planq-lab-ending.php`, 올릴 zip 은 상황판 이 방 📥. 직접 할 일 카드 «lab 워드프레스에 글 끝 상담 안내 켜기»
+- 켰다는 답이 오면: `docs/marketing/lab/README.md` 5절 «볼 것 셋» 을 공개 화면으로 확인(3폭)하고 마무리
+- lab 글을 자동으로 만들던 곳은 못 찾음. 다음 lab 글 2027-01-13, 원고 `scene/blog/01`
 
 ### Drive 에서 고치거나 지운 것 반영 — 켜기 전 남은 일 (방 acd2d975 · 2026-12-30 · [Opus] · Fable 완료 검증 PASS)
 - 코드 끝(시간 제한 · md5 없는 지움 보류 · 휴지통 실패 다시 시도 · 웹훅 빠짐 보완). 정본 `docs/GDRIVE_FINDER_EDIT_SYNC_DESIGN.md` §7. 운영 반영은 다음 배포 때(꺼진 채)
