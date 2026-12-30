@@ -1007,7 +1007,7 @@ async function collectChats(businessId, userId) {
     link: `/talk?conv=${r.cid}`,
     _at: r.last_at ? new Date(r.last_at).getTime() : now,
   }));
-  // 내가 담당인 «응대 중» 문의 — 읽었어도 남는다. 같은 방이 이미 안읽음으로 들어 있으면 더하지 않는다(한 방 = 한 건, 같은 id).
+  // 내가 담당이고 고객이 답을 기다리는 문의 — 읽었어도 남고, 답하면 빠진다(날짜·긴급도 = 기다리기 시작한 때). 같은 방이 이미 안읽음으로 들어 있으면 더하지 않는다(한 방 = 한 건, 같은 id).
   //   미배정은 넣지 않는다(목록의 «답할 문의» 칸이 보여 준다). 판정은 services/convCare 한 곳.
   if (!viewerScope?.isClient) {
     const seen = new Set(rows.map((r) => Number(r.cid)));
@@ -1017,14 +1017,14 @@ async function collectChats(businessId, userId) {
       out.push({
         id: `chat-${m.conversation_id}`,
         type: 'chat',
-        priority: prio(m.state_changed_at),
+        priority: prio(m.waiting_since),
         verb: 'chat_open_inquiry',
         subject: titleMap.get(m.conversation_id) || '',
         count: 0,
         dueAt: null,
-        createdAt: safeToIso(m.state_changed_at),
+        createdAt: safeToIso(m.waiting_since),
         link: `/talk?conv=${m.conversation_id}`,
-        _at: m.state_changed_at ? new Date(m.state_changed_at).getTime() : now,
+        _at: m.waiting_since ? new Date(m.waiting_since).getTime() : now,
       });
     }
   }
@@ -1285,7 +1285,7 @@ async function computeTodo(user, oneBusinessId) {
   //     확인필요에 없는 것이라 좌측 합이 확인필요보다 커 보였다("12 인데 10").
   //     이제 채팅이 확인필요 안에 있으므로 배지도 **여기서** 온다 — 같은 공식, 부분집합 계약 유지.
   //   ★ 채팅 **리스트**의 방별 숫자는 여전히 안 읽은 메시지 수다(routes/conversations.js). 거기선 그게 맞다.
-  //   ★ «내가 담당인 응대 중 문의»(verb chat_open_inquiry — 읽었어도 남는 것)는 **확인필요에만** 센다(docs/QTALK_CARE_DESIGN.md
+  //   ★ «답을 기다리는 문의»(verb chat_open_inquiry — 읽었어도 답할 때까지 남는 것)는 **확인필요에만** 센다(docs/QTALK_CARE_DESIGN.md
   //     «배지: 사이드바 Q talk 배지 그대로»). 여기 섞이면 방을 다 읽어도 Q talk 옆에 1 이 남아 «읽음이 반영 안 된다» 로 보였다
   //     (2026-12-09 Irene «채팅에서 확인해서 미확인 없어졌는데도 좌측에 … 1이 남아있어»). 메뉴 합 ≤ total 계약은 그대로 지켜진다.
   const talkCount = all.filter((it) => it.type === 'chat' && it.verb === 'chat_unread').length;

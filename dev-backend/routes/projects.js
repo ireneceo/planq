@@ -1644,6 +1644,7 @@ router.post('/messages/:id/approve-draft', authenticateToken, async (req, res, n
       //     승인 상태·수정된 본문을 반영한다. 게이트를 조이면 대기 상태도 같이 손봐야 한다.
       io.to(`conv:${msg.conversation_id}`).emit('message:new', fullJson);
       io.to(`conv:${msg.conversation_id}`).emit('message:updated', fullJson);
+      void require('../services/convCare').refreshWaiting(io, conv);
     }
 
     return successResponse(res, fullJson);

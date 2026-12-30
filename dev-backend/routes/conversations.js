@@ -1227,6 +1227,7 @@ router.delete('/:businessId/:id/messages/:msgId', authenticateToken, attachWorks
 
     const io = req.app.get('io');
     if (io) io.to(`conv:${conv.id}`).emit('message:deleted', { id: msg.id, conversation_id: conv.id });
+    void require('../services/convCare').refreshWaiting(io, conv);
     await createAuditLog({ userId: req.user.id, businessId, action: 'message.delete', targetType: 'Message', targetId: msg.id });
     return successResponse(res, { id: msg.id, is_deleted: true });
   } catch (err) { next(err); }

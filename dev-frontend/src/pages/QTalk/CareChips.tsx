@@ -51,7 +51,7 @@ const CareChips: React.FC<Props> = ({ businessId, conversationId, care, myUserId
       const r = await qtalkApi.updateConversationCare(businessId, conversationId, body);
       setOpenTasks(r.open_task_count || 0);
       onCareChange?.(conversationId, {
-        state: r.state, state_changed_at: r.state_changed_at, assignee_user_id: r.assignee_user_id, assignee: r.assignee,
+        state: r.state, state_changed_at: r.state_changed_at, waiting_since: r.waiting_since, assignee_user_id: r.assignee_user_id, assignee: r.assignee,
       });
     } catch {
       onCareChange?.(conversationId, prev);

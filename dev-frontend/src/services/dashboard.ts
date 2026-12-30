@@ -54,7 +54,7 @@ export type TodoVerb =
   | 'sale_make_project'     // 성사했는데 프로젝트가 없다 — 프로젝트를 만든다(2026-12-07 흐름 잇기)
   | 'sale_account_request'
   | 'chat_unread' // 게스트가 계정을 요청했다 — 초대를 보낸다
-  | 'chat_open_inquiry' // 내가 담당인 응대 중 고객 문의(읽었어도 남는다 — docs/QTALK_CARE_DESIGN.md)
+  | 'chat_open_inquiry' // 내가 담당이고 고객이 답을 기다리는 문의(읽었어도 답할 때까지 남는다 — docs/QTALK_CARE_DESIGN.md)
   | 'schedule';   // 상담 신청 — 승인·다른 시간 제안·거절 중 하나를 정한다
 
 export interface TodoWorkspace {

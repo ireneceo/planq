@@ -90,12 +90,13 @@ async function nameMap(businessId, userIds) {
   return out;
 }
 
-function serialize(row, names) {
+function serialize(row, names, waiting) {
   if (!row) return null;
   const aid = row.assignee_user_id ? Number(row.assignee_user_id) : null;
   return {
     state: row.state,
     state_changed_at: row.state_changed_at,
+    waiting_since: (waiting && waiting.get(Number(row.conversation_id))) || null,   // 답을 기다리기 시작한 시각 — 답했으면 null(services/convWaiting)
     assignee_user_id: aid,
     assignee: aid ? (names.get(aid) || { id: aid, name: null, name_localized: null }) : null,
   };
@@ -107,7 +108,8 @@ async function careFor(convIds, businessId) {
   if (!ids.length) return new Map();
   const rows = await model().findAll({ where: { conversation_id: ids, business_id: businessId }, raw: true });
   const names = await nameMap(businessId, rows.map((r) => r.assignee_user_id));
-  return new Map(rows.map((r) => [Number(r.conversation_id), serialize(r, names)]));
+  const waiting = await require('./convWaiting').waitingSince(rows);
+  return new Map(rows.map((r) => [Number(r.conversation_id), serialize(r, names, waiting)]));
 }
 
 async function careOne(conv) {
@@ -115,7 +117,7 @@ async function careOne(conv) {
   return m.get(Number(conv.id)) || null;
 }
 
-/** 내가 답할 문의 id — open ∧ (담당 = 나 [∨ 미배정]). convIds 는 이미 내가 볼 수 있는 방으로 좁혀서 넘긴다. */
+/** 내가 답할 문의 id — open ∧ (담당 = 나 [∨ 미배정]) ∧ 고객이 답을 기다림(waiting_since — 답했으면 빠진다). convIds 는 이미 내가 볼 수 있는 방으로 좁혀서 넘긴다. */
 async function myOpenInquiryIds(convIds, userId, { includeUnassigned = false } = {}) {
   const ids = (convIds || []).map(Number).filter(Boolean);
   if (!ids.length) return [];
@@ -124,9 +126,10 @@ async function myOpenInquiryIds(convIds, userId, { includeUnassigned = false } =
     : { assignee_user_id: Number(userId) };
   const rows = await model().findAll({
     where: { conversation_id: ids, state: 'open', ...who },
-    attributes: ['conversation_id', 'state_changed_at'], raw: true,
+    attributes: ['conversation_id', 'business_id', 'state'], raw: true,
   });
-  return rows.map((r) => ({ conversation_id: Number(r.conversation_id), state_changed_at: r.state_changed_at }));
+  const waiting = await require('./convWaiting').waitingSince(rows);
+  return [...waiting].map(([conversation_id, waiting_since]) => ({ conversation_id, waiting_since }));
 }
 
 /** 실시간 — 직원 청중만(services/convBroadcast.emitConvWide). `conv:`·`business:` 방으로 보내지 않는다. */
@@ -134,6 +137,15 @@ async function emitCare(io, conv, care) {
   if (!io || !conv) return;
   const payload = { conversation_id: Number(conv.id), care: care === undefined ? await careOne(conv) : care };
   await require('./convBroadcast').emitConvWide(io, conv, 'conversation:care', payload);
+}
+
+/** 글이 오가거나 지워지거나 초안이 승인된 뒤 — open 인 문의면 «답 기다림» 이 바뀌었을 수 있어 다시 알린다. best-effort. */
+async function refreshWaiting(io, conv) {
+  try {
+    if (!io || !conv) return;
+    const row = await model().findByPk(conv.id, { attributes: ['state'], raw: true });
+    if (row && row.state === 'open') await emitCare(io, conv);
+  } catch (e) { console.warn('[convCare.refreshWaiting]', e.message); }
 }
 
 function emitParticipants(io, convId, userId) {
@@ -351,5 +363,5 @@ async function clearAssignee(businessId, userId, { to = null, io = null, convers
 
 module.exports = {
   STATES, isCareRoom, isCustomerSender, isAssignableMember, defaultAssignee,
-  careFor, careOne, myOpenInquiryIds, onCustomerMessage, setCare, clearAssignee, openTaskCount, emitCare, CareError,
+  careFor, careOne, myOpenInquiryIds, onCustomerMessage, setCare, clearAssignee, openTaskCount, emitCare, refreshWaiting, CareError,
 };

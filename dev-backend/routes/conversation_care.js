@@ -47,6 +47,7 @@ router.put('/:businessId/:id/care', authenticateToken, attachWorkspaceScope(), a
       conversation_id: conv.id,
       state: care ? care.state : null,
       state_changed_at: care ? care.state_changed_at : null,
+      waiting_since: care ? care.waiting_since : null,
       assignee_user_id: care ? care.assignee_user_id : null,
       assignee: care ? care.assignee : null,
       open_task_count: openTaskCount,

@@ -67,6 +67,10 @@ paths:
 - 자동 글 = `AUTO_NOTICE_KINDS`(welcome·visibility_rules·tour_intro) + `meta.tour_tip`. 새 자동 안내 종류를 만들면 서버 목록과 화면 `utils/autoNotice.ts` 를 같이 고친다(소켓 «미리 +1» 거르기).
 - 운영 실측(신고): 앱 아이콘 7 = 지금 워크스페이스 확인필요 1 + 다른 워크스페이스 안내방 자동 글 6통 — 아이콘의 «다른 워크스페이스 몫» 은 화면 어디에도 안 보이는 숫자라 이런 글이 끼면 설명이 안 된다.
 
+### 답을 기다리는 문의 — 답하면 빠진다 (2026-12-30)
+- `chat_open_inquiry` 는 «응대 중 ∧ 담당 나 ∧ **마지막 직원 답 뒤에 고객 글이 있음**» 일 때만. 날짜·긴급도는 그 고객 글 시각이다(문의가 열린 날이 아니다).
+- 판정은 `services/convWaiting` 한 곳 — 왼쪽 «답할 문의 N» 도 같은 값(`care.waiting_since`)을 쓴다. 검사 `dev-backend/scripts/checks/care-waiting.js`.
+
 ### 확인 필요 탭은 메뉴 권한을 따른다 (2026-12-28)
 - 메뉴가 «없음» 인 멤버에게는 그 메뉴의 빈 탭을 그리지 않는다 — `TodoPage` `TAB_MENU` 한 표(메일·영업·채팅·청구). 서버가 실제로 준 항목이 있으면 남긴다(숫자가 갈 곳을 잃지 않게). 새 탭을 더하면 이 표도. 검사 `--suite menuhide` ⑥~⑨.
 

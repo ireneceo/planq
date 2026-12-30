@@ -15,11 +15,20 @@
 | 담당 = 참여자 | 사람이 배정하면 `joinParticipant` 로 참여자가 된다(아니면 알림 못 받고 member 는 방을 못 본다) |
 | 누가 바꾸나 | 그 방을 볼 수 있는 직원(`canAccessConversation` ∧ 고객 아님). 고객·게스트에게는 상태·담당이 **전혀 안 나간다** |
 | 적용 범위 | `channel_type='customer'` 만(`client_id` 없는 고객 방이 dev 52개 중 19개). 내부·그룹·안내방 409 |
-| 목록 | [전체 \| 안 읽음 N \| **답할 문의 N**] — 답할 문의 = `open ∧ (담당=나 ∨ 미배정)`. 행에 상태·담당 |
-| 배지 | 사이드바 Q talk 배지 그대로. 확인 필요에 «내가 담당인 응대 중 문의(읽었어도)» 한 방 = 한 건 |
+| 목록 | [전체 \| 안 읽음 N \| **답할 문의 N**] — 답할 문의 = `open ∧ (담당=나 ∨ 미배정) ∧ 답을 기다림`(12-30). 행에 상태·담당 |
+| 배지 | 사이드바 Q talk 배지 그대로. 확인 필요에 «내가 담당이고 고객이 답을 기다리는 문의(읽었어도 · 답하면 빠짐 — 12-30)» 한 방 = 한 건 |
 | 알림 | 남에게 배정할 때만 앱 안·푸시 1통(메일 없음). 고객에게 나가는 것 0 |
 | 업무 연결 | 상태 팝오버에 «이 대화의 진행 중 업무 N건 · 해결해도 업무는 그대로». 자동 업무 생성은 2차 |
 | AI 앱 | `services/agent/registry.js` 건드리지 않음 |
+
+## 답했으면 빠진다 — `waiting_since` (2026-12-30 · Fable 설계 `DESIGN: READY`)
+> Irene: *"답변도 했는데. 그리고 왜 긴급이지?"* — 열린 날(11/25)로 세어 하루 뒤부터 늘 긴급이었고, 답해도 상태가 «응대 중» 이면 남았다.
+- 응대 상태는 그대로다(직원 글은 상태를 안 바꾼다). **«확인 필요»·왼쪽 «답할 문의» 에 드는 조건만** `open ∧ 담당 ∧ 고객이 답을 기다림` 으로 좁혔다.
+- `waiting_since` = 마지막 직원 답 뒤 첫 고객 글 시각. 답했으면 null. 날짜·긴급도(24h/3h)는 이것으로 센다. 판정은 `services/convWaiting.js` 한 곳 — 화면이 글을 보고 다시 판정하지 않는다.
+- 직원 답 = 고객에게 보이는 직원 글(담당이 아니어도, 나간 멤버의 옛 글도) ∨ 승인된 Cue 초안(승인 시각). 내부 메모·지운 글·안내줄·직원 전용 카드·Cue 자동 답은 답이 아니다.
+- 고객 글이 문의를 다시 열었으면 그 글부터 센다(«감사합니다» → 해결 → 새 글이 바로 긴급이 되지 않게). 손으로 연 방은 답 안 한 고객 글이 있을 때만 뜬다.
+- 답할 것 없는 마지막 고객 글(«감사합니다»)은 «● 응대 중» 칩 → «해결» 로 치운다.
+- 실시간: open 인 방에 새 글·글 지움·초안 승인이 있으면 `conversation:care` 를 다시 보낸다(`convCare.refreshWaiting` · 새 글은 `convBroadcast.emitConvWide` 한 문에서). 회귀 `dev-backend/scripts/checks/care-waiting.js`.
 
 ## DB
 ```sql
@@ -58,7 +67,7 @@ CREATE TABLE IF NOT EXISTS conversation_care (
 - 읽기: `GET /api/conversations/:businessId`(목록)·`GET /:businessId/:id`(상세)에 **`!req.scope.isClient` 일 때만** `care`(목록은 careFor 일괄, 없으면 null). 상세에 `open_task_count`(tasks.conversation_id = id, 열린 업무 — 기존 술어 헬퍼). projects.js 대화 응답에는 안 붙인다 — 화면이 id 로 합친다.
 - 실시간 `conversation:care` `{ conversation_id, care }` 를 **`emitConvWide` 로만**(`conv:`·`business:` 금지). 화면 QTalkPage 가 병합.
 - 알림: 남에게 배정할 때만 `notifyMany` 1통 — `eventKind:'mention'`, `titleSpec:{ feature:'chat', action:'chat_assigned', subject:'<배정한 사람> · <방 이름>' }`, `skipChannels:['email']`, 본문 없음, link `/talk?conv=<id>`. 카탈로그 `chat_assigned` ko/en.
-- 확인 필요(`routes/dashboard.js collectChats`, 단계 4): 같은 convIds 안에서 `open ∧ assignee=나 ∧ 안읽음 0` 을 같은 id `chat-<cid>` 로 더한다(한 방 = 한 건). `verb:'chat_open_inquiry'`, priority state_changed_at 24h↑ urgent / 3h↑ today / week. 미배정은 넣지 않음. COLLECT_LIMIT 은 합친 뒤 한 번.
+- 확인 필요(`routes/dashboard.js collectChats`, 단계 4): 같은 convIds 안에서 `open ∧ assignee=나 ∧ 안읽음 0 ∧ 답을 기다림` 을 같은 id `chat-<cid>` 로 더한다(한 방 = 한 건). `verb:'chat_open_inquiry'`, priority waiting_since 24h↑ urgent / 3h↑ today / week. 미배정은 넣지 않음. COLLECT_LIMIT 은 합친 뒤 한 번.
 
 ## 화면 (직원만 — 고객·게스트 화면 변화 0)
 - 새 파일 `pages/QTalk/CareChips.tsx`(칩 2개 + 팝오버) · `pages/QTalk/careList.ts`(`isMyOpenInquiry(conv, myId)`). ChatPanel 은 밴드2 삽입 몇 줄. LeftPanel 800줄 넘으면 세그먼트를 `LeftFilter.tsx` 로. 타입 `care?: { state: string; … } | null`(모르는 값은 글자 그대로 회색 칩).
@@ -69,7 +78,7 @@ CREATE TABLE IF NOT EXISTS conversation_care (
 - 좌측: [전체 | 안 읽음 N | 답할 문의 N] — 라벨 숫자 = 걸렀을 때 행 수(같은 함수), 지금 연 방은 남김, 빈 상태 «답할 문의가 없어요». 행에 [보류]/[해결] 태그, open 은 담당 이름/«미배정». 폰에서 세그먼트 3칸 한 줄인지 잰다(넘치면 가로 흘림).
 
 ## i18n (qtalk, ko/en)
-care.state.open 응대 중/Open · care.state.hold 보류/On hold · care.state.resolved 해결/Resolved · care.setState 응대 상태 정하기/Set status · care.assignee 담당 {{name}}/Owner: {{name}} · care.noAssignee 담당 없음/No owner · care.unassigned 미배정/Unassigned · care.takeIt 내가 맡기/Assign to me · care.joinHint 담당자는 이 대화의 참여자가 돼요/The owner is added to this conversation · care.reopenHint 고객이 다시 글을 쓰면 «응대 중» 으로 돌아와요/Reopens when the customer writes again · care.openTasks 이 대화의 진행 중 업무 {{count}}건 · 해결해도 업무는 그대로 남아요/{{count}} open task(s) from this conversation stay open · left.filterMine(N) 답할 문의 ({{count}})/To answer ({{count}}) · left.noMine 답할 문의가 없어요/Nothing to answer · 알림 chat_assigned «{{who}} 님이 대화 담당으로 지정했어요»/«{{who}} made you the owner of a conversation» · todo verb.chat_open_inquiry 응대 중인 문의/Open inquiry.
+care.state.open 응대 중/Open · care.state.hold 보류/On hold · care.state.resolved 해결/Resolved · care.setState 응대 상태 정하기/Set status · care.assignee 담당 {{name}}/Owner: {{name}} · care.noAssignee 담당 없음/No owner · care.unassigned 미배정/Unassigned · care.takeIt 내가 맡기/Assign to me · care.joinHint 담당자는 이 대화의 참여자가 돼요/The owner is added to this conversation · care.reopenHint 고객이 다시 글을 쓰면 «응대 중» 으로 돌아와요/Reopens when the customer writes again · care.openTasks 이 대화의 진행 중 업무 {{count}}건 · 해결해도 업무는 그대로 남아요/{{count}} open task(s) from this conversation stay open · left.filterMine(N) 답할 문의 ({{count}})/To answer ({{count}}) · left.noMine 답할 문의가 없어요/Nothing to answer · 알림 chat_assigned «{{who}} 님이 대화 담당으로 지정했어요»/«{{who}} made you the owner of a conversation» · todo verb.chat_open_inquiry 답을 기다리는 문의/Awaiting your reply.
 
 ## 구현 순서(커밋 단위)
 1. 테이블·모델·마이그레이션·convCare + 고객 글 3문 훅 + 정리 훅 3곳

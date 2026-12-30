@@ -18,6 +18,12 @@ async function supportRoomOwner(conv) {
 }
 
 async function emitConvWide(io, conv, event, payload) {
+  await emitWide(io, conv, event, payload);
+  // 새 글은 모두 이 문을 지난다 — 고객 글·직원 답이 «답을 기다리는 문의» 를 바꾸므로 응대 상태도 같이 알린다(직원에게만).
+  if (event === 'message:new') await require('./convCare').refreshWaiting(io, conv);
+}
+
+async function emitWide(io, conv, event, payload) {
   if (!io || !conv) return;
   // `user:` 방은 워크스페이스와 무관하게 모든 소켓이 든다 → 받는 창이 «다른 워크스페이스 사건» 인지 알 수 있게
   //   워크스페이스 id 를 싣는다(2026-12-07 — 다른 워크스페이스 채팅 알림이 두 장 뜨던 것). 받는 사람 목록은 그대로.
