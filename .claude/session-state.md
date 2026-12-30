@@ -1,3 +1,9 @@
+### 답 기다림 — lab 글 끝맺음을 이 모양으로 업무 글 57편에 넣어도 될까요? (방 73225b50 · 2026-12-30 · [Opus] · 문구 검토 [Fable])
+- 끝난 것(D151): 규칙 `docs/marketing/lab/README.md` · 날짜와 원고 검사 `scripts/content-supply/lab.js`(금요일 보고가 부름) · lab 원고 2편 1,200자 이상 · planq.kr → lab 링크 표식(다음 배포)
+- 끝맺음 파일 `docs/marketing/lab/planq-lab-ending.php` 는 워드프레스에 **아직 안 넣음** — 이 서버에 lab 열쇠가 없다. /start-call 이 운영에 나간 뒤에 넣는다
+- 답이 오면: 범위(업무 글만 / 전부 / 고칠 것)를 파일에 반영 → `https://planq.kr/start-call/` 이 홈으로 안 튕기는지 확인 → 넣는 순서를 이 방에서 안내 → README 5절 «볼 것 셋» 을 공개 화면으로 확인
+- lab 글을 자동으로 만들던 곳은 못 찾음(PlanQ 서버·상황판 정기 일·클로드 예약에 없음, 앞날 예약 글도 안 보임). 다음 lab 글 2027-01-13, 원고 `scene/blog/01`
+
 ### Drive 에서 고치거나 지운 것 반영 — 켜기 전 남은 일 (방 acd2d975 · 2026-12-30 · [Opus] · Fable 완료 검증 PASS)
 - 코드 끝(시간 제한 · md5 없는 지움 보류 · 휴지통 실패 다시 시도 · 웹훅 빠짐 보완). 정본 `docs/GDRIVE_FINDER_EDIT_SYNC_DESIGN.md` §7. 운영 반영은 다음 배포 때(꺼진 채)
 - 운영 숫자: 산 미러 66 · 쌍둥이 8 · 문서 그림 35 → 실제 반영될 행 31
