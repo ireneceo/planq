@@ -37,14 +37,19 @@ async function buildOwnership(businessId, userId, accounts) {
 }
 
 // 호출부의 계정 id 집합으로 귀속 술어만 — 목록은 accessibleAccountIds(is_active 안 봄)로 부른다.
+//   ★ 꺼 둔 메일함은 할 일이 아니다(2026-12-30 fb#485) — 확인필요·메뉴 배지(mailTodoScope)는 켜진 것만 세는데
+//     Q mail «답변 필요» 탭만 꺼진 메일함을 계속 세서 숫자가 갈렸다. 지난 메일은 «전체»·검색에 그대로 있다.
 async function ownershipWhereFor(businessId, userId, accountIds) {
   const ids = (accountIds || []).map(Number).filter(Boolean);
   if (!ids.length) return null;
   const accounts = await EmailAccount.findAll({
-    where: { business_id: businessId, id: { [Op.in]: ids } },
+    where: { business_id: businessId, id: { [Op.in]: ids }, is_active: true },
     attributes: ['id', 'owner_user_id', 'responsible_user_id'], raw: true,
   });
-  return (await buildOwnership(businessId, userId, accounts)).where;
+  // 켜진 것이 하나도 없으면 «조건 없음»(null = 전부) 이 아니라 «0건» 이다
+  const on = { account_id: { [Op.in]: accounts.length ? accounts.map((a) => a.id) : [0] } };
+  const { where: own } = await buildOwnership(businessId, userId, accounts);
+  return own ? { [Op.and]: [on, own] } : on;
 }
 
 // Q mail 목록·일괄 처리가 함께 부르는 한 곳 — «답변 필요» 폴더(검색어 없을 때)만 귀속으로 좁힌다.

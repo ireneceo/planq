@@ -78,6 +78,7 @@ import { keepaliveJson } from '../../services/keepaliveFetch';
 import { promoteInboxItem, promoteErrorKey } from '../../services/sale';
 import { readComposeIntent, returnAfterCompose } from './composeReturn';
 import { goMainOr } from '../../components/Common/PopoutBridge';
+import { MailNoAccountEmpty, useNoMailAccount } from './MailNoAccount';
 import { launchDockTool } from '../../components/Common/RightDock';
 import { canOpenSeparateWindow } from '../../utils/popout';
 import { useMailClientAdd, openClientTab } from './useMailClientAdd';
@@ -160,8 +161,6 @@ import {
   DetailScroll,
   MetaChip, ClientBadge, ClientBadgeKind, ClientBadgeName, ClientBadgeStage,
   NewLabelInput,
-  NoAcctBtn,
-  NoAcctHint,
   ReplyBar,
   SearchClear,
   SearchIcon,
@@ -880,7 +879,8 @@ const MailPage: React.FC = () => {
 
   // 메일 계정 목록 (회사/개인 그룹 + unread)
   const noMailAccount = accountsReady && accounts.length === 0;
-  const openMailAccounts = () => goMainOr('/business/settings/mail-accounts', navigate);
+  const noAcct = useNoMailAccount(businessId, noMailAccount);   // 안 연결 / 내가 꺼 둠 을 가른다
+  const openMailAccounts = () => goMainOr(noAcct.to, navigate);
   const loadAccounts = useCallback(async () => {
     if (!businessId) return;
     try {
@@ -2875,18 +2875,9 @@ const MailPage: React.FC = () => {
               <Spinner />
               {t('loading', { defaultValue: '불러오는 중…' }) as string}
             </Loading>
-          ) : (noMailAccount && !qDebounced) ? (
-            /* 운영 #55 — 연결된 메일 계정이 없을 때: 어디서·어떻게 가져오는지 명확히 안내 + 연결 CTA */
-            <EmptyList>
-              <EmptyIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <path d="M22 6l-10 7L2 6" /><rect x="2" y="4" width="20" height="16" rx="2" />
-              </EmptyIcon>
-              <EmptyText>{t('noAccount.title', { defaultValue: '아직 연결된 메일 계정이 없어요' }) as string}</EmptyText>
-              <NoAcctHint>{t('noAccount.desc', { defaultValue: 'Gmail 또는 IMAP 메일 계정을 연결하면 Q mail에서 받은 메일을 함께 보고 답장할 수 있어요. 여러 계정을 연결하면 주소별로도 볼 수 있어요.' }) as string}</NoAcctHint>
-              <NoAcctBtn type="button" onClick={openMailAccounts}>
-                {t('noAccount.cta', { defaultValue: '메일 계정 연결하기' }) as string}
-              </NoAcctBtn>
-            </EmptyList>
+          ) : (noMailAccount && !qDebounced && threads.length === 0) ? (
+            /* 운영 #55 연결 안내 · 꺼 둔 메일함이면 «다시 켜기» — 지난 메일이 있으면 목록을 그대로 보인다(2026-12-30) */
+            <MailNoAccountEmpty info={noAcct} onOpen={openMailAccounts} />
           ) : threads.length === 0 ? (
             <EmptyList>
               <EmptyIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -3120,11 +3111,11 @@ const MailPage: React.FC = () => {
                   <rect x="2" y="4" width="20" height="16" rx="2" /><path d="M22 6l-10 7L2 6" />
                 </svg>
               )}
-              title={t(noMailAccount ? 'noAccount.title' : 'empty.title') as string}
+              title={noMailAccount ? noAcct.title : t('empty.title') as string}
               /* #204 — 좁은 화면에는 "왼쪽 목록" 이 없다(리스트가 오버레이 드로어). 문구가 거짓이 되지 않도록 뷰포트별로 나눈다. */
-              description={noMailAccount ? t('noAccount.desc') as string
+              description={noMailAccount ? noAcct.desc
                 : `${t('empty.line1') as string}\n${t(viewportNarrow ? 'empty.line2Narrow' : 'empty.line2') as string}`}
-              ctaLabel={noMailAccount ? t('noAccount.cta') as string : accounts.length > 0 ? t('compose.new') as string : undefined}
+              ctaLabel={noMailAccount ? noAcct.cta : accounts.length > 0 ? t('compose.new') as string : undefined}
               onCta={noMailAccount ? openMailAccounts : openNewCompose}
             />
           ) : (

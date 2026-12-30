@@ -10,7 +10,7 @@ import DetailDrawer from '../../components/Common/DetailDrawer';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { fetchMembers } from '../../services/memberList';
 import {
-  listEmailAccounts, updateEmailAccount, deleteEmailAccount,
+  listEmailAccounts, updateEmailAccount,
   testEmailAccount, setDefaultEmailAccount, syncNowEmailAccount,
   type EmailAccountRow,
 } from '../../services/mail';
@@ -23,10 +23,11 @@ import MailAliasSection from './MailAliasSection';
 import MailExtraFoldersSection from './MailExtraFoldersSection';
 import MailDomainRuleSection from './MailDomainRuleSection';
 import MailAuthDiagSection from './MailAuthDiagSection';
-import MailAccountEditForm, { ActionBtn, PrimaryBtn, AddBtn } from './MailAccountEditForm';
+import MailAccountEditForm, { ActionBtn, PrimaryBtn } from './MailAccountEditForm';
 import MailResponsibleSection, { type MailMemberOption } from './MailResponsibleSection';
 import MailViewersSection from './MailViewersSection';
 import MailDisplayNameSection from './MailDisplayNameSection';
+import { MailPowerOffDialog, MailPowerOffNote } from './MailPowerSection';
 import { displayName, type NameLocalizable } from '../../utils/displayName';
 import { useSettingsHeaderAction } from './settingsHeaderAction';
 import { formatDay } from '../../utils/dateFormat';
@@ -68,7 +69,7 @@ const EmailAccountSettings: React.FC = () => {
   const [accounts, setAccounts] = useState<EmailAccountRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<EmailAccountRow | 'new' | null>(null);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [powerOffId, setPowerOffId] = useState<number | null>(null);
   const [testingId, setTestingId] = useState<number | null>(null);
   const [testResult, setTestResult] = useState<Record<number, { ok: boolean; error: string | null; error_code?: string | null; imap_ok?: boolean; smtp_ok?: boolean | null; smtp_error?: string | null }>>({});
 
@@ -162,12 +163,9 @@ const EmailAccountSettings: React.FC = () => {
     } catch (_) { /* skip */ }
   };
 
-  const handleDelete = async (id: number) => {
-    try {
-      await deleteEmailAccount(businessId, id);
-      await load();
-      setDeletingId(null);
-    } catch (_) { /* skip */ }
+  // 끄기 확인창의 [책임자 정하기] — 이 카드의 «이 주소 책임자» 칸으로
+  const goResponsible = (id: number) => {
+    window.setTimeout(() => document.querySelector(`[data-testid="mail-responsible-${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120);
   };
 
   const formatLastSync = (iso: string | null): string => {
@@ -220,8 +218,8 @@ const EmailAccountSettings: React.FC = () => {
             {!acc.is_personal && acc.can_view === false && (
               <PersonalBadge data-testid={`mail-not-visible-${acc.id}`}>{t('viewers.notVisibleToMe') as string}</PersonalBadge>
             )}
-            {!acc.is_active && <InactiveBadge>{t('settings.inactive', '비활성') as string}</InactiveBadge>}
-            {acc.needs_reconnect && <ErrorBadge>{t('settings.needsReconnect') as string}</ErrorBadge>}
+            {!acc.is_active && <PersonalBadge data-testid={`mail-off-badge-${acc.id}`}>{t('settings.inactive') as string}</PersonalBadge>}
+            {acc.is_active && acc.needs_reconnect && <ErrorBadge>{t('settings.needsReconnect') as string}</ErrorBadge>}
             {/* 자동 접수 확인 — 켜져 있는 동안 상시 표시(외부 발송 규칙) · 자동으로 꺼졌으면 경고 */}
             {acc.auto_ack?.enabled && <DefaultBadge data-testid={`mail-autoack-badge-${acc.id}`}>{t('autoAck.badgeOn') as string}</DefaultBadge>}
             {!acc.auto_ack?.enabled && acc.auto_ack?.off_reason && !(acc.auto_ack.off_reason === 'account_off' && !acc.is_active) && <ErrorBadge data-testid={`mail-autoack-badge-${acc.id}`}>{t('autoAck.badgeAutoOff') as string}</ErrorBadge>}
@@ -237,9 +235,9 @@ const EmailAccountSettings: React.FC = () => {
             <MetaItem>{t('settings.lastSync', '마지막 동기화') as string}: {formatLastSync(acc.last_sync_at)}</MetaItem>
             {acc.fail_count > 0 && <ErrorBadge>{t('settings.failCount', '{{n}}회 실패', { n: acc.fail_count }) as string}</ErrorBadge>}
           </MetaRow>
-          {acc.last_sync_error && <ErrorMsg>⚠️ {acc.last_sync_error}</ErrorMsg>}
+          {acc.is_active && acc.last_sync_error && <ErrorMsg>⚠️ {acc.last_sync_error}</ErrorMsg>}
           {/* 재인증 안내 — 판정은 서버(needs_reconnect) 단일 원천. 근거: services/emailAccountHealth.js */}
-          {acc.needs_reconnect && (
+          {acc.is_active && acc.needs_reconnect && (
             <FixHint>
               {acc.reauth_kind === 'oauth'
                 // 원클릭 재연결은 구글 앱 심사 통과 전까지 막혀 있다. 그 상태에서 "다시 연결하세요" 라고만
@@ -290,12 +288,12 @@ const EmailAccountSettings: React.FC = () => {
             {testingId === acc.id ? t('settings.testing', '테스트 중...') as string : t('settings.test', '연결 테스트') as string}
           </ActionBtn>
           )}
-          {!acc.is_default && !acc.is_personal && canDo(acc, 'set_default') && (
+          {acc.is_active && !acc.is_default && !acc.is_personal && canDo(acc, 'set_default') && (
             <ActionBtn type="button" onClick={() => handleSetDefault(acc.id)}>
               {t('settings.setDefault', '기본으로') as string}
             </ActionBtn>
           )}
-          {canDo(acc, 'sync') && (
+          {acc.is_active && canDo(acc, 'sync') && (
           <ActionBtn type="button" onClick={() => handleSyncNow(acc.id)}>
             {t('settings.syncNow', '지금 동기화') as string}
           </ActionBtn>
@@ -313,10 +311,11 @@ const EmailAccountSettings: React.FC = () => {
                 : t('settings.toPersonal', '개인으로 전환') as string}
             </ActionBtn>
           )}
-          {canDo(acc, 'deactivate') && (
-          <DangerActionBtn type="button" onClick={() => setDeletingId(acc.id)}>
-            {t('settings.deactivate', '비활성화') as string}
-          </DangerActionBtn>
+          {/* 다시 켜기는 카드 본문(MailPowerOffNote) — 끈 뒤의 안내와 한자리에 */}
+          {acc.is_active && canDo(acc, 'deactivate') && (
+          <ActionBtn type="button" onClick={() => setPowerOffId(acc.id)} data-testid={`mail-power-off-${acc.id}`}>
+            {t('power.off') as string}
+          </ActionBtn>
           )}
           {/* 아무것도 바꿀 수 없는 메일함 — 버튼 대신 «보기만» 한 줄(눌러 보고 403 을 받지 않게) */}
           {/* 담당(책임자)은 일부만 — 무엇이 닫혀 있는지 한 줄로(2026-12-21 결정 A) */}
@@ -333,6 +332,7 @@ const EmailAccountSettings: React.FC = () => {
           (1600px 화면 실측: 카드 920px 중 내용이 455px, 오른쪽 380px 공백).
           Irene: "버튼들 있는 아래에 내용이 안 나오고 우측에 여백이 너무 많이 생겨".
           카드 직계 자식으로 내려 **전체 폭**을 쓰게 한다. */}
+        {!acc.is_active ? <MailPowerOffNote account={acc} businessId={businessId} onDone={load} /> : (<>
         {/* 회사 공용 메일함 책임자 — 개인 메일함에는 없다 */}
         {/* 공용 메일함 «볼 수 있는 사람» — «누가 맡나» 보다 먼저 */}
         {!acc.is_personal && (
@@ -440,6 +440,7 @@ const EmailAccountSettings: React.FC = () => {
           initialEnabled={acc.signature_enabled !== false}
         />
         )}
+        </>)}
     </AccountCard>
   );
 
@@ -485,7 +486,7 @@ const EmailAccountSettings: React.FC = () => {
       <Hint>{GMAIL_ONECLICK_ENABLED
         ? t('settings.hintOauth', 'Gmail 은 "Gmail 로 연결"(원클릭) 또는 앱 비밀번호로 연결할 수 있어요. 원클릭 연결이 안 되면 계정 추가에서 앱 비밀번호 방식을 사용하세요.') as string
         : t('settings.hintAppPassword', 'Gmail·Outlook·Naver 등은 "계정 추가"에서 서비스를 고르면 앱 비밀번호 연결 방법을 단계별로 안내해요. 회사 메일은 "직접 입력"으로 서버 정보를 넣으면 됩니다.') as string}</Hint>
-      <Hint>{t('settings.hintNewMailOnly', '연결한 시점 이후에 도착한 새 메일부터 수신됩니다. 과거 메일은 가져오지 않아요.') as string}</Hint>
+      <Hint>{t('settings.hintNewMailOnly', '연결하면 최근 30일 메일(최대 300통)을 알림 없이 가져오고, 그 뒤로는 새 메일을 받습니다.') as string}</Hint>
       {connErr && <ConnErr>{connErr}</ConnErr>}
       {gmailError && (
         <ConnErr>
@@ -533,19 +534,10 @@ const EmailAccountSettings: React.FC = () => {
         )}
       </DetailDrawer>
 
-      {/* 삭제 확인 */}
-      {deletingId !== null && (
-        <ConfirmBackdrop onClick={() => setDeletingId(null)}>
-          <ConfirmCard onClick={e => e.stopPropagation()}>
-            <ConfirmTitle>{t('settings.confirmDeactivate', '계정을 비활성화할까요?') as string}</ConfirmTitle>
-            <ConfirmDesc>{t('settings.confirmDeactivateDesc', '메일 동기화가 중단되지만 기존 메일은 보존됩니다.') as string}</ConfirmDesc>
-            <ConfirmActions>
-              <ActionBtn type="button" onClick={() => setDeletingId(null)}>{t('settings.cancel', '취소') as string}</ActionBtn>
-              <DangerBtn type="button" onClick={() => handleDelete(deletingId)}>{t('settings.deactivate', '비활성화') as string}</DangerBtn>
-            </ConfirmActions>
-          </ConfirmCard>
-        </ConfirmBackdrop>
-      )}
+      <MailPowerOffDialog
+        account={accounts.find(a => a.id === powerOffId) || null} businessId={businessId}
+        onClose={() => setPowerOffId(null)} onDone={load} onPickResponsible={goResponsible}
+      />
 
       {/* 우리 도메인 — 워크스페이스 단위 수신 인식 규칙. 계정별 별칭(발신)과 다른 축이라 밖에 둔다. */}
       {!personalView && (
@@ -638,10 +630,6 @@ const DefaultBadge = styled.span`
   font-size: 0.6875rem; font-weight: 700; padding: 2px 8px;
   background: #CCFBF1; color: #0F766E; border-radius: 12px;
 `;
-const InactiveBadge = styled.span`
-  font-size: 0.6875rem; font-weight: 700; padding: 2px 8px;
-  background: #FEE2E2; color: #B91C1C; border-radius: 12px;
-`;
 const DisplayName = styled.div`font-size: 0.8125rem; color: #475569;`;
 const MetaRow = styled.div`display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px;`;
 const MetaItem = styled.span`font-size: 0.6875rem; color: #94A3B8;`;
@@ -655,27 +643,3 @@ const ReconnectRow = styled.div`margin-top: 8px;`;
 const TestSuccess = styled.div`font-size: 0.75rem; color: #0F766E; font-weight: 600; margin-top: 6px;`;
 const TestError = styled.div`font-size: 0.75rem; color: #B91C1C; font-weight: 600; margin-top: 6px;`;
 const CardActions = styled.div`display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-start;`;
-const DangerActionBtn = styled(ActionBtn)`
-  color: #B91C1C; border-color: #FECACA;
-  &:hover:not(:disabled) { background: #FEF2F2; border-color: #FCA5A5; color: #991B1B; }
-`;
-const DangerBtn = styled(AddBtn)`
-  background: #EF4444;
-  &:hover { background: #DC2626; }
-`;
-// 모달 (DetailDrawer)
-// confirm modal
-const ConfirmBackdrop = styled.div`
-  position: fixed; inset: var(--pq-popup-top, 0px) 0 0; z-index: 9000;
-  background: rgba(15,23,42,0.5);
-  display: flex; align-items: center; justify-content: center; padding: 16px;
-`;
-const ConfirmCard = styled.div`
-  background: #FFFFFF; border-radius: 12px;
-  padding: 20px; max-width: 420px; width: 100%;
-  display: flex; flex-direction: column; gap: 12px;
-  box-shadow: 0 12px 40px rgba(15,23,42,0.2);
-`;
-const ConfirmTitle = styled.div`font-size: 0.9375rem; font-weight: 700; color: #0F172A;`;
-const ConfirmDesc = styled.div`font-size: 0.75rem; color: #64748B; line-height: 1.5;`;
-const ConfirmActions = styled.div`display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px;`;

@@ -25,7 +25,7 @@
     "emptyTitle": "No mail accounts registered",
     "emptyDesc": "Register Gmail · Outlook · company mail or any IMAP/SMTP account",
     "default": "Default",
-    "inactive": "Inactive",
+    "inactive": "Off",
     "lastSync": "Last sync",
     "neverSynced": "Not synced yet",
     "justNow": "Just now",
@@ -39,12 +39,9 @@
     "setDefault": "Set default",
     "syncNow": "Sync now",
     "edit": "Edit",
-    "deactivate": "Deactivate",
     "save": "Save",
     "saving": "Saving...",
     "cancel": "Cancel",
-    "confirmDeactivate": "Deactivate this account?",
-    "confirmDeactivateDesc": "Mail sync will stop but existing mail will be preserved.",
     "preset": "Service",
     "gmailHint": "If using Gmail 2FA, you'll need an \"App password\" (Google Account → Security → App passwords)",
     "icloudHint": "iCloud requires an \"App-specific password\" (Apple ID → Security)",
@@ -142,7 +139,7 @@
     "scopeNotePersonal": "Personal mailbox — visible only to you.",
     "connectFailed": "Could not start Gmail connection. Please try again shortly.",
     "hintOauth": "For Gmail, use \"Connect with Gmail\" (one click) or an app password. If one-click does not work, add the account with an app password.",
-    "hintNewMailOnly": "Only new mail received after connecting will appear. Past mail is not imported.",
+    "hintNewMailOnly": "Connecting brings in the last 30 days of mail (up to 300 messages) without notifications, then new mail as it arrives.",
     "fixAuthGmail": "Gmail requires an app password — open Edit and enter the app password again.",
     "fixAuthGeneric": "Open Edit and re-enter the username and password.",
     "err": {
@@ -1144,7 +1141,7 @@
   },
   "responsible": {
     "title": "Person in charge of this address",
-    "desc": "When set, reply-needed mail to this address appears only in that person's Inbox. Everyone can still read the mailbox. (A per-mail \"Reply owner\" takes priority.)",
+    "desc": "When set, reply-needed mail to this address appears only in that person's Inbox. Everyone else, including owners and admins, can read the mailbox but won't get it as a to-do. (A per-mail \"Reply owner\" takes priority.)",
     "none": "Not set — shown to everyone",
     "chip": "In charge: {{name}}"
   },
@@ -1296,5 +1293,31 @@
     "dismissed": "We won’t suggest “{{name}}” for this again.",
     "undo": "Undo",
     "failed": "Couldn’t save. Please try again in a moment."
+  },
+  "power": {
+    "off": "Turn off mailbox",
+    "on": "Turn back on",
+    "working": "Saving…",
+    "offTitle": "Turn off this mailbox?",
+    "effectReceive": "New mail stops coming in, and so do new-mail notifications.",
+    "effectTodo": "Its mail is removed from Inbox and from Reply needed in Q Mail.",
+    "effectKeep": "Past mail stays in All mail, and you can turn the mailbox back on anytime.",
+    "insteadTitle": "Other ways to cut the noise",
+    "assignTitle": "Put someone in charge",
+    "assignTeam": "Set a \"Person in charge of this address\" and reply-needed mail appears only in that person's Inbox. Everyone else, including owners and admins, can still read it.",
+    "assignPersonal": "If someone else handles the replies, use [Make company-shared], then choose who can see it and who is in charge. From then on, reply-needed mail is a to-do only for that person and you can still read it. People you add can also see past mail.",
+    "assignGo": "Choose a person",
+    "muteTitle": "Turn off notifications only",
+    "muteDesc": "Set this address to receive no notifications. Mail that needs a reply still shows up in Inbox.",
+    "muteGo": "Open notification settings",
+    "why": "Q Mail separates mail that needs a reply from mail you only need to check, so you spend less time opening messages one by one. It also links mail to clients and projects, suggests tasks, and drafts replies with Cue.",
+    "offNote": "This mailbox is off. New mail isn't received and nothing appears in Inbox or notifications. You can still find past mail in All mail.",
+    "onHint": "Turning it back on brings in the last 30 days of mail without notifications. Only mail from the last 14 days that needs a reply goes to Reply needed.",
+    "failed": "Couldn't save the change. Please try again in a moment."
+  },
+  "mailboxOff": {
+    "title": "Your mailbox is turned off",
+    "desc": "New mail isn't coming in. Past mail is still in All mail. Turn it back on to see mail that needs a reply separated from mail you only need to check.",
+    "cta": "Turn mailbox back on"
   }
 }

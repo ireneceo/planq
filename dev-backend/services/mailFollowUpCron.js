@@ -159,11 +159,12 @@ async function runMailFollowUpCron(now = new Date(), ioApp = null) {
   }
   // 팔로우한 사람 ∩ 지금 그 메일함을 볼 수 있는 사람 — 명단에서 빠져도 팔로우 행은 남으므로(설계 §2.1) 보내기 직전에 거른다
   //   (2026-12-19 Fable 게이트 비차단 1 — 제목·상대 주소가 명단 밖 사람에게 가던 길). 판정은 mailViewers 한 곳.
+  //   ★ 꺼 둔 메일함은 뺀다(2026-12-30) — 받기가 멈춰 답장이 와도 모르므로 «답장 없음» 은 거짓 알림이다.
   const viewersByAccount = new Map();
   {
     const { EmailAccount } = require('../models');
     const accIds = [...new Set(dueItems.map((it) => it.thread.account_id))];
-    const accs = await EmailAccount.findAll({ where: { id: accIds }, attributes: ['id', 'business_id', 'owner_user_id', 'viewer_mode'], raw: true });
+    const accs = await EmailAccount.findAll({ where: { id: accIds, is_active: true }, attributes: ['id', 'business_id', 'owner_user_id', 'viewer_mode'], raw: true });
     const MV = require('./mailViewers');
     for (const a of accs) viewersByAccount.set(a.id, new Set((await MV.viewerIdsOf(a.business_id, a)).map((v) => Number(v.user_id))));
   }

@@ -49,8 +49,7 @@ const canTendAccount = async (req, acc) => canManageAccount(req, acc) || steward
 //     공용으로 바꾸면 **그 사람의 메일함 전체 이력**이 팀 전원에게 열린다 — 동의 없이 사적 메일을 여는 문이었다.
 //     잘못 등록된 회사 메일(help@ 사례)은 관리자가 끄고 공용으로 새로 연결한다(주인이 직접 공용으로 바꾸는 것은
 //     주인이 관리자일 때만 — 일반 멤버의 scope:'team' 은 종전대로 admin_required).
-//     · 자격증명(비밀번호·호스트·사용자명) 편집 불가 — 관리자가 남의 사서함을 가로챌 수 없다
-//     · 남의 개인 계정을 자기 개인(scope='personal')으로 가져오는 것도 불가
+//     · 자격증명(비밀번호·호스트·사용자명) 편집 불가(사서함 가로채기) · 남의 개인 계정을 자기 개인(scope='personal')으로 가져오는 것도 불가
 //     · GET 목록은 그대로 — 누가 어떤 개인 메일을 연결했는지 노출하지 않는다
 const ADMIN_REMEDIATION_FIELDS = ['is_active'];
 
@@ -79,7 +78,7 @@ async function findAccountForMutation(req, { allowRemediation = true } = {}) {
 // IMAP 자격 검증(services/email_credentials) · 응답 모양(emailAccountView — 비밀번호 없음) · 자동 회신 수·저장 검사(mailAutoAck §7.1)
 const { normalizeImapPassword, verifyImapCredentials, verifySmtpCredentials, verifyImapAllowingPop3, findImapHost } = require('../services/email_credentials');
 const { deriveSmtpHost } = require('../services/emailSend');
-const { serializeAccount } = require('../services/emailAccountView');
+const { serializeAccount } = require('../services/emailAccountView'); const { applyPower, afterPower } = require('../services/mailAccountPower');
 const { sentCounts: autoAckSentCounts, patchFromBody: autoAckPatch, offWithAccount: autoAckOffWithAccount } = require('../services/mailAutoAck');
 
 const { serializeExtraFolders, extraFoldersByAccount } = require('../services/mailExtraFolders');
@@ -111,7 +110,6 @@ router.post('/:businessId/email-accounts', authenticateToken, checkBusinessAcces
     const scope = b.scope === 'personal' ? 'personal' : 'team';
     if (scope === 'team' && !isAdmin(req)) return errorResponse(res, 'admin_required', 403);
     const ownerUserId = scope === 'personal' ? req.user.id : null;
-    // 필수 검증
     const email = String(b.email || '').trim().toLowerCase();
     if (!/^[^@]+@[^@]+\.[^@]+$/.test(email)) return errorResponse(res, 'invalid_email', 400);
     if (!b.imap_host || !b.imap_username || !b.imap_password) {
@@ -254,7 +252,7 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
       patch.smtp_password_encrypted = encrypt(normalizeImapPassword(b.smtp_host || acc.smtp_host || b.imap_host || acc.imap_host, b.smtp_password));
     }
     if (b.smtp_tls !== undefined) patch.smtp_tls = !!b.smtp_tls;
-    if (b.is_active !== undefined) patch.is_active = !!b.is_active;
+    if (b.is_active !== undefined) { patch.is_active = !!b.is_active; applyPower(acc, patch); }   // 끄기·다시 켜기 = services/mailAccountPower
     // #207 — 알림 범위 (전체 / 확인권장+답변필요 / 답변필요만). 계정 속성이라 여기서 저장한다.
     if (b.notify_scope !== undefined) {
       const allowed = ['all', 'recommended', 'reply_only'];
@@ -317,7 +315,7 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
     // 메일함을 끄면 자동 접수 확인도 끈다(사유 account_off) — 다시 켜도 저절로 켜지지 않는다
     const ackOffAudit = autoAckOffWithAccount({ acc, patch, userId: req.user.id });
     const prevOwner = acc.owner_user_id;
-    const prevResponsible = acc.responsible_user_id ?? null;
+    const prevResponsible = acc.responsible_user_id ?? null; const wasActive = acc.is_active;
     await acc.update(patch);
     // 개인 → 공용: «고른 사람만 = 바꾼 사람» 으로 시작 · 공용 → 개인: 명단 행 정리 (services/mailViewers)
     if ('owner_user_id' in patch && (prevOwner == null) !== (acc.owner_user_id == null)) {
@@ -325,7 +323,7 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
       if (acc.owner_user_id == null) await MV.startAsList(acc, req.user.id);
       else await MV.clearForPersonal(acc);
     }
-    if (ackOffAudit) await ackOffAudit();
+    if (ackOffAudit) await ackOffAudit(); afterPower(req, acc, wasActive);
     await createAuditLog({
       userId: req.user.id, businessId: req.params.businessId,
       // 관리자가 남의 개인 계정을 교정한 경우는 별도 action — 감사에서 구분되어야 한다
@@ -338,7 +336,7 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
           ? { auto_ack_enabled: ackPrev.enabled, auto_ack_body_ko_len: ackPrev.ko.length, auto_ack_body_en_len: ackPrev.en.length } : {}),
       },
       newValue: { fields: Object.keys(patch), ...(remediation ? { owner_user_id: acc.owner_user_id } : {}),
-        ...('responsible_user_id' in patch ? { responsible_user_id: acc.responsible_user_id ?? null } : {}),
+        ...('responsible_user_id' in patch ? { responsible_user_id: acc.responsible_user_id ?? null } : {}), ...('is_active' in patch ? { is_active: acc.is_active } : {}),
         ...(('auto_ack_enabled' in patch || 'auto_ack_body_ko' in patch || 'auto_ack_body_en' in patch)
           ? { auto_ack_enabled: !!acc.auto_ack_enabled,
             auto_ack_body_ko_changed: (acc.auto_ack_body_ko || '') !== ackPrev.ko, auto_ack_body_ko_len: (acc.auto_ack_body_ko || '').length,
@@ -367,7 +365,8 @@ router.delete('/:businessId/email-accounts/:id', authenticateToken, checkBusines
     if (!remediation && !canManageAccount(req, acc)) return errorResponse(res, 'forbidden', 403);
     const delPatch = { is_active: false };
     const ackOffAuditDel = autoAckOffWithAccount({ acc, patch: delPatch, userId: req.user.id });
-    await acc.update(delPatch);
+    const wasActiveDel = acc.is_active; await acc.update(delPatch);
+    afterPower(req, acc, wasActiveDel);
     if (ackOffAuditDel) await ackOffAuditDel();
     await createAuditLog({
       userId: req.user.id, businessId: req.params.businessId,

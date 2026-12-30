@@ -1077,6 +1077,10 @@ async function ingestMessage(ctx, { r, uid, box, role = 'inbox', isBackfill: fir
     });
     // 백필(과거 메일)은 읽기만 — 이미 다른 데서 처리했을 가능성이 높다.
     if (isNew && isBackfill) triageFields.reply_needed_reason = 'backfill';
+    // 진행 중이던 대화에 «지난 메일» 로 들어온 더 새로운 답장(메일함을 껐다 켠 사이 온 것 · 2026-12-30) — 여기서 표시하지 않으면
+    //   스레드에 남은 옛 이유(replied·dismissed)가 최근 14일 재판정(promoteBackfillReplies)을 막아 «답변 필요» 에 영영 안 오른다.
+    else if (isBackfill && !thread.reply_needed && !tr.rule_applied && thread.last_message_at
+      && new Date(msgAt).getTime() > new Date(thread.last_message_at).getTime()) triageFields.reply_needed_reason = 'backfill';
     // 사칭 경고(격리 아님) — 스레드 배지. 여러 메시지면 가장 센 것(사람이 풀어 준 표시는 유지).
     if (impersonation) triageFields.impersonation = require('./mailImpersonation').mergeLevels(thread.impersonation, impersonation);
   } catch (e) { console.warn('[emailTriage]', e.message); }

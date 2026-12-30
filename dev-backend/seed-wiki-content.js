@@ -1398,6 +1398,12 @@ const ARTICLES = [
       // 2026-11-19 — 메일 서버 접속 허용 요청서
       note('메일 서버가 «응답 없음» 이면 그 회사 메일 서버가 PlanQ 서버 접속을 막고 있는 경우가 많습니다. 등록 화면·[연결 테스트] 결과 아래 **접속 허용 요청서**(PlanQ 서버 IP·포트·서버 주소, 한/영)를 복사하거나 메일 앱으로 열어 메일 관리자에게 보내고, 열어 주면 **다시 확인** 을 누르세요. PlanQ 가 대신 보내지는 않습니다.',
         'If the mail server shows "no response", that company\'s mail server is often blocking PlanQ\'s server. Below the form or the [Test connection] result, copy the **access request** (PlanQ server IP, ports and server address, in Korean/English) or open it in your mail app, send it to your mail admin, and press **Check again** once they open it. PlanQ does not send it for you.'),
+      // 2026-12-30 — 메일함 끄기·다시 켜기
+      h('메일을 PlanQ 에서 쓰지 않으려면', 'If you do not want to use mail in PlanQ'),
+      s('메일 계정 카드의 **[메일함 끄기]** 를 누릅니다. 새 메일을 받지 않고, 확인 필요와 알림에도 나오지 않습니다. 지난 메일은 Q Mail «전체» 에 그대로 남습니다.', 'Press **[Turn off mailbox]** on the mail account card. New mail stops coming in, and nothing appears in Inbox or notifications. Past mail stays in All mail in Q Mail.'),
+      s('같은 카드의 **[다시 켜기]** 로 언제든 되돌립니다. 최근 30일 메일을 알림 없이 가져오고, 최근 14일 안에 답할 메일만 «답변 필요» 에 올립니다.', 'Press **[Turn back on]** on the same card anytime. The last 30 days of mail come in without notifications, and only mail from the last 14 days that needs a reply goes to Reply needed.'),
+      s('답장을 맡은 사람이 따로 있으면 끄는 대신 회사 공용 메일함에 «이 주소 책임자» 를 정하세요. 답변 필요 메일은 책임자의 확인 필요에만 뜨고, 대표·관리자를 포함한 나머지 사람은 보기만 합니다.', 'If someone else handles the replies, set a "Person in charge of this address" on the shared mailbox instead of turning it off. Reply-needed mail appears only in that person\'s Inbox; everyone else, including owners and admins, can still read it.'),
+      s('알림만 끄려면 설정 → 알림에서 그 주소를 «받지 않음» 으로 바꿉니다.', 'To stop only the notifications, go to Settings → Notifications and set that address to "Don\'t notify".'),
     ] },
 
   // ── Q Calendar ──

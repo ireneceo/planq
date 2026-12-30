@@ -160,6 +160,13 @@ paths:
 >     PUT 본문에 닫힌 칸이 하나라도 있으면 **통째로 403**(저장 0). 폴더 라우터는 `canTendAccount`(async — await 빠지면 전원에게 열린다, 회귀가 보기 멤버 403 으로 잰다). 화면: 담당은 [편집] 폼 대신 `MailDisplayNameSection` · 자동 접수 확인은 [끄기] 단추만.
 >   - **발신자 규칙 만들기·지우기 = 대표·관리자만** (D71 C) — `mail-rules` POST/DELETE · `learn-confirm` 403 · 멤버에게는 «앞으로도 그렇게» 를 묻지 않는다(`ready` 내림). 목록은 멤버도 본다(`MailRulesSection canEdit`). 답장 발송 때 no_reply 규칙 자동 해제는 사람 판단이 아니라 그대로.
 
+> **메일함 끄기·다시 켜기 (2026-12-30, fb#485 · Irene *"메일을 설정했지만 안쓰고 싶다는 거야 … 고객 니즈는 해결해주되 장기적인 업무관리로 추천은 하자"* · D152)** — 규칙은 `services/mailAccountPower.js` 한 곳.
+> - **꺼 둔 메일함은 할 일이 아니다** — 확인필요·메뉴 배지·Q mail «답변 필요»(목록·탭 수·일괄) · «답장 없음» 알림에서 빠진다. 지난 메일은 «전체»·검색·상세에 남는다(보는 권한 불변).
+>   `mailTodoWhere.ownershipWhereFor` 는 켜진 메일함이 0개면 «조건 없음» 이 아니라 «0건» 을 준다.
+> - **다시 켜면 꺼진 동안 온 메일은 «지난 메일»** — 커서를 0 으로 되돌려 첫 연결과 같은 길(30일·300통·알림 없음·14일 안만 답변 필요). 진행 중이던 대화에 온 답장도 14일 재판정 대상(`ingestMessage` 가 이유를 `backfill` 로).
+> - 화면은 `MailPowerSection`(끄기 확인창 = 멈추는 것 → 끄지 않는 두 길 → Q mail 이 하는 일 · 꺼진 카드의 [다시 켜기]) · Q mail 빈 화면은 `MailNoAccount` 가 «연결 안 함 / 꺼 둠» 을 가른다. 추천은 읽을거리일 뿐 끄기를 막거나 한 번 더 묻지 않는다.
+> - 새 메일 **알림**은 책임자를 정해도 볼 수 있는 사람 모두에게 간다(⑧ 사람별 «받지 않음» 으로 끈다). 책임자만 받게 하는 것은 정하지 않았다. 회귀 `node dev-backend/scripts/checks/mail-power.js`.
+
 > **플랫폼 발송 메일함의 보낸편지함은 «사람이 쓴 증거» 가 있는 것만 들인다 (2026-12-27).** 판정은 `services/mailSentOrigin.js` 한 곳 —
 > 계정째 막지 않는다(별칭 하나로 Irene 이 직접 보낸 메일까지 53일 안 보였다). 자동 메일 목록으로 거르지도 않는다(POS·Plesk·WordPress 는 표식이 없다).
 > 새 메일 앱 허용은 실제 헤더를 재 본 뒤 `HUMAN_MAILER`/`HUMAN_MSGID` 에 더한다(이미 걸러진 지난 메일은 그 폴더 커서를 되돌려야 들어온다). 고치면 `node scripts/checks/mail-sent-origin.js`. 설계 `docs/MAIL_SENT_SPAM_SYNC_DESIGN.md` «2026-12-27».
