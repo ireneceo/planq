@@ -66,7 +66,6 @@ function expected(P) {
   add('ko', 'pricingPage.seatNote', `Cue 월 ${ai.cue}회·음성 기록 월 ${ai.qnote}분`); add('en', 'pricingPage.seatNote', `${ai.cue} Cue actions and ${ai.qnote} transcription minutes`);
   add('ko', 'startPage.closingSub', `고객 ${L('free').clients_max}명`, `${T.starter}일`, `${T.basic}일`); add('en', 'startPage.closingSub', `${L('free').clients_max} customers`, `${T.starter} days`, `${T.basic} days`);
   for (const k of ['featuresPage.cta.sub', 'blogPage.cta.sub', 'aboutPage.cta.sub', 'pricingPage.cta.title']) add('ko', k, `고객 ${L('free').clients_max}명`);
-  add('ko', 'detailsPage.closingSub', `고객 ${L('free').clients_max}명`, `${T.basic}일`); add('en', 'detailsPage.closingSub', `${L('free').clients_max} customers`, `${T.basic} days`);
   add('ko', 'adLanding.smallPrint', `고객 ${L('free').clients_max}명`, `${T.basic}일`); add('en', 'adLanding.smallPrint', `${L('free').clients_max} clients`, `${T.basic}-day`);
   const addon = [[1, A.storage_5gb.price_monthly], [2, U.cue_200_once.price], [3, A.clients_10.price_monthly], [4, U.qnote_5h.price]];
   for (const [i, p] of addon) { add('ko', `pricingPage.addon.items.${i}.price`, `${krw(p.KRW)}/`); add('en', `pricingPage.addon.items.${i}.price`, `$${p.USD}/`); }

@@ -1541,194 +1541,111 @@
     "ctaWorkCheck": "Check with real numbers"
   },
   "detailsPage": {
-    "eyebrow": "PlanQ details",
-    "title": "Details that surprise you",
-    "sub": "Small everyday moments save more time than big features. All of these are already in PlanQ.",
-    "ctaStart": "Start free",
-    "ctaFeatures": "See all features",
+    "title": "Moments you run into every day, and how PlanQ helps",
+    "sub": "Only the moments teams doing client work run into most often.",
+    "ctaStart": "Start with one client",
+    "ctaCall": "Free 30-minute kickoff call",
     "tabs": {
       "all": "All",
-      "ai": "AI",
-      "client": "Clients",
-      "work": "Tasks",
-      "docs": "Docs & meetings",
-      "files": "Files",
-      "bill": "Billing & attendance"
+      "ask": "No request gets lost",
+      "know": "Know without asking",
+      "client": "Easy for clients",
+      "meet": "Meetings and documents",
+      "paid": "Get paid for what you did"
     },
     "howTo": "How to",
     "tryIt": "Try it",
-    "closingTitle": "Details are best felt by using them",
-    "closingSub": "Keep using it free for up to 3 customers, or try every feature with your team for 30 days.",
-    "contact": "Contact us",
-    "homeTitle": "Details that surprise you",
-    "homeSub": "We took care of the small everyday moments.",
-    "homeMore": "See all details",
+    "closingTitle": "Don’t miss the next request",
+    "closingSub": "One client is enough.",
+    "homeMore": "See every moment",
     "items": {
-      "chatgpt": {
-        "title": "Tell ChatGPT, and the task appears in PlanQ",
-        "body": "Ask «my tasks this week» or «save this call as a consultation» in chat. Changing a due date, completing a task or sending shows a preview and asks you to confirm first; deleting and billing are not possible.",
-        "cond": "Paid ChatGPT plan, or Claude"
-      },
-      "replyDraft": {
-        "title": "A reply draft in one click, in the sender's language",
-        "body": "It draws on the recent thread and your FAQ. Refine it with requests like «shorter» — your own edits are never overwritten."
-      },
-      "noteAnswer": {
-        "title": "When a question comes up in a meeting, the answer is already being prepared",
-        "body": "Alongside live transcription and translation, it picks evidence from your Q&A and documents to prepare an answer.",
-        "cond": "Monthly minutes limit"
-      },
-      "estimate": {
-        "title": "AI time estimates follow your team's own history",
-        "body": "The same task title gets a different estimate in each team."
-      },
-      "guestLink": {
-        "title": "Clients join with a single link — no sign-up",
-        "body": "Chat, signing, invoice payment and consultation booking all work from a link. No need to ask clients to install anything."
-      },
-      "booking": {
-        "title": "Clients pick a consultation slot themselves",
-        "body": "Only your open hours show. Once confirmed, a calendar file and a video-call link are sent.",
-        "cond": "Client desk setup · Video calls need the owner's Google account"
-      },
-      "realInquiry": {
-        "title": "Promotional mail stays out of your consultations",
-        "body": "Real inquiries are picked by «did we reply? is it a personal address?», not keywords. Anything missed is one right-click away."
-      },
-      "oneClient": {
-        "title": "Mail, chat and meeting notes gather on one client",
-        "body": "The consultation history builds up in one place instead of scattering."
-      },
-      "chatTranslate": {
-        "title": "Chat is translated into two languages as you send",
-        "body": "Talk with overseas clients, each in their own language.",
-        "cond": "Turn on per chat room"
-      },
-      "popout": {
-        "title": "Your task list floats above Excel while you work",
-        "body": "Keep it on top of other apps and start or stop tasks right there.",
-        "cond": "Desktop Chrome or Edge"
-      },
-      "approveDone": {
-        "title": "Approval doesn't close the task until the owner confirms",
-        "body": "The owner sees the approval and wraps up — nothing slips through."
-      },
-      "responsibility": {
-        "title": "Only the requester edits the brief; only the owner edits the result",
-        "body": "No one overwrites by rank, so every change has an owner."
-      },
-      "autoHours": {
-        "title": "Time worked adds itself up",
-        "body": "Time spent «in progress» is collected into actual hours."
-      },
-      "duplicate": {
-        "title": "Copies bring the content, not the signatures or share links",
-        "body": "A copy never passes for the original."
-      },
-      "toc": {
-        "title": "Document outlines build themselves and never go stale",
-        "body": "Edit a heading and the outline updates instantly."
-      },
-      "pinTab": {
-        "title": "Pin your go-to documents as project tabs",
-        "body": "Open the project and the document is right there.",
-        "cond": "Pinned per person"
-      },
-      "autosave": {
-        "title": "There is no save button",
-        "body": "Everything saves as you type — even the last keystroke when you leave the screen."
-      },
-      "drafts": {
-        "title": "Half-written comments don't disappear",
-        "body": "Close the task and come back — your words are still there.",
-        "cond": "Same browser"
-      },
-      "history": {
-        "title": "Roll back from the history any time",
-        "body": "Edit freely, even without a save button."
-      },
-      "liveShare": {
-        "title": "Edit while a share link is open, and the viewer sees it too",
-        "body": "Clients never keep reading an outdated version."
-      },
-      "privateNote": {
-        "title": "Meeting notes are truly yours",
-        "body": "Only the scope you open is visible — not even the owner can look."
-      },
-      "infoTable": {
-        "title": "Define your own fields in the info library",
-        "body": "Ten field types including number, date, choice and checkbox. Secret fields stay masked and out of search and AI."
-      },
-      "driveImport": {
-        "title": "Bring in Google Drive files straight from the attach window",
-        "body": "Once imported they become PlanQ files anyone on the team can open.",
-        "cond": "Personal Google account"
-      },
-      "trash": {
-        "title": "One trash for everything",
-        "body": "Restore files, documents and info from one place.",
-        "cond": "Retention depends on plan"
-      },
-      "dedup": {
-        "title": "The same file is stored only once",
-        "body": "Upload it again and again — storage is used once."
-      },
-      "export": {
-        "title": "Take your files with you as a zip",
-        "body": "Download your files, documents and meeting notes in one go."
-      },
-      "signField": {
-        "title": "Place a signature field and the signature lands right there",
-        "body": "The text is frozen when you request, and the signed PDF comes with a certificate."
-      },
-      "invoiceLink": {
-        "title": "One invoice link for payment notice, card payment and tax invoices",
-        "body": "Everything the client needs to do is on a single link.",
-        "cond": "Card payment needs your Stripe account"
-      },
-      "installments": {
-        "title": "Bill in installments — deposit, interim, balance",
-        "body": "Track payment and receipts per installment."
-      },
-      "autoAttend": {
-        "title": "Starting a task clocks you in",
-        "body": "Colleagues see only «working»; times are visible to you and admins."
-      },
-      "profitHour": {
-        "title": "See profit per hour by project and client",
-        "body": "Actual hours and rates show where you gain and where you leak.",
-        "cond": "Member rates required"
-      },
-      "badgeSum": {
-        "title": "The Needs-attention count matches the sum of the menu badges",
-        "body": "Nothing is counted twice, so you can trust the numbers."
+      "bulkSchedule": {
+        "title": "Several requests land at once",
+        "body": "Write them down as plain text and PlanQ splits them into tasks. Set who and when, then add them all together."
       },
       "urgent": {
-        "title": "Urgent requests stay on top until they are acknowledged",
-        "body": "The assignee gets a highlighted alert, and the request stays in the «Urgent requests» strip at the top of the task list and the pop-out until it is acknowledged — even outside working hours."
+        "title": "You said it was urgent, but nobody answered",
+        "body": "Work you hand off as urgent stays at the top of that person’s tasks until they acknowledge it."
       },
       "mailReplyNeeded": {
-        "title": "Only mail that needs your reply lands in «Needs reply»",
-        "body": "Ads and automated mail are left out — only mail from real people. Reply or mark it handled and it leaves the list."
+        "title": "You forgot to answer an email",
+        "body": "Ads are left out. Only the mail you need to answer is gathered in one place."
       },
-      "bulkSchedule": {
-        "title": "Add tasks and schedules in one go",
-        "body": "Write your to-dos in plain text or pick a template, and tasks with owners and dates are created together. Change the start date and every date is recalculated."
+      "chatgpt": {
+        "title": "You think of a task while using ChatGPT",
+        "body": "Tell ChatGPT and the task appears in PlanQ. It can’t delete things or send bills.",
+        "cond": "Paid ChatGPT, or Claude"
+      },
+      "popout": {
+        "title": "You work in Excel but need to see your tasks",
+        "body": "Keep your task list on top of the screen. Start and pause work right there.",
+        "cond": "Chrome or Edge on a computer"
+      },
+      "approveDone": {
+        "title": "You thought it was done, but it wasn’t",
+        "body": "Even after approval, the person who did the work takes a last look and closes it.",
+        "cond": "Tasks with a reviewer"
       },
       "projectHub": {
-        "title": "Link to a project and every menu connects",
-        "body": "Tasks, schedules, chats, documents, files, notes and invoices come together on one project screen — wherever they were created."
+        "title": "You can’t find that client’s files",
+        "body": "See tasks, chats, documents, files and invoices on one project screen."
       },
-      "leave": {
-        "title": "Leave requests, approvals and balances in one place",
-        "body": "Request leave while seeing the balance for each type; once approved it comes off weekly capacity automatically."
+      "drafts": {
+        "title": "The phone rings while you’re writing a comment",
+        "body": "Leave and come back. What you were writing is still there.",
+        "cond": "Same browser"
+      },
+      "guestLink": {
+        "title": "You don’t want to ask a client to install an app",
+        "body": "Send a link and the client can write to you without signing up. It’s fine if some clients never join."
+      },
+      "booking": {
+        "title": "Finding a time to talk takes too many messages",
+        "body": "Your client picks from the times you’re free.",
+        "cond": "Client page setup"
+      },
+      "oneClient": {
+        "title": "You can’t remember what you talked about last time",
+        "body": "See the mail, chats and meeting notes you’ve had with that client in PlanQ on one screen."
+      },
+      "chatTranslate": {
+        "title": "You’re talking with a client overseas",
+        "body": "Each of you writes in your own language, and the other sees it in theirs.",
+        "cond": "Turn on per chat"
+      },
+      "noteAnswer": {
+        "title": "Someone asks you a question mid-meeting",
+        "body": "PlanQ finds the answer in the material you uploaded. The meeting is written down too.",
+        "cond": "Minutes depend on plan"
+      },
+      "history": {
+        "title": "You want to undo changes to a document",
+        "body": "Go back to an earlier version. You never have to press save."
+      },
+      "trash": {
+        "title": "You deleted something by mistake",
+        "body": "Deleted files, documents and info can be brought back from the trash.",
+        "cond": "30 days to 1 year, by plan"
+      },
+      "signField": {
+        "title": "You need a signature on a contract",
+        "body": "Your client signs right from a link. What they signed can’t be changed later."
+      },
+      "invoiceLink": {
+        "title": "It’s awkward to ask whether they’ve paid",
+        "body": "When your client presses “I’ve paid” on the invoice link, PlanQ lets you know."
+      },
+      "profitHour": {
+        "title": "You were busy, but nothing was left",
+        "body": "See the hours you spent and the money you received for each client, side by side.",
+        "cond": "Hourly cost of each member"
       }
     },
     "brag": {
       "tag": "Why teams stay",
       "title1": "What PlanQ is proud of —",
       "title2": "you will feel it on day one.",
-      "sub": "Tasks, mail, meetings, clients, invoices and attendance — this is how much of your day it takes off your plate."
+      "sub": "Tasks, mail, meetings, clients and invoices — this is how much of your day it takes off your plate."
     }
   },
   "coming": {

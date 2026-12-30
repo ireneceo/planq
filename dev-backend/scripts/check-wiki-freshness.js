@@ -38,14 +38,14 @@ const STOP = new Set(['있습니다', '합니다', '됩니다', '이제', '바�
 // 도움말 칸 → 홈페이지·소개자료 문구 칸(landing.json). 소개자료 쪽을 늘리면 여기에 더한다. 빈 칸(설정 등)은 소개 문장이 없는 메뉴다.
 const LANDING_AREAS = {
   qtalk: ['featuresPage.q.talk', 'detailsPage.items.guestLink', 'brochure.pages.p4', 'brochure.pages.p5'],
-  qtask: ['featuresPage.q.task', 'detailsPage.items.approveDone', 'detailsPage.items.estimate', 'brochure.pages.p4'],
+  qtask: ['featuresPage.q.task', 'detailsPage.items.approveDone', 'detailsPage.items.bulkSchedule', 'brochure.pages.p4'],
   qnote: ['featuresPage.q.note', 'detailsPage.items.noteAnswer', 'brochure.pages.p6'],
-  qbill: ['featuresPage.q.bill', 'detailsPage.items.invoiceLink', 'detailsPage.items.installments', 'brochure.pages.p5'],
-  qfile: ['featuresPage.q.file', 'detailsPage.items.dedup'],
-  qdocs: ['detailsPage.items.signField', 'detailsPage.items.liveShare', 'brochure.pages.p5'],
-  qmail: ['detailsPage.items.mailReplyNeeded', 'detailsPage.items.replyDraft', 'brochure.pages.p6'],
+  qbill: ['featuresPage.q.bill', 'detailsPage.items.invoiceLink', 'brochure.pages.p5'],
+  qfile: ['featuresPage.q.file', 'detailsPage.items.trash'],
+  qdocs: ['detailsPage.items.signField', 'detailsPage.items.history', 'brochure.pages.p5'],
+  qmail: ['detailsPage.items.mailReplyNeeded', 'brochure.pages.p6'],
   qsale: ['detailsPage.items.oneClient', 'detailsPage.items.booking', 'brochure.pages.p5'],
-  insights: ['detailsPage.items.profitHour', 'brochure.pages.p7'], attendance: ['detailsPage.items.autoAttend', 'detailsPage.items.leave', 'brochure.pages.p7'],
+  insights: ['detailsPage.items.profitHour', 'brochure.pages.p7'], attendance: ['brochure.pages.p7'],
   cue: ['detailsPage.items.chatgpt', 'brochure.pages.p8'],
 };
 const pick = (o, k) => k.split('.').reduce((x, p) => (x == null ? undefined : x[p]), o);

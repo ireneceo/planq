@@ -1549,6 +1549,7 @@ const QTaskPage:React.FC=()=>{
         if(!myRev||myRev.state!=='pending'){sent++;sentList.push(t);}
       }
     }
+    receivedList.sort((a,b)=>Number(b.priority_level==='urgent')-Number(a.priority_level==='urgent'));   // 긴급이 맨 위 — 도움말 urgent-request·/details 의 말과 같게
     return{received,sent,review,receivedList,sentList,reviewList};
   },[allTasks,myId,todayStr]);
   // 탭 뱃지 = **그 탭 목록의 미완료 건수** (완료분 제외: "남은 일" 이 신호다).
@@ -1557,7 +1558,6 @@ const QTaskPage:React.FC=()=>{
   //   오늘 뱃지만 목록 크기였고, 나머지는 "내 할 일(action-pending)" 이라는 **다른 잣대**를 쓰고 있었다
   //   (week=받은+보낸+컨펌 합, all=Q Talk 추출 후보 수). 오늘 ⊆ 이번 주 인데 15 vs 1 이 나와
   //   사용자는 "지연 업무가 주간 탭에서 빠지나?" 로 읽었다 — 목록은 멀쩡했고 **뱃지가 딴 걸 세고 있었다**.
-  //   (#237 로 오늘 탭이 들어올 때 기존 탭의 잣대를 같이 훑지 않아 생긴 어긋남.)
   //   이제 네 탭 모두 자기 목록을 센다 → 오늘 ≤ 이번 주 ≤ 내 전체 가 항상 성립한다.
   //   action-pending 신호(panelCounts)는 "이번 주 마무리" 패널에 그대로 있고, 추출 후보 수도
   //   우측 "추출된 업무 (N)" 섹션에 이미 있다 — 신호가 사라지는 게 아니라 제자리로 간다.

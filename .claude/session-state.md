@@ -5300,3 +5300,9 @@
 - 커밋 12538ad8f · d40fec5b5 · f94239de1. 규칙 `.claude/rules/ai-agent.md`(화면 여는 단추) · `ui-components.md`(빈 화면). 운영 반영: 다음 배포 때(DB 변경 없음)
 - 검사: `node dev-backend/scripts/check-cue-open-screen.js` 23/23 · `node scripts/e2e/cue-open-screen-canary.js`(AI 3회 · 컴퓨터·폰)
 - 알려진 것: 답이 늦으면 브라우저가 새 창을 막는다 — «눌러서 열기» 단추가 남는다. Cue 창의 «PlanQ 사용법» 탭은 여는 기능이 없다(«내 워크스페이스» 탭만)
+
+### ✅ 디테일 페이지 37장 → 장면 18장 (방 267235c8 · 2026-12-30 · [Opus] · [검증 전] 묶음 검증 대기 · Fable 안 씀 — 화면·문구, 직접 해 보고 확인) · 운영 반영: 다음 배포 때(DB 변경 없음 · 도움말은 시드 --sync)
+- 결정 D156 · 결과표 `docs/marketing/DETAIL_FEATURES_2026-12-30.md` · 검사 `dev-backend/scripts/check-details-cards.js` · 순서·바로가기 `components/Landing/details.ts`
+- 같이 고침: `/files?trash=1` 휴지통 연 채로 · Q task 오른쪽 «받은 업무요청» 에서 긴급이 맨 위 · 사용법 글 8편 · 안내방 자랑 목록(서버 다시 시작 뒤 적용)
+- 못 봄: 챗GPT 화면에서 직접 말해 보기 · 운영. 폰에서 긴급 띠는 코드로만 봄
+- `check-feature-tour` 의 «남의 안내방 0» 빨강은 관리자 자기 방을 센 것(새는 것 아님) — 남의 방만 세게 고침

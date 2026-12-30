@@ -100,14 +100,14 @@ interface Props {
   scope?: DocScope;
   /**
    * 딥링크로 열 파일 id (`/files?file=N`). ★파라미터는 **페이지 오너가 읽어** 내려보낸다 —
-   * DocsTab 은 프로젝트·개인보관함에도 임베드되므로 여기서 직접 URL 을 읽으면
-   * 인스턴스들이 같은 파라미터를 두고 싸운다 (Fable 지적, 2026-08-30).
+   * DocsTab 은 프로젝트·개인보관함에도 임베드돼 인스턴스들이 같은 파라미터를 두고 싸운다 (Fable, 2026-08-30).
    */
   openFileId?: number | null;
   /** 상세가 열리고 닫힐 때 — 오너가 URL 을 맞춘다 */
   onOpenFileChange?: (id: number | null) => void;
   /** 딥링크로 고를 폴더(`/files?folder=N` — 폴더 공유 링크 만료 알림·공개 페이지 «PlanQ 에서 보기») */
   openFolderId?: number | null;
+  openTrash?: boolean; onTrashOpened?: () => void;   // `/files?trash=1` — 연 뒤 오너가 주소에서 지운다
 }
 
 /** 업로드 큐 한 건 */
@@ -173,7 +173,6 @@ const DocsTab: React.FC<Props> = (props) => {
     scope.type === 'project' ? `files:p${scope.projectId}` : `files:${scope.type}`,
     cacheUser?.id, scope.businessId,
   );
-  // 썸네일을 못 받은 파일 — 깨진 아이콘 대신 파일 종류 아이콘으로 되돌린다.
   const [thumbFailed, setThumbFailed] = useState<Set<string>>(new Set());
   const [trashOpen, setTrashOpen] = useState(false);
   // 휴지통에서 복구하면 바깥 목록이 **즉시** 그것을 보여야 한다 — 안 그러면 복구가 안 된 것처럼 보인다.
@@ -195,11 +194,12 @@ const DocsTab: React.FC<Props> = (props) => {
 
   // ── 딥링크 소생 (2026-08-30) ────────────────────────────────────────────
   //   `/files?file=N` 은 알림·전역검색·개인보관함·공개페이지·표 **5곳이 만드는데**
-  //   읽는 곳이 **0곳**이었다 — 즉 파일 알림을 눌러도 항상 아무 일도 안 일어났다.
-  //   목록이 로드된 뒤 그 id 를 찾아 상세를 연다. 목록에 없으면(삭제·권한) 그대로 둔다 —
-  //   "없음" 안내는 다음 커밋의 공통 폴백이 담당한다.
+  //   읽는 곳이 **0곳**이었다 — 파일 알림을 눌러도 아무 일도 안 일어났다.
+  //   목록이 로드된 뒤 그 id 를 찾아 상세를 연다.
   const openFileId = props.openFileId ?? null;
   useEffect(() => { if (props.openFolderId) setFolderSel(props.openFolderId); }, [props.openFolderId]);
+  const { openTrash, onTrashOpened } = props;
+  useEffect(() => { if (openTrash) { setTrashOpen(true); onTrashOpened?.(); } }, [openTrash, onTrashOpened]);
   const { onShareFolder, shareFolderModal } = useFolderShare(!isPersonal && cacheUser?.business_role !== 'client');
   const openedFileRef = useRef<number | null>(null);
   // Q6 — 목록에 없는 ?file= 는 **이유를 말한다**(여태 "그대로 둔다" 로 미뤄져 아무 일도 안 일어났다).

@@ -114,18 +114,18 @@
       "changefreq": "monthly",
       "priority": "0.8",
       "title": {
-        "ko": "써 보면 놀라는 디테일 — PlanQ 의 작은 차이",
-        "en": "Details that surprise you — the small things in PlanQ"
+        "ko": "매일 겪는 이런 순간, PlanQ는 이렇게 돕습니다",
+        "en": "Moments you run into every day, and how PlanQ helps"
       },
       "description": {
-        "ko": "ChatGPT 에게 말하면 업무가 생기고, 고객은 링크 하나로 들어오고, 할 일 목록이 화면 위에 떠 있습니다. PlanQ 에 이미 들어 있는 디테일 37가지.",
-        "en": "Tell ChatGPT and a task appears, clients join with one link, your task list floats on top. 37 details already built into PlanQ."
+        "ko": "부탁이 한꺼번에 왔을 때, 답장을 깜빡했을 때, 입금했는지 물어보기 어려울 때. 고객 일을 맡아 하는 팀이 자주 겪는 순간 18가지를 모았습니다.",
+        "en": "Several requests at once, an email you forgot to answer, an invoice you’d rather not ask about. 18 moments teams doing client work run into most often."
       },
       "h1": {
-        "ko": "써 보면 놀라는 디테일",
-        "en": "Details that surprise you"
+        "ko": "매일 겪는 이런 순간, PlanQ는 이렇게 돕습니다",
+        "en": "Moments you run into every day, and how PlanQ helps"
       },
-      "label": "디테일",
+      "label": "매일 겪는 순간",
       "sections": [
         "detailsPage"
       ]

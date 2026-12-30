@@ -1,3 +1,5 @@
+> ⚠️ **낡은 문서(2026-12-30)** — 지금 `/details/` 는 장면 18장·다섯 묶음이다(D156). 정본: `dev-frontend/src/components/Landing/details.ts` · 문구 `landing.json detailsPage` · 결과표 `docs/marketing/DETAIL_FEATURES_2026-12-30.md`. 아래는 처음(10-04) 설계 기록.
+
 # «써 보면 놀라는 디테일» — 콘셉트 · 텍스트 와이어 (승인용)
 
 작성 2026-10-04 · [Opus] · 근거 = `docs/marketing/DETAIL_FEATURES.md`(코드 검증본). **코드로 확인된 것만** 쓴다.

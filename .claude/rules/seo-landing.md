@@ -109,3 +109,9 @@ seo-pages.json 의 `sectionsKo` 는 한국어 화면의 구역이 영어와 다�
 - 앱과 같이 쓰는 부품(신청 칸·고르기 칸)은 부품을 고치지 말고 공개 페이지 쪽 껍데기에서 크기를 올린다(StartCallPage `CallFields`).
 - 그려진 크기·넘침·카드 높이는 `node scripts/e2e/run.js --suite landingtype`(대조군 `LTYPE_CONTROL=1` · `LTYPE_PATHS`·`LTYPE_SIZE` 로 좁힘).
 - 보안 페이지: 쉬운 말 먼저, 기술 이름(bcrypt·AES-256)은 괄호로. 없는 것의 사실은 «알아 두실 점» 에만.
+
+## 디테일 페이지(/details/) — 장면 18장 (2026-12-30 · D156)
+- 카드 = 겪은 장면(제목) → PlanQ 가 하는 일(본문). 메뉴·기능 이름을 제목에 쓰지 않는다. 문구 `landing.json detailsPage.items`(ko/en 같이), 순서·묶음·바로가기 `components/Landing/details.ts`.
+- 카드를 더하거나 문구를 바꾸면 `dev-backend/scripts/check-details-cards.js` 와 `docs/marketing/DETAIL_FEATURES_2026-12-30.md` 를 같이 고친다. 해 보기 전에 «됨» 이라고 적지 않는다.
+- `app` 은 카드가 말한 자리가 바로 열리는 주소만. 메뉴 첫 화면이면 비운다(단추가 빠진다).
+- 목록이 바뀌면 HOME_DETAIL_IDS · `config/featureHighlights.js` · `check-wiki-freshness.js` LANDING_AREAS · seo-pages.json · llms.txt 를 같이 맞춘다.

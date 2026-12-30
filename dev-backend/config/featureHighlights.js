@@ -4,6 +4,7 @@
 //   랜딩 문구는 광고 문장(locales landing.json detailsPage.items), 여기는 채팅으로 말 거는 문장이라 문구만 두 벌.
 //   목록·위키 slug 가 어긋나면 scripts/check-feature-tour.js 가 빨강.
 // ★ 사실은 코드로 확인한 것만 쓴다 — 조건(플랫폼·플랜)이 있는 기능은 문장 안에 조건을 밝힌다(Fable 비차단 10).
+// ★ appOnly = 앱 안 안내에만 쓰는 것(공개 «디테일» 페이지에서 내린 카드 · 2026-12-30 D156). 나머지는 전부 디테일 id 여야 한다.
 // ★ 순서 = Irene 2026-12-11 목록 순서(«네» 답에서 앞의 것부터 보여 준다).
 
 const HIGHLIGHTS = [
@@ -13,7 +14,7 @@ const HIGHLIGHTS = [
   { key: 'urgent', wiki: 'urgent-request',
     ko: '업무를 맡길 때 중요도를 «긴급» 으로 고르면 담당자에게 강조 알림이 가고, 확인할 때까지 업무 목록 맨 위에 따로 남아요.',
     en: 'When you hand off a task, choose «Urgent» importance: the assignee gets a highlighted alert and it stays separately at the top of their list until acknowledged.' },
-  { key: 'badgeSum', wiki: 'confirm-review',
+  { key: 'badgeSum', appOnly: true, wiki: 'confirm-review',
     ko: '«확인 필요» 하나만 보면 돼요 — 내가 확인할 업무 요청·검토·메일이 한 화면에 모이고, 숫자도 메뉴 숫자들과 맞아요.',
     en: 'Just check «Needs attention» — task requests, reviews and mail waiting for you gather on one screen, and its number matches the menu badges.' },
   { key: 'mailReplyNeeded', wiki: 'qmail-reply-needed',
@@ -40,10 +41,13 @@ const HIGHLIGHTS = [
   { key: 'projectHub', wiki: 'create-project',
     ko: '프로젝트에 연결하면 업무·일정·대화·문서·파일·노트·청구가 서로 이어져서, 그 프로젝트 한 화면에서 다 보여요.',
     en: 'Link things to a project and tasks, events, chats, documents, files, notes and invoices all connect — one project screen shows everything.' },
-  { key: 'autoAttend', wiki: 'clock-in-out',
-    ko: '출퇴근은 자동이에요 — 업무를 시작하면 출근도 되고, 동료에게는 «근무 중» 만, 시각은 본인과 관리자만 봐요.',
-    en: 'Attendance runs itself — starting work clocks you in; teammates only see «working» and times are visible to you and admins.' },
-  { key: 'leave', wiki: 'request-leave',
+  { key: 'approveDone', wiki: 'confirm-review',
+    ko: '확인받은 일도 바로 닫히지 않아요 — 담당자가 마지막으로 보고 끝내야 완료돼요(확인할 사람을 정한 업무).',
+    en: 'Approval alone does not close a task — the owner takes a last look and completes it (tasks with a reviewer).' },
+  { key: 'guestLink', wiki: 'project-external-view-link',
+    ko: '고객에게 링크를 보내면 가입하지 않고도 바로 글을 남길 수 있어요. 앱을 깔라고 하지 않아도 돼요.',
+    en: 'Send a client a link and they can write to you right away without signing up — no app to install.' },
+  { key: 'leave', appOnly: true, wiki: 'request-leave',
     ko: '휴가도 여기서 관리해요 — 종류별 남은 일수를 보며 신청하고, 승인되면 주간 가용 시간에서 저절로 빠져요.',
     en: 'Leave lives here too — request it while seeing the balance per type, and once approved it comes off weekly capacity automatically.' },
 ];
@@ -60,7 +64,7 @@ const MENU_TIPS = {
   project: { label: { ko: '프로젝트', en: 'Projects' }, keys: ['projectHub', 'bulkSchedule'] },
   docs: { label: { ko: 'Q docs', en: 'Q docs' }, keys: ['signField'] },
   bill: { label: { ko: 'Q bill', en: 'Q bill' }, keys: ['invoiceLink'] },
-  attendance: { label: { ko: '근태', en: 'Attendance' }, keys: ['autoAttend', 'leave'] },
+  attendance: { label: { ko: '근태', en: 'Attendance' }, keys: ['leave'] },
   integrations: { label: { ko: '외부 연동', en: 'Integrations' }, keys: ['chatgpt'] },
 };
 

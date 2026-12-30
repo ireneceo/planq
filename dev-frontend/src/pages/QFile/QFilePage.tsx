@@ -1,5 +1,5 @@
 // Q file 전역 페이지 — 워크스페이스 전체 파일 + 내 개인 Drive (외부 연동 Phase 4)
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../../components/Layout/PageShell';
@@ -21,8 +21,16 @@ const QFilePage: React.FC = () => {
   const [openFileId, setOpenFileId] = useState<number | null>(null);
   useDetailParam('file', { activeId: openFileId, onOpen: (id) => { setTab('workspace'); setOpenFileId(id); } });
   // `?folder=N` — 폴더 공유 링크 만료 알림·공개 페이지 «PlanQ 에서 보기»(#469). 고르기만 하고 주소는 건드리지 않는다.
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const openFolderId = Number(params.get('folder')) || null;
+  // `?trash=1` — 휴지통을 연 채로(/details «바로 써 보기»). 열고 나면 주소에서 지운다 — 남기면 다시 눌러도 안 열리고, 칸을 바꿀 때마다 또 열린다.
+  const [openTrash, setOpenTrash] = useState(false);
+  useEffect(() => {
+    if (params.get('trash') !== '1') return;
+    setTab('workspace'); setOpenTrash(true);
+    const n = new URLSearchParams(params); n.delete('trash'); setParams(n, { replace: true });
+  }, [params, setParams]);
+  const onTrashOpened = useCallback(() => setOpenTrash(false), []);
 
   if (!businessId) {
     return (
@@ -53,6 +61,8 @@ const QFilePage: React.FC = () => {
             openFileId={openFileId}
             onOpenFileChange={setOpenFileId}
             openFolderId={openFolderId}
+            openTrash={openTrash}
+            onTrashOpened={onTrashOpened}
           />
         : <PersonalDriveTab businessId={Number(businessId)} />}
     </PageShell>
