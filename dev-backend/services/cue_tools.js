@@ -15,7 +15,7 @@
 // ★ /help 는 절대 쓰기를 실행하지 않는다 — 여기서 runTool 을 부르는 곳은 executeTool 과 읽기 루프(읽기 도구만)뿐이다(가드 cuetools).
 // ★ 재무(invoice/payment)는 레지스트리에 없고(가드 agentsurface) 여기서도 열지 않는다(가드 cuefinance·cuetools).
 
-const { zodToJsonSchema } = require('zod-to-json-schema');
+const { toToolJsonSchema } = require('./zodJsonSchema');
 const { z } = require('zod');
 const { BusinessMember, User, Business } = require('../models');
 const { getMemberNameMap } = require('./displayName');
@@ -79,8 +79,7 @@ const HIDDEN_INPUTS = new Set(['confirmation_token', 'idempotency_key', 'source'
 function schemaOf(tool) {
   const shape = Object.fromEntries(Object.entries(tool.input).filter(([k]) => !HIDDEN_INPUTS.has(k)));
   if (tool.name === 'create_task') shape.assignee_name = z.string().max(100).optional().describe('Assignee name exactly as in the [멤버] roster (alternative to assignee_user_id).');
-  const js = zodToJsonSchema(z.object(shape), { $refStrategy: 'none' });
-  delete js.$schema;
+  const js = toToolJsonSchema(z.object(shape));
   return { type: 'function', function: { name: tool.name, description: tool.description.slice(0, 1000), parameters: js } };
 }
 const TOOL_SCHEMAS = [...TOOLS.filter((t) => WRITE_TOOLS.has(t.name) || READ_TOOLS.has(t.name)).map(schemaOf), ...cueHigh.TOOL_SCHEMAS, ...TL.SCHEMAS, Open.SCHEMA];
@@ -363,22 +362,26 @@ const EXTRA_EDITABLE = {
   create_event: ['location', 'description'],
 };
 
+// zod 4 의 종류 이름(_zod.def.type — optional·string·enum …). 감싼 것(선택·기본값·null·변환)은 벗겨서 본다.
+const zodKind = (d) => d?._zod?.def?.type;
+const WRAPPERS = new Set(['optional', 'default', 'prefault', 'nullable', 'pipe', 'readonly', 'catch']);
 function unwrap(def) {
   let d = def;
-  while (d && (d._def?.typeName === 'ZodOptional' || d._def?.typeName === 'ZodDefault' || d._def?.typeName === 'ZodNullable' || d._def?.typeName === 'ZodEffects')) {
-    d = d._def.innerType || d._def.schema;
+  while (d && WRAPPERS.has(zodKind(d))) {
+    const zd = d._zod.def;
+    d = zd.innerType || zd.in;
   }
   return d;
 }
 function fieldType(key, def) {
   const d = unwrap(def);
-  const tn = d?._def?.typeName;
-  if (MEMBER_KEYS.has(key)) return tn === 'ZodArray' ? 'members' : 'member';
-  if (tn === 'ZodEnum') return 'select';
-  if (tn === 'ZodBoolean') return 'bool';
-  if (tn === 'ZodNumber') return 'number';
-  if (tn === 'ZodArray') return 'chips';
-  if (tn === 'ZodString') {
+  const tn = zodKind(d);
+  if (MEMBER_KEYS.has(key)) return tn === 'array' ? 'members' : 'member';
+  if (tn === 'enum') return 'select';
+  if (tn === 'boolean') return 'bool';
+  if (tn === 'number') return 'number';
+  if (tn === 'array') return 'chips';
+  if (tn === 'string') {
     if (/(^|_)date$/.test(key)) return 'date';
     if (/_at$/.test(key)) return 'datetime';
     return LONG_TEXT.has(key) ? 'textarea' : 'text';
@@ -518,11 +521,11 @@ async function buildCard(p, tool, args, preview) {
     if (CLIENT_KEYS.has(key)) { type = 'clients'; options = await clientLabels(p.businessId, args[key] || []); }
     fields.push({
       key, label_key: `qhelper.field.${key}`, type, value: args[key] ?? null, editable: type !== 'readonly',
-      ...(type === 'select' ? { options: d._def.values } : {}),
+      ...(type === 'select' ? { options: d.options } : {}),
       ...(options ? { options } : {}),
       ...(key === 'project_id' ? { type: 'readonly', editable: false, display: await targetTitle(p, 'project', args[key]) } : {}),
       ...(key === 'file_id' ? { type: 'readonly', editable: false, display: await fileLabels(p, [args[key]]) } : {}),
-      ...(key === 'visibility' && tool === 'convert_file_to_document' && !args.project_id ? { options: d._def.values.filter((v) => v !== 'project') } : {}),
+      ...(key === 'visibility' && tool === 'convert_file_to_document' && !args.project_id ? { options: d.options.filter((v) => v !== 'project') } : {}),
       ...(key === 'file_ids' ? { type: 'readonly', editable: false, display: await fileLabels(p, args[key]) } : {}),
       ...(key === 'parent_folder_id' && args[key] ? { type: 'readonly', editable: false, display: await folderLabel(p, args[key]) } : {}),
       ...(key === 'attach_to' && args[key] ? { type: 'readonly', editable: false, display: (await targetTitle(p, args[key].kind, args[key].id)) || `#${args[key].id}` } : {}),
@@ -985,4 +988,5 @@ module.exports = {
   resolveAssigneeName,
   buildCard,
   isAlias,
+  _fieldType: fieldType,
 };

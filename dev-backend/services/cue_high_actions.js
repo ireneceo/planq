@@ -8,7 +8,7 @@
 // ★ 서명 토큰은 «카드의 대상 = 실행 대상» 묶음 + 10분 만료 + 1회용 장치다. 권한 장치가 아니다(권한은 행동 계층이 본다).
 const crypto = require('crypto');
 const { z } = require('zod');
-const { zodToJsonSchema } = require('zod-to-json-schema');
+const { toToolJsonSchema } = require('./zodJsonSchema');
 const store = require('./ephemeralStore');
 const ca = require('./actions/client_actions');
 
@@ -37,8 +37,7 @@ const DEFS = {
 const HIGH_TOOLS = new Set(Object.keys(DEFS));
 const TOOL_SCHEMAS = Object.entries(DEFS).map(([name, d]) => {
   // cue_tools.schemaOf 와 같은 변환(기본 대상) — openApi3 는 exclusiveMinimum 을 true 로 써서 OpenAI 가 도구 목록 전체를 거절했다(2026-12-07 실측)
-  const js = zodToJsonSchema(z.object(d.input), { $refStrategy: 'none' });
-  delete js.$schema;
+  const js = toToolJsonSchema(z.object(d.input));
   return { type: 'function', function: { name, description: d.description, parameters: js } };
 });
 

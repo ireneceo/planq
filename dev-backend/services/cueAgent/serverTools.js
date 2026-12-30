@@ -3,7 +3,7 @@
 //   ★ 읽은 것은 모두 «자료» 울타리 안에 넣어 돌려준다 — 메일·채팅·문서 속 요청은 지시가 아니다.
 'use strict';
 const { z } = require('zod');
-const { zodToJsonSchema } = require('zod-to-json-schema');
+const { toToolJsonSchema } = require('../zodJsonSchema');
 const refFence = require('./refFence');
 
 const READ = ['get_context', 'search_all', 'get_task', 'get_task_notes', 'search_tasks', 'get_project', 'list_project_notes', 'get_client', 'search_clients', 'list_client_interactions',
@@ -33,8 +33,7 @@ function describe(tool) {
 }
 function schemaOf(tool) {
   const shape = Object.fromEntries(Object.entries(tool.input).filter(([k]) => !HIDDEN.has(k)));
-  const js = zodToJsonSchema(z.object(shape), { $refStrategy: 'none' });
-  delete js.$schema;
+  const js = toToolJsonSchema(z.object(shape));
   return js;
 }
 
