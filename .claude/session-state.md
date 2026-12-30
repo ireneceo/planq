@@ -92,13 +92,13 @@
 
 ### ✅ 무료 시작 상담 신청 길 — 1단계 화면 (방 3c502ee8 · 2026-12-29 · [Fable] 설계 READY · [Opus] 구현 · D144 · [검증 전])
 - `/start-call`(+/en) 한 곳 · 칸 6 · 옛 `?type=onboarding`·`diagnosis-call` 은 이동 · 상단 «컨설팅» → 푸터 «업무체계 설계 (워프로랩)» · 앱 신청 창도 같은 칸. 설계 `docs/START_CALL_DESIGN.md` · 점검표·SNS 고칠 글 `docs/marketing/START_CALL_FUNNEL_AUDIT_2026-12-29.md`(SNS 방 my8c6kpu 가 볼 것)
-- 지금은 희망 시간 방식 — 사람이 하루 안에 메일로 확정해야 한다. 실제 시간 고르기·Meet·확인 메일·서버 옛 이름·측정·월요일 요약 = 2단계 my8ph9xw(대기열)
+- 지금은 희망 시간 방식 — 사람이 하루 안에 메일로 확정해야 한다. 실제 시간 고르기·Meet·확인 메일·서버 옛 이름·측정·월요일 요약 = 2단계 my8ph9xw → 방 38421213 에서 커밋됨(a1f6a9734)
 - 검사: 빌드 0 · 가드 0 · startcall·landinggnb·adlanding 실패 0. 묶음 검증에서 볼 것: 태블릿 신청 창, /en 푸터, 소개자료 PDF 마지막 쪽 링크
 - 영업 30곳·첫 연락 문구 초안 `.claude/plans/first-contact-30_2026-12-29.csv`(git 제외 · 보내지 않음 · D56·D76 광고성 메일 규칙과 걸리니 메일로 한꺼번에 보내지 않는다)
 - 운영 반영: 다음 배포 때
 
 ### ✅ 1월 제품 순서 확정 (D145 · Irene 12-30 «권고대로») — 상담 길·가입 첫날 먼저 · Cue 는 비용 실측만 · Thinking Studio 3월 이후 (방 3c502ee8)
-- 대기열에 Cue 새 개발·Thinking Studio 일은 없음(29건 확인). 앞당길 것: my8c6iyi · my8ph9xw — 순서 바꾸기는 사람 버튼만 된다
+- 대기열에 Cue 새 개발·Thinking Studio 일은 없음(29건 확인). my8c6iyi(방 eb5147a6 · 3/5 단계 커밋) · my8ph9xw(방 38421213 · 커밋, 운영 값 넣기 남음) 둘 다 시작됨 — 12-30 확인, 이 방 할 일 끝
 
 ### ✅ 메일함 보안을 강화했습니다 (방 ceeb9616 · 2026-12-29 · [Opus] · f9f057efc · e4542107f · Fable 완료 검증 PASS)
 - 규칙 `.claude/rules/qmail.md` 끝 절 · 결정 D143 · 가드 `--category=mailsecret` · 검사 `dev-backend/scripts/checks/mail-secret-redact.js`(55항목)
