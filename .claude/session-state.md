@@ -30,10 +30,8 @@
 - 가드 `notifylang`(하드 · 되돌리면 빨강 확인) + check-mail-lang 20종을 같이 돌린다. 규칙 `.claude/rules/ops-backend.md`
 - 그대로 둔 것: 플랫폼 관리자 알림 한국어 · 이미 저장된 옛 알림 · ko/en 밖 언어는 한국어(운영에 그런 사용자 0)
 
-### 답 기다림: 홈 첫 화면에 약속 문장 한 줄을 넣을까요? (방 ecb33954 · 2026-12-29 · [Fable] design READY · [Opus] 구현 · 자체 검증)
-- 한 일: 참고 페이지(gongysd.com/system) 이야기 순서만 홈에 — 겪는 말 6장·시작 절차 3단계·자주 묻는 것 5개·상담 링크 4곳 (`docs/HOME_STORY_DESIGN.md` · D146). 후기·팀 수·손실 금액은 안 가져옴
-- 검사: 빌드 0 · guard 0 · `--suite homestory` 실패 0(대조군 7 빨강) · 폰 16,266→16,112px
-- 답이 «넣기» 면: `homeScenes.promise` 를 HeroHeadline 과 HeroCtaRow 사이에 한 줄 → 빌드 → homestory / «그대로» 면 닫음
+### ✅ 참고 페이지(gongysd.com) 홈 반영 (방 ecb33954 · 2026-12-30 · [Fable] design · [Opus] 구현 · 자체 검증)
+- 겪는 말·시작 절차·자주 묻는 것 = 지금은 영어 홈만(한국어는 D148) · 약속 한 줄 «넣기» → 영어 홈 첫 화면. 한국어는 최종본 설명 줄에 같은 약속이 있어 안 넣음
 
 ### ✅ 회사 나라 칸 + 국내/해외 고객 구분 (방 ebd1d5f3 · 2026-12-30 · [Opus] 구현 · [Fable] 설계 FIX 반영 → 완료 PASS · D149)
 - 설계 `docs/TAX_COUNTRY_DESIGN.md` · 판정 `services/receiptCountry.js` · 바꾸는 문 `services/receiptCountryChange.js` · 규칙 `.claude/rules/qbill.md` 마지막 절
