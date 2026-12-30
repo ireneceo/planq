@@ -36,9 +36,8 @@
 - 검사: 빌드 0 · guard 0 · `--suite homestory` 실패 0(대조군 7 빨강) · 폰 16,266→16,112px
 - 답이 «넣기» 면: `homeScenes.promise` 를 HeroHeadline 과 HeroCtaRow 사이에 한 줄 → 빌드 → homestory / «그대로» 면 닫음
 
-### 답 기다림 — 회사 나라 칸 + 국내/해외 고객 구분을 만들까요? (방 ebd1d5f3 · 2026-12-29 · [Opus] 검토만, 코드 변경 0 · Fable 안 씀 — 조사·작은 범위 권고)
-- 검토 답 `docs/TAX_INVOICE_COUNTRY_REVIEW.md` — 회사 나라를 가져오는 곳 없음 · 고객 나라 칸은 넣는 화면이 없어 전원 KR · 홈택스 방식은 D111 로 이미 정함 · 현지 세금 연동은 안 만듦
-- 답이 «만들기» 면: DB 칸·증빙 판정이라 Fable design 먼저 → 대기열 앞(front)으로 구현 한 건(문서 4·5절) / «고객 구분만» 이면 회사 칸 빼고 같은 순서 / «그대로» 면 닫음
+### 진행 중 — 회사 나라 칸 + 국내/해외 고객 구분 (방 ebd1d5f3 · 2026-12-30 · Irene «둘 다 권고대로»)
+- 설계 초안 `docs/TAX_COUNTRY_DESIGN.md` → Fable design 판정 받는 중 → 구현(DB 칸 · 증빙 판정 · 화면) → 검산 · Fable gate · 이 방에서 끝까지
 
 ### ✅ 묶음 검증 — 볼 일 5개 통과 (방 04ca6e1f · 2026-12-29 · [Opus] 자체 검증 · Fable 안 씀 — 문구·화면·본인 알림 읽기, 돈·권한 쪽 커밋은 앞서 [Fable] PASS)
 - 검증 기준 커밋 `375b5fca97471b9823efdb66d6698b4f690bcfd6` (제품 코드는 `3bb984bfd`~`10d755d85` 이후 그대로) · 고친 코드 0
