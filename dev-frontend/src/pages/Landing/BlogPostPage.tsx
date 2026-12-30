@@ -99,7 +99,7 @@ const BlogPostPage: React.FC = () => {
 
   return (
     <LandingLayout transparentTop={false}>
-      <ArticleSection>
+      <ArticleSection aria-busy={status === 'loading'}>
         <Container>
           <Back type="button" onClick={() => navigate(`${pre}/insights`)}>← {t('blogPost.back', '인사이트 목록으로')}</Back>
           {status === 'loading' ? (

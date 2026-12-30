@@ -83,6 +83,24 @@ async function run() {
         const af = await y(page);
         push(`${label} ③ 앞으로 → 글 보던 자리`, Math.abs(af - artY) <= 4, `${artY} · ${af}`);
       }
+      // ③-2 목록이 5초 늦게 와도 뒤로 = 보던 자리 (2026-12-31 — 4초 한도를 넘기면 900 → 7265 로 밀렸다)
+      //   대조군: PSCROLL_NOBUSY=1 — 화면의 «받는 중»(aria-busy) 표시를 지운다. ③-2 가 빨개져야 한다.
+      await go(page, '/insights');
+      await page.evaluate((nobusy) => {
+        const f = window.fetch.bind(window); window.__late = 0;
+        window.fetch = async (...a) => { const r = await f(...a); if (String(a[0] && a[0].url || a[0]).includes('/api/blog/posts') && !/posts\//.test(String(a[0]))) { window.__late++; await new Promise((z) => setTimeout(z, 5000)); } return r; };
+        if (nobusy) setInterval(() => document.querySelectorAll('[aria-busy]').forEach((e) => e.removeAttribute('aria-busy')), 5);
+        window.scrollTo(0, 900);
+      }, process.env.PSCROLL_NOBUSY === '1');
+      await sleep(500); old = await h1(page); const ly = await y(page);
+      const s2 = await page.evaluate(() => { const a = [...document.querySelectorAll('a[href^="/insights/"]')].find((x) => x.getBoundingClientRect().top > 80); if (!a) return null; a.click(); return a.getAttribute('href').replace(/\/+$/, ''); });
+      if (!s2) push(`${label} ③-2 늦게 온 목록`, false, '글 링크가 없음 — 미측정');
+      else {
+        await waitPath(page, s2, old); await sleep(500); old = await h1(page);
+        await page.evaluate(() => history.back()); await waitPath(page, '/insights', old); await sleep(6500); await settle(page);
+        const late = await page.evaluate(() => window.__late); const yy = await y(page);
+        push(`${label} ③-2 목록이 늦게 와도 뒤로 = 보던 자리`, late > 0 && ly > 100 && Math.abs(yy - ly) <= 4, `${ly} · ${yy} · 늦춘 응답 ${late}`);
+      }
       // ④ #항목 — 주소로 바로 열기 두 곳, 화면 안 #링크
       for (const [url, id] of [['/pricing#referral', 'referral'], ['/features#foundation', 'foundation']]) {
         await page.goto('about:blank'); await go(page, url); await sleep(800); await settle(page);

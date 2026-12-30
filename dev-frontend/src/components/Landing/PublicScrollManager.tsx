@@ -9,6 +9,7 @@ import { useLocation, useNavigationType, type Location } from 'react-router-dom'
 import { isDocumentScrollPath } from '../../utils/publicSurface';
 
 const LIMIT_MS = 4000;    // 본문을 기다리는 한도
+const BUSY_LIMIT_MS = 10000;   // 화면이 «아직 받는 중»(aria-busy)이라고 말하는 동안의 한도
 const SETTLED_MS = 600;   // 문서 높이가 이만큼 그대로면 다 온 것
 const USER_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
@@ -56,6 +57,7 @@ const PublicScrollManager: React.FC = () => {
     const hold = (place: () => boolean) => {
       const start = performance.now();
       let since = start;
+      let from = start;   // 받는 중이 끝난 때
       let height = -1;
       let raf = 0;
       const stop = () => {
@@ -70,8 +72,11 @@ const PublicScrollManager: React.FC = () => {
         const h = document.documentElement.scrollHeight;
         const moved = h !== height;
         height = h;
-        if (!place() || moved) since = now;
-        if (now - since > SETTLED_MS || now - start > LIMIT_MS) { stop(); return; }
+        // 목록이 4초 넘게 늦으면 짧은 문서에서 멈추고, 뒤늦게 온 목록이 자리를 밀었다(실측 900 → 7265) — 받는 중이면 끝난 것으로 치지 않는다
+        const busy = !!document.querySelector('[aria-busy="true"]');
+        if (busy) from = now;
+        if (!place() || moved || busy) since = now;
+        if (now - since > SETTLED_MS || now - from > LIMIT_MS || now - start > BUSY_LIMIT_MS) { stop(); return; }
         raf = requestAnimationFrame(tick);
       };
       paused.current = true;

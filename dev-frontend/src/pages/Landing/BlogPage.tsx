@@ -108,7 +108,7 @@ const BlogPage: React.FC = () => {
         </Container>
       </FilterBar>
 
-      <ContentSection>
+      <ContentSection aria-busy={posts === null}>
         <Container>
           {posts === null ? null : filtered.length > 0 ? (
             <Reveal>
