@@ -89,7 +89,7 @@ async function billOneProject(project, today = new Date()) {
 
   // 증빙 의향 — receiptsDue 단일 원천 술어 (KRW + 한국 사업자 고객)
   const currency = business.default_currency || 'KRW';
-  const receiptType = defaultReceiptTypeFor(client, currency);
+  const receiptType = defaultReceiptTypeFor(client, currency, business.tax_country);
 
   const bankSnapshot = {
     bank_name: business.bank_name || null,

@@ -250,6 +250,7 @@ async function deliverEmail({ invoice, actorUserId, message, shareUrl, to: force
 
   // ★ Client 가 include 안 된 경로가 있다 — invoice.Client 만 믿으면 입금 코드가 조용히 빈다
   const mailClient = invoice.Client || (invoice.client_id ? await Client.findByPk(invoice.client_id) : null);
+  await require('./receiptCountry').attachSellerCountry(invoice);
   const res = await sendInvoiceEmail({
     lang: await require('./invoiceLang').invoiceLangOf(invoice),   // 미리보기도 고객이 받을 언어로
     payerCode: payerCodeOf(invoice, mailClient),

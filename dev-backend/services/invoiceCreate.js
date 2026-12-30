@@ -109,7 +109,9 @@ async function insertDraftInvoice(f, { transaction }) {
   const vatRateNum = f.vatRate !== undefined ? Number(f.vatRate) : workspaceTaxDefaults(business).rate;
   const taxMode = f.taxMode === 'inclusive' ? 'inclusive' : 'exclusive';   // 안 보내면 세금 별도(옛 화면이 보던 기준)
   const cur = f.currency || 'KRW';
-  const receiptType = ['tax_invoice', 'cash_receipt'].includes(f.receiptType) ? f.receiptType : 'none';
+  // 해외 회사·해외 고객이면 한국 증빙 대상이 아니다 — 화면·문서 조건 값을 믿지 않고 여기서 정한다
+  const receiptType = await require('./receiptCountry').storableReceiptType({ businessId, clientId: f.clientId, transaction: t,
+    receiptType: ['tax_invoice', 'cash_receipt'].includes(f.receiptType) ? f.receiptType : 'none' });
 
   // 번호는 Invoice.create 를 withInvoiceNumber 로 감싸 뽑는다(충돌 시 SAVEPOINT 재시도).
   const invoice = await withInvoiceNumber(businessId, t, (invoice_number, sp) => Invoice.create({

@@ -122,6 +122,12 @@ Business.init({
     type: DataTypes.CHAR(2),
     allowNull: true,
   },
+  // 사업자등록(세무 등록)을 한 나라(2글자) — 한국 증빙(세금계산서·현금영수증) 대상인지 가른다. NULL = 모름 = 한국 기준.
+  //   설립한 나라도, 구독료 결제 나라(billing_country)도 아니다. 판정 services/receiptCountry · 2026-12-30 docs/TAX_COUNTRY_DESIGN.md
+  tax_country: {
+    type: DataTypes.CHAR(2),
+    allowNull: true,
+  },
   // 워크스페이스 참조 타임존 배열 (문자열 배열 JSON)
   reference_timezones: {
     type: DataTypes.JSON,

@@ -109,6 +109,7 @@ async function collect(businessId, from, to) {
     include: [clientInc, { model: InvoiceInstallment, as: 'installments', separate: true, order: [['installment_no', 'ASC']] }],
     limit: MAX_ROWS + 1,
   }));
+  await require('./receiptCountry').attachSellerCountry(issuedInv);
   const invBy = new Map(issuedInv.map((i) => [i.id, i]));
   const receipts = buildReceiptRows(issuedInv).filter((r) => r.status === 'issued' && isIn(r.issued_at)).map((r) => ({
     date: day(r.issued_at), kind: r.kind, correction: false, invoice: invBy.get(r.invoice_id), installment_no: r.installment_no, installment_label: r.installment_label,

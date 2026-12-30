@@ -164,6 +164,7 @@ async function progressProject(projectId) {
       order: [['created_at', 'ASC']],
     }),
   ]);
+  await require('./receiptCountry').attachSellerCountry(invoices);
   const contractPick = pickContractPost(posts, sigsByPost, billingPostIds);
 
   const results = [];
@@ -292,11 +293,11 @@ function evaluateStage(stage, posts, invoices, sigsByPost, prevCompleted, movedP
       // 한국 사업자 고객의 paid 회차 모두 tax_invoice_no 입력 시 completed.
       // 개인 고객 / 해외 고객 (country !== 'KR') 만 있으면 skipped.
       // (해외 거래는 영세율 — 한국 세금계산서 의무 없음, commercial invoice 로 대체)
-      const businessInvoices = invoices.filter(inv =>
-        inv.Client?.is_business && (inv.Client?.country || 'KR') === 'KR'
-      );
+      //   우리 회사가 해외 법인이어도 마찬가지 — 이미 발행한 것만 센다(services/receiptCountry.isStageTaxDeal).
+      const businessInvoices = invoices.filter(require('./receiptCountry').isStageTaxDeal);
       if (businessInvoices.length === 0) {
-        if (stage.status !== 'skipped' && invoices.length > 0) {
+        // 끝난 단계는 내리지 않는다 — 나라·고객 구분을 나중에 바꿔도 «완료» 기록은 남는다(Fable 2026-12-30)
+        if (!['skipped', 'completed'].includes(stage.status) && invoices.length > 0) {
           patch = { status: 'skipped', completed_at: now };
           changed = true;
         }
@@ -452,6 +453,7 @@ async function deriveActionForStage(stage, projectId) {
       //   판정은 증빙 큐와 같은 술어(receiptsDue.taxIssueUnitsOf — pre = 결제 전 발행 단위)
       {
         const { taxIssueUnitsOf } = require('./receiptsDue');
+        await require('./receiptCountry').attachSellerCountry(invoices);
         for (const inv of invoices) {
           if (inv.status === 'draft' || inv.status === 'canceled') continue;
           const u = taxIssueUnitsOf(inv);
@@ -477,9 +479,11 @@ async function deriveActionForStage(stage, projectId) {
         ],
         order: [['created_at', 'ASC']],
       });
+      const { isStageTaxDeal, attachSellerCountry } = require('./receiptCountry');
+      await attachSellerCountry(invoices);
       // 사업자 고객(국내) + paid + 세금계산서 미발행 — 분할은 회차, 단건은 청구서 자체(엔진 판정과 같은 술어)
       for (const inv of invoices) {
-        if (!inv.Client?.is_business || (inv.Client?.country || 'KR') !== 'KR') continue;
+        if (!isStageTaxDeal(inv)) continue;
         // 엔진 판정과 같은 술어(receiptsDue.taxIssueUnitsOf) — 분할 «한 번에» 면 회차가 아니라 청구서 단위로 안내
         const u = require('./receiptsDue').taxIssueUnitsOf(inv);
         if (u.pending > 0) {

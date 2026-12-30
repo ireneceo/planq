@@ -2664,6 +2664,7 @@ router.get('/:id/transactions', authenticateToken, async (req, res, next) => {
     //   옛 식은 분할 회차만 셌다: 분할 «한 번에» 는 총액 발행 뒤에도 미발행 2건으로 남았다(Fable 2026-12-01).
     //   ★ 분할 아닌 청구서는 옛 식 그대로 세지 않는다(이 칸의 뜻을 이번에 넓히지 않는다).
     const { taxIssueUnitsOf } = require('../services/receiptsDue');
+    await require('../services/receiptCountry').attachSellerCountry(invoices);
     const taxPending = invoices.reduce((s, inv) => (
       inv.installment_mode === 'split' && (inv.installments || []).length > 0 ? s + taxIssueUnitsOf(inv).pending : s
     ), 0);

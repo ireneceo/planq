@@ -730,6 +730,8 @@ sync_database() {
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-user-dismissals.js 2>&1 | tail -5"
   # 2026-12-08 해외 USD 결제 — businesses.billing_country(멱등). ★ PM2 reload 앞 — 없으면 플랜 화면·결제가 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-billing-country.js 2>&1 | tail -5"
+  # 2026-12-30 회사가 사업자등록을 한 나라 — businesses.tax_country + 유효한 한국 번호만 KR(멱등). ★ PM2 reload 앞 — 없으면 businesses 조회가 500.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-business-tax-country.js 2>&1 | tail -5"
   # 2026-12-08 아이폰 위젯 열쇠 — widget_tokens 표(멱등). ★ PM2 reload 앞 — 없으면 /api/widget/* 가 500(다른 화면은 무관).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-widget-tokens.js 2>&1 | tail -5"
   # 2026-12-05 AI 실비 장부·일일 브레이크 — ai_usage_daily · ai_budget_alerts(멱등). ★ PM2 reload 앞 — 없으면 장부가 비고 브레이크는 열어 둔 채 돈다.

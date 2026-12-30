@@ -148,7 +148,7 @@ Client.init({
     references: { model: 'users', key: 'id' }
   },
   // ─── Q Bill (Phase 0) — 국가·사업자 정보 · 세금계산서 · 청구 연락처 ───
-  // ISO 2-letter country code. 기본 KR. 포트원 채널 자동 분기에 사용.
+  // 고객 나라(2글자, 기본 KR). KR 이 아니면 «해외 고객» — 한국 증빙 대상이 아니다(services/receiptCountry). 저장 문은 PUT /api/clients 하나.
   country: { type: DataTypes.STRING(2), allowNull: true, defaultValue: 'KR' },
   // 사업자 여부 — true: 국내 법인/개인사업자 (세금계산서 대상), false: 개인 (현금영수증)
   is_business: { type: DataTypes.BOOLEAN, defaultValue: false },

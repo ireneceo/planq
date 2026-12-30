@@ -272,6 +272,7 @@ router.get('/:businessId/clients/:clientId', ...readChain, async (req, res, next
     //   옛 `biz`(읽기 전용, 상호·번호가 있을 때만)는 이것으로 대체했다 — 같은 값의 모양 두 벌을 두지 않는다.
     out.billing = {
       is_business: !!client.is_business,
+      country: client.country || null,   // KR 이 아니면 해외 고객(services/receiptCountry)
       biz_name: client.biz_name || null,
       biz_tax_id: client.biz_tax_id || null,
       biz_ceo: client.biz_ceo || null,

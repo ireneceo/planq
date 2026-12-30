@@ -217,6 +217,16 @@ router.put('/:businessId/:id', authenticateToken, checkBusinessAccess, requireMe
       const nv = !!req.body.is_business;
       if (nv !== client.is_business) { patch.is_business = nv; before.is_business = client.is_business; }
     }
+    // 고객 나라 — KR 이 아니면 해외 고객(한국 증빙 대상 아님). 지난 청구서의 증빙 판정까지 바뀌므로 수를 확인받는다(2026-12-30)
+    if (req.body.country !== undefined) {
+      const nv = require('../services/receiptCountry').parseCountry(req.body.country);
+      if (!nv) return errorResponse(res, 'invalid_country', 400);
+      if (nv !== client.country) { patch.country = nv; before.country = client.country; }
+    }
+    if (patch.country !== undefined || patch.is_business === false) {
+      const stop = await require('../services/receiptCountryChange').clientChangeBlock(client, patch, req.body.receipt_impact_confirmed);
+      if (stop) return res.status(409).json({ success: false, ...stop });
+    }
     // 세금계산서 «결제 전 발행»(선발행) 기본값 — 멤버 화면에서만(공개 링크는 이 칸을 못 쓴다). 2026-12-07 Fable 설계
     if (req.body.tax_invoice_before_payment !== undefined) {
       const nv = !!req.body.tax_invoice_before_payment;
@@ -241,7 +251,7 @@ router.put('/:businessId/:id', authenticateToken, checkBusinessAccess, requireMe
     });
     broadcastClient(req, client, 'client:updated');
     // 선발행 기본값·사업자 여부가 바뀌면 이 고객 청구서의 «발행 필요» 목록·프로젝트 단계가 바뀐다(읽을 때 판정 — 생성 때 복사 안 함)
-    if (patch.tax_invoice_before_payment !== undefined || patch.is_business !== undefined) {
+    if (patch.tax_invoice_before_payment !== undefined || patch.is_business !== undefined || patch.country !== undefined) {
       const io = req.app.get('io');
       if (io) io.to(`business:${req.params.businessId}`).emit('inbox:refresh', { reason: 'receipt_timing', client_id: client.id });
       const { Invoice } = require('../models');

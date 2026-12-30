@@ -99,6 +99,7 @@ const { isBotOrScanner } = require('../utils/botUa');   // 공개 링크 «열�
 
 // 품목 금액 입력 검증·분할 회차 검증·초안 만들기 — services/invoiceCreate 한 곳(서명 완료 자동 초안과 같은 계산).
 const { itemsAmountsValid, installmentsError, insertDraftInvoice, computeAmounts } = require('../services/invoiceCreate');
+const { attachSellerCountry, receiptCountryBlockOf, storableReceiptType } = require('../services/receiptCountry');
 const { taxMarksOf, issuerIssueView, publicIssueView, receiptTimingLockOf, issuerTimingView, publicTimingView } = require('../services/receiptIssue');
 
 // ─── 공개 결제 페이지 (인증 없음 — share_token 기반) ───
@@ -170,6 +171,7 @@ router.get('/public/:token', optionalAuth, async (req, res, next) => {
     const publicRp = resolveReceiptProfile(invoice, invoice.Client || null, publicPrior(invoice));
     // 분할 회차의 공급가·세액(증빙 큐와 같은 함수) + 세금계산서 발행 방식
     const publicInsts = invoice.installments || [];
+    await attachSellerCountry(invoice);
     const publicSupplies = installmentSupplies(invoice, publicInsts);
     const publicIssue = publicIssueView(invoice, publicInsts, receiptKindOf(invoice, invoice.Client || null));
     // 세금계산서 발행 시점(결제 전 발행) — 판정은 receiptsDue.receiptTimingOf 한 곳. 고객 기본값 칸 자체는 싣지 않는다.
@@ -243,6 +245,8 @@ router.get('/public/:token', optionalAuth, async (req, res, next) => {
         //   receipt_type 이 'none' 인 건에 대해 큐(대기중)와 상세(발행 대상 아님)가 갈라진다.
         //   → 표시 판정을 서버 단일 원천으로 통일 (운영 피드백 2026-08-03).
         receipt_kind: receiptKindOf(invoice, invoice.Client || null),
+        // 이 청구서에서 한국 증빙을 신청할 수 있나 — 우리 회사나 고객이 해외면 신청 칸을 숨긴다(발행된 파일 받기는 그대로)
+        applicable: !receiptCountryBlockOf(invoice, invoice.Client || null),
         tax_invoice_status: invoice.tax_invoice_status,
         cash_receipt_status: invoice.cash_receipt_status,
         requested_at: invoice.receipt_requested_at,
@@ -520,6 +524,10 @@ router.post('/public/:token/receipt-request', publicReceiptLimiter, async (req, 
     if (invoice.share_expires_at && new Date(invoice.share_expires_at) < new Date()) {
       return res.status(410).json({ success: false, code: 'share_expired', message: 'This share link has expired.' });
     }
+    // 받아 놓고 증빙 목록에 안 뜨는 신청을 만들지 않는다 — 해외 회사·해외 고객
+    await attachSellerCountry(invoice);
+    const buyer = invoice.client_id ? await Client.findOne({ where: { id: invoice.client_id, business_id: invoice.business_id }, attributes: ['id', 'country'] }) : null;
+    if (receiptCountryBlockOf(invoice, buyer)) return errorResponse(res, 'receipt_not_applicable', 400);
     const b = req.body || {};
     const bizType = b.biz_type === 'individual' ? 'individual' : 'business';
     const s = (v, n) => (v == null ? null : String(v).trim().slice(0, n) || null);
@@ -717,6 +725,7 @@ router.get('/:businessId', authenticateToken, attachWorkspaceScope(), requireMen
     });
     // 드로어는 목록 행을 initialInvoice 로 먼저 그린다 — 여기에 receipt_kind 가 없으면
     //   상세 응답이 도착하기 전까지 "발행 대상 아님" 이 깜빡인다. 상세와 같은 술어로 파생.
+    await attachSellerCountry(invoices);
     const priorOf = await loadPriorReceiptProfiles(invoices);   // B-⑤ 직전 제출본(배치 한 쿼리)
     successResponse(res, invoices.map((inv) => {
       const j = inv.toJSON();
@@ -779,6 +788,7 @@ router.post('/:businessId/:id/duplicate', authenticateToken, checkBusinessAccess
       account_holder: business.bank_account_name || business.name,
     } : src.bank_snapshot;
 
+    const copyReceipt = await storableReceiptType({ businessId: src.business_id, clientId: src.client_id, receiptType: src.receipt_type, transaction: t });
     // 번호 충돌(스냅샷 밖에서 같은 꼬리가 커밋된 희귀한 경우)은 SAVEPOINT 로 새 번호 재시도 — 500 이 아니다(Fable 2026-10-23).
     const copy = await withInvoiceNumber(Number(req.params.businessId), t, (invoice_number, sp) => Invoice.create({
       business_id: src.business_id,
@@ -804,12 +814,12 @@ router.post('/:businessId/:id/duplicate', authenticateToken, checkBusinessAccess
       project_id: src.project_id,
       quote_id: src.quote_id,
       currency: src.currency,
-      receipt_type: src.receipt_type,
+      receipt_type: copyReceipt,
       receipt_profile: src.receipt_profile,
       status: 'draft',                     // ★ 발행은 사람이 다시 누른다
       paid_amount: 0,
-      ...(src.receipt_type === 'tax_invoice' ? { tax_invoice_status: 'pending' } : {}),
-      ...(src.receipt_type === 'cash_receipt' ? { cash_receipt_status: 'pending' } : {}),
+      ...(copyReceipt === 'tax_invoice' ? { tax_invoice_status: 'pending' } : {}),
+      ...(copyReceipt === 'cash_receipt' ? { cash_receipt_status: 'pending' } : {}),
     }, { transaction: sp }));
 
     // 품목 — 내용이므로 그대로. 금액은 생성 라우트와 **같은 공식**으로 다시 센다.
@@ -1261,6 +1271,7 @@ router.get('/:businessId/:id', authenticateToken, attachWorkspaceScope(), requir
     if (!invoice) return errorResponse(res, 'Invoice not found', 404);
     if (!(await canAccessInvoice(req.user.id, invoice, req.scope))) return errorResponse(res, 'forbidden', 403);
     const payload = invoice.toJSON();
+    await attachSellerCountry(invoice);
     payload.recurring = await resolveRecurringInfo(invoice);   // #92 — 정기 발송 기준
     // 증빙 종류는 receiptsDue 단일 원천 술어로 파생한다 — 드로어가 `tax_invoice_status` 를 직독하면
     //   레거시(receipt_type='none' + 한국 사업자) 건에 "발행 대상 아님" 이 뜬다(운영 피드백 2026-08-03).
@@ -1330,7 +1341,7 @@ router.put('/:businessId/:id', authenticateToken, checkBusinessAccess, requireMe
     if (!itemsAmountsValid(items)) { await t.rollback(); return errorResponse(res, 'invalid_amount', 400); }
     const taxErr = taxInputError(req.body);
     if (taxErr) { await t.rollback(); return errorResponse(res, taxErr, 400); }
-    const receiptType = ['tax_invoice', 'cash_receipt'].includes(receipt_type) ? receipt_type : 'none';
+    const receiptAsked = ['tax_invoice', 'cash_receipt'].includes(receipt_type) ? receipt_type : 'none';
 
     // 출처 post 검증 (생성과 동일)
     let sourcePostId = null;
@@ -1374,6 +1385,7 @@ router.put('/:businessId/:id', authenticateToken, checkBusinessAccess, requireMe
       ? await assertProjectInBusiness(req.body.project_id, req.params.businessId, { transaction: t })
       : invoice.project_id;
     await assertClientInProject(clientIdChecked, projectIdNext, req.params.businessId, { transaction: t });
+    const receiptType = await storableReceiptType({ businessId: Number(req.params.businessId), clientId: clientIdChecked, receiptType: receiptAsked, transaction: t });
 
     await invoice.update({
       client_id: clientIdChecked,

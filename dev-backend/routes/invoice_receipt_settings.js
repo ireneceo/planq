@@ -11,6 +11,7 @@ const { successResponse, errorResponse } = require('../middleware/errorHandler')
 const { Invoice, InvoiceInstallment, Client } = require('../models');
 const { payerCodeOf, receiptIssueModeOf, receiptIssueLockOf, RECEIPT_ISSUE_MODES, RECEIPT_TIMINGS } = require('../services/receiptsDue');
 const { receiptTimingLockOf, issuerTimingView } = require('../services/receiptIssue');
+const { attachSellerCountry } = require('../services/receiptCountry');
 const { assertInvoiceMutationOwner, broadcastInvoice } = require('./invoices');
 
 // ─── 분할 청구서 세금계산서 발행 방식 확정 (2026-12-01, Fable 설계) ───
@@ -24,10 +25,11 @@ router.patch('/:businessId/:id/receipt-issue-mode', authenticateToken, checkBusi
       where: { id: req.params.id, business_id: req.params.businessId },
       include: [
         { model: Client, attributes: ['id', 'is_business', 'country'] },
-        { model: InvoiceInstallment, as: 'installments', separate: true, attributes: ['id', 'tax_invoice_no'] },
+        { model: InvoiceInstallment, as: 'installments', separate: true, attributes: ['id', 'tax_invoice_no', 'cash_receipt_no'] },
       ],
     });
     if (!invoice) return errorResponse(res, 'Invoice not found', 404);
+    await attachSellerCountry(invoice);
     const mode = req.body && RECEIPT_ISSUE_MODES.includes(req.body.mode) ? req.body.mode : null;
     if (!mode) return errorResponse(res, 'invalid_mode', 400);
     if (invoice.status === 'canceled') return errorResponse(res, 'invoice_closed', 400);
@@ -65,10 +67,11 @@ router.patch('/:businessId/:id/receipt-timing', authenticateToken, checkBusiness
       where: { id: req.params.id, business_id: req.params.businessId },
       include: [
         { model: Client, attributes: ['id', 'is_business', 'country', 'tax_invoice_before_payment'] },
-        { model: InvoiceInstallment, as: 'installments', separate: true, attributes: ['id', 'tax_invoice_no'] },
+        { model: InvoiceInstallment, as: 'installments', separate: true, attributes: ['id', 'tax_invoice_no', 'cash_receipt_no'] },
       ],
     });
     if (!invoice) return errorResponse(res, 'Invoice not found', 404);
+    await attachSellerCountry(invoice);
     const mode = req.body && RECEIPT_TIMINGS.includes(req.body.mode) ? req.body.mode : null;
     if (!mode) return errorResponse(res, 'invalid_mode', 400);
     const cur = require('../services/receiptsDue').receiptTimingOf(invoice, invoice.Client || null);

@@ -690,12 +690,13 @@ router.put('/:businessId/legal', authenticateToken, checkBusinessAccess, async (
     if (!business) return errorResponse(res, 'Workspace not found', 404);
 
     const fields = [
-      'legal_name', 'legal_name_en', 'legal_entity_type', 'tax_id',
+      'legal_name', 'legal_name_en', 'legal_entity_type', 'tax_country', 'tax_id',
       'representative', 'representative_en', 'address', 'address_en',
       'biz_type', 'biz_item',  // 세금계산서 공급자 업태/종목 (운영 #32)
       'phone', 'email', 'website'
     ];
 
+    const { parseCountry } = require('../services/receiptCountry');
     const validEntityTypes = ['corporation', 'individual', 'llc', 'other'];
     const updates = {};
     const oldValue = {};
@@ -710,6 +711,7 @@ router.put('/:businessId/legal', authenticateToken, checkBusinessAccess, async (
           if (k === 'legal_entity_type' && !validEntityTypes.includes(v)) {
             return errorResponse(res, 'Invalid entity type', 400);
           }
+          if (k === 'tax_country' && !(v = parseCountry(v))) return errorResponse(res, 'invalid_country', 400);
           if (k === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
             return errorResponse(res, 'Invalid email format', 400);
           }
@@ -722,7 +724,17 @@ router.put('/:businessId/legal', authenticateToken, checkBusinessAccess, async (
       }
     }
 
+    // 나라가 바뀌면 지난 청구서의 증빙 판정까지 바뀐다 — 빠지고 오르는 수를 확인받고 저장한다(services/receiptCountryChange)
+    const countryChanged = 'tax_country' in updates && (business.tax_country || null) !== updates.tax_country;
+    if (countryChanged) {
+      const stop = await require('../services/receiptCountryChange').changeBlock({
+        businessId: business.id, from: business.tax_country, to: updates.tax_country, sellerCountry: updates.tax_country, confirmed: req.body.receipt_impact_confirmed,
+      });
+      if (stop) return res.status(409).json({ success: false, ...stop });
+    }
+
     await business.update(updates);
+    if (countryChanged) await require('../services/receiptCountryChange').afterChange(req, business.id);
 
     await createAuditLog({
       userId: req.user.id,

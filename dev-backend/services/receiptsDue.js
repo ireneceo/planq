@@ -17,6 +17,7 @@ const { resolveReceiptNotifyEmailSync } = require('./receiptNotify');
 const { roundMoney } = require('./money');
 const { splitTax } = require('./taxCalc');
 const { dateStrInTz } = require('../utils/datetime');
+const { blockOf, receiptCountryBlockOf, issuedKindOf, attachSellerCountry } = require('./receiptCountry');
 
 // 결제일·발행기한의 날짜 = 한국 날짜 (홈택스 파일·회계용 엑셀과 같은 기준). 서버 시계(UTC)로 달을 가르면
 //   한국 1일 00~09시 입금이 전달 결제가 되어 기한이 한 달 이르게 나온다(2026-12-29).
@@ -58,9 +59,12 @@ function urgencyOf(dueAt) {
 
 /**
  * 한 invoice 의 receipt 종류 판정.
+ *   나라로 막히면(우리 회사 또는 고객이 해외) 이미 발행한 것만 남긴다 — services/receiptCountry (2026-12-30).
+ *   막히지 않으면 옛 식 그대로다. 파는 쪽 나라는 부르는 쪽이 attachSellerCountry 로 붙인다.
  * @returns 'tax' | 'cash' | null
  */
 function receiptKindOf(inv, client) {
+  if (receiptCountryBlockOf(inv, client)) return issuedKindOf(inv);
   if (inv.receipt_type === 'tax_invoice') return 'tax';
   if (inv.receipt_type === 'cash_receipt') return 'cash';
   // 레거시: receipt_type 미지정인데 한국 사업자 고객이면 세금계산서 대상으로 본다 (과거 동작 보존, 보수적).
@@ -89,13 +93,14 @@ function receiptKindOf(inv, client) {
  *   - 개인 고객(is_business=false)은 `'none'`. 현금영수증은 식별번호(휴대폰)가 필요해 고객 제출로만
  *     세팅된다 — 엔진이 임의로 cash 를 찍으면 안 된다.
  *   - 외화는 한국 세금계산서 발행 대상이 아니다(수동 모달의 `canTax` 와 동일 기준).
+ *   - 우리 회사(sellerCountry = businesses.tax_country) 또는 고객이 해외면 대상이 아니다.
  *
  * @returns 'tax_invoice' | 'none'
  */
-function defaultReceiptTypeFor(client, currency) {
+function defaultReceiptTypeFor(client, currency, sellerCountry) {
+  if (blockOf(sellerCountry, client)) return 'none';
   if ((currency || 'KRW') !== 'KRW') return 'none';
   if (!client || !client.is_business) return 'none';
-  if (client.country && client.country !== 'KR') return 'none';
   return 'tax_invoice';
 }
 
@@ -262,6 +267,8 @@ const UNPAID_AFTER_ISSUE_WARN_DAYS = 7;
 function taxIssueUnitsOf(inv, client) {
   const c = client !== undefined ? client : (inv.Client || inv.client || null);
   const insts = inv.installments || [];
+  // 나라로 막힌 거래는 이미 세금계산서를 발행한 것만 센다(증빙 목록과 같은 판정)
+  if (receiptCountryBlockOf(inv, c) && issuedKindOf(inv) !== 'tax') return { paid: 0, pending: 0, pre: 0, target: null };
   // 종류는 증빙 목록과 같은 판정(receiptKindOf) — 현금영수증·개인·해외·외화는 선발행 0 (Fable 완료 검증 2)
   const timing = receiptTimingOf(inv, c);
   const before = !!timing && timing.mode === 'before_payment' && PRE_PAY_STATUSES.includes(inv.status);
@@ -477,6 +484,7 @@ async function fetchReceiptRows(models, where) {
     order: [['created_at', 'DESC']],
     limit: 1000,
   });
+  await attachSellerCountry(invoices);
   // 정정 이력 로드 → 키별 최신 1건 맵 (${invoice_id}:${installment_id|'inv'}:${kind})
   const corrections = {};
   if (invoices.length) {
