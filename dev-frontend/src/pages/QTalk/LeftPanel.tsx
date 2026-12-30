@@ -645,7 +645,7 @@ const MetaLine = styled.div`
   gap: 4px;
   min-width: 0;
   margin-top: 2px;
-  > :last-child { flex: 1; min-width: 0; }
+  > :last-child { flex: 1; min-width: 48px; }   /* 고객·담당 칩이 있어도 마지막 대화 몇 글자는 읽힌다 (2026-12-31) */
 `;
 
 const ChatName = styled.div<{ $active: boolean }>`

@@ -188,7 +188,8 @@ const Fail = styled.span`
   background: #FEF2F2; color: #B91C1C; font-size: 0.6875rem; font-weight: 700;
 `;
 const RowTag = styled.span<{ $tone: 'open' | 'muted' }>`
-  flex-shrink: 0; max-width: 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  /* 긴 담당 이름은 여기서 줄인다 — 안 줄면 옆 마지막 대화가 «[..» 만 남는다(2026-12-31) */
+  flex: 0 1 auto; min-width: 0; max-width: 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   padding: 1px 6px; border-radius: 999px; font-size: 0.625rem; font-weight: 600;
   background: ${(p) => (p.$tone === 'open' ? '#F0FDFA' : '#F1F5F9')};
   color: ${(p) => (p.$tone === 'open' ? '#0F766E' : '#64748B')};

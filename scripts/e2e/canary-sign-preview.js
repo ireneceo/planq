@@ -129,7 +129,7 @@ async function run() {
     if (made.length) await q('DELETE FROM posts WHERE id IN (?)', [made]).catch((e) => console.warn('[정리 실패]', e.message));
     await browser.close().catch(() => {});
   }
-  return { name: 'signpreview', results };
+  return results;   // run.js 는 배열을 받는다({name, results} 로 주면 «results is not iterable» 로 죽는다)
 }
-module.exports = { run };
-if (require.main === module) run().then((r) => { r.results.forEach((x) => console.log(x.fail ? '❌' : '✅', x.name, '—', x.details[0])); process.exit(r.results.some((x) => x.fail) ? 1 : 0); });
+module.exports = { run, name: 'signpreview' };
+if (require.main === module) run().then((rs) => { rs.forEach((x) => console.log(x.fail ? '❌' : '✅', x.name, '—', x.details[0])); process.exit(rs.some((x) => x.fail) ? 1 : 0); });

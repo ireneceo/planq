@@ -141,15 +141,21 @@ async function run() {
 
     // 그려진 이미지가 실제로 **보이는가** (rect 0 이면 그린 것이 아니다 — memory 참조)
     if (after > before) {
-      const vis = await page.evaluate(() => {
-        const im = [...document.querySelectorAll('img[src*="/api/message-attachments/public/"]')].pop();
-        if (!im) return null;
-        const r = im.getBoundingClientRect();
-        return { w: Math.round(r.width), h: Math.round(r.height), complete: im.complete, nw: im.naturalWidth };
-      });
+      // 태그가 붙은 순간에는 아직 내려받는 중일 수 있다 — 끝까지(최대 10초) 기다린 뒤 잰다. 깨진 그림은 기다려도 0 이라 그대로 빨갛다
+      let vis = null;
+      for (let i = 0; i < 20; i++) {
+        vis = await page.evaluate(() => {
+          const im = [...document.querySelectorAll('img[src*="/api/message-attachments/public/"]')].pop();
+          if (!im) return null;
+          const r = im.getBoundingClientRect();
+          return { w: Math.round(r.width), h: Math.round(r.height), complete: im.complete, nw: im.naturalWidth };
+        });
+        if (vis && vis.nw > 0) break;
+        await new Promise((r) => setTimeout(r, 500));
+      }
       push('그 <img> 가 자리를 차지하고 실제로 디코드됐다',
         !!vis && vis.w > 0 && vis.h > 0 && vis.nw > 0,
-        `rect=${vis ? vis.w + 'x' + vis.h : '없음'} naturalWidth=${vis ? vis.nw : '-'}`);
+        `rect=${vis ? vis.w + 'x' + vis.h : '없음'} naturalWidth=${vis ? vis.nw : '-'} complete=${vis ? vis.complete : '-'}`);
     }
   } catch (e) {
     push('카나리 실행', false, String((e && e.message) || e));

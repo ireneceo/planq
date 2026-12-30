@@ -32,8 +32,9 @@ async function run() {
   try {
     ({ browser } = await b.launch());
     const VPS = [['phone', { width: 390, height: 844, isMobile: true, hasTouch: true }], ['tablet', { width: 820, height: 1180 }], ['desktop', { width: 1280, height: 800 }]];
+    // /mail 은 «답변 필요» 가 비면 스스로 다른 폴더로 옮겨 카드가 내려간다(처음 연 주소가 아니게 됨) — 카드를 재는 자리로는 /tasks (2026-12-31)
     const jobs = [];
-    for (const [name, vp] of VPS) for (const kind of ['policy', 'service']) for (const path of name === 'desktop' && kind === 'policy' ? ['/dashboard', '/mail', '/files', '/business/settings/storage'] : ['/dashboard']) jobs.push({ name, vp, kind, path });
+    for (const [name, vp] of VPS) for (const kind of ['policy', 'service']) for (const path of name === 'desktop' && kind === 'policy' ? ['/dashboard', '/tasks', '/files', '/business/settings/storage'] : ['/dashboard']) jobs.push({ name, vp, kind, path });
     const one = async ({ name, vp, kind, path }) => {
       const fails = []; const ctx = await browser.createBrowserContext(); const page = await ctx.newPage();
       await page.setViewport(vp);

@@ -5,7 +5,7 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
 import type { TFunction } from 'i18next';
-import { MSG_HEAD_NARROW } from './MailPage.styles';
+import { MSG_HEAD_NARROW, MSG_HEAD_TINY } from './MailPage.styles';
 
 interface Part { key: 'to' | 'cc' | 'bcc'; label: string; list: string[]; testId?: string }
 interface Props {
@@ -56,6 +56,7 @@ const Line = styled.div<{ $open: boolean }>`
   flex-wrap: ${(p) => (p.$open ? 'wrap' : 'nowrap')};
   font-size: 0.6875rem; line-height: 1.45; color: #94A3B8; font-weight: 500;
   @container (max-width: ${MSG_HEAD_NARROW}px) { flex: 1 1 0; order: 1; }
+  @container (max-width: ${MSG_HEAD_TINY}px) { flex: 1 0 100%; }
 `;
 const PartBox = styled.div<{ $open: boolean; $fixed: boolean }>`
   display: flex; align-items: baseline; gap: 4px; min-width: 0;

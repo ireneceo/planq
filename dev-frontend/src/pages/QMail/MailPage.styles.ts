@@ -759,6 +759,8 @@ export const MessageCard = styled.div<{ $outbound: boolean }>`
 `;
 /** 메일 머리 칸이 이 폭 이하이면 두 줄 배치(①보낸 사람·시간 ②받은 주소·아이콘) — 화면 폭이 아니라 칸 폭으로 가른다 */
 export const MSG_HEAD_NARROW = 480;
+/* 옆 칸을 모두 연 노트북(1025~1100)에서는 머리가 136~212px 까지 준다 — 이름·주소를 위아래로, 받은 주소와 단추도 줄을 나눈다 (2026-12-31) */
+export const MSG_HEAD_TINY = 260;
 export const MessageHeader = styled.div<{ $clickable?: boolean }>`
   /* 2026-12-30 (Irene: "이 영역이 너무 쓸데없이 높아 … 3행이 되는 경우가 일반적이야") — 보낸 사람·주소가 글자로 이어져
      좁은 칸에서 주소마다 줄이 갈렸다. 이제 보낸 사람 한 줄 + 주소 한 줄이고 넘치면 말줄임, 펼치기는 MessageAddrLine.
@@ -780,6 +782,7 @@ export const MsgHead = styled.div`
 export const MsgHeadRow = styled.div`
   display: contents;
   @container (max-width: ${MSG_HEAD_NARROW}px) { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  @container (max-width: ${MSG_HEAD_TINY}px) { flex-wrap: wrap; gap: 0 8px; }
 `;
 export const MsgHeadMeta = styled.div`
   order: 2; display: flex; align-items: center; gap: 10px; flex-shrink: 0;
@@ -868,11 +871,12 @@ export const MessageFrom = styled.div`
   display: flex; align-items: center; gap: 4px;
   font-size: 0.8125rem; font-weight: 600; color: #0F172A;
   white-space: nowrap; overflow: hidden;
+  @container (max-width: ${MSG_HEAD_TINY}px) { flex-direction: column; align-items: flex-start; gap: 0; }
 `;
-export const SenderName = styled.span`flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;`;
+export const SenderName = styled.span`flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis;`;
 /* 꺾쇠와 주소가 떨어지지 않게 한 묶음 — 주소 메뉴 버튼이 스스로 줄어들며 말줄임한다 */
 export const SenderAddr = styled.span`
-  display: flex; flex: 0 1 auto; min-width: 0;
+  display: flex; flex: 0 1 auto; min-width: 0; max-width: 100%;
   & > span { min-width: 0; }
   & > span > button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 `;
