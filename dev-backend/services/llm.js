@@ -97,7 +97,8 @@ const PURPOSES = {
   // 재시도까지 겹쳐 2분 대기 후 실패했다(#197). 다른 mail_* 와 같은 45초로 정렬.
   translation_long: { model: 'gpt-6-luna', temperature: 0.1, maxTokens: 4000, timeoutMs: 45_000, maxInputChars: 24_000 },
   // 사람이 누르고 Cue 1회로 세는 일이라 뒷일 등급이 아니다(2026-12-24 · Fable) — 아래 report 도 같다
-  kb_extract:     { model: 'gpt-6-luna', temperature: 0.1, maxTokens: 4000, timeoutMs: 45_000, maxInputChars: 32_000 },
+  // kb_extract — 원문을 거의 그대로 돌려줘 답이 원문만큼 길다. 한 조각은 12,000자(services/kbIngest splitForIngest) — 4,000 이면 8천 자 회의록이 잘려 502 였다(2026-12-30).
+  kb_extract:     { model: 'gpt-6-luna', temperature: 0.1, maxTokens: 14_000, timeoutMs: 120_000, maxInputChars: 32_000 },
   // kb_tags — 옛 호출부는 temperature 를 아예 안 줬다(= API 기본 1.0). 키워드 추출에 1.0 은 실수에 가깝다
   //   (같은 문서에서 매번 다른 태그가 나온다). **의도적으로** 0.3 으로 낮춘다 — 이 한 줄만 1:1 이 아니다.
   kb_tags:        { model: 'gpt-6-luna', temperature: 0.3, maxTokens: 200,  timeoutMs: 45_000, maxInputChars: 8_000, tier: 'background' },

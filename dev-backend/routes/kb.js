@@ -1019,10 +1019,10 @@ router.get('/businesses/:businessId/kb/pinned/template.csv', authenticateToken, 
 // ═══════════════════════════════════════════════════════════════
 
 // LLM 호출은 게이트웨이 단일 지점을 지난다 (services/llm.js).
-const { callLLM, isEnabled } = require('../services/llm');
+const { isEnabled } = require('../services/llm');
 
 // Cue 추가 지시문·답 읽기·원문 값 대조는 한 벌 — services/kbIngest.js
-const { ingestCategories, buildIngestPrompt, readIngestAnswer, normalizeIngestItems, findMissingValues } = require('../services/kbIngest');
+const { ingestCategories, askIngest, normalizeIngestItems, findMissingValues } = require('../services/kbIngest');
 
 const kbIngestLimiter = require('../middleware/costGuard').perUserDaily('kb-ingest', { perMin: 6, perDay: 60, message: 'Cue 추가를 너무 자주 호출했습니다. 잠시 후 다시 시도하세요.' });
 router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusinessAccess, kbIngestLimiter, async (req, res, next) => { // audit-exempt: 후보만 돌려주고 저장하지 않는다(저장은 documents/batch 가 기록 · 사용량은 cue_usage)
@@ -1052,37 +1052,16 @@ router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusi
     //   ★ 제목을 **본문으로 쓰지 않는다** — 원문 보존 원칙(규칙 1)을 지키려면 맥락과 내용을 가른다.
     const titleHint = String(source_title || '').trim().slice(0, 200);
     const categoryNames = await ingestCategories(businessId);
-    const messages = [
-      { role: 'system', content: buildIngestPrompt(categoryNames) },
-      {
-        role: 'user',
-        content: `[입력 언어 힌트: ${source_language || 'auto'}]`
-          + (titleHint ? `\n[출처 문서 제목: ${titleHint}] — 분류·항목명을 정할 때 참고만 하고, 본문에 없는 내용을 만들지 마.` : '')
-          + `\n\n${cleanText}`,
-      },
-    ];
-
-    // kb_extract — 원문 보존이 핵심이라 temperature 0.1 (레지스트리 값). 옛 호출부엔 타임아웃이
-    //   아예 없었다 → 게이트웨이가 45s 를 건다 (OpenAI hang 시 요청이 영영 안 끝나던 구멍).
-    const { content: raw, fallback, input_tokens, output_tokens, cached_tokens, model } = await callLLM({
-      ctx: { businessId },
-      purpose: 'kb_extract',
-      messages,
-      json: true,
-      fallback: '',
-    });
+    const { fallback, candidates, usage, answerChars } = await askIngest({ businessId, text: cleanText, language: source_language, titleHint, categoryNames });
     if (fallback) return errorResponse(res, 'llm_error', 502);
-    const content = (raw || '').trim();
-    const llmUsage = { prompt_tokens: input_tokens, completion_tokens: output_tokens };
 
     // 사용량 — 여태 없는 함수(planEngine.consume)를 부르고 오류를 삼켜 한 번도 안 적혔다(2026-12-24).
     //   읽을 수 있는 답이 온 뒤에만 1회. 깨진 답이면 횟수는 안 깎고 실비만 남긴다(count 0).
     const recordIngest = (opts = {}) => require('../services/cue_orchestrator')
-      .recordUsage(businessId, 'kb_ingest', model, input_tokens, output_tokens, { cachedTokens: cached_tokens, ...opts })
+      .recordUsage(businessId, 'kb_ingest', usage.model, usage.input, usage.output, { cachedTokens: usage.cached, ...opts })
       .catch((e) => console.warn('[kb/ai-ingest] 사용량 기록 실패', e.message));
-    const candidates = readIngestAnswer(content);
     if (!candidates) {
-      console.error('[kb/ai-ingest] JSON parse failed — 답 길이', content.length);   // 답에 비밀값이 있을 수 있어 내용은 안 남긴다
+      console.error('[kb/ai-ingest] JSON parse failed — 답 길이', answerChars);   // 답에 비밀값이 있을 수 있어 내용은 안 남긴다
       await recordIngest({ count: 0 });
       return errorResponse(res, 'llm_invalid_response', 502);
     }
@@ -1100,7 +1079,7 @@ router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusi
       limit: AI_MAX,
       // 원문의 긴 번호·주소·메일이 결과에 없으면 알린다 — 화면이 바로 등록하지 않고 확인을 받는다
       missing_values: findMissingValues(cleanText, normalized),
-      llm_usage: llmUsage,
+      llm_usage: { prompt_tokens: usage.input, completion_tokens: usage.output },
     });
   } catch (err) { next(err); }
 });

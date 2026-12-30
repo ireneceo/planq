@@ -1,7 +1,8 @@
 // services/kbIngest.js — Q info «Cue 추가»: 지시문 · 답 읽기 · 원문 값 대조 (2026-12-30 routes/kb.js 에서 옮김).
 //   받은 글에는 «저장할 내용» 과 «Cue 에게 하는 말»("저장해야 해" "뭐 그런거고")이 섞여 온다 — 말까지 항목으로 등록되던 것을 고쳤다.
 const { KbCategory } = require('../models');
-const { sanitizeCategories, normalizeCandidateFields } = require('./kbFields');
+const { sanitizeCategories, normalizeCandidateFields, SECRET_NAME_RE } = require('./kbFields');
+const { callLLM } = require('./llm');
 
 const SYSTEM_PROMPT_INGEST = `너는 PlanQ Knowledge Base 자료 정리 도우미.
 사용자가 자유 텍스트를 던지면 KB 항목 후보를 추출해.
@@ -49,7 +50,7 @@ const SYSTEM_PROMPT_INGEST = `너는 PlanQ Knowledge Base 자료 정리 도우�
      · **금액·단가·비용** ("RM 350", "1,200,000원", "페이지당 30"), 통화 기호·단위 그대로
      · **수량·규격·기간** ("3~5년", "최근 6~12개월", "A4 10페이지", "2일 이내")
      · **기한·날짜·조건** ("7일 이내 전액 환불", "매월 15일")
-   이름은 원문에 쓰인 말 그대로 쓴다("블로그", "대표번호", "담당자", "가격", "기간", "환불 기한").
+   이름은 원문에 쓰인 말 그대로 쓴다("블로그", "대표번호", "담당자", "가격", "기간", "환불 기한"). 영어 원문이면 이름도 영어로 쓴다("Refund window").
    예: {"fields": {"블로그": "https://blog.naver.com/kalis001"}}
    예: {"title": "Vin Design 회사소개서 디자인", "fields": {"가격": "RM 1,500", "분량": "12페이지"}}
    ★ **fields 가 하나도 없는 항목은 의심하라.** 가격표·체크리스트·연락처처럼 값이 있는 원문인데
@@ -58,6 +59,7 @@ const SYSTEM_PROMPT_INGEST = `너는 PlanQ Knowledge Base 자료 정리 도우�
       전부 문장 속에 묻혔다. 나중에 "그 디자인 얼마였지" 를 못 찾는다.)
 
 8-1. **비밀번호·인증 코드·복구 코드·토큰·API 키처럼 남이 보면 안 되는 값**은 fields 에 넣고 그 이름을 secret_fields 에도 적는다.
+   **문장 속에 있어도 뺀다**: "와이파이 비밀번호는 abcd1234 이고 매월 바뀝니다" → fields {"와이파이 비밀번호": "abcd1234"}, body 에는 "매월 바뀝니다" 같은 나머지 문장을 남긴다.
    전화번호·계좌·사이트 주소·가격은 비밀이 아니다. secret_fields 는 해당하는 것이 없으면 생략한다.
 
 9. **한 줄에 하나씩 나열된 목록은 줄마다 다른 항목이다.**
@@ -134,11 +136,72 @@ function readIngestAnswer(content) {
   return [];
 }
 
-// 비밀 칸의 값은 본문에 남기지 않는다 — 본문은 색인·번역으로 외부 AI 에 나간다. 값이 든 줄을 통째로 뺀다.
-function dropSecretLines(body, columns, values) {
-  const secrets = columns.filter((c) => c.type === 'secret').map((c) => String(values[c.id]).trim()).filter((v) => v.length >= 4);
+// 긴 글은 문단 경계에서 나눠 따로 정리한다 — 답이 원문만큼 길어서 한 번에 보내면 출력 한도에서 잘려 통째로 실패한다(8천 자에서 실측).
+const CHUNK_CHARS = 12000;
+function splitForIngest(text, max = CHUNK_CHARS) {
+  const parts = []; let rest = text;
+  while (rest.length > max) {
+    const head = rest.slice(0, max);
+    const at = [head.lastIndexOf('\n\n'), head.lastIndexOf('\n'), head.lastIndexOf(' ')].find((i) => i > max / 2) ?? max;
+    parts.push(rest.slice(0, at).trim()); rest = rest.slice(at).trim();
+  }
+  if (rest) parts.push(rest);
+  return parts.filter(Boolean);
+}
+
+// 비밀 칸의 값은 본문에 남기지 않는다 — 본문은 색인·번역으로 외부 AI 에 나간다.
+//   «비밀번호: x» 처럼 값뿐인 줄은 빼고, 문장 속 값은 «[칸 이름]» 으로 바꾼다 — 줄째 빼면 한 줄로 쓴 글이 통째로 사라진다.
+//   짧은 값이 더 긴 번호의 일부이면(비밀번호 1234 ↔ 전화 010-1234-5678) 건드리지 않는다. 8자부터는 우연이 아니라 어디에 붙어 있어도 가린다.
+const whole = (v) => {
+  const esc = v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(v.length >= 8 ? esc : `(?<![A-Za-z0-9-])${esc}(?![A-Za-z0-9-])`, 'g');
+};
+function hideSecretValues(body, columns, values) {
+  const secrets = columns.filter((c) => c.type === 'secret')
+    .map((c) => ({ name: c.name, value: String(values[c.id]).trim() }))
+    .filter((s) => s.value.length >= 4)
+    .sort((a, b) => b.value.length - a.value.length);
   if (!secrets.length) return body;
-  return body.split('\n').filter((line) => !secrets.some((v) => line.includes(v))).join('\n').trim();
+  return body.split('\n').map((line) => {
+    const hit = secrets.filter((s) => whole(s.value).test(line));
+    if (!hit.length) return line;
+    const left = hit.reduce((l, s) => l.split(s.value).join('').split(s.name).join(''), line).replace(/[\d\s:;.,|=()\-–•*]/g, '');
+    if (left.length <= 6) return null;
+    return hit.reduce((l, s) => l.replace(whole(s.value), () => `[${s.name}]`), line);
+  }).filter((l) => l !== null).join('\n').trim();
+}
+
+// 이름에 «비밀번호» 가 들어 있어도 값이 비밀이 아닌 칸(«비밀번호 변경 주기: 매월 1일»)은 가리지 않는다
+const NOT_SECRET_NAME_RE = /(주기|안내|기한|담당자?|규칙|방법|위치|변경일)$/;
+
+// 조각마다 묻고 답을 합친다. candidates 가 null 이면 읽을 수 없는 답(한 조각이라도 — 일부만 등록되면 빠진 줄 모른다).
+async function askIngest({ businessId, text, language, titleHint, categoryNames }) {
+  const system = buildIngestPrompt(categoryNames);
+  const parts = splitForIngest(text);
+  const answers = await Promise.all(parts.map((part, i) => callLLM({
+    ctx: { businessId },
+    purpose: 'kb_extract',
+    messages: [
+      { role: 'system', content: system },
+      {
+        role: 'user',
+        content: `[입력 언어 힌트: ${language || 'auto'}]`
+          + (titleHint ? `\n[출처 문서 제목: ${titleHint}] — 분류·항목명을 정할 때 참고만 하고, 본문에 없는 내용을 만들지 마.` : '')
+          + (parts.length > 1 ? `\n[긴 글을 ${parts.length}조각으로 나눈 것 중 ${i + 1}번째 — 글 첫머리: ${text.split('\n')[0].slice(0, 80)}] — 제목을 지을 때 참고만 해.` : '')
+          + `\n\n${part}`,
+      },
+    ],
+    json: true,
+    fallback: '',
+  })));
+  const sum = (key) => answers.reduce((n, r) => n + (r[key] || 0), 0);
+  const read = answers.map((r) => readIngestAnswer((r.content || '').trim()));
+  return {
+    fallback: answers.some((r) => r.fallback),
+    candidates: read.some((c) => !c) ? null : read.flat(),
+    answerChars: answers.reduce((n, r) => n + (r.content || '').length, 0),
+    usage: { model: answers[0].model, input: sum('input_tokens'), output: sum('output_tokens'), cached: sum('cached_tokens') },
+  };
 }
 
 // 후보 정규화.
@@ -159,11 +222,19 @@ function normalizeIngestItems(candidates, allowed = LEGACY_KB_CATEGORIES) {
     .map((c) => {
       const { columns, values } = normalizeCandidateFields(c);
       const secretNames = new Set((Array.isArray(c.secret_fields) ? c.secret_fields : []).map((n) => String(n).trim().slice(0, 60)));
-      for (const col of columns) if (secretNames.has(col.name)) col.type = 'secret';
-      const body = c.body ? String(c.body).slice(0, 50000) : '';
+      for (const col of columns) {
+        if (secretNames.has(col.name)) col.type = 'secret';
+        else if (col.type === 'secret' && NOT_SECRET_NAME_RE.test(col.name)) col.type = 'text';
+      }
+      // 칸은 30개까지 — 넘친 값은 버리지 않고 본문에 줄로 남긴다(비밀 이름은 빼고, 빠진 것은 findMissingValues 가 알린다)
+      const kept = new Set(columns.map((col) => col.name));
+      const over = columns.length < 30 ? [] : Object.entries(c.custom_values || c.fields || {})
+        .map(([n, v]) => [String(n).trim().slice(0, 60), String(v ?? '').trim()])
+        .filter(([n, v]) => n && v && !kept.has(n) && !secretNames.has(n) && !SECRET_NAME_RE.test(n));
+      const body = [c.body ? String(c.body) : '', ...over.map(([n, v]) => `${n}: ${v}`)].filter(Boolean).join('\n').slice(0, 50000);
       return {
         title: String(c.title).slice(0, 300),
-        body: dropSecretLines(body, columns, values),
+        body: hideSecretValues(body, columns, values),
         categories: pickCats(c),
         tags: Array.isArray(c.tags) ? c.tags.slice(0, 8).map(String) : [],
         custom_columns: columns.length ? columns : null,
@@ -174,7 +245,7 @@ function normalizeIngestItems(candidates, allowed = LEGACY_KB_CATEGORIES) {
   return { items, total: usable.length, limit: AI_MAX };
 }
 
-// 원문의 긴 번호(숫자 6자리 이상)·주소·메일이 결과 어디에도 없으면 돌려준다 — 코드 한 자리가 바뀌거나 빠진 것을 사람이 알아채게.
+// 원문의 긴 번호(숫자 6자리 이상)·글자와 숫자가 섞인 값(비밀번호·코드)·주소·메일이 결과 어디에도 없으면 돌려준다 — 코드 한 자리가 바뀌거나 빠진 것을 사람이 알아채게.
 //   날짜는 «12월 30일» 처럼 고쳐 쓰는 일이 많아 세지 않는다.
 function findMissingValues(source, items) {
   const out = items.map((it) => [it.title, it.body, ...(it.tags || []), ...Object.values(it.custom_values || {})].join('\n')).join('\n');
@@ -182,7 +253,7 @@ function findMissingValues(source, items) {
   const outFlat = flat(out);
   const outLower = out.toLowerCase();
   const missing = new Set();
-  const links = source.match(/https?:\/\/[^\s<>"')\]]+|[^\s@<>"'(]+@[^\s@<>"')]+\.[a-z]{2,}/gi) || [];
+  const links = source.match(/https?:\/\/[^\s<>"')\],]+|[^\s@<>"'(,;:|]+@[^\s@<>"'),;:|]+\.[a-z]{2,}/gi) || [];
   for (const raw of links) {
     const v = raw.replace(/[.,;:/]+$/, '');
     if (!outLower.includes(v.toLowerCase())) missing.add(v);
@@ -193,7 +264,11 @@ function findMissingValues(source, items) {
     if (/^(19|20)\d{2}-?\d{2}-?\d{2}$/.test(v)) continue;
     if (flat(v).length >= 6 && !outFlat.includes(flat(v))) missing.add(v);
   }
+  for (const raw of rest.match(/[A-Za-z0-9!@#$%^&*_+=.\-]{6,}/g) || []) {
+    const v = raw.replace(/^[.\-*]+|[.\-*]+$/g, '');
+    if (v.length >= 6 && /[A-Za-z]/.test(v) && /\d/.test(v) && !outFlat.toLowerCase().includes(flat(v).toLowerCase())) missing.add(v);
+  }
   return [...missing].slice(0, 20);
 }
 
-module.exports = { ingestCategories, buildIngestPrompt, readIngestAnswer, normalizeIngestItems, findMissingValues };
+module.exports = { splitForIngest, ingestCategories, askIngest, normalizeIngestItems, findMissingValues };
