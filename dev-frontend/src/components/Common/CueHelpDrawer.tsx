@@ -18,6 +18,7 @@ import { useChromeLocation, useChromeNav } from '../../hooks/useChromeNav';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import CueComposer from './CueComposer';
 import CueStarters from './CueStarters';
+import { readAttachmentPayload, useFeedbackImages } from '../../hooks/useFeedbackImages';
 import AttachmentField from './AttachmentField';
 import HighlightText from './HighlightText';
 import { formatDate } from '../../utils/dateFormat';
@@ -169,18 +170,16 @@ const CueHelpDrawer: React.FC<{
   const [myLoading, setMyLoading] = useState(false);
   const [fbResultMsg, setFbResultMsg] = useState<string | null>(null);
   // N+63 — 피드백 이미지 첨부 (사용자 호소 #3c). base64 dataUrl 로 backend attachments JSON 에 직접 저장.
-  // 1MB cap per file, 최대 3개. backend 의 attachments.slice(0, 5) 도 5건 cap 있음.
+  // 1MB 넘으면 줄여서 담음(hooks/useFeedbackImages), 최대 3개. backend 의 attachments.slice(0, 5) 도 5건 cap 있음.
   // #232 — 첨부는 공용 AttachmentField(드래그드롭 회색 라운드박스) 로 통일했다.
   //   그 컴포넌트는 File[] 을 다루고 업로드는 호출부 책임이라, base64 변환은 제출 시점에 한다
   //   (피드백 첨부는 워크스페이스 파일이 아니라 feedback_items.attachments JSON 에 직접 저장).
-  const [fbFiles, setFbFiles] = useState<File[]>([]);
+  const { files: fbFiles, error: fbAttachError, busy: fbShrinking, onChange: onFbFilesChange, reset: resetFbFiles, setError: setFbAttachError } = useFeedbackImages();
   // 문의 첨부 — 피드백과 같은 규칙(이미지 · 1MB · 3개) · 같은 저장 형식
-  const [inqFiles, setInqFiles] = useState<File[]>([]);
-  const [inqAttachError, setInqAttachError] = useState<string | null>(null);
+  const { files: inqFiles, error: inqAttachError, busy: inqShrinking, onChange: onInqFilesChange, reset: resetInqFiles, setError: setInqAttachError } = useFeedbackImages();
   const businessId = user?.business_id ? Number(user.business_id) : null;
   // 2026-12-07 Cue 질문에 파일 붙이기 — 워크스페이스 모드 · 멤버 이상만(고객은 서버도 무시한다). docs/CUE_FILE_ATTACH_DESIGN.md
   const canAttach = canCue;
-  const [fbAttachError, setFbAttachError] = useState<string | null>(null);
 
   // 문의 모드 폼 상태 (게스트 전용 — 랜딩 /contact 와 동일 백엔드)
   const [inqName, setInqName] = useState('');
@@ -490,7 +489,7 @@ const CueHelpDrawer: React.FC<{
         const j = await res.json();
         if (!res.ok || !j.success) throw new Error(j.message || 'inquiry error');
         setInqResultMsg(t('qhelper.inqThanksMember', '문의가 접수됐어요. 1~2일 안에 검토해서 답을 드릴게요 — 답변은 개인 > 문의·피드백에서 볼 수 있어요.') as string);
-        setInqMessage(''); setInqFiles([]); setInqAttachError(null);
+        setInqMessage(''); resetInqFiles();
         window.dispatchEvent(new CustomEvent('planq:feedback-sent', { detail: { id: j.data?.id } }));
         window.setTimeout(() => setInqResultMsg(null), 8000);
       } catch (e) {
@@ -592,7 +591,7 @@ const CueHelpDrawer: React.FC<{
       setFbContext(null);
       setFbCategory('improve');
       setFbPriority('normal');
-      setFbFiles([]);
+      resetFbFiles();
       setFbAttachError(null);
       window.setTimeout(() => setFbResultMsg(null), 6000);
     } catch (e) {
@@ -601,23 +600,6 @@ const CueHelpDrawer: React.FC<{
       setSubmitting(false);
     }
   }, [fbCategory, fbPriority, fbBody, fbFiles, fbContext, submitting, location, t]);
-
-  // 피드백 이미지 첨부 규칙 — 이미지만 / 파일당 1MB / 최대 3개.
-  //   AttachmentField 가 고른 File[] 을 받아 여기서 검증한다(통과분만 상태에 남긴다).
-  //   ★ 문의(2026-09-21)도 **같은 규칙**을 쓴다 — 한 함수로 검사해 두 양식이 갈라지지 않게.
-  const pickImages = useCallback((next: File[], setErr: (m: string | null) => void): File[] => {
-    setErr(null);
-    const ok: File[] = [];
-    for (const f of next) {
-      if (!f.type.startsWith('image/')) { setErr(t('qhelper.fbAttachImageOnly', '이미지만 첨부 가능') as string); continue; }
-      if (f.size > 1024 * 1024) { setErr(t('qhelper.fbAttachTooBig', '파일당 1MB 이하', { name: f.name }) as string); continue; }
-      ok.push(f);
-    }
-    if (ok.length > 3) { setErr(t('qhelper.fbAttachMax', '최대 3개까지 첨부 가능') as string); return ok.slice(0, 3); }
-    return ok;
-  }, [t]);
-  const onFbFilesChange = useCallback((next: File[]) => { setFbFiles(pickImages(next, setFbAttachError)); }, [pickImages]);
-  const onInqFilesChange = useCallback((next: File[]) => { setInqFiles(pickImages(next, setInqAttachError)); }, [pickImages]);
 
   // 컨텍스트 기반 자동 숨김 — Q Talk 같이 우하단 입력 영역(전송버튼/IME 도구)을 점유하는 화면에서는
   // FAB 가 충돌하므로 숨긴다. 도움말은 헤더의 ⓘ 아이콘 또는 단축키 (⌘? / Ctrl+/) 로 접근.
@@ -915,8 +897,8 @@ const CueHelpDrawer: React.FC<{
                     existingFileIds={[]}
                     onExistingFileIdsChange={() => { /* 피드백은 기존 파일 연결 없음 */ }}
                     hideExistingSearch
-                    accept="image/*" noCamera
-                    uploadAcceptHint={t('qhelper.fbAttachHint', '최대 3개, 파일당 1MB 이하 (스크린샷 권장)') as string}
+                    accept="image/*"
+                    uploadAcceptHint={t('qhelper.fbAttachHint', '최대 3개 · 큰 사진은 자동으로 줄여서 담아요') as string}
                   />
                 ) : (
                   <FbAttachHint>{t('qhelper.fbAttachNoWorkspace', '워크스페이스에 들어가면 이미지를 첨부할 수 있어요')}</FbAttachHint>
@@ -991,8 +973,8 @@ const CueHelpDrawer: React.FC<{
                       existingFileIds={[]}
                       onExistingFileIdsChange={() => { /* 문의는 기존 파일 연결 없음 */ }}
                       hideExistingSearch
-                      accept="image/*" noCamera
-                      uploadAcceptHint={t('qhelper.fbAttachHint', '최대 3개, 파일당 1MB 이하 (스크린샷 권장)') as string}
+                      accept="image/*"
+                      uploadAcceptHint={t('qhelper.fbAttachHint', '최대 3개 · 큰 사진은 자동으로 줄여서 담아요') as string}
                     />
                   ) : (
                     <FbAttachHint>{t('qhelper.fbAttachNoWorkspace', '워크스페이스에 들어가면 이미지를 첨부할 수 있어요')}</FbAttachHint>
@@ -1048,13 +1030,13 @@ const CueHelpDrawer: React.FC<{
               attachBusinessId={canAttach && mode === 'workspace' ? businessId : null} costed={mode === 'workspace'} />
           )}
           {mode === 'feedback' && (
-            <FbSendBtn type="button" onClick={submitFeedback} disabled={submitting || !fbBody.trim()}>
+            <FbSendBtn type="button" onClick={submitFeedback} disabled={submitting || fbShrinking || !fbBody.trim()}>
               {submitting ? t('qhelper.fbSending', '제출 중…') : t('qhelper.fbSend', '제출')}
             </FbSendBtn>
           )}
           {mode === 'inquiry' && (
             <FbSendBtn type="button" onClick={submitInquiry}
-              disabled={submitting || !inqMessage.trim() || (isGuest && (!inqName.trim() || !inqEmail.trim()))}
+              disabled={submitting || inqShrinking || !inqMessage.trim() || (isGuest && (!inqName.trim() || !inqEmail.trim()))}
               style={{ background: '#0D9488' }}>
               {submitting ? t('qhelper.inqSending', '제출 중…') : t('qhelper.inqSend', '문의 보내기')}
             </FbSendBtn>
@@ -1067,16 +1049,6 @@ const CueHelpDrawer: React.FC<{
 };
 
 export default CueHelpDrawer;
-
-/** 첨부 File[] → 저장 형식 { name, type, dataUrl }[] (feedback_items.attachments JSON). 피드백·문의 공용 */
-function readAttachmentPayload(files: File[]): Promise<Array<{ name: string; type: string; dataUrl: string }>> {
-  return Promise.all(files.map(f => new Promise<{ name: string; type: string; dataUrl: string }>((res, rej) => {
-    const reader = new FileReader();
-    reader.onload = () => res({ name: f.name, type: f.type, dataUrl: String(reader.result) });
-    reader.onerror = rej;
-    reader.readAsDataURL(f);
-  })));
-}
 
 // ─── styled ───
 const Backdrop = styled.div`

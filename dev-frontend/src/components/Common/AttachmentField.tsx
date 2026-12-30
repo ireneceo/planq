@@ -61,8 +61,6 @@ interface Props {
   /** 접기 — 쓰는 자리가 좁은 곳(메일 답장)에서 드롭존·검색·Drive 를 «📎 파일 첨부 (N)» 한 줄로 접는다.
    *  기본은 접힘. 접혀 있어도 그 줄에 파일을 떨어뜨리면 붙는다(펼치지 않아도 된다). */
   collapsible?: boolean;
-  /** 폰의 [사진 찍기] 를 숨긴다 — 폰 카메라 사진이 늘 넘는 작은 용량 한도(문의·피드백 1MB)인 칸 */
-  noCamera?: boolean;
 }
 
 const AttachmentField: React.FC<Props> = ({
@@ -75,7 +73,6 @@ const AttachmentField: React.FC<Props> = ({
   projectId = null,
   driveScope = 'workspace',
   collapsible = false,
-  noCamera = false,
 }) => {
   // searchPostsPlaceholder is deprecated — 통합 검색에서는 searchPlaceholder 만 사용
   const { t, i18n } = useTranslation('common');
@@ -171,7 +168,7 @@ const AttachmentField: React.FC<Props> = ({
   // 폰·태블릿 — 끌어놓을 일이 없으니 점선 칸 대신 누르는 버튼 둘(2026-12-23). 이미지를 받지 않는 칸(CSV·PDF)엔 카메라가 없다.
   const devicePick = useDevicePick({ onFiles: addUploads, accept });
   const touch = isTouchAttach();
-  const camera = touch && !noCamera && canTakePhoto() && (!accept || /image\/|\.(jpe?g|png)\b/i.test(accept));
+  const camera = canTakePhoto() && (!accept || /image\/|\.(jpe?g|png)\b/i.test(accept));
 
   const onDrop = (e: DragEvent<HTMLElement>) => {
     e.preventDefault(); setDragOver(false);

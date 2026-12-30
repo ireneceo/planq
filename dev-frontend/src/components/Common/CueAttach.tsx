@@ -10,6 +10,7 @@ import { useCallback, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { uploadMyFile } from '../../services/files';
+import { usePhotoSource } from '../../hooks/usePhotoSource';
 import type { CueFileRef } from '../../hooks/useCueChat';
 
 export const CUE_MAX_FILES = 5;
@@ -54,15 +55,17 @@ export function CueAttachButton({ onPick, disabled }: { onPick: (files: File[]) 
   const { t } = useTranslation('common');
   const ref = useRef<HTMLInputElement>(null);
   const label = t('qhelper.attach', '파일 붙이기') as string;
+  const source = usePhotoSource({ title: label, openFiles: () => ref.current?.click(), onFiles: onPick });
   return (
     <>
-      <ClipBtn type="button" data-testid="cue-attach" onClick={() => ref.current?.click()} disabled={disabled} title={label} aria-label={label}>
+      <ClipBtn type="button" data-testid="cue-attach" onClick={source.open} disabled={disabled} title={label} aria-label={label}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
         </svg>
       </ClipBtn>
       <input ref={ref} type="file" multiple hidden data-testid="cue-attach-input"
         onChange={(e) => { const fs = Array.from(e.target.files || []); e.target.value = ''; onPick(fs); }} />
+      {source.node}
     </>
   );
 }

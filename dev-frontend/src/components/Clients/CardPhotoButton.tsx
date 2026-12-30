@@ -8,6 +8,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import ConfirmDialog from '../Common/ConfirmDialog';
 import { useAuth } from '../../contexts/AuthContext';
+import { usePhotoSource } from '../../hooks/usePhotoSource';
 import { readCardPhoto, type CardPhotoRead } from '../../services/sale';
 
 interface Props {
@@ -33,7 +34,7 @@ const CardPhotoButton: React.FC<Props> = ({ businessId, onRead }) => {
 
   const start = () => {
     if (busy) return;
-    if (hasConsent(user?.id)) inputRef.current?.click();
+    if (hasConsent(user?.id)) source.open();
     else setAsk(true);
   };
   const read = async (file: File) => {
@@ -44,6 +45,7 @@ const CardPhotoButton: React.FC<Props> = ({ businessId, onRead }) => {
       onRead(null, file, t(`cardPhoto.errors.${KNOWN.includes(code) ? code : 'generic'}`) as string);
     } finally { setBusy(false); }
   };
+  const source = usePhotoSource({ title: t('cardPhoto.button') as string, openFiles: () => inputRef.current?.click(), onFiles: (fs) => { void read(fs[0]); } });
 
   return (
     <>
@@ -57,10 +59,11 @@ const CardPhotoButton: React.FC<Props> = ({ businessId, onRead }) => {
       </IconBtn>
       <input ref={inputRef} type="file" accept="image/*" hidden data-testid="sale-card-photo-input"
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void read(f); }} />
+      {source.node}
       <ConfirmDialog isOpen={ask} onClose={() => setAsk(false)}
         title={t('cardPhoto.consentTitle')} message={t('cardPhoto.consentMsg')}
         confirmText={t('cardPhoto.consentOk') as string} cancelText={t('contacts.cancel') as string}
-        onConfirm={() => { setAsk(false); rememberConsent(user?.id); inputRef.current?.click(); }} />
+        onConfirm={() => { setAsk(false); rememberConsent(user?.id); source.open(); }} />
     </>
   );
 };

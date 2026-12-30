@@ -4,6 +4,7 @@
 // 공개 서명 페이지와 앱 안 서명이 **같은 것**을 쓴다(그리기 판 SignaturePad 와 같은 이유 — 베끼면 갈라진다).
 // 값은 밖으로 나가지 않는다 — 부모가 ref.getItems() 로 보낼 때 읽는다. 채워졌는지는 onReadyChange 로 알린다.
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { decodeImage } from '../../utils/shrinkImage';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import SignaturePad, { type SignaturePadHandle } from './SignaturePad';
@@ -36,26 +37,6 @@ const MAX_EDGE = 900;
 const TARGET_BYTES = 350_000;        // 불투명 사진은 이 아래가 될 때까지 JPEG 품질을 낮춘다
 const ACCEPT = 'image/png,image/jpeg,image/webp';
 
-async function decode(file: File): Promise<{ src: CanvasImageSource; w: number; h: number; close?: () => void }> {
-  if (typeof createImageBitmap === 'function') {
-    try {
-      // 폰 사진의 회전 정보(EXIF)를 따른다
-      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions);
-      return { src: bmp, w: bmp.width, h: bmp.height, close: () => bmp.close() };
-    } catch { /* 아래 방식으로 */ }
-  }
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('read_failed'));
-      el.src = url;
-    });
-    return { src: img, w: img.naturalWidth, h: img.naturalHeight, close: () => URL.revokeObjectURL(url) };
-  } catch (e) { URL.revokeObjectURL(url); throw e; }
-}
-
 function hasTransparency(ctx: CanvasRenderingContext2D, w: number, h: number): boolean {
   const d = ctx.getImageData(0, 0, w, h).data;
   for (let k = 3; k < d.length; k += 4) if (d[k] < 250) return true;
@@ -64,7 +45,7 @@ function hasTransparency(ctx: CanvasRenderingContext2D, w: number, h: number): b
 
 /** 어떤 크기의 이미지든 긴 변 900px 이하로 다시 그린다 — 투명이면 PNG, 아니면 JPEG */
 async function readImage(file: File): Promise<string> {
-  const { src, w, h, close } = await decode(file);
+  const { src, w, h, close } = await decodeImage(file);
   try {
     if (!w || !h) throw new Error('read_failed');
     const scale = Math.min(1, MAX_EDGE / Math.max(w, h));

@@ -67,7 +67,7 @@ async function run() {
   const mb = fs.statSync(big).size;
   try {
     // ①
-    {
+    if (!process.env.PHOTO_ONLY_APP) {
       const o = await open('/me/feedback'); const { page } = o;
       try {
         ok('시험 사진이 1MB 를 넘음(대조)', mb > 1024 * 1024, `${mb}`);
@@ -94,12 +94,13 @@ async function run() {
     for (const [label, stub, ask] of [['안드로이드 새 앱', true, true], ['안드로이드 옛 앱(대조)', false, false], ['폰 브라우저(대조)', undefined, false]]) {
       const o = await open('/sale', stub); const { page } = o;
       try {
+        await page.waitForSelector(tid('sale-tab-clients'), { timeout: 20000 }); await tap(page, tid('sale-tab-clients'));
         await page.waitForSelector(tid('sale-card-photo'), { timeout: 20000 });
         const first = await chooser(page, async () => { await tap(page, tid('sale-card-photo')); if (ask) await page.waitForSelector(tid('photo-source-camera')); if (ask) { await b.sleep(400); const v = await visible(page, tid('photo-source-camera')); ok(`[${label}] 명함: [사진 찍기] 가 보임`, !!v && v.hit && v.inside && v.h >= 44, JSON.stringify(v)); await shot(page, 'card-choice'); await tap(page, tid('photo-source-camera')); } });
         ok(`[${label}] 명함: ${ask ? '카메라 칸' : '종전대로 바로'} 열림`, !!first && (ask || !(await page.$(tid('photo-source-camera')))));
         if (first) { await first.accept([small]); await b.sleep(1200); ok(`[${label}] 명함: 고른 사진이 읽기로 감`, o.card.length === 1, `요청 ${o.card.length}`); }
         await page.goto(`${BASE}/dashboard`, { waitUntil: 'domcontentloaded' }); await b.sleep(3000);
-        await openForm(page, 'feedback'); await page.waitForSelector(tid('qhelper-tab-cue'), { timeout: 10000 });
+        await page.waitForSelector(tid('topbar-cue'), { timeout: 15000 }); await tap(page, tid('topbar-cue')); await page.waitForSelector(tid('qhelper-tab-cue'), { timeout: 10000 });
         await tap(page, tid('qhelper-tab-cue')); await page.waitForSelector(tid('cue-attach'), { timeout: 10000 }); await b.sleep(500);
         const fc = await chooser(page, async () => { await tap(page, tid('cue-attach')); if (ask) { await page.waitForSelector(tid('photo-source-camera')); await b.sleep(400); const v = await visible(page, tid('photo-source-camera')); ok(`[${label}] Cue: [사진 찍기] 가 보임(패널에 안 가림)`, !!v && v.hit, JSON.stringify(v)); await shot(page, 'cue-choice'); await tap(page, tid('photo-source-camera')); } });
         ok(`[${label}] Cue: ${ask ? '카메라 칸' : '종전대로 바로'} 열림`, !!fc && (ask || !(await page.$(tid('photo-source-camera')))));

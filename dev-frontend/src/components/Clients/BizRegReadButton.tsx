@@ -9,6 +9,7 @@ import CueStar from '../Common/CueStar';
 import { useTranslation } from 'react-i18next';
 import ConfirmDialog from '../Common/ConfirmDialog';
 import { useAuth } from '../../contexts/AuthContext';
+import { usePhotoSource } from '../../hooks/usePhotoSource';
 import { readBizReg, type BizRegRead } from '../../services/sale';
 import { hasConsent, rememberConsent } from './CardPhotoButton';
 
@@ -33,7 +34,7 @@ const BizRegReadButton: React.FC<Props> = ({ businessId, door, onRead, testId = 
 
   const start = () => {
     if (busy) return;
-    if (hasConsent(user?.id)) inputRef.current?.click();
+    if (hasConsent(user?.id)) source.open();
     else setAsk(true);
   };
   const read = async (file: File) => {
@@ -46,6 +47,7 @@ const BizRegReadButton: React.FC<Props> = ({ businessId, door, onRead, testId = 
       onRead(null, file, t(`bizReg.errors.${KNOWN.includes(code) ? code : 'generic'}`) as string);
     } finally { setBusy(false); }
   };
+  const source = usePhotoSource({ title: t('bizReg.button') as string, openFiles: () => inputRef.current?.click(), onFiles: (fs) => { void read(fs[0]); } });
 
   return (
     <>
@@ -55,10 +57,11 @@ const BizRegReadButton: React.FC<Props> = ({ businessId, door, onRead, testId = 
       </Btn>
       <input ref={inputRef} type="file" accept="image/*,application/pdf" hidden data-testid={`${testId}-input`}
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void read(f); }} />
+      {source.node}
       <ConfirmDialog isOpen={ask} onClose={() => setAsk(false)}
         title={t('bizReg.consentTitle')} message={t('bizReg.consentMsg')}
         confirmText={t('cardPhoto.consentOk') as string} cancelText={t('contacts.cancel') as string}
-        onConfirm={() => { setAsk(false); rememberConsent(user?.id); inputRef.current?.click(); }} />
+        onConfirm={() => { setAsk(false); rememberConsent(user?.id); source.open(); }} />
     </>
   );
 };
