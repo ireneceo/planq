@@ -16,13 +16,19 @@ export function useInboxCount(businessId: number | null | undefined): InboxCount
     if (!businessId || !user) { setCount({ total: 0, task: 0, bill: 0, mail: 0, sale: 0, talk: 0, signReceived: 0, docs: 0, calendar: 0, attendance: 0, loaded: false }); return; }
     let cancelled = false;
 
+    // 조회가 겹치면 먼저 보낸 느린 답이 나중에 올 수 있다 — 더 새 조회의 답을 이미 썼으면 버린다(읽은 방 숫자 1 이 되살아나 남던 것)
+    let sent = 0;
+    let applied = 0;
     const refresh = async () => {
+      const n = ++sent;
       try {
         // ★ 워크스페이스 범위를 **바꾸지 않는다.** 잠깐 전 워크스페이스 합계로 바꿨다가 되돌렸다 —
         //   푸시가 계산하는 배지(routes/notifications.js)는 현재 워크스페이스만 세므로, 여기만
         //   넓히면 두 숫자가 갈라지고 푸시가 도착할 때 배지를 덮어쓴다. 같은 범위를 유지한다.
         const r = await fetchTodo(businessId);
-        if (!cancelled) setCount({ total: r.total || 0, task: r.taskCount || 0, bill: r.billCount || 0, mail: r.mailReplyCount || 0, sale: r.saleCount || 0, talk: r.talkCount || 0, signReceived: r.signReceivedCount || 0, docs: r.docsCount || 0, calendar: r.calendarCount || 0, attendance: r.attendanceCount || 0, loaded: true });
+        if (cancelled || n < applied) return;
+        applied = n;
+        setCount({ total: r.total || 0, task: r.taskCount || 0, bill: r.billCount || 0, mail: r.mailReplyCount || 0, sale: r.saleCount || 0, talk: r.talkCount || 0, signReceived: r.signReceivedCount || 0, docs: r.docsCount || 0, calendar: r.calendarCount || 0, attendance: r.attendanceCount || 0, loaded: true });
       } catch { /* silent — 실패는 0 건이 아니다. loaded 를 세우지 않는다 */ }
     };
 

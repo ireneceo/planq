@@ -81,6 +81,29 @@ async function run() {
     await sleep(3000);
     push('보고 있는 방의 새 메시지는 배지를 안 올린다', (await badge()) === 0, `배지 ${await badge()} · 서버 ${(await todo()).talkCount}`);
 
+    // ③-2 읽기 전에 보낸 느린 조회가 나중에 와도 배지가 되살아나지 않는다 (2026-12-31 — 순서를 안 봐서 «1» 이 남았다)
+    await page.goto(`${BASE}/talk?conv=${A.id}`, { waitUntil: 'networkidle2' });
+    await sleep(2500);
+    await send(B.id, '[확인용] Q talk 배지 시험 — 늦은 답');
+    const up3 = await waitBadge(1, 4000);
+    await sleep(1500);
+    await page.evaluate(() => {
+      const f = window.fetch.bind(window); window.__held = 0;
+      window.fetch = async (...x) => {
+        const r = await f(...x);
+        if (!window.__held && String((x[0] && x[0].url) || x[0]).includes('/api/dashboard/todo')) { window.__held = 1; await new Promise((z) => setTimeout(z, 3500)); window.__held = 2; }
+        return r;
+      };
+      window.dispatchEvent(new Event('inbox:refresh'));
+    });
+    for (let i = 0; i < 40 && !(await page.evaluate(() => window.__held)); i++) await sleep(100);
+    await page.evaluate((id) => [...document.querySelectorAll(`[data-qtalk-chat="${id}"]`)].find((e) => e.offsetParent)?.click(), B.id);
+    const down3 = await waitBadge(0, 3000);
+    for (let i = 0; i < 50 && (await page.evaluate(() => window.__held)) !== 2; i++) await sleep(100);
+    await sleep(500);
+    const held = await page.evaluate(() => window.__held); const end3 = await badge();
+    push('읽기 전에 보낸 늦은 답이 배지를 되살리지 않는다', up3.v === 1 && down3.v === 0 && held === 2 && end3 === 0, `전 ${up3.v} → 읽음 ${down3.v} → 늦은 답 뒤 ${end3} · 늦춤 ${held === 2 ? '됨' : '안 됨'}`);
+
     // ④ 팝아웃 창에서 읽기 → 본 창 배지
     await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle2' });
     await sleep(2000);

@@ -66,8 +66,13 @@ function joinKnownBusinesses() {
   });
 }
 
+let sent = 0;
+let applied = 0;
 async function refreshAll() {
+  const n = ++sent;
   const next = await fetchAll();
+  if (n < applied) return;   // 겹친 조회 — 먼저 보낸 느린 답이 새 숫자를 덮지 않게(useInboxCount 와 같은 규칙)
+  applied = n;
   broadcast(next);
   joinKnownBusinesses();
 }
