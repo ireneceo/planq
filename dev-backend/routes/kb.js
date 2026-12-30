@@ -1021,97 +1021,8 @@ router.get('/businesses/:businessId/kb/pinned/template.csv', authenticateToken, 
 // LLM 호출은 게이트웨이 단일 지점을 지난다 (services/llm.js).
 const { callLLM, isEnabled } = require('../services/llm');
 
-const SYSTEM_PROMPT_INGEST = `너는 PlanQ Knowledge Base 자료 정리 도우미.
-사용자가 자유 텍스트를 던지면 KB 항목 후보를 추출해.
-
-지원 입력 유형 (사이클 N+23 — 짧은 자유 정보도 모두 OK):
-- 회의록·매뉴얼·이메일·정책 문서 (큰 텍스트)
-- 계정·자격증명 정보 (서비스 ID/비밀번호/연락처)
-- 연락처·주소·은행 계좌·기관 정보
-- 기타 항목별로 정리할 수 있는 모든 자유 텍스트
-
-핵심 원칙 (반드시 지킬 것):
-1. 원문 정보만 사용. 새로운 정보·예시·해설을 절대 추가하지 마.
-2. 문장은 거의 그대로. 오타·띄어쓰기·줄바꿈만 정리.
-3. 토픽이 명확히 다르면 여러 항목으로 분리. 한 서비스의 자격증명 정보처럼 묶음이면 1개 항목.
-4. 카테고리: **아래 '사용 가능한 카테고리' 목록에서만 고른다.** 목록에 없는 이름을 지어내지 말 것.
-   애매하면 목록 중 가장 가까운 것을 고르고, 정말 아무것도 안 맞을 때만 목록의 첫 번째를 쓴다.
-   ★ categories 는 **반드시 채운다.** 비우거나 생략하면 화면에 분류가 안 뜬다.
-5. 태그 2~6개 추출 (원문 키워드만). 자격증명이면 ["서비스명","자격증명","연락처"] 같이.
-6. title: 원문 첫 줄 또는 핵심 명사구. 50자 이내. 예: "기율법무법인 링크드인 계정" "Mary 전화번호".
-7. body: 원문 그대로 (오타/공백만 정리). 줄바꿈 \\n 그대로 유지.
-
-8. **뒤에 다시 찾아 쓸 값은 body 에 묻지 말고 반드시 fields 로 뺀다** (운영 신고 2026-09-03 · 2026-09-07).
-   Q info 는 읽는 글이 아니라 **찾아 쓰는 DB** 다. 값이 문장 속에 있으면 나중에 못 찾는다.
-   fields 로 빼야 하는 것 — 원문에 있는 것만:
-     · 연락 수단: URL·이메일·전화번호·주소·담당자·계정 ID
-     · **금액·단가·비용** ("RM 350", "1,200,000원", "페이지당 30"), 통화 기호·단위 그대로
-     · **수량·규격·기간** ("3~5년", "최근 6~12개월", "A4 10페이지", "2일 이내")
-     · **기한·날짜·조건** ("7일 이내 전액 환불", "매월 15일")
-   이름은 원문에 쓰인 말 그대로 쓴다("블로그", "대표번호", "담당자", "가격", "기간", "환불 기한").
-   예: {"fields": {"블로그": "https://blog.naver.com/kalis001"}}
-   예: {"title": "Vin Design 회사소개서 디자인", "fields": {"가격": "RM 1,500", "분량": "12페이지"}}
-   ★ **fields 가 하나도 없는 항목은 의심하라.** 가격표·체크리스트·연락처처럼 값이 있는 원문인데
-     fields 가 비어 있으면 값을 body 에 묻은 것이다. 값이 정말 없을 때만 fields 를 비운다.
-     (2026-09-07 실측 사고: 서비스 가격표 14항목을 뽑았는데 **fields 가 전부 0개** 라 가격이
-      전부 문장 속에 묻혔다. 나중에 "그 디자인 얼마였지" 를 못 찾는다.)
-
-9. **한 줄에 하나씩 나열된 목록은 줄마다 다른 항목이다.**
-   "-A 블로그: https://... / -B 블로그: https://..." 처럼 **서로 다른 대상**이 각자의 값을 갖고
-   나열되면 **대상 수만큼 항목을 만든다.** 하나로 합치고 링크 두 개를 body 에 넣는 것은 오답이다.
-   (실제 사고: 변호사 두 곳의 블로그 주소를 한 항목으로 뭉쳐 링크가 본문에 묻혔다.)
-   반대로 **같은 대상의 여러 속성**(한 서비스의 ID·비밀번호·URL)은 1개 항목 + fields 여러 개다.
-   기준은 "나중에 이걸 따로 찾을 일이 있는가" — 따로 찾을 것이면 따로 만든다.
-
-9-1. **한 항목의 body 안에 같은 종류의 값이 2개 이상 있으면 그것은 여러 항목이다.**
-   가격이 두 개 이상, 전화번호가 두 개 이상, 주소가 두 개 이상 — 전부 쪼개라.
-   특히 **가격표·요금표**는 줄(또는 규격)마다 한 항목이다. 업체·규격·옵션이 다르면 다른 항목이다.
-   (2026-09-07 실측 사고: "인쇄물 디자인 – 페이지당 가격 정리" 한 항목에 업체 3곳 · 가격 10개 이상이
-    669자 body 로 뭉쳐 들어갔다. 그 안의 "A4 8페이지 RM 500" 을 나중에 찾을 방법이 없다.
-    올바른 결과는 업체×규격마다 항목 1개 + fields{가격, 규격, 업체} 다.)
-   ★ **규격·옵션마다 가격이 따로면 규격마다 항목이다.** "A4 4페이지 RM 350 / A4 8페이지 RM 500"
-     은 두 항목이다(제목에 업체와 규격을 같이 적어 구별한다: "Vin Design 회사소개서 A4 8페이지",
-     fields{가격: "RM 500", 규격: "A4 8페이지", 업체: "Vin Design"}).
-     한 항목의 body 에 "RM" 이 두 번 이상 보이면 아직 덜 쪼갠 것이다.
-   ★ **실패 예시 그대로 보여준다** (2026-09-07 실측). 원문:
-       "Vin Design – 회사소개서 디자인
-        A4/A5 4페이지: 디자인 RM 350 → RM 87.5/페이지
-        A4 8페이지: RM 500 → RM 62.5/페이지
-        A3 롱(6페이지): RM 500 → RM 83.3/페이지"
-     ✗ 틀린 결과 — 1개 항목 {title:"Vin Design 회사소개서 디자인", body:"…RM 350…RM 500…RM 500…"}
-     ✓ 맞는 결과 — 3개 항목:
-       {title:"Vin Design 회사소개서 A4/A5 4페이지", fields:{업체:"Vin Design", 규격:"A4/A5 4페이지", 가격:"RM 350", 페이지당:"RM 87.5"}}
-       {title:"Vin Design 회사소개서 A4 8페이지",   fields:{업체:"Vin Design", 규격:"A4 8페이지",   가격:"RM 500", 페이지당:"RM 62.5"}}
-       {title:"Vin Design 회사소개서 A3 롱(6페이지)", fields:{업체:"Vin Design", 규격:"A3 롱(6페이지)", 가격:"RM 500", 페이지당:"RM 83.3"}}
-   ★ 소제목("🖨 인쇄물 디자인 – 페이지당 가격 정리")은 **항목이 아니라 묶음 이름**이다.
-     소제목만으로 항목을 만들지 말고, 그 아래 각 줄로 항목을 만들되 제목에 묶음 이름을 붙여
-     구별되게 한다(예: "Vin Design 회사소개서 A4 8페이지").
-
-답변 형식 — **반드시 다음 중 하나**:
-- 단일 항목이면: { "items": [{ "title": "...", "body": "...", "categories": ["manual"], "tags": [...], "fields": { "블로그": "https://..." } }] }
-- 다중 항목이면: { "items": [{ ... }, { ... }] }
-- 절대 빈 items 반환 금지. 텍스트가 한 줄이라도 의미 있으면 1개 항목으로 추출.
-- 다른 설명 X. JSON 만.`;
-
-// 워크스페이스에 등록된 카테고리를 프롬프트에 실어 준다.
-//   ★ 여태 legacy 6종을 프롬프트에 박아 놨다 — 사용자가 만든 카테고리를 AI 가 알 길이 없어
-//     "카테고리 등록된대로 안 떠" 가 났다(Irene 2026-09-03). 마스터를 읽어 넣는다.
-const LEGACY_KB_CATEGORIES = ['policy', 'manual', 'incident', 'faq', 'about', 'pricing'];
-async function buildIngestPrompt(businessId) {
-  let names = [];
-  try {
-    const rows = await KbCategory.findAll({
-      where: { business_id: businessId },
-      attributes: ['name'], order: [['sort_order', 'ASC'], ['id', 'ASC']],
-    });
-    names = rows.map((r) => r.name).filter(Boolean);
-  } catch (e) { console.warn('[kb/ai-ingest] 카테고리 마스터 조회 실패', e.message); }
-  if (!names.length) names = LEGACY_KB_CATEGORIES;   // 아직 하나도 안 만들었으면 기본 6종
-  return `${SYSTEM_PROMPT_INGEST}
-
-## 사용 가능한 카테고리 (이 목록에서만 고를 것)
-${names.map((n) => `- ${n}`).join('\n')}`;
-}
+// Cue 추가 지시문·답 읽기·원문 값 대조는 한 벌 — services/kbIngest.js
+const { ingestCategories, buildIngestPrompt, readIngestAnswer, normalizeIngestItems, findMissingValues } = require('../services/kbIngest');
 
 const kbIngestLimiter = require('../middleware/costGuard').perUserDaily('kb-ingest', { perMin: 6, perDay: 60, message: 'Cue 추가를 너무 자주 호출했습니다. 잠시 후 다시 시도하세요.' });
 router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusinessAccess, kbIngestLimiter, async (req, res, next) => { // audit-exempt: 후보만 돌려주고 저장하지 않는다(저장은 documents/batch 가 기록 · 사용량은 cue_usage)
@@ -1140,8 +1051,9 @@ router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusi
     //   것인지 말하는 가장 짧은 단서라, 없으면 분류·항목명이 헛나간다.
     //   ★ 제목을 **본문으로 쓰지 않는다** — 원문 보존 원칙(규칙 1)을 지키려면 맥락과 내용을 가른다.
     const titleHint = String(source_title || '').trim().slice(0, 200);
+    const categoryNames = await ingestCategories(businessId);
     const messages = [
-      { role: 'system', content: await buildIngestPrompt(businessId) },
+      { role: 'system', content: buildIngestPrompt(categoryNames) },
       {
         role: 'user',
         content: `[입력 언어 힌트: ${source_language || 'auto'}]`
@@ -1163,55 +1075,18 @@ router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusi
     const content = (raw || '').trim();
     const llmUsage = { prompt_tokens: input_tokens, completion_tokens: output_tokens };
 
-    // JSON 파싱 — 4 형식 모두 허용:
-    //   1) [...]              — 배열
-    //   2) { items: [...] }   — wrapper
-    //   3) { candidates: [...] } — wrapper
-    //   4) { title, body, ... } — 단일 객체 (사용자 입력이 짧을 때 LLM 이 자주 반환. 회귀 fix N+23)
     // 사용량 — 여태 없는 함수(planEngine.consume)를 부르고 오류를 삼켜 한 번도 안 적혔다(2026-12-24).
     //   읽을 수 있는 답이 온 뒤에만 1회. 깨진 답이면 횟수는 안 깎고 실비만 남긴다(count 0).
     const recordIngest = (opts = {}) => require('../services/cue_orchestrator')
       .recordUsage(businessId, 'kb_ingest', model, input_tokens, output_tokens, { cachedTokens: cached_tokens, ...opts })
       .catch((e) => console.warn('[kb/ai-ingest] 사용량 기록 실패', e.message));
-    let candidates = [];
-    try {
-      const parsed = JSON.parse(content);
-      if (Array.isArray(parsed)) candidates = parsed;
-      else if (Array.isArray(parsed.items)) candidates = parsed.items;
-      else if (Array.isArray(parsed.candidates)) candidates = parsed.candidates;
-      else if (parsed && typeof parsed === 'object' && parsed.title && parsed.body) candidates = [parsed];
-      else candidates = [];
-    } catch {
-      console.error('[kb/ai-ingest] JSON parse failed:', content.slice(0, 200));
+    const candidates = readIngestAnswer(content);
+    if (!candidates) {
+      console.error('[kb/ai-ingest] JSON parse failed — 답 길이', content.length);   // 답에 비밀값이 있을 수 있어 내용은 안 남긴다
       await recordIngest({ count: 0 });
       return errorResponse(res, 'llm_invalid_response', 502);
     }
-
-    // 후보 정규화.
-    //   #316 — **항목(custom_columns/custom_values)을 통과시킨다.** 여태 title/body/category/tags 4개만
-    //          남겨서, 표형 자료를 넣어도 항목이 만들어지지 않고 body 덩어리로 뭉쳤다.
-    //   #320 — 카테고리를 legacy ENUM 6종으로 강제하지 않는다(자유 문자열 40자). 저장 시 마스터 upsert.
-    // ★ 2026-09-07 — 20 → 60. 가격표·체크리스트를 **줄 단위로 쪼개라** 고 프롬프트를 조인 결과
-    //   한 문서에서 나오는 항목 수가 늘었다. 상한이 20 이면 조인 만큼 조용히 잘린다
-    //   (잘린 사실은 truncated 로 알리지만, 사용자는 "왜 일부만 들어왔지" 를 겪는다).
-    //   60 은 화면 검수(사용자가 하나씩 확인)로도 감당되는 상한이고, 저장은 batch 한 번이다.
-    const AI_MAX = 60;
-    const parsedTotal = candidates.filter(c => c && typeof c === 'object' && c.title).length;
-    const normalized = candidates
-      // body 없이 항목만 있는 후보도 살린다 (#332 와 같은 이유 — 항목 위주 자료가 핵심 용도)
-      .filter(c => c && typeof c === 'object' && c.title && (c.body || c.custom_values || c.fields))
-      .map(c => {
-        const { columns, values } = normalizeCandidateFields(c);
-        return {
-          title: String(c.title).slice(0, 300),
-          body: c.body ? String(c.body).slice(0, 50000) : '',
-          categories: sanitizeCategories(c.categories) ?? (c.category ? [String(c.category).trim().slice(0, 40)] : []),
-          tags: Array.isArray(c.tags) ? c.tags.slice(0, 8).map(String) : [],
-          custom_columns: columns.length ? columns : null,
-          custom_values: columns.length ? values : null,
-        };
-      })
-      .slice(0, AI_MAX);
+    const { items: normalized, total: parsedTotal, limit: AI_MAX } = normalizeIngestItems(candidates, categoryNames);
 
     // 읽을 수는 있지만 뽑힌 것이 없으면 횟수는 안 깎는다(보고서 요약의 빈 답과 같은 규칙)
     await recordIngest(normalized.length ? {} : { count: 0 });
@@ -1223,6 +1098,8 @@ router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusi
       returned: normalized.length,
       truncated: parsedTotal > normalized.length,
       limit: AI_MAX,
+      // 원문의 긴 번호·주소·메일이 결과에 없으면 알린다 — 화면이 바로 등록하지 않고 확인을 받는다
+      missing_values: findMissingValues(cleanText, normalized),
       llm_usage: llmUsage,
     });
   } catch (err) { next(err); }
