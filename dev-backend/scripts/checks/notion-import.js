@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 노션에서 옮기기 — 처음부터 끝까지 (docs/NOTION_IMPORT_DESIGN.md). 가짜 노션 서버(notion-fake.js) + 이 저장소의 진짜 라우트·일꾼·dev DB.
 //   dev 서버(3003)의 일꾼은 'notion-test' 이사를 집지 않는다(client.sourceName) — 이 프로세스의 일꾼만 돈다.
-//   로그인 토큰만 3003 에서 받는다. ws 6 에 만들고 끝에 전부 지운다.   사용: node scripts/checks/notion-import.js [--keep]
-require('dotenv').config({ quiet: true });
+//   로그인 토큰만 3003 에서 받는다. ws 6 에 만들고 끝에 전부 지운다.   사용: node scripts/checks/notion-import.js [--part=2] [--keep]
+require('dotenv').config({ quiet: true, path: `${__dirname}/../../.env` });
 if (process.env.NODE_ENV === 'production') { console.error('개발에서만 돈다'); process.exit(2); }
 const FAKE = 3990; const PORT = 3991;
 Object.assign(process.env, { NOTION_API_BASE: `http://127.0.0.1:${FAKE}`, NOTION_CLIENT_ID: 'fake', NOTION_CLIENT_SECRET: 'fake-secret', NOTION_IMPORT_OPEN: '1' });
@@ -31,9 +31,10 @@ async function api(u, m, p, b, h = {}) {
   return { s: r.status, j, t, h: r.headers };
 }
 
+const PART = process.argv.includes('--part=2') ? 2 : 1;   // 1 처음부터 끝까지 · 2 빠진 것 다시 하기·지난 이사 (같은 자료를 쓰니 차례로 돌린다)
 (async () => {
   const limit = await require('../../services/plan').getLimit(WS, 'file_size_max_bytes');
-  const fake = createFake({ port: FAKE, bigFile: Number(limit) + 1 }); await fake.listen();
+  const fake = createFake({ port: FAKE, rowsCount: PART === 2 ? 12 : 230, bigFile: Number(limit) + 1 }); await fake.listen();
   const app = express(); app.use(express.json()); app.use(require('cookie-parser')());
   app.use('/api/notion-import', require('../../routes/notion_import'));
   app.use('/api/posts', require('../../routes/posts'));
@@ -51,8 +52,9 @@ async function api(u, m, p, b, h = {}) {
   };
   const track = async (u) => { const d = await now(u); if (d?.job && !jobs.includes(d.job.id)) jobs.push(d.job.id); return d; };
   const snap = async () => { const [[r]] = await sequelize.query("SELECT (SELECT COUNT(*) FROM posts WHERE business_id=6 AND deleted_at IS NULL) posts, (SELECT COUNT(*) FROM files WHERE business_id=6 AND deleted_at IS NULL) files, (SELECT COUNT(*) FROM q_record_rows) rws, (SELECT bytes_used FROM business_storage_usage WHERE business_id=6) bytes"); return r; };
+  await require('./notion-clean').clean([own.id, mem.id]);   // 앞 시험이 끊겼으면 남은 것부터
   const before = await snap();
-  try {
+  const first = async () => {
     // ── 문
     check('버튼 여는 문 = 참', (await api(null, 'GET', '/api/notion-import/open')).j.data.open === true);
     check('비로그인 401', (await api(null, 'GET', P)).s === 401);
@@ -143,22 +145,40 @@ async function api(u, m, p, b, h = {}) {
     const end = await snap();
     check('사람이 고친 1개만 남고 나머지는 휴지통', d.result.kept === 1 && end.posts - before.posts === 1 && end.files === before.files, { end, before, r: d.result });
     check('저장공간도 돌려줌', Number(pre.bytes) - Number(end.bytes) === 83, [pre.bytes, end.bytes]);
+  };
+  const second = async () => {
+    // ── 파일 하나 실패 → 팀에 열기 → 다시 하기 (2026-12-30 Fable 완료 검증 FAIL 재현 — 그림 두 벌·팀원에게 깨짐·되돌려도 남음)
+    const { clean } = require('./notion-clean'); const z = before;
+    const jobFiles = async (j) => (await sequelize.query("SELECT f.id, f.vlevel, f.visibility, f.file_name FROM files f WHERE f.business_id = 6 AND f.deleted_at IS NULL AND f.source_key LIKE 'notion:%'", {}))[0] || j;
+    fake.state.failFile = '견적서.pdf'; await connect(own); let d = await waitFor('ready'); const a = d.job.id;
+    await api(own, 'POST', `${P}/${a}/move`, { vlevel: 'L1' }); d = await waitFor('done');
+    check('파일 하나만 빠짐 → 다시 할 수 있음', d.job.can_retry && d.result.total.picked - d.result.total.moved === 1 && d.job.connected, d.result);
+    check('못 옮긴다고 알린 파일은 실패로 안 바뀜', (await M.ImportItem.count({ where: { job_id: a, kind: 'file', verdict: 'cannot', [require('sequelize').Op.or]: [{ state: 'failed' }, { selected: true }] } })) === 0);
+    await api(own, 'POST', `${P}/${a}/share-team`); await api(own, 'POST', `${P}/${a}/retry`); d = await waitFor('done');
+    const fl = await jobFiles(a); const rp = await M.Post.findOne({ where: { business_id: WS, title: '회사 위키' }, order: [['id', 'DESC']] });
+    const pic = (/editor-image\/([^"?]+)/.exec(rp.content_json) || [])[1]; const see = async (u) => (await fetch(`${BASE}/api/posts/editor-image/${pic}`, u ? { headers: { Cookie: u.cookie } } : {})).status;
+    check('다시 하기 뒤 파일 한 벌씩 · 전부 팀 보기', d.result.total.picked === d.result.total.moved && fl.length === 3 && fl.every((f) => f.vlevel === 'L3' && f.visibility === 'L3') && d.result.private_docs === 0, [fl, d.result]);
+    check('팀 문서의 그림을 멤버가 봄', rp.vlevel === 'L3' && await see(mem) === 200, [rp.vlevel, pic, await see(mem)]);
+    // ── 앞 이사를 뒤에서도 되돌릴 수 있다
+    await connect(own); d = await waitFor('ready'); const b2 = d.job.id;
+    check('새 이사를 시작해도 앞 이사가 «지난 이사» 로 보임', b2 !== a && d.past.length === 1 && d.past[0].id === a && d.past[0].moved === 8, d.past);
+    check('다른 이사가 살아 있으면 되돌리기·다시 하기는 409', (await api(own, 'POST', `${P}/${a}/undo`)).s === 409 && [409].includes((await api(own, 'POST', `${P}/${a}/retry`)).s));
+    await api(own, 'POST', `${P}/${b2}/stop`); check('지난 이사 되돌리기', (await api(own, 'POST', `${P}/${a}/undo`)).s === 200); await waitFor('undone');
+    const y = await snap(); check('되돌린 뒤 문서·파일이 처음 수로', y.posts === z.posts && y.files === z.files && (await jobFiles(a)).length === 0, [z, y]);
+    // ── 멈춘 이사를 두고 다른 노션을 연결 → 옮긴 것은 «끝남» 으로 남는다
+    await clean([own.id, mem.id]); await connect(own); d = await waitFor('ready'); const c1 = d.job.id; const killAt = fake.stat.calls + 6; fake.state.onCall = (n) => { if (n === killAt) fake.state.dead = true; };
+    await api(own, 'POST', `${P}/${c1}/move`, {}); d = await waitFor('failed'); fake.state.dead = false; fake.state.onCall = null; fake.state.ws = '00000000-0000-0000-0000-0000000000aa';
+    await connect(own); d = await now(); const oldJob = await M.ImportJob.findByPk(c1);
+    check('다른 노션을 연결하면 앞 이사는 «끝남» · 되돌리기 남음 · 토큰 지움', d.job.id !== c1 && oldJob.status === 'done' && !oldJob.access_token_encrypted && d.past.some((x) => x.id === c1 && x.moved > 0), [d.job.id, oldJob.status, d.past]);
+    await waitFor('ready');
+  };
+  try {
+    if (PART === 2) await second(); else await first();
     check('사용 기록 단계 숫자 문이 답함', (await require('../../services/importFunnel').importFunnel()).steps.length === 6);
   } catch (e) { check('끝까지 돎', false, e.stack); } finally {
     await sleep(800);
     if (!process.argv.includes('--keep')) {
-      const [all] = await sequelize.query("SELECT id FROM import_jobs WHERE source = 'notion-test'"); const ids = all.map((x) => x.id);
-      if (ids.length) {
-        const [t] = await sequelize.query("SELECT target_type t, target_id id FROM import_items WHERE job_id IN (?) AND target_id IS NOT NULL", { replacements: [ids] });
-        const posts = [...new Set(t.filter((x) => x.t === 'post').map((x) => x.id))]; const files = [...new Set(t.filter((x) => x.t === 'file').map((x) => x.id))];
-        if (posts.length) { const recs = (await M.Post.findAll({ where: { id: posts }, paranoid: false, attributes: ['q_record_id'], raw: true })).map((x) => x.q_record_id).filter(Boolean); await M.PostAttachment.destroy({ where: { post_id: posts } }); await M.Post.destroy({ where: { id: posts }, force: true }); if (recs.length) { await M.QRecordRow.destroy({ where: { q_record_id: recs } }); await M.QRecord.destroy({ where: { id: recs } }); } }
-        for (const f of await M.File.findAll({ where: { id: files } , paranoid: false })) { try { require('fs').unlinkSync(f.file_path); } catch { /* 없음 */ } await f.destroy({ force: true }); }
-        await M.ImportJob.destroy({ where: { id: ids } });
-      }
-      await sequelize.query("DELETE FROM post_categories WHERE business_id = 6 AND name = '회사 위키'");
-      await sequelize.query("DELETE FROM file_folders WHERE business_id = 6 AND name IN ('노션에서 옮긴 파일','Moved from Notion')");
-      await sequelize.query("DELETE FROM onboarding_events WHERE kind LIKE 'import%' AND user_id IN (?)", { replacements: [[own.id, mem.id]] });
-      await sequelize.query("DELETE FROM notifications WHERE entity_type = 'import_job'").catch(() => {});
+      await require('./notion-clean').clean([own.id, mem.id]);
     }
     console.log(`\n${pass} PASS / ${bad} FAIL`); srv.close(); process.exit(bad ? 1 : 0);
   }

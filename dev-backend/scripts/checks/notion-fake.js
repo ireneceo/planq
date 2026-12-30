@@ -11,7 +11,7 @@ function createFake({ port, bigFile = 30 * 1024 * 1024, rowsCount = 230 } = {}) 
   const now = new Date().toISOString(); const old = '2024-01-05T00:00:00.000Z';
   const pages = new Map(); const kids = new Map(); const dbs = new Map(); const sources = new Map(); const files = new Map();
   const stat = { calls: 0, writes: 0, revoked: [], tokens: 0, r429: 0, hidden: [] };
-  const state = { token: 'fake-1', refresh: 'fake-r1', expired: false, dead: false, onCall: null };
+  const state = { token: 'fake-1', refresh: 'fake-r1', expired: false, dead: false, onCall: null, failFile: null, ws: null };
   let bid = 900000;
   const block = (type, data, children) => { const id = uid(bid += 1); if (children) kids.set(id, children); return { object: 'block', id, type, has_children: !!children, [type]: data }; };
   const p = (s, a) => block('paragraph', { rich_text: Array.isArray(s) ? s : [rt(s, a)] });
@@ -77,6 +77,7 @@ function createFake({ port, bigFile = 30 * 1024 * 1024, rowsCount = 230 } = {}) 
       if (u.pathname.startsWith('/files/')) {
         const f = files.get(decodeURIComponent(u.pathname.slice(7)));
         if (!f) { res.writeHead(403); return res.end(); }
+        if (state.failFile && u.pathname.endsWith(encodeURIComponent(state.failFile)) && !req.headers.range) { state.failFile = null; res.writeHead(500); return res.end(); }
         const size = typeof f === 'number' ? f : f.length;
         if (req.headers.range) { res.writeHead(206, { 'Content-Range': `bytes 0-0/${size}`, 'Content-Length': 1 }); return res.end('x'); }
         res.writeHead(200, { 'Content-Length': size }); return res.end(typeof f === 'number' ? Buffer.alloc(size) : f);
@@ -84,7 +85,7 @@ function createFake({ port, bigFile = 30 * 1024 * 1024, rowsCount = 230 } = {}) 
       if (u.pathname === '/v1/oauth/token') {
         stat.tokens += 1;
         if (b.grant_type === 'refresh_token') { if (state.dead || b.refresh_token !== state.refresh) return send(400, { error: 'invalid_grant' }); state.token = `fake-${stat.tokens}`; state.refresh = `fake-r${stat.tokens}`; state.expired = false; } else if (b.code !== 'good') return send(400, { error: 'invalid_grant' });
-        return send(200, { access_token: state.token, token_type: 'bearer', refresh_token: state.refresh, bot_id: uid(9), workspace_id: uid(8), workspace_name: '우리 회사 노션', workspace_icon: null, owner: { type: 'user', user: { id: uid(7) } }, duplicated_template_id: null });
+        return send(200, { access_token: state.token, token_type: 'bearer', refresh_token: state.refresh, bot_id: uid(9), workspace_id: state.ws || uid(8), workspace_name: '우리 회사 노션', workspace_icon: null, owner: { type: 'user', user: { id: uid(7) } }, duplicated_template_id: null });
       }
       if (u.pathname === '/v1/oauth/revoke') { stat.revoked.push(b.token); return send(200, { request_id: 'x' }); }
       stat.calls += 1;

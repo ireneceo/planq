@@ -254,6 +254,7 @@ const SUITES = {
   enfirst: () => require('./canary-en-first'),   // 한국어 브라우저로 /en/… 를 열어도 첫 프레임부터 영어 · KO/EN·한국어 주소·로그인 그대로 (2026-12-25)
   startcall: () => require('./canary-startcall'),   // 무료 시작 상담 30분 신청 화면 — 칸 6·옛 주소 이동·들어가는 길·완료 글(보내기는 가로챔, 2026-12-29)
   receiptcountry: () => require('./canary-receipt-country'),   // 회사가 사업자등록한 나라·국내/해외 고객 3폭 — 대조군 = 국내 고객·한국 회사 (2026-12-30 · D149)
+  notionimport: () => require('./canary-notion-import'),   // 노션에서 옮기기 — 연결→견적→옮기기→맞춰 보기→되돌리기 3폭(가짜 노션) · 공개 버튼 열림/닫힘(대조군)
   homestory: () => require('./canary-home-story'),   // 홈 «겪는 말 6장·시작 절차·자주 묻는 것» · 상담 링크 4곳 · 폰 길이(대조군 HS_CONTROL=1, 2026-12-29)
   brochure: () => require('./canary-brochure'),   // 소개자료 PDF 내려받기 — 공개 주소·PDF 구조·/brochure 3폭·들어가는 길 (BROCHURE_CONTROL=1 대조군, 2026-12-24)
   publicscroll: () => require('./canary-public-scroll'),   // 공개 페이지 이동 스크롤(2026-12-25) — 새 화면 맨 위·뒤로 보던 자리·#항목 3폭 (PSCROLL_CONTROL=1 대조군)

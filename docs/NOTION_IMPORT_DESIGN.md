@@ -29,10 +29,10 @@
 - API 판 `2026-03-11`(제목만 주는 2026-12-01 의 새 기본값을 피한다). 검색은 페이지·표(data_source)를 훑는 출발점일 뿐이고, 거기서 **아래로 직접 따라 내려가** 빠진 것을 채운다.
 
 ## 4. 원장 (표 2개 — `scripts/migrate-import-jobs.js`, 배포 슬롯)
-- `import_jobs` 한 번의 이사: business_id·user_id(CASCADE) · source 'notion' · method 'oauth' · status · 토큰(잠금) · source_workspace_id/name · options(공개 범위) · totals · error_code · lease_until(이어서 하기) · 시각들.
-  status: `scanning → ready → moving → done` · 멈춤 `failed`(다시 연결·다시 하기) · `undoing → undone` · `closed`(그만둠).
-- `import_items` 노션 것 하나 = 한 줄: kind page|database|file · source_id · parent_source_id · title · path · size · last_edited_at · verdict as_is|changed|cannot · reasons(코드와 개수) · has_secret · selected · state pending|done|failed|skipped · target_type/target_id · expected/actual(표 줄 수). UNIQUE(job_id, kind, source_id). **본문은 저장하지 않는다**(제목·개수만).
-- 표(노션 데이터베이스)의 줄은 item 이 아니라 표의 row_count. 줄에 본문이 있으면 그 본문만 page item(`in_table`).
+- `import_jobs` 한 번의 이사: business_id·user_id(CASCADE) · source 'notion' · status · phase(scan|move|undo — 멈춘 뒤 어디서 이어갈지) · 토큰 두 개(잠금, 갱신은 줄을 잠근 채 한 곳) · 노션 워크스페이스 id·이름 · options(공개 범위) · totals · error_code · lease_key·lease_until(점유) · served_at(차례 돌리기) · revoke_at(연결 끊을 때).
+  status: `scanning → ready → moving → done` · 멈춤 `failed`(phase 부터 이어서) · `undoing → undone` · `closed`(그만둠). `active_key` 생성 칸 + UNIQUE = 한 사람·한 워크스페이스에 진행 중 이사 하나(누르기가 겹쳐도 DB 가 막는다).
+- `import_items` 노션 것 하나 = 한 줄: kind page|table|file · source_id(+alt_id) · parent_source_id · title · verdict as_is|changed|cannot · reasons(코드·개수) · hold old|empty|secret|row · selected · state pending|done|already|failed|kept|undone · target_type/target_id · target_hash(우리가 넣은 본문 지문 — 사람이 고쳤는지) · links_state(링크 바꿈). UNIQUE(job_id, kind, source_id). **본문은 저장하지 않는다**.
+- 표의 줄은 item 이 아니라 표의 row_count. 줄 본문이 있으면 그 본문만 page item(`in_table`), 비었으면 hold='row' 로 세지 않는다.
 
 ## 5. 세기·나누기
 - 옮겨짐: 문단·제목·목록·할 일·인용·코드·표·구분선·그림·링크·글자 모양/색. 
@@ -50,11 +50,15 @@
 - 두 벌 방지: 문서 만들기와 원장 «끝남» 표시가 **한 거래**. 다시 이사하면 같은 (워크스페이스, 노션 id)로 이미 옮긴 문서가 살아 있고 내가 읽을 수 있으면 건너뛴다(`already`).
 - 끊기면 이어서: 원장의 pending 만 다시. 서버가 꺼지면 lease 만료 뒤 다시 집는다. 노션 429 는 Retry-After 만큼 쉰다.
 - 공개 범위: 나만 보기 / 워크스페이스 전체 — 견적 화면에서 고른다. 기본 «나만 보기»(넓히기는 쉽고 거두기는 어렵다). 끝난 뒤 결과 화면에서 «팀 모두 보기» 로 한 번에 넓힐 수 있다.
+- 다시 채울 때(«빠진 것 다시 하기»)는 처음 고른 범위가 아니라 **그 문서의 지금 범위**를 따르고, 원장에 적힌 파일을 먼저 쓴다(새로 받으면 두 벌).
+- 새 이사를 시작하거나 멈춘 이사를 두고 다른 노션을 연결해도 앞 이사는 «끝남» 으로 남아 «지난 이사» 에서 30일 안에 되돌린다.
 - 되돌리기: 이 이사로 만든 문서·표·파일을 휴지통으로(30일). 옮긴 뒤 사람이 고친 문서는 남기고 알려 준다. 서명이 걸린 문서도 남긴다.
-- 끝나면(되돌리기 포함) 노션 연결을 끊고(`/oauth/revoke`) 토큰을 지운다. 견적만 보고 7일 지나면 닫고 토큰·목록을 지운다. 노션에는 아무것도 쓰지 않는다.
+- 비밀번호처럼 보이는 글은 공개 범위를 무엇으로 골라도 «나만 보기» 로만 옮기고 «팀 모두 보기로» 에서도 뺀다. 견적 뒤 새로 생긴 것은 멈춰 알리고(`secret_new`) «빠진 것 다시 하기» 때 옮긴다.
+- 본문 그림의 공개 범위 = 문서와 같게(파일명을 나눠 쓰지 않는다 — `services/editorImage.storeEditorImage`).
+- 빠진 것 중 다시 할 수 있는 것이 있으면 연결을 24시간 남긴다. 그 밖에는 끝나면(되돌리기 포함) 노션 연결을 끊고(`/oauth/revoke`) 토큰을 지운다. 견적만 보고 7일 지나면 닫고 토큰·목록을 지운다. 노션에는 아무것도 쓰지 않는다.
 
 ## 7. 맞춰 보기
-옮긴 뒤 **DB 를 다시 읽어** 센다(옮길 때의 계수기 아님): 고른 수 / 실제 있는 수 — 문서·표·표 줄·파일. 다르면 빠진 것 목록과 이유. 이 화면이 나와야 «옮겼습니다» 라고 말한다. Q info 추천(제목에 연락처·정책·FAQ 등)은 목록만 — 사람이 고른다.
+옮긴 뒤 **DB 를 다시 읽어** 센다(옮길 때의 계수기 아님): 고른 수 / 실제 있는 수 — 문서·표·표 줄·파일. 다르면 빠진 것 목록과 이유. 이 화면이 나와야 «옮겼습니다» 라고 말한다. (처음 그림에 있던 «Q info 추천 목록» 은 이번에 안 넣었다.)
 
 ## 8. 화면 그림 (`/import/notion` · PC 가운데 한 줄 720px · 폰 한 줄)
 ```
@@ -85,12 +89,15 @@
 - 모든 문은 멤버 이상 ∧ **그 이사를 시작한 본인만**(대표도 남의 노션 제목 목록을 보지 않는다).
 - 내려받기는 노션 파일 호스트 목록 ∧ 공인 IP ∧ https ∧ 넘어가기(redirect) 금지 ∧ 크기 상한.
 - 토큰·파일 주소·본문을 로그에 남기지 않는다. `NOTION_API_BASE` 로 시험 서버를 가리키는 것은 운영에서 무시한다.
-- 분당 한도: 시작 5회·옮기기 5회(사람별), open 은 60회(IP).
+- 분당 한도: 연결·옮기기·다시 하기·되돌리기 합쳐 20회(사람별), open 은 120회.
 
 ## 12. 뒤 단계(자리만)
 2 카톡·엑셀 파일 · 3 슬랙(공개 채널만·파일은 링크만) — 같은 견적·맞춰 보기 화면, `source` 만 다르다. 구글 드라이브는 넣지 않는다.
 
-## 13. Irene 이 정할 것
-1. 이사 때 저장공간 여유를 줄지(권고: 주지 않고 견적에서 먼저 보여 준다)
-2. 드라이브를 연결한 워크스페이스의 노션 첨부 자리(권고: PlanQ 에 두고 지금처럼 드라이브에 사본)
-3. 지난 대화 보관함(읽기만·검색)을 둘지 — D52 를 바꾸는 일이라 묻는다(권고: 지금은 두지 않는다)
+## 13. 정한 것 · 남은 것
+1. 이사 때 저장공간 여유 — **더 주지 않는다**(Irene 2026-12-30 · D154). 견적에서 안 들어가는 파일 수를 먼저 보인다.
+2. 드라이브를 연결한 워크스페이스의 노션 첨부 — 지금 방식 그대로(PlanQ 에 두고 드라이브에 사본). 새로 정한 것 없음.
+3. 지난 대화 보관함 — 두지 않는다(D52 그대로). 바꾸려면 Irene 에게 묻는다.
+
+## 14. 검사
+`dev-backend/scripts/checks/notion-import.js`(가짜 노션으로 처음부터 끝까지 · `--part=2` 다시 하기·지난 이사 · ws 6 · 끝에 자기 것만 치움) · `node scripts/e2e/run.js --suite notionimport`(이사 화면 3폭 · 공개 버튼 열림/닫힘).

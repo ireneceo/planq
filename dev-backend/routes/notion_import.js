@@ -8,10 +8,11 @@ const express = require('express');
 const { Op } = require('sequelize');
 const router = express.Router();
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
-const { requireMenu } = require('../middleware/menu_permission');
+const { requireMenu, menuAllows } = require('../middleware/menu_permission');
 const { perUserLimiter } = require('../middleware/costGuard');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { ImportJob, ImportItem, User } = require('../models');
+const { sequelize } = require('../config/database');
 const { assertMemberOrAbove } = require('../middleware/access_scope');
 const auth = require('../services/notionImport/auth');
 const result = require('../services/notionImport/result');
@@ -40,8 +41,8 @@ router.get('/callback', perUserLimiter('notion-import-cb', { windowMs: 60 * 1000
     if (!who) return back('expired');
     if (req.query.error) return back(req.query.error === 'access_denied' ? 'denied' : 'failed');
     if (!auth.isConfigured() || !(await assertMemberOrAbove(who.userId, who.businessId, null))) return back('forbidden');
-    const u = await User.findByPk(who.userId, { attributes: ['id', 'status'] });
-    if (!u || (u.status && u.status !== 'active')) return back('forbidden');
+    const u = await User.findByPk(who.userId, { attributes: ['id', 'status', 'platform_role'] });
+    if (!u || (u.status && u.status !== 'active') || !(await menuAllows(who.businessId, u, 'qdocs', 'write'))) return back('forbidden');
     let t;
     try { t = await auth.exchange(req.query.code); } catch (e) { console.warn('[notionImport] exchange', e.code || 'error'); return back('failed'); }
     const own = { business_id: who.businessId, user_id: who.userId, source: sourceName() };
@@ -57,7 +58,7 @@ router.get('/callback', perUserLimiter('notion-import-cb', { windowMs: 60 * 1000
       await live.update({ ...auth.tokenFields(t), status: { scan: 'scanning', undo: 'undoing' }[live.phase] || 'moving', error_code: null });
       job = live;
     } else {
-      if (live) { await live.update({ status: 'closed' }); await auth.disconnect(live); await ImportItem.destroy({ where: { job_id: live.id, target_id: null } }); }
+      if (live && !(await result.retire(live))) { await revokeRaw(t); return back('busy'); }
       job = await ImportJob.create({ ...own, status: 'scanning', phase: 'scan', ...auth.tokenFields(t), source_workspace_id: String(t.workspace_id || '').slice(0, 64), source_workspace_name: String(t.workspace_name || '').slice(0, 200), options: {} });
     }
     logAudit(req, { action: 'import.connect', targetType: 'import_job', targetId: job.id, businessId: job.business_id, userId: who.userId, newValue: { source: 'notion' } });
@@ -94,9 +95,10 @@ async function turn(job, patch) {
 // 지금 이사(가장 최근 것) — 화면이 여는 첫 요청
 router.get('/:businessId', ...guard, async (req, res, next) => {
   try {
-    const job = await ImportJob.findOne({ where: { business_id: Number(req.params.businessId), user_id: req.user.id, source: sourceName(), status: { [Op.ne]: 'closed' } }, order: [['id', 'DESC']] });
+    const job = await ImportJob.findOne({ where: { business_id: Number(req.params.businessId), user_id: req.user.id, source: sourceName(), status: { [Op.ne]: 'closed' } }, order: [[sequelize.literal(`status IN (${LIVE.map((x) => `'${x}'`).join(',')})`), 'DESC'], ['id', 'DESC']] });
     const base = { available: auth.isConfigured(), job: job ? jobView(job) : null };
     if (!job) return successResponse(res, base);
+    base.past = await result.past(job, worker.TITLE_KEEP_DAYS);
     if (['scanning', 'moving', 'undoing', 'failed'].includes(job.status)) {
       base.progress = await result.progress(job);
       base.others = await ImportJob.count({ where: { status: { [Op.in]: worker.ACTIVE }, id: { [Op.ne]: job.id } } });
@@ -167,20 +169,19 @@ router.post('/:businessId/:jobId/retry', ...guard, act, async (req, res, next) =
     logAudit(req, { action: 'import.retry', targetType: 'import_job', targetId: job.id, businessId: job.business_id, newValue: { phase: job.phase } });
     void worker.kick();
     return successResponse(res, jobView(job));
-  } catch (e) { return next(e); }
+  } catch (e) {
+    if (e.name === 'SequelizeUniqueConstraintError') return errorResponse(res, 'import_in_progress', 409);
+    return next(e);
+  }
 });
 
 // 그만두기 — 견적·멈춤에서. 이미 옮긴 것이 있으면 되돌리기를 쓴다.
 router.post('/:businessId/:jobId/stop', ...guard, act, async (req, res, next) => {
   try {
     const job = await mine(req, res, ['scanning', 'ready', 'moving', 'failed']); if (!job) return undefined;
-    const moved = await ImportItem.count({ where: { job_id: job.id, target_id: { [Op.ne]: null }, state: { [Op.in]: ['done', 'pending'] } } });
     // 옮기다 멈추면 지금까지 옮긴 것을 맞춰 보기로 보여 준다
-    if (!(await turn(job, moved ? { status: 'done', finished_at: new Date(), lease_key: null, lease_until: null, revoke_at: null } : { status: 'closed', lease_key: null, lease_until: null }))) return errorResponse(res, 'import_state_changed', 409);
-    await auth.disconnect(job);
-    await result.settle(job);
-    if (!moved) await ImportItem.destroy({ where: { job_id: job.id, target_id: null } });
-    logAudit(req, { action: 'import.stop', targetType: 'import_job', targetId: job.id, businessId: job.business_id, newValue: { moved } });
+    const r = await result.retire(job); if (!r) return errorResponse(res, 'import_state_changed', 409);
+    logAudit(req, { action: 'import.stop', targetType: 'import_job', targetId: job.id, businessId: job.business_id, newValue: { moved: r.moved } });
     return successResponse(res, jobView(await job.reload()));
   } catch (e) { return next(e); }
 });

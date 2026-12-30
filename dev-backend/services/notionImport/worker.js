@@ -142,10 +142,7 @@ async function kick() {
 async function sweep(now = new Date()) {
   const ago = (d) => new Date(now.getTime() - d * 86400000);
   for (const job of await ImportJob.findAll({ where: { status: { [Op.in]: ['ready', 'failed'] }, updated_at: { [Op.lt]: ago(READY_KEEP_DAYS) } } })) {
-    const [n] = await ImportJob.update({ status: 'closed' }, { where: { id: job.id, status: job.status } });
-    if (!n) continue;
-    await auth.disconnect(job);
-    await ImportItem.destroy({ where: { job_id: job.id, target_id: null } });
+    await result.retire(job);   // 옮긴 것이 있으면 «끝남» 으로 — 되돌리기를 남긴다
   }
   for (const job of await ImportJob.findAll({ where: { status: 'done', revoke_at: { [Op.lt]: now } } })) await auth.disconnect(job);
   const old = (await ImportJob.findAll({ where: { status: { [Op.in]: ['done', 'undone', 'closed'] }, updated_at: { [Op.lt]: ago(TITLE_KEEP_DAYS) } }, attributes: ['id'], raw: true })).map((x) => x.id);

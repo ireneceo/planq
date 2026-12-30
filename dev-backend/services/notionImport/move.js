@@ -79,18 +79,31 @@ async function context(job, client) {
 }
 
 /** 비밀번호처럼 보이는 글이 있으면 무엇을 골랐든 «나만 보기» 로만 옮긴다 */
-const levelOf = (job, item) => (job.options?.vlevel === 'L3' && item.hold !== 'secret' ? 'L3' : 'L1');
+async function levelOf(job, item) {
+  if (item.hold === 'secret') return 'L1';
+  // 이미 있는 문서를 다시 채울 때는 **지금 그 문서의** 범위 — 끝난 뒤 «팀 모두 보기로» 를 눌렀으면 처음 고른 값과 다르다
+  if (item.target_id) { const p = await Post.findOne({ where: { id: item.target_id, business_id: job.business_id }, attributes: ['vlevel'] }); if (p) return p.vlevel === 'L3' ? 'L3' : 'L1'; }
+  return job.options?.vlevel === 'L3' ? 'L3' : 'L1';
+}
 
 /** 파일 하나 들이기 — 이미 들였으면 그것. @returns { file, url? } | null */
 async function bringFile(ctx, sourceId, ref, blockType) {
   const { job } = ctx;
   const item = await ImportItem.findOne({ where: { job_id: job.id, kind: 'file', source_id: sourceId } })
-    || await ImportItem.create({ job_id: job.id, business_id: job.business_id, kind: 'file', source_id: sourceId, title: ref.name, scanned: true, selected: true });
+    || await ImportItem.create({ job_id: job.id, business_id: job.business_id, kind: 'file', source_id: sourceId, parent_source_id: ctx.item.source_id, title: ref.name, scanned: true, selected: true });
+  if (item.verdict === 'cannot') return null;   // 견적에서 못 옮긴다고 알린 것 — 다시 받아 보지 않는다
   const fail = async (code) => { await item.update({ state: 'failed', error_code: code, selected: true }); return null; };
   const kind = files.kindOf(ref.name, blockType);
   if (!kind) { await item.update({ verdict: 'cannot', reasons: { file_type: 1 }, selected: false }); return null; }
   const key = `notion:${compactId(job.source_workspace_id).slice(0, 32)}:${sha(sourceId).slice(0, 40)}`;
   const shape = (file) => ({ file, url: kind === 'image' ? `/api/posts/editor-image/${require('path').basename(file.file_path)}?w=1600` : null });
+  // 이 이사가 이미 들인 파일이면 그것을 쓴다. 문서가 그 사이 팀에 열렸으면 파일도 같이 연다(새로 받으면 두 벌 + 옛것이 원장에서 빠진다).
+  const own = item.target_id && await File.findOne({ where: { id: item.target_id, business_id: job.business_id, uploader_id: job.user_id, deleted_at: null } });
+  if (own) {
+    if (ctx.vlevel === 'L3' && own.vlevel === 'L1') await own.update({ vlevel: 'L3', visibility: 'L3' });
+    if (item.state !== 'done') await item.update({ state: 'done', error_code: null });
+    return shape(own);
+  }
   const have = await File.findOne({ where: { business_id: job.business_id, source_key: key, uploader_id: job.user_id, vlevel: ctx.vlevel, deleted_at: null } });
   if (have) {
     if (item.state === 'pending' || item.state === 'failed') await item.update({ state: 'done', target_type: 'file', target_id: have.id, error_code: null });
@@ -110,7 +123,12 @@ async function bringFile(ctx, sourceId, ref, blockType) {
     ? await storeEditorImage({ businessId: job.business_id, uploaderId: job.user_id }, temp, { ...base, vlevel: ctx.vlevel })
     : await ingestDownloadedFile({ businessId: job.business_id, uploaderId: job.user_id }, temp, { ...base, visibility: ctx.vlevel, folderId: await ctx.folder() });
   if (!r.ok) return fail(r.reason === 'storage_quota_exceeded' ? 'storage_full' : r.reason === 'file_type' ? 'file_type' : 'download_failed');
-  await item.update({ state: 'done', target_type: 'file', target_id: r.file.id, size: r.file.file_size, error_code: null });
+  const [kept] = await ImportItem.update({ state: 'done', target_type: 'file', target_id: r.file.id, size: r.file.file_size, error_code: null }, { where: { id: item.id } });
+  if (!kept) {   // 받는 사이 사람이 그만뒀다(원장이 지워짐) — 주인 없는 파일을 남기지 않는다
+    const { trashFile, flushMirrorRecalls } = require('../../routes/files'); const queue = [];
+    await sequelize.transaction((t) => trashFile(r.file, { user: { id: job.user_id } }, t, queue)); await flushMirrorRecalls(queue);
+    return null;
+  }
   // 파일함 사본(연결된 드라이브)은 지금 올리기와 같은 규칙 — «나만 보기» 는 스스로 거른다
   setImmediate(() => require('../gdriveMirror').mirrorOnUpload(r.file.id, job.business_id));
   return shape(r.file);
@@ -328,7 +346,7 @@ async function step(ctx) {
       order: [['kind', 'ASC'], ['id', 'ASC']],   // page < table — 줄 본문 글이 표보다 먼저
     });
     if (item) {
-      ctx.vlevel = levelOf(job, item);
+      ctx.vlevel = await levelOf(job, item); ctx.item = item;
       try { await (item.kind === 'table' ? moveTable(ctx, item) : movePage(ctx, item)); } catch (e) {
         if (e.name === 'NotionError' || e.constructor?.name === 'NotionError') throw e;
         console.error('[notionImport] move', job.id, item.id, e.message);

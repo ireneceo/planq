@@ -120,7 +120,7 @@
     "retry": "Try the missing ones again",
     "linksKept": "{{n}} pages you edited in the meantime keep their Notion links.",
     "open": "Open documents",
-    "private": "{{n}} moved pages are still visible only to you.",
+    "private": "{{n}} moved pages and tables are still visible only to you.",
     "privateSecret": "{{n}} that look like they contain a password stay visible only to you.",
     "share": "Open to the team",
     "disconnected": "Notion is disconnected.",
@@ -143,7 +143,7 @@
     },
     "share-team": {
       "title": "Open to the whole team?",
-      "body": "All workspace members will be able to see the {{n}} moved pages and the images and files in them. Pages that look like they contain a password are left out.",
+      "body": "All workspace members will be able to see the {{n}} moved pages and tables, and the images and files in them. Pages that look like they contain a password are left out.",
       "ok": "Open to the team"
     },
     "stop": {
@@ -177,5 +177,10 @@
     "internal": "Something went wrong while moving",
     "not_moved": "Not moved yet because it stopped",
     "removed": "Deleted after the move"
+  },
+  "past": {
+    "title": "Earlier moves",
+    "line": "“{{name}}” — {{n}} moved · {{date}}",
+    "wait": "Finish or cancel the current move to undo an earlier one."
   }
 }

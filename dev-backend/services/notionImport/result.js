@@ -2,7 +2,7 @@
 //   ★ 맞춰 보기는 옮길 때의 계수기가 아니라 **지금 DB 에 살아 있는 것**을 다시 센다.
 const { Op } = require('sequelize');
 const { sequelize } = require('../../config/database');
-const { ImportItem, Post, PostCategory, QRecord, File } = require('../../models');
+const { ImportItem, ImportJob, Post, PostCategory, QRecord, File } = require('../../models');
 const { syncChildren } = require('./scan');
 
 const q = async (sql, replacements, transaction) => (await sequelize.query(sql, { replacements, transaction }))[0];
@@ -111,14 +111,17 @@ async function select(job, { ids, hold, selected }) {
 /** 팀 모두 보기로 — 문서·표·파일·그림을 **한 거래**로. 문서만 넓히면 팀원에게 그림이 깨진다. 비밀번호 글은 그대로 둔다. */
 async function widen(job) {
   const moved = await sequelize.transaction(async (t) => {
-    const posts = await q(`SELECT p.id, p.q_record_id, p.category, i.source_id FROM import_items i JOIN posts p ON p.id = i.target_id AND p.deleted_at IS NULL AND p.business_id = i.business_id
+    const posts = await q(`SELECT p.id, p.q_record_id, p.category, p.content_json, i.source_id FROM import_items i JOIN posts p ON p.id = i.target_id AND p.deleted_at IS NULL AND p.business_id = i.business_id
       WHERE i.job_id = ? AND i.state = 'done' AND i.target_type = 'post' AND p.vlevel = 'L1' AND p.author_id = ? AND NOT (i.hold <=> 'secret') FOR UPDATE`, [job.id, job.user_id], t);
     if (!posts.length) return { posts: [], files: [] };
     const ids = posts.map((p) => p.id); const recs = posts.map((p) => p.q_record_id).filter(Boolean);
     await Post.update({ vlevel: 'L3', visibility: 'internal' }, { where: { id: ids }, transaction: t });
     if (recs.length) await QRecord.update({ vlevel: 'L3', read_policy: 'all' }, { where: { id: recs, business_id: job.business_id }, transaction: t });
-    const files = await q(`SELECT f.id FROM import_items i JOIN files f ON f.id = i.target_id AND f.deleted_at IS NULL AND f.business_id = i.business_id
-      WHERE i.job_id = ? AND i.kind = 'file' AND i.state = 'done' AND f.vlevel = 'L1' AND i.parent_source_id IN (?)`, [job.id, posts.map((p) => p.source_id)], t);
+    // 연 글에 딸린 파일 + 연 글의 본문이 쓰는 파일(동기화된 블록은 다른 글에 딸린 파일을 같이 쓴다)
+    const parents = new Set(posts.map((p) => p.source_id)); const body = posts.map((p) => p.content_json || '').join('\n');
+    const files = (await q(`SELECT f.id, f.file_path, i.parent_source_id FROM import_items i JOIN files f ON f.id = i.target_id AND f.deleted_at IS NULL AND f.business_id = i.business_id
+      WHERE i.job_id = ? AND i.kind = 'file' AND i.state = 'done' AND f.vlevel = 'L1'`, [job.id], t))
+      .filter((f) => parents.has(f.parent_source_id) || body.includes(`/files?file=${f.id}"`) || body.includes(`editor-image/${require('path').basename(f.file_path || '-')}`));
     if (files.length) await File.update({ vlevel: 'L3', visibility: 'L3' }, { where: { id: files.map((f) => f.id) }, transaction: t });
     for (const name of new Set(posts.map((p) => p.category).filter(Boolean))) {
       const where = { business_id: job.business_id, project_id: null, name };
@@ -133,7 +136,7 @@ async function widen(job) {
 /** 빠진 것 다시 — 못 옮긴 글·표, 그리고 파일이 빠진 채 옮겨진 글·표(같은 문서를 그 자리에서 다시 채운다 — 주소가 안 바뀐다) */
 async function requeue(job) {
   await sequelize.transaction(async (t) => {
-    await sequelize.query(`UPDATE import_items p JOIN import_items c ON c.job_id = p.job_id AND c.parent_source_id = p.source_id AND c.kind = 'file' AND c.state = 'failed'
+    await sequelize.query(`UPDATE import_items p JOIN import_items c ON c.job_id = p.job_id AND c.parent_source_id = p.source_id AND c.kind = 'file' AND c.state = 'failed' AND c.selected = 1 AND c.verdict <> 'cannot'
         SET p.state = 'pending', p.links_state = NULL WHERE p.job_id = ? AND p.kind <> 'file' AND p.state = 'done'`, { replacements: [job.id], transaction: t });
     await ImportItem.update({ state: 'pending', error_code: null }, { where: { job_id: job.id, selected: true, state: 'failed' }, transaction: t });
   });
@@ -141,4 +144,21 @@ async function requeue(job) {
 /** 옮기다 멈춤 — 다시 채우던 중인 글은 이미 있는 문서다 */
 const settle = (job) => ImportItem.update({ state: 'done', links_state: 'pending' }, { where: { job_id: job.id, state: 'pending', kind: { [Op.ne]: 'file' }, target_id: { [Op.ne]: null } } });
 
-module.exports = { requeue, settle, estimate, progress, reconcile, list, select, widen };
+/** 이사를 닫는다 — 이미 옮긴 것이 있으면 «끝남» 으로 남겨 되돌릴 수 있게, 없으면 목록까지 지운다. 상태가 그 사이 바뀌었으면 null */
+async function retire(job) {
+  const moved = await ImportItem.count({ where: { job_id: job.id, target_id: { [Op.ne]: null }, state: { [Op.in]: ['done', 'pending'] } } });
+  const free = { lease_key: null, lease_until: null, revoke_at: null };
+  const [n] = await ImportJob.update(moved ? { ...free, status: 'done', finished_at: new Date() } : { ...free, status: 'closed' }, { where: { id: job.id, status: job.status } });
+  if (!n) return null;
+  await require('./auth').disconnect(job);
+  if (moved) await settle(job); else await ImportItem.destroy({ where: { job_id: job.id, target_id: null } });
+  return { moved };
+}
+/** 지금 이사보다 앞서 끝난 이사 — 30일 안에는 여기서도 되돌릴 수 있어야 한다 */
+async function past(job, days) {
+  const rows = await q(`SELECT j.id, j.source_workspace_name name, j.finished_at, COUNT(i.id) n FROM import_jobs j JOIN import_items i ON i.job_id = j.id AND i.state = 'done' AND i.target_id IS NOT NULL
+    WHERE j.business_id = ? AND j.user_id = ? AND j.source = ? AND j.status = 'done' AND j.id <> ? AND j.finished_at > ? GROUP BY j.id ORDER BY j.id DESC LIMIT 5`, [job.business_id, job.user_id, job.source, job.id, new Date(Date.now() - days * 86400000)]);
+  return rows.map((r) => ({ id: Number(r.id), workspace_name: r.name || '', finished_at: r.finished_at, moved: Number(r.n) }));
+}
+
+module.exports = { retire, past, requeue, settle, estimate, progress, reconcile, list, select, widen };

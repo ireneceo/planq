@@ -17,7 +17,7 @@ export interface ImportResult {
   links_kept: number; kept: number; undone: number; failed: number; private_docs: number; private_secret: number;
 }
 export interface ImportState {
-  available: boolean; job: ImportJob | null; others?: number; can_undo?: boolean;
+  available: boolean; job: ImportJob | null; others?: number; can_undo?: boolean; past?: { id: number; workspace_name: string; finished_at: string; moved: number }[];
   progress?: { found?: number; read?: number; pages?: number; tables?: number; files?: number; total?: number; done?: number };
   estimate?: ImportEstimate; result?: ImportResult;
 }

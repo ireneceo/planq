@@ -230,6 +230,7 @@ memory `feedback_unwired_guard_is_no_guard` 와 같은 계열이다.
 | `guest-links.md` | 게스트 링크(guest_links) |
 | `leave.md` | 휴가 종류(leave_types) |
 | `native-app.md` | 네이티브 앱(Capacitor) — 딥링크·오프라인 화면 |
+| `notion-import.md` | 이사 도우미 — 노션에서 옮기기 |
 | `ops-backend.md` | 운영 안정성 — 서버 쪽(비용 한도·외부 발송·알림 트리거·푸시) |
 | `ops-frontend.md` | 운영 안정성 — 화면 쪽(자동 새로고침·SW·청크 복구·측정) |
 | `org-feedback.md` | 조직(팀장)·문의·피드백 승인 |

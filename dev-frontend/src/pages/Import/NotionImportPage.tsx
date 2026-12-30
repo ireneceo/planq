@@ -12,6 +12,7 @@ import { Section, SectionTitle } from '../Profile/integrationStyles';
 import { useAuth } from '../../contexts/AuthContext';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { useTabTitle } from '../../hooks/useTabTitle';
+import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { onSocket } from '../../services/socket';
 import { formatBytes } from '../../services/files';
 import { usesSystemBrowserAuth } from '../../services/native';
@@ -26,6 +27,7 @@ const STEP_OF: Record<string, number> = { scanning: 2, ready: 2, moving: 3, done
 
 const NotionImportPage: React.FC = () => {
   const { t } = useTranslation('import');
+  const { formatDate } = useTimeFormat();
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -39,6 +41,7 @@ const NotionImportPage: React.FC = () => {
   const [open, setOpen] = useState<string | null>(null);     // 펼친 목록
   const [level, setLevel] = useState<'L1' | 'L3'>('L1');
   const [ask, setAsk] = useState<'undo' | 'share-team' | 'stop' | null>(null);
+  const [pastId, setPastId] = useState<number | null>(null);   // 지난 이사 되돌리기 — 묻는 중인 것
   const seq = useRef(0);
   const seenEstimate = useRef(0);
 
@@ -79,10 +82,10 @@ const NotionImportPage: React.FC = () => {
     setErr(''); setBusy('connect');
     try { window.location.assign((await connectNotion(biz)).url); } catch (e) { fail(e); setBusy(''); }
   };
-  const act = async (a: ImportAction, body: unknown = {}) => {
-    if (!biz || !job) return;
+  const act = async (a: ImportAction, body: unknown = {}, id = job?.id) => {
+    if (!biz || !id) return;
     setAsk(null); setErr(''); setBusy(a);
-    try { await actImport(biz, job.id, a, body); await load(); } catch (e) { fail(e); } finally { setBusy(''); }
+    try { await actImport(biz, id, a, body); await load(); } catch (e) { fail(e); } finally { setBusy(''); }
   };
   const pick = async (body: { ids?: number[]; hold?: ImportHold; selected: boolean }) => {
     if (!biz || !job) return;
@@ -217,7 +220,7 @@ const NotionImportPage: React.FC = () => {
           </Who>
           <ActionButton size="lg" loading={busy === 'move'} disabled={!e.selected} onClick={() => { void act('move', { vlevel: level }); }} data-testid="import-move">{t('est.go', { n: (e.selected + e.selected_files).toLocaleString() })}</ActionButton>
           <Fine><b>{t('keepNotion')}</b> {t('est.undoable')}</Fine>
-          <Row><Link type="button" onClick={() => { void connect(); }} hidden={onWebOnly}>{t('est.pickAgain')}</Link><Link type="button" onClick={() => setAsk('stop')}>{t('stop')}</Link></Row>
+          <Row><Link type="button" onClick={() => { void connect(); }} hidden={onWebOnly}>{t('est.pickAgain')}</Link><Link type="button" onClick={() => setAsk('stop')} data-testid="import-cancel">{t('stop')}</Link></Row>
         </Section>
       </>
     );
@@ -271,7 +274,7 @@ const NotionImportPage: React.FC = () => {
           <Fine>{t(job?.connected ? 'res.stillConnected' : 'res.disconnected')} <b>{t('keepNotion')}</b></Fine>
           <Row>
             {data?.can_undo && r.total.moved > 0 && <Link type="button" onClick={() => setAsk('undo')} data-testid="import-undo">{t('undo.btn')}</Link>}
-            {!onWebOnly && <Link type="button" onClick={() => { void connect(); }}>{t('again')}</Link>}
+            {!onWebOnly && <Link type="button" onClick={() => { void connect(); }} data-testid="import-again">{t('again')}</Link>}
           </Row>
         </Section>
       </>
@@ -285,7 +288,21 @@ const NotionImportPage: React.FC = () => {
         <Track aria-label={t('stepsLabel') as string}>{[1, 2, 3, 4].map((n) => <li key={n} aria-current={n === step ? 'step' : undefined} data-on={n <= step}>{t(`steps.${n}`)}</li>)}</Track>
         {err && <Err role="alert" data-testid="import-err">{err}</Err>}
         {body}
+        {!!data?.past?.length && !running && (
+          <Section data-testid="import-past">
+            <SectionTitle>{t('past.title')}</SectionTitle>
+            {data.past.map((x) => (
+              <HoldRow key={x.id}><HoldText>{t('past.line', { name: x.workspace_name, n: x.moved, date: formatDate(x.finished_at) })}</HoldText>
+                {['done', 'undone'].includes(status || '') && <ActionButton tone="secondary" size="xs" onClick={() => setPastId(x.id)}>{t('ask.undo.ok')}</ActionButton>}</HoldRow>
+            ))}
+            {!['done', 'undone'].includes(status || '') && <Fine>{t('past.wait')}</Fine>}
+          </Section>
+        )}
       </Wrap>
+      {pastId !== null && (
+        <ConfirmDialog isOpen onClose={() => setPastId(null)} onConfirm={() => { const id = pastId; setPastId(null); void act('undo', {}, id); }} variant="warning"
+          title={t('ask.undo.title') as string} confirmText={t('ask.undo.ok') as string} message={t('ask.undo.body') as string} />
+      )}
       {ask && (
         <ConfirmDialog isOpen onClose={() => setAsk(null)} onConfirm={() => { void act(ask); }} variant={ask === 'share-team' ? 'info' : 'warning'}
           title={t(`ask.${ask}.title`) as string} confirmText={t(`ask.${ask}.ok`) as string}
@@ -321,7 +338,7 @@ const TileN = styled.span`font-size: 1.375rem; font-weight: 700; color: #0F172A;
 const TileMore = styled.span`font-size: 0.75rem; color: #0F766E; font-weight: 600;`;
 const Whys = styled.ul`margin: 12px 0 0; padding-left: 18px; font-size: 0.8125rem; color: #334155; line-height: 1.8; word-break: keep-all;`;
 const Num = styled.span`color: #64748B; font-weight: 400; white-space: nowrap;`;
-const HoldRow = styled.div`display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #F1F5F9; ${mediaPhone} { flex-wrap: wrap; }`;
+const HoldRow = styled.div`display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #F1F5F9; &:first-child { border-top: none; padding-top: 0; } ${mediaPhone} { flex-wrap: wrap; }`;
 const HoldText = styled.div`font-size: 0.875rem; color: #334155; line-height: 1.5; min-width: 0; flex: 1 1 200px; word-break: keep-all;`;
 const Store = styled.div<{ $warn: boolean }>`padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; font-size: 0.8125rem; line-height: 1.6; background: ${(p) => (p.$warn ? '#FFFBEB' : '#F8FAFC')}; color: ${(p) => (p.$warn ? '#92400E' : '#475569')};`;
 const Who = styled.div`display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; font-size: 0.875rem; color: #334155; label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; line-height: 1.5; padding: 4px 0; } input { margin-top: 3px; accent-color: #0F766E; }`;
