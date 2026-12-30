@@ -392,7 +392,7 @@ const CueHelpDrawer: React.FC<{
   }, [open]);
 
   // cue:ask — detail.tab 으로 진입 탭 결정 ('wiki' → Q위키, 'cue' → Cue)
-  const applyAsk = useCallback((prefill: string, tab?: 'wiki' | 'cue', from?: CueAbout) => {
+  const applyAsk = useCallback((prefill: string, tab?: 'wiki' | 'cue', from?: CueAbout, helpSearch?: boolean) => {
     if (adminScopeRef.current) return;
     if (from) setAbout(from);
     if (tab === 'wiki') setMode('qhelper');
@@ -400,7 +400,8 @@ const CueHelpDrawer: React.FC<{
     else if (tab === 'cue' && helpOnly) setMode('qhelper');
     setOpen(true);
     // 질문은 그 탭의 대화(훅)에 넣는다 — 탭이 둘로 갈렸다(대화 기록)
-    if (prefill) (tab === 'wiki' || helpOnly ? helpChat : tab === 'cue' && canCue ? cueChat : chat).setInput(prefill);
+    if (helpSearch) setWikiSearch(prefill);   // openHelp — 질문이 아니라 도움말 검색
+    else if (prefill) (tab === 'wiki' || helpOnly ? helpChat : tab === 'cue' && canCue ? cueChat : chat).setInput(prefill);
     // 팝아웃 창이면 사용자가 그 창을 보고 있어야 질문이 전달된 것이다.
     if (standalone) { try { window.focus(); } catch { /* 제스처 밖이면 브라우저가 무시 */ } }
   }, [canCue, helpOnly, standalone, cueChat, helpChat, chat, setAbout]);
@@ -408,7 +409,7 @@ const CueHelpDrawer: React.FC<{
   useEffect(() => {
     const onAsk = (e: Event) => {
       const ce = e as CustomEvent<Partial<CueAskMsg>>;
-      applyAsk(ce.detail?.prefill || '', ce.detail?.tab, ce.detail?.about);
+      applyAsk(ce.detail?.prefill || '', ce.detail?.tab, ce.detail?.about, ce.detail?.helpSearch);
     };
     window.addEventListener(CUE_ASK_EVENT, onAsk as EventListener);
     return () => window.removeEventListener(CUE_ASK_EVENT, onAsk as EventListener);
@@ -426,7 +427,7 @@ const CueHelpDrawer: React.FC<{
     const onMsg = (ev: MessageEvent) => {
       const m = ev.data as CueAskMsg | null;
       if (!m || typeof m !== 'object' || m.type !== 'cue-ask') return;
-      applyAsk(String(m.prefill || ''), m.tab, m.about);
+      applyAsk(String(m.prefill || ''), m.tab, m.about, m.helpSearch);
     };
     ch.addEventListener('message', onMsg);
     return () => {

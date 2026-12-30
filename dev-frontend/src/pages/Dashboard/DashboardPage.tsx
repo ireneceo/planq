@@ -259,7 +259,7 @@ const DashboardPage: React.FC = () => {
     <PageShell
       title={t('title')}
       helpDot={
-        <HelpDot askCue={t('help.cuePrefill', '대시보드의 인박스, 오늘 일정, 확인 필요 카드가 어떻게 구성되는지 알려줘') as string} topic="dashboard">
+        <HelpDot variant="pill" askCue={t('help.cuePrefill', '대시보드의 인박스, 오늘 일정, 확인 필요 카드가 어떻게 구성되는지 알려줘') as string} topic="dashboard">
           {t('help.body', '대시보드는 인박스(확인 필요)·오늘 일정·진행 중 업무를 한눈에 모아 보여줍니다. 카드를 누르면 해당 메뉴로 이동해요.')}
         </HelpDot>
       }

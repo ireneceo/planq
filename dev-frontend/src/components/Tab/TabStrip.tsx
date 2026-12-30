@@ -15,6 +15,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { TabStripRecordingPill } from '../QNote/RecordingPill';
 import GlobalSearchModal from '../Common/GlobalSearchModal';
 import { tabLabel } from './tabLabel';
+import { IconHelpMark } from '../Layout/navIcons';
+import { openHelp } from '../../utils/cueAsk';
 import { mediaTablet } from '../../theme/breakpoints';
 
 // #5 — 그 탭에 열린 모달/드로어(aria-modal)가 있으면 탭을 닫지 않는다. 대신 그 탭을 활성화해
@@ -161,6 +163,13 @@ export default function TabStrip({ leftOffset = 0, onMenu }: {
           · 아이콘은 화살표(←) — 사이드바·패널 접기가 이미 셰브론(<)을 쓰고 있어 구분이 필요하다. */}
       {/* 녹음 중 알약 — 탭의 빨간 점만으로는 안 보였다(Irene 2026-12-11 «자꾸 까먹어»). 새 창 녹음도 여기 뜬다 */}
       <TabStripRecordingPill />
+      {/* 도움말 — 어느 화면에서든 맨 위에서 바로(2026-12-30 Irene «물음표들 맨위에»). 관리자 범위에서는 도움말 창이 열리지 않으므로 그리지 않는다 */}
+      {!isAdminScope && (
+        <BackBtn type="button" onClick={() => openHelp()} data-testid="tabstrip-help"
+          title={t('nav.helpShort') as string} aria-label={t('nav.helpShort') as string}>
+          <IconHelpMark size={17} />
+        </BackBtn>
+      )}
       <BackBtn type="button" onClick={goBack} disabled={!canGoBack} data-testid="tabstrip-back"
           title={t('nav.back', { defaultValue: '뒤로' }) as string}
           aria-label={t('nav.back', { defaultValue: '뒤로' }) as string}>

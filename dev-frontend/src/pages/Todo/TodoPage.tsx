@@ -383,7 +383,7 @@ const TodoPage: React.FC = () => {
       count={data?.total}
       actions={isClientRole ? undefined : <OpenTaskPopoutButton />}
       helpDot={
-        <HelpDot askCue={t('todo.help.cuePrefill') as string} topic="todo">
+        <HelpDot variant="pill" askCue={t('todo.help.cuePrefill') as string} topic="todo">
           {t('todo.help.body')}
         </HelpDot>
       }

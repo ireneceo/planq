@@ -29,6 +29,8 @@ import type { SearchMatchInfo } from '../../utils/searchMatch';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { postSubline } from '../../utils/postSubline';
 import { displayName } from '../../utils/displayName';
+import { GroupTitle, Hit, TypeBadge, HitMain, HitTitle, HitSub } from './globalSearchRows';
+import GlobalSearchHelp, { HelpFindRow } from './GlobalSearchHelp';
 import IncludeMailToggle from './IncludeMailToggle';
 import LockedResultRow from '../AccessRequest/LockedResultRow';
 import type { LockedItem } from '../../services/accessRequests';
@@ -55,7 +57,7 @@ interface Props {
 type Category = 'tasks' | 'posts' | 'files' | 'conversations' | 'knowledge' | 'clients' | 'projects'
   | 'mail' | 'events' | 'interactions' | 'project_notes' | 'meeting_notes';
 
-interface Hit {
+interface SearchHit {
   id: number;
   title: string;       // 표시 라벨
   sub?: string;        // 서브 라벨 (카테고리 등)
@@ -213,8 +215,8 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
 
   // ★ 검색 결과와 '최근 항목' 은 **같은 변환기**를 쓴다. 두 벌로 만들면 한쪽만 링크가 바뀌어
   //   "검색으로 열면 되는데 최근에서 열면 안 되는" 상태가 된다.
-  const toHits = React.useCallback((r: SearchResult): Hit[] => {
-    const h: Hit[] = [];
+  const toHits = React.useCallback((r: SearchResult): SearchHit[] => {
+    const h: SearchHit[] = [];
     // #206 — status 를 raw 로 내보내면 `on_hold` 같은 snake_case 가 사용자에게 그대로 노출된다.
     // 둘째 줄 — 업무 «상태 · 담당 · 작성 · 마감 · 프로젝트», 문서 «#분류 · 작성자 · 날짜 · 프로젝트»,
     //   파일 «올린 사람 · 날짜 · 프로젝트» (2026-10-07 Irene: "담당자, 작성자 표시 … 기본 인지가능하게")
@@ -257,8 +259,8 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
     return h;
   }, [t, formatDate, i18n.language]);   // #206 — 상태 라벨 i18n → 언어 전환 시 재계산 · 문서 둘째 줄(날짜 형식·언어)
 
-  const allHits: Hit[] = useMemo(() => toHits(result), [result, toHits]);
-  const recentHits: Hit[] = useMemo(() => toHits(recent), [recent, toHits]);   // #206 — 상태 라벨 i18n 사용 → 언어 전환 시 재계산
+  const allHits: SearchHit[] = useMemo(() => toHits(result), [result, toHits]);
+  const recentHits: SearchHit[] = useMemo(() => toHits(recent), [recent, toHits]);   // #206 — 상태 라벨 i18n 사용 → 언어 전환 시 재계산
 
   // #210 — 메뉴(페이지) 이동 결과. 검색어가 없으면 전체 메뉴 목록(= '+' 로 새 탭 열 때 메뉴 고르기),
   //         있으면 메뉴 이름·별칭·경로 매칭. 사이드바와 같은 역할 조건(config/navMenus)을 쓴다.
@@ -385,6 +387,7 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
             </Hit>
           )}
 
+          {wsScope && <HelpFindRow query={query} onClose={onClose} />}
           {/* #233 — 답변을 **이 자리에** 텍스트로. 확인 카드(업무·일정 추가)도 그대로 뜬다. */}
           {cue.turns.length > 0 && (
             <CueAnswerBox data-testid="search-cue-answer">
@@ -486,6 +489,8 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
               {lockedBlock}
             </>
           )}
+          {/* 도움말 글 — 내 자료를 밀어내지 않게 맨 아래 */}
+          {wsScope && <GlobalSearchHelp query={query} />}
         </Results>
       </Dialog>
     </Backdrop>
@@ -576,36 +581,4 @@ const Hint = styled.div`
 const FootHint = styled.div`
   padding: 10px 12px 4px; text-align: center;
   font-size: 0.75rem; color: #CBD5E1;
-`;
-// #210 — 결과 그룹 헤더 (메뉴 / 검색 결과)
-const GroupTitle = styled.div`
-  padding: 8px 12px 4px;
-  font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.4px;
-  color: #94A3B8; text-transform: uppercase;
-`;
-const Hit = styled.button`
-  display: flex; align-items: center; gap: 10px;
-  padding: 10px 12px;
-  background: transparent; border: none; border-radius: 8px;
-  text-align: left; cursor: pointer;
-  &:hover { background: #F0FDFA; }
-  &:focus-visible { outline: 2px solid rgba(20,184,166,0.4); outline-offset: 2px; }
-`;
-const TypeBadge = styled.span<{ $color: string }>`
-  flex-shrink: 0;
-  padding: 2px 8px;
-  background: ${p => p.$color}1A;
-  color: ${p => p.$color};
-  border-radius: 4px;
-  font-size: 0.625rem; font-weight: 700; text-transform: uppercase;
-  letter-spacing: 0.3px;
-`;
-const HitMain = styled.div`flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;`;
-const HitTitle = styled.div`
-  font-size: 0.8125rem; color: #0F172A; font-weight: 500;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-`;
-const HitSub = styled.div`
-  font-size: 0.6875rem; color: #94A3B8;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 `;

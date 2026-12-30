@@ -157,6 +157,8 @@
     "announcement": "서비스 알림 띠",
     "askCue": "Cue",
     "helpShort": "도움말",
+    "helpFind": "도움말에서 «{{q}}» 찾기",
+    "helpOpen": "도움말 — 사용법 찾기",
     "back": "뒤로",
     "devStatus": "개발 현황",
     "statsWeekly": "주간 추세",

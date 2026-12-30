@@ -157,6 +157,8 @@
     "announcement": "Service notice banner",
     "askCue": "Cue",
     "helpShort": "Help",
+    "helpFind": "Search help for “{{q}}”",
+    "helpOpen": "Help — how to use PlanQ",
     "back": "Back",
     "devStatus": "Dev status",
     "statsWeekly": "Weekly trends",

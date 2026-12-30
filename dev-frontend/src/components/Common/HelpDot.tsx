@@ -10,9 +10,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { askCue as askCueTo } from '../../utils/cueAsk';
+import { askCue as askCueTo, openHelp } from '../../utils/cueAsk';
 import { useIsClientHere } from '../../hooks/useWorkspaceCue';
 import { useFloatingPanel } from './popoverAnchor';
+import { IconHelpMark } from '../Layout/navIcons';
 
 export interface HelpDotProps {
   /** popover 본문. \n 으로 줄바꿈 가능 */
@@ -30,12 +31,18 @@ export interface HelpDotProps {
   /** 호출 위치 식별 — 추후 분석 연결 */
   topic?: string;
   className?: string;
+  /**
+   * 'dot'(기본) = 옅은 ⓘ, 누르면 설명 풍선 / 'pill' = 물음표 + «도움말» 글자, 누르면 바로 도움말 창(PlanQ 사용법).
+   * pill 은 첫 화면 머리줄용(대시보드·확인 필요, 2026-12-30 Irene «고객이 못찾아»). 설명 풍선은 마우스를 올릴 때만.
+   */
+  variant?: 'dot' | 'pill';
 }
 
 const POPOVER_GAP = 8;
 
-const HelpDot: React.FC<HelpDotProps> = ({ children, askCue, askTab = 'wiki', placement = 'auto', className }) => {
+const HelpDot: React.FC<HelpDotProps> = ({ children, askCue, askTab = 'wiki', placement = 'auto', className, variant = 'dot' }) => {
   const { t } = useTranslation('common');
+  const { t: tNav } = useTranslation('layout');
   const isClient = useIsClientHere();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -79,6 +86,15 @@ const HelpDot: React.FC<HelpDotProps> = ({ children, askCue, askTab = 'wiki', pl
 
   return (
     <Anchor className={className}>
+      {variant === 'pill' ? (
+        // 누르면 풍선은 닫고 도움말 창을 연다. 폰은 탭 한 번에 mouseenter·click 이 같이 와도 결과가 같다.
+        <Pill ref={triggerRef} type="button" data-testid="help-pill"
+          onClick={() => { setOpen(false); openHelp(); }}
+          onMouseEnter={() => setOpen(true)}
+          onMouseLeave={(e) => { if (!popoverRef.current?.contains(e.relatedTarget as Node | null)) setOpen(false); }}>
+          <IconHelpMark size={14} />{tNav('nav.helpShort')}
+        </Pill>
+      ) : (
       <Trigger
         ref={triggerRef}
         type="button"
@@ -100,6 +116,7 @@ const HelpDot: React.FC<HelpDotProps> = ({ children, askCue, askTab = 'wiki', pl
           <circle cx="12" cy="16.5" r="0.5" fill="currentColor" />
         </svg>
       </Trigger>
+      )}
       {open && createPortal(
         <Popover
           ref={popoverRef}
@@ -160,6 +177,22 @@ const Trigger = styled.button`
       transform: translate(-50%, -50%);
       width: 44px; height: 44px;
     }
+  }
+`;
+const Pill = styled.button`
+  position: relative;
+  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+  height: 32px; padding: 0 12px 0 10px;
+  background: #F0FDFA; color: #0F766E;
+  border: 1px solid #99F6E4; border-radius: 999px;
+  font-family: inherit; font-size: 0.75rem; font-weight: 600; line-height: 1; white-space: nowrap;
+  cursor: pointer; transition: background 0.15s;
+  &:hover { background: #CCFBF1; }
+  &:focus-visible { outline: 2px solid rgba(20,184,166,0.4); outline-offset: 2px; }
+  svg { display: block; flex-shrink: 0; }
+  /* 손가락 기기 — 보이는 크기는 두고 누르는 영역만 세로 44 */
+  @media (pointer: coarse) {
+    &::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
   }
 `;
 const Popover = styled.div`

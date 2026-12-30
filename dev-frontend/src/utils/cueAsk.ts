@@ -23,7 +23,7 @@ const BEAT_MS = 3000;
 
 /** 무엇을 보면서 묻는가 — Cue 창이 «보고 있는 것» 으로 보이고, 그 주소를 서버에 싣는다(분리 창은 자기 주소가 /help-popout 이라 모른다). */
 export interface CueAbout { path: string; label: string }
-export interface CueAskMsg { type: 'cue-ask'; prefill: string; tab: 'wiki' | 'cue'; about?: CueAbout }
+export interface CueAskMsg { type: 'cue-ask'; prefill: string; tab: 'wiki' | 'cue'; about?: CueAbout; helpSearch?: boolean }
 
 /** 팝아웃 Q helper 가 살아 있다고 알린다(창이 닫히면 스스로 지운다). */
 export function beatQhelperAlive(): void {
@@ -59,18 +59,26 @@ export function startQhelperHeartbeat(): () => void {
  * Cue 에게 물어보기 — 어디서 부르든 **사용자가 보고 있는 Q helper** 에 질문이 담긴다.
  * @param prefill 입력칸에 담을 질문(보내기까지는 하지 않는다 — 사용자가 고쳐 보낼 수 있어야 한다)
  */
-export function askCue(prefill: string, tab: 'wiki' | 'cue' = 'cue', about?: CueAbout): void {
+export function askCue(prefill: string, tab: 'wiki' | 'cue' = 'cue', about?: CueAbout, helpSearch = false): void {
   const q = String(prefill || '');
   let delivered = false;
   if (isQhelperPopoutAlive()) {
     try {
       const ch = new BroadcastChannel(POPOUT_CHANNEL);
-      ch.postMessage({ type: 'cue-ask', prefill: q, tab, about } as CueAskMsg);
+      ch.postMessage({ type: 'cue-ask', prefill: q, tab, about, helpSearch } as CueAskMsg);
       ch.close();
       delivered = true;
     } catch { delivered = false; }   // 채널 미지원 — 아래 폴백으로 본 창에서 연다
   }
   if (!delivered) {
-    window.dispatchEvent(new CustomEvent(CUE_ASK_EVENT, { detail: { prefill: q, tab, about } }));
+    window.dispatchEvent(new CustomEvent(CUE_ASK_EVENT, { detail: { prefill: q, tab, about, helpSearch } }));
   }
+}
+
+/**
+ * 도움말 열기 — 머리줄 «도움말»·탭 줄 «?»·통합 검색이 부르는 한 곳(2026-12-30).
+ * 검색어는 질문 칸이 아니라 «도움말 검색» 칸에 담겨 바로 찾아진다. 비우면 «이 화면에서» 글이 보인다.
+ */
+export function openHelp(query = ''): void {
+  askCue(query, 'wiki', undefined, true);
 }
