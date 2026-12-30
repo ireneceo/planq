@@ -25,6 +25,21 @@ const BEAT_MS = 3000;
 export interface CueAbout { path: string; label: string }
 export interface CueAskMsg { type: 'cue-ask'; prefill: string; tab: 'wiki' | 'cue'; about?: CueAbout; helpSearch?: boolean }
 
+// Cue 창은 화면보다 늦게 준비된다(따로 받는 조각). 그 사이에 누른 «도움말»·«Cue 에게» 를 들고 있다가 준비되면 연다 —
+//   안 그러면 막 뜬 화면에서 누른 «?» 가 아무 일도 안 한 것처럼 보인다(2026-12-30 묶음 검증 실측). 오래된 것은 버린다.
+const PENDING_MS = 20000;
+let receivers = 0;
+let pending: { msg: CueAskMsg; at: number } | null = null;
+/** Cue 창(CueHelpDrawer)이 부르는 받는 쪽. 정리 함수를 돌려준다. */
+export function onCueAsk(handler: (m: CueAskMsg) => void): () => void {
+  const fn = (e: Event) => handler((e as CustomEvent<CueAskMsg>).detail);
+  window.addEventListener(CUE_ASK_EVENT, fn);
+  receivers += 1;
+  const held = pending; pending = null;
+  if (held && Date.now() - held.at < PENDING_MS) handler(held.msg);
+  return () => { window.removeEventListener(CUE_ASK_EVENT, fn); receivers -= 1; };
+}
+
 /** 팝아웃 Q helper 가 살아 있다고 알린다(창이 닫히면 스스로 지운다). */
 export function beatQhelperAlive(): void {
   try { localStorage.setItem(HEARTBEAT_KEY, String(Date.now())); } catch { /* 시크릿 모드 등 */ }
@@ -71,7 +86,9 @@ export function askCue(prefill: string, tab: 'wiki' | 'cue' = 'cue', about?: Cue
     } catch { delivered = false; }   // 채널 미지원 — 아래 폴백으로 본 창에서 연다
   }
   if (!delivered) {
-    window.dispatchEvent(new CustomEvent(CUE_ASK_EVENT, { detail: { prefill: q, tab, about, helpSearch } }));
+    const msg: CueAskMsg = { type: 'cue-ask', prefill: q, tab, about, helpSearch };
+    if (receivers === 0) pending = { msg, at: Date.now() };
+    else window.dispatchEvent(new CustomEvent(CUE_ASK_EVENT, { detail: msg }));
   }
 }
 

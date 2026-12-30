@@ -29,7 +29,7 @@ import { fetchWikiContext, fetchWikiCategories, fetchWikiArticles, wikiLang, typ
 import CueTurnList from './CueTurnList';
 import { CueHistoryBar, CueRecentList, CuePastList, OlderBtn, useDrawerHistoryStart } from './CueHistoryList';
 import { useCueChat, cueActionDeepLink } from '../../hooks/useCueChat';
-import { startQhelperHeartbeat, CUE_ASK_EVENT, type CueAskMsg, type CueAbout } from '../../utils/cueAsk';
+import { startQhelperHeartbeat, onCueAsk, type CueAskMsg, type CueAbout } from '../../utils/cueAsk';
 import { useCueAbout, CueAboutLine } from './CueAbout';
 import { POPOUT_CHANNEL, requestMainNavigate } from './PopoutBridge';
 import { isAdminContext } from '../../stores/tabStore';
@@ -406,14 +406,7 @@ const CueHelpDrawer: React.FC<{
     if (standalone) { try { window.focus(); } catch { /* 제스처 밖이면 브라우저가 무시 */ } }
   }, [canCue, helpOnly, standalone, cueChat, helpChat, chat, setAbout]);
 
-  useEffect(() => {
-    const onAsk = (e: Event) => {
-      const ce = e as CustomEvent<Partial<CueAskMsg>>;
-      applyAsk(ce.detail?.prefill || '', ce.detail?.tab, ce.detail?.about, ce.detail?.helpSearch);
-    };
-    window.addEventListener(CUE_ASK_EVENT, onAsk as EventListener);
-    return () => window.removeEventListener(CUE_ASK_EVENT, onAsk as EventListener);
-  }, [applyAsk]);
+  useEffect(() => onCueAsk((m) => applyAsk(m.prefill || '', m.tab, m.about, m.helpSearch)), [applyAsk]);
 
   // ★ 창 경계 넘기 (Irene 2026-08-30) — Q helper 를 **별도 창**으로 띄워 둔 사용자에게는
   //   window 이벤트가 닿지 않는다. 검색어를 들고 오는 채널 수신은 **팝아웃 인스턴스만** 한다
