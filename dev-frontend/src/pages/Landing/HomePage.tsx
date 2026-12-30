@@ -58,6 +58,8 @@ const HomePage: React.FC = () => {
             <HeroHighlight>{t('hero.headlineHighlight', '시간을 돈으로 바꾸는')}</HeroHighlight><br />
             {t('hero.headline2', '수익성 엔진')}
           </HeroHeadline>
+          {/* 약속 한 줄 — Irene 2026-12-30 «넣기». 한국어 홈(HomeKoPage)은 첫 화면 설명에 같은 약속이 있어 여기(영어 홈)만 */}
+          <HeroPromise data-testid="home-hero-promise">{t('homeScenes.promise')}</HeroPromise>
           <HeroCtaRow>
             <FillCta to="/register" data-testid="home-hero-start">{t('hero.cta', '무료로 시작하기')}</FillCta>
             <HeroCallCta to={START_CALL_URL} data-testid="home-hero-call">{t('startCall.name')}</HeroCallCta>
@@ -335,12 +337,17 @@ const HeroPreHeadline = styled.div`
 `;
 const HeroHeadline = styled.h1`
   font-size: 3rem; font-weight: 700; color: #FFFFFF;
-  line-height: 1.31; margin: 0 0 48px 0;
+  line-height: 1.31; margin: 0 0 20px 0;
   word-break: keep-all;
   @media (max-width: 768px) { font-size: 1.875rem; }
 `;
 const HeroHighlight = styled.span`
   color: #14B8A6;
+`;
+const HeroPromise = styled.p`
+  margin: 0 0 40px; font-size: 1.125rem; font-weight: 400; line-height: 1.6; color: rgba(255,255,255,0.9);
+  word-break: keep-all; text-wrap: balance;
+  @media (max-width: 768px) { font-size: 1rem; margin-bottom: 32px; }
 `;
 const HeroCtaRow = styled.div`
   display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;

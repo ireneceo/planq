@@ -7,7 +7,7 @@ async function run() {
   const { browser } = await launch();
   try {
     await checkKo(browser, ok);
-    await Promise.all([[375, 812, 'en', 0], [1440, 900, 'en', 0]].map(async ([w, h, lang, max]) => {
+    await Promise.all([[375, 812, 'en', 0], [820, 1180, 'en', 0], [1440, 900, 'en', 0]].map(async ([w, h, lang, max]) => {
       const tag = `${w}px ${lang}`; const pre = lang === 'en' ? '/en' : '';
       const ctx = await browser.createBrowserContext(); const page = await ctx.newPage();
       try {
@@ -27,7 +27,7 @@ async function run() {
         const s = await page.evaluate(() => {
           const el = (id) => document.querySelector(`[data-testid="${id}"]`);
           const seen = (e) => { e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(); const x = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); let o = 1; for (let p = e; p; p = p.parentElement) o *= Number(getComputedStyle(p).opacity); return r.width > 40 && r.height > 20 && o > 0.95 && !!x && (x === e || e.contains(x)); };
-          const must = [...document.querySelectorAll('[data-testid^="home-scene-"]'), ...['home-scenes-call', 'home-steps-call', 'home-call-link'].map(el), ...document.querySelectorAll('[data-testid="home-steps"] h3, [data-testid="home-faq"] summary')];
+          const must = [...document.querySelectorAll('[data-testid^="home-scene-"]'), ...['home-hero-promise', 'home-scenes-call', 'home-steps-call', 'home-call-link'].map(el), ...document.querySelectorAll('[data-testid="home-steps"] h3, [data-testid="home-faq"] summary')];
           const main = document.querySelector('main') || document.body;
           return {
             unseen: must.filter((e) => !seen(e)).map((e) => e.dataset.testid || e.innerText.slice(0, 20)), n: must.length,
@@ -38,7 +38,7 @@ async function run() {
             raw: /home(Scenes|Steps|Faq)\.|\{\{/.test(main.innerText), bad: ['home-scenes', 'home-steps', 'home-faq'].filter((i) => /진단|후기|₩|\d원/.test(el(i).innerText)), H: document.documentElement.scrollHeight,
           };
         });
-        ok(`${tag} 새 구역이 다 보임 · 순서 · 글자 열쇠 노출 0 · 넘침 0 · 쓰면 안 되는 말 0`, !s.unseen.length && s.n === 17 && s.order && !s.raw && s.over <= 0 && !s.bad.length, s);
+        ok(`${tag} 새 구역이 다 보임 · 순서 · 글자 열쇠 노출 0 · 넘침 0 · 쓰면 안 되는 말 0`, !s.unseen.length && s.n === 18 && s.order && !s.raw && s.over <= 0 && !s.bad.length, s);
         ok(`${tag} 상담 링크 4개가 모두 ${pre}/start-call/ · 옛 주소 0`, s.calls.length === 4 && s.calls.every((u) => u.replace(/\/$/, '') === `${pre}/start-call`) && s.old === 0, s.calls);
         ok(`${tag} 자랑 카드 ${w <= 640 ? 4 : 12}장${max ? ` · 길이 ≤ ${max}` : ''}`, s.brag === (w <= 640 ? 4 : 12) && (!max || s.H <= max), { brag: s.brag, H: s.H });
         writes = 0;
