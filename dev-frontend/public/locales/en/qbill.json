@@ -204,7 +204,8 @@
       "externalHint": "External invoice not linked to an internal client",
       "email": "Email",
       "sendEmail": "Sent to",
-      "noEmail": "No email · cannot send"
+      "noEmail": "No email · cannot send",
+      "taxNumber": "Tax number"
     },
     "items": {
       "title": "Line items",
@@ -602,7 +603,9 @@
       "extHint": "Sends the invoice to the entered email without an invite. Payment & viewing via the public link.",
       "individual": "Individual",
       "invitedTag": "Invited",
-      "prospectTag": "Inquiry"
+      "prospectTag": "Inquiry",
+      "country": "Country",
+      "taxNumber": "Tax number"
     },
     "compose": {
       "title": "Invoice details",
@@ -664,7 +667,8 @@
       "individual": "Individual clients are not eligible for tax invoices",
       "foreignBlocked": "Foreign-currency invoices are not eligible for tax invoices",
       "toggleDescNeedClient": "Business details (name & tax ID) are entered by the client on the public payment page after payment",
-      "toggleDescHint": "When on, it's automatically queued for tax-invoice issuance after payment"
+      "toggleDescHint": "When on, it's automatically queued for tax-invoice issuance after payment",
+      "overseasBlocked": "Overseas clients do not get a Korean tax invoice"
     },
     "bank": {
       "title": "Bank info",
@@ -875,6 +879,10 @@
       "text": "Defaults: {{currency}} · no tax — set from your workspace location.",
       "change": "Change in settings",
       "keep": "Keep these"
+    },
+    "zeroRate": {
+      "text": "This is an overseas client. Exports and services used abroad may be zero-rated (0%). Check the conditions with your tax adviser.",
+      "button": "Set tax to 0%"
     }
   },
   "payments": {
@@ -1065,7 +1073,9 @@
       "dueHint": "Suggested date for issuing before payment — the later of 3 days after sending or 7 days before the payment due date. Not a legal deadline.",
       "unpaidAfterIssue": "Unpaid {{n}} days after issue",
       "unpaidHint": "No payment for more than 7 days after issuing. Check the payment terms in the contract."
-    }
+    },
+    "askCountry": "Is your company registered in Korea? Choose the country of your tax registration.",
+    "askCountryLink": "Choose country"
   },
   "settings": {
     "title": "Q bill settings",

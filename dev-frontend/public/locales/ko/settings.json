@@ -620,7 +620,13 @@
     "addressEn": "영문 주소 (선택)",
     "phone": "대표 전화",
     "email": "대표 이메일",
-    "website": "웹사이트"
+    "website": "웹사이트",
+    "taxCountry": "사업자등록을 한 나라",
+    "taxCountryPh": "나라 고르기",
+    "taxCountryEmpty": "고르지 않으면 한국 기준으로 동작합니다.",
+    "taxCountryKr": "세금계산서·현금영수증 화면을 씁니다.",
+    "taxCountryForeign": "세금계산서·현금영수증은 한국에 등록한 회사만 발행해서 그 화면을 숨깁니다. 현지 세금 신고는 연동하지 않습니다. 한국 법인도 있으면 워크스페이스를 따로 만드세요.",
+    "taxIdForeign": "세금 등록번호"
   },
   "language": {
     "sectionTitle": "기본 언어",

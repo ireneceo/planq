@@ -620,7 +620,13 @@
     "addressEn": "English Address (optional)",
     "phone": "Phone",
     "email": "Email",
-    "website": "Website"
+    "website": "Website",
+    "taxCountry": "Country of tax registration",
+    "taxCountryPh": "Choose a country",
+    "taxCountryEmpty": "If left empty, Korean rules apply.",
+    "taxCountryKr": "Korean tax invoice and cash receipt screens are available.",
+    "taxCountryForeign": "Korean tax invoices and cash receipts are hidden because only companies registered in Korea can issue them. Local tax filing is not connected. If you also have a Korean company, use a separate workspace for it.",
+    "taxIdForeign": "Tax registration number"
   },
   "language": {
     "sectionTitle": "Default Language",

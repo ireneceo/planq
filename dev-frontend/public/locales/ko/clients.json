@@ -79,9 +79,6 @@
     "historyFailed": "불러오지 못했습니다"
   },
   "billing": {
-    "typeTip": "사업자면 세금계산서, 개인이면 현금영수증 정보로 발행됩니다.",
-    "business": "사업자 · 세금계산서",
-    "individual": "개인 · 현금영수증",
     "bizName": "상호",
     "bizNamePh": "상호 (사업자등록증상)",
     "bizTaxId": "사업자등록번호",
@@ -95,7 +92,25 @@
     "helper": "청구서 발행 시 세금계산서·현금영수증 정보가 자동으로 채워집니다. 고객이 청구서에서 직접 입력해도 여기에 저장됩니다.",
     "invoiceCc": "청구서 메일 참조",
     "taxBeforePayment": "세금계산서를 먼저 받아야 지급하는 고객",
-    "taxBeforePaymentHelp": "켜면 이 고객의 청구서는 결제 전에도 세금계산서 «발행 필요» 목록에 올라갑니다."
+    "taxBeforePaymentHelp": "켜면 이 고객의 청구서는 결제 전에도 세금계산서 «발행 필요» 목록에 올라갑니다.",
+    "kindLabel": "고객 구분",
+    "kind": {
+      "biz": "국내 사업자",
+      "person": "국내 개인",
+      "overseas": "해외"
+    },
+    "kindTip": {
+      "biz": "세금계산서 대상",
+      "person": "현금영수증 대상",
+      "overseas": "한국 증빙 대상 아님"
+    },
+    "country": "나라",
+    "countryPh": "나라를 고르면 저장됩니다",
+    "ovName": "상호 또는 이름",
+    "ovTaxId": "세금 등록번호 (선택)",
+    "ovAddress": "주소",
+    "helperOverseas": "해외 고객의 청구서는 세금계산서·현금영수증 목록에 오르지 않습니다. 한국에 사업자등록이 있는 지점이면 «국내 사업자» 로 고르세요.",
+    "helperSellerForeign": "청구서를 만들 때 받는 쪽 정보로 자동으로 채워집니다."
   },
   "projectStatus": {
     "active": "진행",
@@ -432,5 +447,14 @@
       "file_too_large": "10MB 이하 파일만 읽을 수 있어요.",
       "generic": "등록증을 읽지 못했어요. 직접 입력해 주세요."
     }
+  },
+  "receiptImpact": {
+    "title": "나라를 바꿀까요?",
+    "removed": "발행 필요 목록에서 {{count}}건이 빠집니다.",
+    "added": "발행 필요 목록에 {{count}}건이 새로 오릅니다.",
+    "keep": "이미 발행한 증빙은 그대로 남습니다.",
+    "confirm": "바꾸기",
+    "inFileTitle": "지금은 바꿀 수 없습니다",
+    "inFile": "홈택스 파일에 담겨 발행번호를 기다리는 세금계산서가 있습니다. Q bill > 증빙 발행에서 번호를 적거나 파일을 푼 뒤 다시 바꿔 주세요."
   }
 }

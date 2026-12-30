@@ -79,9 +79,6 @@
     "historyFailed": "Couldn't load"
   },
   "billing": {
-    "typeTip": "Business → tax invoice; individual → cash receipt.",
-    "business": "Business · Tax invoice",
-    "individual": "Individual · Cash receipt",
     "bizName": "Company name",
     "bizNamePh": "Registered company name",
     "bizTaxId": "Business reg. number",
@@ -95,7 +92,25 @@
     "helper": "Auto-fills tax invoice / cash receipt details when issuing invoices. Also saved here when the client enters it on the invoice.",
     "invoiceCc": "Invoice email CC",
     "taxBeforePayment": "Needs the tax invoice before paying",
-    "taxBeforePaymentHelp": "When on, this client's invoices appear in \"To issue\" for tax invoices even before payment."
+    "taxBeforePaymentHelp": "When on, this client's invoices appear in \"To issue\" for tax invoices even before payment.",
+    "kindLabel": "Client type",
+    "kind": {
+      "biz": "Korean business",
+      "person": "Korean individual",
+      "overseas": "Overseas"
+    },
+    "kindTip": {
+      "biz": "Gets a tax invoice",
+      "person": "Gets a cash receipt",
+      "overseas": "No Korean tax document"
+    },
+    "country": "Country",
+    "countryPh": "Choose a country to save",
+    "ovName": "Company or name",
+    "ovTaxId": "Tax number (optional)",
+    "ovAddress": "Address",
+    "helperOverseas": "Invoices to overseas clients do not appear in the tax invoice or cash receipt list. If the client has a branch registered in Korea, choose \"Korean business\".",
+    "helperSellerForeign": "Fills in the recipient details when you create an invoice."
   },
   "projectStatus": {
     "active": "Active",
@@ -432,5 +447,18 @@
       "file_too_large": "Only files up to 10MB can be read.",
       "generic": "Couldn't read the certificate. Please enter it manually."
     }
+  },
+  "receiptImpact": {
+    "title": "Change the country?",
+    "keep": "Documents already issued stay as they are.",
+    "confirm": "Change",
+    "inFileTitle": "Cannot change this now",
+    "inFile": "Some tax invoices are in a Hometax file and waiting for their numbers. In Q bill > Receipts, enter the numbers or release the file, then try again.",
+    "removed_one": "{{count}} item leaves the \"To issue\" list.",
+    "removed_other": "{{count}} items leave the \"To issue\" list.",
+    "added_one": "{{count}} item is added to the \"To issue\" list.",
+    "added_other": "{{count}} items are added to the \"To issue\" list.",
+    "removed": "{{count}} item(s) leave the \"To issue\" list.",
+    "added": "{{count}} item(s) are added to the \"To issue\" list."
   }
 }
