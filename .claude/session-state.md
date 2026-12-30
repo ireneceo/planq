@@ -4025,6 +4025,7 @@
 - 카드 todomx4jbyeg «새 빌드 한 번 더» 로 고쳐 올림.
 - ✅ 12-14 Codemagic desktop-mac #5(main 9662bf1 — e74e56c·630aaa8·28450e4 포함) 성공 5분 56초, 산출물 dmg·zip. 성공 = 기계 판정: p12 검사·신뢰 사슬(mac-p12-check exit 1 없음) → PLANQ_MAC_SIGN 게이트 + forceCodeSigning(무서명이면 실패) → electron-builder 공증(실패 시 throw) → build.js 5단계 codesign --verify --deep --strict · stapler validate · spctl assess(하나라도 실패면 exit 1) → check.js mac 시험 표면 0. 로그 줄 자체는 이 방이 못 읽음(Codemagic 토큰 없음).
 - 남은 것(다음 할 일): ① 맥 실기기 — dmg 받아 설치·Gatekeeper 경고 없이 열림·마이크 권한 창 · ② 회의 소리(B)는 §4 결론대로 맥 systemAudio:false 유지, 맥 15 useSystemPicker 실기기 스파이크는 따로 · ③ 게시(publish.sh → 운영 /desktop/ · app_mac_url)는 Irene 지시 때.
+- 12-30 다시 꺼냄 확인(방 98bd063b): ①·③ 은 다른 방이 끝냄 — 12-21 Irene 맥 실기기(#6) · 방 f626b5da 1.2.1→1.2.2 게시 + 운영 app_mac_url(사이트 «맥 앱 받기») · 운영 latest-mac.yml version 1.2.2 (27ec4a9d7). 맥에서 Q note 마이크 녹음은 기록 없음 → Irene «확인할 곳» 으로만(할 일 카드 아님). 회의 소리(시스템 소리)는 맥 미지원 그대로.
 
 
 ### ✅ 상황판 → PlanQ 서버 연결 열쇠 (방 53eac775 · 2026-12-01 · [Opus] 구현 · Fable 설계 FIX 13 반영 + 완료 PASS)
