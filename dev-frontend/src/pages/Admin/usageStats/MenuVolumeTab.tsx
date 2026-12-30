@@ -9,6 +9,7 @@ import EmptyState from '../../../components/Common/EmptyState';
 import PlanQSelect, { type PlanQSelectOption } from '../../../components/Common/PlanQSelect';
 import { apiFetch } from '../../../contexts/AuthContext';
 import { useVisibilityRefresh } from '../../../hooks/useVisibilityRefresh';
+import TopMenusCard, { type TopMenus } from './TopMenusCard';
 import { Card, CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, Key, Muted, NARROW, Note, Num, Row, SmallNum, Stat, StatLabel, StatNum, Stats, Tag, TitleRow, n, excludedKey, scopeQs, type Scope } from './kit';
 
 interface Made { human: number; ai: number; system: number; unsplit: number }
@@ -24,7 +25,7 @@ const FLOW_NOW = ['open_now', 'overdue_now', 'unacked_now'] as const;
 interface Data {
   days: number; since: string; until: string; business: { id: number; name: string | null; excluded: string | null } | null;
   menu_work_from: string | null; backfilled_until: string | null; menu_tracking_from: string; live_from: string | null; recorded_days: number;
-  menus: MenuRow[]; task_flow: TaskFlow | null; other_prefixes: Array<{ prefix: string; n: number }>; workspaces: Array<{ id: number; name: string | null; excluded: string | null }>;
+  menus: MenuRow[]; task_flow: TaskFlow | null; top_menus: TopMenus | null; other_prefixes: Array<{ prefix: string; n: number }>; workspaces: Array<{ id: number; name: string | null; excluded: string | null }>;
 }
 
 const SPLIT = new Set(['task', 'talk', 'calendar', 'mail', 'attendance']); // 사람/AI/자동을 가를 수 있는 메뉴(나머지는 «구분 없음»)
@@ -113,6 +114,7 @@ export default function MenuVolumeTab({ days, scope }: { days: number; scope: Sc
           : t('usageStats.menus.noteNoData')}
       </Note>
       {err && <ErrLine>{err}</ErrLine>}
+      {data?.top_menus && <TopMenusCard data={data.top_menus} from={data.menu_tracking_from} />}
       <Card data-testid="us-menus">
         <TitleRow>
           <CardTitle>

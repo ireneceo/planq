@@ -8,15 +8,16 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Too
 import { apiFetch } from '../../../contexts/AuthContext';
 import { useVisibilityRefresh } from '../../../hooks/useVisibilityRefresh';
 import styled from 'styled-components';
+import DeviceCard, { GROUP_COLOR, type Devices } from './DeviceCard';
 import { AXIS, ChartBox, ChartGrid, GRID, LegendRow, ONE, SERIES, TIP, seqColor, shortDate } from './charts';
 import { Card, CardTitle, ErrLine, Head, Hint, LinkBtn, Muted, Num, Row, Stat, StatLabel, StatNum, Stats, TitleRow, beforeActive, n, pct, scopeQs, type Scope } from './kit';
 
 interface Day {
-  date: string; tracked: boolean; dau: number; visits: number; workspaces: number; wau: number | null; mau: number | null; platforms: Record<string, number>;
+  date: string; tracked: boolean; dau: number; visits: number; workspaces: number; wau: number | null; mau: number | null; groups: Record<string, number>;
   today: boolean; active_tracked: boolean; active_seconds: number | null; avg_active_seconds: number | null;
 }
 interface Data {
-  days: number; since: string; end: string; tracking_started: string | null; platforms: string[];
+  days: number; since: string; end: string; tracking_started: string | null; groups: string[]; devices: Devices;
   summary: { dau_today: number; wau: number | null; mau: number | null; wau_partial: number; mau_partial: number; avg_dau_30: number; stickiness: number | null; visits_window: number };
   daily: Day[]; weekday: Array<{ weekday: number; days: number; avg_dau: number | null }>;
   active_time_from: string; heatmap: Array<{ weekday: number; days: number; minutes: number[] }>;
@@ -45,7 +46,7 @@ export default function TrendPanel({ days, scope }: { days: number; scope: Scope
     active: d.active_tracked && d.avg_active_seconds !== null ? Math.round(d.avg_active_seconds / 6) / 10 : null,
     dau: d.tracked ? d.dau : null, wau: d.tracked ? d.wau : null, mau: d.tracked ? d.mau : null,
     visits: d.tracked ? d.visits : null, workspaces: d.tracked ? d.workspaces : null,
-    ...Object.fromEntries((data?.platforms || []).map((p) => [p, d.tracked ? d.platforms[p] : null])),
+    ...Object.fromEntries((data?.groups || []).map((p) => [p, d.tracked ? d.groups[p] : null])),
   })), [data]);
   const weekday = useMemo(() => {
     const order = [1, 2, 3, 4, 5, 6, 0];
@@ -58,7 +59,7 @@ export default function TrendPanel({ days, scope }: { days: number; scope: Scope
   if (err) return <ErrLine>{err}</ErrLine>;
   if (!data) return null;
   const s = data.summary;
-  const pf = (p: string) => t(`usageStats.platform.${p}`, { defaultValue: p }) as string;
+  const pf = (g: string) => t(`usageStats.devices.group_${g}`) as string;
   const people = [
     { key: 'dau', label: t('usageStats.trend.dau') as string },
     { key: 'wau', label: 'WAU' },
@@ -132,7 +133,7 @@ export default function TrendPanel({ days, scope }: { days: number; scope: Scope
             </div>
             <div data-testid="us-chart-platform">
               <CardTitle>{t('usageStats.trend.platformChart')}</CardTitle>
-              <LegendRow items={data.platforms.map((p, i) => ({ color: SERIES[i], label: pf(p) }))} />
+              <LegendRow items={data.groups.map((p) => ({ color: GROUP_COLOR[p], label: pf(p) }))} />
               <ChartBox>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: -16 }}>
@@ -140,7 +141,7 @@ export default function TrendPanel({ days, scope }: { days: number; scope: Scope
                     <XAxis dataKey="date" tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} minTickGap={16} />
                     <YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} />
                     <Tooltip {...TIP} cursor={{ fill: '#f1f5f9' }} />
-                    {data.platforms.map((p, i) => <Bar key={p} dataKey={p} name={pf(p)} stackId="pf" fill={SERIES[i]} stroke="#fff" strokeWidth={1} maxBarSize={24} isAnimationActive={false} />)}
+                    {data.groups.map((p) => <Bar key={p} dataKey={p} name={pf(p)} stackId="pf" fill={GROUP_COLOR[p]} stroke="#fff" strokeWidth={1} maxBarSize={24} isAnimationActive={false} />)}
                   </BarChart>
                 </ResponsiveContainer>
               </ChartBox>
@@ -195,6 +196,7 @@ export default function TrendPanel({ days, scope }: { days: number; scope: Scope
           </ChartGrid>
         )}
       </Card>
+      <DeviceCard data={data.devices} />
     </div>
   );
 }

@@ -10,11 +10,14 @@ import { useEffect, useRef } from 'react';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import { useChromeLocation } from '../../hooks/useChromeNav';
 import { detectClientKind } from '../../services/native';
+import { getDeviceKind } from '../../services/recorderDevice';
 import { usageMenuOf } from '../../config/usageMenus';
 
 const DWELL_MS = 4000;
 const HEARTBEAT_MS = 2 * 60 * 1000;
 const SAME_MENU_MS = 60 * 1000;
+// 폰·태블릿·PC — 판정은 recorderDevice 한 곳(아이패드가 맥이라고 자칭하는 경우까지). 서버는 이 세 낱말만 받는다(services/usageAnalytics/devices).
+const deviceOf = () => { const k = getDeviceKind(); return k === 'phone' || k === 'tablet' ? k : 'pc'; };
 
 export default function UsageReporter() {
   const { user } = useAuth();
@@ -33,7 +36,7 @@ export default function UsageReporter() {
     }
     apiFetch('/api/usage/ping', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ business_id: b, client_kind: detectClientKind(), menu: m, ...(idle ? { idle: true } : {}) }),
+      body: JSON.stringify({ business_id: b, client_kind: detectClientKind(), device: deviceOf(), menu: m, ...(idle ? { idle: true } : {}) }),
     }).catch(() => { /* 신호일 뿐 — 다시 보내지 않는다 */ });
   });
 
