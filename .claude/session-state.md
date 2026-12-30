@@ -5,6 +5,10 @@
 - 고친 것 1262d651e: 실제 결함 = 1025~1100 폭 메일 머리(보낸 사람 9~28px · 받은 주소가 단추와 겹침), 채팅 목록 담당 꼬리표가 마지막 대화를 13px 로 밀던 것 / 검사기 = signpreview 반환 모양 · chatpreview 그림 내려받기 안 기다림 · noticeoverlap /mail 은 폴더를 스스로 옮겨 카드가 내려감 → /tasks
 - 주인 없는 미커밋(개발완료 때 정리): dev-backend/server.js — 월요일 깔때기 요약을 CRON_ENABLED 안으로(HEAD 는 밖에 있음 → cron 끈 서버에서도 돎) · 버전 1.70.36 · common.json 키 순서 · docs/release-notes/v1.70.36.json · `dev-frontend/core`(2.3GB 죽은 프로그램 덤프, 12-30 01:12 — `git add -A` 하면 커밋에 들어간다)
 
+- ✅ [Opus] 계정 보안 1단계 — 기기 목록·끊기 · 새 기기 알림 · 중요한 일 본인 확인 · «보안» 메뉴 (방 a6a52619 · 2026-12-30) — [Fable] 완료 검증 PASS(차단 0) · 스위치 꺼짐 · 운영 반영: 다음 배포 때(꺼진 채)
+  정본 docs/ACCOUNT_SECURITY_DESIGN.md 진행 표 · 켜고 끄기 docs/OPS_ACCOUNT_SECURITY.md · 검사 check-account-security.js 66/66 · `--suite accountsecurity` 29/29 · 결정 D157
+  다음 할 일: 2단계(패스키·인증 앱·복구 코드·예비 이메일 2개) → 3단계(회사 규칙·플랫폼 관리자 필수) → 원본 10절·10-2절 확인 → 켜기는 Irene 승인
+
 - ✅ [Opus] 사용 통계 — 기기별 사용(모바일·PC) · 많이 연 메뉴 (방 fe398caa · 2026-12-31) — [Fable] 설계 READY · 완료 검증 PASS(차단 0) · 운영 반영: 다음 배포 때(마이그레이션 migrate-usage-analytics.js 에 칸 2개, 배포 슬롯 이미 있음)
   값 사전 services/usageAnalytics/devices.js 한 곳 · 정본 docs/ADMIN_USAGE_ANALYTICS_DESIGN.md «5차» · 검사 check-usage-devices.js 33/33 · `--suite usagedevices`(3폭)
   지난 기록은 나눌 수 없음 — 운영은 배포 다음 날부터 셈. 배포 뒤 며칠은 비율이 «—» 일 수 있음. 확인 못 함: 폰 앱을 다시 열 때 신호(운영 반영 뒤 실기기). dev 확인용 줄: usage_daily 2026-12-30 ws6 member1 ios 1

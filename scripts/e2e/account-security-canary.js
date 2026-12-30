@@ -104,9 +104,10 @@ const main = async () => {
     await b.sleep(500); const mb = await see(m, T('step-up-submit')); ok('폰 — 확인 단추가 화면 안', mb?.on && mb.over <= 0, mb); if (SHOT) await m.screenshot({ path: `${SHOT}/stepup-phone.png` });
     await b.goto(m, '/profile'); ok('내 프로필 예비 이메일 자리 = 보안에서 바꾸기', !!(await see(m, T('profile-to-security')))?.t);
     const tok = crypto.randomBytes(32).toString('hex');
-    await M.AccountSecurityToken.create({ user_id: v.id, kind: 'not_me', token_hash: crypto.createHash('sha256').update(tok).digest('hex'), expires_at: new Date(Date.now() + 3600e3) });
+    await M.AccountSecurityToken.create({ user_id: v.id, kind: 'not_me', payload: { login_method: 'google' }, token_hash: crypto.createHash('sha256').update(tok).digest('hex'), expires_at: new Date(Date.now() + 3600e3) });
     const anon = await open(null, true); await b.goto(anon, `/security-not-me/${tok}`); await anon.waitForSelector(T('security-link-run'), { timeout: 8000 }).catch(() => {});
     await b.sleep(300); const card = await see(anon, T('security-link')); ok('메일 링크 — 여는 것만으로는 그대로 · 단추 글자 안 넘침', card?.on && !card.spill.length && !raw(card.t) && card.over <= 0 && !(await M.AccountSecurityToken.findOne({ where: { user_id: v.id, kind: 'not_me' }, order: [['id', 'DESC']] })).used_at, card);
+    ok('구글로 들어왔으면 구글 비밀번호부터라고 말한다', /Google/.test((await see(anon, T('security-link-first')))?.t || ''));
     if (SHOT) await anon.screenshot({ path: `${SHOT}/notme.png` });
     await anon.click(T('security-link-run')); ok('누르면 잠기고 폰 창도 로그인 화면으로', await until(async () => (await anon.$eval(T('security-link'), (e) => e.dataset.state)) === 'done') && await until(() => m.evaluate(() => /\/login/.test(location.pathname)), 12000), m.url());
     await b.goto(anon, `/security-undo-email/${'0'.repeat(64)}`); ok('없는 링크 — 만료 안내', await until(async () => (await anon.$eval(T('security-link'), (e) => e.dataset.state)) === 'expired'));

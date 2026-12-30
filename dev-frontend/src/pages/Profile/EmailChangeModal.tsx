@@ -47,7 +47,7 @@ export default function EmailChangeModal({ open, userId, currentEmail, onClose, 
 
   useBodyScrollLock(open);
   useEscapeStack(open, onClose);
-  useFocusTrap(ref, open);
+  useFocusTrap(ref, open, 'input');   // 첫 초점은 입력칸 — ×로 빼앗기면 앞 글자가 사라진다
 
   useEffect(() => {
     if (open) {

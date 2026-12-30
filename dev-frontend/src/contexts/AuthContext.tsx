@@ -819,7 +819,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     modules: (apiUser.modules as { payroll: boolean; attendance?: boolean; doc_billing_terms?: boolean }) || null,
     // Cue 에이전트(내 PC) — 서버가 켰을 때만 오는 키. 꺼지면 키 자체를 만들지 않는다(4단계 B1)
     ...(apiUser.cue_agent === true ? { cue_agent: true } : {}),
-    ...(apiUser.account_security === true ? { account_security: true } : {}),   // «보안» 메뉴
+    ...(apiUser.account_security === true && !isImpersonatingNow() ? { account_security: true } : {}),   // «보안» 메뉴
     attendance_tracked: apiUser.attendance_tracked !== false,
     // 세팅 초안 첫 화면 상태(pending·done·skipped · 옛 워크스페이스 null) — 값만. «대표 ∧ pending» 판정은 utils/setupGate
     setup_prompt: (apiUser.setup_prompt as User['setup_prompt']) || null,

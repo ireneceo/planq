@@ -14,6 +14,7 @@ const TEXT = {
   ko: {
     hello: (n) => (n ? `${n}님,` : '안녕하세요,'),
     newDevice: { title: '새 기기에서 로그인했습니다', lead: '전에 쓰지 않던 기기에서 PlanQ 계정에 로그인했습니다.', ok: '직접 로그인했다면 아무것도 하지 않아도 됩니다.', cta: '내가 아닙니다',
+      key: { oauth: 'Google 또는 Apple 계정으로 로그인했습니다. 직접 한 일이 아니라면 그 계정 비밀번호부터 바꿔 주세요.', google: 'Google 계정으로 로그인했습니다. 직접 한 일이 아니라면 Google 계정 비밀번호부터 바꿔 주세요.', apple: 'Apple 계정으로 로그인했습니다. 직접 한 일이 아니라면 Apple 계정 비밀번호부터 바꿔 주세요.', mailbox: '메일로 받은 코드로 로그인했습니다. 직접 한 일이 아니라면 이 메일함의 비밀번호부터 바꿔 주세요.' },
       ctaNote: '누르면 확인 화면이 열립니다. 거기서 한 번 더 누르면 모든 기기에서 로그아웃하고, 로그인 이메일로 비밀번호 재설정 메일을 보냅니다. 이 버튼은 7일 동안 한 번 쓸 수 있습니다.' },
     device: '기기', when: '시각', where: '나라', unknown: '알 수 없음',
     changed: {
@@ -31,6 +32,7 @@ const TEXT = {
   en: {
     hello: (n) => (n ? `Hi ${n},` : 'Hello,'),
     newDevice: { title: 'New sign-in to your PlanQ account', lead: 'Your PlanQ account was signed in on a device you have not used before.', ok: 'If this was you, no action is needed.', cta: "This wasn't me",
+      key: { oauth: 'It used your Google or Apple account. If this was not you, change that account’s password first.', google: 'It used your Google account. If this was not you, change your Google password first.', apple: 'It used your Apple account. If this was not you, change your Apple password first.', mailbox: 'It used a code sent by email. If this was not you, change the password of this mailbox first.' },
       ctaNote: 'This opens a confirmation page. If you confirm there, we sign out every device and email a password reset link to your sign-in address. The button works once, for 7 days.' },
     device: 'Device', when: 'Time', where: 'Country', unknown: 'Unknown',
     changed: {
@@ -97,9 +99,10 @@ async function newDevice(req, user, device) {
   if (today >= DAILY_MAIL_CAP) { require('./auditService').logAudit(req, { action: 'security.new_device_mail_capped', targetType: 'User', targetId: user.id, userId: user.id, businessId: null }); return; }
   await device.update({ alerted_at: new Date() });
   // 그 로그인 뒤에 생긴 연결을 끊을 기준 — 로그인 1분 전부터
-  const url = await require('./securityLinks').issue('not_me', user.id, { device_id: device.id, since: Date.now() - 60 * 1000 });
+  const url = await require('./securityLinks').issue('not_me', user.id, { device_id: device.id, login_method: device.login_method, since: Date.now() - 60 * 1000 });
+  const key = require('./stepUp').outsideKeyOf(device.login_method);
   const body = h(N.title) + p(T.hello(user.name)) + p(N.lead) + rows([[T.device, label], [T.when, timeLabel(new Date(), L, user.timezone)], [T.where, where]])
-    + p(N.ok) + btn(url, N.cta, '#DC2626') + p(N.ctaNote, 'font-size:12px;color:#64748B;');
+    + p(N.ok) + (key ? p(N.key[key]) : '') + btn(url, N.cta, '#DC2626') + p(N.ctaNote, 'font-size:12px;color:#64748B;');
   await mailAll(recipients(user), { subject: N.title, body, template: 'security_new_device', lang: L });
 }
 

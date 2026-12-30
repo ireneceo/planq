@@ -41,6 +41,11 @@ async function check(req) {
 async function guard(req, res, why) {
   const c = await check(req);
   if (c.ok) return true;
+  // 관리자 대리 로그인 — 그 사람의 비밀번호를 알 수 없으니 묻지 않고 막는다. 다른 code 라 화면이 새로고침(= 관리자 본인 토큰)으로 다시 보내지 않는다
+  if (req.user.impersonator) {
+    res.status(403).json({ success: false, code: 'step_up_impersonating', message: '대리 로그인 중에는 할 수 없습니다. 본인만 할 수 있는 일입니다.', message_en: 'You can’t do this while signed in on someone’s behalf. Only the account holder can.' });
+    return false;
+  }
   const { User } = require('../models');
   const me = await User.findByPk(req.user.id, { attributes: ['id', 'email', 'password_hash'] });
   res.status(403).json({
@@ -119,4 +124,8 @@ async function requestCode(req) {
 
 const isOn = (req) => flag.isOnFor(req.user.id);
 
-module.exports = { requireStepUp, guard, check, attempt, requestCode, isOn, methodFor, hasPassword, maskEmail, FRESH_MS, DEVICE_CAP, USER_CAP };
+/** 그 로그인을 한 사람이 쥐고 있을 다른 열쇠 — 계정을 잠가도 이것이 그대로면 다시 들어온다(8-1 답 3 ③). */
+const outsideKeyOf = (method) => (/google/.test(method || '') ? 'google' : /apple/.test(method || '') ? 'apple' : method === 'email_code' ? 'mailbox' : method === 'oauth' ? 'oauth' : null);
+
+module.exports = {
+  outsideKeyOf, requireStepUp, guard, check, attempt, requestCode, isOn, methodFor, hasPassword, maskEmail, FRESH_MS, DEVICE_CAP, USER_CAP };

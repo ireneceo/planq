@@ -10,7 +10,7 @@
 |---|---|---|
 | 0 공용 메일함 인증 메일 가리기 | 끝 · Fable PASS | f9f057efc · e4542107f · dad0a7117 · 527da2aac |
 | 1 알고 끊기 — 서버 | 끝(스위치 꺼짐) | f43f02b12 · 검사 `dev-backend/scripts/check-account-security.js` |
-| 1 알고 끊기 — 화면 | 만듦(스위치 꺼짐) | `pages/Profile/ProfileSecurityPage` · `components/Common/StepUpDialog` · `pages/Login/SecurityLinkPage` · 시험 `--suite accountsecurity` |
+| 1 알고 끊기 — 화면 | 끝(스위치 꺼짐) · Fable PASS(12-30) | 6fd13037e + 켜기 전 고칠 것 2건 · `pages/Profile/ProfileSecurityPage` · `components/Common/StepUpDialog` · `pages/Login/SecurityLinkPage` · 시험 `--suite accountsecurity` |
 | 2 패스키·인증 앱·복구 코드·예비 이메일 2개 | 안 함 | 3절 + 8-4 |
 | 3 회사 규칙·플랫폼 관리자 필수 | 안 함 | 4절 + 8-4 |
 | 공개 문구(보안 페이지·홈·기능·Enterprise) | 안 함 — **전체(`*`)로 켜는 배포에서만** | 원본 7절 |
@@ -122,6 +122,11 @@
 - 본인 확인(`services/stepUp`)의 `methodFor` 에 패스키·인증 앱을 앞에 더한다. 2단계를 켠 사람에게는 비밀번호·이메일 코드 길이 없다. 화면은 `StepUpDialog` 하나, 까닭 문구는 그대로 쓴다.
 - 믿는 기기 칸(`login_devices.trusted_until`)은 이미 있고 끊었다 되살릴 때 비운다.
 - 검사는 한 번에 한 벌만 띄운다. 시험 서버 세 벌을 같이 띄우면 DB 연결 수를 넘어 헛빨강이 난다.
+
+### 3-2. 1단계 완료 검증이 다음 단계에 남긴 것 (Fable 2026-12-30)
+- 초대로 바로 관리자를 만드는 길(`POST /businesses/:id/members/invite` 의 관리자 역할)에는 본인 확인이 없다 — 3단계에서 «관리자로 올리기» 문과 같이 정한다.
+- 새 기기 앱 알림은 사람 단위라 방금 로그인한 새 기기에도 간다(메일·기록은 맞다). 2단계에서 기기 단위로 뺄지 정한다.
+- 켜기 전에 볼 것: 운영 Q Note 와 백엔드가 서로 부르는 주소·내부 열쇠 값이 있는지(없으면 음성 노트 쪽 즉시 끊기만 빠진다).
 
 ## 4. 3단계 — 회사 규칙
 - `businesses.second_factor_policy`('optional'|'admins'|'all') · `second_factor_deadline`. 켜기 = 대표, 자기 2단계 먼저, 본인 확인.

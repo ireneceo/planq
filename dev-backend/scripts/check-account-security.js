@@ -114,7 +114,7 @@ async function main() {
     await sleep(1100);   // 끊은 시각과 같은 초에 만든 토큰은 닫힌다(의도) — 그 겹침을 피한다
     const noDid = Object.assign(new Dev(), { token: jwt.sign({ userId: u.id, id: u.id, email: u.email, impersonator: 1 }, process.env.JWT_SECRET, { expiresIn: '5m' }) });
     const imp = [await noDid.stepUp(), await noDid.call('POST', '/api/api-tokens', { business_id: WS, name: '[확인용]' })];
-    ok('대리 로그인 토큰은 본인 확인을 못 함', imp.every((r) => r.s === 403), imp.map((r) => [r.s, r.j?.code]));
+    ok('대리 로그인 토큰은 본인 확인을 못 함', imp[0].s === 404 && imp[1].s === 403 && imp[1].j?.code === 'step_up_impersonating' && (await noDid.call('GET', '/api/auth/security/devices')).s === 404, imp.map((r) => [r.s, r.j?.code]));
     const many = await Promise.all(Array.from({ length: 12 }, () => c.stepUp('nope')));
     ok('동시 12번 틀려도 5번만 세고 막음', many.filter((r) => r.s === 401).length === 5 && many.filter((r) => r.s === 429).length === 7, many.map((r) => r.s));
     ok('막힌 기기는 맞는 비밀번호도 429 · 로그인은 됨', (await c.stepUp()).s === 429 && (await new Dev().login(u.email)).s === 200);
@@ -147,6 +147,8 @@ async function main() {
     await f.call('POST', '/api/api-tokens', { business_id: WS, name: '[확인용]' });
     const nm = await M.AccountSecurityToken.findOne({ where: { user_id: w.id, kind: 'not_me' } }); const raw2 = crypto.randomBytes(32).toString('hex');
     await nm.update({ token_hash: crypto.createHash('sha256').update(raw2).digest('hex') });
+    const first = {}; for (const m of ['google', 'apple', 'email_code', 'password']) { await nm.update({ payload: { ...nm.payload, login_method: m } }); first[m] = (await anon.call('GET', `/api/auth/security-link/not-me/${raw2}`)).j?.data?.change_first; }
+    ok('들어온 길이 구글·애플·메일함이면 그 비밀번호부터라고 말한다', !!nm.payload.since && first.google === 'google' && first.apple === 'apple' && first.email_code === 'mailbox' && first.password === null, first);
     const n2 = await anon.call('POST', `/api/auth/security-link/not-me/${raw2}`, {});
     ok('«내가 아닙니다» — 로그아웃 · 비밀번호 못 씀 · 새 AI 열쇠 닫힘 · 응답에 토큰 없음', n2.s === 200 && !/token/.test(n2.raw) && (await f.call('GET', '/api/auth/me')).s === 401 && (await new Dev().login(w.email)).s === 401
       && (await M.ApiToken.count({ where: { user_id: w.id, revoked_at: null } })) === 0, n2.j);

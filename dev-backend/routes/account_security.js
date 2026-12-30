@@ -31,7 +31,7 @@ const limit = (name, max, min = 1) => perUserLimiter(name, { windowMs: min * 60 
 /** 켜진 사람만. */
 async function onlyOn(req, res, next) {
   try {
-    if (!(await flag.isOnFor(req.user.id))) return errorResponse(res, 'not_found', 404);
+    if (req.user.impersonator || !(await flag.isOnFor(req.user.id))) return errorResponse(res, 'not_found', 404);
     res.set('Cache-Control', 'no-store');
     return next();
   } catch (e) { return next(e); }
@@ -183,7 +183,7 @@ router.get('/security-link/:kind/:token', linkLimit, async (req, res, next) => {
     const row = kind ? await links.peek(kind, req.params.token) : null;
     if (!row) return errorResponse(res, 'invalid_or_expired_token', 404);
     // 링크를 쥔 사람이 이미 메일에서 본 것까지만
-    return successResponse(res, { kind, email: kind === 'email_undo' ? stepUp.maskEmail(row.payload.from) : null, expires_at: row.expires_at });
+    return successResponse(res, { kind, email: kind === 'email_undo' ? stepUp.maskEmail(row.payload.from) : null, expires_at: row.expires_at, change_first: stepUp.outsideKeyOf(row.payload && row.payload.login_method) });
   } catch (e) { return next(e); }
 });
 // audit-exempt: services/securityLinks 가 security.not_me / user.email_change_undo 를 남긴다
