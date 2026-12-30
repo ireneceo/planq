@@ -80,6 +80,18 @@ async function run() {
         await page.click('[data-testid="qnote-prep-send"]'); await sleep(1200);
         const l1 = (await api(tok, 'GET', `/api/sessions/${prepSid}/prep`)).data;
         check(l1.items.length === 2 && l1.items[1].kind === 'ask', `${P} ① 화면에서 넣은 물어볼 것 → 서버 ${l1.items.length}개`);
+        // ①b 목록 줄 «준비 메모 n» (2026-12-30 2단계) — 넓은 폭에서만 목록과 노트가 함께 보인다.
+        //   연 노트는 패널 값(방금 넣어 2) · 안 연 노트는 서버 prep_count(2) · 대조군(0)은 표시 없음.
+        if (desk) {
+          const rowBadge = (sid) => page.evaluate((id) => {
+            const el = document.querySelector(`[data-qnote-session="${id}"] [data-testid="qnote-row-prep"]`);
+            return el ? (el.textContent || '').trim() : null;
+          }, sid);
+          const a = await rowBadge(prepSid), b = await rowBadge(liveSid), c = await rowBadge(ctlSid);
+          check(!!a && /2/.test(a), `${P} ①b 연 노트 목록 줄 준비 메모 2 (${a})`);
+          check(!!b && /2/.test(b), `${P} ①b 다른 노트 목록 줄 준비 메모 2 (${b})`);
+          check(c === null, `${P} ①b 준비 메모 0 노트는 표시 없음 (${c})`);
+        }
         // ②
         await goto(page, `/notes/${liveSid}`); await sleep(2500);
         if (desk) {
@@ -95,7 +107,9 @@ async function run() {
           check(await page.evaluate(seen, '[data-testid="qnote-prep-next"]'), `${P} ② «다음 물어볼 것» 줄 보임`);
           await page.click('[data-testid="qnote-prep-next-check"]'); await sleep(1000);
         }
-        const l2 = (await api(tok, 'GET', `/api/sessions/${liveSid}/prep`)).data;
+        // 저장이 1초를 넘길 때가 있다(2026-12-30 한 번 0 으로 읽음 → 다시 돌리면 통과) — 4초까지 다시 읽는다
+        let l2 = (await api(tok, 'GET', `/api/sessions/${liveSid}/prep`)).data;
+        for (let i = 0; i < 6 && l2.asks_checked !== 1; i++) { await sleep(500); l2 = (await api(tok, 'GET', `/api/sessions/${liveSid}/prep`)).data; }
         check(l2.asks_checked === 1, `${P} ② 체크 → 서버 checked ${l2.asks_checked}`);
         if (!desk) {
           // 아이패드 폭의 «PlanQ 앱으로 설치» 바닥 안내(닫으면 7일 안 보임)가 ▸ 위에 떠 있으면 사람처럼 닫는다

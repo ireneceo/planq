@@ -36,7 +36,7 @@ import {
   type SaleClientDetail, type LostReason, type TimelineItem, type TimelineType,
   type SaleInboxItem, type InboxThreadSummary,
 } from '../../services/sale';
-import { makeContract, invoiceLinkFor, projectLinkFor } from './clientMakeActions';
+import { makeContract, invoiceLinkFor, projectLinkFor, openConsultNote } from './clientMakeActions';
 import { apiFetch } from '../../contexts/AuthContext';
 // 등록(+초대)은 한 벌 — 상담 목록·확인 필요·이 패널이 같은 함수를 부른다
 import { registerInquiryAsClient } from '../../services/saleRegister';
@@ -372,6 +372,11 @@ const ClientPanel: React.FC<Props> = ({
       disabled: busy,
       onClick: () => withClient((id) => { void createContract(id); }),
     });
+    // 상담 노트 준비 — 이 고객을 붙인 음성 노트(미팅 준비 2단계 · 고객 상세 ⋯ 와 같은 함수)
+    if (canMake) out.push({
+      key: 'consultNote', label: t('action.prepareConsultNote') as string, testId: 'client-panel-consult-note',
+      onClick: () => withClient((id) => openConsultNote(id, t('action.consultNoteTitle', { name: name || `#${id}` }) as string)),
+    });
     if (relation.canArchive) {
       out.push({
         key: 'archive', testId: 'client-panel-archive', disabled: busy,
@@ -401,7 +406,7 @@ const ClientPanel: React.FC<Props> = ({
       });
     }
     return out;
-  }, [t, withClient, navigate, busy, createContract, cid, inquiry?.canRegister, relation.canRegisterManaged, relation.askManaged,
+  }, [t, withClient, navigate, busy, createContract, cid, name, inquiry?.canRegister, relation.canRegisterManaged, relation.askManaged,
     relation.canArchive, relation.archived, relation.toggleArchive, canManage]);
 
 

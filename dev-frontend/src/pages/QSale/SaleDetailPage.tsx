@@ -26,7 +26,7 @@ import ChipPopover from '../../components/Common/ChipPopover';
 import { OptionList, OptionBtn, OptName, OptHint } from '../../components/Common/optionList';
 import ActionButton from '../../components/Common/ActionButton';
 import OverflowMenu, { type OverflowItem } from '../../components/Common/OverflowMenu';
-import { makeContract, invoiceLinkFor, projectLinkFor } from '../../components/QSale/clientMakeActions';
+import { makeContract, invoiceLinkFor, projectLinkFor, openConsultNote } from '../../components/QSale/clientMakeActions';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import DetailFallback from '../../components/Common/DetailFallback';
 import ClientTimeline from '../../components/Clients/ClientTimeline';
@@ -241,6 +241,9 @@ export default function SaleDetailPage() {
                   title: t('action.contractTitle', { defaultValue: '계약서' }) as string,
                 }).catch(() => { /* 실패하면 아무 데도 안 간다 — 다시 누를 수 있다 */ });
               } },
+            // 상담 노트 준비 — 이 고객을 붙인 음성 노트(미팅 준비 2단계 · 우측 패널 ⋯ 와 같은 함수)
+            { key: 'consultNote', label: t('action.prepareConsultNote') as string, testId: 'sale-detail-consult-note',
+              onClick: () => openConsultNote(cid, t('action.consultNoteTitle', { name: client.display_name || client.company_name || `#${cid}` }) as string) },
 ];
       // 넓은 폭 머리에 못 선 글자 버튼 → ⋯ 맨 위(우선순위: 고객응대 추가 > 업무 추가 · 목록은 ‹ 한 곳)
       const saleOverflow: OverflowItem[] = isPhone ? [] : [

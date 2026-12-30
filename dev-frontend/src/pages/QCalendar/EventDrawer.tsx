@@ -418,7 +418,16 @@ const EventDrawer: React.FC<Props> = ({
                     pos={noteAnchor.pos}
                     panelRef={noteAnchor.panelRef}
                     onMouseLeave={noteAnchor.close}
-                    onPick={(kind) => { noteAnchor.close(); openQNoteWithKind(kind, { eventId: event.id, title: event.title }); }}
+                    onPick={(kind) => {
+                      noteAnchor.close();
+                      // 일정의 프로젝트 + 고객 참석자가 한 곳이면 그 고객도 새 노트에 미리 붙인다(둘 이상이면 고르지 않는다)
+                      const evClients = Array.from(new Set((event.attendees || []).map((a) => a.client?.id ?? a.client_id).filter((x): x is number => !!x)));
+                      openQNoteWithKind(kind, {
+                        eventId: event.id, title: event.title,
+                        projectId: event.project_id ?? null,
+                        clientId: evClients.length === 1 ? evClients[0] : null,
+                      });
+                    }}
                   />
                 )}
               </NewSessionWrap>

@@ -930,7 +930,8 @@
     },
     "limit": "You can add up to 100 items.",
     "tooLong": "Each item can be up to 2,000 characters.",
-    "failed": "Couldn't save. Please try again."
+    "failed": "Couldn't save. Please try again.",
+    "listBadge": "Prep notes {{count}}"
   },
   "noteSummary": {
     "modeBrief": "Brief",

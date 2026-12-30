@@ -119,6 +119,7 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 - 녹음 방식은 **준비 상태 ∧ 발화 0** 일 때만 바뀐다(서버 400 `capture_mode_locked`) — 온라인으로 준비한 노트를 폰에서 열면 «대면 회의로 바꾸기» 한 줄(`PrepModeNotice`).
 - 화면: 한 벌 `PrepPanel`(준비 = 가운데 본문 · 녹음 중 = 데스크탑 옆 360 / 태블릿·폰 DetailDrawer) + 폰·태블릿 «다음 물어볼 것» 줄(`PrepNextStrip`, 밴드 버튼을 늘리지 않는다) + 끝난 노트 «준비한 것 점검»(`PrepReview`). 상태·호출은 `usePrepNotes` 하나 · QNotePage 는 자리만. 자료 «원본 열기» = Q file 파일이면 Q file 미리보기(보는 사람 권한 재판정) · 올린 파일 = `/documents/:id/file`(세션 폴더 밖 경로 거절).
 - **Q file 자료를 노트에 붙이는 것 = 참조** — 붙일 때 Node `GET /api/files/internal/:id?business_id=&user_id=` 가 Q file 내려받기와 같은 술어(`canDownloadFile`)로 그 사람을 본다(2026-12-14 Fable FAIL 차단 1 — 여태 워크스페이스만 봐서 남의 «나만 보기» 파일을 붙여 받을 수 있었다). 그 자료는 원본을 노트 쪽에서 내주지 않고(`/file` 400 `use_qfile` → Q file 미리보기) · 글 보기(`/text`)는 지금 시점 권한을 다시 묻는다. 같은 일정 노트는 DB `uq_sessions_event` 로 하나.
+- **2단계(2026-12-30)** — 목록 줄 «준비 메모 n»(내 줄 `prep_count` · 연 노트는 패널 값) · 고객·프로젝트 미리 붙이기: `openQNoteWithKind(kind,{clientId,projectId,title})` → `/notes?new=&client=&project=&title=` → 만들 때 `client_id`·`project_id`(서버 `_belongs_to_business` 가 다시 봄 — 남의 워크스페이스 403). 들어오는 문: Q sale 고객 상세·우측 패널 ⋯ «상담 노트 준비»(`clientMakeActions.openConsultNote` 한 벌 · 제목 «○○ 상담») · 일정 «미팅 정리»(일정 프로젝트 + 고객 참석자가 한 곳일 때 그 고객) · 새 노트 창에서 고른 프로젝트·고객(음성 노트도).
 - 회귀 `--suite qnoteprep`(3폭 · 아이패드 폭의 앱 설치 바닥 안내는 감추고 잰다) · 서버 임시 시험(생성자만·새지 않음·일정 묶음·방식 잠금·점검·Q file 권한).
 
 ## 녹음이 멈춘 까닭은 닫힘 번호로 갈라 말한다 (2026-12-23 박제 · D83)

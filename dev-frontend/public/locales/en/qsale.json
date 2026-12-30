@@ -198,7 +198,9 @@
       "owner_only": "Only the owner can archive clients."
     },
     "deleteClientProjects_one": "This client is linked to {{count}} project ({{names}}).",
-    "deleteClientProjects_other": "This client is linked to {{count}} projects ({{names}})."
+    "deleteClientProjects_other": "This client is linked to {{count}} projects ({{names}}).",
+    "prepareConsultNote": "Prepare consult note",
+    "consultNoteTitle": "Consultation — {{name}}"
   },
   "record": {
     "kind": {

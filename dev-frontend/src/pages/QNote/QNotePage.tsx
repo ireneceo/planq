@@ -1736,20 +1736,32 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
   const newKindParam = searchParams.get('new');
   // 2026-12-14 미팅 준비 — 일정에서 연 음성 노트(?event=&title=). 그 일정의 내 노트가 있으면 그것을 열고, 없으면 제목을 채운 설정 창.
   //   만들 때 event_id 를 실어 보내면 서버가 같은 일정의 내 노트를 하나로 묶는다(두 번 눌러도 둘이 안 생긴다).
-  const [pendingEvent, setPendingEvent] = useState<{ id: number; title: string } | null>(null);
+  //   2026-12-30 2단계 — 고객(?client=)·프로젝트(?project=)도 같은 자리에 싣는다(Q sale 상세 «상담 노트» · 일정의 프로젝트/고객 · 새 노트 창에서 고른 것).
+  //   id=null 이면 일정 없이 고객·프로젝트·제목만 미리 채운다. 실제 연결 여부는 서버가 다시 본다.
+  const [pendingEvent, setPendingEvent] = useState<{ id: number | null; title: string; clientId?: number | null; projectId?: number | null } | null>(null);
   useEffect(() => {
     if (!newKindParam || !businessId) return;
     const evId = Number(searchParams.get('event') || 0) || null;
     const evTitle = (searchParams.get('title') || '').trim();
-    const next = new URLSearchParams(searchParams); next.delete('new'); next.delete('event'); next.delete('title');
+    const linkClient = Number(searchParams.get('client') || 0) || null;
+    const linkProject = Number(searchParams.get('project') || 0) || null;
+    const next = new URLSearchParams(searchParams);
+    ['new', 'event', 'title', 'client', 'project'].forEach((k) => next.delete(k));
     setSearchParams(next, { replace: true });
-    if (evId && (newKindParam === 'voice' || newKindParam === 'voice_online' || newKindParam === 'voice_offline')) {
+    const isVoiceKind = newKindParam === 'voice' || newKindParam === 'voice_online' || newKindParam === 'voice_offline';
+    if (evId && isVoiceKind) {
       const k = newKindParam as NewNoteKind;
       void findMyEventNote(businessId, evId).then((found) => {
         if (found) { guardRecording(() => openReview(found.id)); return; }
-        setPendingEvent({ id: evId, title: evTitle });
+        setPendingEvent({ id: evId, title: evTitle, clientId: linkClient, projectId: linkProject });
         guardRecording(() => openNewMeeting(k));
       });
+      return;
+    }
+    if (isVoiceKind && (linkClient || linkProject || evTitle)) {
+      const k = newKindParam as NewNoteKind;
+      setPendingEvent({ id: null, title: evTitle, clientId: linkClient, projectId: linkProject });
+      guardRecording(() => openNewMeeting(k));
       return;
     }
     if (newKindParam === 'memo') guardRecording(() => { void createMemoSession(); });
@@ -1817,8 +1829,9 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
         //   여태 메모(createMemoSession)만 이 값을 실었고 음성메모·음성 노트·녹음 파일은 안 실어
         //   `project_id=NULL` 로 생겼다 — 목록이 `?project_id=` 로 거르므로 탭을 나갔다 오면
         //   **방금 만든 노트가 사라졌다**(Fable 2026-09-18 실측: 세션 99992846). embedded 계약 ③.
-        ...(embedProjectId ? { project_id: embedProjectId } : {}),
-        ...(pendingEvent ? { event_id: pendingEvent.id } : {}),
+        ...((embedProjectId || pendingEvent?.projectId) ? { project_id: embedProjectId || pendingEvent?.projectId } : {}),
+        ...(pendingEvent?.clientId ? { client_id: pendingEvent.clientId } : {}),
+        ...(pendingEvent?.id ? { event_id: pendingEvent.id } : {}),
       });
       setPendingEvent(null);
 
@@ -2992,6 +3005,17 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                     )
                   ) : (
                     <>
+                      {/* 2026-12-30 미팅 준비 2단계 — 내 노트에만 «준비 메모 n»(서버가 남의 줄엔 prep_count 를 안 싣는다).
+                          지금 연 노트는 패널이 들고 있는 값이 최신이다(목록은 열 때 한 번 읽은 값). */}
+                      {(() => {
+                        const n = (isActive && prepOn && prep.loaded) ? prep.list.items.length : (session.prep_count || 0);
+                        return n > 0 ? (
+                          <>
+                            <Dot>·</Dot>
+                            <span data-testid="qnote-row-prep">{t('prep.listBadge', { count: n })}</span>
+                          </>
+                        ) : null;
+                      })()}
                       {session.utterance_count > 0 && (
                         <>
                           <Dot>·</Dot>
@@ -3896,7 +3920,9 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                 goNote('/notes', { replace: true });
               }
             } else {
-              // 음성 노트 — 옛 흐름: StartMeetingModal 열림. project/client prefill 은 차후 사이클.
+              // 음성 노트 — StartMeetingModal 을 연다. 창에서 고른 프로젝트·고객은 만들 때 같이 싣는다(2026-12-30 미팅 준비 2단계).
+              setPendingEvent((opts.project_id || opts.client_id)
+                ? { id: null, title: '', projectId: opts.project_id, clientId: opts.client_id } : null);
               setShowStartModal(true);
             }
           }}
