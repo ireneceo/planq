@@ -407,7 +407,7 @@
     "emptyTitle": "What's on your mind?",
     "fbAttach": "Attach images (optional)",
     "fbAttachAdd": "Add image",
-    "fbAttachHint": "Up to 3 files, 1MB each (screenshots recommended)",
+    "fbAttachHint": "Up to 3 images · large photos are resized automatically",
     "fbAttachImageOnly": "Images only",
     "fbAttachMax": "You can attach up to 3 files",
     "fbAttachReadFail": "Could not read the file",

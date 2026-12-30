@@ -407,7 +407,7 @@
     "emptyTitle": "무엇이 궁금한가요?",
     "fbAttach": "이미지 첨부 (선택)",
     "fbAttachAdd": "이미지 추가",
-    "fbAttachHint": "최대 3개, 파일당 1MB 이하 (스크린샷 권장)",
+    "fbAttachHint": "최대 3개 · 큰 사진은 자동으로 줄여서 담아요",
     "fbAttachImageOnly": "이미지만 첨부 가능",
     "fbAttachMax": "최대 3개까지 첨부 가능",
     "fbAttachReadFail": "파일 읽기 실패",
