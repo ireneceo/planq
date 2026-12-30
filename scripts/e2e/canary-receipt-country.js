@@ -14,6 +14,7 @@ const { purgeFixture } = require('./lib/purge-fixture');
 const PASSWORD = 'Country2026!';
 const API = 'http://127.0.0.1:3003';
 const SHOT = process.env.RC_SHOT || null;
+const ONLY_VP = process.env.RC_VP || '';   // 한 폭만: RC_VP=390
 const VPS = [
   { key: '폰 390', vp: { width: 390, height: 844, isMobile: true, hasTouch: true } },
   { key: '태블릿 820', vp: { width: 820, height: 1180, isMobile: true, hasTouch: true } },
@@ -52,7 +53,7 @@ async function run() {
     const cl = await M.Client.create({ business_id: biz, display_name: '바다상사', is_business: true, biz_name: '바다상사', biz_tax_id: '211-87-03118', biz_ceo: '이고객', biz_address: '부산', status: 'managed' });
     const inv = await M.Invoice.create({ business_id: biz, client_id: cl.id, invoice_number: `RC-${Date.now()}`, title: '나라 시험 청구', status: 'paid', receipt_type: 'none', currency: 'KRW', vat_rate: 0.1, subtotal: 1000, tax_amount: 100, grand_total: 1100, total_amount: 1000, created_by: u.id, issued_at: new Date(), paid_at: new Date(), share_token: crypto.randomBytes(16).toString('hex') });
     ({ browser } = await b.launch({}));
-    for (const { key, vp } of VPS) {
+    for (const { key, vp } of VPS.filter((v) => v.key.includes(ONLY_VP))) {
       await M.Business.update({ tax_country: null }, { where: { id: biz } }); await cl.update({ country: 'KR', is_business: true });
       const ctx = await browser.createBrowserContext(); const page = await ctx.newPage(); await page.setViewport(vp);
       const errs = []; page.on('pageerror', (e) => errs.push(e.message));
@@ -63,6 +64,16 @@ async function run() {
       const bizC = async () => (await M.Business.findByPk(biz, { attributes: ['id', 'tax_country'] })).tax_country;
       const cliC = async () => { await cl.reload(); return `${cl.country}/${cl.is_business}`; };
       const body = () => page.evaluate(() => document.body.innerText);
+
+      // 공개 화면은 로그인 없는 창으로 — 주인이 로그인한 채 열면 자기 청구서 상세로 넘어간다
+      const pub = async (n) => {
+        const c2 = await browser.createBrowserContext(); const p2 = await c2.newPage(); await p2.setViewport(vp);
+        await p2.evaluateOnNewDocument(() => { try { localStorage.setItem('i18nextLng', 'ko'); } catch { /* */ } });
+        await p2.goto(`${b.BASE}/public/invoices/${inv.share_token}`, { waitUntil: 'domcontentloaded' });
+        await p2.waitForFunction(() => /나라 시험 청구/.test(document.body.innerText), { timeout: 20000 }).catch(() => null); await b.sleep(500);
+        if (SHOT) await p2.screenshot({ path: `${SHOT}/${key.replace(/\D/g, '')}-${n}.png`, fullPage: true });
+        const tx = await p2.evaluate(() => (location.pathname.startsWith('/public/') ? document.body.innerText : `다른 화면 ${location.pathname}`)); await c2.close(); return tx;
+      };
 
       // ② 고객
       await go(`/sale/${cl.id}`, '[data-testid=client-kind]');
@@ -84,13 +95,12 @@ async function run() {
       push(`③ ${key} 0% 제안 → 누르면 사라짐`, zero && !(await page.$('[data-testid=new-invoice-zero-rate]')), zero);
 
       // ④ 공개 화면 · 상세 — 해외 → 국내(대조군)
-      await go(`/public/invoices/${inv.share_token}`); await b.sleep(1500);
-      const pf = await body(); push(`④ ${key} 해외 고객 — 증빙 신청 없음`, /나라 시험 청구/.test(pf) && !/현금영수증/.test(pf), pf.slice(0, 80));
-      await go(`/bills?tab=invoices&invoice=${inv.id}`); await b.sleep(2000); const df = await body(); await shot('detail-overseas');
+      const pf = await pub('public-overseas'); push(`④ ${key} 해외 고객 — 증빙 신청 없음`, /나라 시험 청구/.test(pf) && !/현금영수증/.test(pf), pf.slice(0, 80));
+      await go(`/bills?tab=invoices&invoice=${inv.id}`); await page.waitForFunction(() => /발송 이메일/.test(document.body.innerText), { timeout: 20000 }).catch(() => null); await b.sleep(500); const df = await body(); await shot('detail-overseas');
       push(`④ ${key} 상세 — 나라가 보이고 증빙 칸 없음`, /일본/.test(df) && !/발행 대상 아님/.test(df), '');
       await cl.update({ country: 'KR' });
-      await go(`/public/invoices/${inv.share_token}`); await b.sleep(1500);
-      push(`④ ${key} 대조군 국내 고객 — 신청 칸 보임`, /현금영수증 신청/.test(await body()), '');
+      
+      const pk = await pub('public-kr'); push(`④ ${key} 대조군 국내 고객 — 신청 칸 보임`, /현금영수증 신청/.test(pk), pk.replace(/\s+/g, ' ').slice(-500));
       await go(`/bills?tab=invoices&new=1&client=${cl.id}`, '[data-testid=new-invoice-tax]'); await b.sleep(1500);
       push(`③ ${key} 대조군 국내 고객 — 세금계산서 켤 수 있음`, await page.$eval('[data-testid=new-invoice-tax] [role=switch]', (e) => !e.disabled).catch(() => false) && !(await page.$('[data-testid=new-invoice-zero-rate]')), '');
 
