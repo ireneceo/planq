@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { START_CALL_URL } from '../../config/startCall';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { FaqList, FaqItem, FaqQ, FaqA } from '../../components/Landing/landingSections';
+import NotionMove from '../../components/Landing/NotionMove';
 import { useReveal } from '../../hooks/useReveal';
 import { REFERRAL_PUBLIC } from '../../utils/referralPolicy';
 
@@ -76,6 +77,7 @@ const PricingPage: React.FC = () => {
             <FreeNote data-testid="pricing-seat-note">{t('pricingPage.seatNote')}</FreeNote>
             <FreeNote data-testid="pricing-free-note">{t('pricingPage.freeNote', '무료 플랜의 한도는 서비스 운영에 따라 조정될 수 있습니다.')}</FreeNote>
           </PlansFoot>
+          <NotionMove place="pricing" />
           {/* 구축형 — 맞는 요금제가 없는 큰 회사가 멈추는 자리(2026-12-25 · docs/ENTERPRISE_BUILD_PLAN.md A7). 가격은 쓰지 않는다 */}
           <EnterpriseBand data-testid="pricing-enterprise-band">
             <div>

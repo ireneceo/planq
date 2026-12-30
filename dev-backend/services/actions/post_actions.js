@@ -40,6 +40,8 @@ function audit(actor, action, post, extra) {
 /**
  * 문서 만들기 — `POST /api/posts` 와 같은 규칙.
  * @param params { businessId, projectId?, conversationId?, parentPostId?, title, contentJson?, category?, status?, isPinned?, kind?, vlevel?, securityLevel?, qRecordId? }
+ *   transaction·quiet — 한꺼번에 옮기는 일(이사 도우미)만 쓴다: 부른 쪽 거래 안에서 만들고, 감사·실시간·단계 엔진은 부르지 않는다
+ *     (부른 쪽이 묶음으로 남긴다). 안 주면 종전과 똑같다.
  *   qRecordId — 표 문서(kind='table')는 라우트가 표를 먼저 만들고 그 id 를 넘긴다(표 시드는 라우트의 일).
  */
 async function createPost(actor, params = {}) {
@@ -90,7 +92,8 @@ async function createPost(actor, params = {}) {
     vlevel: status === 'draft' ? 'L1' : (params.vlevel || (projectId ? 'L2' : 'L3')),
     // 보안등급 — 파일을 문서로 옮길 때 원본 것을 잇는다(2026-12-23). 안 주면 모델 기본(일반)
     ...(['general', 'internal', 'confidential'].includes(params.securityLevel) ? { security_level: params.securityLevel } : {}),
-  });
+  }, params.transaction ? { transaction: params.transaction } : undefined);
+  if (params.quiet) return done({ post, warnings: [] });
   // #252 — 임시저장은 부수효과 없음(타이핑 중이다). 명시 저장(승격 PUT)에서 발화한다.
   if (post.status !== 'draft') {
     if (post.project_id) require('../projectStageEngine').onPostChanged(post.id).catch(() => null);

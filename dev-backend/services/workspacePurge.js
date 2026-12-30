@@ -90,6 +90,7 @@ async function purgeRest(businessId) {
     }, { where, transaction: t });
     await M.BusinessCloudToken.destroy({ where, transaction: t });
     await M.ExternalConnection.destroy({ where, transaction: t });
+    await M.ImportJob.destroy({ where, transaction: t });   // 이사 도우미 — 노션 토큰·제목 목록(원장은 CASCADE)
     await M.ApiToken.destroy({ where, transaction: t });
     await M.AgentGrant.destroy({ where, transaction: t });
 

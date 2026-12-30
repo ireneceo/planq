@@ -46,4 +46,38 @@ async function resolveEditorImage(filename) {
   return { file, absPath, mime: effectiveMimeType(file.mime_type, file.file_name) || file.mime_type };
 }
 
-module.exports = { resolveEditorImage, EDITOR_IMG_DIR, EDITOR_IMG_NAME_RE };
+/**
+ * 이미 내려받은 그림 하나를 본문 그림으로 들인다(이사 도우미). 문서와 **같은 공개 범위**로 만든다.
+ *   ★ 같은 바이트가 있어도 나눠 쓰지 않는다 — 본문 주소는 파일명 하나로 File 줄을 찾는데(resolveEditorImage),
+ *     한 파일명에 «나만 보기» 줄과 «팀 전체» 줄이 섞이면 남의 그림이 열리거나 내 그림이 안 열린다.
+ *   실패하면 임시 파일을 지운다. @returns { ok, file, url } | { ok:false, reason }
+ */
+async function storeEditorImage({ businessId, uploaderId }, temp, { fileName, mimeType, vlevel, sourceKey = null, auditValue = null }) {
+  const { reservePlanqUpload, releasePlanqUpload } = require('./storageUsage');
+  const { sha256OfFile } = require('../utils/fileHash');
+  const drop = (p) => { try { fs.unlinkSync(p); } catch { /* 없으면 그만 */ } };
+  const ext = path.extname(String(fileName || '')).toLowerCase();
+  const name = `${require('crypto').randomUUID()}${ext}`;
+  if (!EDITOR_IMG_NAME_RE.test(name)) { drop(temp); return { ok: false, reason: 'file_type' }; }
+  const size = fs.statSync(temp).size;
+  const reserved = await reservePlanqUpload(businessId, size);
+  if (reserved && reserved.ok === false) { drop(temp); return { ok: false, reason: reserved.reason || 'storage_quota_exceeded' }; }
+  const dest = path.join(EDITOR_IMG_DIR, name);
+  try {
+    fs.mkdirSync(EDITOR_IMG_DIR, { recursive: true });
+    const hash = await sha256OfFile(temp);
+    fs.renameSync(temp, dest);
+    const file = await File.create({
+      business_id: businessId, uploader_id: uploaderId, file_name: String(fileName).slice(0, 255), file_path: dest, file_size: size,
+      mime_type: mimeType, storage_provider: 'planq', content_hash: hash, ref_count: 1, visibility: vlevel, vlevel: vlevel, source_key: sourceKey,
+    });
+    require('./auditService').createAuditLog({ action: 'file.ingest', targetType: 'file', targetId: file.id, businessId, userId: uploaderId, newValue: auditValue || { source: 'editor_image' } });
+    return { ok: true, file, url: `/api/posts/editor-image/${name}?w=1600` };
+  } catch (e) {
+    drop(temp); drop(dest);
+    await releasePlanqUpload(businessId, size).catch(() => {});
+    return { ok: false, reason: 'ingest_error', detail: String(e.message).slice(0, 200) };
+  }
+}
+
+module.exports = { storeEditorImage, resolveEditorImage, EDITOR_IMG_DIR, EDITOR_IMG_NAME_RE };

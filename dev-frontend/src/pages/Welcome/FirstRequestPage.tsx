@@ -9,6 +9,7 @@ import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import PlanQSelect from '../../components/Common/PlanQSelect';
 import SingleDateField from '../../components/Common/SingleDateField';
 import DelegateByEmail, { type DelegateResult } from '../../components/QTask/DelegateByEmail';
+import NotionMove from '../../components/Landing/NotionMove';
 import StuckHelp from '../../components/Common/StuckHelp';
 import { listMembersShared } from '../../services/workspace';
 import { recordOnboarding } from '../../services/onboardingEvents';
@@ -234,6 +235,7 @@ const FirstRequestPage: React.FC = () => {
               <Hint>{t('done.clientHint')}</Hint>
               <TextLink href={`/tasks?task=${made[0]?.id}`} data-testid="first-done-task">{t('done.task')}</TextLink>
             </Links>
+            <NotionMove place="first" />
           </Card>
         )}
         {step < 4 && <StuckHelp screen="first" businessId={bizId} />}

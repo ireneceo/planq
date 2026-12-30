@@ -1,0 +1,181 @@
+{
+  "title": "Move from Notion",
+  "stepsLabel": "Steps",
+  "steps": {
+    "1": "Connect",
+    "2": "Estimate",
+    "3": "Move",
+    "4": "Check"
+  },
+  "loadFailed": "Couldn't load this.",
+  "retryLoad": "Reload",
+  "see": "View",
+  "close": "Close",
+  "n": "{{n}}",
+  "more": "Show {{n}} more",
+  "listEmpty": "Nothing here.",
+  "untitled": "Untitled",
+  "rowsN": "{{n}} rows",
+  "kind": {
+    "page": "Page",
+    "table": "Table",
+    "file": "File"
+  },
+  "keepNotion": "Your Notion is never deleted.",
+  "cannotAlways": "Notion does not hand these over, so they can't be moved: comments, page history, page permissions, automations and table view settings.",
+  "closeOk": "You can close this window. We'll notify you when it's done.",
+  "queue": "Taking turns with other moves right now.",
+  "stop": "Cancel this move",
+  "again": "Connect Notion again",
+  "connect": {
+    "title": "We find out what you have in Notion",
+    "body": "Once connected, you first see how many pages, tables and files there are, what moves as is, and what doesn't. Then you decide.",
+    "step1": "Sign in to Notion and choose the pages to move",
+    "step2": "Check the count and what changes, then choose Move",
+    "step3": "Compare the numbers to see that everything arrived",
+    "btn": "Connect Notion",
+    "tip": "Select only the top page in Notion; everything under it comes along. A teammate's private pages appear only if they connect themselves. PlanQ only reads, and disconnects when the move is done.",
+    "notReady": "The Notion connection isn't available yet.",
+    "webOnly": "Connect Notion in a web browser. After you start, progress also shows here."
+  },
+  "back": {
+    "expired": "The connection timed out. Please connect again.",
+    "denied": "The connection was canceled in Notion. Your workspace admin may also be blocking it.",
+    "failed": "Couldn't connect to Notion. Please try again shortly.",
+    "forbidden": "You can't move content into this workspace.",
+    "busy": "A move is already in progress."
+  },
+  "err": {
+    "generic": "That didn't work. Please try again shortly.",
+    "import_state_changed": "The status changed in the meantime, so we reloaded it.",
+    "import_in_progress": "A move is already in progress.",
+    "import_nothing_selected": "Choose at least one item to move.",
+    "import_not_ready": "The Notion connection isn't available yet.",
+    "import_reconnect": "The Notion connection ended. Please connect again.",
+    "import_undo_expired": "The 30 days for undoing have passed."
+  },
+  "scan": {
+    "title": "Looking through “{{name}}”",
+    "found": "So far: {{pages}} pages · {{tables}} tables · {{files}} files."
+  },
+  "est": {
+    "title": "Move estimate for “{{name}}”",
+    "found": "Found {{pages}} pages · {{tables}} tables ({{rows}} rows) · {{files}} files ({{size}}).",
+    "as_is": "Moves as is",
+    "changed": "Changes shape",
+    "cannot": "Can't move",
+    "none": "We found nothing to move",
+    "noneBody": "Nothing shows up unless you select pages on Notion's connection screen. Select the top page you want to move.",
+    "pickAgain": "Choose pages again",
+    "go": "Move {{n}} items",
+    "undoable": "You can undo the whole move within 30 days."
+  },
+  "hold": {
+    "title": "Left out for now",
+    "body": "These probably don't need to move. Add them if you want them.",
+    "old": "Not edited for over a year",
+    "empty": "Empty pages and tables",
+    "secret": "Contains what looks like a password",
+    "secretNote": "If added, they stay visible only to you.",
+    "add": "Add all",
+    "remove": "Remove all",
+    "in": "{{n}} added"
+  },
+  "storage": {
+    "line": "Storage needed: {{need}} · Free: {{free}}",
+    "over": "{{n}} files ({{size}}) won't fit in your current plan.",
+    "plan": "See plans"
+  },
+  "who": {
+    "title": "Who can see the moved pages?",
+    "L1": "Only me",
+    "L1note": "You can open them to the team in one step after checking.",
+    "L3": "Everyone in the workspace",
+    "L3note": "All members can see them right away."
+  },
+  "move": {
+    "title": "Moving your content",
+    "progress": "{{done}} of {{total}}",
+    "stop": "Stop here"
+  },
+  "failed": {
+    "title": "The move is paused",
+    "reconnect": "The Notion connection ended. Reconnect to continue where it stopped.",
+    "wait": "You can continue where it stopped. Items already moved won't be created twice.",
+    "reconnectBtn": "Reconnect and continue",
+    "retryBtn": "Continue"
+  },
+  "res": {
+    "title": "Everything you chose was moved",
+    "titleMiss": "Moved — {{n}} left out",
+    "picked": "Chosen",
+    "moved": "Moved",
+    "page": "Pages",
+    "table": "Tables",
+    "rows": "Table rows",
+    "file": "Files",
+    "already": "{{n}} moved earlier",
+    "seeMissing": "See what's missing",
+    "seeMoved": "See what moved",
+    "retry": "Try the missing ones again",
+    "linksKept": "{{n}} pages you edited in the meantime keep their Notion links.",
+    "open": "Open documents",
+    "private": "{{n}} moved pages are still visible only to you.",
+    "privateSecret": "{{n}} that look like they contain a password stay visible only to you.",
+    "share": "Open to the team",
+    "disconnected": "Notion is disconnected.",
+    "stillConnected": "Notion stays connected for 24 hours so you can retry what's missing."
+  },
+  "undo": {
+    "title": "Undoing the move",
+    "btn": "Undo the whole move"
+  },
+  "undone": {
+    "title": "The move was undone",
+    "body": "{{n}} items are in Trash. You can restore them within 30 days.",
+    "kept": "{{n}} items edited since, or used elsewhere, were kept."
+  },
+  "ask": {
+    "undo": {
+      "title": "Undo the whole move?",
+      "body": "The pages, tables and files from this move go to Trash. Pages edited since are kept. Notion is not affected.",
+      "ok": "Undo"
+    },
+    "share-team": {
+      "title": "Open to the whole team?",
+      "body": "All workspace members will be able to see the {{n}} moved pages and the images and files in them. Pages that look like they contain a password are left out.",
+      "ok": "Open to the team"
+    },
+    "stop": {
+      "title": "Cancel this move?",
+      "body": "We clear the list and disconnect Notion. Notion is not affected.",
+      "bodyMoving": "What has moved so far stays, and Notion is disconnected.",
+      "ok": "Cancel this move"
+    }
+  },
+  "why": {
+    "toggle": "Toggles become open text",
+    "callout": "Callouts become quote blocks",
+    "columns": "Columns stack top to bottom",
+    "equation": "Equations become text",
+    "embed": "Embeds and videos become links",
+    "synced": "Synced blocks become copies in place",
+    "subpages": "Subpages become links inside the page",
+    "relation": "Table relations become names as text",
+    "formula": "Formulas become their current value",
+    "people": "People become names as text",
+    "date_text": "Dates with a range or time become text",
+    "rows_capped": "Only the first 5,000 rows of a table",
+    "unsupported_blocks": "Blocks Notion doesn't share (buttons etc.) are left out",
+    "no_access": "Notion doesn't open it (such as linked views)",
+    "file_too_large": "Larger than your plan's limit per file",
+    "file_type": "File type not accepted (such as programs)",
+    "file_gone": "The file can't be downloaded from Notion",
+    "download_failed": "The download was interrupted",
+    "storage_full": "Not enough storage",
+    "secret_new": "What looks like a password was added after the estimate — check it, then try the missing ones again",
+    "internal": "Something went wrong while moving",
+    "not_moved": "Not moved yet because it stopped",
+    "removed": "Deleted after the move"
+  }
+}

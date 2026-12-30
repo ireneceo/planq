@@ -6,6 +6,7 @@
 //   들어가기·만들기 뒤에는 문서 이동 — 모드 판정(탭 셸 진입)이 워크스페이스 수를 다시 보게 한다.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
+import NotionMove from '../../components/Landing/NotionMove';
 import { startNextOf } from '../../utils/welcomeGate';
 import { FIRST_PATH } from '../../utils/firstGate';
 import { useTranslation } from 'react-i18next';
@@ -450,6 +451,7 @@ const WelcomePage: React.FC = () => {
         {listReady && (native ? <>{nativeCard}{joinCard}</> : (
           <>
             {createCard}
+            {!startNext && <NotionMove place="welcome" pending={!hasWorkspace} />}
             {showJoin ? joinCard : (
               <FoldBtn type="button" onClick={() => setJoinOpen(true)} data-testid="welcome-join-open">{t('join.fold')}</FoldBtn>
             )}

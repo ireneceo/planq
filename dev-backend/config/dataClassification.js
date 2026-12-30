@@ -28,6 +28,8 @@ const COLUMNS = {
   'external_connections.access_token_encrypted': enc('S1a', 'encryption'),
   'external_connections.refresh_token_encrypted': enc('S1a', 'encryption'),
   'external_connections.password_encrypted': enc('S1a', 'encryption'),
+  'import_jobs.access_token_encrypted': enc('S1a', 'encryption'),
+  'import_jobs.refresh_token_encrypted': enc('S1a', 'encryption'),
   'business_cloud_tokens.access_token': enc('S1a', 'encryption', { legacyPlain: /^(ya29\.|1\/\/)/ }),
   'business_cloud_tokens.refresh_token': enc('S1a', 'encryption', { legacyPlain: /^(ya29\.|1\/\/)/ }),
   'businesses.stripe_secret_enc': enc('S1a', 'encryption'),

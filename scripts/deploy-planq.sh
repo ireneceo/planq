@@ -629,6 +629,9 @@ sync_database() {
   # 무료 «내 업무 점검» 결과 표 work_check_snapshots(2026-12-11 · docs/diagnosis/WORK_CHECK_DESIGN.md) — ★ sync-database **앞**(Fable 완료 검증 FAIL 실측):
   #   sync 가 models/WorkCheckSnapshot.js 로 먼저 만들면 FK CASCADE·인덱스 없는 표가 된다(member_roles 와 같은 계열). 스크립트는 빠진 FK·인덱스를 채우기도 한다(이중 방어).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-work-check.js 2>&1 | tail -4"
+  # 2026-12-30 이사 도우미 — import_jobs·import_items(멱등). ★ sync-database **앞** — sync 가 먼저 만들면 «활성 이사 하나» 생성 칸·FK 가 빠진다.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-import-jobs.js 2>&1 | tail -4" \
+    || error "이사 도우미 표 만들기 실패 — node scripts/migrate-import-jobs.js"
   # 2026-12-17 채팅 «비밀값으로 보내기» — message_secrets 표(멱등). ★ sync-database.js 앞 — 모델 sync 가 먼저 만들면
   #   FK(CASCADE) 4개가 빠져 방을 지워도 암호문이 남는다(Fable 완료 검증 1차 FAIL). 늦게 돌아도 스크립트가 빠진 FK 를 채운다.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-message-secrets.js 2>&1 | grep -E 'migrate-message-secrets' | tail -3" \

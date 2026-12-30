@@ -1304,6 +1304,7 @@ router.post('/editor-image', authenticateToken, (req, res, next) => {
           where: {
             business_id: businessId, content_hash: hash, deleted_at: null,
             file_path: { [Op.like]: '%editor-images%' },
+            vlevel: level,   // 공개 범위가 다른 줄과 파일명을 나눠 쓰지 않는다(services/editorImage.storeEditorImage 와 같은 까닭)
           },
           order: [['id', 'ASC']],
         });

@@ -795,6 +795,7 @@ app.use('/api/diagnosis', require('./routes/diagnosis'));   // #426 무료 업�
 app.use('/api/onboarding-events', require('./routes/stuck').events);   // 첫날 기록 (docs/FIRST_DAY_DESIGN.md §8)
 app.use('/api/stuck', require('./routes/stuck').stuck);                // «여기서 막히셨나요?» §7
 app.use('/api/work-check', require('./routes/work_check'));   // 무료 «내 업무 점검» (2026-12-11, docs/diagnosis/WORK_CHECK_DESIGN.md) — 로그인 멤버 본인 것만
+app.use('/api/notion-import', require('./routes/notion_import'));   // 이사 도우미 — 노션에서 옮기기 (docs/NOTION_IMPORT_DESIGN.md)
 app.use('/api', require('./routes/kb'));
 app.use('/api/weekly-reviews', require('./routes/weekly_reviews'));
 // 통합 공유 — entity 무관 발송 (사이클 N+4 5차)
@@ -1065,6 +1066,8 @@ require('./services/driveCache').initDriveCacheSweep();
 const exportJobWorker = require('./services/exportJobWorker');
 setInterval(() => { exportJobWorker.runExportJobTick().catch(e => console.warn('[exportJobWorker]', e.message)); }, 30 * 1000);
 setInterval(() => { exportJobWorker.cleanupExpiredExports().catch(() => {}); }, 6 * 60 * 60 * 1000);
+// 이사 도우미 — 노션에서 옮기기 일꾼 (docs/NOTION_IMPORT_DESIGN.md)
+require('./services/notionImport/worker').init();
 
 // 청구서 발송 — 죽은 'sending' 정리. 발송 도중 프로세스가 재시작되면 상태가 영원히
 // '보내는 중' 으로 남고, 화면에는 그것이 무한 로딩과 구별되지 않는다.

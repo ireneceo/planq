@@ -3237,5 +3237,11 @@
     "empty": "Please write one line.",
     "rate": "Please try again in a little while.",
     "failed": "Couldn't send it. Please try again shortly."
+  },
+  "notionMove": {
+    "line": "Already using Notion? We find what you have, count it, and move it for you.",
+    "linePending": "Already using Notion? You can move it right after you create your workspace.",
+    "btn": "Move from Notion",
+    "note": "Pages, tables and files move over. Comments, page history and permissions do not. Your Notion is never deleted."
   }
 }

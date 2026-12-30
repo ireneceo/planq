@@ -3,6 +3,7 @@
 import styled, { css } from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { PublicLink as Link } from './PublicLink';
+import NotionMove from './NotionMove';
 import { Reveal } from './Reveal';
 import { Section, Container, SectionTag, SectionTitle, SectionDesc } from './homeParts';
 import { compareLinks } from '../../pages/Landing/compareLinks';
@@ -39,6 +40,7 @@ export default function HomeCompare() {
             <CompareMoreLink key={slug} to={`/compare/${slug}`}>{t(`comparePages.${key}.short`)} →</CompareMoreLink>
           ))}
         </CompareMore>
+        <NotionMove place="compare" />
       </Container>
     </Section>
   );

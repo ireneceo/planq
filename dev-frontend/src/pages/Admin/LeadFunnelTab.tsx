@@ -7,6 +7,8 @@ import { Link } from 'react-router-dom';
 import { apiFetch } from '../../contexts/AuthContext';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { mapApiError } from '../../utils/apiError';
+import ImportFunnelCard from './ImportFunnelCard';
+import { Card, CardTitle, Grid, Note, Scroll } from './funnelShell';
 import { StartCallEngineNote } from './AdminStartCallPanel';
 
 interface Step { n: number; base: number; open: number; rate: number | null }
@@ -121,25 +123,15 @@ const LeadFunnelTab: React.FC = () => {
         </Scroll>
         <Note>{T('channelNote', { count: data.channels.visitor_days })}</Note>
       </Card>
+      <ImportFunnelCard />
     </div>
   );
 };
 export default LeadFunnelTab;
 
-const Card = styled.section`background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; min-width: 0;`;
-const CardTitle = styled.h3`margin: 0 0 8px; font-size: 0.8125rem; font-weight: 700; color: #0F172A;`;
 const Stuck = styled.div`font-size: 1.125rem; font-weight: 700; color: #0F172A; margin-bottom: 4px;`;
 const Line = styled.div<{ $warn?: boolean }>`font-size: 0.8125rem; line-height: 1.6; color: ${(p) => (p.$warn ? '#B91C1C' : '#334155')}; a { color: #0D9488; font-weight: 600; }`;
-const Note = styled.p`margin: 0 0 14px; font-size: 0.75rem; color: #64748B; line-height: 1.6;`;
 const Err = styled.div`margin-bottom: 12px; font-size: 0.8125rem; color: #B91C1C;`;
 const Dim = styled.div`padding: 40px 0; text-align: center; color: #94A3B8; font-size: 0.8125rem;`;
 const Soft = styled.span`font-size: 0.75rem; font-weight: 400; color: #64748B;`;
-const Scroll = styled.div`overflow-x: auto; margin-bottom: 8px;`;
-const Grid = styled.table`
-  width: 100%; border-collapse: collapse; font-size: 0.8125rem; color: #0F172A; font-variant-numeric: tabular-nums;
-  th, td { padding: 7px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid #F1F5F9; }
-  thead th { font-size: 0.75rem; font-weight: 600; color: #64748B; }
-  th:first-child { text-align: left; position: sticky; left: 0; background: #FFFFFF; font-weight: 500; color: #334155; }
-  td { font-weight: 600; }
-`;
 const HeadCell = styled.th`&&& { padding-top: 14px; font-weight: 700; color: #0F766E; }`;

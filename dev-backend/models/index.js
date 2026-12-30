@@ -241,6 +241,8 @@ const EmailAccountFolder = require('./EmailAccountFolder'); // 업체 보낸편�
 const MailAutoAck = require('./MailAutoAck'); // 받은 메일 «접수 확인» 자동 회신 장부 (2026-12-11)
 const DailyBriefSend = require('./DailyBriefSend'); // 매일 아침 요약 알림 장부 (2026-12-14)
 const OnboardingEvent = require('./OnboardingEvent'); // 첫날 기록 (2026-12-29)
+const ImportJob = require('./ImportJob'); // 이사 도우미 (2026-12-30)
+const ImportItem = require('./ImportItem');
 const TaskSource = require('./TaskSource'); // 붙여 넣은 부탁의 원문 (2026-12-29)
 const TaskPendingAssign = require('./TaskPendingAssign'); // 초대를 수락하면 넘겨줄 할 일 (2026-12-30)
 const WorkCheckSnapshot = require('./WorkCheckSnapshot'); // 무료 «내 업무 점검» 결과 (2026-12-11)
@@ -955,7 +957,7 @@ module.exports = {
   EmailAccountFolder,
   MailAutoAck,
   DailyBriefSend,
-  WorkCheckSnapshot, OnboardingEvent, TaskSource, TaskPendingAssign,
+  WorkCheckSnapshot, OnboardingEvent, ImportJob, ImportItem, TaskSource, TaskPendingAssign,
   // Q docs
   DocumentTemplate,
   Document,

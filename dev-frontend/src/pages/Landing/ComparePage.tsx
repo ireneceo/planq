@@ -10,6 +10,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, SubHero, Eyebrow, Title, Sub, Group, GroupTitle, SmallCard, SmallName, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
+import NotionMove from '../../components/Landing/NotionMove';
 import { compareKey, compareLinks } from './compareLinks';
 
 const ROWS = ['clients', 'chat', 'tasks', 'docs', 'invoice', 'meeting', 'price', 'region'] as const;
@@ -108,6 +109,7 @@ const ComparePage: React.FC = () => {
           <CtaTitle>{t('comparePages.cta.title')}</CtaTitle>
           <CtaSub>{t('comparePages.cta.sub')}</CtaSub>
           <CtaBtn to="/register" data-testid="compare-cta">{t('comparePages.cta.btn')}</CtaBtn>
+          <NotionMove place="compare" dark />
         </Container>
       </CtaBand>
     </LandingLayout>

@@ -20,7 +20,7 @@ export function isWelcomeAllowedPath(pathname: string): boolean {
 // «시작 목적지» — 마케팅 입구가 가입을 거쳐 데려갈 앱 경로(2026-12-11 무료 «내 업무 점검», docs/diagnosis/WORK_CHECK_DESIGN.md §13).
 //   이 목록의 경로로 가입하면 보통 가입처럼 전환으로 세고(«시작하기» 를 지난다), 워크스페이스를 만든 뒤 그 경로로 간다.
 //   서버 routes/oauth/finish.js SIGNUP_START_PATHS 와 같은 목록이다 — 하나를 늘리면 둘 다.
-export const SIGNUP_START_PATHS = ['/work-check'];
+export const SIGNUP_START_PATHS = ['/work-check', '/import/notion'];
 
 export function isSignupStartPath(p: string | null | undefined): boolean {
   return !!p && SIGNUP_START_PATHS.includes(p);

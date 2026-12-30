@@ -87,6 +87,10 @@ router.post('/', visitLimiter, async (req, res) => {
     // 순방문자 표식 — IP·브라우저는 해시에만 쓰고 버린다. 비밀은 저장하지 않으므로 날이 바뀌면 이어지지 않는다.
     const visitorHash = () => crypto.createHash('sha256').update(`${process.env.JWT_SECRET || 'planq'}:${date}:${req.ip}:${ua}`).digest('hex').slice(0, 32);
     // 광고 랜딩에서 한 일(머묾·버튼) — 방문으로 세지 않는다. 광고로 들어온 /for/ 화면 · 정해진 이름만(services/adTouch.recordAdEvent)
+    if (b.ev === 'import_click') {   // [노션에서 옮기기] 누름 — 어느 자리에서인지만(services/onboardingEvents 사전)
+      await require('../services/onboardingEvents').recordOnboardingEvent({ kind: 'import_click', surface: 'web', meta: { place: b.place, v: visitorHash() } });
+      return res.status(204).end();
+    }
     if (b.ev !== undefined) {
       const eu = adChannel.cleanUtm(b.u);
       if (adTouch.AD_EVENTS.includes(b.ev) && adTouch.isAdLandingPath(p) && adChannel.classify({ utm: eu, clickKind: b.c }).paid) {
@@ -148,6 +152,11 @@ router.post('/signup-source', authenticateToken, perUserLimiter('signup-source',
 // 상담·가입 깔때기 — 숫자·정의는 services/leadFunnel 한 곳(월요일 요약과 같은 함수)
 router.get('/admin/funnel', authenticateToken, requireRole('platform_admin'), async (req, res, next) => {
   try { return successResponse(res, await require('../services/leadFunnel').funnel()); } catch (e) { return next(e); }
+});
+
+// 노션에서 옮기기 — 단계별 사람 수(services/importFunnel)
+router.get('/admin/import-funnel', authenticateToken, requireRole('platform_admin'), async (req, res, next) => {
+  try { return successResponse(res, await require('../services/importFunnel').importFunnel()); } catch (e) { return next(e); }
 });
 
 router.get('/admin', authenticateToken, requireRole('platform_admin'), async (req, res, next) => {

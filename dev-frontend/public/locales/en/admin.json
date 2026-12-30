@@ -637,6 +637,29 @@
   "landingVisits": {
     "tabVisits": "Visits",
     "tabFunnel": "Funnel",
+    "importFunnel": {
+      "loadFailed": "Couldn't load the Notion move numbers.",
+      "title": "Move from Notion — people in the last {{days}} days",
+      "step": {
+        "click": "Clicked the button",
+        "view": "Opened the page",
+        "connected": "Connected Notion",
+        "estimate_view": "Saw the estimate",
+        "move": "Started moving",
+        "done": "Finished"
+      },
+      "people": "People",
+      "times": "Times",
+      "places": "Where they clicked",
+      "place": {
+        "home": "Home",
+        "pricing": "Pricing",
+        "compare": "Comparison",
+        "welcome": "After sign-up",
+        "first": "End of day one"
+      },
+      "note": "Clicks before sign-in are counted per day (another day counts again). Our staff and test accounts are excluded."
+    },
     "funnel": {
       "note": "Numbers are companies (people); only visits are page views. Rates appear once the base reaches 10. First request counts sign-ups older than 7 days, week 2 older than 14 days, paid older than {{days}} days. Internal and invited accounts are excluded.",
       "stuckTitle": "Stuck step, last 8 weeks",

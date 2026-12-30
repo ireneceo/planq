@@ -53,7 +53,7 @@ function failLogin(req, res, reason, { native, provider = 'google' } = {}) {
 }
 
 // 가입 뒤 갈 «시작 목적지» — 화면 dev-frontend/src/utils/welcomeGate.ts SIGNUP_START_PATHS 와 같은 목록
-const SIGNUP_START_PATHS = new Set(['/work-check']);
+const SIGNUP_START_PATHS = new Set(['/work-check', '/import/notion']);
 
 /**
  * 외부 로그인(구글·애플)으로 **새 계정**을 만든다 — 세 길(가입 화면 · 초대 링크 · 끼움 화면 «새 계정 만들기»)이 같이 쓴다.

@@ -194,6 +194,7 @@ const LandingEnterprise = lazyRetry(() => import('./pages/Landing/EnterprisePage
 const LandingService = lazyRetry(() => import('./pages/Landing/ServicePage'));
 const LandingDiagnosis = lazyRetry(() => import('./pages/Landing/DiagnosisPage'));
 const LandingWorkCheck = lazyRetry(() => import('./pages/Landing/WorkCheckLandingPage'));
+const NotionImportPage = lazyRetry(() => import('./pages/Import/NotionImportPage'));
 const WorkCheckPage = lazyRetry(() => import('./pages/WorkCheck/WorkCheckPage'));
 const LandingAbout = lazyRetry(() => import('./pages/Landing/AboutPage'));
 const LandingContact = lazyRetry(() => import('./pages/Landing/ContactPage'));
@@ -685,6 +686,12 @@ function ShellApp() {
         {/* 기존 /billing URL 은 /bills 로 흡수 (북마크 호환) */}
 
         {/* 무료 «내 업무 점검» (2026-12-11, docs/diagnosis/WORK_CHECK_DESIGN.md) — 워크스페이스 멤버 본인 것만 */}
+        {/* 이사 도우미 — 노션에서 옮기기 (2026-12-30, docs/NOTION_IMPORT_DESIGN.md) */}
+        <Route path="/import/notion" element={
+          <ProtectedRoute requiredRole={['business_owner', 'business_member']}>
+            <MainLayout><NotionImportPage /></MainLayout>
+          </ProtectedRoute>
+        } />
         <Route path="/work-check" element={
           <ProtectedRoute requiredRole={['business_owner', 'business_member']}>
             <MainLayout><WorkCheckPage /></MainLayout>

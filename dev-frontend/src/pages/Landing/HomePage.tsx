@@ -7,6 +7,7 @@ import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled, { keyframes } from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import HomeCompare from '../../components/Landing/HomeCompare';
+import NotionMove from '../../components/Landing/NotionMove';
 import { START_CALL_URL } from '../../config/startCall';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import HomeBragGrid from '../../components/Landing/HomeBragGrid';
@@ -74,6 +75,7 @@ const HomePage: React.FC = () => {
               </HeroVideoBtn>
             )}
           </HeroSubRow>
+          <NotionMove place="home" dark />
         </HeroInner>
         <HeroStage alt={t('featuresPage.q.talk.shotAlt')} />
       </Hero>

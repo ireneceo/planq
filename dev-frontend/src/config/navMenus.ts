@@ -241,6 +241,7 @@ const EXTRA_PAGE_LABELS: Array<[string, string]> = [
   ['/whats-new', 'nav.whatsNew'],
   ['/notifications', 'nav.notifications'],
   ['/me/work-settings', 'nav.myWorkEnv'],
+  ['/import/notion', 'nav.notionImport'],
   ['/signatures/received', 'nav.signatures'],
   ['/access-requests', 'nav.accessRequests'],
   ['/signatures/sent', 'nav.signatures'],

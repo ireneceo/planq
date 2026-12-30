@@ -45,6 +45,7 @@ const ProfilePage = lazyRetry(() => import('../pages/Profile/ProfilePage'));
 const ProfileIntegrationsPage = lazyRetry(() => import('../pages/Profile/ProfileIntegrationsPage'));
 const MyWorkSettingsPage = lazyRetry(() => import('../pages/Profile/MyWorkSettingsPage'));
 const MailPage = lazyRetry(() => import('../pages/QMail/MailPage'));
+const NotionImportPage = lazyRetry(() => import('../pages/Import/NotionImportPage'));
 const WorkCheckPage = lazyRetry(() => import('../pages/WorkCheck/WorkCheckPage'));
 const SalePage = lazyRetry(() => import('../pages/QSale/SalePage'));
 const SaleDetailPage = lazyRetry(() => import('../pages/QSale/SaleDetailPage'));
@@ -137,6 +138,7 @@ export const APP_ROUTES: AppRouteDef[] = [
   { path: '/me/cards', roles: STAFF, element: <MyCardsPage /> },
   { path: '/settings', roles: STAFF, element: <WorkspaceSettingsPage /> },
   { path: '/settings/:tab', roles: STAFF, element: <WorkspaceSettingsPage /> },
+  { path: '/import/notion', roles: BIZ, element: <NotionImportPage /> },   // 이사 도우미 (2026-12-30)
   { path: '/work-check', roles: BIZ, element: <WorkCheckPage /> },
   { path: '/mail', roles: BIZ, element: <MailPage /> },
   { path: '/sale', roles: BIZ, element: <SalePage /> },

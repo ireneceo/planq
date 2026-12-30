@@ -17,6 +17,13 @@ const KINDS = {
   delegate_sent: {},
   plan_view: {},
   stuck_sent: { screen: oneOf(SCREENS) },
+  // 이사 도우미(docs/NOTION_IMPORT_DESIGN.md §10) — 로그인 전 누름은 user_id 가 없어 하루짜리 방문 표식(v)으로 사람을 센다
+  import_click: { place: oneOf(['home', 'pricing', 'compare', 'welcome', 'first']), v: (x) => (/^[0-9a-f]{32}$/.test(x) ? x : undefined) },
+  import_view: {},
+  import_connected: {},
+  import_estimate_view: {},
+  import_move: {},
+  import_done: {},
 };
 const KEEP_DAYS = 365;
 

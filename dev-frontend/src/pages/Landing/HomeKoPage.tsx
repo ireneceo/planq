@@ -9,6 +9,7 @@ import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import { HeroStage, darkRevealCss, useDarkReveal } from '../../components/Landing/homeMotion';
 import { FillCta, CtaSecondary } from '../../components/Landing/homeParts';
 import { KoScenes, KoWhat, KoStart, KoProfit, KoExamples, KoOwnCase, KoStories, KoFaq, KoMaker } from '../../components/Landing/homeKoSections';
+import NotionMove from '../../components/Landing/NotionMove';
 import { START_CALL_URL } from '../../config/startCall';
 
 const HomeKoPage: React.FC = () => {
@@ -28,6 +29,7 @@ const HomeKoPage: React.FC = () => {
             <OutlineCta to={START_CALL_URL} data-testid="home-hero-call">{t('homeKo.hero.secondary')}</OutlineCta>
           </CtaRow>
           <HeroNote>{t('homeKo.hero.note')}</HeroNote>
+          <NotionMove place="home" dark />
         </HeroInner>
         <HeroStage alt={t('homeKo.hero.shotAlt')}>
           <picture>
