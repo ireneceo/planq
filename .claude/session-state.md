@@ -1,3 +1,7 @@
+- ✅ [Opus] 도움말 문 4곳 + 서명 문서 열람 안내 (방 f9867a75 · 2026-12-30) — [검증 전] 묶음 검증 대기 · Fable 안 씀(화면·문구, 권한 판정 그대로) · 운영 반영: 다음 배포 때
+  도움말: 여는 함수 한 곳 utils/cueAsk openHelp · 탭 줄 «?»(관리자 범위 제외) · HelpDot variant="pill"(대시보드·확인 필요) · 통합 검색(components/Common/GlobalSearchHelp — 글자마다 서버 검색 안 부름)
+  서명: «특정 멤버» 문서도 요청이 살아 있거나 끝나면 대표·관리자가 본다(D47 예외 그대로) — 창 설명만 맞게. 확인용 문서 dev 21075·21076(ws 6)
+
 - ✅ [Opus] 첨부 사진 마무리 (방 901e3c6e · 2026-12-30 · 다시 꺼낸 일) — [검증 전] 묶음 검증 대기 · Fable 안 씀(화면 동선) · 운영 반영: 다음 배포 때
   안드로이드 앱 카메라: 12-27 빌드 155(main 07e18ea)에 1eda3d227 이 들어 있음 확인 → Play 올리기는 카드 todomy5nakzi(1/11 뒤)
   문의·피드백: 1MB 넘는 사진은 거절 대신 줄여 담음(utils/shrinkImage · hooks/useFeedbackImages) · 안드로이드 앱에서 명함·사업자등록증·Cue 질문에 [사진 찍기](hooks/usePhotoSource)
