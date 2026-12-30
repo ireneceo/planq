@@ -536,7 +536,8 @@ const MailPage: React.FC = () => {
   const autoFolderDone = useRef(false);
   useEffect(() => {
     if (autoFolderDone.current) return;
-    if (sp.get('folder')) { autoFolderDone.current = true; return; }   // URL 로 명시했으면 건드리지 않음
+    // URL 로 명시했거나, 메일을 바로 연 것이면 건드리지 않음 — setFolder 는 thread 를 지워 방금 연 메일을 닫는다(칸 맞추기는 위 folderSyncedFor 가 한다)
+    if (sp.get('folder') || sp.get('thread')) { autoFolderDone.current = true; return; }
     const counts = folderCounts;
     if (counts.reply_needed === 0 && counts.uncertain === 0) return;   // 아직 카운트 로딩 전
     autoFolderDone.current = true;
