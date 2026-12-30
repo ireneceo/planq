@@ -61,6 +61,7 @@ import EmptyState from '../../components/Common/EmptyState';
 import AiActionButton from '../../components/Common/AiActionButton';
 import ComposeAiRow from './ComposeAiRow';
 import MailAiBar from './MailAiBar';
+import ReplyAddressBar from './ReplyAddressBar';
 import SignatureBadge from './SignatureBadge';
 import ThreadMessages from './ThreadMessages';
 import { makePendingMessage, nextTempId, insertPending, removePending, replacePending } from './optimisticOutbound';
@@ -110,12 +111,9 @@ import {
   ComposerActions,
   KeepNeededRow,
   ComposerError, AiWorkingLine, AiDot,
-  ComposerFrom,
+  AttachCueRow,
+  CueBarSlot,
   ComposerHint,
-  ReplyAddrLabel,
-  ReplyModeRow,
-  ReplyToRow,
-  ReplyToGrow,
   AddrAddRow,
   CtrlBtn,
   CtxBackdrop,
@@ -149,7 +147,6 @@ import {
   AddressBannerClose,
   FolderTab,
   FolderTabs,
-  FromLbl,
   FromManage,
   FromSelect,
   FwdAttachHint,
@@ -2340,6 +2337,29 @@ const MailPage: React.FC = () => {
     return out;
   }, [accounts, cAliases, t]);
   const composeFromValue = `${cAccountId || accounts[0]?.id || 0}:${cFromAliasId || 0}`;
+  // 답장이 실제로 나갈 주소의 글자 — 접힌 요약 줄과 펼친 선택 칸이 같은 값을 쓴다
+  const replyFromLabel = (() => {
+    if (!detail) return '';
+    const withName = (n: string | null | undefined, e: string) =>
+      (n && String(n).trim()) ? `${n} <${e}>` : e;
+    if (fromAliasId) {
+      const a = aliases.find(x => x.id === fromAliasId);
+      return a ? withName(a.display_name, a.email) : '';
+    }
+    if (fromAliasId === null) {
+      const e = outgoingFrom || receivedAt || detail.account?.email || '';
+      const a = aliases.find(x => String(x.email).toLowerCase() === String(e).toLowerCase());
+      if (a) return withName(a.display_name, a.email);
+      return withName(detail.account?.display_name, e);
+    }
+    return withName(detail.account?.display_name, detail.account?.email || '');
+  })();
+  // 이 대화에서 본 이름 — 접힌 줄이 «강호제» 처럼 이름으로 읽히게
+  const replyNames = useMemo(() => {
+    const out: Record<string, string> = {};
+    for (const m of detail?.messages || []) if (m.direction === 'inbound' && m.from_email && m.from_name) out[m.from_email.toLowerCase()] = m.from_name;
+    return out;
+  }, [detail?.messages]);
   // 답장 «보내는 사람» — 이 메일이 온 메일함(+별칭)을 맨 위에, 그다음 **내가 쓸 수 있는 다른 메일함 전부**(+별칭).
   //   여태 이 메일이 온 메일함 것만 나와서, 개인 메일함으로 온 메일은 회사 메일로 답할 길이 없었다(Irene 2026-11-04).
   //   값은 새 메일과 같은 `계정id:별칭id`(0 = 메일함 주소).
@@ -2988,8 +3008,8 @@ const MailPage: React.FC = () => {
                   />
                 </ComposeField>
                 <AddrAddRow>
-                  <CcField testId="compose-cc" value={cCc} onChange={(next) => { setCCc(next); }} suggestions={toSuggestions} />
-                  <CcField testId="compose-bcc" kind="bcc" value={cBcc} onChange={(next) => { setCBcc(next); }} suggestions={toSuggestions} />
+                  <CcField testId="compose-cc" variant="inline" value={cCc} onChange={(next) => { setCCc(next); }} suggestions={toSuggestions} />
+                  <CcField testId="compose-bcc" kind="bcc" variant="inline" value={cBcc} onChange={(next) => { setCBcc(next); }} suggestions={toSuggestions} />
                 </AddrAddRow>
                 <ComposeField data-pq-editor-hide="">
                   <ComposeLabel>{t('compose.subject', { defaultValue: '제목' }) as string}</ComposeLabel>
@@ -2997,6 +3017,7 @@ const MailPage: React.FC = () => {
                 </ComposeField>
                 {/* 첨부는 받는 사람·제목 바로 아래, 본문 위 — 2026-12-15 Irene «메일에서 파일첨부하면 아래로 가버려서 헷갈려».
                     맨 아래(본문·전달 원문·서명 다음)에 있어 본문이 길수록 화면 밖으로 밀렸다. 전달 원본 첨부 안내도 같은 자리에. */}
+                <AttachCueRow>
                 <ComposeAttachSlot data-pq-editor-hide="" data-testid="mail-compose-attach">
                   <AttachmentField collapsible businessId={businessId} uploads={cUploads} onUploadsChange={(u) => { setCUploads(u); }} existingFileIds={cFileIds} onExistingFileIdsChange={(ids) => { setCFileIds(ids); }} />
                   {fwdFromMsgId && fwdAttachCount > 0 && (
@@ -3004,7 +3025,7 @@ const MailPage: React.FC = () => {
                   )}
                 </ComposeAttachSlot>
                 {/* #221 — 새 메일도 AI 로 쓴다. 생성 결과도 임시저장된다(글마다 따로라 다른 초안을 덮지 않는다). */}
-                <ComposeAiRow
+                <CueBarSlot><ComposeAiRow
                   businessId={businessId}
                   to={cTo}
                   subject={cSubject}
@@ -3015,7 +3036,8 @@ const MailPage: React.FC = () => {
                   onError={setCError}
                   accountId={cAccountId}
                   fromAliasId={cFromAliasId}
-                />
+                /></CueBarSlot>
+                </AttachCueRow>
                 <RichEditor value={cBody} onChange={(v: string) => { setCBody(v); }} toolbar placeholder={t('compose.bodyPh', { defaultValue: '메일 내용을 입력하세요…' }) as string} uploadUrl={businessId ? `/api/files/${businessId}` : undefined}
                   privateInline={inlineIsPrivate(cAccountId)}
                   /* 본문에 끌어놓거나 붙여넣은 이미지 아닌 파일은 위 첨부 칸으로 — 그림은 본문 미리보기로 들어간다 */
@@ -3417,9 +3439,17 @@ const MailPage: React.FC = () => {
                   </ReplyBar>
                 ) : (
                   <Composer ref={replyComposerRef} onKeyDown={onComposerKeyDown} data-testid="mail-reply-composer">
-                    {(
-                      <ComposerFrom>
-                        <FromLbl>{t('reply.from', { defaultValue: '보내는 사람' }) as string}</FromLbl>
+                    {/* 주소 칸은 한 줄로 접어 둔다 — 누르면 펼침(2026-12-30, ReplyAddressBar 머리말). 받는 사람은 «보낸 사람에게만 / 전체 답장» 이
+                        채우고 사람이 고칠 수 있다(2026-11-13). */}
+                    <ReplyAddressBar
+                      to={replyTo} onTo={setReplyTo} cc={replyCc} onCc={setReplyCc} bcc={replyBcc} onBcc={setReplyBcc}
+                      suggestions={toSuggestions} names={replyNames} disabled={sending}
+                      mode={replyMode} onMode={applyReplyMode} allAvailable={replyAllAvailable} allCount={replyAllCount}
+                      fromLabel={replyAccountId && replyAccountId !== detail.account?.id
+                        ? (replyFromOptions.find(o => o.value === `${replyAccountId}:${fromAliasId || 0}`)?.label || accounts.find(a => a.id === replyAccountId)?.email || '')
+                        : replyFromLabel}
+                      tail={<FocusBlockToggle on={replyFocus.on} onToggle={replyFocus.toggle} testId="mail-reply-focus-toggle" />}
+                      fromField={<>
                         <FromSelect>
                           <PlanQSelect
                             size="sm"
@@ -3431,21 +3461,7 @@ const MailPage: React.FC = () => {
                               value: `${detail.account?.id || 0}:${fromAliasId ?? 0}`,
                               // 미지정(null)이면 **서버가 실제로 쓸 주소**를 보여준다 — 화면과 실발송이 어긋나면
                               //   그 자체가 사고다. 아직 못 받았으면 받은 주소, 그것도 없으면 계정 주소.
-                              label: (() => {
-                                const withName = (n: string | null | undefined, e: string) =>
-                                  (n && String(n).trim()) ? `${n} <${e}>` : e;
-                                if (fromAliasId) {
-                                  const a = aliases.find(x => x.id === fromAliasId);
-                                  return a ? withName(a.display_name, a.email) : '';
-                                }
-                                if (fromAliasId === null) {
-                                  const e = outgoingFrom || receivedAt || detail.account?.email || '';
-                                  const a = aliases.find(x => String(x.email).toLowerCase() === String(e).toLowerCase());
-                                  if (a) return withName(a.display_name, a.email);
-                                  return withName(detail.account?.display_name, e);
-                                }
-                                return withName(detail.account?.display_name, detail.account?.email || '');
-                              })(),
+                              label: replyFromLabel,
                             }}
                             onChange={(opt) => {
                               const v = (opt as { value?: string } | null)?.value;
@@ -3468,40 +3484,12 @@ const MailPage: React.FC = () => {
                             {t('reply.addAlias', { defaultValue: '보내는 주소 추가' }) as string}
                           </FromManage>
                         ) : null}
-                        <FocusBlockToggle on={replyFocus.on} onToggle={replyFocus.toggle} testId="mail-reply-focus-toggle" />
-                      </ComposerFrom>
-                    )}
+                      </>}
+                    />
                     {recvGuard.willMiss && recvGuard.notice}
                     {recvGuard.dialog}
-                    {/* 받는 사람 — «보낸 사람에게만 / 전체 답장» 이 채우고 사람이 고칠 수 있다(2026-11-13, Irene
-                        «참조까지 넣어서 모두에게 가게 할지 그냥 당사자에게만 답장할지 선택»). 옛 화면은 고칠 수 없는 글자 한 줄이었다. */}
-                    {replyAllAvailable && (
-                      <ReplyModeRow data-pq-editor-hide="">
-                        <ReplyAddrLabel as="span">{t('reply.modeLabel', { defaultValue: '답장 범위' }) as string}</ReplyAddrLabel>
-                        <SegmentedToggle role="radiogroup" aria-label={t('reply.modeLabel', { defaultValue: '답장 범위' }) as string}>
-                          <SegmentedBtn type="button" role="radio" aria-checked={replyMode === 'sender'} $active={replyMode === 'sender'}
-                            data-testid="reply-mode-sender" disabled={sending} onClick={() => applyReplyMode('sender')}>
-                            {t('reply.modeSender', { defaultValue: '보낸 사람에게만' }) as string}
-                          </SegmentedBtn>
-                          <SegmentedBtn type="button" role="radio" aria-checked={replyMode === 'all'} $active={replyMode === 'all'}
-                            data-testid="reply-mode-all" disabled={sending} onClick={() => applyReplyMode('all')}
-                            title={t('reply.modeAllHint', { defaultValue: '받은 메일의 받는 사람·참조에 있던 사람도 함께 받아요' }) as string}>
-                            {t('reply.modeAll', { n: replyAllCount, defaultValue: '전체 답장 ({{n}}명)' }) as string}
-                          </SegmentedBtn>
-                        </SegmentedToggle>
-                      </ReplyModeRow>
-                    )}
-                    <ReplyToRow data-pq-editor-hide="">
-                      <ReplyAddrLabel>{t('reply.to', { defaultValue: '받는 사람' }) as string}</ReplyAddrLabel>
-                      <ReplyToGrow>
-                        <RecipientInput data-testid="reply-to" value={replyTo} onChange={setReplyTo} placeholder="name@example.com" suggestions={toSuggestions} disabled={sending} />
-                      </ReplyToGrow>
-                    </ReplyToRow>
-                    <AddrAddRow>
-                      <CcField testId="reply-cc" variant="inline" value={replyCc} onChange={setReplyCc} suggestions={toSuggestions} disabled={sending} />
-                      <CcField testId="reply-bcc" kind="bcc" variant="inline" value={replyBcc} onChange={setReplyBcc} suggestions={toSuggestions} disabled={sending} />
-                    </AddrAddRow>
                     {/* 첨부는 받는 사람 아래, 본문 위 — 새 메일과 같은 자리(2026-12-15). */}
+                    <AttachCueRow>
                     <ComposeAttachSlot data-pq-editor-hide="" data-testid="mail-reply-attach">
                       <AttachmentField
                         collapsible
@@ -3523,6 +3511,7 @@ const MailPage: React.FC = () => {
                     {/* AI 요청 바 — 쓰는 자리 바로 위, 답장창이 열려 있으면 늘 보인다(2026-10-12 Irene: «처음부터 요청을
                         남기는 방식도 필요» · «다시 생성할 때 입력 위치가 애매» · «엔터로 넘어가게»). 입력과 실행이 한 줄이다.
                         규칙은 aiSuggest 그대로 — 초안 없음+빈 요청 = 알아서 작성 / 초안 있음+빈 요청 = 막음(#262) / 요청 = 반영. */}
+                    <CueBarSlot>
                     <MailAiBar
                       testId="mail-reply-ai-bar" cueAction="email_reply"
                       inputRef={aiInstructionRef}
@@ -3541,6 +3530,8 @@ const MailPage: React.FC = () => {
                         ? t('reply.aiDraft', { defaultValue: 'Cue 초안' })
                         : t('reply.aiRefine', { defaultValue: 'Cue 다듬기' })) as string}
                     />
+                    </CueBarSlot>
+                    </AttachCueRow>
                     {aiBusy && (
                       <AiWorkingLine role="status" data-testid="mail-ai-working">
                         <AiDot aria-hidden />
@@ -3556,6 +3547,7 @@ const MailPage: React.FC = () => {
                       value={replyHtml}
                       onChange={setReplyHtml}
                       toolbar
+                      minHeight={96}   /* 원문을 보면서 쓰게 낮게 시작한다 — 글이 길어지면 늘어난다(2026-12-30) */
                       placeholder={t('reply.placeholder', { defaultValue: '답장 내용을 입력하세요…' }) as string}
                       /* #378 — Q info·Q Task 와 **같은 주소**를 쓴다. 발송 직전 emailImageEmbed 가
                          CID 첨부로 바꾼다(URL 을 그대로 내보내면 영구 공개된다). */
@@ -3596,18 +3588,6 @@ const MailPage: React.FC = () => {
                         )}
                       </DraftStatusLine>
                     )}
-                    {/* 임시 답변 — 보내도 답변 필요에 남긴다. 기본 꺼짐(위 keepReplyNeeded 주석). */}
-                    <KeepNeededRow>
-                      <input
-                        type="checkbox" id="mail-keep-reply-needed"
-                        checked={keepReplyNeeded}
-                        onChange={(e) => setKeepReplyNeeded(e.target.checked)}
-                        disabled={sending}
-                      />
-                      <label htmlFor="mail-keep-reply-needed">
-                        {t('reply.keepNeeded', { defaultValue: '보낸 뒤에도 “답변 필요” 에 남겨두기 (임시 답변)' }) as string}
-                      </label>
-                    </KeepNeededRow>
                     <ComposerActions>
                       <ActionButton tone="primary" size="md" loading={sending} onClick={() => recvGuard.guardSend(sendReply)}>
                         {t('reply.send', { defaultValue: '보내기' }) as string}
@@ -3617,6 +3597,18 @@ const MailPage: React.FC = () => {
                       <ActionButton tone="secondary" size="md" onClick={() => { void sendPendingDraft(replyPendingRef); setReplyOpen(false); }} disabled={sending}>
                         {t('reply.cancel', { defaultValue: '취소' }) as string}
                       </ActionButton>
+                      {/* 임시 답변 — 보내도 답변 필요에 남긴다. 기본 꺼짐(위 keepReplyNeeded 주석). */}
+                      <KeepNeededRow>
+                        <input
+                          type="checkbox" id="mail-keep-reply-needed"
+                          checked={keepReplyNeeded}
+                          onChange={(e) => setKeepReplyNeeded(e.target.checked)}
+                          disabled={sending}
+                        />
+                        <label htmlFor="mail-keep-reply-needed" title={t('reply.keepNeededHint', { defaultValue: '보낸 뒤에도 이 메일을 “답변 필요” 에 남겨 둬요' }) as string}>
+                          {t('reply.keepNeeded', { defaultValue: '답변 필요에 남겨두기 (임시 답변)' }) as string}
+                        </label>
+                      </KeepNeededRow>
                       <ComposerHint>{t('reply.shortcut', { defaultValue: '⌘/Ctrl + Enter 로 보내기' }) as string}</ComposerHint>
                     </ComposerActions>
                   </Composer>

@@ -195,3 +195,8 @@ paths:
 - **새 시스템 메일을 만들면** `SECRET_TEMPLATES`/`OPEN_TEMPLATES` 중 하나에 적는다. **제목에 코드를 넣지 않는다**(발송 기록·폰 알림에 남는다). 메일 원문을 푸는 곳을 새로 만들지 않는다. 가드 `--category=mailsecret`.
 - 공용 메일함 주소(별칭 포함)가 누군가의 로그인 이메일이면 «볼 수 있는 사람» 칸이 늘 알리고, 볼 사람을 늘릴 때 확인창을 띄운다(`services/mailLoginOwner.js`). 막지는 않는다.
 - 회귀 `node dev-backend/scripts/checks/mail-secret-redact.js`(`--mutate=off` 는 빨강이어야 한다) · 옛 저장분 `scripts/purge-stored-secret-mail.js`(기본 세기만, 운영 `--apply` 는 Irene 승인).
+
+> **답장창은 «원문을 보면서 쓰는 칸» 이다 (2026-12-30, Irene *"메일 내용을 보면서 답장을 쓸 수가 없어 … 필요할 때 열면 되는데 다 입력란이 되어 있어서"*)** —
+>   주소 칸은 `ReplyAddressBar` 한 줄로 접혀 있고 누르면 펼친다. 받는 사람이 비었거나 형식이 틀리면 저절로 펼치고, 참조·숨은참조는 접힌 줄에 수를 적는다(숨긴 주소로 모르고 보내지 않게).
+>   첨부 단추와 Cue 바는 한 줄(`AttachCueRow`), «Cue N회» 는 바 안. 메일 머리는 보낸 사람 한 줄 + 주소 한 줄(`MessageAddrLine`, ▾ 로 전부) — 칸 폭(`MSG_HEAD_NARROW`)으로 가른다.
+>   답장창에 늘 보이는 줄을 새로 더하지 않는다 — 데스크탑 글칸 앞 94px(전엔 310). 새 줄이 필요하면 접힌 칸이나 버튼 줄 안으로.

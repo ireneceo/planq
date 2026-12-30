@@ -9,7 +9,7 @@
 // 예전엔 회색 입력칸은 본문 아래, [AI 초안 다시 생성] 은 맨 아래 버튼 줄에 있어 둘이 떨어져 있었다.
 // 표시 전용 — 무엇을 보낼지(초안 유무·빈 요청 규칙)는 부르는 쪽이 정한다.
 import { useLayoutEffect, useRef } from 'react';
-import { BarRow, Sparkle, Field, SendBtn, SubHint } from '../../components/Common/cueBarShell';
+import { BarRow, Sparkle, Field, SendBtn } from '../../components/Common/cueBarShell';
 import { isEnterAction } from '../../utils/imeKey';
 import CueHint from '../../components/Common/CueHint';
 import type { CueUnit } from '../../hooks/useCueCost';
@@ -51,7 +51,7 @@ export default function MailAiBar({
   }, [value]);
 
   const canSend = !busy && !disabled && (allowEmpty || !!value.trim());
-  return (<>
+  return (
     <BarRow $active={!!value || busy} data-testid={testId}>
       <Sparkle aria-hidden>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z" /></svg>
@@ -76,6 +76,8 @@ export default function MailAiBar({
         placeholder={placeholder}
         aria-label={ariaLabel}
       />
+      {/* «Cue N회» 는 바 안 — 아래 줄로 두면 본문 칸이 그만큼 밀린다(2026-12-30). 표시는 늘 보인다(D92). */}
+      {(cueAction || cueUnit) && <CueHint action={cueAction} unit={cueUnit} testId={testId ? `${testId}-cost` : undefined} />}
       <SendBtn type="button" onClick={onSubmit} disabled={!canSend} aria-label={sendLabel} title={sendLabel}>
         {busy ? (
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
@@ -88,6 +90,5 @@ export default function MailAiBar({
         )}
       </SendBtn>
     </BarRow>
-    {(cueAction || cueUnit) && <SubHint><CueHint action={cueAction} unit={cueUnit} testId={testId ? `${testId}-cost` : undefined} /></SubHint>}
-  </>);
+  );
 }

@@ -370,7 +370,7 @@
     "aiInstructionRequired": "이미 초안이 있어요. 어떻게 고칠지 위 Cue 요청란에 적어 주세요.",
     "aliasHelp": "고객이 {{addr}} 로 보낸 메일이라 답장도 이 주소에서 나가요.",
     "aiEchoed": "받은 메일을 되풀이하는 초안만 나왔어요. 어떤 답을 보내고 싶은지 위 Cue 요청란에 적어 주세요.",
-    "keepNeeded": "보낸 뒤에도 “답변 필요” 에 남겨두기 (임시 답변)",
+    "keepNeeded": "답변 필요에 남겨두기 (임시 답변)",
     "aiWorking": "Cue 가 답장 초안을 쓰는 중이에요…",
     "aiSlow": "Cue 가 아직 쓰고 있어요. 조금 더 걸릴 수 있습니다 — 그냥 직접 쓰셔도 됩니다.",
     "aiEmpty": "Cue 가 이번엔 초안을 만들지 못했어요. 다시 시도하거나 위 Cue 요청란에 요청을 적어 주세요.",
@@ -398,7 +398,11 @@
     "modeAll": "전체 답장 ({{n}}명)",
     "modeAllHint": "받은 메일의 받는 사람·참조에 있던 사람도 함께 받아요",
     "toRequired": "받는 사람을 넣어 주세요",
-    "toInvalid": "받는 사람 주소 형식을 확인해 주세요: {{list}}"
+    "toInvalid": "받는 사람 주소 형식을 확인해 주세요: {{list}}",
+    "addrEdit": "받는 사람 · 보내는 사람",
+    "ccCount": "참조 {{n}}",
+    "bccCount": "숨은참조 {{n}}",
+    "keepNeededHint": "보낸 뒤에도 이 메일을 “답변 필요” 에 남겨 둬요"
   },
   "errors": {
     "loadList": "인박스 로딩 실패",
@@ -650,7 +654,11 @@
     "zoomOut": "작게 보기",
     "zoomReset": "원래 크기로",
     "ccAddr": "참조",
-    "bccAddr": "숨은참조"
+    "bccAddr": "숨은참조",
+    "addrsRest": "외 {{n}}",
+    "addrsCount": "{{n}}명",
+    "addrsMore": "주소 모두 보기",
+    "addrsLess": "주소 접기"
   },
   "bulk": {
     "markAllRead": "모두 읽음",

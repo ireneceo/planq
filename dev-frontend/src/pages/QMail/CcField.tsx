@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import RecipientInput, { type RecipientSuggestion } from './RecipientInput';
+import { ADDR_LABEL_W } from './MailPage.styles';
 import { mediaPhone } from '../../theme/breakpoints';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -72,7 +73,7 @@ const Wrap = styled.div<{ $inline: boolean }>`
   align-items: ${(p) => (p.$inline ? 'center' : 'stretch')};
 `;
 const Label = styled.label`
-  font-size: 0.75rem; font-weight: 600; color: #64748B; flex-shrink: 0;
+  font-size: 0.75rem; font-weight: 600; color: #64748B; flex-shrink: 0; min-width: ${ADDR_LABEL_W}px;
 `;
 const Grow = styled.div`
   flex: 1; min-width: 0;

@@ -370,7 +370,7 @@
     "aiInstructionRequired": "You already have a draft. Tell Cue how to revise it in the Cue request box above.",
     "aliasHelp": "The customer wrote to {{addr}}, so your reply goes out from that address too.",
     "aiEchoed": "The draft only repeated the email you received. Tell Cue what you want to say in the Cue request box above.",
-    "keepNeeded": "Keep in “Reply needed” after sending (holding reply)",
+    "keepNeeded": "Keep in Reply needed (holding reply)",
     "aiWorking": "Cue is drafting your reply…",
     "aiSlow": "Cue is still writing. This can take a little longer — you can also just write it yourself.",
     "aiEmpty": "Cue could not produce a draft this time. Try again, or tell it what you want in the Cue request box above.",
@@ -398,7 +398,11 @@
     "modeAll": "Reply all ({{n}})",
     "modeAllHint": "Everyone on To and Cc of the received mail also gets it",
     "toRequired": "Add a recipient",
-    "toInvalid": "Check the recipient address: {{list}}"
+    "toInvalid": "Check the recipient address: {{list}}",
+    "addrEdit": "Recipients · sender",
+    "ccCount": "Cc {{n}}",
+    "bccCount": "Bcc {{n}}",
+    "keepNeededHint": "Keeps this mail in “Reply needed” after you send"
   },
   "errors": {
     "loadList": "Failed to load inbox",
@@ -650,7 +654,11 @@
     "zoomOut": "Zoom out",
     "zoomReset": "Reset zoom",
     "ccAddr": "Cc",
-    "bccAddr": "Bcc"
+    "bccAddr": "Bcc",
+    "addrsRest": "+{{n}}",
+    "addrsCount": "{{n}}",
+    "addrsMore": "Show all addresses",
+    "addrsLess": "Hide addresses"
   },
   "bulk": {
     "markAllRead": "Mark all read",

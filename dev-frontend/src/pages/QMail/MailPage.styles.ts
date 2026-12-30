@@ -301,15 +301,19 @@ export const ComposeFull = styled.div`
   background: #fff;
 `;
 export const ComposeBody = styled.div`
-  padding: 16px 20px; overflow-y: auto;
-  display: flex; flex-direction: column; gap: 12px;
+  padding: 14px 20px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 8px;
   flex: 1; min-height: 0;
 `;
+/** 주소 칸 앞 라벨 폭 — 보내는 사람·받는 사람·참조·제목이 같은 줄에서 시작하게 */
+export const ADDR_LABEL_W = 64;
+/* 2026-12-30 — 라벨을 칸 위에서 앞으로(칸마다 한 줄을 더 먹었다). 답장창의 주소 칸과 같은 모양이다. */
 export const ComposeField = styled.div`
-  display: flex; flex-direction: column; gap: 4px;
+  display: flex; align-items: center; gap: 8px;
+  & > *:not(label) { flex: 1; min-width: 0; }
 `;
 export const ComposeLabel = styled.label`
-  font-size: 0.75rem; font-weight: 600; color: #64748B;
+  font-size: 0.75rem; font-weight: 600; color: #64748B; flex-shrink: 0; min-width: ${ADDR_LABEL_W}px;
 `;
 export const ComposeInput = styled.input`
   height: 40px; padding: 0 12px;
@@ -527,8 +531,8 @@ export const PromoteErrTag = styled.span`
 // 아래 여백 10px — HTML 메일 본문(iframe)은 자기 여백이 0 이라 없으면 버튼 줄 바로 밑에 붙는다(2026-10-22).
 export const TransBar = styled.div`
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  margin: 8px 0 10px;
-  ${mediaPhone} { gap: 6px; margin: 6px 0 8px; }
+  margin: 4px 0 10px;
+  ${mediaPhone} { gap: 6px; margin: 2px 0 8px; }
 `;
 export const TransSelect = styled.select`
   height: 28px; padding: 0 6px; border: 1px solid #E2E8F0; border-radius: 6px;
@@ -753,30 +757,36 @@ export const MessageCard = styled.div<{ $outbound: boolean }>`
   padding-bottom: 12px;
   &:last-child { border-bottom: none; padding-bottom: 0; }
 `;
+/** 메일 머리 칸이 이 폭 이하이면 두 줄 배치(①보낸 사람·시간 ②받은 주소·아이콘) — 화면 폭이 아니라 칸 폭으로 가른다 */
+export const MSG_HEAD_NARROW = 480;
 export const MessageHeader = styled.div<{ $clickable?: boolean }>`
-  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
-  padding: 16px 0 8px;
+  /* 2026-12-30 (Irene: "이 영역이 너무 쓸데없이 높아 … 3행이 되는 경우가 일반적이야") — 보낸 사람·주소가 글자로 이어져
+     좁은 칸에서 주소마다 줄이 갈렸다. 이제 보낸 사람 한 줄 + 주소 한 줄이고 넘치면 말줄임, 펼치기는 MessageAddrLine.
+     (2026-09-09 «한자씩 엔터쳐지니 이상하고» 의 원인이던 줄바꿈 자체가 없다.) */
+  container-type: inline-size;
+  padding: 10px 0 4px;
   background: transparent;
-  /* ★ 2026-09-09 (Irene: "메일 보낸 사람, 받은 주소 부분이 데스탑에서 한줄이다가 반응형에 따라
-     바로 떨어져야지 한자씩 엔터쳐지니 이상하고", "좁아지면 보낸 주소 받은 주소 아래로 먼저
-     떨어져야지 계속 1행이다가 모바일에서는 레이아웃도 나가버려.")
-     원인: wrap 이 없고 좌측 칸에 flex-basis·min-width 가 없었다. 우측 액션만 flex-shrink:0 이라
-     좁아지면 **좌측이 min-content 까지 짜부라졌고**, 메일 주소는 끊을 자리가 없어 한 글자씩 쌓였다.
-     → 줄로 감기게 한다. 좌측은 flex-basis 를 주어 "들어가면 한 줄, 안 들어가면 통째로 다음 줄"
-       (memory feedback_flex_wrap_basis_not_content — 감김은 basis 로 정한다, content 로 정하면 안 된다). */
-  flex-wrap: wrap;
   ${p => p.$clickable && `
     cursor: pointer;
     &:hover { background: #F8FAFC; }
     &:focus-visible { outline: 2px solid #F43F5E; outline-offset: -2px; border-radius: 6px; }
   `}
 `;
-export const MsgHeaderRight = styled.div`
-  display: flex; align-items: center; gap: 10px; flex-shrink: 0;
-  /* 좁아지면 **통째로** 다음 줄로 내려가 오른쪽에 붙는다(버튼을 짜부라뜨리지 않는다).
-     안에서 또 감기는 것도 허용 — 액션이 5개라 한 줄에 다 안 들어가는 폭이 있다. */
-  margin-left: auto;
-  @media (max-width: 640px) { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+export const MsgHead = styled.div`
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px;
+  @container (max-width: ${MSG_HEAD_NARROW}px) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+`;
+/* 넓은 칸에서는 두 묶음이 풀려(contents) 보낸 사람·시간·아이콘이 한 줄, 주소가 다음 줄이다 */
+export const MsgHeadRow = styled.div`
+  display: contents;
+  @container (max-width: ${MSG_HEAD_NARROW}px) { display: flex; align-items: center; gap: 8px; min-width: 0; }
+`;
+export const MsgHeadMeta = styled.div`
+  order: 2; display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+`;
+export const MsgHeadTools = styled.div`
+  order: 3; display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-left: auto;
+  @container (max-width: ${MSG_HEAD_NARROW}px) { gap: 0; }
 `;
 
 // 접힌 메시지의 한 줄 미리보기 (#262 M2) — 스레드를 열면 최신만 펼쳐지고 과거는 이 줄로 남는다.
@@ -854,13 +864,17 @@ export const MsgIconBtn = styled.button<{ $tone?: 'ok' | 'err' }>`
   &:focus-visible { outline: 2px solid #14B8A6; outline-offset: -2px; }
 `;
 export const MessageFrom = styled.div`
+  order: 1; flex: 1 1 0; min-width: 0;
+  display: flex; align-items: center; gap: 4px;
   font-size: 0.8125rem; font-weight: 600; color: #0F172A;
-  /* 280px 이상 남으면 같은 줄, 모자라면 이 칸이 한 줄을 통째로 쓰고 액션이 아래로 내려간다. */
-  flex: 1 1 280px;
-  min-width: 0;
-  /* 긴 주소는 **단어 단위로** 끊는다. 이 속성이 없으면 끊을 자리가 없는 주소가 칸을 밀어
-     가로 스크롤(모바일 좌우 흔들림)을 만든다. anywhere 는 마지막 보루다. */
-  overflow-wrap: anywhere;
+  white-space: nowrap; overflow: hidden;
+`;
+export const SenderName = styled.span`flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;`;
+/* 꺾쇠와 주소가 떨어지지 않게 한 묶음 — 주소 메뉴 버튼이 스스로 줄어들며 말줄임한다 */
+export const SenderAddr = styled.span`
+  display: flex; flex: 0 1 auto; min-width: 0;
+  & > span { min-width: 0; }
+  & > span > button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 `;
 export const MessageTime = styled.div`
   font-size: 0.6875rem; color: #94A3B8;
@@ -956,7 +970,7 @@ export const ReplyBar = styled.div`
   padding: 0; border: none; background: transparent;
 `;
 export const Composer = styled.div`
-  display: flex; flex-direction: column; gap: 10px;
+  display: flex; flex-direction: column; gap: 8px;
   /* ★ 에디터는 좌우 풀 폭 (Irene 2026-08-24 "에디터는 그냥 좌우 풀로 넣어야 하는 거 아니야?").
      메일 본문은 넓게 쓰는 영역인데 컴포저 여백에 눌려 있었다. 에디터만 DetailFooter 여백을 되민다. */
   & > .pq-rich-editor { margin-left: -24px; margin-right: -24px; border-radius: 0; border-left: 0; border-right: 0; }
@@ -967,10 +981,7 @@ export const ComposerTo = styled.div`
 `;
 /* 답장 받는 사람 줄 · 답장 범위 줄 · 참조/숨은참조 «추가» 줄 (2026-11-13) — 라벨은 CcField 와 같은 글자(0.75rem/600) */
 export const ReplyAddrLabel = styled.label`
-  font-size: 0.75rem; font-weight: 600; color: #64748B; flex-shrink: 0;
-`;
-export const ReplyModeRow = styled.div`
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 0.75rem; font-weight: 600; color: #64748B; flex-shrink: 0; min-width: ${ADDR_LABEL_W}px;
 `;
 export const ReplyToRow = styled.div`
   display: flex; align-items: center; gap: 8px;
@@ -1015,13 +1026,12 @@ export const ComposerError = styled.div`
 //   본문이 길어지면 이 줄이 화면 밖으로 밀려 보내기 버튼을 찾을 수 없었다 — 버튼을 못 찾으면
 //   기능이 없는 것과 같다. 스크롤 컨테이너 바닥에 붙여 항상 보이게 한다.
 //   배경을 불투명하게 깔지 않으면 본문이 버튼 뒤로 비쳐 지저분해진다.
-/* 임시 답변 체크줄 — 보내기 바로 위. 터치 타겟 확보(40px) + 라벨 클릭으로도 토글. */
+/* 임시 답변 체크 — 보내기 버튼 줄 안(2026-12-30, 따로 한 줄 40px 을 먹었다). 줄이 좁으면 아래로 감긴다. 라벨 클릭으로도 토글. */
 export const KeepNeededRow = styled.div`
-  display: flex; align-items: center; gap: 8px;
-  min-height: 40px; padding: 2px 0;
-  font-size: 0.8125rem; color: #475569;
-  /* 네이티브 체크박스 — 크기를 손으로 적지 않는다(장식 높이가 UISPEC 래칫을 올린다).
-     누르는 면적은 이 줄 전체(40px)와 라벨이 맡는다. */
+  display: flex; align-items: center; gap: 6px;
+  min-height: 40px; margin-left: 4px;
+  font-size: 0.75rem; color: #475569;
+  /* 네이티브 체크박스 — 크기를 손으로 적지 않는다(장식 높이가 UISPEC 래칫을 올린다). */
   input { accent-color: #0D9488; cursor: pointer; }
   label { cursor: pointer; line-height: 1.5; }
 `;
@@ -1029,7 +1039,7 @@ export const KeepNeededRow = styled.div`
 export const ComposerActions = styled.div`
   display: flex; align-items: center; justify-content: flex-start; gap: 8px;
   flex-wrap: wrap;
-  position: sticky; z-index: 4;
+  position: sticky; z-index: 6;   /* 편집기 도구줄(5)보다 위 — 첨부를 펼쳐 칸이 길어지면 도구줄이 보내기 버튼을 덮었다 */
   /* ★ 2026-10-20 (Irene: "하단 버튼 아래에 빈 공간이 있어서 뒷 내용이 보여") — sticky 의 기준선은
      스크롤 상자의 콘텐츠 박스라 bottom 0 이면 DetailFooter 아래 padding(14px) 만큼 위에서 멈춘다.
      그 틈으로 본문이 지나가 비쳤다. 위쪽 --pq-sticky-top 과 같은 방식으로 padding 만큼 음수를 준다.
@@ -1123,7 +1133,7 @@ export const ComposerFrom = styled.div`
   display: flex; align-items: center; gap: 8px;
   @media (max-width: 640px) { flex-wrap: wrap; row-gap: 6px; }
 `;
-export const FromLbl = styled.span`font-size: 0.75rem; color: #64748B; flex-shrink: 0;`;
+export const FromLbl = styled.span`font-size: 0.75rem; font-weight: 600; color: #64748B; flex-shrink: 0; min-width: ${ADDR_LABEL_W}px;`;
 export const FromSelect = styled.div`
   flex: 1; min-width: 0; max-width: 320px;
   @media (max-width: 640px) { flex: 1 1 calc(100% - 120px); max-width: none; }
@@ -1134,21 +1144,6 @@ export const HandledBadge = styled.span`
   display: inline-flex; align-items: center;
   border-radius: 999px; background: #F1F5F9; color: #94A3B8;
   font-size: 0.6875rem; font-weight: 700; line-height: 1;
-`;
-// 받은 주소 — 발신자와 **같은 줄**에 인라인으로 붙는다.
-//   Irene 2026-09-06: "아래 주소랑 전체보기 전달도 나오니까 실제로 4행이나 내용을 못보는 영역이야."
-//   옛 구조는 block 이라 메시지마다 한 줄을 더 먹었다. 좁으면 자연스럽게 다음 줄로 감긴다.
-export const MessageTo = styled.span`
-  display: inline; margin-left: 8px;
-  font-size: 0.6875rem; color: #94A3B8; font-weight: 500;
-  &::before { content: '·'; margin-right: 8px; color: #CBD5E1; }
-  /* 폰 — "받은 주소" 는 **자기 줄**로 내린다. 보낸 사람과 한 줄에 이어 붙이면 둘 다 잘린다.
-     자기 줄이 되면 가운뎃점 구분자는 뜻이 없으므로 같이 없앤다. */
-  @media (max-width: 640px) {
-    display: block; margin-left: 0; margin-top: 2px;
-    overflow-wrap: anywhere;
-    &::before { content: none; margin-right: 0; }
-  }
 `;
 // 보내는 주소가 하나뿐일 때 — 설정으로 가는 길
 export const FromManage = styled.button`
@@ -1335,3 +1330,13 @@ export const ImpersonationNote = styled(SpamProviderNote)`
 export const ComposeAttachSlot = styled.div`
   display: flex; flex-direction: column; gap: 8px;
 `;
+/* 첨부 단추 + Cue 요청 바 한 줄 (2026-12-30) — 둘 다 본문 바로 위 자리를 지키되 줄을 나눠 쓴다.
+   첨부를 펼쳤거나 붙은 파일이 있으면 첨부가 한 줄을 다 쓰고, 칸이 좁으면(폰) Cue 바가 다음 줄로 감긴다. */
+export const AttachCueRow = styled.div`
+  display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px;
+  & > ${ComposeAttachSlot} { flex: 0 0 auto; max-width: 100%; }
+  & > ${ComposeAttachSlot} > div { display: flex; flex-direction: column; flex: 1; }
+  & > ${ComposeAttachSlot} [data-testid='attach-toggle'] { flex: 1 0 auto; }
+  & > ${ComposeAttachSlot}:has([aria-expanded='true'], [data-testid='attach-chips']) { flex: 1 0 100%; min-width: 0; }
+`;
+export const CueBarSlot = styled.div`flex: 1 1 260px; min-width: 0;`;

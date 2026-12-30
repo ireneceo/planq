@@ -29,12 +29,13 @@ import VisuallyHidden from '../../components/Common/VisuallyHidden';
 import { apiFetch } from '../../contexts/AuthContext';
 import { renderTextWithLinks as linkify } from '../../utils/linkify';
 import { copyMailBody, useMailBodySelectionScope } from './useMailBodyCopy';
+import MessageAddrLine from './MessageAddrLine';
 import MailMessageBody from './MailMessageBody';
 import AddressMenu from '../../components/Mail/AddressMenu';   // #261 주소 클릭 메뉴
 import { buildMailSrcDoc, type QuoteFoldLabels } from './mailSrcDoc';
 import { openMailWindow } from './openMailWindow';
 import {
-  MessageCard, MessageHeader, MessageFrom, MessageTo, MsgHeaderRight, MsgCollapsedPreview, MsgChevron,
+  MessageCard, MessageHeader, MessageFrom, SenderName, SenderAddr, MsgHead, MsgHeadRow, MsgHeadMeta, MsgHeadTools, MsgCollapsedPreview, MsgChevron,
   MessageTime, MsgIconBtn, DeliveryChip, MessageBodyText,
   TransBar, TransSelect, TransBtn, TransLoading, TransErr, TransBody, TransHead,
 } from './MailPage.styles';
@@ -141,11 +142,12 @@ export default function ThreadMessages(p: Props) {
     const addr = m.from_email || accountEmail;
     const via = viaAgentLabel(m);
     const viaNode = via ? <ViaAgentMark data-testid="mail-sent-via-agent">{via}</ViaAgentMark> : null;
-    if (!addressActions || !addr) return <>{label}{viaNode}</>;
+    if (!addressActions || !addr) return <><SenderName title={label}>{label}</SenderName>{viaNode}</>;
     const name = label.slice(0, Math.max(0, label.lastIndexOf('<'))).trim();
     return (
       <>
-        {name ? `${name} ` : ''}{'<'}
+        {name && <SenderName title={name}>{name}</SenderName>}
+        <SenderAddr title={addr}>{'<'}
         <AddressMenu
           email={addr}
           businessId={businessId}
@@ -153,7 +155,7 @@ export default function ThreadMessages(p: Props) {
           onCompose={addressActions.onCompose}
           onSaveClient={addressActions.onSaveClient}
         />
-        {'>'}
+        {'>'}</SenderAddr>
         {viaNode}
       </>
     );
@@ -276,6 +278,7 @@ export default function ThreadMessages(p: Props) {
             $clickable={collapsible}
             onClick={collapsible ? () => toggleMsg(m.id) : undefined}
           >
+            <MsgHead><MsgHeadRow>
             <MessageFrom
               role={collapsible ? 'button' : undefined}
               tabIndex={collapsible ? 0 : undefined}
@@ -289,9 +292,9 @@ export default function ThreadMessages(p: Props) {
                   // #261 — 발신 주소는 누르면 무엇이든 할 수 있어야 한다(모아보기·복사·새 메일·고객 저장·차단).
                   //   주소 자체가 진입점이 아니면 사람을 기준으로 메일을 되찾을 방법이 없다.
                   <>
-                    {m.from_name ? `${m.from_name} ` : ''}
+                    {m.from_name && <SenderName title={m.from_name}>{m.from_name}</SenderName>}
                     {m.from_email && addressActions ? (
-                      <>
+                      <SenderAddr title={m.from_email}>
                         {'<'}
                         <AddressMenu
                           email={m.from_email}
@@ -305,33 +308,12 @@ export default function ThreadMessages(p: Props) {
                           onBlock={addressActions.onBlock}
                         />
                         {'>'}
-                      </>
-                    ) : `<${m.from_email || ''}>`}
+                      </SenderAddr>
+                    ) : <SenderName>{`<${m.from_email || ''}>`}</SenderName>}
                   </>
                 )}
-              {/* 어느 주소로 온 메일인지 — 여러 도메인을 한 메일함으로 받으면 이게 없으면 답장 주소를 알 수 없다 */}
-              {toAddrList(m.to_emails).length > 0 && (
-                <MessageTo>
-                  {/* 보낸 메일은 «받은 주소» 가 아니라 받는 사람이다 — 같은 글자를 쓰면 우리가 받은 주소로 읽힌다 */}
-                  {(m.direction === 'outbound'
-                    ? t('detail.toAddrOut', { defaultValue: '받는 사람' })
-                    : t('detail.toAddr', { defaultValue: '받은 주소' })) as string}: {renderAddrs(toAddrList(m.to_emails))}
-                </MessageTo>
-              )}
-              {/* 참조(CC) — 누가 같이 받았는지(2026-11-12 Irene «메일에 참조가 없오»). 데이터는 늘 있었는데 화면에 안 그렸다 */}
-              {toAddrList(m.cc_emails).length > 0 && (
-                <MessageTo data-testid="mail-msg-cc">
-                  {t('detail.ccAddr', { defaultValue: '참조' }) as string}: {renderAddrs(toAddrList(m.cc_emails))}
-                </MessageTo>
-              )}
-              {/* 숨은참조 — 우리가 보낸 메일만. 받는 사람은 못 보지만 보낸 쪽(팀)은 누구에게 몰래 갔는지 알아야 한다 */}
-              {m.direction === 'outbound' && toAddrList(m.bcc_emails).length > 0 && (
-                <MessageTo data-testid="mail-msg-bcc">
-                  {t('detail.bccAddr', { defaultValue: '숨은참조' }) as string}: {renderAddrs(toAddrList(m.bcc_emails))}
-                </MessageTo>
-              )}
             </MessageFrom>
-            <MsgHeaderRight>
+            <MsgHeadMeta>
               {/* #272 — "접힌상태랑 아닌 상태 구별 안되고 글자가 잘리는 것처럼 보여버려".
                   아이콘 하나로 상태를 말한다(Gmail 관례). aria-expanded 는 위 MessageFrom 이 이미 갖고 있어
                   여기서는 장식으로 두고 스크린리더에는 숨긴다 — 같은 상태를 두 번 읽지 않게. */}
@@ -350,6 +332,18 @@ export default function ThreadMessages(p: Props) {
                 </DeliveryChip>
               )}
               <MessageTime>{formatTimeAgo(m.sent_at)}</MessageTime>
+            </MsgHeadMeta>
+            </MsgHeadRow><MsgHeadRow>
+              {/* 어느 주소로 온 메일인지(여러 도메인을 한 메일함으로 받으면 이게 없으면 답장 주소를 알 수 없다) · 누가 같이 받았는지.
+                  보낸 메일은 «받은 주소» 가 아니라 받는 사람이다. 숨은참조는 우리가 보낸 메일만 — 보낸 쪽(팀)은 누구에게 몰래 갔는지 알아야 한다. */}
+              <MessageAddrLine t={t} renderAddrs={renderAddrs} parts={[
+                { key: 'to', list: toAddrList(m.to_emails), label: (m.direction === 'outbound'
+                  ? t('detail.toAddrOut', { defaultValue: '받는 사람' })
+                  : t('detail.toAddr', { defaultValue: '받은 주소' })) as string },
+                { key: 'cc', list: toAddrList(m.cc_emails), testId: 'mail-msg-cc', label: t('detail.ccAddr', { defaultValue: '참조' }) as string },
+                { key: 'bcc', list: m.direction === 'outbound' ? toAddrList(m.bcc_emails) : [], testId: 'mail-msg-bcc', label: t('detail.bccAddr', { defaultValue: '숨은참조' }) as string },
+              ]} />
+            <MsgHeadTools>
               {/* 헤더 클릭 = 접기/펼치기라, 안쪽 버튼은 전파를 끊어야 한다 */}
               {/* 운영 #260 — 본문만 화면 전체로. 목록·상세가 좁아 답답하다는 지적. */}
               {/* ★ 2026-08-24 (Irene) — "전체보기는 웹 미리보기처럼 새 창으로 열려야지."
@@ -461,7 +455,8 @@ export default function ThreadMessages(p: Props) {
                   </svg>
                 </MsgIconBtn>
               )}
-            </MsgHeaderRight>
+            </MsgHeadTools>
+            </MsgHeadRow></MsgHead>
           </MessageHeader>
           {/* 접힌 메시지 — 한 줄 미리보기만. 클릭하면 펼쳐진다. */}
           {!open && (
