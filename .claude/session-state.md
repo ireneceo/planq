@@ -2371,7 +2371,8 @@
 ### ✅ Q note 미팅 준비 1단계 (방 d71f140a · 2026-12-14 · 커밋 0e219f98d · [Opus] 구현 · [Fable] 설계 DESIGN-READY → 완료 검증 1차 FAIL → 2차 PASS)
 - 기획 `docs/QNOTE_MEETING_PREP_DESIGN.md` · 규칙 `.claude/rules/qnote.md` «미팅 준비» · 판정 기록 `docs/FABLE_GATE_QUEUE.md` 맨 위.
 - 운영 반영: 다음 배포 때(q-note SQLite 새 표·칸은 시작 때 저절로 · 마이그레이션 없음).
-- 다음 할 일(2단계): 목록 줄 «메모 n» 배지 · Q sale·프로젝트 진입 미리 채우기 · Fable 비차단(세션 삭제 시 업로드 파일 디스크 잔존 · 권한 회수 뒤 색인 청크).
+- ✅ 2단계 (2026-12-30 · 커밋 cb182fa32 · [Opus] · Fable 미검증(자체 검증 — 화면·기존 소속 확인 재사용)): 목록 줄 «준비 메모 n» · Q sale 고객 상세/우측 패널 ⋯ «상담 노트 준비»(고객 붙임·제목 «○○ 상담») · 일정 «미팅 정리» 에 일정 프로젝트/한 곳 고객 · 새 노트 창 선택을 음성 노트에도. 서버 실호출 7/7 · 카나리 qnoteprep 0실패(37) · 실브라우저 메뉴→노트 client_id 저장 확인.
+- 남긴 것(요청 밖): Fable 비차단 지적 2건(세션 삭제 시 업로드 파일 디스크 잔존 · 권한 회수 뒤 색인 청크) — 1단계 때 «막을 문제 아님» 판정, 기획 2단계 목록에도 없음.
 
 ### (이전) 답 기다림: 롤백 안내에 «되돌리기 전 seal-secrets --revert» 줄 넣기 허락 (방 0d56efdb · 2026-12-14) — 답 받음(권고대로) · 넣음 531bf1b4e
 - 무엇: `scripts/deploy-planq.sh` 끝 «Rollback» 안내 + `.claude/commands/배포.md` 롤백 절에 «pq1 이전 코드로 되돌릴 땐 먼저 `node scripts/seal-secrets.js --revert`» 한 줄씩.
