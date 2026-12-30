@@ -3282,5 +3282,207 @@
         "a": "We put the one thing that keeps slipping into PlanQ together. It's online, 30 minutes, and free. If PlanQ isn't a fit, we'll tell you."
       }
     ]
+  },
+  "homeKo": {
+    "hero": {
+      "eyebrow": "The work tool for agencies, studios and contract teams",
+      "title1": "What your client asked for yesterday —",
+      "title2": "who is on it right now?",
+      "desc": "Let clients keep messaging the way they do. Wherever a request comes in, your team sees who does it and by when on one screen.",
+      "primary": "Start with one client",
+      "secondary": "Free 30-minute kickoff call",
+      "note": "30-day free trial on team plans · Clients don’t need to sign up",
+      "shotAlt": "PlanQ task list for one client — assignee and due date on each task, overdue work at the top"
+    },
+    "scenes": {
+      "title": "Did this happen again this week?",
+      "items": [
+        {
+          "q": "I already told you about that.",
+          "a": "You scroll far up the chat, and there it is — three days ago."
+        },
+        {
+          "q": "I thought Kim was doing it.",
+          "a": "Each thought the other had it, and nobody did it."
+        },
+        {
+          "q": "Did we bill for the extra work?",
+          "a": "It was urgent, so you did it first — and forgot by month end."
+        }
+      ],
+      "closing": "It isn’t that people are lazy. Only the person who got the request knows, and the team doesn’t."
+    },
+    "what": {
+      "title": "From work one person knows about to work the whole team knows about",
+      "items": [
+        {
+          "name": "Write it down",
+          "body": "Chat, phone or email — whoever got the request writes one line. For a chat message, just paste it."
+        },
+        {
+          "name": "Assign it",
+          "body": "Decide who does it and by when. It shows up on their screen right away."
+        },
+        {
+          "name": "Know without asking",
+          "body": "No more “How is that going?” You can see whether it’s in progress, late or done."
+        },
+        {
+          "name": "Bill it",
+          "body": "Gather everything you did and send the invoice."
+        }
+      ],
+      "linkBox": {
+        "title": "One link is all your client needs",
+        "body": "Send the client page link and they can leave a request right there. It’s fine if some keep messaging you. What matters is that nothing slips inside your team."
+      }
+    },
+    "start": {
+      "title": "Keep what you use. Try it with just one client first.",
+      "desc": "No need to ask the client to change or to move your files. Two or three people on that client are enough.",
+      "items": [
+        {
+          "name": "Day one",
+          "body": "Add one client, write down today’s request and assign it to a teammate."
+        },
+        {
+          "name": "Week one",
+          "body": "Ask and answer about that client only in PlanQ. Do everything else as before."
+        },
+        {
+          "name": "After two weeks",
+          "body": "Think how often you asked “How is that going?” and decide whether to keep it."
+        }
+      ],
+      "cta": "Start with one client"
+    },
+    "profit": {
+      "title": "Busy month — but did you make money?",
+      "desc": "See the hours spent and the money received for each client side by side. You can tell busy work from work that pays."
+    },
+    "examples": {
+      "title": "What it looks like in a company like yours",
+      "badge": "Example",
+      "items": [
+        {
+          "who": "Ad agency, 7 people, 9 clients",
+          "rows": [
+            {
+              "label": "Monday morning",
+              "body": "Eleven requests are waiting across four group chats."
+            },
+            {
+              "label": "In PlanQ",
+              "body": "Paste them in and assign them. Ask back right away on the two with no deadline."
+            },
+            {
+              "label": "Friday",
+              "body": "When someone calls to ask “Is it done?”, you answer without searching."
+            }
+          ]
+        },
+        {
+          "who": "Design studio, 5 people",
+          "rows": [
+            {
+              "label": "What often happens",
+              "body": "You agreed to three rounds of changes, but nobody knows which round this is."
+            },
+            {
+              "label": "In PlanQ",
+              "body": "Every change request is kept under that task."
+            },
+            {
+              "label": "So",
+              "body": "When the fourth request comes, you show the record and talk about the extra cost."
+            }
+          ]
+        },
+        {
+          "who": "Contract developers, 12 people",
+          "rows": [
+            {
+              "label": "What often happens",
+              "body": "A client phones in a feature outside the contract, and you build it first because it’s urgent."
+            },
+            {
+              "label": "In PlanQ",
+              "body": "The date of the request and the hours it took are on record."
+            },
+            {
+              "label": "So",
+              "body": "At month end you gather just the extra work and send an invoice."
+            }
+          ]
+        }
+      ]
+    },
+    "ownCase": {
+      "title": "We run our own client work on it",
+      "name": "WorPro Lab, the company behind PlanQ",
+      "rows": [
+        {
+          "label": "Before",
+          "body": "We went through chat, email and Notion looking for client requests."
+        },
+        {
+          "label": "Now",
+          "body": "We send clients a link and they leave requests on that page. Email is connected too, so we check it in one place. The team shares tasks and files."
+        },
+        {
+          "label": "Still",
+          "body": "Some clients still message us in chat. We can’t change that either. But inside the team, we work in PlanQ alone."
+        }
+      ],
+      "numbers": "Since May 2026: {{tasks}} tasks, {{docs}} documents",
+      "shotAlt": "PlanQ chat screen with demo data — rooms shared with a client carry a “client” label, separate from team-only rooms"
+    },
+    "stories": {
+      "title": "From companies that tried it first",
+      "before": "Before",
+      "now": "Now",
+      "items": []
+    },
+    "faq": {
+      "title": "What people ask before starting",
+      "items": [
+        {
+          "q": "Do we have to move everything from Notion or Excel?",
+          "a": "No. Leave it as is and use PlanQ for new requests. You can upload files later if you want."
+        },
+        {
+          "q": "What if clients keep messaging us in chat?",
+          "a": "Let them. Whoever got the message pastes it into PlanQ. Chats are not imported automatically. PlanQ isn’t a tool for changing clients; it keeps work from slipping inside your team."
+        },
+        {
+          "q": "Do clients have to sign up?",
+          "a": "No. Your team can use it without clients. If you like, send a client link so they can leave requests without signing up."
+        },
+        {
+          "q": "What if our people don’t use it?",
+          "a": "Not everyone has to. Start with the people on one client. We do the first setup with you in the free kickoff call."
+        },
+        {
+          "q": "What happens to our data if we stop?",
+          "a": "It isn’t deleted. You move to the free plan, and you can download your data as a ZIP file."
+        },
+        {
+          "q": "How much is it?",
+          "a": "$39 a month for up to 5 people, $79 for up to 10."
+        }
+      ],
+      "pricing": "See pricing"
+    },
+    "maker": {
+      "title": "We do client work too",
+      "body": "In more than 15 years of client work we used Slack, Notion and Asana. The more tools we added, the more places requests ended up. So we built this for ourselves, and we still use it every day.",
+      "link": "Why we built PlanQ"
+    },
+    "final": {
+      "title": "Don’t miss the next request",
+      "desc": "One client is enough.",
+      "primary": "Start with one client",
+      "secondary": "Free 30-minute kickoff call"
+    }
   }
 }

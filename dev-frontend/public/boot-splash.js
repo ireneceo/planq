@@ -16,3 +16,10 @@
     setTimeout(function () { if (el.parentNode) el.className = 'slow'; }, 15000);
   } catch (e) { /* 보조 화면 — 실패해도 앱은 그대로 뜬다 */ }
 })();
+// 홈 검색용 HTML 은 앱 화면의 껍데기도 겸한다 — 홈이 아닌 주소로 열렸으면 탭 제목을 앱 것으로 되돌린다(services/seoArtifacts.js 가 data-app-title 을 단다).
+(function () {
+  try {
+    var t = document.querySelector('title[data-app-title]');
+    if (t && location.pathname !== '/') document.title = t.getAttribute('data-app-title');
+  } catch (e) { /* 제목은 표시일 뿐 */ }
+})();

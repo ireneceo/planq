@@ -1,11 +1,13 @@
-// canary-home-story — 홈 «겪는 말·시작 절차·자주 묻는 것» 과 상담 길 (docs/HOME_STORY_DESIGN.md §검사)
+// canary-home-story — 홈 두 벌: 한국어 = 장면형(docs/HOME_SCENE_DESIGN.md · lib/home-scene) · 영어 = 종전 «겪는 말·시작 절차·자주 묻는 것»(docs/HOME_STORY_DESIGN.md)
 //   대조군: HS_CONTROL=1 — 상담 링크 하나를 /register 로 바꾸고 폰 자랑 숨김을 풀면 빨강이 나와야 한다.
 const { launch, BASE } = require('./lib/browser');
+const { checkKo } = require('./lib/home-scene');
 async function run() {
   const out = []; const ok = (n, pass, d) => out.push({ name: n, fail: pass ? 0 : 1, details: [d === undefined ? '' : JSON.stringify(d).slice(0, 700)] });
   const { browser } = await launch();
   try {
-    await Promise.all([[375, 812, 'ko', 16300], [820, 1180, 'ko', 0], [1440, 900, 'ko', 14700], [375, 812, 'en', 0], [1440, 900, 'en', 0]].map(async ([w, h, lang, max]) => {
+    await checkKo(browser, ok);
+    await Promise.all([[375, 812, 'en', 0], [1440, 900, 'en', 0]].map(async ([w, h, lang, max]) => {
       const tag = `${w}px ${lang}`; const pre = lang === 'en' ? '/en' : '';
       const ctx = await browser.createBrowserContext(); const page = await ctx.newPage();
       try {
@@ -55,4 +57,4 @@ async function run() {
   } finally { await browser.close(); }
   return out;
 }
-module.exports = { name: '홈 겪는 말·시작 절차·자주 묻는 것 · 상담 길 4곳', run };
+module.exports = { name: '홈 — 한국어 장면형 · 영어 종전 화면 · 상담 길', run };

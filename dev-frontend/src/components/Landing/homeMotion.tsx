@@ -16,13 +16,14 @@ const SHOT_W = 1440;
 const SHOT_H = 900;
 
 // ─── ① 히어로 제품 화면 ───
-export const HeroStage: React.FC<{ alt: string }> = ({ alt }) => {
+//   children 을 주면 그 그림을 틀에 넣는다(한국어 홈 — 폰과 PC 그림이 다르다). 없으면 Q talk 화면.
+export const HeroStage: React.FC<{ alt: string; children?: React.ReactNode }> = ({ alt, children }) => {
   const ref = useScrollProgress<HTMLDivElement>({ start: 1, end: 0.35, minWidth: 768 });
   return (
     <Stage ref={ref} data-testid="home-hero-stage">
       <StageFrame data-testid="home-hero-frame">
         <StageBar aria-hidden="true"><i /><i /><i /></StageBar>
-        <StageImg src={shotSrc('talk')} alt={alt} width={SHOT_W} height={SHOT_H} loading="eager" decoding="async" />
+        {children || <StageImg src={shotSrc('talk')} alt={alt} width={SHOT_W} height={SHOT_H} loading="eager" decoding="async" />}
       </StageFrame>
     </Stage>
   );

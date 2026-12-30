@@ -1,5 +1,7 @@
 # 홈 «내 얘기» 구역 — 참고 페이지(공여사들 비즈노션)에서 가져온 것 (2026-12-29 · 방 ecb33954)
 
+> **2026-12-30 부터 영어 홈(/en/)에만 해당한다** — 한국어 홈은 `docs/HOME_SCENE_DESIGN.md`(D148).
+
 > Irene: «우리가 이 페이지 내용에 기반해서 참고하고 맞출 수 있을까. fable.» (gongysd.com/system)
 > 판정 [Fable] design 1회 — READY · 사실 `docs/for-fable/REF_GONGYSD_FACTS_2026-12-29.md` · 구현 [Opus]
 

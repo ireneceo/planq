@@ -28,7 +28,10 @@ paths:
 공개 페이지 정본 `dev-frontend/public/seo-pages.json`(새 공개 페이지를 만들면 한 줄 추가). `services/seoArtifacts.js` 가
 **운영 DB 기준으로 운영에서** 페이지별 HTML·`sitemap.xml`·`rss.xml` 을 만든다(배포 직후·서버 시작·매일 0시) — dev 빌드에서 만들면
 dev 에만 있는 글이 운영에 샌다(그래서 배포 rsync 가 생성물을 뺀다). nginx 무변경: `/x` → `/x/` → `x/index.html`.
-홈 description 은 Google OAuth 심사 목적 문장, `naver-site-verification` meta 는 네이버 소유확인 — **둘 다 지우지 말 것.**
+**Google OAuth 심사 목적 문장**(`hero.purpose1·2`)은 홈 화면 본문·검색용 HTML·index.html noscript 세 곳에, `naver-site-verification` meta 는 네이버 소유확인 — **지우지 말 것.**
+(2026-12-30 부터 한국어 홈 description 은 Irene 최종본 문구다 — 심사 문장은 화면 맨 아래 `home-purpose` 구역이 맡는다.)
+**홈은 두 벌이다 (2026-12-30 · D148 · `docs/HOME_SCENE_DESIGN.md`)** — 한국어 `HomeKoPage`(장면형 · 문구 `homeKo` 는 글자 그대로) · 영어 `HomePage`(종전). 갈리는 곳 `RootRoute`.
+seo-pages.json 의 `sectionsKo` 는 한국어 화면의 구역이 영어와 다를 때만 쓴다(홈·기능). 비교표는 한국어 `/features/#compare` · 영어 홈 — 부품 `HomeCompare` 하나.
 ★ 2026-09-22 — **본문도 HTML 에 싣는다.** 네이버·AI 크롤러(GPTBot·Perplexity·Claude)는 JS 를 대개 안 돌려 그동안 제목 한 줄만 봤다
 (홈 513자·요금제 151자). 이제 `<div id="root">` 안 시각숨김 `<main id="seo-prerender">` 에 **화면과 같은 문구**
 (`seo-pages.json` 의 `sections` = landing.json 키 · `faq` = FAQPage · `list` = 글 링크)를 넣고, 앱이 뜨면 React 가 갈아끼운다.

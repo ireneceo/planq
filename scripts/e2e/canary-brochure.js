@@ -53,7 +53,7 @@ async function run() {
       await ctx.close();
     }
     const ctx = await browser.createBrowserContext(); const page = await ctx.newPage(); await page.setViewport({ width: 390, height: 844 });
-    for (const [p, sel] of [['/', '[data-testid="home-brochure-link"]'], ['/features', '[data-testid="features-brochure-link"]'], ['/pricing', '[data-testid="pricing-brochure-link"]'], ['/about', 'footer a[href="/brochure/"]']]) {
+    for (const [p, sel] of [['/', 'footer a[href="/brochure/"]'], ['/features', '[data-testid="features-brochure-link"]'], ['/pricing', '[data-testid="pricing-brochure-link"]'], ['/about', 'footer a[href="/brochure/"]']]) {
       await page.goto(`${b.BASE}${p}`, { waitUntil: 'domcontentloaded' }); await page.waitForSelector(sel, { timeout: 15000 }).catch(() => {}); await sleep(600);
       const at = await page.evaluate(async (q) => { const e = document.querySelector(q); if (!e) return 'no link'; e.scrollIntoView({ block: 'center' }); await new Promise((r) => setTimeout(r, 900)); const r = e.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!h || !e.contains(h)) return 'covered'; e.click(); await new Promise((r2) => setTimeout(r2, 900)); return location.pathname; }, sel);
       push(`들어가는 길 ${p}`, at === '/brochure/', at);

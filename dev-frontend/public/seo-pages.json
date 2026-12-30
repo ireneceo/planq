@@ -15,28 +15,39 @@
       "changefreq": "weekly",
       "priority": "1.0",
       "title": {
-        "ko": "PlanQ — 일을 일답게 하다 | 대화·업무·자료·청구를 한 곳에서",
+        "ko": "PlanQ | 고객 일을 맡아 하는 팀의 업무툴",
         "en": "PlanQ — Client work, in one place | Chat, tasks, contracts and invoices"
       },
       "description": {
-        "ko": "PlanQ는 업무, 프로젝트, 일정 등 기업의 업무 운영을 하나의 공간에서 관리할 수 있는 비즈니스 업무관리 및 협업 플랫폼입니다. Google Calendar를 연결하면 PlanQ의 일정과 Google Calendar 일정을 연동하여 관리할 수 있습니다.",
+        "ko": "고객의 부탁이 카톡으로 오든 메일로 오든, 우리 팀 안에서는 빠지지 않게. 대행사, 스튜디오, 외주팀을 위한 업무툴 PlanQ.",
         "en": "PlanQ keeps client work in one place for agencies, studios and consultants — client chat, tasks, contracts, invoices and meeting notes in one workspace. It also syncs schedules with Google Calendar."
       },
       "h1": {
-        "ko": "PlanQ — 일이 일이 되지 않게",
+        "ko": "고객이 어제 부탁한 일, 지금 누가 하고 있나요?",
         "en": "PlanQ — Client work, in one place"
       },
       "intro": {
-        "ko": [
-          "업무, 프로젝트, 사람, 시간, 고객, 청구를 하나로 연결합니다.",
-          "대화, 할일, 자료, 회의, 청구까지 — 업무의 모든 흐름이 한 곳에서 실행됩니다."
-        ],
+        "ko": [],
         "en": [
           "Connect work, projects, people, time, clients and billing.",
           "Chat, tasks, files, meetings and billing — every workflow runs in one place."
         ]
       },
       "label": "홈",
+      "sectionsKo": [
+        "homeKo.hero",
+        "homeKo.scenes",
+        "homeKo.what",
+        "homeKo.start",
+        "homeKo.profit",
+        "homeKo.examples",
+        "homeKo.ownCase",
+        "homeKo.faq",
+        "homeKo.maker",
+        "homeKo.final",
+        "hero.purpose1",
+        "hero.purpose2"
+      ],
       "sections": [
         "hero",
         "homeScenes",
@@ -90,6 +101,10 @@
         ]
       },
       "label": "기능",
+      "sectionsKo": [
+        "featuresPage",
+        "compare"
+      ],
       "sections": [
         "featuresPage"
       ]

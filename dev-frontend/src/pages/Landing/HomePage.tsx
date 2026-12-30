@@ -1,11 +1,12 @@
+// 영어 홈(/en/). 한국어 홈은 HomeKoPage — 갈리는 곳은 RootRoute (2026-12-30).
 // 랜딩 메인 — 다크 + teal 그라디언트 (Hero/Q Series/Engine/CTA),
 // 라이트 (Problem/Value/Compare/Trust/Target). 8 섹션 + 하단 CTA.
 // 애니메이션: useReveal hook 으로 스크롤 시 fade+up.
 import { useState } from 'react';
 import { PublicLink as Link } from '../../components/Landing/PublicLink';
-import styled, { keyframes, css } from 'styled-components';
+import styled, { keyframes } from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { compareLinks } from './compareLinks';
+import HomeCompare from '../../components/Landing/HomeCompare';
 import { START_CALL_URL } from '../../config/startCall';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import HomeBragGrid from '../../components/Landing/HomeBragGrid';
@@ -20,7 +21,6 @@ import { revealBase, Section, Container, SectionTag, SectionTitle, SectionDesc, 
 import { HeroStage, QShowcase, SHOT_KEYS, InlineShot, inlineShotProps, darkRevealCss, useDarkReveal, type ShotKey } from '../../components/Landing/homeMotion';
 
 const Q_SERIES = ['talk', 'task', 'note', 'mail', 'sale', 'docs', 'calendar', 'file', 'project', 'bill'] as const;
-const COMPARE_ROWS = ['request', 'task', 'file', 'agreement', 'meeting', 'invoice', 'profitability'] as const;
 const TARGET_ITEMS = ['agency', 'dev', 'studio', 'construction', 'consulting', 'legal'] as const;
 const ENGINE_LEFT = ['task', 'project', 'member', 'hours', 'client', 'invoice'] as const;
 const ENGINE_RIGHT = ['revenue', 'cost', 'overhead'] as const;
@@ -29,7 +29,7 @@ const isShotKey = (k: string): k is ShotKey => (SHOT_KEYS as readonly string[]).
 const Q_REST = Q_SERIES.filter((k) => !isShotKey(k));
 
 const HomePage: React.FC = () => {
-  const { t, i18n } = useTranslation('landing');
+  const { t } = useTranslation('landing');
   // 홈 영상 두 자리(DEMO_VIDEO_DESIGN §10) — 없으면 아무것도 안 그린다.
   //   home_hero: CTA 아래 «1분 만에 보기» → 모달 재생(첫 화면 높이를 늘리지 않게 시작 가이드 줄과 한 줄) · home_flow: Solution 절 옆 세로 1편.
   const { videos: heroVideos } = useMarketingVideos({ placement: 'home_hero' });
@@ -202,37 +202,8 @@ const HomePage: React.FC = () => {
         </Container>
       </Section>
 
-      {/* Compare */}
-      <Section $bg="white">
-        <Container>
-          <Reveal as="div"><SectionTag>{t('compare.tag', 'Why PlanQ')}</SectionTag></Reveal>
-          <Reveal as="h2"><SectionTitle>{t('compare.title1', '왜 슬랙이나 노션이 아니라')}<br />{t('compare.title2', 'PlanQ인가요?')}</SectionTitle></Reveal>
-          <Reveal as="p"><SectionDesc>{t('compare.desc', '각각 훌륭한 도구들. 하지만 함께 쓰면 업무가 흩어집니다.')}</SectionDesc></Reveal>
-          <Reveal>
-            <CompareTable>
-              <CompareRow $head>
-                <CompareCell />
-                <CompareCell>{t('compare.headOld', '기존 방식')}</CompareCell>
-                <CompareCell>{t('compare.headPlanq', 'PlanQ')}</CompareCell>
-              </CompareRow>
-              {COMPARE_ROWS.map((k) => (
-                <CompareRow key={k}>
-                  <CompareCell>{t(`compare.rows.${k}.label`)}</CompareCell>
-                  <CompareCell>{t(`compare.rows.${k}.old`)}</CompareCell>
-                  <CompareCell $accent>{t(`compare.rows.${k}.planq`)}</CompareCell>
-                </CompareRow>
-              ))}
-            </CompareTable>
-          </Reveal>
-          {/* 자세한 비교 페이지(/compare/…) — 검색·AI 가 따라갈 내부 링크 (2026-12-09) */}
-          <CompareMore data-testid="home-compare-more">
-            <span>{t('compare.more')}</span>
-            {compareLinks(!String(i18n.language || '').startsWith('ko')).map(([slug, key]) => (
-              <CompareMoreLink key={slug} to={`/compare/${slug}`}>{t(`comparePages.${key}.short`)} →</CompareMoreLink>
-            ))}
-          </CompareMore>
-        </Container>
-      </Section>
+      {/* Compare — 한국어는 /features 에 있다(같은 부품) */}
+      <HomeCompare />
 
       {/* Trust */}
       <Section $bg="bg">
@@ -519,32 +490,6 @@ const EngineResultSub = styled.div`
   font-size: 1rem; color: #99F6E4; font-weight: 300; word-break: keep-all;
 `;
 
-// ===== Compare =====
-const CompareTable = styled.div`
-  margin-top: 56px;
-  border-radius: 16px; overflow: hidden;
-  border: 1px solid rgba(0,0,0,0.06);
-`;
-const CompareRow = styled.div<{ $head?: boolean }>`
-  display: grid; grid-template-columns: 1fr 1fr 1fr;
-  border-bottom: 1px solid rgba(0,0,0,0.04);
-  ${p => p.$head && css`background: #FAFBFC;`}
-  &:last-child { border-bottom: none; }
-  @media (max-width: 768px) {
-    grid-template-columns: 1fr;
-    ${p => p.$head && css`display: none;`}
-  }
-`;
-const CompareCell = styled.div<{ $accent?: boolean }>`
-  padding: 18px 24px; font-size: 0.875rem; font-weight: 300;
-  color: ${p => p.$accent ? '#0F766E' : '#64748B'};
-  ${p => p.$accent && css`font-weight: 500; color: #0F172A;`}
-  &:first-child { font-weight: 500; color: #0F172A; background: #FAFBFC; }
-  @media (max-width: 768px) {
-    &:first-child { font-size: 0.8125rem; color: #0D9488; background: #F0FDFA; }
-  }
-`;
-
 // ===== Trust =====
 const TrustQuote = styled.div`
   margin-top: 48px;
@@ -638,8 +583,3 @@ const CtaPrimary = styled(Link)`
   box-shadow: 0 0 40px rgba(20,184,166,0.3);
   &:hover { background: #0D9488; transform: translateY(-2px); }
 `;
-const CompareMore = styled.div`
-  margin-top: 20px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px;
-  font-size: 0.875rem; color: #64748B;
-`;
-const CompareMoreLink = styled(Link)`color: #0D9488; font-weight: 600; text-decoration: none; &:hover { text-decoration: underline; }`;

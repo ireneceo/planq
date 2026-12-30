@@ -366,7 +366,8 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
     if (p.noPrerender) continue;
     urls.push({ loc, changefreq: p.changefreq, priority: p.priority });
     const intro = ((p.intro && p.intro.ko) || []).map((t) => ({ tag: 'p', text: t }));
-    const blocks = [...intro, ...sectionBlocks(landing, p.sections), ...labBlocks(p.labArticles), ...(p.list ? listBlocks(p.list) : [])];
+    // sectionsKo — 한국어 화면의 구역이 영어와 다를 때만(홈 · 기능, 2026-12-30). 없으면 두 언어가 같은 구역이다
+    const blocks = [...intro, ...sectionBlocks(landing, p.sectionsKo || p.sections), ...labBlocks(p.labArticles), ...(p.list ? listBlocks(p.list) : [])];
     const faq = p.faq ? faqPairs(landing, p.faq) : [];
     const graph = [
       { '@type': 'WebPage', name: p.title.ko, description: p.description.ko, url: loc, inLanguage: 'ko', isPartOf: { '@id': `${origin}/#site` }, publisher: org },
@@ -381,13 +382,15 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
       alternates: hasEn(p) ? { ko: loc, en: origin + enPath(p.path) } : null,
     });
     if (p.path === '/') {
-      // 홈의 머리(제목·설명·기존 JSON-LD)는 index.html 원본이 정본이다 — 본문만 채운다
+      // 홈의 머리(설명·기존 JSON-LD)는 index.html 원본이 정본이다 — 본문과 제목만 채운다
       // ★ 2026-10-02 — 시작을 `<main id="seo-prerender"` 까지 묶는다. `<div id="root">` 만으로 찾으면
       //   index.html 주석 안의 같은 글자에서 시작해 주석 꼬리(« 가 그린다. -->»)와 noscript 를 통째로 복제했다 —
       //   JS 가 뜨기 전(느린 망·앱 콜드 스타트·청크 실패) 흰 화면에 그 꼬리 글자가 보였다.
       html = template.replace(/<div id="root"><\/div>/, (html.match(/<div id="root"><main id="seo-prerender"[\s\S]*?<\/main><\/div>/) || ['<div id="root"></div>'])[0]);
       // index.html 원본의 얇은 JSON-LD(이름·주소·로고뿐)는 빼고 정체 그래프로 바꾼다 — 둘이 있으면 같은 이름의 Organization 이 두 개다
       html = html.replace(/\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '');
+      // 제목은 홈 것으로 — 이 파일은 앱 화면(/tasks …)의 껍데기도 겸하므로 원래 제목을 data-app-title 에 두고 boot-splash.js 가 홈이 아닌 주소에서 되돌린다 (2026-12-30)
+      html = html.replace(/<title>([\s\S]*?)<\/title>/, (_, t) => `<title data-app-title="${esc(t)}">${esc(p.title.ko)}</title>`);
       html = html.replace(/<\/head>/, `    <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c')}</script>\n  </head>`);
       if (hasEn(p)) {
         html = html.replace(/\s*<link rel="alternate" hreflang="[^"]*" href="[^"]*"\s*\/?>/g, '');

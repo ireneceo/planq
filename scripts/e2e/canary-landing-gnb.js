@@ -114,12 +114,12 @@ async function run() {
       } catch (e) { push(`${w}px · ① 오류`, false, e.message.slice(0, 200)); }
       finally { await page.close().catch(() => {}); await ctx.close().catch(() => {}); }
 
-      // ④ 홈 — 히어로 아래 «시작 가이드» 한 줄이 첫 화면에 보인다(스크롤 없이)
-      ({ ctx, page } = await open(browser, w, '/'));
+      // ④ 영어 홈 — 히어로 아래 «시작 가이드» 한 줄이 첫 화면에 보인다(스크롤 없이). 한국어 홈에는 없다(2026-12-30 장면형 — 리소스 메뉴에 있다)
+      ({ ctx, page } = await open(browser, w, '/en/'));
       try {
         await sleep(1200);   // 히어로 등장 애니메이션
         const h = await page.evaluate((vis) => { const a = document.querySelector('[data-testid="home-start-guide-link"]'); return { vis: window.__pqVis(a), href: a && a.getAttribute('href'), overflow: document.documentElement.scrollWidth - innerWidth }; }, VIS_FN);
-        push(`${w}px · ④ 홈 첫 화면에 «시작 가이드» 한 줄 · 넘침 0`, h.vis && h.href === '/start/' && h.overflow <= 0, JSON.stringify(h));
+        push(`${w}px · ④ 영어 홈 첫 화면에 «시작 가이드» 한 줄 · 넘침 0`, h.vis && h.href === '/en/start/' && h.overflow <= 0, JSON.stringify(h));
       } catch (e) { push(`${w}px · ④ 오류`, false, e.message.slice(0, 200)); }
       finally { await page.close().catch(() => {}); await ctx.close().catch(() => {}); }
 

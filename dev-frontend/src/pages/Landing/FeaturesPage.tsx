@@ -7,6 +7,7 @@ import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, SubHero, Eyebrow, Title, Sub, Anchors, Anchor, Group, GroupTag, GroupTitle, GroupDesc, SmallCard, SmallName, SmallLead, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
+import HomeCompare from '../../components/Landing/HomeCompare';
 import { FEATURE_LAB_ARTICLES } from '../../config/labLinks';
 import { useReveal } from '../../hooks/useReveal';
 import YouTubeLite from '../../components/Common/YouTubeLite';
@@ -242,6 +243,9 @@ const FeaturesPage: React.FC = () => {
         </Container>
       </Group>
 
+      {/* 비교표 — 한국어 홈에서 옮겨 왔다(2026-12-30). 영어는 아직 홈(/en/)에 있다 */}
+      {isKo && <HomeCompare />}
+
       {/* PlanQ Lab — 기능이 푸는 문제를 다룬 업무 연구 글 (2026-12-29 · 글이 한국어뿐이라 한국어 화면에만) */}
       {isKo && (
         <Group id="lab" data-testid="features-lab">
@@ -270,6 +274,7 @@ const FeaturesPage: React.FC = () => {
           <CtaSub>{t('featuresPage.cta.sub', '14일 무료 체험. 신용카드 필요 없습니다.')}</CtaSub>
           <CtaBtn to="/register">{t('featuresPage.cta.btn', '무료로 시작하기')}</CtaBtn>
           {/* 기능이 많다는 걱정에 답하는 문 — 팀 적응 5단계(/start, 2026-10-09) */}
+          {isKo && <StartGuideLink to="/details" data-testid="features-details-link">{t('detailsPage.homeMore')} →</StartGuideLink>}
           <StartGuideLink to="/start" data-testid="features-start-guide">{t('featuresPage.cta.startGuide')} →</StartGuideLink>
           <StartGuideLink to="/brochure" data-testid="features-brochure-link">{t('brochurePage.link')}</StartGuideLink>
         </Container>
