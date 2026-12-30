@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { invoiceViewerOf, invoiceCapsOf } from './invoiceCaps';
 import { HometaxSection } from './HometaxBatchCard';
@@ -13,7 +14,7 @@ import {
   listReceiptsDue, formatMoney,
   markInstallmentTaxInvoice, markInstallmentCashReceipt, markInvoiceTaxInvoice, markInvoiceCashReceipt,
   markReceiptCorrection,
-  type ReceiptDueRow, type CorrectionReason,
+  type ReceiptDueRow, type CorrectionReason, type ReceiptScope,
 } from '../../services/invoices';
 import { kstDay, kstDaysUntil, kstToday } from '../../utils/receiptDay';
 import SingleDateField from '../../components/Common/SingleDateField';
@@ -22,7 +23,7 @@ import { ChipBar, Chip, ChipCount } from '../../components/QBill/FilterChips';
 
 type Tab = 'pending' | 'issued' | 'all';
 
-export default function TaxInvoicesTab() {
+export default function TaxInvoicesTab({ scope }: { scope: ReceiptScope | null }) {
   const { t } = useTranslation('qbill');
   // 운영 #274 — 이 탭은 고객(recipient)도 연다(QBillPage CLIENT_TABS 에 포함).
   //   고객에게 "홈택스에서 발행하고 번호만 마킹" 같은 **발행자 운영 안내**와 가산세 배너,
@@ -107,7 +108,12 @@ export default function TaxInvoicesTab() {
       )}
 
       {/* 홈택스 일괄발급 파일 — 발행 표시와 같은 권한(대표만) */}
-      {businessId && invoiceCapsOf(invoiceViewerOf(user)).canMarkReceipt && (
+      {scope?.ask_country && invoiceCapsOf(invoiceViewerOf(user)).canMarkReceipt && (
+        <AskCountry data-testid="receipt-ask-country">
+          {t('taxInvoices.askCountry')} <Link to="/business/settings/legal">{t('taxInvoices.askCountryLink')}</Link>
+        </AskCountry>
+      )}
+      {businessId && scope?.applicable !== false && invoiceCapsOf(invoiceViewerOf(user)).canMarkReceipt && (
         <HometaxSection businessId={businessId} reloadKey={reloadKey} onChanged={reload} onFiles={setFileDays}
           pendingCount={loading && !rows.length ? -1 : rows.filter(r => r.kind === 'tax' && r.status === 'pending').length} />
       )}
@@ -583,6 +589,7 @@ const InfoIcon = styled.div`
 `;
 const InfoTitle = styled.div`font-size: 0.75rem; font-weight: 700; color: #1E40AF;`;
 const InfoDesc = styled.div`font-size: 0.6875rem; color: #1E40AF; line-height: 1.5; margin-top: 2px;`;
+const AskCountry = styled.div`font-size: 0.8125rem; color: #475569; line-height: 1.5; a { color: #0F766E; font-weight: 600; }`;
 const OverdueBanner = styled.div`
   font-size: 0.75rem; font-weight: 600; color: #991B1B;
   background: #FEF2F2; border: 1px solid #FECACA; border-radius: 10px; padding: 10px 14px;

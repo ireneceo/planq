@@ -1276,6 +1276,7 @@ router.get('/:businessId/:id', authenticateToken, attachWorkspaceScope(), requir
     // 증빙 종류는 receiptsDue 단일 원천 술어로 파생한다 — 드로어가 `tax_invoice_status` 를 직독하면
     //   레거시(receipt_type='none' + 한국 사업자) 건에 "발행 대상 아님" 이 뜬다(운영 피드백 2026-08-03).
     payload.receipt_kind = receiptKindOf(invoice, invoice.Client || null);
+    payload.receipt_country_block = receiptCountryBlockOf(invoice, invoice.Client || null);   // 해외 회사·해외 고객이면 증빙 칸을 그리지 않는다
     payload.payer_code = payerCodeOf(invoice, invoice.Client || null);   // #274
     // 분할 세금계산서 발행 방식 — 판정은 receiptsDue 한 곳. by = 누가 정했나(client 희망 / issuer 확정 / null 기본값)
     payload.receipt_issue = issuerIssueView(invoice, invoice.installments || [], payload.receipt_kind);

@@ -2,17 +2,40 @@
 //   PATCH /:businessId/:id/receipt-issue-mode — 분할 세금계산서 발행 방식 확정(2026-12-01)
 //   PATCH /:businessId/:id/receipt-timing     — 세금계산서 결제 전 발행(선발행) 확정(2026-12-07, docs/TAX_INVOICE_PRE_ISSUE_DESIGN.md)
 //   PATCH /:businessId/:id/payer-label        — 입금자명 이름 꼬리(2026-10-23)
+//   GET   /:businessId/receipt-scope          — 이 워크스페이스·이 고객에게 한국 증빙 화면을 보일지(2026-12-30, docs/TAX_COUNTRY_DESIGN.md)
 //   ★ 꼬리 경로만 — invoices.js 보다 앞에 마운트(server.js). 판정은 services/receiptsDue · receiptIssue 한 곳.
 const express = require('express');
 const router = express.Router();
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
 const { requireMenu } = require('../middleware/menu_permission');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
-const { Invoice, InvoiceInstallment, Client } = require('../models');
-const { payerCodeOf, receiptIssueModeOf, receiptIssueLockOf, RECEIPT_ISSUE_MODES, RECEIPT_TIMINGS } = require('../services/receiptsDue');
+const { attachWorkspaceScope, invoiceListWhere, isMemberOrAbove } = require('../middleware/access_scope');
+const { Business, Invoice, InvoiceInstallment, Client } = require('../models');
+const { fetchReceiptRows, payerCodeOf, receiptIssueModeOf, receiptIssueLockOf, RECEIPT_ISSUE_MODES, RECEIPT_TIMINGS } = require('../services/receiptsDue');
 const { receiptTimingLockOf, issuerTimingView } = require('../services/receiptIssue');
-const { attachSellerCountry } = require('../services/receiptCountry');
+const { attachSellerCountry, outsideKr } = require('../services/receiptCountry');
 const { assertInvoiceMutationOwner, broadcastInvoice } = require('./invoices');
+
+// ─── 증빙 탭·홈택스 묶음을 보일까 ───
+//   applicable = 나라로 안 막힘 · visible = 탭을 보임(막혔어도 이미 발행한 증빙이 있으면 이력은 본다) · ask_country = 나라를 골라 달라고 할까
+router.get('/:businessId/receipt-scope', authenticateToken, attachWorkspaceScope(), requireMenu('qbill', 'read', { allowNonMember: true }), async (req, res, next) => {
+  try {
+    const businessId = Number(req.params.businessId);
+    const where = await invoiceListWhere(req.user.id, businessId, req.scope);
+    if (!where) return errorResponse(res, 'forbidden', 403);
+    const biz = await Business.findByPk(businessId, { attributes: ['id', 'tax_country', 'billing_country', 'default_currency'] });
+    if (!biz) return errorResponse(res, 'not_found', 404);
+    const staff = isMemberOrAbove(req.scope);
+    let applicable = !outsideKr(biz.tax_country);
+    if (applicable && !staff) {
+      const mine = await Client.findAll({ where: { business_id: businessId, id: req.scope.clientIds }, attributes: ['id', 'country'] });
+      applicable = !mine.length || mine.some((c) => !outsideKr(c.country));
+    }
+    const visible = applicable || (await fetchReceiptRows({ Invoice, Client, InvoiceInstallment }, where)).length > 0;
+    const looksForeign = outsideKr(biz.billing_country) || (biz.default_currency || 'KRW') !== 'KRW';
+    successResponse(res, { applicable, visible, ask_country: staff && !biz.tax_country && looksForeign });
+  } catch (error) { next(error); }
+});
 
 // ─── 분할 청구서 세금계산서 발행 방식 확정 (2026-12-01, Fable 설계) ───
 // PATCH /:businessId/:id/receipt-issue-mode  body: { mode: 'per_installment' | 'once' }

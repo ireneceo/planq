@@ -108,6 +108,8 @@ interface PublicInvoice {
     requested_at: string | null;
     profile: ReceiptProfile | null;
     profile_source?: 'customer' | 'history' | 'client' | 'recipient' | null;   // 표시는 안 한다(B-⑤ 타입만)
+    applicable?: boolean;   // 한국 증빙을 신청할 수 있나(서버 services/receiptCountry)
+    receipt_kind?: 'tax' | 'cash' | null;
     is_registered_client: boolean;
     client_country: string | null;
     tax_invoice_file?: boolean;   // #77 — 발행 파일 첨부 여부
@@ -710,8 +712,9 @@ const PublicInvoicePage: React.FC = () => {
         )}
 
         {/* 증빙 신청 (세금계산서 / 현금영수증) — 고객이 직접 정보 입력·확인.
-            한국 증빙이라 원화 청구서에만 보인다(2026-12-08 외국인 사용성 — 달러 청구서를 받은 해외 고객에게 사업자번호·010 칸이 떴다). */}
-        {!isCanceled && invoice.receipt && (invoice.currency || 'KRW') === 'KRW' && (() => {
+            한국 증빙이라 원화 청구서에만 보인다(2026-12-08 외국인 사용성 — 달러 청구서를 받은 해외 고객에게 사업자번호·010 칸이 떴다).
+            우리 회사·고객이 해외면 신청 칸을 그리지 않는다 — 이미 발행한 증빙은 그대로 받는다(receipt_kind 가 남는다). */}
+        {!isCanceled && invoice.receipt && (invoice.receipt.applicable !== false || invoice.receipt.receipt_kind) && (invoice.currency || 'KRW') === 'KRW' && (() => {
           const rc = invoice.receipt;
           const taxIssued = rc.tax_invoice_status === 'issued';
           const cashIssued = rc.cash_receipt_status === 'issued';
@@ -746,7 +749,7 @@ const PublicInvoicePage: React.FC = () => {
                     </ReceiptDownloadBtn>
                   )}
                 </>
-              ) : submitted ? (
+              ) : rc.applicable === false ? null : submitted ? (
                 <>
                   <NotifyDoneBox>
                     <DoneIcon>✓</DoneIcon>

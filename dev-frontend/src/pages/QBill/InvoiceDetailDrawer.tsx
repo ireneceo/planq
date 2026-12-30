@@ -17,7 +17,7 @@ import { invoiceViewerOf, invoiceCapsOf } from './invoiceCaps';
 import { invoiceErrorText } from './invoiceErrors';
 import { CheckIcon } from '../../components/Common/Icons';
 import {
-  formatMoney, invoiceStatusColor, installmentStatusColor,
+  formatMoney, isForeignCountry, invoiceStatusColor, installmentStatusColor,
   getInvoice, unmarkInstallmentPaid, unmarkInvoicePaid,
   cancelInstallment, updateInvoiceStatus, setReceiptIssueMode, type ReceiptIssueMode, setReceiptTiming, type ReceiptTiming,
   findConversationForClient, deleteInvoice, sendInvoiceReminder, sendInvoicePreview, resendInvoice, downloadInvoicePdf,
@@ -36,6 +36,7 @@ import InvoiceAttachmentsField from '../../components/QBill/InvoiceAttachmentsFi
 import InvoiceCcLine from '../../components/QBill/InvoiceCcLine';
 import InvoiceIssuerActions from './InvoiceIssuerActions';
 import { kstDay } from '../../utils/receiptDay';
+import { countryName } from '../../utils/countries';
 import { dateStrInTz } from '../../utils/timezones';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 
@@ -88,7 +89,7 @@ function billEventMeta(type: ApiBillEvent['event_type'], detail: Record<string, 
 }
 
 export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, onChanged, onEdit }: Props) {
-  const { t } = useTranslation('qbill');
+  const { t, i18n } = useTranslation('qbill');
   const { user } = useAuth();
   // 운영 #274 — 권한 판정은 invoiceCaps 단일 착지점에서만. 버튼마다 조건을 흩뿌리면
   //   다음에 추가되는 버튼이 또 빠진다(실제로 8개 중 3개가 빠져 고객 화면에 노출됐다).
@@ -720,6 +721,12 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                 client?.is_business ? ([['taxId', rcp.tax_id], ['rep', rcp.ceo], ['address', rcp.address]] as const).filter(([, v]) => !!v).map(([k, v]) => (
                   <MetaRow key={k}><MetaKey>{t(`detail.parties.${k}`)}</MetaKey><MetaVal>{v}</MetaVal></MetaRow>
                 )) : null
+              ) : invoice.receipt_country_block ? (
+                <>
+                  {isForeignCountry(client?.country) && <MetaRow><MetaKey>{t('detail.parties.country')}</MetaKey><MetaVal>{countryName(String(client?.country), i18n.language)}</MetaVal></MetaRow>}
+                  {rcp.tax_id && <MetaRow><MetaKey>{t('detail.parties.taxNumber')}</MetaKey><MetaVal>{rcp.tax_id}</MetaVal></MetaRow>}
+                  {rcp.address && <MetaRow><MetaKey>{t('detail.parties.address')}</MetaKey><MetaVal>{rcp.address}</MetaVal></MetaRow>}
+                </>
               ) : client?.is_business ? (
                 <>
                   <MetaRow>
@@ -887,7 +894,7 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
         </Section>
 
         {/* 증빙 — 세금계산서 / 현금영수증 */}
-        {(client?.is_business || (invoice.receipt_type && invoice.receipt_type !== 'none') || invoice.receipt_profile_effective || invoice.receipt_profile) && (() => {
+        {!(invoice.receipt_country_block && !invoice.receipt_kind) && (client?.is_business || (invoice.receipt_type && invoice.receipt_type !== 'none') || invoice.receipt_profile_effective || invoice.receipt_profile) && (() => {
           // ★ 2026-09-01 — `receipt_profile` 은 **고객이 공개 결제 페이지에서 직접 입력한** 값이다.
           //   계좌이체로만 결제하는 정기 구독 고객은 그 페이지를 거치지 않아 영영 NULL 이라,
           //   여기만 그것을 보고 있어서 사업자 정보가 저장돼 있어도 상자 자체가 안 그려졌다

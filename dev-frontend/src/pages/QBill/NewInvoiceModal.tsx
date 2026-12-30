@@ -15,7 +15,7 @@ import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
 import { useAuth } from '../../contexts/AuthContext';
 import {
-  missingClientBizFields,
+  missingClientBizFields, isForeignCountry,
   listClientOptionsForInvoice, listSourceCandidates, findConversationForClient,
   getBusinessInfo, createInvoice, updateInvoice, getInvoice, sendInvoice,
   type Currency, type ApiClientLite, type ApiSourcePost, type ApiBusinessInfo, type ApiConvFound,
@@ -23,6 +23,7 @@ import {
 import PlanQSelect, { type PlanQSelectOption } from '../../components/Common/PlanQSelect';
 import { invoiceCapsOf, invoiceViewerOf } from './invoiceCaps';
 import { invoiceErrorText } from './invoiceErrors';
+import { countryName } from '../../utils/countries';
 import { putClientFields, type BizRegRead } from '../../services/sale';
 import BizRegReadButton from '../../components/Clients/BizRegReadButton';
 import { onSocket } from '../../services/socket';
@@ -72,7 +73,7 @@ const CURRENCY_OPTIONS: PlanQSelectOption[] = [
 
 export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPostId, prefillProjectId, editInvoiceId, prefillClientId }: Props) {
   const isEdit = !!editInvoiceId;
-  const { t } = useTranslation('qbill');
+  const { t, i18n } = useTranslation('qbill');
   const { t: tSale } = useTranslation('qsale');   // 고객 관계 글자(utils/clientLabel)
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -221,7 +222,10 @@ export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPo
   // 세금계산서: 통화 KRW 면 항상 발행 가능. 외화(USD/EUR/JPY/CNY)는 한국 세금계산서 발행 불가.
   //  - 사업자정보(상호·사업자번호)가 지금 없어도 OK → 결제 완료 후 고객이 공개 결제페이지에서 직접 제출.
   //    (receiptsDue 큐 + 공개 페이지가 고객 입력 흐름을 이미 지원 — 운영 피드백 2026-06-15)
-  const canTax = currency === 'KRW';
+  //  - 우리 회사나 고객이 해외면 한국 증빙 대상이 아니다(서버도 none 으로 저장 — services/receiptCountry)
+  const sellerForeign = isForeignCountry(businessInfo?.tax_country);
+  const clientForeign = recipientMode === 'client' && isForeignCountry(client?.country);
+  const canTax = currency === 'KRW' && !sellerForeign && !clientForeign;
   // 발행 시점에 사업자정보가 이미 채워져 있는지 — 설명 문구 분기용 (없으면 "고객이 입력" 안내).
   const taxHasBizInfo = recipientMode === 'external'
     ? !!extBizNumber.trim()
@@ -447,7 +451,9 @@ export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPo
   }, [conversation, sendChat]);
 
   const clientOptions: PlanQSelectOption[] = useMemo(() => clients.map(c => {
-    const base = c.is_business
+    const base = isForeignCountry(c.country)
+      ? `${c.display_name || c.company_name || c.biz_name || '—'} (${countryName(String(c.country), i18n.language)})`
+      : c.is_business
       ? `${c.display_name || c.company_name || ''}${c.biz_name ? ` (${c.biz_name})` : ''}`
       : `${c.display_name || c.company_name || '—'} (${t('newInvoice.to.individual', { defaultValue: '개인' }) as string})`;
     // 초대 수락 전 고객도 청구 가능 — 식별되도록 "초대중" 표시
@@ -458,7 +464,7 @@ export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPo
     const tag = rel ? ` · ${rel}` : c.status === 'invited' ? ` · ${t('newInvoice.to.invitedTag', { defaultValue: '초대중' }) as string}`
       : c.status === 'prospect' ? ` · ${t('newInvoice.to.prospectTag', { defaultValue: '문의 고객' }) as string}` : '';
     return { value: c.id, label: `${base}${tag}` };
-  }), [clients, t, tSale]);
+  }), [clients, t, tSale, i18n.language]);
 
   // 프로젝트 고르기 — 고른 고객이 연결된 프로젝트만(서버 client-options 가 Q sale 과 같은 술어로 싣는다).
   //   지금 값이 목록에 없으면(프로젝트에서 열었는데 아직 목록이 안 왔다 등) 그 값을 지우지 않고 보여 준다.
@@ -888,7 +894,16 @@ export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPo
 
               {recipientMode === 'client' && client && (
                 <ToCard>
-                  {client.is_business ? (
+                  {clientForeign || sellerForeign ? (
+                    <>
+                      <ToName>{client.biz_name || client.company_name || client.display_name || '—'}</ToName>
+                      <FromMeta data-testid="new-invoice-overseas-client">
+                        {clientForeign && <FromMetaRow><FromKey>{t('newInvoice.to.country')}</FromKey><FromVal>{countryName(String(client.country), i18n.language)}</FromVal></FromMetaRow>}
+                        {client.biz_tax_id && <FromMetaRow><FromKey>{t('newInvoice.to.taxNumber')}</FromKey><FromVal>{client.biz_tax_id}</FromVal></FromMetaRow>}
+                        {(client.biz_address || client.biz_address_en) && <FromMetaRow><FromKey>{t('newInvoice.to.fields.biz_address')}</FromKey><FromVal>{client.biz_address || client.biz_address_en}</FromVal></FromMetaRow>}
+                      </FromMeta>
+                    </>
+                  ) : client.is_business ? (
                     <>
                       <ToName>{(client.biz_name || overrideBiz.biz_name) || '—'}</ToName>
                       <FromMeta>
@@ -1135,6 +1150,12 @@ export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPo
             )}
             <InvoiceItemsTable items={items} currency={currency} onUpdate={updateItem} onRemove={removeItem}
               basis={vatRate > 0 ? (taxMode === 'inclusive' ? t('tax.tag.included', { label: taxLabel }) : t('tax.tag.excluded', { label: taxLabel })) as string : null} />
+            {clientForeign && !sellerForeign && vatRate > 0 && !aiNotice?.exempt && (
+              <ZeroRate data-testid="new-invoice-zero-rate">
+                <span>{t('newInvoice.zeroRate.text')}</span>
+                <button type="button" onClick={() => setVatRate(0)}>{t('newInvoice.zeroRate.button')}</button>
+              </ZeroRate>
+            )}
             <InvoiceTotals subtotal={subtotal} vat={vat} total={total} vatRate={vatRate} currency={currency} taxLabel={taxLabel} />
           </Section>
 
@@ -1166,8 +1187,8 @@ export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPo
             )}
           </Section>
 
-          {/* ─── 세금계산서 ─── */}
-          <Section>
+          {/* ─── 세금계산서 ─── 해외 회사에는 없는 문서라 칸을 그리지 않는다 */}
+          {!sellerForeign && <Section data-testid="new-invoice-tax">
             <ToggleRow>
               <ToggleLeft>
                 <Switch
@@ -1183,7 +1204,7 @@ export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPo
                 <ToggleText>
                   <ToggleTitle>{t('newInvoice.tax.toggle')}</ToggleTitle>
                   <ToggleDesc>
-                    {currency !== 'KRW'
+                    {clientForeign ? t('newInvoice.tax.overseasBlocked') as string : currency !== 'KRW'
                       ? t('newInvoice.tax.foreignBlocked', { defaultValue: '외화 청구서는 세금계산서 발행 대상이 아닙니다' }) as string
                       : taxOn
                         ? (taxHasBizInfo
@@ -1198,7 +1219,7 @@ export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPo
                 </ToggleText>
               </ToggleLeft>
             </ToggleRow>
-          </Section>
+          </Section>}
 
           {/* ─── 입금 안내 ─── */}
           <Section>
@@ -1433,6 +1454,13 @@ const FromHint = styled.div`font-size: 0.6875rem; color: #94A3B8; margin-top: 4p
 const ToCard = styled.div`display: flex; flex-direction: column; gap: 6px; margin-top: 4px;`;
 const ToName = styled.div`overflow-wrap: anywhere; font-size: 0.875rem; font-weight: 700; color: #0F172A; margin-bottom: 4px;`;
 const FieldHole = styled.span`color: #DC2626; font-size: 0.6875rem; font-weight: 500;`;
+const ZeroRate = styled.div`
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  margin-top: 8px; padding: 8px 10px; font-size: 0.75rem; line-height: 1.5; color: #475569; background: #F8FAFC; border-radius: 6px;
+  span { flex: 1 1 200px; }
+  button { height: 28px; padding: 0 12px; font-size: 0.75rem; font-weight: 600; color: #0F766E; background: #fff; border: 1px solid #CBD5E1; border-radius: 6px; cursor: pointer; }
+  button:focus-visible { outline: 2px solid #14B8A6; outline-offset: 2px; }
+`;
 const NoBizMsg = styled.div`
   font-size: 0.75rem; color: #64748B;
   background: #F8FAFC; padding: 8px 10px; border-radius: 6px;

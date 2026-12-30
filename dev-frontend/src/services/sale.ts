@@ -3,6 +3,7 @@
 // ★ 실패는 던진다. `if (j.success)` 로 삼키면 저장이 안 돼도 화면은 바뀐 채로 남아
 //   사용자는 값이 슬쩍 되돌아가는 것만 보고 이유를 모른다(AutoSaveField 는 던져야 ! 배지를 띄운다).
 // ★ 접근 종류(access_kind)·한도 포함 여부는 **서버가 준 값만** 쓴다 — 화면이 user_id 로 판정하지 않는다.
+import { SaveRefused } from './receiptImpact';
 import { apiFetch, apiUpload } from '../contexts/AuthContext';
 
 export type SaleStage = 'none' | 'inquiry' | 'consulting' | 'proposal' | 'negotiation' | 'won' | 'lost';
@@ -58,6 +59,10 @@ export interface StageHistoryRow {
 
 export interface ClientBilling {
   is_business: boolean;
+  /** 2글자. KR 이 아니면 해외 고객 — 한국 증빙 대상이 아니다 */
+  country?: string | null;
+  /** 우리 회사가 해외 등록 — 국내 사업자·개인으로 가르지 않는다 */
+  seller_foreign?: boolean;
   biz_name: string | null;
   biz_tax_id: string | null;
   biz_ceo: string | null;
@@ -548,7 +553,7 @@ export async function putClientFields(businessId: number, clientId: number, patc
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
   });
   const body = await res.json().catch(() => null);
-  if (!res.ok || !body?.success) throw new Error(body?.message || 'save_failed');
+  if (!res.ok || !body?.success) throw new SaveRefused(body);
 }
 
 // ─── 고객 담당자 · 받은 명함 → 고객 (docs/NAME_CARD_V3_STRATEGY.md 9절) ───────────────

@@ -8,6 +8,7 @@
 // ★ 상담 기록은 routes/sale_interactions.js · "고객으로 저장" 은 routes/sale_save.js — 같은 /api/sale 접두어.
 const express = require('express');
 const router = express.Router();
+const { outsideKr } = require('../services/receiptCountry');
 const { Op } = require('sequelize');
 const {
   Client, User, ClientStageHistory, GuestLink, Conversation, EmailThread, Project, ProjectClient,
@@ -270,7 +271,9 @@ router.get('/:businessId/clients/:clientId', ...readChain, async (req, res, next
     };
     // 사업자·증빙 — 패널에서 **고친다**(2026-10-16 설정 > 고객 을 합치며 옮겼다). 저장은 PUT /api/clients/:biz/:id.
     //   옛 `biz`(읽기 전용, 상호·번호가 있을 때만)는 이것으로 대체했다 — 같은 값의 모양 두 벌을 두지 않는다.
+    const seller = await require('../models').Business.findByPk(businessId, { attributes: ['id', 'tax_country'] });
     out.billing = {
+      seller_foreign: outsideKr(seller && seller.tax_country),   // 우리 회사가 해외 등록 — 국내 사업자·개인으로 가르지 않는다
       is_business: !!client.is_business,
       country: client.country || null,   // KR 이 아니면 해외 고객(services/receiptCountry)
       biz_name: client.biz_name || null,

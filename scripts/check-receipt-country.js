@@ -107,6 +107,11 @@ async function part2() {
     const legal = (body, t) => call('PUT', `/api/businesses/${biz.id}/legal`, body, t);
     const cput = (body, t) => call('PUT', `/api/clients/${biz.id}/${cl.id}`, body, t);
 
+    const scope = async () => (await call('GET', `/api/invoices/${biz.id}/receipt-scope`)).j.data;
+    check('증빙 탭 — 처음은 보임', await scope(), { applicable: true, visible: true, ask_country: false });
+    await biz.update({ default_currency: 'USD' });
+    check('달러 회사 — 나라를 묻는다', (await scope()).ask_country, true);
+    await biz.update({ default_currency: 'KRW' });
     check('처음(나라 모름) — 발행 필요 2 · 발행 1', await rows(), ['issued', 'pending', 'pending']);
     check('멤버는 회사 나라 403', (await legal({ tax_country: 'MY' }, mtok)).s, 403);
     check('없는 나라 400', [(await legal({ tax_country: 'XX' })).s, (await cput({ country: 'ZZ' })).s, (await cput({ country: '' })).s], [400, 400, 400]);
@@ -158,6 +163,13 @@ async function part2() {
     r = await legal({ tax_country: 'MY', receipt_impact_confirmed: { removed: 2, added: 0 } });
     check('회사 해외 저장', [r.s, r.j.data?.tax_country], [200, 'MY']);
     check('해외 회사 — 발행된 것만', await rows(), ['issued']);
+    check('증빙 탭 — 발행 이력이 있어 보임', await scope(), { applicable: false, visible: true, ask_country: false });
+    await done.update({ tax_invoice_status: 'none', tax_invoice_external_id: null });
+    check('증빙 탭 — 이력 없으면 숨김', (await scope()).visible, false);
+    await done.update({ tax_invoice_status: 'issued', tax_invoice_external_id: 'NTS-1' });
+    check('고객 상세 — 우리 회사가 해외', (await call('GET', `/api/sale/${biz.id}/clients/${cl.id}`)).j.data?.billing?.seller_foreign, true);
+    check('상세 — 막힌 까닭', (await call('GET', `/api/invoices/${biz.id}/${b.id}`)).j.data?.receipt_country_block, 'seller_foreign');
+    check('남(로그인 없음) 은 못 읽음', (await call('GET', `/api/invoices/${biz.id}/receipt-scope`, null, null)).s, 401);
     const todo = await call('GET', `/api/dashboard/todo?business_id=${biz.id}`);
     check('확인 필요에 세금계산서 0', [todo.s, JSON.stringify(todo.j).includes('"tax_invoice"')], [200, false]);
     const tx = await call('GET', `/api/projects/${project.id}/transactions`);

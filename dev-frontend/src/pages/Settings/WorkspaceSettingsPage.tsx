@@ -20,6 +20,8 @@ import ActivityLogSection from './ActivityLogSection';
 import SignatureManageSection from './SignatureManageSection';
 import AttendanceAdminSettings from './AttendanceAdminSettings';   // #208 근태 팀 관리
 import BillingSettings from './BillingSettings';
+import LegalTaxFields from './LegalTaxFields';
+import { Field, Label, TextInput } from './settingsFormStyles';
 import EmailSettings from './EmailSettings';
 import EmailAccountSettings from './EmailAccountSettings';
 import DataExportSettings from './DataExportSettings';
@@ -133,19 +135,6 @@ const FieldGrid = styled.div`
   @media (max-width: 768px) { grid-template-columns: 1fr; }
 `;
 
-const Field = styled.div<{ $full?: boolean }>`
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  ${(p) => p.$full && 'grid-column: 1 / -1;'}
-`;
-
-const Label = styled.label`
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #475569;
-`;
-
 const LabelHint = styled.span`
   font-size: 0.6875rem;
   font-weight: 400;
@@ -178,21 +167,6 @@ const UploadLogoBtn = styled.button`
   transition: background 0.15s, border-color 0.15s;
   &:hover:not(:disabled) { background: #F0FDFA; border-color: #14B8A6; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
-`;
-
-const TextInput = styled.input`
-  width: 100%;
-  height: 40px;
-  padding: 0 12px;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  font-size: 0.875rem;
-  color: #0f172a;
-  background: #ffffff;
-  outline: none;
-  transition: border-color 120ms;
-  &:focus { border-color: #14b8a6; box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.15); }
-  &::placeholder { color: #cbd5e1; }
 `;
 
 const ColorRow = styled.div`
@@ -832,11 +806,8 @@ export default function WorkspaceSettingsPage() {
   const [legalName, setLegalName] = useState('');
   const [legalNameEn, setLegalNameEn] = useState('');
   const [legalEntityType, setLegalEntityType] = useState<string>('');
-  const [taxId, setTaxId] = useState('');
   const [representative, setRepresentative] = useState('');
   const [representativeEn, setRepresentativeEn] = useState('');
-  const [bizType, setBizType] = useState('');  // 세금계산서 업태 (운영 #32)
-  const [bizItem, setBizItem] = useState('');  // 세금계산서 종목
   const [address, setAddress] = useState('');
   const [addressEn, setAddressEn] = useState('');
   const [phone, setPhone] = useState('');
@@ -879,11 +850,8 @@ export default function WorkspaceSettingsPage() {
         setLegalName(w.legal_name || '');
         setLegalNameEn(w.legal_name_en || '');
         setLegalEntityType(w.legal_entity_type || '');
-        setTaxId(w.tax_id || '');
         setRepresentative(w.representative || '');
         setRepresentativeEn(w.representative_en || '');
-        setBizType(w.biz_type || '');
-        setBizItem(w.biz_item || '');
         setAddress(w.address || '');
         setAddressEn(w.address_en || '');
         setPhone(w.phone || '');
@@ -913,7 +881,7 @@ export default function WorkspaceSettingsPage() {
     await refreshUser();
   }, [businessId, refreshUser]);
 
-  const saveLegal = useCallback(async (payload: Partial<Workspace>) => {
+  const saveLegal = useCallback(async (payload: Parameters<typeof updateLegal>[1]) => {
     if (!businessId) return;
     const updated = await updateLegal(businessId, payload);
     // 저장 응답에는 GET 이 붙이는 연관(owner·cueUser 등)이 없다 — 덧입힌다
@@ -1255,38 +1223,14 @@ export default function WorkspaceSettingsPage() {
               </AutoSaveField>
             </Field>
 
-            <Field>
-              <Label>{t('legal.taxId')}</Label>
-              <AutoSaveField type="input" onSave={async () => { await saveLegal({ tax_id: taxId || null }); }}>
-                <TextInput
-                  value={taxId}
-                  onChange={(e) => setTaxId(e.target.value)}
-                  placeholder={t('legal.taxIdPlaceholder') || ''}
-                  disabled={!isAdmin}
-                />
-              </AutoSaveField>
-            </Field>
-
-            <Field>
-              <Label>{t('legal.representative')}</Label>
-              <AutoSaveField type="input" onSave={async () => { await saveLegal({ representative: representative || null }); }}>
-                <TextInput value={representative} onChange={(e) => setRepresentative(e.target.value)} disabled={!isAdmin} />
-              </AutoSaveField>
-            </Field>
-
-            {/* 세금계산서 공급자 업태/종목 (운영 #32) */}
-            <Field>
-              <Label>{t('legal.bizType')}</Label>
-              <AutoSaveField type="input" onSave={async () => { await saveLegal({ biz_type: bizType || null }); }}>
-                <TextInput value={bizType} onChange={(e) => setBizType(e.target.value)} placeholder={t('legal.bizTypePh')} disabled={!isAdmin} />
-              </AutoSaveField>
-            </Field>
-            <Field>
-              <Label>{t('legal.bizItem')}</Label>
-              <AutoSaveField type="input" onSave={async () => { await saveLegal({ biz_item: bizItem || null }); }}>
-                <TextInput value={bizItem} onChange={(e) => setBizItem(e.target.value)} placeholder={t('legal.bizItemPh')} disabled={!isAdmin} />
-              </AutoSaveField>
-            </Field>
+            <LegalTaxFields ws={ws} canEdit={isAdmin} saveLegal={saveLegal}>
+              <Field>
+                <Label>{t('legal.representative')}</Label>
+                <AutoSaveField type="input" onSave={async () => { await saveLegal({ representative: representative || null }); }}>
+                  <TextInput value={representative} onChange={(e) => setRepresentative(e.target.value)} disabled={!isAdmin} />
+                </AutoSaveField>
+              </Field>
+            </LegalTaxFields>
 
             {showEn && (
               <Field>

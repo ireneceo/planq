@@ -115,3 +115,12 @@ paths:
 - 발행기한(`receiptsDue.taxInvoiceDueDate`)도 한국 날짜로 달을 가르고 그날 23:59:59 한국 시각에 끝난다. 11월 1일 새벽 입금이 10월 결제가 되면 기한이 한 달 어긋난다.
 - 날짜만 있는 칸(`due_date`·`written_at`)은 그대로 쓴다. **청구서 발행일(`invoices.issued_at`)은 예외** — 목록·PDF·통계가 모두 UTC 날짜로 읽는 계약이다(`docs/INVOICE_DATE_EDIT_DESIGN.md` 판단 1). 한 화면만 바꾸지 않는다.
 - 검산 `node dev-backend/scripts/checks/receipt-day-kst.js`.
+
+## 한국 증빙은 «회사 나라 + 고객 나라» 로 가른다 (2026-12-30 박제 — `docs/TAX_COUNTRY_DESIGN.md` · D149)
+
+- 회사 = `businesses.tax_country`(사업자등록을 한 나라 · NULL = 한국 기준). 구독 결제 나라(`billing_country`)·통화로 대신 판정하지 않는다. 고객 = `clients.country`(KR 이 아니면 해외).
+- 판정은 `services/receiptCountry` 한 곳(`receiptKindOf` 가 먼저 부른다): 막히면 **이미 발행한 것만** 남고, 안 막히면 옛 식 그대로.
+- `receiptKindOf`·`taxIssueUnitsOf`·`receiptTimingOf`·`receiptIssueModeOf` 를 부르는 새 경로는 먼저 **`attachSellerCountry(청구서)`**. 빠뜨리면 로그에 `[receipt] seller country not attached` 가 뜬다. `toJSON` 사본에는 따라가지 않는다. 회차는 `tax_invoice_no`·`cash_receipt_no` 둘 다 싣는다.
+- 증빙 의향(`receipt_type`)을 저장하는 새 문은 `storableReceiptType` 을 거친다(화면 값을 믿지 않는다).
+- 나라를 바꾸면 지난 청구서 판정까지 바뀐다 — `receiptCountryChange.changeBlock`(홈택스 파일에 담긴 건 409 · 빠지고 오르는 건수 확인) 없이 저장하지 않는다.
+- 고치면 `node scripts/check-receipt-country.js` · `node scripts/check-hometax-bulk.js`.

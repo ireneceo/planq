@@ -9,6 +9,7 @@ import InvoicesTab from './InvoicesTab';
 import PaymentsTab from './PaymentsTab';
 import TaxInvoicesTab from './TaxInvoicesTab';
 import ExpensesTab from './ExpensesTab';
+import { useReceiptScope } from './useReceiptScope';
 import { invoiceViewerOf } from './invoiceCaps';
 import { apiFetch } from '../../contexts/AuthContext';
 import { onSocket } from '../../services/socket';
@@ -35,7 +36,10 @@ export default function QBillPage() {
   const { user } = useAuth();
   const isClient = user?.business_role === 'client';
   const isOwner = invoiceViewerOf(user) === 'owner';
-  const TABS = useMemo<Tab[]>(() => (isClient ? CLIENT_TABS : isOwner ? OWNER_TABS : ALL_TABS), [isClient, isOwner]);
+  // 해외 회사·해외 고객이면 증빙 탭을 숨긴다(이미 발행한 증빙이 있으면 이력은 보인다) — 판정은 서버
+  const receiptScope = useReceiptScope(user?.business_id ? Number(user.business_id) : null);
+  const receiptTab = receiptScope?.visible !== false;
+  const TABS = useMemo<Tab[]>(() => (isClient ? CLIENT_TABS : isOwner ? OWNER_TABS : ALL_TABS).filter((k) => receiptTab || k !== 'tax-invoices'), [isClient, isOwner, receiptTab]);
 
   // 레거시 ?tab=settings 진입 → 통합 설정으로 자동 redirect
   useEffect(() => {
@@ -126,7 +130,7 @@ export default function QBillPage() {
         {tab === 'overview' && <OverviewTab />}
         {tab === 'invoices' && <InvoicesTab />}
         {tab === 'payments' && !isClient && <PaymentsTab />}
-        {tab === 'tax-invoices' && <TaxInvoicesTab />}
+        {tab === 'tax-invoices' && <TaxInvoicesTab scope={receiptScope} />}
         {tab === 'expenses' && <ExpensesTab />}
       </Body>
     </PageShell>

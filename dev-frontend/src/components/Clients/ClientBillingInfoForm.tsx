@@ -3,7 +3,10 @@
 //   칸마다 자동저장(AutoSaveField) — 저장은 PUT /api/clients/:biz/:id 하나(putClientFields).
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import AutoSaveField from '../Common/AutoSaveField';
+import AutoSaveField, { type AutoSaveHandle } from '../Common/AutoSaveField';
+import CountrySelect from '../Common/CountrySelect';
+import { Seg, SegBtn } from '../../pages/Settings/planSegStyles';
+import { useReceiptImpact } from '../../hooks/useReceiptImpact';
 import InvoiceCcLine from '../QBill/InvoiceCcLine';
 import styled from 'styled-components';
 import { putClientFields, type BizRegRead, type ClientBilling } from '../../services/sale';
@@ -42,6 +45,11 @@ function BizField({ label, value, disabled, placeholder, inputMode, onSave }: {
   );
 }
 
+// 국내 사업자(세금계산서) · 국내 개인(현금영수증) · 해외(한국 증빙 없음) — 저장 칸은 is_business + country 둘
+type Kind = 'biz' | 'person' | 'overseas';
+const KINDS: Kind[] = ['biz', 'person', 'overseas'];
+const kindOf = (b: ClientBilling): Kind => (b.country && b.country !== 'KR' ? 'overseas' : b.is_business ? 'biz' : 'person');
+
 interface Props {
   businessId: number;
   clientId: number;
@@ -53,11 +61,16 @@ interface Props {
 
 export default function ClientBillingInfoForm({ businessId, clientId, billing, canEdit, onSaved }: Props) {
   const { t } = useTranslation('clients');
-  const [isBiz, setIsBiz] = useState(!!billing.is_business);
-  useEffect(() => { setIsBiz(!!billing.is_business); }, [billing.is_business, clientId]);
-  // 클릭으로 이미 뒤집힌 값을 저장해야 한다 — 클로저는 뒤집기 전 값을 본다(자동저장 규약)
-  const isBizRef = useRef(isBiz);
-  isBizRef.current = isBiz;
+  const savedKind = kindOf(billing);
+  const savedCountry = savedKind === 'overseas' ? billing.country || null : null;
+  const [kind, setKind] = useState<Kind>(savedKind);
+  const [country, setCountry] = useState<string | null>(savedCountry);
+  useEffect(() => { setKind(savedKind); setCountry(savedCountry); }, [savedKind, savedCountry, clientId]);
+  // 고른 값을 저장해야 한다 — 클로저는 고르기 전 값을 본다(자동저장 규약)
+  const pickRef = useRef({ kind, country });
+  pickRef.current = { kind, country };
+  const kindSave = useRef<AutoSaveHandle>(null);
+  const { run, dialog } = useReceiptImpact();
   // 세금계산서 결제 전 발행(선발행) 기본값 — 사업자일 때만 보인다
   const [taxFirst, setTaxFirst] = useState(!!billing.tax_invoice_before_payment);
   useEffect(() => { setTaxFirst(!!billing.tax_invoice_before_payment); }, [billing.tax_invoice_before_payment, clientId]);
@@ -67,7 +80,23 @@ export default function ClientBillingInfoForm({ businessId, clientId, billing, c
     await putClientFields(businessId, clientId, patch);
     onSaved?.();
   };
+  const saveKind = async () => {
+    const p = pickRef.current;
+    const patch = p.kind === 'overseas' ? { country: p.country } : { is_business: p.kind === 'biz', country: 'KR' };
+    try {
+      await run((confirmed) => putClientFields(businessId, clientId, { ...patch, ...(confirmed ? { receipt_impact_confirmed: confirmed } : {}) }));
+    } catch (e) { setKind(savedKind); setCountry(savedCountry); throw e; }
+    onSaved?.();
+  };
+  const pickKind = (k: Kind) => {
+    if (k === kind) return;
+    setKind(k);
+    // 해외는 나라를 골라야 저장한다 — 나라 없이는 «해외» 를 저장할 칸이 없다
+    if (k !== 'overseas' || country) kindSave.current?.triggerSave();
+  };
   const disabled = !canEdit;
+  const sellerForeign = !!billing.seller_foreign;
+  const domestic = !sellerForeign && kind !== 'overseas';
   // 사업자등록증 읽기 → 확인 표(BizRegApplyModal). 못 읽으면 이유 한 줄만 — 칸은 그대로 직접 입력
   const [bizReg, setBizReg] = useState<{ read: BizRegRead; file: File } | null>(null);
   const [bizRegMsg, setBizRegMsg] = useState<string | null>(null);
@@ -75,7 +104,7 @@ export default function ClientBillingInfoForm({ businessId, clientId, billing, c
     <Section data-testid="client-billing-section">
       <TitleRow>
         <SectionTitle>{t('section.billing', { defaultValue: '사업자·증빙 정보' }) as string}</SectionTitle>
-        {canEdit && (
+        {canEdit && domestic && (
           <BizRegReadButton businessId={businessId} door="sale" testId="client-bizreg-read"
             onRead={(r, file, error) => { setBizRegMsg(error); setBizReg(r && r.found ? { read: r, file } : null); }} />
         )}
@@ -84,19 +113,34 @@ export default function ClientBillingInfoForm({ businessId, clientId, billing, c
       {bizReg && (
         <BizRegApplyModal businessId={businessId} clientId={clientId} billing={billing} read={bizReg.read} file={bizReg.file}
           onClose={() => setBizReg(null)}
-          onSaved={() => { setIsBiz(true); onSaved?.(); }} />
+          onSaved={() => { setKind('biz'); onSaved?.(); }} />
       )}
-      <BizToggleRow>
-        <AutoSaveField type="toggle" onSave={async () => { await save({ is_business: isBizRef.current }); }}>
-          <SwitchWrap title={t('billing.typeTip', { defaultValue: '사업자면 세금계산서, 개인이면 현금영수증 정보로 발행됩니다.' }) as string}>
-            <SwitchInput type="checkbox" checked={isBiz} disabled={disabled}
-              onChange={(e) => setIsBiz(e.target.checked)} />
-            <SwitchTrack />
-            <SwitchLabel>{isBiz ? t('billing.business', { defaultValue: '사업자 · 세금계산서' }) as string : t('billing.individual', { defaultValue: '개인 · 현금영수증' }) as string}</SwitchLabel>
-          </SwitchWrap>
+      {!sellerForeign && (
+        <AutoSaveField ref={kindSave} type="select" onSave={saveKind} style={{ width: 'fit-content', maxWidth: '100%' }}>
+          <Seg role="group" aria-label={t('billing.kindLabel') as string} data-testid="client-kind">
+            {KINDS.map((k) => (
+              <SegBtn key={k} type="button" $active={kind === k} aria-pressed={kind === k} disabled={disabled} title={t(`billing.kindTip.${k}`) as string}
+                onClick={() => pickKind(k)} data-testid={`client-kind-${k}`}>{t(`billing.kind.${k}`)}</SegBtn>
+            ))}
+          </Seg>
         </AutoSaveField>
-      </BizToggleRow>
-      {isBiz ? (
+      )}
+      {!sellerForeign && kind === 'overseas' && (
+        <BizRow data-testid="client-country-row">
+          <BizLabel>{t('billing.country')}</BizLabel>
+          <CountrySelect value={country} withKr={false} disabled={disabled} placeholder={t('billing.countryPh') as string} ariaLabel={t('billing.country') as string}
+            onChange={(c) => { if (!c) return; setCountry(c); kindSave.current?.triggerSave(); }} />
+        </BizRow>
+      )}
+      {dialog}
+      {!domestic ? (
+        <>
+          <BizField label={t('billing.ovName') as string} value={billing.biz_name} disabled={disabled} onSave={(val) => save({ biz_name: val })} />
+          <BizField label={t('billing.ovTaxId') as string} value={billing.biz_tax_id} disabled={disabled} onSave={(val) => save({ biz_tax_id: val })} />
+          <BizField label={t('billing.ovAddress') as string} value={billing.biz_address} disabled={disabled} onSave={(val) => save({ biz_address: val })} />
+          <BizField label={t('billing.contactEmail', { defaultValue: '이메일' }) as string} value={billing.billing_contact_email} disabled={disabled} inputMode="email" onSave={(val) => save({ billing_contact_email: val })} />
+        </>
+      ) : kind === 'biz' ? (
         <>
           <BizField label={t('billing.bizName', { defaultValue: '상호' }) as string} value={billing.biz_name} disabled={disabled} placeholder={t('billing.bizNamePh', { defaultValue: '상호 (사업자등록증상)' }) as string} onSave={(val) => save({ biz_name: val })} />
           <BizField label={t('billing.bizTaxId', { defaultValue: '사업자등록번호' }) as string} value={billing.biz_tax_id} disabled={disabled} inputMode="numeric" placeholder="123-45-67890" onSave={(val) => save({ biz_tax_id: val })} />
@@ -131,7 +175,7 @@ export default function ClientBillingInfoForm({ businessId, clientId, billing, c
         <BizLabel>{t('billing.invoiceCc', { defaultValue: '청구서 메일 참조' }) as string}</BizLabel>
         <InvoiceCcLine target={{ kind: 'client', businessId, clientId }} canEdit={canEdit} onChanged={onSaved} />
       </BizRow>
-      <Helper>{t('billing.helper', { defaultValue: '청구서 발행 시 세금계산서·현금영수증 정보가 자동으로 채워집니다. 고객이 청구서에서 직접 입력해도 여기에 저장됩니다.' }) as string}</Helper>
+      <Helper>{t(sellerForeign ? 'billing.helperSellerForeign' : domestic ? 'billing.helper' : 'billing.helperOverseas') as string}</Helper>
     </Section>
   );
 }

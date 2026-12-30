@@ -1,3 +1,4 @@
+import { SaveRefused, type ReceiptImpact } from './receiptImpact';
 import { apiFetch } from '../contexts/AuthContext';
 import { fetchMembers } from './memberList';
 
@@ -14,6 +15,8 @@ export interface Workspace {
   legal_name?: string | null;
   legal_name_en?: string | null;
   legal_entity_type?: 'corporation' | 'individual' | 'llc' | 'other' | null;
+  /** 사업자등록을 한 나라(2글자). null = 안 고름 = 한국 기준 */
+  tax_country?: string | null;
   tax_id?: string | null;
   representative?: string | null;
   representative_en?: string | null;
@@ -91,7 +94,7 @@ export interface CueInfo {
 async function unwrap<T>(res: Response): Promise<T> {
   const json = await res.json();
   if (!res.ok || !json.success) {
-    throw new Error(json.message || 'Request failed');
+    throw json.code ? new SaveRefused(json) : new Error(json.message || 'Request failed');
   }
   return json.data as T;
 }
@@ -108,7 +111,7 @@ export async function updateBrand(id: number, payload: Partial<Workspace>): Prom
   }));
 }
 
-export async function updateLegal(id: number, payload: Partial<Workspace>): Promise<Workspace> {
+export async function updateLegal(id: number, payload: Partial<Workspace> & { receipt_impact_confirmed?: ReceiptImpact }): Promise<Workspace> {
   return unwrap(await apiFetch(`/api/businesses/${id}/legal`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },

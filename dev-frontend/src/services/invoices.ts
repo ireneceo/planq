@@ -149,6 +149,8 @@ export interface ApiInvoice {
   //   프론트에서 receipt_type/tax_invoice_status 로 자체 판정하면 옛 데이터·정기청구처럼
   //   receipt_type 이 'none' 인 건에서 큐(대기중)와 상세(발행 대상 아님)가 갈라진다.
   receipt_kind?: 'tax' | 'cash' | null;
+  /** 해외 회사·해외 고객이라 한국 증빙 대상이 아님(상세에만) — 서버 services/receiptCountry */
+  receipt_country_block?: 'seller_foreign' | 'client_foreign' | null;
   /** 증빙 발행 알림이 갈 주소(서버 resolveReceiptNotifyEmailSync) — 발행번호 입력 창이 «받는 곳» 을 적는다 */
   receipt_notify_email?: string | null;
   // 분할 + 세금계산서의 발행 방식 — 서버 receiptsDue.receiptIssueModeOf 판정값(null = 선택 대상 아님).
@@ -791,6 +793,8 @@ export interface ApiBusinessInfo {
   id: number;
   name: string | null;
   legal_name: string | null;
+  /** 사업자등록을 한 나라 — 한국이 아니면 세금계산서·현금영수증 화면을 닫는다 */
+  tax_country?: string | null;
   tax_id: string | null;
   representative: string | null;
   address: string | null;
@@ -928,9 +932,21 @@ export function formatMoney(amount: number | string | null | undefined, currency
   return `${currency} ${n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })}`;
 }
 
+/** 한국이 아닌 나라인가 — 비어 있으면 한국 기준(서버 services/receiptCountry.outsideKr 과 같은 식) */
+export function isForeignCountry(c: string | null | undefined): boolean {
+  const s = String(c || '').trim().toUpperCase();
+  return !!s && s !== 'KR';
+}
+
+/** 증빙 탭·홈택스 묶음을 보일까 (GET /receipt-scope) */
+export interface ReceiptScope { applicable: boolean; visible: boolean; ask_country: boolean }
+export async function getReceiptScope(businessId: number): Promise<ReceiptScope> {
+  return expectOk<ReceiptScope>(await apiFetch(`/api/invoices/${businessId}/receipt-scope`));
+}
+
 // 헬퍼: invoice 누락 사업자 정보 검사
 export function missingClientBizFields(client: ApiClient | null | undefined): string[] {
-  if (!client || !client.is_business) return [];
+  if (!client || !client.is_business || isForeignCountry(client.country)) return [];   // 해외 고객은 세금계산서 칸이 필요 없다
   const m: string[] = [];
   if (!client.biz_name) m.push('biz_name');
   if (!client.biz_tax_id) m.push('biz_tax_id');
