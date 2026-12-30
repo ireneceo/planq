@@ -302,7 +302,7 @@ const ADDONS = {
 const TOPUPS = {
   qnote_5h: {
     code: 'qnote_5h', kind: 'qnote',
-    name_ko: 'Q Note 녹음 5시간 충전', name_en: 'Q Note recording top-up (5 hours)',
+    name_ko: 'Q Note 음성 기록 5시간 충전', name_en: 'Q Note transcription top-up (5 hours)',
     price: { KRW: 5_000, USD: 5 }, units: 5 * 60,   // 분
     available_in: ['starter', 'basic', 'pro'],
   },
@@ -517,7 +517,7 @@ function addonLineForPrompt(a) {
   const groups = new Map();
   for (const c of a.available_in) {
     const t = addonTerms(a, c); const ai = t.ai_per_unit;
-    const extra = [t.max_units ? `최대 ${t.max_units}개` : '', ai ? `1개마다 Cue ${ai.cue_actions_monthly}회·녹음 ${ai.qnote_minutes_monthly}분 포함` : ''].filter(Boolean).join(', ');
+    const extra = [t.max_units ? `최대 ${t.max_units}개` : '', ai ? `1개마다 Cue ${ai.cue_actions_monthly}회·음성 기록 ${ai.qnote_minutes_monthly}분 포함` : ''].filter(Boolean).join(', ');
     const k = `${addonUnitPrice(a, c, 'KRW').toLocaleString('ko-KR')}원|${extra}`;
     groups.set(k, [...(groups.get(k) || []), PLANS[c].name]);
   }
@@ -529,7 +529,7 @@ function trialSummaryForPrompt() {
   const solo = TRIAL_COST_CAPS_BY_PLAN.starter;
   const team = TRIAL_COST_CAPS_BY_PLAN.basic;
   return `• 체험 — 워크스페이스를 만들 때 고른 플랜으로: 혼자(Starter) ${TRIAL_DAYS_BY_PLAN.starter}일 · 팀(Basic·Pro) ${TRIAL_DAYS_BY_PLAN.basic}일. 신용카드 필요 없음.`
-    + `\n• 체험 중 한도 — 혼자 Cue ${solo.cue_actions_monthly}회·녹음 ${solo.qnote_minutes_monthly}분 / 팀 Cue ${team.cue_actions_monthly}회·녹음 ${team.qnote_minutes_monthly}분 (결제하면 그 플랜 한도)`
+    + `\n• 체험 중 한도 — 혼자 Cue ${solo.cue_actions_monthly}회·음성 기록 ${solo.qnote_minutes_monthly}분 / 팀 Cue ${team.cue_actions_monthly}회·음성 기록 ${team.qnote_minutes_monthly}분 (결제하면 그 플랜 한도)`
     + '\n• 체험이 끝나고 결제하지 않으면 잠기지 않고 무료 플랜으로 바뀜. 체험 중에 결제했다면 체험이 끝나기 전 해지하면 전액 환불.'
     + '\n• 추가 구매(매달) — ' + Object.values(ADDONS).filter((a) => a.sellable !== false).map(addonLineForPrompt).join(' · ')
     + '\n• 한 번 충전(자동 갱신 없음) — ' + ['qnote_5h', 'cue_200_once'].map((c) => `${TOPUPS[c].name_ko} ${TOPUPS[c].price.KRW.toLocaleString('ko-KR')}원`).join(' · ');

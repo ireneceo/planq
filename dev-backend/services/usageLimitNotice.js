@@ -55,7 +55,7 @@ async function managers(businessId) {
 
 const COPY = {
   ko: {
-    qnote: { name: 'Q note 녹음 시간', obj: '을', stops: '받아쓰기가 멈춥니다', keep: '녹음 중이던 회의는 30분까지 더 이어지고, 메모와 지금까지의 기록, 나머지 기능은 그대로 쓸 수 있어요.' },
+    qnote: { name: 'Q note 음성 기록 시간', obj: '을', stops: '음성 기록이 멈춥니다', keep: '하던 음성 기록은 30분까지 더 이어지고, 메모와 지금까지의 기록, 나머지 기능은 그대로 쓸 수 있어요.' },
     cue: { name: 'Cue 사용량', obj: '을', stops: 'Cue 답변과 자동 처리(요약·추출 등)가 멈춥니다', keep: '업무·대화·문서 등 나머지 기능은 그대로 쓸 수 있어요.' },
     agent: { name: 'Cue 에이전트 사용량', obj: '을', stops: 'Cue 에이전트가 새 일을 받지 않고, 하던 일은 초안을 남기고 멈춥니다', keep: 'Cue 답변과 업무·대화·문서 등 나머지 기능은 그대로 쓸 수 있어요.' },
     t80: (c) => `이번 달 ${c.name} 80% 를 썼어요`,
@@ -71,7 +71,7 @@ const COPY = {
     day: (d) => `${d.getMonth() + 1}월 ${d.getDate()}일`,
   },
   en: {
-    qnote: { name: 'Q note recording time', stops: 'Transcription stops', keep: 'A recording already in progress continues for up to 30 more minutes, and notes, existing records and everything else keep working.' },
+    qnote: { name: 'Q note transcription time', stops: 'Transcription stops', keep: 'A transcription already in progress continues for up to 30 more minutes, and notes, existing records and everything else keep working.' },
     cue: { name: 'Cue allowance', stops: 'Cue answers and automatic work (summaries, extraction) stop', keep: 'Tasks, chats, documents and everything else keep working.' },
     agent: { name: 'Cue agent usage', stops: 'Cue agent jobs stop with their drafts saved, and no new jobs start', keep: 'Cue answers, tasks, chats, documents and everything else keep working.' },
     t80: (c) => `You've used 80% of this month's ${c.name}`,
@@ -161,9 +161,9 @@ async function request(businessId, kind, requesterName) {
 }
 
 const MEMBER_COPY = {
-  ko: { cue: 'Cue', qnote: 'Q note 녹음', t: (n, k) => `${n} 님이 ${k} 월 한도를 늘려 달라고 요청했어요`,
+  ko: { cue: 'Cue', qnote: 'Q note 음성 기록', t: (n, k) => `${n} 님이 ${k} 월 한도를 늘려 달라고 요청했어요`,
     b: (cap, used) => (cap ? `지금 한도 ${cap} · 이번 달 ${used} 사용. 멤버별 사용량에서 한도를 바꿀 수 있어요.` : '지금은 꺼져 있어요. 멤버별 사용량에서 켤 수 있어요.') },
-  en: { cue: 'Cue', qnote: 'Q note recording', t: (n, k) => `${n} asked for a higher monthly ${k} limit`,
+  en: { cue: 'Cue', qnote: 'Q note transcription', t: (n, k) => `${n} asked for a higher monthly ${k} limit`,
     b: (cap, used) => (cap ? `Current limit ${cap} · ${used} used this month. You can change it under usage by member.` : 'It is turned off now. You can turn it on under usage by member.') },
 };
 /** 멤버가 «내 한도» 를 늘려 달라고 — 그 사람·종류·한도당 하루 1번. 결제는 말하지 않는다(워크스페이스 몫은 남아 있다). */

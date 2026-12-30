@@ -127,9 +127,9 @@ async function resolve(k, inc, by) {
 
 // ─── 알림 ───
 const WHAT = {
-  openai: { stopped: 'AI', works: 'Cue 답변 · 요약 · 번역 · 업무 추출 등 AI 기능', still: '녹음 받아쓰기와 AI 가 아닌 기능' },
+  openai: { stopped: 'AI', works: 'Cue 답변 · 요약 · 번역 · 업무 추출 등 AI 기능', still: '음성 기록과 AI 가 아닌 기능' },
   anthropic: { stopped: 'Cue 에이전트', works: 'Cue 에이전트가 우리 키로 하는 일', still: '회사 키로 하는 Cue 에이전트 일과 나머지 기능', label: 'Anthropic', topup: 'https://console.anthropic.com/settings/billing' },
-  deepgram: { stopped: '녹음 받아쓰기', works: 'Q note 녹음 · 음성 파일 받아쓰기', still: 'Cue·번역과 나머지 기능' },
+  deepgram: { stopped: '음성 기록', josa: '이', works: 'Q note 음성 기록 · 녹음 파일을 글로 바꾸기', still: 'Cue·번역과 나머지 기능' },
 };
 const fmt = (d) => `${new Date(d).toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 16)} (서울)`;
 const minutes = (a, b) => Math.max(1, Math.round((new Date(b) - new Date(a)) / 60000));
@@ -154,7 +154,7 @@ async function sendAlert(id, expected = 0) {
   if (!claimed) return false;
   const row = await load(id);
   const { meta, w, cause } = describe(row);
-  const head = `${w.stopped}가 멈췄습니다 — ${cause}`;
+  const head = `${w.stopped}${w.josa || '가'} 멈췄습니다 — ${cause}`;
   const lines = [
     `${head}. 지금 이용자가 쓸 수 없습니다.`,
     '',
@@ -185,7 +185,7 @@ async function sendRecovery(id, settled) {
   const min = Math.max(1, Math.round(Number(row.down_sec) / 60));
   // notifylang-exempt: 플랫폼 관리자(우리 운영자)에게만 — 한국어로 둔다
   await send({
-    title: `[복구] ${w.stopped}가 다시 됩니다 — 멈춘 시간 ${min}분`,
+    title: `[복구] ${w.stopped}${w.josa || '가'} 다시 됩니다 — 멈춘 시간 ${min}분`,
     body: [`${cause} 로 멈췄던 ${w.works}이(가) 다시 됩니다.`, '', `· ${fmt(row.opened_at)} ~ ${fmt(row.resolved_at)}`, `· 실패 ${row.fail_count}번`].join('\n'),
     link: '/admin', ctaLabel: '관리자 화면', id,
   });

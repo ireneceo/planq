@@ -90,7 +90,7 @@ async function checkOne(biz, sub, ym) {
     body: [
       `${name} (워크스페이스 ${biz.id}) · ${sub.plan_code} · ${sub.cycle === 'yearly' ? '연 결제' : '월 결제'}`,
       `· 한 달 순수입 약 ${usd(net)} (부가세 뺀 금액)`,
-      `· ${ym} 원가 약 ${usd(cost.total)} = AI ${usd(cost.ai)} + 녹음 ${cost.minutes}분 ${usd(cost.recording)}`,
+      `· ${ym} 원가 약 ${usd(cost.total)} = AI ${usd(cost.ai)} + 음성 기록 ${cost.minutes}분 ${usd(cost.recording)}`,
       '',
       '고객 쪽은 그대로 쓸 수 있고 고객에게 간 알림은 없습니다. 이 단계는 이번 달에 다시 알리지 않습니다.',
     ].join('\n'),

@@ -633,7 +633,7 @@ function buildQuotaError(checkResult, businessId) {
     projects_quota_exceeded: { message: '프로젝트 수 한도 초과', message_en: 'Project limit exceeded' },
     conversations_quota_exceeded: { message: '대화방 수 한도 초과', message_en: 'Conversation limit exceeded' },
     cue_quota_exceeded: { message: 'Cue AI 월 사용 한도 초과', message_en: 'Cue monthly limit exceeded' },
-    qnote_quota_exceeded: { message: 'Q Note 월 녹음 시간 한도 초과', message_en: 'Q Note monthly minutes exceeded' },
+    qnote_quota_exceeded: { message: 'Q Note 월 음성 기록 시간 한도 초과', message_en: 'Q Note monthly transcription time exceeded' },
     member_cap_exceeded: checkResult.off
       ? { message: '관리자가 이 기능을 꺼 두었어요.', message_en: 'Your admin has turned this off for you.' }
       : { message: '이번 달 내 사용 한도를 다 썼어요. 한도는 워크스페이스 관리자가 정해요.', message_en: "You've used your allowance for this month. Your workspace admin sets this limit." },
