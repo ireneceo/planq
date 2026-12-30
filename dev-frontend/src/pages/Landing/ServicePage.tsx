@@ -15,6 +15,7 @@ import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, Eyebrow, PrimaryCta, SecondaryCta } from '../../components/Landing/landingShell';
 import { useReveal } from '../../hooks/useReveal';
 import { VisitConsultOffer, VISIT_URL } from '../../components/Landing/VisitConsultOffer';
+import { LT } from '../../components/Landing/landingType';
 
 const Reveal: React.FC<{ children: React.ReactNode; as?: React.ElementType }> = ({ children, as = 'div' }) => {
   const ref = useReveal<HTMLElement>();
@@ -239,11 +240,11 @@ export default ServicePage;
 // ─── styled ───
 const DiagnosisLink = styled(PrimaryCta).attrs({})`
   min-height: 0; padding: 0; margin-top: 18px; background: none; color: #0F766E;
-  font-size: 0.875rem; text-decoration: underline; text-underline-offset: 3px;
+  ${LT.body} text-decoration: underline; text-underline-offset: 3px;
   &:hover { background: none; color: #115E59; transform: none; }
 `;
 const PricingBackLink = styled(Link)`
-  display: inline-block; margin-top: 8px; font-size: 0.8125rem; color: #64748B;
+  display: inline-block; margin-top: 8px; ${LT.small} color: #475569;
   text-decoration: underline; text-underline-offset: 3px;
   &:hover { color: #0F172A; }
 `;
@@ -255,17 +256,16 @@ const SubHero = styled.section`
   text-align: center;
 `;
 const TitleTop = styled.div`
-  font-size: 0.9375rem; font-weight: 600; color: #0D9488;
+  ${LT.body} font-weight: 600; color: #0D9488;
   margin-bottom: 12px; word-break: keep-all;
 `;
 const Title = styled.h1`
-  font-size: 2.75rem; font-weight: 700; color: #0F172A;
+  ${LT.hero} font-weight: 700; color: #0F172A;
   line-height: 1.3; word-break: keep-all; margin-bottom: 20px;
   white-space: pre-line;
-  @media (max-width: 768px) { font-size: 1.875rem; }
 `;
 const Sub = styled.p`
-  font-size: 1.0625rem; font-weight: 300; color: #64748B;
+  ${LT.lead} font-weight: 400; color: #475569;
   line-height: 1.8; max-width: 680px; margin: 0 auto; word-break: keep-all;
 `;
 const HeroActions = styled.div`
@@ -273,7 +273,7 @@ const HeroActions = styled.div`
   margin-top: 32px;
 `;
 const ByLine = styled.div`
-  margin-top: 20px; font-size: 0.8125rem; color: #94A3B8; word-break: keep-all;
+  margin-top: 20px; ${LT.small} color: #64748B; word-break: keep-all;
 `;
 
 const Section = styled.section<{ $bg: string; $dark?: boolean }>`
@@ -284,27 +284,25 @@ const Section = styled.section<{ $bg: string; $dark?: boolean }>`
   @media (max-width: 640px) { padding: 60px 0; }
 `;
 const SectionTitle = styled.h2<{ $light?: boolean }>`
-  font-size: 2rem; font-weight: 700; margin: 0 0 14px;
+  ${LT.section} font-weight: 700; margin: 0 0 14px;
   color: ${p => (p.$light ? '#FFFFFF' : '#0F172A')};
   letter-spacing: -0.4px; word-break: keep-all;
-  @media (max-width: 768px) { font-size: 1.5rem; }
 `;
 const SectionSub = styled.p<{ $light?: boolean }>`
-  font-size: 1rem; font-weight: 300; line-height: 1.8; margin: 0 0 40px;
-  color: ${p => (p.$light ? 'rgba(255,255,255,0.72)' : '#64748B')};
+  ${LT.lead} font-weight: 400; line-height: 1.8; margin: 0 0 40px;
+  color: ${p => (p.$light ? 'rgba(255,255,255,0.72)' : '#475569')};
   max-width: 720px; word-break: keep-all;
 `;
 const Lead = styled.p`
-  font-size: 1.1875rem; font-weight: 500; color: #0F172A;
+  ${LT.card} font-weight: 500; color: #0F172A;
   line-height: 1.8; margin: 0 0 20px; word-break: keep-all;
-  @media (max-width: 768px) { font-size: 1.0625rem; }
 `;
 const Body = styled.p`
-  font-size: 1rem; font-weight: 300; color: #475569;
+  ${LT.body} font-weight: 400; color: #475569;
   line-height: 1.9; margin: 0 0 18px; word-break: keep-all;
 `;
 const Accent = styled.p`
-  font-size: 1.0625rem; font-weight: 600; color: #0F766E;
+  ${LT.lead} font-weight: 600; color: #0F766E;
   line-height: 1.8; margin: 0 0 18px; word-break: keep-all;
 `;
 
@@ -326,19 +324,19 @@ const LayerCard = styled.div`
 `;
 const LayerNo = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 0.75rem; font-weight: 600; color: #5EEAD4; letter-spacing: 1px;
+  ${LT.small} font-weight: 600; color: #5EEAD4; letter-spacing: 1px;
 `;
-const LayerName = styled.h3`font-size: 1.1875rem; font-weight: 700; color: #0F172A; margin: 0;`;
+const LayerName = styled.h3`${LT.card} font-weight: 700; color: #0F172A; margin: 0;`;
 const LayerEn = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 0.75rem; font-weight: 500; color: #0D9488; letter-spacing: 0.6px;
+  ${LT.small} font-weight: 500; color: #0D9488; letter-spacing: 0.6px;
 `;
 const LayerDesc = styled.p`
-  font-size: 0.875rem; color: #475569; line-height: 1.75; margin: 6px 0 0; word-break: keep-all;
+  ${LT.body} color: #475569; line-height: 1.75; margin: 6px 0 0; word-break: keep-all;
 `;
 const LayerTags = styled.div`
   margin-top: auto; padding-top: 14px;
-  font-size: 0.75rem; color: #94A3B8; line-height: 1.6; word-break: keep-all;
+  ${LT.small} color: #64748B; line-height: 1.6; word-break: keep-all;
 `;
 
 const ServiceList = styled.div`display: flex; flex-direction: column; gap: 14px;`;
@@ -349,14 +347,14 @@ const ServiceRow = styled.div`
   @media (max-width: 900px) { grid-template-columns: 1fr; gap: 12px; }
 `;
 const ServiceHead = styled.div`display: flex; flex-direction: column; gap: 4px;`;
-const ServiceName = styled.h3`font-size: 1.25rem; font-weight: 700; color: #0F172A; margin: 0; word-break: keep-all;`;
+const ServiceName = styled.h3`${LT.cardLg} font-weight: 700; color: #0F172A; margin: 0; word-break: keep-all;`;
 const ServiceEn = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 0.75rem; font-weight: 500; color: #0D9488; letter-spacing: 0.6px;
+  ${LT.small} font-weight: 500; color: #0D9488; letter-spacing: 0.6px;
 `;
 const ServiceBody = styled.div`display: flex; flex-direction: column; gap: 8px;`;
-const ServiceLead = styled.p`font-size: 1rem; font-weight: 600; color: #0F172A; margin: 0; word-break: keep-all;`;
-const ServiceDesc = styled.p`font-size: 0.875rem; color: #475569; line-height: 1.8; margin: 0; word-break: keep-all;`;
+const ServiceLead = styled.p`${LT.body} font-weight: 600; color: #0F172A; margin: 0; word-break: keep-all;`;
+const ServiceDesc = styled.p`${LT.body} color: #475569; line-height: 1.8; margin: 0; word-break: keep-all;`;
 const ServiceOut = styled.div`
   margin-top: 6px; padding-top: 14px; border-top: 1px dashed #CBD5E1;
   display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap;
@@ -365,9 +363,9 @@ const OutLabel = styled.span`
   flex-shrink: 0;
   padding: 2px 10px; border-radius: 999px;
   background: #CCFBF1; color: #0F766E;
-  font-size: 0.6875rem; font-weight: 700;
+  ${LT.small} font-weight: 700;
 `;
-const OutValue = styled.span`font-size: 0.8125rem; color: #475569; line-height: 1.7; word-break: keep-all;`;
+const OutValue = styled.span`${LT.body} color: #475569; line-height: 1.7; word-break: keep-all;`;
 
 const StepList = styled.div`display: flex; flex-direction: column; gap: 12px;`;
 const StepRow = styled.div`
@@ -378,15 +376,15 @@ const StepRow = styled.div`
 `;
 const StepNo = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 0.6875rem; font-weight: 600; color: #5EEAD4; letter-spacing: 2px;
+  ${LT.small} font-weight: 600; color: #5EEAD4; letter-spacing: 2px;
 `;
 const StepEn = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 1.25rem; font-weight: 600; color: #FFFFFF; letter-spacing: -0.2px;
+  ${LT.small} font-weight: 600; color: #FFFFFF; letter-spacing: -0.2px;
 `;
-const StepTitle = styled.div`font-size: 1rem; font-weight: 600; color: #CCFBF1; word-break: keep-all;`;
+const StepTitle = styled.div`${LT.card} font-weight: 600; color: #CCFBF1; word-break: keep-all;`;
 const StepDesc = styled.p`
-  font-size: 0.875rem; font-weight: 300; color: rgba(255,255,255,0.7);
+  ${LT.body} font-weight: 400; color: rgba(255,255,255,0.7);
   line-height: 1.8; margin: 4px 0 0; word-break: keep-all;
 `;
 
@@ -398,8 +396,8 @@ const OutputCard = styled.div`
   transition: border-color 0.2s;
   &:hover { border-color: #99F6E4; }
 `;
-const OutputName = styled.div`font-size: 0.9375rem; font-weight: 700; color: #0F172A; word-break: keep-all;`;
-const OutputDesc = styled.div`font-size: 0.8125rem; color: #64748B; line-height: 1.65; word-break: keep-all;`;
+const OutputName = styled.div`${LT.card} font-weight: 700; color: #0F172A; word-break: keep-all;`;
+const OutputDesc = styled.div`${LT.body} color: #475569; line-height: 1.65; word-break: keep-all;`;
 
 const FitList = styled.div`
   display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
@@ -409,7 +407,7 @@ const FitItem = styled.div`
   display: flex; align-items: flex-start; gap: 12px;
   padding: 18px 20px;
   background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;
-  font-size: 0.9375rem; color: #334155; line-height: 1.6; word-break: keep-all;
+  ${LT.body} color: #334155; line-height: 1.6; word-break: keep-all;
 `;
 const FitMark = styled.span`
   flex-shrink: 0; width: 8px; height: 8px; margin-top: 8px;
@@ -421,17 +419,17 @@ const FaqItem = styled.div`
   &:last-child { border-bottom: none; }
 `;
 const FaqQ = styled.h3`
-  font-size: 1.0625rem; font-weight: 700; color: #0F172A;
+  ${LT.card} font-weight: 700; color: #0F172A;
   margin: 0 0 10px; word-break: keep-all;
 `;
 const FaqA = styled.p`
-  font-size: 0.9375rem; font-weight: 300; color: #475569;
+  ${LT.body} font-weight: 400; color: #475569;
   line-height: 1.9; margin: 0; word-break: keep-all;
 `;
 
 const WhyBlock = styled.div`margin-bottom: 24px;`;
 const WhyTitle = styled.h3`
-  font-size: 1.0625rem; font-weight: 700; color: #0F172A;
+  ${LT.card} font-weight: 700; color: #0F172A;
   margin: 0 0 8px; word-break: keep-all;
 `;
 
@@ -443,11 +441,10 @@ const FinalSection = styled.section`
   .reveal.in { opacity: 1; transform: none; }
 `;
 const FinalTitle = styled.h2`
-  font-size: 2.125rem; font-weight: 700; color: #0F172A;
+  ${LT.section} font-weight: 700; color: #0F172A;
   line-height: 1.4; margin: 0 0 16px; white-space: pre-line; word-break: keep-all;
-  @media (max-width: 768px) { font-size: 1.5rem; }
 `;
 const FinalSub = styled.p`
-  font-size: 1rem; font-weight: 300; color: #64748B;
+  ${LT.lead} font-weight: 400; color: #475569;
   line-height: 1.8; max-width: 620px; margin: 0 auto; word-break: keep-all;
 `;

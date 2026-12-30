@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { START_CALL_URL } from '../../config/startCall';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, SubHero, Eyebrow, Title, Sub, Group, GroupTitle, SmallCard, SmallName, SmallLead, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
+import { LT, alignRows } from '../../components/Landing/landingType';
 
 export const AD_LANDING_SLUGS = ['client-requests', 'project-management', 'quotes-invoices'] as const;
 type Slug = typeof AD_LANDING_SLUGS[number];
@@ -66,7 +67,7 @@ const AdLandingPage: React.FC = () => {
       <Group>
         <Container>
           <GroupTitle>{t('adLanding.flowTitle')}</GroupTitle>
-          <Grid3>
+          <StepGrid>
             {flow.map((s, i) => (
               <SmallCard key={s.name}>
                 <StepNo>{i + 1}</StepNo>
@@ -74,7 +75,7 @@ const AdLandingPage: React.FC = () => {
                 <SmallLead>{s.body}</SmallLead>
               </SmallCard>
             ))}
-          </Grid3>
+          </StepGrid>
           <Chips data-testid="adlp-chips">{chips.map((c) => <Chip key={c}>{c}</Chip>)}</Chips>
           <Mid data-pq-cta="adlp_mid"><MidLink to={START_CALL_URL} data-testid="adlp-cta-mid">{t('adLanding.diagnosisMid')}</MidLink></Mid>
         </Container>
@@ -114,7 +115,8 @@ export default AdLandingPage;
 // ─── styled (나머지는 landingSections) ───
 // 공용 SubHero 값은 그대로 두고 이 페이지만 폰 위 여백을 줄인다(첫 화면에 CTA 가 들어오게 — Fable 2).
 const Hero = styled(SubHero)`
-  @media (max-width: 640px) { padding: 24px 0 36px; }
+  /* 글자가 커진 만큼(2026-12-30) 사이 여백도 줄인다 — 영어 360×640 에서 상담 단추가 동의 띠 위 말풍선에 가렸다 */
+  @media (max-width: 640px) { padding: 12px 0 36px; ${Eyebrow} { margin-bottom: 10px; } ${Title} { margin-bottom: 10px; } }
 `;
 const TopCta = styled.div`margin-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 10px;
   @media (max-width: 640px) { margin-top: 14px; }
@@ -128,25 +130,26 @@ const CallBtn = styled(CtaBtn)`margin-top: 0; padding: 16px 32px; text-align: ce
 const StartLink = styled(Link)`
   padding: 15px 24px; border-radius: 999px; border: 1px solid #14B8A6; color: #0F766E; font-weight: 600; text-decoration: none; word-break: keep-all;
   &:hover { background: #F0FDFA; }
-  @media (max-width: 640px) { border: 0; padding: 11px 12px; font-size: 0.9375rem; &:hover { background: none; text-decoration: underline; } }
+  @media (max-width: 640px) { border: 0; padding: 11px 12px; &:hover { background: none; text-decoration: underline; } }
 `;
-const SmallPrint = styled.p`margin: 0; font-size: 0.8125rem; color: #64748B; word-break: keep-all;`;
+const SmallPrint = styled.p`margin: 0; ${LT.small} color: #475569; word-break: keep-all;`;
 const Grid3 = styled.div`
   margin-top: 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;
   @media (max-width: 768px) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 `;
+const StepGrid = styled(Grid3)`${alignRows(3, 10, 769)}`;
 const StepNo = styled.div`
   width: 32px; height: 32px; border-radius: 999px; background: #CCFBF1; color: #0F766E;
-  display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.875rem; margin-bottom: 8px;
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 700; ${LT.small} margin-bottom: 8px;
 `;
 const Chips = styled.div`margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;`;
-const Chip = styled.span`padding: 6px 12px; border-radius: 999px; background: #F0FDFA; border: 1px solid #99F6E4; color: #0F766E; font-size: 0.8125rem; font-weight: 600;`;
+const Chip = styled.span`padding: 6px 12px; border-radius: 999px; background: #F0FDFA; border: 1px solid #99F6E4; color: #0F766E; ${LT.small} font-weight: 600;`;
 const Mid = styled.div`margin-top: 20px; text-align: center;`;
-const MidLink = styled(Link)`font-size: 0.9375rem; font-weight: 700; color: #0D9488; text-decoration: none; &:hover { text-decoration: underline; }`;
+const MidLink = styled(Link)`${LT.body} font-weight: 700; color: #0D9488; text-decoration: none; &:hover { text-decoration: underline; }`;
 const Faq = styled.div`margin-top: 20px; display: flex; flex-direction: column; gap: 12px;`;
 const FaqItem = styled.div`border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px 20px; background: #fff;`;
-const FaqQ = styled.h3`margin: 0 0 6px; font-size: 0.9375rem; font-weight: 700; color: #0F172A;`;
-const FaqA = styled.p`margin: 0; font-size: 0.875rem; color: #475569; line-height: 1.7;`;
+const FaqQ = styled.h3`margin: 0 0 6px; ${LT.card} font-weight: 700; color: #0F172A;`;
+const FaqA = styled.p`margin: 0; ${LT.body} color: #475569; line-height: 1.7;`;
 const BottomCta = styled.div`display: flex; flex-direction: column; align-items: center; gap: 14px;`;
-const DarkLink = styled(Link)`font-size: 0.9375rem; font-weight: 600; color: #E2E8F0; text-decoration: none; &:hover { text-decoration: underline; }`;
-const PriceLink = styled(Link)`font-size: 0.875rem; color: #94A3B8; text-decoration: none; &:hover { color: #E2E8F0; }`;
+const DarkLink = styled(Link)`${LT.body} font-weight: 600; color: #E2E8F0; text-decoration: none; &:hover { text-decoration: underline; }`;
+const PriceLink = styled(Link)`${LT.body} color: #94A3B8; text-decoration: none; &:hover { color: #E2E8F0; }`;

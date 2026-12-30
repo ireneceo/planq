@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import styled, { css } from 'styled-components';
 import { useScrollProgress, prefersReducedMotion } from '../../hooks/useScrollProgress';
+import { LT } from './landingType';
 
 export const SHOT_KEYS = ['talk', 'task', 'note', 'file', 'bill'] as const;
 export type ShotKey = typeof SHOT_KEYS[number];
@@ -156,10 +157,10 @@ const ShowItem = styled.button<{ $active: boolean }>`
   @media (prefers-reduced-motion: reduce) { transition: none; }
 `;
 const ShowName = styled.div`
-  font-family: 'Outfit', sans-serif; font-size: 1.75rem; font-weight: 500; color: #2DD4BF; white-space: nowrap;
+  font-family: 'Outfit', sans-serif; ${LT.cardLg} font-weight: 500; color: #2DD4BF; white-space: nowrap;
 `;
 const ShowDesc = styled.div`
-  font-size: 1.0625rem; color: #CBD5E1; line-height: 1.75; font-weight: 300; word-break: keep-all; max-width: 420px;
+  ${LT.lead} color: #CBD5E1; line-height: 1.75; font-weight: 400; word-break: keep-all; max-width: 420px;
 `;
 const ShowStickyCol = styled.div`
   /* 틀이 화면 가운데쯤 붙게 — 머리줄(64) 아래 최소 96px. sticky 는 이 격자 안에서 끝나 다음 구역을 덮지 않는다 */

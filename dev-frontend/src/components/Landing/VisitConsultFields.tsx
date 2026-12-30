@@ -7,6 +7,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import SingleDateField from '../Common/SingleDateField';
+import { LT } from './landingType';
 import {
   PARTS, TEAM_SIZES, MAX_SLOTS, tomorrowLocal, browserTimezone,
   type CallPart, type CallSlot, type TeamSize,
@@ -114,15 +115,15 @@ const VisitConsultFields: React.FC<Props> = ({ value, onChange }) => {
 export default VisitConsultFields;
 
 const Field = styled.div`display: flex; flex-direction: column; gap: 8px;`;
-const Label = styled.label`font-size: 0.8125rem; font-weight: 600; color: #475569;`;
-const Hint = styled.div`font-size: 0.75rem; color: #94A3B8; line-height: 1.5;`;
+const Label = styled.label`${LT.small} font-weight: 600; color: #475569;`;
+const Hint = styled.div`${LT.small} color: #64748B; line-height: 1.5;`;
 const Input = styled.input`
-  height: 44px; padding: 0 14px; font-size: 0.875rem; color: #0F172A; background: #FFFFFF;
+  height: 44px; padding: 0 14px; ${LT.body} color: #0F172A; background: #FFFFFF;
   border: 1px solid #E2E8F0; border-radius: 8px;
   &:focus { outline: none; border-color: #14B8A6; box-shadow: 0 0 0 3px rgba(20,184,166,0.12); }
 `;
 const Textarea = styled.textarea`
-  padding: 12px 14px; font-size: 0.875rem; color: #0F172A; font-family: inherit; background: #FFFFFF;
+  padding: 12px 14px; ${LT.body} color: #0F172A; font-family: inherit; background: #FFFFFF;
   border: 1px solid #E2E8F0; border-radius: 8px; resize: vertical; min-height: 96px;
   &:focus { outline: none; border-color: #14B8A6; box-shadow: 0 0 0 3px rgba(20,184,166,0.12); }
 `;
@@ -133,14 +134,14 @@ const Chip = styled.button<{ $active: boolean }>`
   background: ${p => (p.$active ? '#F0FDFA' : '#FFFFFF')};
   color: ${p => (p.$active ? '#0D9488' : '#475569')};
   border: 1px solid ${p => (p.$active ? '#14B8A6' : '#E2E8F0')};
-  font-size: 0.8125rem; font-weight: ${p => (p.$active ? 600 : 500)};
+  ${LT.small} font-weight: ${p => (p.$active ? 600 : 500)};
 `;
 const RemoveBtn = styled.button`
   width: 36px; height: 36px; border-radius: 8px; border: 1px solid #E2E8F0; background: #FFFFFF;
-  color: #94A3B8; font-size: 1.125rem; cursor: pointer;
+  color: #94A3B8; ${LT.lead} cursor: pointer;
   &:hover { color: #475569; border-color: #CBD5E1; }
 `;
 const AddBtn = styled.button`
   align-self: flex-start; padding: 0; border: none; background: none; cursor: pointer;
-  font-size: 0.8125rem; font-weight: 600; color: #0D9488;
+  ${LT.small} font-weight: 600; color: #0D9488;
 `;

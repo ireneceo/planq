@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import HighlightText from '../../components/Common/HighlightText';
 import { useReveal } from '../../hooks/useReveal';
+import { LT, alignRows } from '../../components/Landing/landingType';
 
 // #194 — 'updates'(제품 소식·체인지로그) 탭 추가. /changelog → /insights?category=updates 로 착지.
 // ★ 2026-09-07 IA 정리 (Irene 승인) — 'how-to' 탭을 뺐다. 사용법은 **도움말(/guide) 한 곳**이다.
@@ -206,16 +207,15 @@ const SubHero = styled.section`
 `;
 const Eyebrow = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 0.8125rem; font-weight: 500; color: #0D9488;
+  ${LT.small} font-weight: 500; color: #0D9488;
   letter-spacing: 3px; margin-bottom: 16px;
 `;
 const Title = styled.h1`
-  font-size: 2.75rem; font-weight: 700; color: #0F172A;
+  ${LT.hero} font-weight: 700; color: #0F172A;
   line-height: 1.3; word-break: keep-all; margin-bottom: 20px;
-  @media (max-width: 768px) { font-size: 2rem; }
 `;
 const Sub = styled.p`
-  font-size: 1.0625rem; font-weight: 300; color: #64748B;
+  ${LT.lead} font-weight: 400; color: #475569;
   line-height: 1.7; max-width: 720px; margin: 0 auto;
   word-break: keep-all;
 `;
@@ -240,7 +240,7 @@ const SearchIcon = styled.svg`
 `;
 const SearchInput = styled.input`
   height: 36px; width: 200px; padding: 0 12px 0 34px;
-  font-family: inherit; font-size: 0.8125rem; color: #0F172A;
+  font-family: inherit; ${LT.body} color: #0F172A;
   background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px;
   &::placeholder { color: #94A3B8; }
   &:focus { outline: none; border-color: #14B8A6; box-shadow: 0 0 0 3px rgba(20,184,166,0.15); }
@@ -252,7 +252,7 @@ const FilterChip = styled.button<{ $active: boolean }>`
   color: ${p => p.$active ? '#FFFFFF' : '#475569'};
   border: 1px solid ${p => p.$active ? '#0D9488' : '#E2E8F0'};
   border-radius: 999px;
-  font-size: 0.8125rem; font-weight: 500; cursor: pointer;
+  ${LT.small} font-weight: 500; cursor: pointer;
   transition: all 0.15s;
   &:hover { border-color: ${p => p.$active ? '#14B8A6' : '#CBD5E1'}; }
 `;
@@ -275,18 +275,17 @@ const EmptyIcon = styled.div`
   margin-bottom: 8px;
 `;
 const EmptyTitle = styled.h2`
-  font-size: 1.5rem; font-weight: 700; color: #0F172A; margin: 0;
-  @media (max-width: 768px) { font-size: 1.25rem; }
+  ${LT.cardLg} font-weight: 700; color: #0F172A; margin: 0;
 `;
 const EmptyDesc = styled.p`
-  font-size: 0.9375rem; font-weight: 300; color: #64748B; line-height: 1.8;
+  ${LT.body} font-weight: 400; color: #475569; line-height: 1.8;
   max-width: 480px; margin: 0;
   word-break: keep-all;
 `;
 const ResetBtn = styled.button`
   margin-top: 12px;
   padding: 12px 24px; border-radius: 999px; cursor: pointer;
-  font-family: inherit; font-size: 0.875rem; font-weight: 600;
+  font-family: inherit; ${LT.small} font-weight: 600;
   color: #0F766E; background: #F0FDFA; border: 1px solid #99F6E4;
   &:hover { background: #CCFBF1; }
   &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 2px; }
@@ -295,7 +294,7 @@ const EmptyCta = styled(Link)`
   margin-top: 12px;
   padding: 14px 28px; border-radius: 999px;
   background: #14B8A6; color: #FFFFFF;
-  font-size: 0.875rem; font-weight: 500;
+  ${LT.small} font-weight: 500;
   text-decoration: none;
   transition: all 0.15s;
   &:hover { background: #0D9488; transform: translateY(-1px); }
@@ -308,15 +307,15 @@ const PreviewSection = styled.section`
 `;
 const PreviewTag = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 0.8125rem; font-weight: 500; color: #0D9488;
+  ${LT.small} font-weight: 500; color: #0D9488;
   letter-spacing: 3px; margin-bottom: 12px;
 `;
 const PreviewTitle = styled.h2`
-  font-size: 1.75rem; font-weight: 700; color: #0F172A;
+  ${LT.section} font-weight: 700; color: #0F172A;
   margin: 0 0 32px; letter-spacing: -0.4px;
-  @media (max-width: 768px) { font-size: 1.375rem; }
 `;
 const PreviewGrid = styled.div`
+  ${alignRows(4, 10, 641, 'a')}
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
   @media (max-width: 1024px) { grid-template-columns: repeat(2, 1fr); }
   @media (max-width: 640px) { grid-template-columns: 1fr; }
@@ -330,27 +329,27 @@ const PreviewCard = styled.article`
   &:hover { border-color: #99F6E4; transform: translateY(-2px); box-shadow: 0 12px 32px rgba(20,184,166,0.08); }
 `;
 const PreviewBadge = styled.div`
-  align-self: flex-start;
+  align-self: flex-start; justify-self: start;
   padding: 4px 10px;
   background: #F0FDFA; color: #0D9488;
   border: 1px solid #99F6E4; border-radius: 999px;
-  font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.4px;
+  ${LT.small} font-weight: 600; letter-spacing: 0.4px;
   font-family: 'Outfit', sans-serif;
 `;
 const PreviewItemTitle = styled.h3`
-  font-size: 1.0625rem; font-weight: 700; color: #0F172A;
+  ${LT.card} font-weight: 700; color: #0F172A;
   line-height: 1.4; margin: 4px 0 0; word-break: keep-all;
 `;
 const PreviewItemDesc = styled.p`
-  font-size: 0.8125rem; color: #64748B; line-height: 1.7;
+  ${LT.body} color: #475569; line-height: 1.7;
   margin: 0; word-break: keep-all;
 `;
 const PostCardLink = styled(Link)`
   text-decoration: none; display: block;
 `;
 const PostMeta = styled.div`
-  margin-top: auto; padding-top: 10px;
-  display: flex; gap: 4px; font-size: 0.75rem; color: #94A3B8;
+  margin-top: auto; padding-top: 10px; align-self: end;
+  display: flex; gap: 4px; ${LT.small} color: #64748B;
 `;
 
 const CtaBand = styled.section`
@@ -359,13 +358,13 @@ const CtaBand = styled.section`
   color: #FFFFFF; text-align: center;
   ${Container} { display: flex; flex-direction: column; align-items: center; gap: 16px; }
 `;
-const CtaTitle = styled.h2`font-size: 2rem; font-weight: 700; line-height: 1.4; margin: 0; word-break: keep-all; @media (max-width: 768px) { font-size: 1.5rem; }`;
-const CtaSub = styled.p`font-size: 0.9375rem; color: #94A3B8; font-weight: 300; margin: 0;`;
+const CtaTitle = styled.h2`${LT.section} font-weight: 700; line-height: 1.4; margin: 0; word-break: keep-all; `;
+const CtaSub = styled.p`${LT.lead} color: #94A3B8; font-weight: 400; margin: 0;`;
 const CtaBtn = styled(Link)`
   margin-top: 12px;
   padding: 16px 48px; border-radius: 999px;
   background: #14B8A6; color: #FFFFFF;
-  font-size: 1rem; font-weight: 500;
+  ${LT.body} font-weight: 500;
   text-decoration: none;
   transition: all 0.3s;
   box-shadow: 0 0 40px rgba(20,184,166,0.3);

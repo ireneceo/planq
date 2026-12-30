@@ -47,7 +47,7 @@ async function run() {
     const c = await rows();
     ok('신청 단추 → cta_diag 한 번 · 키워드 a01', c.map((x) => x.event).join() === 'visit,engaged,cta_diag' && c.every((x) => Number(x.n) === 1 && x.term === 'a01'), c);
     const st = await pg.evaluate(() => ({ url: window.location.href, h: document.querySelector('h1')?.textContent, store: JSON.stringify(localStorage) + JSON.stringify(sessionStorage), text: document.body.innerText }));
-    ok('신청 화면 = 무료 시작 상담 30분(/start-call)', /\/start-call\//.test(st.url) && /가장 자주 놓치는 일/.test(st.h || '') && /무료 시작 상담 30분/.test(st.text) && /상담 신청하기/.test(st.text), { url: st.url, h: st.h });
+    ok('신청 화면 = 무료 시작 상담 30분(/start-call)', /\/start-call\//.test(st.url) && /가장 자주 놓치는 일/.test(st.h || '') && /무료 시작 상담 30분/.test(st.text) && /상담 신청하기|상담 시간 잡기/.test(st.text), { url: st.url, h: st.h });
     ok('gclid 값이 우리 저장소·측정 전송 어디에도 없다 · 키워드는 남아 있다', !st.store.replace(/"_gcl[^,]*,?/g, '').includes(GCLID) && !sentBad.length && st.store.includes('a01'), { sentBad });
     await pg.screenshot({ path: `${SHOT}/adlp-contact.png` });
     await ctx.close();

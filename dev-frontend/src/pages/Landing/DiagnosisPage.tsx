@@ -14,6 +14,7 @@ import LandingLayout from '../../components/Landing/LandingLayout';
 import { track } from '../../services/marketingTags';
 import { Container, Eyebrow, PrimaryCta, SecondaryCta } from '../../components/Landing/landingShell';
 import { touchesPayload } from '../../services/firstTouch';
+import { LT } from '../../components/Landing/landingType';
 
 const LAYERS = ['structure', 'workflow', 'information', 'decision', 'automation', 'platform'] as const;
 const QIDS = ['S1', 'S2', 'W1', 'W2', 'I1', 'I2', 'D1', 'D2', 'A1', 'A2', 'P1', 'P2'] as const;
@@ -211,14 +212,14 @@ export default DiagnosisPage;
 
 const Wrap = styled.section`padding: 72px 0 96px; background: linear-gradient(180deg, #F0FDFA 0%, #FFFFFF 40%); @media (max-width: 640px) { padding: 40px 0 64px; }`;
 const Inner = styled.div`max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;`;
-const H1 = styled.h1`margin: 0; font-size: 2rem; font-weight: 700; color: #0F172A; line-height: 1.35; word-break: keep-all; @media (max-width: 640px) { font-size: 1.5rem; }`;
-const Lead = styled.p`margin: 0; font-size: 1rem; color: #475569; line-height: 1.7; word-break: keep-all;`;
+const H1 = styled.h1`margin: 0; ${LT.hero} font-weight: 700; color: #0F172A; line-height: 1.35; word-break: keep-all; `;
+const Lead = styled.p`margin: 0; ${LT.lead} color: #475569; line-height: 1.7; word-break: keep-all;`;
 const LayerChips = styled.div`display: flex; flex-wrap: wrap; gap: 8px;`;
-const Chip = styled.span`padding: 6px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #CCFBF1; color: #0F766E; font-size: 0.8125rem;`;
+const Chip = styled.span`padding: 6px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #CCFBF1; color: #0F766E; ${LT.small}`;
 const Actions = styled.div`display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px;`;
 const StartBtn = styled.button`
   min-height: 48px; padding: 0 28px; border: none; border-radius: 999px; cursor: pointer;
-  background: #0F766E; color: #FFFFFF; font-size: 0.9375rem; font-weight: 600;
+  background: #0F766E; color: #FFFFFF; ${LT.body} font-weight: 600;
   &:hover:not(:disabled) { background: #115E59; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
   &:focus-visible { outline: 2px solid #5EEAD4; outline-offset: 2px; }
@@ -226,48 +227,48 @@ const StartBtn = styled.button`
 const Card = styled.div`background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 14px; @media (max-width: 640px) { padding: 18px; }`;
 const Progress = styled.div`height: 6px; border-radius: 3px; background: #E2E8F0; overflow: hidden;`;
 const Bar = styled.div`height: 100%; background: #14B8A6; transition: width 0.25s;`;
-const Meta = styled.div`font-size: 0.75rem; color: #64748B;`;
-const Question = styled.h2`margin: 0; font-size: 1.1875rem; font-weight: 700; color: #0F172A; line-height: 1.5; word-break: keep-all;`;
+const Meta = styled.div`${LT.small} color: #475569;`;
+const Question = styled.h2`margin: 0; ${LT.card} font-weight: 700; color: #0F172A; line-height: 1.5; word-break: keep-all;`;
 const Options = styled.div`display: flex; flex-direction: column; gap: 10px;`;
 const Option = styled.button<{ $on: boolean }>`
   text-align: left; min-height: 52px; padding: 12px 16px; border-radius: 12px; cursor: pointer;
   background: ${(p) => (p.$on ? '#F0FDFA' : '#FFFFFF')}; border: 1px solid ${(p) => (p.$on ? '#14B8A6' : '#E2E8F0')};
-  font-size: 0.9375rem; color: #0F172A; line-height: 1.5;
+  ${LT.body} color: #0F172A; line-height: 1.5;
   &:hover { border-color: #5EEAD4; }
   &:focus-visible { outline: 2px solid #5EEAD4; outline-offset: 2px; }
 `;
 const Nav = styled.div`display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;`;
 const NavBtn = styled.button`
   min-height: 44px; padding: 0 18px; border-radius: 999px; cursor: pointer;
-  background: #FFFFFF; border: 1px solid #CBD5E1; color: #334155; font-size: 0.875rem; font-weight: 600;
+  background: #FFFFFF; border: 1px solid #CBD5E1; color: #334155; ${LT.body} font-weight: 600;
   &:hover { background: #F8FAFC; }
   &:focus-visible { outline: 2px solid #5EEAD4; outline-offset: 2px; }
 `;
-const Label = styled.div`font-size: 0.8125rem; font-weight: 600; color: #334155;`;
+const Label = styled.div`${LT.small} font-weight: 600; color: #334155;`;
 const Pills = styled.div`display: flex; flex-wrap: wrap; gap: 8px;`;
 const Pill = styled.button<{ $on: boolean }>`
-  min-height: 40px; padding: 0 14px; border-radius: 999px; cursor: pointer; font-size: 0.8125rem;
+  min-height: 40px; padding: 0 14px; border-radius: 999px; cursor: pointer; ${LT.small}
   background: ${(p) => (p.$on ? '#0F766E' : '#FFFFFF')}; color: ${(p) => (p.$on ? '#FFFFFF' : '#334155')};
   border: 1px solid ${(p) => (p.$on ? '#0F766E' : '#CBD5E1')};
 `;
 const Bars = styled.div`display: flex; flex-direction: column; gap: 10px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 20px;`;
 const BarRow = styled.div`display: grid; grid-template-columns: minmax(84px, 120px) 1fr 40px; align-items: center; gap: 10px;`;
-const BarLabel = styled.div`font-size: 0.8125rem; color: #334155;`;
+const BarLabel = styled.div`${LT.small} color: #334155;`;
 const BarTrack = styled.div`height: 10px; border-radius: 5px; background: #E2E8F0; overflow: hidden;`;
 const BarFill = styled.div<{ $band: Band }>`height: 100%; background: ${(p) => (p.$band === 'low' ? '#F43F5E' : p.$band === 'mid' ? '#F59E0B' : '#14B8A6')};`;
-const BarNum = styled.div`font-size: 0.75rem; color: #64748B; text-align: right;`;
+const BarNum = styled.div`${LT.small} color: #475569; text-align: right;`;
 const Feedback = styled.div<{ $first: boolean }>`
   background: #FFFFFF; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px;
   border: 1px solid ${(p) => (p.$first ? '#14B8A6' : '#E2E8F0')};
 `;
-const FbTitle = styled.div`font-size: 0.9375rem; font-weight: 700; color: #0F172A;`;
-const FbLine = styled.p`margin: 0; font-size: 0.875rem; color: #334155; line-height: 1.7; b { color: #0F766E; margin-right: 6px; }`;
-const FbPlanq = styled.p`margin: 0; font-size: 0.8125rem; color: #0F766E; line-height: 1.6;`;
+const FbTitle = styled.div`${LT.card} font-weight: 700; color: #0F172A;`;
+const FbLine = styled.p`margin: 0; ${LT.body} color: #334155; line-height: 1.7; b { color: #0F766E; margin-right: 6px; }`;
+const FbPlanq = styled.p`margin: 0; ${LT.body} color: #0F766E; line-height: 1.6;`;
 const MailCard = styled(Card)`margin-top: 8px;`;
 const Input = styled.input`
-  min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #CBD5E1; font-size: 0.9375rem;
+  min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #CBD5E1; ${LT.body}
   &:focus { outline: 2px solid #5EEAD4; outline-offset: 1px; }
 `;
-const Consent = styled.label`display: flex; gap: 8px; align-items: flex-start; font-size: 0.75rem; color: #475569; line-height: 1.5; input { margin-top: 3px; }`;
-const Err = styled.div`font-size: 0.8125rem; color: #B91C1C;`;
-const Ok = styled.div`font-size: 0.875rem; color: #0F766E;`;
+const Consent = styled.label`display: flex; gap: 8px; align-items: flex-start; ${LT.small} color: #475569; line-height: 1.5; input { margin-top: 3px; }`;
+const Err = styled.div`${LT.small} color: #B91C1C;`;
+const Ok = styled.div`${LT.small} color: #0F766E;`;

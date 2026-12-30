@@ -14,6 +14,7 @@ import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, SubHero, Eyebrow, Title, Sub, Group, SmallCard, SmallName, SmallLead, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import { DETAILS, type DetailArea as Area } from '../../components/Landing/details';
+import { LT, alignRows } from '../../components/Landing/landingType';
 
 const TABS: Array<'all' | Area> = ['all', 'ai', 'client', 'work', 'docs', 'files', 'bill'];
 
@@ -72,9 +73,9 @@ const DetailsPage: React.FC = () => {
                   <AreaChip>{t(`detailsPage.tabs.${d.area}`)}</AreaChip>
                   <SmallName>{t(`detailsPage.items.${d.id}.title`)}</SmallName>
                   <SmallLead>{t(`detailsPage.items.${d.id}.body`)}</SmallLead>
-                  {cond && <Cond>{cond}</Cond>}
-                  {(canHelp || canTry) && (
+                  {(cond || canHelp || canTry) && (
                     <CardLinks>
+                      {cond && <Cond>{cond}</Cond>}
                       {canHelp && <CardLink to={`/guide/a/${d.help}`}>{t('detailsPage.howTo')} →</CardLink>}
                       {canTry && <CardLink to={d.app as string}>{t('detailsPage.tryIt')} →</CardLink>}
                     </CardLinks>
@@ -105,13 +106,13 @@ const HeroCtas = styled.div`
 `;
 const PrimaryLink = styled(Link)`
   height: 44px; padding: 0 24px; display: inline-flex; align-items: center;
-  border-radius: 999px; background: #14B8A6; color: #FFFFFF; font-weight: 600; font-size: 0.9375rem;
+  border-radius: 999px; background: #14B8A6; color: #FFFFFF; font-weight: 600; ${LT.body}
   text-decoration: none; &:hover { background: #0D9488; }
 `;
 const GhostLink = styled(Link)`
   height: 44px; padding: 0 24px; display: inline-flex; align-items: center;
   border-radius: 999px; background: #FFFFFF; color: #0D9488; border: 1px solid #99F6E4;
-  font-weight: 600; font-size: 0.9375rem; text-decoration: none; &:hover { background: #F0FDFA; }
+  font-weight: 600; ${LT.body} text-decoration: none; &:hover { background: #F0FDFA; }
 `;
 const Tabs = styled.div`
   display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 28px;
@@ -119,13 +120,14 @@ const Tabs = styled.div`
 `;
 const TabChip = styled.button<{ $active: boolean }>`
   flex-shrink: 0; height: 36px; padding: 0 16px; border-radius: 999px; cursor: pointer;
-  font-size: 0.8125rem; font-weight: 600;
+  ${LT.small} font-weight: 600;
   border: 1px solid ${(p) => (p.$active ? '#14B8A6' : '#E2E8F0')};
   background: ${(p) => (p.$active ? '#F0FDFA' : '#FFFFFF')};
   color: ${(p) => (p.$active ? '#0F766E' : '#475569')};
   &:hover { border-color: #99F6E4; }
 `;
 const Grid = styled.div`
+  ${alignRows(4)}
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;
   @media (max-width: 1024px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   @media (max-width: 640px) { grid-template-columns: minmax(0, 1fr); }
@@ -134,17 +136,17 @@ const Card = styled(SmallCard)`
   height: 100%;
 `;
 const AreaChip = styled.span`
-  align-self: flex-start; font-size: 0.6875rem; font-weight: 700; color: #0F766E;
+  align-self: flex-start; justify-self: start; ${LT.small} font-weight: 700; color: #0F766E;
   background: #F0FDFA; border-radius: 999px; padding: 2px 8px;
 `;
 const Cond = styled.span`
-  align-self: flex-start; font-size: 0.6875rem; color: #64748B;
-  border: 1px solid #E2E8F0; border-radius: 6px; padding: 2px 7px; margin-top: 2px;
+  ${LT.small} color: #475569;
+  border: 1px solid #E2E8F0; border-radius: 6px; padding: 2px 7px;
 `;
 const CardLinks = styled.div`
-  margin-top: auto; padding-top: 8px; display: flex; gap: 14px; flex-wrap: wrap;
+  margin-top: auto; padding-top: 8px; display: flex; align-items: center; align-self: end; gap: 8px 14px; flex-wrap: wrap;
 `;
 const CardLink = styled(Link)`
-  font-size: 0.8125rem; font-weight: 600; color: #0D9488; text-decoration: none;
+  ${LT.small} font-weight: 600; color: #0D9488; text-decoration: none;
   &:hover { text-decoration: underline; }
 `;

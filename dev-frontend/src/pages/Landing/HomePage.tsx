@@ -20,6 +20,7 @@ import { HomeScenes, HomeSteps, HomeFaq } from '../../components/Landing/homeSto
 import { Reveal } from '../../components/Landing/Reveal';
 import { revealBase, Section, Container, SectionTag, SectionTitle, SectionDesc, ValueCards, ValueCard, ValueNum, ValueH3, ValueP, FillCta, CtaSecondary } from '../../components/Landing/homeParts';
 import { HeroStage, QShowcase, SHOT_KEYS, InlineShot, inlineShotProps, darkRevealCss, useDarkReveal, type ShotKey } from '../../components/Landing/homeMotion';
+import { LT } from '../../components/Landing/landingType';
 
 const Q_SERIES = ['talk', 'task', 'note', 'mail', 'sale', 'docs', 'calendar', 'file', 'project', 'bill'] as const;
 const TARGET_ITEMS = ['agency', 'dev', 'studio', 'construction', 'consulting', 'legal'] as const;
@@ -328,28 +329,26 @@ const HeroLogoImg = styled.img`
   @media (max-width: 768px) { height: 48px; }
 `;
 const HeroSlogan = styled.div`
-  font-size: 1.25rem; font-weight: 300; color: #94A3B8;
+  ${LT.lead} font-weight: 400; color: #94A3B8;
   letter-spacing: 6px; margin-bottom: 50px;
-  @media (max-width: 768px) { font-size: 0.875rem; letter-spacing: 4px; margin-bottom: 32px; }
+  @media (max-width: 768px) { letter-spacing: 4px; margin-bottom: 32px; }
 `;
 const HeroPreHeadline = styled.div`
-  font-size: 1.25rem; font-weight: 400; color: #FFFFFF;
+  ${LT.card} font-weight: 400; color: #FFFFFF;
   margin-bottom: 20px;
-  @media (max-width: 768px) { font-size: 1rem; }
 `;
 const HeroHeadline = styled.h1`
-  font-size: 3rem; font-weight: 700; color: #FFFFFF;
+  ${LT.hero} font-weight: 700; color: #FFFFFF;
   line-height: 1.31; margin: 0 0 20px 0;
   word-break: keep-all;
-  @media (max-width: 768px) { font-size: 1.875rem; }
 `;
 const HeroHighlight = styled.span`
   color: #14B8A6;
 `;
 const HeroPromise = styled.p`
-  margin: 0 0 40px; font-size: 1.125rem; font-weight: 400; line-height: 1.6; color: rgba(255,255,255,0.9);
+  margin: 0 0 40px; ${LT.lead} font-weight: 400; line-height: 1.6; color: rgba(255,255,255,0.9);
   word-break: keep-all; text-wrap: balance;
-  @media (max-width: 768px) { font-size: 1rem; margin-bottom: 32px; }
+  @media (max-width: 768px) { margin-bottom: 32px; }
 `;
 const HeroCtaRow = styled.div`
   display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
@@ -358,7 +357,7 @@ const HeroCtaRow = styled.div`
 const HeroCallCta = styled(CtaSecondary)`color: rgba(255,255,255,0.9);`;
 const HeroStartLink = styled(Link)`
   display: block; width: fit-content; margin: 18px auto 0;
-  color: rgba(255,255,255,0.75); font-size: 0.875rem;
+  color: rgba(255,255,255,0.75); ${LT.body}
   text-decoration: underline; text-underline-offset: 3px;
   &:hover { color: #FFFFFF; }
 `;
@@ -370,14 +369,11 @@ const PurposeStatement = styled.p`
      컨테이너 폭을 다 쓰게 두고, 폰트를 조금 줄여 한국어 첫 문장(84자)이 한 줄에 들어가게 한다.
      좁은 화면에서는 접히는 게 정상 — 데스크탑에서 두 줄이면 된다. */
   max-width: 100%;
-  font-size: 0.875rem;
+  ${LT.small}
   line-height: 1.8;
-  color: #64748B;
+  color: #475569;
   text-align: left;          /* Irene 지시 — 가운데 정렬 금지 */
   word-break: keep-all;
-  @media (max-width: 640px) {
-    font-size: 0.8125rem;
-  }
 `;
 
 // ===== Value =====
@@ -397,7 +393,7 @@ const HeroSubRow = styled.div`
 `;
 const HeroVideoBtn = styled.button`
   display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; cursor: pointer;
-  color: rgba(255,255,255,0.9); font-family: inherit; font-size: 0.875rem; font-weight: 600;
+  color: rgba(255,255,255,0.9); font-family: inherit; ${LT.body} font-weight: 600;
   &:hover { color: #FFFFFF; }
   &:focus-visible { outline: 2px solid #5EEAD4; outline-offset: 3px; border-radius: 4px; }
   svg { color: #5EEAD4; }
@@ -423,7 +419,7 @@ const QName = styled.div`
   display: flex; align-items: center; justify-content: center;
   padding: 32px 24px;
   font-family: 'Outfit', sans-serif;
-  font-size: 1.375rem; font-weight: 500; color: #2DD4BF;
+  ${LT.cardLg} font-weight: 500; color: #2DD4BF;
   border-right: 1px solid rgba(255,255,255,0.05);
   /* Q 만 대문자, 뒷 단어는 소문자 (메뉴 규칙 'Q talk·Q calendar'와 일치). capitalize 제거 —
      소스 텍스트 그대로 표시 + nowrap 으로 'Q calendar' 2줄 방지. */
@@ -436,13 +432,13 @@ const QName = styled.div`
 `;
 const QDesc = styled.div`
   padding: 32px 36px;
-  font-size: 0.9375rem; color: #94A3B8; line-height: 1.7; font-weight: 300;
+  ${LT.body} color: #94A3B8; line-height: 1.7; font-weight: 400;
   display: flex; align-items: center; word-break: keep-all;
 `;
 
 // 데스크탑 — 화면 사진 없는 나머지 5개(Q 쇼케이스 아래) · 같은 카드 톤
 const QMoreTitle = styled.h3`
-  margin: 72px 0 20px; font-size: 1.125rem; font-weight: 500; color: #94A3B8; word-break: keep-all;
+  margin: 72px 0 20px; ${LT.card} font-weight: 500; color: #94A3B8; word-break: keep-all;
 `;
 const QMoreGrid = styled.div`
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
@@ -467,7 +463,7 @@ const EngineVisual = styled.div`
 const EngineCol = styled.div`display: flex; flex-direction: column; gap: 12px;`;
 const EnginePill = styled.div<{ $active?: boolean }>`
   padding: 14px 24px; border-radius: 12px;
-  font-size: 0.9375rem; font-weight: ${p => p.$active ? 500 : 400};
+  ${LT.body} font-weight: ${p => p.$active ? 500 : 400};
   background: ${p => p.$active ? 'rgba(20,184,166,0.18)' : 'rgba(255,255,255,0.08)'};
   backdrop-filter: blur(10px);
   border: 1px solid ${p => p.$active ? '#14B8A6' : 'rgba(255,255,255,0.1)'};
@@ -481,7 +477,7 @@ const EngineCenter = styled.div`
 `;
 const EnginePlus = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 2.25rem; font-weight: 200; color: #2DD4BF;
+  ${LT.section} font-weight: 200; color: #2DD4BF;
   opacity: 0.7;
 `;
 const EngineResult = styled.div`
@@ -491,12 +487,12 @@ const EngineResult = styled.div`
   border: 1px solid rgba(255,255,255,0.08);
 `;
 const EngineResultTitle = styled.div`
-  font-size: 1.75rem; font-weight: 700; line-height: 1.4;
+  ${LT.cardLg} font-weight: 700; line-height: 1.4;
   margin-bottom: 12px; word-break: keep-all;
 `;
 const EngineEm = styled.em`font-style: normal; color: #5EEAD4;`;
 const EngineResultSub = styled.div`
-  font-size: 1rem; color: #99F6E4; font-weight: 300; word-break: keep-all;
+  ${LT.lead} color: #99F6E4; font-weight: 400; word-break: keep-all;
 `;
 
 // ===== Trust =====
@@ -509,13 +505,13 @@ const TrustQuote = styled.div`
   @media (max-width: 768px) { padding: 28px 24px; }
 `;
 const TrustText = styled.p`
-  font-size: 1.125rem; font-weight: 300; color: #334155;
+  ${LT.lead} font-weight: 400; color: #334155;
   line-height: 1.8; font-style: italic;
   word-break: keep-all;
 `;
 const TrustCite = styled.cite`
   display: block; margin-top: 20px;
-  font-size: 0.875rem; color: #64748B;
+  ${LT.small} color: #475569;
   font-style: normal; font-weight: 400;
 `;
 
@@ -529,9 +525,9 @@ const TargetGrid = styled.div`
 const TargetItem = styled.div`
   padding: 28px 24px; border-radius: 12px;
   background: #FAFBFC;
-  font-size: 0.9375rem; color: #0F172A; font-weight: 400;
+  ${LT.body} color: #0F172A; font-weight: 400;
   text-align: center;
-  @media (max-width: 640px) { padding: 10px 14px; border-radius: 999px; font-size: 0.875rem; }
+  @media (max-width: 640px) { padding: 10px 14px; border-radius: 999px; }
   border: 1px solid transparent;
   transition: opacity 0.7s ease-out, transform 0.7s ease-out, background 0.3s, border-color 0.3s;
   &:hover { border-color: #99F6E4; background: #F0FDFA; transform: translateY(-2px); }
@@ -539,7 +535,7 @@ const TargetItem = styled.div`
 
 // ===== Final CTA =====
 const DetailMore = styled(Link)`
-  display: inline-flex; margin-top: 24px; font-size: 0.9375rem; font-weight: 600; color: #0D9488; text-decoration: none;
+  display: inline-flex; margin-top: 24px; ${LT.body} font-weight: 600; color: #0D9488; text-decoration: none;
   &:hover { text-decoration: underline; }
 `;
 const CtaSection = styled.section`
@@ -567,12 +563,11 @@ const CtaLogoImg = styled.img`
   @media (max-width: 768px) { height: 40px; }
 `;
 const CtaHead = styled.div`
-  font-size: 2rem; font-weight: 300; margin-bottom: 12px;
+  ${LT.section} font-weight: 400; margin-bottom: 12px;
   color: #94A3B8;
-  @media (max-width: 768px) { font-size: 1.5rem; }
 `;
 const CtaSub = styled.div`
-  font-size: 1rem; color: #64748B; font-weight: 300;
+  ${LT.lead} color: #94A3B8; font-weight: 400;
   margin-bottom: 48px;
 `;
 const CtaButtons = styled.div`
@@ -580,13 +575,13 @@ const CtaButtons = styled.div`
 `;
 const CtaCallLink = styled(Link)`
   display: inline-block; margin-top: 20px;
-  font-size: 0.9375rem; color: #5EEAD4; text-decoration: none;
+  ${LT.body} color: #5EEAD4; text-decoration: none;
   &:hover { text-decoration: underline; }
 `;
 const CtaPrimary = styled(Link)`
   padding: 16px 48px; border-radius: 999px;
   background: #14B8A6; color: #FFFFFF;
-  font-size: 1rem; font-weight: 500;
+  ${LT.body} font-weight: 500;
   text-decoration: none;
   transition: all 0.3s;
   box-shadow: 0 0 40px rgba(20,184,166,0.3);

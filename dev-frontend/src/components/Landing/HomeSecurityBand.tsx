@@ -3,6 +3,7 @@
 import { PublicLink as Link } from './PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { LT } from './landingType';
 
 const CELLS = ['encrypt', 'isolate', 'export'] as const;
 
@@ -27,18 +28,18 @@ const Band = styled.div`
   display: flex; flex-direction: column; gap: 14px;
   @media (max-width: 768px) { padding: 20px 16px; }
 `;
-const BandTitle = styled.h3`font-size: 1.0625rem; font-weight: 700; color: #0F172A; margin: 0; word-break: keep-all;`;
+const BandTitle = styled.h3`${LT.card} font-weight: 700; color: #0F172A; margin: 0; word-break: keep-all;`;
 const Cells = styled.ul`
   list-style: none; margin: 0; padding: 0;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
   @media (max-width: 768px) { grid-template-columns: minmax(0, 1fr); }
 `;
 const Cell = styled.li`
-  font-size: 0.9375rem; color: #334155; line-height: 1.5; word-break: keep-all;
+  ${LT.body} color: #334155; line-height: 1.5; word-break: keep-all;
   padding-left: 22px; position: relative;
   &::before { content: ''; position: absolute; left: 0; top: 6px; padding: 6px; border-radius: 3px; background: #14B8A6; }
 `;
 const More = styled(Link)`
-  align-self: flex-start; font-size: 0.875rem; font-weight: 600; color: #0D9488; text-decoration: none;
+  align-self: flex-start; ${LT.body} font-weight: 600; color: #0D9488; text-decoration: none;
   &:hover { text-decoration: underline; }
 `;

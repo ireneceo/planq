@@ -2,6 +2,7 @@
 import styled, { css } from 'styled-components';
 import { PublicLink as Link } from './PublicLink';
 import { darkRevealCss } from './homeMotion';
+import { LT, alignRows } from './landingType';
 
 export const revealBase = css`
   /* base reveal — useReveal 의 .in 클래스 적용 시 보이게 */
@@ -27,25 +28,25 @@ export const Section = styled.section<{ $bg: 'white' | 'bg' | 'dark' | 'engine';
 export const Container = styled.div`max-width: 1080px; margin: 0 auto;`;
 export const SectionTag = styled.div<{ $light?: boolean; $teal?: boolean }>`
   font-family: 'Outfit', sans-serif;
-  font-size: 0.8125rem; font-weight: 500;
+  ${LT.small} font-weight: 500;
   color: ${p => p.$teal ? '#5EEAD4' : p.$light ? '#5EEAD4' : '#0D9488'};
   letter-spacing: 3px; text-transform: uppercase;
   margin-bottom: 16px;
 `;
 export const SectionTitle = styled.h2<{ $light?: boolean }>`
-  font-size: 2.25rem; font-weight: 700; line-height: 1.35;
+  ${LT.section} font-weight: 700; line-height: 1.35;
   margin-bottom: 20px;
   word-break: keep-all;
   color: ${p => p.$light ? '#FFFFFF' : '#0F172A'};
-  @media (max-width: 768px) { font-size: 1.75rem; }
 `;
 export const SectionDesc = styled.p<{ $light?: boolean; $teal?: boolean }>`
-  font-size: 1.0625rem; font-weight: 300;
-  color: ${p => p.$teal ? '#99F6E4' : p.$light ? '#94A3B8' : '#64748B'};
+  ${LT.lead} font-weight: 400;
+  color: ${p => p.$teal ? '#99F6E4' : p.$light ? '#94A3B8' : '#475569'};
   line-height: 1.8; max-width: 640px; word-break: keep-all;
 `;
 
 export const ValueCards = styled.div<{ $narrow?: boolean }>`
+  ${alignRows(3, 0, 769)}
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;
   margin-top: ${(p) => (p.$narrow ? '0' : '56px')};
   @media (max-width: 768px) { grid-template-columns: 1fr; }
@@ -60,18 +61,18 @@ export const ValueCard = styled.div`
 `;
 export const ValueNum = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 3rem; font-weight: 200; color: #5EEAD4;
+  ${LT.hero} font-weight: 200; color: #5EEAD4;
   margin-bottom: 20px;
 `;
-export const ValueH3 = styled.h3`font-size: 1.25rem; font-weight: 600; line-height: 1.4; margin-bottom: 16px; word-break: keep-all;`;
-export const ValueP = styled.p`font-size: 0.9375rem; color: #64748B; line-height: 1.7; font-weight: 300; word-break: keep-all;`;
+export const ValueH3 = styled.h3`${LT.card} font-weight: 600; line-height: 1.4; margin-bottom: 16px; word-break: keep-all;`;
+export const ValueP = styled.p`${LT.body} color: #475569; line-height: 1.7; font-weight: 400; word-break: keep-all;`;
 
 // 채운 단추(가입·상담) · 어두운 바탕의 테두리 단추
 export const FillCta = styled(Link)`
   display: inline-block; padding: 16px 48px;
   border-radius: 999px;
   background: #14B8A6; color: #FFFFFF;
-  font-size: 1rem; font-weight: 500;
+  ${LT.body} font-weight: 500;
   text-decoration: none;
   transition: all 0.3s;
   box-shadow: 0 0 40px rgba(20,184,166,0.3);
@@ -81,7 +82,7 @@ export const FillCta = styled(Link)`
 export const CtaSecondary = styled(Link)`
   padding: 16px 48px; border-radius: 999px;
   background: transparent; color: #94A3B8;
-  font-size: 1rem; font-weight: 400;
+  ${LT.body} font-weight: 400;
   text-decoration: none;
   border: 1px solid rgba(255,255,255,0.15);
   transition: all 0.3s;

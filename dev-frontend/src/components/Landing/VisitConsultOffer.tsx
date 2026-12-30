@@ -6,6 +6,7 @@
 import styled from 'styled-components';
 import { PublicLink as Link } from './PublicLink';
 import { useTranslation } from 'react-i18next';
+import { LT } from './landingType';
 
 export const VISIT_URL = '/contact?type=visit';
 const GETS = ['g0', 'g1', 'g2'] as const;
@@ -58,49 +59,49 @@ const Card = styled.div`
 `;
 const Badge = styled.span`
   display: inline-block; padding: 4px 10px; border-radius: 999px;
-  background: #F43F5E; color: #FFFFFF; font-size: 0.75rem; font-weight: 700;
+  background: #F43F5E; color: #FFFFFF; ${LT.small} font-weight: 700;
 `;
 const CardTitle = styled.h2`
-  margin: 12px 0 6px; font-size: 1.375rem; font-weight: 700; color: #0F172A;
+  margin: 12px 0 6px; ${LT.cardLg} font-weight: 700; color: #0F172A;
   line-height: 1.4; word-break: keep-all;
 `;
 const PriceRow = styled.div`display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px;`;
-const Regular = styled.s`font-size: 0.9375rem; color: #94A3B8;`;
-const Price = styled.strong`font-size: 1.75rem; font-weight: 800; color: #0F766E; letter-spacing: -0.3px;`;
-const PriceNote = styled.span`font-size: 0.8125rem; font-weight: 600; color: #F43F5E;`;
+const Regular = styled.s`${LT.body} color: #64748B;`;
+const Price = styled.strong`${LT.section} font-weight: 800; color: #0F766E; letter-spacing: -0.3px;`;
+const PriceNote = styled.span`${LT.small} font-weight: 600; color: #F43F5E;`;
 const CardLead = styled.p`
-  margin: 12px 0 14px; font-size: 0.9375rem; color: #334155; line-height: 1.7; word-break: keep-all;
+  margin: 12px 0 14px; ${LT.lead} color: #334155; line-height: 1.7; word-break: keep-all;
 `;
-const GetsLabel = styled.div`font-size: 0.8125rem; font-weight: 700; color: #0F172A; margin-bottom: 8px;`;
+const GetsLabel = styled.div`${LT.small} font-weight: 700; color: #0F172A; margin-bottom: 8px;`;
 const Gets = styled.ul`list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px;`;
 const GetItem = styled.li`
-  display: flex; gap: 8px; font-size: 0.875rem; color: #334155; line-height: 1.6; word-break: keep-all;
+  display: flex; gap: 8px; ${LT.body} color: #334155; line-height: 1.6; word-break: keep-all;
 `;
 const Check = styled.span`flex-shrink: 0; color: #14B8A6; font-weight: 800;`;
 const Assure = styled.p`
   margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; background: #F0FDFA;
-  font-size: 0.8125rem; font-weight: 600; color: #0F766E; line-height: 1.6; word-break: keep-all;
+  ${LT.small} font-weight: 600; color: #0F766E; line-height: 1.6; word-break: keep-all;
 `;
 const CardCta = styled(Link)`
   display: flex; align-items: center; justify-content: center;
   margin-top: 16px; min-height: 50px; border-radius: 999px;
-  background: #0F766E; color: #FFFFFF; font-size: 1rem; font-weight: 700; text-decoration: none;
+  background: #0F766E; color: #FFFFFF; ${LT.body} font-weight: 700; text-decoration: none;
   transition: background 0.2s, transform 0.2s;
   &:hover { background: #115E59; transform: translateY(-1px); }
 `;
 const Fine = styled.p`
-  margin: 10px 0 0; font-size: 0.75rem; color: #94A3B8; text-align: center; word-break: keep-all;
+  margin: 10px 0 0; ${LT.small} color: #64748B; text-align: center; word-break: keep-all;
 `;
 
 const Hint = styled.div`
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
   padding: 12px 14px; border-radius: 12px;
   background: #FFF1F2; border: 1px solid #FECDD3;
-  font-size: 0.8125rem; color: #334155; line-height: 1.6; word-break: keep-all;
+  ${LT.small} color: #334155; line-height: 1.6; word-break: keep-all;
 `;
 const HintBadge = styled.span`
   padding: 2px 8px; border-radius: 999px; background: #F43F5E; color: #FFFFFF;
-  font-size: 0.6875rem; font-weight: 700; white-space: nowrap;
+  ${LT.small} font-weight: 700; white-space: nowrap;
 `;
 const HintLink = styled(Link)`
   color: #0F766E; font-weight: 700; text-decoration: none; white-space: nowrap;

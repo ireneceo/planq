@@ -1,12 +1,13 @@
 // 보안·데이터 정책 — 공개 페이지 /security/ (2026-10-23, Fable 설계 docs/TRUST_SERVICES_DESIGN.md D2).
 //
-// ★ 코드·설정으로 확인되는 장치만 싣는다(설계 §1-4). «아직 없는 것» 절은 지우지 않는다 — 신뢰 페이지의 신뢰는 거기서 나온다.
+// ★ 코드·설정으로 확인되는 장치만 싣는다(설계 §1-4). 없는 것(2단계 인증·외부 인증)의 사실은 남기되 «알아 두실 점» 안에서 말한다 — 머리말에서 «없는 것도 적었다» 고 자랑하지 않는다(2026-12-29 Irene).
+//   쉬운 말을 앞에, 기술 이름(bcrypt·AES-256·HTTPS)은 괄호로 뒤에 둔다.
 // ★ 서버 위치는 처리방침 1.5(2026-11-03 시행, 제3조 IONOS 독일)와 같은 날 실었다 — 처리방침과 어긋나게 쓰지 않는다.
 // ★ 금지 문구: 침입 탐지 · 정기 점검·직원 교육 · 외부 인증 «준비 중» · «100%».
 // ★ «백업에 들어가는 것» 목록은 서버 manifest.coverage 와 같은 원천(services/exportSerializers INCLUDED_KEYS·EXCLUDED
 //   ↔ i18n common.trust.backupAreas·backupExcluded). 영역을 더하면 서버 목록과 i18n 을 같이 고친다.
 // ★ 껍데기는 기능 페이지와 공용(components/Landing/landingSections) — 새 디자인을 만들지 않는다.
-// ★ 2026-12-15 구조 — docs/PLATFORM_SECURITY_DESIGN.md §7-2(Fable 설계): 약속 → 보관 기준 → 두 겹 → 장치 → AI·백업·결제 → 한계.
+// ★ 2026-12-15 구조 — docs/PLATFORM_SECURITY_DESIGN.md §7-2(Fable 설계): 약속 → 보관 기준 → 두 겹 → 장치 → AI·백업·결제 → 알아 두실 점.
 //   «보관 기준» 문구는 그 단계가 운영에 반영된 만큼만 쓴다(§7-2 표 «사실이 되는 때»). 연락처 카드는 4단계(90일 삭제) 뒤에 더한다.
 //   문구 키 ↔ 기준표(config/dataClassification) 대응은 가드 --category=dataclass 가 본다 — 문구가 실제보다 앞서 나가면 빨강.
 //   상단 메뉴 «보안»(2026-12-15 Irene «아예 상단에 따로 메뉴 있어도 될 이슈»).
@@ -16,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { START_CALL_URL } from '../../config/startCall';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, SubHero, Eyebrow, Title, Sub, Anchors, Anchor, Group, GroupTitle, GroupDesc, SmallCard, SmallName, SmallLead, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
+import { LT, alignRows } from '../../components/Landing/landingType';
 
 const PROMISES = ['export', 'keep', 'delete'] as const;
 const STANDARD = ['keys', 'secret', 'personal', 'content'] as const;
@@ -105,7 +107,6 @@ const SecurityPage: React.FC = () => {
       <Group id="measures" $bg="bg">
         <Container>
           <GroupTitle>{t('securityPage.measures.title')}</GroupTitle>
-          <GroupDesc>{t('securityPage.measures.sub')}</GroupDesc>
           <Grid3>
             {MEASURES.map((k) => (
               <SmallCard key={k}>
@@ -163,14 +164,16 @@ const SecurityPage: React.FC = () => {
 
 export default SecurityPage;
 
-// ─── styled (이 페이지에만 있는 것 — 포함 목록·아직 없는 것·문서 링크. 나머지는 landingSections) ───
+// ─── styled (이 페이지에만 있는 것 — 포함 목록·알아 두실 점·문서 링크. 나머지는 landingSections) ───
 const Grid3 = styled.div`
+  ${alignRows(2)}
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 24px;
   @media (max-width: 1024px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   @media (max-width: 640px) { grid-template-columns: minmax(0, 1fr); }
 `;
 // 서버 위치·AI·백업·결제 네 장은 2×2(3열이면 한 장이 홀로 남는다)
 const Grid2 = styled.div`
+  ${alignRows(2)}
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 24px;
   @media (max-width: 640px) { grid-template-columns: minmax(0, 1fr); }
 `;
@@ -181,22 +184,22 @@ const Coverage = styled.div`
   @media (max-width: 768px) { grid-template-columns: minmax(0, 1fr); padding: 20px 16px; }
 `;
 const CovCol = styled.div`min-width: 0;`;
-const CovTitle = styled.h3`font-size: 0.9375rem; font-weight: 700; color: #0F172A; margin: 0 0 12px;`;
+const CovTitle = styled.h3`${LT.card} font-weight: 700; color: #0F172A; margin: 0 0 12px;`;
 const Chips = styled.div`display: flex; flex-wrap: wrap; gap: 8px;`;
 const Chip = styled.span`
-  font-size: 0.8125rem; color: #0F766E; background: #F0FDFA; border: 1px solid #CCFBF1;
+  ${LT.small} color: #0F766E; background: #F0FDFA; border: 1px solid #CCFBF1;
   border-radius: 999px; padding: 4px 12px;
 `;
-const ExList = styled.ul`margin: 0; padding-left: 18px; font-size: 0.8125rem; color: #475569; line-height: 1.7;`;
+const ExList = styled.ul`margin: 0; padding-left: 18px; ${LT.body} color: #475569; line-height: 1.7;`;
 const Limits = styled.div`margin-top: 40px; scroll-margin-top: 80px; display: flex; flex-direction: column; gap: 12px;`;
-const LimitsTitle = styled.h3`font-size: 1.25rem; font-weight: 700; color: #0F172A; margin: 0 0 4px;`;
+const LimitsTitle = styled.h3`${LT.cardLg} font-weight: 700; color: #0F172A; margin: 0 0 4px;`;
 const NotYet = styled.div` border: 1px dashed #CBD5E1; border-radius: 16px; padding: 20px 24px;
   display: flex; flex-direction: column; gap: 6px;
   @media (max-width: 640px) { padding: 18px 16px; }
 `;
 const Docs = styled.div`margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;`;
-const DocsTitle = styled.span`font-size: 0.8125rem; font-weight: 700; color: #475569;`;
+const DocsTitle = styled.span`${LT.body} font-weight: 700; color: #475569;`;
 const DocLink = styled(Link)`
-  font-size: 0.8125rem; font-weight: 600; color: #0D9488; text-decoration: none;
+  ${LT.body} font-weight: 600; color: #0D9488; text-decoration: none;
   &:hover { text-decoration: underline; }
 `;

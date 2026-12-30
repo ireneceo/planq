@@ -10,6 +10,7 @@ import ScrollFillText from './ScrollFillText';
 import { FaqList, FaqItem, FaqQ, FaqA } from './landingSections';
 import { Reveal } from './Reveal';
 import { Section, Container, SectionTag, SectionTitle, SectionDesc, ValueCards, ValueCard, ValueNum, ValueH3, ValueP, FillCta } from './homeParts';
+import { LT } from './landingType';
 
 interface Qa { q: string; a: string }
 interface Step { name: string; body: string }
@@ -139,20 +140,20 @@ const Scene = styled.button<{ $on: boolean }>`
   @media (max-width: 640px) { padding: 12px 16px; }
 `;
 const SceneTop = styled.span`display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;`;
-const SceneQ = styled.span`font-size: 1rem; font-weight: 600; line-height: 1.5; color: #0F172A; word-break: keep-all;`;
+const SceneQ = styled.span`${LT.card} font-weight: 600; line-height: 1.5; color: #0F172A; word-break: keep-all;`;
 const Tick = styled.span<{ $on: boolean }>`
   flex: 0 0 auto; align-self: flex-start; padding: 3px; margin-top: 2px; border-radius: 999px;
   display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid ${(p) => (p.$on ? '#14B8A6' : '#CBD5E1')}; background: ${(p) => (p.$on ? '#14B8A6' : '#FFFFFF')}; color: ${(p) => (p.$on ? '#FFFFFF' : 'transparent')};
 `;
-const SceneAfter = styled.span`display: block; font-size: 0.75rem; font-weight: 600; color: #0D9488; @media (max-width: 640px) { display: inline; }`;
-const SceneA = styled.span`margin-top: 8px; font-size: 0.875rem; line-height: 1.6; color: #64748B; word-break: keep-all;`;
+const SceneAfter = styled.span`display: block; ${LT.small} font-weight: 600; color: #0D9488; @media (max-width: 640px) { display: inline; }`;
+const SceneA = styled.span`margin-top: 8px; ${LT.body} line-height: 1.6; color: #475569; word-break: keep-all;`;
 const Result = styled.p<{ $on: boolean }>`
-  margin: 20px 0 0; text-align: center; font-size: 0.9375rem; line-height: 1.6; word-break: keep-all;
-  color: ${(p) => (p.$on ? '#0F766E' : '#64748B')}; font-weight: ${(p) => (p.$on ? 600 : 400)};
+  margin: 20px 0 0; text-align: center; ${LT.body} line-height: 1.6; word-break: keep-all;
+  color: ${(p) => (p.$on ? '#0F766E' : '#475569')}; font-weight: ${(p) => (p.$on ? 600 : 400)};
 `;
 const Promise_ = styled.p`
-  margin: 40px 0 0; text-align: center; font-size: 1.125rem; font-weight: 600; line-height: 1.6; color: #0F172A; word-break: keep-all; text-wrap: balance;
+  margin: 40px 0 0; text-align: center; ${LT.card} font-weight: 600; line-height: 1.6; color: #0F172A; word-break: keep-all; text-wrap: balance;
   @media (max-width: 640px) { margin-top: 24px; }
 `;
 const CtaBox = styled.div`
@@ -160,16 +161,16 @@ const CtaBox = styled.div`
   & > a { max-width: 100%; box-sizing: border-box; word-break: keep-all; }
   @media (max-width: 640px) { & > a:first-child { padding: 16px 24px; width: min(100%, 320px); } }
 `;
-const CtaSmall = styled.span`font-size: 0.8125rem; color: #64748B;`;
-const TextLink = styled(Link)`font-size: 0.9375rem; font-weight: 600; color: #0D9488; text-decoration: none; &:hover { text-decoration: underline; }`;
+const CtaSmall = styled.span`${LT.small} color: #475569;`;
+const TextLink = styled(Link)`${LT.body} font-weight: 600; color: #0D9488; text-decoration: none; &:hover { text-decoration: underline; }`;
 const StepCards = styled(ValueCards)`@media (max-width: 768px) { margin-top: 24px; gap: 10px; }`;
 const StepCard = styled(ValueCard)`
   background: #FAFBFC;
   @media (max-width: 768px) {
     display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: baseline; padding: 16px 18px;
-    ${ValueNum} { font-size: 1.375rem; font-weight: 400; color: #0D9488; margin: 0; }
-    ${ValueH3} { font-size: 1.0625rem; margin: 0; }
-    ${ValueP} { grid-column: 2; font-size: 0.875rem; margin: 0; }
+    ${ValueNum} { ${LT.cardLg} font-weight: 400; color: #0D9488; margin: 0; }
+    ${ValueH3} { ${LT.card} margin: 0; }
+    ${ValueP} { grid-column: 2; ${LT.body} margin: 0; }
   }
 `;
 const FaqBox = styled(FaqList)`margin-top: 20px; max-width: 760px;`;
@@ -179,7 +180,7 @@ const Fold = styled(FaqItem)`
     padding: 14px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none;
     ${FaqQ} { margin: 0; word-break: keep-all; }
     &::-webkit-details-marker { display: none; }
-    &::after { content: '+'; font-size: 1.25rem; font-weight: 300; color: #0D9488; }
+    &::after { content: '+'; ${LT.card} font-weight: 400; color: #0D9488; }
     &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 2px; border-radius: 8px; }
   }
   &[open] summary::after { content: '−'; }

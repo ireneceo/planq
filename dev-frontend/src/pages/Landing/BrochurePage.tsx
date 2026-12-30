@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { formatPublicDate } from '../../utils/dateFormat';
 import { copyRichContent } from '../../utils/copyRich';
+import { LT, alignRows } from '../../components/Landing/landingType';
 
 type Lang = 'ko' | 'en';
 interface FileInfo { available: boolean; updated_at?: string; pages?: number; bytes?: number; version?: string }
@@ -154,33 +155,33 @@ const HeroGrid = styled.div`
 `;
 const HeroText = styled.div`min-width: 0;`;
 const LangRow = styled.div`margin-top: 28px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;`;
-const LangLabel = styled.span`font-size: 0.8125rem; color: #64748B; margin-right: 4px;`;
+const LangLabel = styled.span`${LT.small} color: #475569; margin-right: 4px;`;
 const LangChip = styled.button<{ $on: boolean }>`
-  height: 36px; padding: 0 14px; border-radius: 999px; font-family: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer;
-  border: 1px solid ${(p) => (p.$on ? '#14B8A6' : '#E2E8F0')}; background: ${(p) => (p.$on ? '#F0FDFA' : '#FFFFFF')}; color: ${(p) => (p.$on ? '#0F766E' : '#64748B')};
+  height: 36px; padding: 0 14px; border-radius: 999px; font-family: inherit; ${LT.small} font-weight: 600; cursor: pointer;
+  border: 1px solid ${(p) => (p.$on ? '#14B8A6' : '#E2E8F0')}; background: ${(p) => (p.$on ? '#F0FDFA' : '#FFFFFF')}; color: ${(p) => (p.$on ? '#0F766E' : '#475569')};
   @media (max-width: 640px) { height: 44px; }
 `;
 const Btns = styled.div`margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap;`;
 const Primary = styled.a<{ $off?: boolean }>`
   height: 48px; padding: 0 26px; display: inline-flex; align-items: center; gap: 8px; border-radius: 999px;
-  background: ${(p) => (p.$off ? '#CBD5E1' : '#14B8A6')}; color: #FFFFFF; font-weight: 600; font-size: 1rem; text-decoration: none;
+  background: ${(p) => (p.$off ? '#CBD5E1' : '#14B8A6')}; color: #FFFFFF; font-weight: 600; ${LT.body} text-decoration: none;
   cursor: ${(p) => (p.$off ? 'not-allowed' : 'pointer')};
   &:hover { background: ${(p) => (p.$off ? '#CBD5E1' : '#0D9488')}; }
   @media (max-width: 640px) { flex: 1 1 100%; justify-content: center; }
 `;
 const Ghost = styled.a`
   height: 48px; padding: 0 24px; display: inline-flex; align-items: center; border-radius: 999px;
-  background: #FFFFFF; color: #0D9488; border: 1px solid #99F6E4; font-weight: 600; font-size: 0.9375rem; text-decoration: none;
+  background: #FFFFFF; color: #0D9488; border: 1px solid #99F6E4; font-weight: 600; ${LT.body} text-decoration: none;
   &:hover { background: #F0FDFA; }
   @media (max-width: 640px) { flex: 1 1 100%; justify-content: center; }
 `;
-const Info = styled.div`margin-top: 14px; font-size: 0.875rem; color: #64748B; line-height: 1.6;`;
+const Info = styled.div`margin-top: 14px; ${LT.small} color: #475569; line-height: 1.6;`;
 const ShareRow = styled.div`margin-top: 6px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;`;
 const TextBtn = styled.button`
-  min-height: 44px; padding: 0; border: 0; background: none; color: #0D9488; font-family: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer;
+  min-height: 44px; padding: 0; border: 0; background: none; color: #0D9488; font-family: inherit; ${LT.small} font-weight: 600; cursor: pointer;
   &:hover { text-decoration: underline; }
 `;
-const CopyFail = styled.span`font-size: 0.8125rem; color: #B91C1C;`;
+const CopyFail = styled.span`${LT.small} color: #B91C1C;`;
 const Cover = styled.div`
   aspect-ratio: 297 / 210; border-radius: 12px; padding: 28px 30px; display: flex; flex-direction: column; min-width: 0;
   background: linear-gradient(135deg, #134E4A 0%, #115E59 45%, #0D9488 100%); color: #FFFFFF;
@@ -189,19 +190,20 @@ const Cover = styled.div`
   @media (max-width: 640px) { padding: 20px 22px; max-width: calc(100% - 10px); }
 `;
 const CoverLogo = styled.img`height: 30px; align-self: flex-start; margin-left: -4px;`;
-const CoverTag = styled.div`margin-top: auto; font-size: 0.75rem; font-weight: 600; color: #99F6E4;`;
-const CoverTitle = styled.div`margin-top: 8px; font-size: 1.75rem; font-weight: 700; line-height: 1.25; word-break: keep-all; @media (max-width: 640px) { font-size: 1.375rem; }`;
-const CoverLead = styled.div`margin-top: 10px; font-size: 0.8125rem; line-height: 1.6; color: #CCFBF1; word-break: keep-all;`;
+const CoverTag = styled.div`margin-top: auto; ${LT.small} font-weight: 600; color: #99F6E4;`;
+const CoverTitle = styled.div`margin-top: 8px; ${LT.cardLg} font-weight: 700; line-height: 1.25; word-break: keep-all; `;
+const CoverLead = styled.div`margin-top: 10px; ${LT.small} line-height: 1.6; color: #CCFBF1; word-break: keep-all;`;
 const TocList = styled.ol`
   list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px;
   @media (max-width: 768px) { grid-template-columns: minmax(0, 1fr); }
 `;
 const TocItem = styled.li`
   display: flex; gap: 14px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid #E2E8F0;
-  font-size: 0.9375rem; color: #0F172A; line-height: 1.6; word-break: keep-all;
+  ${LT.body} color: #0F172A; line-height: 1.6; word-break: keep-all;
 `;
-const TocNo = styled.span`flex: none; width: 24px; font-family: 'Outfit', sans-serif; font-size: 0.8125rem; font-weight: 600; color: #0D9488;`;
+const TocNo = styled.span`flex: none; width: 24px; font-family: 'Outfit', sans-serif; ${LT.small} font-weight: 600; color: #0D9488;`;
 const Grid3 = styled.div`
+  ${alignRows(2, 10, 769)}
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;
   @media (max-width: 768px) { grid-template-columns: minmax(0, 1fr); }
 `;

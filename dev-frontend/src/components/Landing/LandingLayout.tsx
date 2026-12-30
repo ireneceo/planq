@@ -15,6 +15,7 @@ import BILLING_ENTITY from '../../config/legalEntities';
 import styled, { css } from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
+import { LT } from './landingType';
 
 // pill — 홈 전용(2026-12-10 · Fable): 데스크탑(≥1024)에서 스크롤하면 머리줄이 가운데 떠 있는 알약으로 줄어든다.
 //   다른 랜딩 페이지는 PageShell 고정 머리줄이 바로 아래 붙어 투명 머리줄 뒤로 본문이 비치므로 켜지 않는다.
@@ -489,12 +490,12 @@ const NavItem = styled(NavLink)<{ $light: boolean }>`
   display: inline-flex; align-items: center;
   text-decoration: none;
   color: ${p => p.$light ? 'rgba(255,255,255,0.85)' : '#475569'};
-  font-size: 0.875rem; font-weight: 500; white-space: nowrap;
+  ${LT.small} font-weight: 500; white-space: nowrap;
   border-radius: 8px;
   transition: background 0.15s, color 0.15s;
   /* 2026-12-15 «보안» 이 들어와 영어 머리줄이 1024·1280·1366 에서 오른쪽 끝을 넘었다(실측 1069/1024 · 1349/1280 · 1392/1366) — 라벨·항목은 그대로, 여백·글자만 */
   @media (max-width: 1439px) { padding: 0 9px; }
-  @media (max-width: 1279px) { padding: 0 4px; font-size: 0.8125rem; }
+  @media (max-width: 1279px) { padding: 0 4px; }
   &:hover {
     background: ${p => p.$light ? 'rgba(255,255,255,0.08)' : '#F1F5F9'};
     color: ${p => p.$light ? '#FFFFFF' : '#0F172A'};
@@ -520,10 +521,10 @@ const Lang = styled.div`
 `;
 const LangBtn = styled.a<{ $active: boolean; $light: boolean }>`
   text-decoration: none; padding: 4px 8px;
-  font-size: 0.75rem; font-weight: ${p => (p.$active ? 700 : 500)};
+  ${LT.small} font-weight: ${p => (p.$active ? 700 : 500)};
   color: ${p => (p.$light
     ? (p.$active ? '#5EEAD4' : 'rgba(255,255,255,0.65)')
-    : (p.$active ? '#0F766E' : '#94A3B8'))};
+    : (p.$active ? '#0F766E' : '#64748B'))};
   cursor: pointer;
   &:hover { color: ${p => (p.$light ? '#FFFFFF' : '#0F172A')}; }
 `;
@@ -536,7 +537,7 @@ const PrimaryBtn = styled(Link)`
   @media (max-width: 1279px) { padding: 0 12px; }
   background: #14B8A6; color: #FFFFFF;
   border: none; border-radius: 999px;
-  font-size: 0.8125rem; font-weight: 500;
+  ${LT.small} font-weight: 500;
   text-decoration: none;
   transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
   box-shadow: 0 0 0 rgba(20,184,166,0);
@@ -550,7 +551,7 @@ const SecondaryBtn = styled(Link)<{ $light: boolean }>`
   color: ${p => p.$light ? 'rgba(255,255,255,0.85)' : '#0F172A'};
   border: 1px solid ${p => p.$light ? 'rgba(255,255,255,0.18)' : '#E2E8F0'};
   border-radius: 999px;
-  font-size: 0.8125rem; font-weight: 500;
+  ${LT.small} font-weight: 500;
   text-decoration: none;
   transition: background 0.15s, border-color 0.15s;
   &:hover {
@@ -563,7 +564,7 @@ const TextBtn = styled(Link)<{ $light: boolean }>`
   height: 36px; padding: 0 10px;
   display: inline-flex; align-items: center;
   color: ${p => p.$light ? 'rgba(255,255,255,0.85)' : '#475569'};
-  font-size: 0.8125rem; font-weight: 500; text-decoration: none; white-space: nowrap;
+  ${LT.small} font-weight: 500; text-decoration: none; white-space: nowrap;
   border-radius: 8px;
   @media (max-width: 1279px) { padding: 0 6px; }
   &:hover { color: ${p => p.$light ? '#FFFFFF' : '#0F172A'}; }
@@ -575,12 +576,12 @@ const ResTrigger = styled.button<{ $light: boolean; $active: boolean }>`
   display: inline-flex; align-items: center; gap: 4px;
   background: transparent; border: none; cursor: pointer; font-family: inherit;
   color: ${p => p.$active ? (p.$light ? '#5EEAD4' : '#0D9488') : (p.$light ? 'rgba(255,255,255,0.85)' : '#475569')};
-  font-size: 0.875rem; font-weight: 500; white-space: nowrap;
+  ${LT.small} font-weight: 500; white-space: nowrap;
   border-radius: 8px;
   transition: background 0.15s, color 0.15s;
   /* 2026-12-15 «보안» 이 들어와 영어 머리줄이 1024·1280·1366 에서 오른쪽 끝을 넘었다(실측 1069/1024 · 1349/1280 · 1392/1366) — 라벨·항목은 그대로, 여백·글자만 */
   @media (max-width: 1439px) { padding: 0 9px; }
-  @media (max-width: 1279px) { padding: 0 4px; font-size: 0.8125rem; }
+  @media (max-width: 1279px) { padding: 0 4px; }
   &:hover {
     background: ${p => p.$light ? 'rgba(255,255,255,0.08)' : '#F1F5F9'};
     color: ${p => p.$light ? '#FFFFFF' : '#0F172A'};
@@ -600,13 +601,13 @@ const ResPanel = styled.div`
 `;
 const ResItem = styled(NavLink)`
   display: block; padding: 8px 16px;
-  color: #334155; font-size: 0.875rem; font-weight: 500; text-decoration: none; white-space: nowrap;
+  color: #334155; ${LT.small} font-weight: 500; text-decoration: none; white-space: nowrap;
   &:hover { color: #0F172A; background: #F8FAFC; }
   &.active { color: #0D9488; }
 `;
 const ResExternal = styled.a`
   display: block; padding: 8px 16px;
-  color: #334155; font-size: 0.875rem; font-weight: 500; text-decoration: none; white-space: nowrap;
+  color: #334155; ${LT.small} font-weight: 500; text-decoration: none; white-space: nowrap;
   &:hover { color: #0F172A; background: #F8FAFC; }
 `;
 const Hamburger = styled.button<{ $light: boolean }>`
@@ -626,7 +627,7 @@ const MobileSheet = styled.div`
 `;
 const MobileExternal = styled.a`
   display: block; padding: 12px 14px;
-  text-decoration: none; color: #0F172A; font-size: 0.9375rem; font-weight: 500;
+  text-decoration: none; color: #0F172A; ${LT.body} font-weight: 500;
   border-radius: 8px;
   &:hover { background: #F1F5F9; }
 `;
@@ -634,7 +635,7 @@ const MobileNavItem = styled(NavLink)`
   display: block;
   padding: 12px 14px;
   text-decoration: none;
-  color: #0F172A; font-size: 0.9375rem; font-weight: 500;
+  color: #0F172A; ${LT.body} font-weight: 500;
   border-radius: 8px;
   &:hover { background: #F1F5F9; }
   &.active { color: #0D9488; background: #F0FDFA; }
@@ -644,12 +645,12 @@ const MobileCtaRow = styled.div`
 `;
 const MobileGroupLabel = styled.div`
   padding: 12px 14px 4px;
-  font-size: 0.75rem; font-weight: 600; color: #94A3B8; letter-spacing: 0.5px;
+  ${LT.small} font-weight: 600; color: #64748B; letter-spacing: 0.5px;
 `;
 const MobileDivider = styled.div`
   height: 1px; background: #E2E8F0; margin: 8px 0;
 `;
-const Main = styled.main`flex: 1;`;
+const Main = styled.main`flex: 1; word-break: keep-all; overflow-wrap: break-word;`;
 const Footer = styled.footer`
   background: #0F172A;
   color: #94A3B8;
@@ -680,30 +681,30 @@ const FooterLogo = styled.img`
   margin-bottom: 4px; align-self: flex-start;
 `;
 const FooterTagline = styled.div`
-  font-size: 0.8125rem; color: #94A3B8; line-height: 1.6; max-width: 280px;
+  ${LT.small} color: #94A3B8; line-height: 1.6; max-width: 280px;
   letter-spacing: 0.2px; text-align: left;  /* #89 — 문장형 태그라인: 과도한 자간 제거 */
 `;
 const FooterTitle = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 0.75rem; font-weight: 500; color: #5EEAD4;
+  ${LT.small} font-weight: 500; color: #5EEAD4;
   letter-spacing: 2px;
   margin-bottom: 6px;
 `;
 const FooterLink = styled(Link)`
-  font-size: 0.8125rem; color: #94A3B8;
+  ${LT.small} color: #94A3B8;
   text-decoration: none;
   transition: color 0.15s;
   &:hover { color: #FFFFFF; }
 `;
 const FooterExternal = styled.a`
-  font-size: 0.8125rem; color: #94A3B8;
+  ${LT.small} color: #94A3B8;
   text-decoration: none;
   transition: color 0.15s;
   &:hover { color: #FFFFFF; }
 `;
 const FooterButton = styled.button`
   padding: 0; border: none; background: none; cursor: pointer; text-align: left;
-  font: inherit; font-size: 0.8125rem; color: #94A3B8;
+  font: inherit; ${LT.small} color: #94A3B8;
   transition: color 0.15s;
   &:hover { color: #FFFFFF; }
 `;
@@ -723,9 +724,9 @@ const FooterBizRow = styled.div`
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
-  font-size: 0.75rem;
+  ${LT.small}
   color: #94A3B8;
-  font-weight: 300;
+  font-weight: 400;
   line-height: 1.6;
 `;
 /* 법인 구분 머리말 — 같은 줄 맨 앞, 값보다 한 단계만 진하게 */
@@ -739,4 +740,4 @@ const FooterBizLink = styled.a`
   text-underline-offset: 2px;
   &:hover { color: #CBD5E1; }
 `;
-const FooterCopy = styled.div`font-size: 0.75rem; color: #64748B; font-weight: 300;`;
+const FooterCopy = styled.div`${LT.small} color: #94A3B8; font-weight: 400;`;

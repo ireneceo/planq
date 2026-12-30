@@ -7,6 +7,7 @@ import NotionMove from './NotionMove';
 import { Reveal } from './Reveal';
 import { Section, Container, SectionTag, SectionTitle, SectionDesc } from './homeParts';
 import { compareLinks } from '../../pages/Landing/compareLinks';
+import { LT } from './landingType';
 
 const COMPARE_ROWS = ['request', 'task', 'file', 'agreement', 'meeting', 'invoice', 'profitability'] as const;
 
@@ -62,17 +63,17 @@ const CompareRow = styled.div<{ $head?: boolean }>`
   }
 `;
 const CompareCell = styled.div<{ $accent?: boolean }>`
-  padding: 18px 24px; font-size: 0.875rem; font-weight: 300;
-  color: ${p => p.$accent ? '#0F766E' : '#64748B'};
+  padding: 18px 24px; ${LT.body} font-weight: 400;
+  color: ${p => p.$accent ? '#0F766E' : '#475569'};
   ${p => p.$accent && css`font-weight: 500; color: #0F172A;`}
   &:first-child { font-weight: 500; color: #0F172A; background: #FAFBFC; }
   @media (max-width: 768px) {
-    &:first-child { font-size: 0.8125rem; color: #0D9488; background: #F0FDFA; }
+    &:first-child { color: #0D9488; background: #F0FDFA; }
   }
 `;
 
 const CompareMore = styled.div`
   margin-top: 20px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px;
-  font-size: 0.875rem; color: #64748B;
+  ${LT.small} color: #475569;
 `;
 const CompareMoreLink = styled(Link)`color: #0D9488; font-weight: 600; text-decoration: none; &:hover { text-decoration: underline; }`;

@@ -139,8 +139,8 @@
         "en": "Security & data policy — download anytime, deleted on request | PlanQ"
       },
       "description": {
-        "ko": "PlanQ 가 실제로 갖춘 보안 장치(전송 암호화·워크스페이스 분리·민감 정보 암호화·공개 범위·감사 기록)와 데이터 정책. 워크스페이스 자료를 ZIP·CSV 로 내려받는 범위와 아직 없는 것까지 그대로 적었습니다.",
-        "en": "The security measures PlanQ actually has (encryption in transit, workspace isolation, encrypted secrets, visibility levels, audit logs) and its data policy — what the ZIP/CSV backup includes, and what we don't have yet."
+        "ko": "회사 자료를 어디에 보관하고, 누가 볼 수 있고, 어떻게 지우는지 알려 드립니다. 암호화, 워크스페이스 분리, 공개 범위, 변경 기록, ZIP·CSV 로 내려받는 범위까지 한 페이지에서 확인하세요.",
+        "en": "Where your company data is kept, who can see it, and how it gets deleted — encryption, workspace separation, visibility levels, change history, and what the ZIP/CSV download includes."
       },
       "h1": {
         "ko": "회사 자료를 맡기기 전에 먼저 확인하세요",

@@ -12,6 +12,7 @@ import { FEATURE_LAB_ARTICLES, labHref } from '../../config/labLinks';
 import { useReveal } from '../../hooks/useReveal';
 import YouTubeLite from '../../components/Common/YouTubeLite';
 import { useMarketingVideos, pickFeatureVideo, type MarketingVideo } from '../../hooks/useMarketingVideos';
+import { LT, alignRows } from '../../components/Landing/landingType';
 
 const Reveal: React.FC<{ children: React.ReactNode; as?: React.ElementType }> = ({ children, as = 'div' }) => {
   const ref = useReveal<HTMLElement>();
@@ -144,7 +145,7 @@ const FeaturesPage: React.FC = () => {
           <Reveal as="div"><GroupTag>{t('featuresPage.workspace.tag', 'WORKSPACE')}</GroupTag></Reveal>
           <Reveal as="h2"><GroupTitle>{t('featuresPage.workspace.title', '워크스페이스 통합')}</GroupTitle></Reveal>
           <Reveal as="p"><GroupDesc>{t('featuresPage.workspace.desc', '프로젝트·일정·문서·메일을 한 워크스페이스에서. Q시리즈와 자연스럽게 연결됩니다.')}</GroupDesc></Reveal>
-          <CardGrid $cols={2}>
+          <CardGrid $cols={2} $rows={4}>
             {WORKSPACE.map((k, i) => (
               <Reveal key={k}>
                 <ModuleCard style={{ transitionDelay: `${i * 60}ms` }}>
@@ -175,7 +176,7 @@ const FeaturesPage: React.FC = () => {
           <Reveal as="div"><GroupTag $light>{t('featuresPage.ai.tag', 'AI · ANALYTICS')}</GroupTag></Reveal>
           <Reveal as="h2"><GroupTitle $light>{t('featuresPage.ai.title', 'AI가 일하고, 데이터가 말합니다')}</GroupTitle></Reveal>
           <Reveal as="p"><GroupDesc $light>{t('featuresPage.ai.desc', 'Cue (AI 팀원) · Insights (수익성 분석) · Notification Matrix 가 PlanQ 의 일을 똑똑하게 만듭니다.')}</GroupDesc></Reveal>
-          <CardGrid $cols={3}>
+          <CardGrid $cols={3} $rows={4}>
             {AI_GROUP.map((k, i) => (
               <Reveal key={k}>
                 <DarkCard style={{ transitionDelay: `${i * 60}ms` }}>
@@ -203,7 +204,7 @@ const FeaturesPage: React.FC = () => {
           <Reveal as="div"><GroupTag>{t('featuresPage.foundation.tag', 'FOUNDATION')}</GroupTag></Reveal>
           <Reveal as="h2"><GroupTitle>{t('featuresPage.foundation.title', '신뢰할 수 있는 기반')}</GroupTitle></Reveal>
           <Reveal as="p"><GroupDesc>{t('featuresPage.foundation.desc', '한국 데이터센터, 멀티테넌트 격리, 다국어, 외부 연동까지. 처음부터 운영 환경 기준으로 만들었습니다.')}</GroupDesc></Reveal>
-          <CardGrid $cols={4}>
+          <CardGrid $cols={4} $rows={2} $gap={10}>
             {FOUNDATION.map((k, i) => (
               <Reveal key={k}>
                 <SmallCard style={{ transitionDelay: `${i * 50}ms` }}>
@@ -222,7 +223,7 @@ const FeaturesPage: React.FC = () => {
           <Reveal as="div"><GroupTag>{t('featuresPage.more.tag', 'MORE')}</GroupTag></Reveal>
           <Reveal as="h2"><GroupTitle>{t('featuresPage.more.title', '이것도 전부 들어 있습니다')}</GroupTitle></Reveal>
           <Reveal as="p"><GroupDesc>{t('featuresPage.more.desc', '통합 인박스부터 전자서명·업무보고까지 — 업무에 필요한 도구가 이미 안에 있습니다.')}</GroupDesc></Reveal>
-          <CardGrid $cols={2}>
+          <CardGrid $cols={2} $rows={3}>
             {MORE.map((k, i) => (
               <Reveal key={k}>
                 <ModuleCard style={{ transitionDelay: `${i * 50}ms` }}>
@@ -253,7 +254,7 @@ const FeaturesPage: React.FC = () => {
             <Reveal as="div"><GroupTag>{t('labLinks.tag')}</GroupTag></Reveal>
             <Reveal as="h2"><GroupTitle>{t('labLinks.title')}</GroupTitle></Reveal>
             <Reveal as="p"><GroupDesc>{t('labLinks.desc')}</GroupDesc></Reveal>
-            <CardGrid $cols={3}>
+            <CardGrid $cols={3} $rows={3} $gap={10}>
               {FEATURE_LAB_ARTICLES.map(a => (
                 <Reveal key={a.key}>
                   <LabCard href={labHref(a.url, 'features')} target="_blank" rel="noopener">
@@ -287,7 +288,7 @@ export default FeaturesPage;
 
 // ─── styled ───
 const StartGuideLink = styled(Link)`
-  font-size: 0.875rem; color: #5EEAD4; text-decoration: none;
+  ${LT.body} color: #5EEAD4; text-decoration: none;
   &:hover { text-decoration: underline; }
 `;
 
@@ -315,17 +316,16 @@ const FeatureRow = styled.div<{ $reverse?: boolean }>`
 const FeatureCopy = styled.div`display: flex; flex-direction: column; gap: 16px;`;
 const FeatureLabel = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 0.875rem; font-weight: 500; color: #0D9488;
+  ${LT.small} font-weight: 500; color: #0D9488;
   text-transform: lowercase; letter-spacing: 1px;
 `;
 const FeatureName = styled.h3`
-  font-size: 1.75rem; font-weight: 700; color: #0F172A;
+  ${LT.cardLg} font-weight: 700; color: #0F172A;
   letter-spacing: -0.4px; margin: 0;
   word-break: keep-all;
-  @media (max-width: 768px) { font-size: 1.375rem; }
 `;
 const FeatureLead = styled.p`
-  font-size: 0.9375rem; color: #475569; line-height: 1.7;
+  ${LT.body} color: #475569; line-height: 1.7;
   font-weight: 400; margin: 0;
   word-break: keep-all;
 `;
@@ -335,7 +335,7 @@ const FeatureList = styled.ul`
 `;
 const FeatureItem = styled.li`
   display: flex; align-items: flex-start; gap: 10px;
-  font-size: 0.875rem; color: #334155; line-height: 1.7;
+  ${LT.body} color: #334155; line-height: 1.7;
   word-break: keep-all;
 `;
 const Bullet = styled.span`
@@ -372,7 +372,7 @@ const MockBar = styled.div`
 const Dot = styled.span<{ $c: string }>`
   width: 10px; height: 10px; border-radius: 50%; background: ${p => p.$c};
 `;
-const MockUrl = styled.div`margin-left: 14px; font-size: 0.6875rem; color: #94A3B8;`;
+const MockUrl = styled.div`margin-left: 14px; ${LT.small} color: #64748B;`;
 const MockBody = styled.div`
   flex: 1;
   display: flex; align-items: center; justify-content: center;
@@ -384,12 +384,14 @@ const MockHint = styled.div`
   padding: 12px 24px; background: #FFFFFF;
   border: 1px solid #E2E8F0; border-radius: 999px;
   font-family: 'Outfit', sans-serif;
-  font-size: 0.875rem; font-weight: 500; color: #0D9488;
+  ${LT.small} font-weight: 500; color: #0D9488;
   text-transform: capitalize;
 `;
 
 // Workspace / Foundation grid
-const CardGrid = styled.div<{ $cols: 2 | 3 | 4 }>`
+const CardGrid = styled.div<{ $cols: 2 | 3 | 4; $rows: number; $gap?: number }>`
+  & > .reveal > * { height: 100%; box-sizing: border-box; }
+  ${p => alignRows(p.$rows, p.$gap ?? 12)}
   display: grid;
   grid-template-columns: repeat(${p => p.$cols}, 1fr);
   gap: 16px;
@@ -409,15 +411,15 @@ const ModuleCard = styled.div`
 const ModuleHeader = styled.div`display: flex; align-items: center;`;
 const ModuleLabel = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 0.75rem; font-weight: 500; color: #0D9488;
+  ${LT.small} font-weight: 500; color: #0D9488;
   text-transform: lowercase; letter-spacing: 1px;
 `;
 const ModuleName = styled.h3`
-  font-size: 1.25rem; font-weight: 700; color: #0F172A;
+  ${LT.card} font-weight: 700; color: #0F172A;
   letter-spacing: -0.3px; margin: 0;
 `;
 const ModuleLead = styled.p`
-  font-size: 0.875rem; color: #475569; line-height: 1.7;
+  ${LT.body} color: #475569; line-height: 1.7;
   margin: 0; word-break: keep-all;
 `;
 const ModuleList = styled.ul`
@@ -426,7 +428,7 @@ const ModuleList = styled.ul`
 `;
 const ModuleItem = styled.li`
   display: flex; align-items: flex-start; gap: 10px;
-  font-size: 0.8125rem; color: #334155; line-height: 1.6;
+  ${LT.body} color: #334155; line-height: 1.6;
   word-break: keep-all;
 `;
 
@@ -442,15 +444,15 @@ const DarkCard = styled.div`
 `;
 const DarkLabel = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 0.75rem; font-weight: 500; color: #5EEAD4;
+  ${LT.small} font-weight: 500; color: #5EEAD4;
   text-transform: uppercase; letter-spacing: 1.5px;
 `;
 const DarkName = styled.h3`
-  font-size: 1.25rem; font-weight: 700; color: #FFFFFF;
+  ${LT.card} font-weight: 700; color: #FFFFFF;
   letter-spacing: -0.3px; margin: 0;
 `;
 const DarkLead = styled.p`
-  font-size: 0.875rem; color: #94A3B8; line-height: 1.7;
+  ${LT.body} color: #94A3B8; line-height: 1.7;
   margin: 0; word-break: keep-all;
 `;
 const DarkList = styled.ul`
@@ -459,7 +461,7 @@ const DarkList = styled.ul`
 `;
 const DarkItem = styled.li`
   display: flex; align-items: flex-start; gap: 10px;
-  font-size: 0.8125rem; color: #CBD5E1; line-height: 1.6;
+  ${LT.body} color: #CBD5E1; line-height: 1.6;
   word-break: keep-all;
 `;
 
@@ -468,4 +470,4 @@ const ShortWrap = styled.div`
   margin-top: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
   & > div { margin: 0; }
 `;
-const ShortLabel = styled.span`font-size: 0.75rem; font-weight: 700; color: #0D9488; letter-spacing: 0.5px;`;
+const ShortLabel = styled.span`${LT.small} font-weight: 700; color: #0D9488; letter-spacing: 0.5px;`;

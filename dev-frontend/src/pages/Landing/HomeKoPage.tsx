@@ -11,6 +11,7 @@ import { FillCta, CtaSecondary } from '../../components/Landing/homeParts';
 import { KoScenes, KoWhat, KoStart, KoProfit, KoExamples, KoOwnCase, KoStories, KoFaq, KoMaker } from '../../components/Landing/homeKoSections';
 import NotionMove from '../../components/Landing/NotionMove';
 import { START_CALL_URL } from '../../config/startCall';
+import { LT } from '../../components/Landing/landingType';
 
 const HomeKoPage: React.FC = () => {
   const { t } = useTranslation('landing');
@@ -96,20 +97,19 @@ const HeroLogo = styled.img`
   @media (max-width: 768px) { height: 32px; margin-bottom: 4px; }
 `;
 const HeroSlogan = styled.div`
-  font-size: 1rem; font-weight: 300; color: #94A3B8; letter-spacing: 5px; margin-bottom: 36px;
-  @media (max-width: 768px) { font-size: 0.75rem; letter-spacing: 3px; margin-bottom: 24px; }
+  ${LT.small} font-weight: 400; color: #94A3B8; letter-spacing: 5px; margin-bottom: 36px;
+  @media (max-width: 768px) { letter-spacing: 3px; margin-bottom: 24px; }
 `;
 const HeroEyebrow = styled.p`
-  margin: 0 0 14px; font-size: 1.0625rem; font-weight: 500; color: #5EEAD4; word-break: keep-all;
-  @media (max-width: 768px) { font-size: 0.875rem; margin-bottom: 10px; }
+  margin: 0 0 14px; ${LT.lead} font-weight: 500; color: #5EEAD4; word-break: keep-all;
+  @media (max-width: 768px) { margin-bottom: 10px; }
 `;
 const HeroTitle = styled.h1`
-  margin: 0; font-size: 3rem; font-weight: 700; line-height: 1.3; color: #FFFFFF; word-break: keep-all;
-  @media (max-width: 768px) { font-size: 1.75rem; }
+  margin: 0; ${LT.hero} font-weight: 700; line-height: 1.3; color: #FFFFFF; word-break: keep-all;
 `;
 const HeroDesc = styled.p`
-  margin: 20px auto 0; max-width: 600px; font-size: 1.125rem; line-height: 1.7; color: #CBD5E1; word-break: keep-all; text-wrap: balance;
-  @media (max-width: 768px) { margin-top: 14px; font-size: 0.9375rem; line-height: 1.6; }
+  margin: 20px auto 0; max-width: 600px; ${LT.lead} line-height: 1.7; color: #CBD5E1; word-break: keep-all; text-wrap: balance;
+  @media (max-width: 768px) { margin-top: 14px; line-height: 1.6; }
 `;
 const CtaRow = styled.div`
   margin-top: 32px; display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
@@ -117,8 +117,8 @@ const CtaRow = styled.div`
 `;
 const OutlineCta = styled(CtaSecondary)`color: rgba(255,255,255,0.92); border-color: rgba(255,255,255,0.3);`;
 const HeroNote = styled.p`
-  margin: 18px 0 0; font-size: 0.875rem; color: #94A3B8; word-break: keep-all;
-  @media (max-width: 640px) { margin-top: 14px; font-size: 0.8125rem; }
+  margin: 18px 0 0; ${LT.small} color: #94A3B8; word-break: keep-all;
+  @media (max-width: 640px) { margin-top: 14px; }
 `;
 const HeroShot = styled.img`display: block; width: 100%; height: auto;`;
 const Final = styled.section`
@@ -128,13 +128,12 @@ const Final = styled.section`
   @media (max-width: 768px) { padding: 72px 20px; }
 `;
 const FinalTitle = styled.h2`
-  margin: 0; font-size: 2.25rem; font-weight: 700; line-height: 1.35; word-break: keep-all;
-  @media (max-width: 768px) { font-size: 1.75rem; }
+  margin: 0; ${LT.section} font-weight: 700; line-height: 1.35; word-break: keep-all;
 `;
-const FinalDesc = styled.p`margin: 14px 0 0; font-size: 1.0625rem; color: #CBD5E1; word-break: keep-all;`;
+const FinalDesc = styled.p`margin: 14px 0 0; ${LT.lead} color: #CBD5E1; word-break: keep-all;`;
 const Purpose = styled.section`
   padding: 28px 24px; background: #FAFBFC; text-align: center;
-  font-size: 0.8125rem; line-height: 1.7; color: #64748B; word-break: keep-all;
+  ${LT.small} line-height: 1.7; color: #475569; word-break: keep-all;
   p { margin: 0 auto; max-width: 1080px; }
   a { display: inline-block; margin-top: 8px; color: #0F766E; text-decoration: underline; text-underline-offset: 3px; }
 `;

@@ -14,6 +14,7 @@ import {
   CtaBand, CtaTitle, CtaSub, CtaBtn, FaqList, FaqItem, FaqQ, FaqA,
 } from '../../components/Landing/landingSections';
 import { PrimaryCta, SecondaryCta } from '../../components/Landing/landingShell';
+import { LT, alignRows } from '../../components/Landing/landingType';
 
 const ASK_URL = '/contact?type=enterprise';
 const FIT = ['data', 'own', 'size'] as const;
@@ -193,18 +194,19 @@ const Btns = styled.div`
 const Server = styled.div`
   border-radius: 12px; overflow: hidden; background: #0F766E; box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
 `;
-const ServerHead = styled.div`padding: 14px 20px; background: #134E4A; color: #FFFFFF; font-weight: 700; font-size: 1rem;`;
+const ServerHead = styled.div`padding: 14px 20px; background: #134E4A; color: #FFFFFF; font-weight: 700; ${LT.card}`;
 const ServerBody = styled.div`padding: 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;`;
 const Slab = styled.div<{ $wide?: boolean }>`
   ${(p) => p.$wide && 'grid-column: 1 / -1;'}
   padding: 20px 16px; border-radius: 8px; background: ${(p) => (p.$wide ? '#F0FDFA' : '#CCFBF1')}; color: #115E59;
-  font-weight: 600; font-size: 0.9375rem; line-height: 1.5; word-break: keep-all;
+  font-weight: 600; ${LT.body} line-height: 1.5; word-break: keep-all;
 `;
 const Store = styled.div`
   grid-column: 1 / -1; padding: 22px 16px; border-radius: 8px; background: #115E59; border-top: 6px solid #5EEAD4;
-  color: #FFFFFF; font-weight: 600; font-size: 0.9375rem; text-align: center; word-break: keep-all;
+  color: #FFFFFF; font-weight: 600; ${LT.body} text-align: center; word-break: keep-all;
 `;
 const Grid3 = styled.div`
+  ${alignRows(2)}
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 24px;
   @media (max-width: 900px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   @media (max-width: 640px) { grid-template-columns: minmax(0, 1fr); }
@@ -217,35 +219,36 @@ const Choice = styled.div`
   background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 24px;
   @media (max-width: 640px) { padding: 20px 16px; }
 `;
-const ChoiceQ = styled.h3`margin: 0 0 8px; font-size: 1.125rem; font-weight: 700; color: #0F172A; line-height: 1.5; word-break: keep-all;`;
+const ChoiceQ = styled.h3`margin: 0 0 8px; ${LT.card} font-weight: 700; color: #0F172A; line-height: 1.5; word-break: keep-all;`;
 const Answer = styled.div`
   display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid #E2E8F0;
-  font-size: 0.9375rem; color: #475569; line-height: 1.7; word-break: keep-all;
+  ${LT.body} color: #475569; line-height: 1.7; word-break: keep-all;
   b { color: #0F766E; }
 `;
-const BaseTitle = styled.h3`margin: 48px 0 12px; font-size: 1.25rem; font-weight: 700; color: #0F172A;`;
+const BaseTitle = styled.h3`margin: 48px 0 12px; ${LT.card} font-weight: 700; color: #0F172A;`;
 const BaseList = styled.ul`
   margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px;
-  li { padding: 14px 0; border-bottom: 1px solid #E2E8F0; font-size: 0.9375rem; color: #334155; line-height: 1.6; word-break: keep-all; }
+  li { padding: 14px 0; border-bottom: 1px solid #E2E8F0; ${LT.body} color: #334155; line-height: 1.6; word-break: keep-all; }
   @media (max-width: 768px) { grid-template-columns: minmax(0, 1fr); }
 `;
 const StepList = styled.ol`
+  ${alignRows(3, 8, 901)}
   margin: 24px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px;
   @media (max-width: 1024px) { grid-template-columns: minmax(0, 1fr); gap: 20px; }
 `;
 const Step = styled.li`
   display: flex; flex-direction: column; gap: 8px; border-top: 3px solid #14B8A6; padding-top: 16px;
 `;
-const StepNo = styled.span`font-family: 'Outfit', sans-serif; font-size: 1.25rem; font-weight: 600; color: #0D9488;`;
+const StepNo = styled.span`font-family: 'Outfit', sans-serif; ${LT.card} font-weight: 600; color: #0D9488;`;
 
-const STATE_COLOR: Record<State, string> = { on: '#0F766E', off: '#64748B', build: '#0F172A' };
+const STATE_COLOR: Record<State, string> = { on: '#0F766E', off: '#475569', build: '#0F172A' };
 const Table = styled.table`
   width: 100%; border-collapse: separate; border-spacing: 0; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; overflow: hidden;
   th, td { padding: 16px 20px; text-align: left; vertical-align: middle; border-top: 1px solid #E2E8F0; word-break: keep-all; }
-  small { display: block; margin-top: 4px; font-size: 0.8125rem; font-weight: 400; color: #64748B; line-height: 1.6; }
-  thead th { border-top: 0; background: #F0FDFA; font-size: 0.9375rem; font-weight: 700; color: #115E59; }
+  small { display: block; margin-top: 4px; ${LT.small} font-weight: 400; color: #475569; line-height: 1.6; }
+  thead th { border-top: 0; background: #F0FDFA; ${LT.body} font-weight: 700; color: #115E59; }
   thead th:not(:first-child), td { width: 200px; }
-  tbody th { font-size: 0.9375rem; font-weight: 700; color: #0F172A; line-height: 1.5; }
+  tbody th { ${LT.body} font-weight: 700; color: #0F172A; line-height: 1.5; }
   @media (max-width: 640px) {
     &, tbody, tr, tbody th, td { display: block; width: auto; }
     thead { display: none; }
@@ -255,9 +258,9 @@ const Table = styled.table`
     td { padding: 6px 0; border-top: 0; display: flex; justify-content: space-between; gap: 12px; }
   }
 `;
-const Label = styled.span`display: none; font-size: 0.875rem; color: #64748B; @media (max-width: 640px) { display: inline; }`;
-const StateText = styled.span<{ $s: State }>`font-size: 0.9375rem; font-weight: ${(p) => (p.$s === 'off' ? 400 : 700)}; color: ${(p) => STATE_COLOR[p.$s]};`;
-const TableFoot = styled.p`margin: 16px 0 0; font-size: 0.875rem; color: #64748B; line-height: 1.7; word-break: keep-all;`;
+const Label = styled.span`display: none; ${LT.small} color: #475569; @media (max-width: 640px) { display: inline; }`;
+const StateText = styled.span<{ $s: State }>`${LT.body} font-weight: ${(p) => (p.$s === 'off' ? 400 : 700)}; color: ${(p) => STATE_COLOR[p.$s]};`;
+const TableFoot = styled.p`margin: 16px 0 0; ${LT.body} color: #475569; line-height: 1.7; word-break: keep-all;`;
 const PlanGrid = styled.div`
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 48px;
   @media (max-width: 768px) { grid-template-columns: minmax(0, 1fr); }
@@ -266,16 +269,16 @@ const PlanCard = styled.div`
   background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 24px;
   @media (max-width: 640px) { padding: 20px 16px; }
 `;
-const PlanTitle = styled.h3`margin: 0 0 12px; font-size: 1.125rem; font-weight: 700; color: #0F172A;`;
+const PlanTitle = styled.h3`margin: 0 0 12px; ${LT.card} font-weight: 700; color: #0F172A;`;
 const TimeList = styled.dl`
   margin: 0;
-  & > div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid #E2E8F0; font-size: 0.9375rem; line-height: 1.5; }
+  & > div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid #E2E8F0; ${LT.body} line-height: 1.5; }
   dt { color: #334155; word-break: keep-all; }
   dd { margin: 0; font-weight: 700; color: #0F766E; text-align: right; word-break: keep-all; }
 `;
-const PlanNote = styled.p`margin: 12px 0 0; font-size: 0.8125rem; color: #64748B; line-height: 1.7; word-break: keep-all;`;
+const PlanNote = styled.p`margin: 12px 0 0; ${LT.small} color: #475569; line-height: 1.7; word-break: keep-all;`;
 const PrepareList = styled.ul`
   margin: 0; padding: 0; list-style: none;
-  li { padding: 12px 0; border-top: 1px solid #E2E8F0; font-size: 0.9375rem; color: #334155; line-height: 1.6; word-break: keep-all; }
+  li { padding: 12px 0; border-top: 1px solid #E2E8F0; ${LT.body} color: #334155; line-height: 1.6; word-break: keep-all; }
 `;
 const FaqWrap = styled.div`margin-top: 24px;`;

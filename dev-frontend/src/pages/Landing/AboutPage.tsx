@@ -11,6 +11,7 @@ import LandingLayout from '../../components/Landing/LandingLayout';
 import { useReveal } from '../../hooks/useReveal';
 import YouTubeLite from '../../components/Common/YouTubeLite';
 import { useMarketingVideos } from '../../hooks/useMarketingVideos';
+import { LT } from '../../components/Landing/landingType';
 
 /** 브랜드 스토리 문단 — `pull' 이면 강조 문장(원문의 작은따옴표 대사). */
 type StoryBlock = { text: string; pull?: boolean };
@@ -127,6 +128,9 @@ const AboutPage: React.FC = () => {
                   : <StoryPara>{blk.text}</StoryPara>}
               </Reveal>
             ))}
+            {/* «앞으로» — 대표 글 그대로(2026-12-29 Irene). 말투를 다듬지 않는다. */}
+            <Reveal as="h3"><StoryNext data-testid="about-story-next">{t('aboutPage.story.nextTitle')}</StoryNext></Reveal>
+            <Reveal><StoryPara>{t('aboutPage.story.next')}</StoryPara></Reveal>
             <Reveal>
               <StoryQuote>
                 <QuoteText>{t('aboutPage.story.closing')}</QuoteText>
@@ -172,17 +176,16 @@ const SubHero = styled.section`
 `;
 const Eyebrow = styled.div<{ $light?: boolean }>`
   font-family: 'Outfit', sans-serif;
-  font-size: 0.8125rem; font-weight: 500;
+  ${LT.small} font-weight: 500;
   color: ${p => p.$light ? '#5EEAD4' : '#0D9488'};
   letter-spacing: 3px; margin-bottom: 16px;
 `;
 const Title = styled.h1`
-  font-size: 2.75rem; font-weight: 700; color: #0F172A;
+  ${LT.hero} font-weight: 700; color: #0F172A;
   line-height: 1.3; word-break: keep-all; margin-bottom: 20px;
-  @media (max-width: 768px) { font-size: 2rem; }
 `;
 const Sub = styled.p`
-  font-size: 1.0625rem; font-weight: 300; color: #64748B;
+  ${LT.lead} font-weight: 400; color: #475569;
   line-height: 1.7; max-width: 640px; margin: 0 auto;
 `;
 
@@ -195,42 +198,42 @@ const StoryBody = styled.div`
   max-width: 720px; margin: 0 auto;
 `;
 const StoryPara = styled.p`
-  margin: 0 0 20px; font-size: 1.0625rem; line-height: 1.9; color: #334155;
+  margin: 0 0 20px; ${LT.lead} line-height: 1.9; color: #334155;
   word-break: keep-all;
-  @media (max-width: 640px) { font-size: 1rem; line-height: 1.8; margin-bottom: 16px; }
+  @media (max-width: 640px) { line-height: 1.8; margin-bottom: 16px; }
 `;
 /** 원문에서 작은따옴표로 떠 있던 문장 — 읽는 흐름의 쉼표 역할이라 크게 띄운다. */
 const StoryPull = styled.p`
   margin: 32px 0; padding: 0 0 0 18px;
   border-left: 3px solid #14B8A6;
-  font-size: 1.25rem; font-weight: 700; line-height: 1.7; color: #0F172A;
+  ${LT.card} font-weight: 700; line-height: 1.7; color: #0F172A;
   word-break: keep-all;
-  @media (max-width: 640px) { font-size: 1.0625rem; margin: 24px 0; }
+  @media (max-width: 640px) { margin: 24px 0; }
 `;
+const StoryNext = styled.span`display: block; margin: 48px 0 16px; ${LT.cardLg} font-weight: 700; color: #0F172A;`;
 const StoryQuote = styled.div`
   padding: 56px 64px;
   border-left: 4px solid #14B8A6;
   background: #FAFBFC;
   border-radius: 0 16px 16px 0;
-  max-width: 800px; margin: 0 auto;
+  max-width: 800px; margin: 40px auto 0;
   @media (max-width: 768px) { padding: 32px 28px; }
 `;
 const QuoteText = styled.p`
-  font-size: 1.1875rem; font-weight: 300; color: #334155;
+  ${LT.lead} font-weight: 400; color: #334155;
   line-height: 1.85; font-style: italic; word-break: keep-all;
 `;
 const QuoteCite = styled.cite`
   display: block; margin-top: 24px;
-  font-size: 0.875rem; color: #64748B;
+  ${LT.small} color: #475569;
   font-style: normal; font-weight: 500;
 `;
 
 const StoryTitle = styled.h2`
-  font-size: 2rem; font-weight: 700; color: #0F172A; margin: 0 0 12px; letter-spacing: -0.5px; word-break: keep-all;
-  @media (max-width: 768px) { font-size: 1.5rem; }
+  ${LT.section} font-weight: 700; color: #0F172A; margin: 0 0 12px; letter-spacing: -0.5px; word-break: keep-all;
 `;
 const StorySub = styled.p`
-  font-size: 1rem; font-weight: 300; color: #64748B; line-height: 1.7; margin: 0 0 40px;
+  ${LT.lead} font-weight: 400; color: #475569; line-height: 1.7; margin: 0 0 40px;
 `;
 
 const ModulesSection = styled.section`
@@ -250,12 +253,12 @@ const ModuleCard = styled.div`
 `;
 const ModuleName = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 1.125rem; font-weight: 600; color: #0D9488; margin-bottom: 8px;
+  ${LT.card} font-weight: 600; color: #0D9488; margin-bottom: 8px;
 `;
-const ModuleDesc = styled.p`font-size: 0.875rem; color: #475569; line-height: 1.7; margin: 0; word-break: keep-all;`;
+const ModuleDesc = styled.p`${LT.body} color: #475569; line-height: 1.7; margin: 0; word-break: keep-all;`;
 const ModulesMore = styled(Link)`
   display: inline-block; margin-top: 28px;
-  font-size: 0.9375rem; font-weight: 600; color: #0F766E; text-decoration: none;
+  ${LT.body} font-weight: 600; color: #0F766E; text-decoration: none;
   &:hover { color: #115E59; text-decoration: underline; }
 `;
 
@@ -265,9 +268,9 @@ const ConsultInner = styled.div`
   display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap;
   border: 1px dashed #CBD5E1; border-radius: 12px;
 `;
-const ConsultText = styled.div`font-size: 0.875rem; color: #475569; line-height: 1.6; word-break: keep-all;`;
+const ConsultText = styled.div`${LT.body} color: #475569; line-height: 1.6; word-break: keep-all;`;
 const ConsultLink = styled(Link)`
-  font-size: 0.875rem; font-weight: 600; color: #0F766E; text-decoration: none; white-space: nowrap;
+  ${LT.body} font-weight: 600; color: #0F766E; text-decoration: none; white-space: nowrap;
   &:hover { color: #115E59; text-decoration: underline; }
 `;
 
@@ -280,12 +283,11 @@ const MissionSection = styled.section`
   .reveal.in { opacity: 1; transform: none; }
 `;
 const MissionTitle = styled.h2`
-  font-size: 3.5rem; font-weight: 800; letter-spacing: -1.2px;
+  ${LT.hero} font-weight: 800; letter-spacing: -1.2px;
   line-height: 1.2; margin: 0 0 24px;
-  @media (max-width: 768px) { font-size: 2.25rem; }
 `;
 const MissionDesc = styled.p`
-  font-size: 1.0625rem; color: #99F6E4; font-weight: 300;
+  ${LT.lead} color: #99F6E4; font-weight: 400;
   line-height: 1.8; max-width: 720px; margin: 0 auto;
   word-break: keep-all;
 `;
@@ -296,9 +298,8 @@ const ValuesSection = styled.section`
   .reveal.in { opacity: 1; transform: none; }
 `;
 const ValuesTitle = styled.h2`
-  font-size: 2rem; font-weight: 700; color: #0F172A; margin: 0 0 48px;
+  ${LT.section} font-weight: 700; color: #0F172A; margin: 0 0 48px;
   letter-spacing: -0.5px;
-  @media (max-width: 768px) { font-size: 1.5rem; }
 `;
 const ValuesGrid = styled.div`
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;
@@ -310,11 +311,11 @@ const ValueCard = styled.div`
 `;
 const ValueNum = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 3rem; font-weight: 200; color: #5EEAD4;
+  ${LT.hero} font-weight: 200; color: #5EEAD4;
   margin-bottom: 16px;
 `;
-const ValueName = styled.div`font-size: 1.25rem; font-weight: 700; color: #0F172A; margin-bottom: 12px;`;
-const ValueDesc = styled.p`font-size: 0.875rem; color: #64748B; line-height: 1.7; font-weight: 400; word-break: keep-all;`;
+const ValueName = styled.div`${LT.card} font-weight: 700; color: #0F172A; margin-bottom: 12px;`;
+const ValueDesc = styled.p`${LT.body} color: #475569; line-height: 1.7; font-weight: 400; word-break: keep-all;`;
 
 const TimelineSection = styled.section`
   padding: 96px 0; background: #FAFBFC;
@@ -322,9 +323,8 @@ const TimelineSection = styled.section`
   .reveal.in { opacity: 1; transform: none; }
 `;
 const TimelineTitle = styled.h2`
-  font-size: 2rem; font-weight: 700; color: #0F172A; margin: 0 0 48px;
+  ${LT.section} font-weight: 700; color: #0F172A; margin: 0 0 48px;
   letter-spacing: -0.5px;
-  @media (max-width: 768px) { font-size: 1.5rem; }
 `;
 const TimelineList = styled.div`display: flex; flex-direction: column; gap: 16px;`;
 const TimelineItem = styled.div`
@@ -338,7 +338,7 @@ const TimelineItem = styled.div`
 `;
 const TimelineYear = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 1.375rem; font-weight: 600; color: #0D9488;
+  ${LT.cardLg} font-weight: 600; color: #0D9488;
   display: flex; align-items: center;
 `;
 const TimelineDivider = styled.div`
@@ -346,8 +346,8 @@ const TimelineDivider = styled.div`
   justify-self: center; align-self: stretch;
 `;
 const TimelineContent = styled.div`display: flex; flex-direction: column; gap: 6px; padding: 4px 0;`;
-const TimelineLabel = styled.div`font-size: 1rem; font-weight: 700; color: #0F172A;`;
-const TimelineDesc = styled.div`font-size: 0.875rem; color: #64748B; line-height: 1.6; word-break: keep-all;`;
+const TimelineLabel = styled.div`${LT.card} font-weight: 700; color: #0F172A;`;
+const TimelineDesc = styled.div`${LT.body} color: #475569; line-height: 1.6; word-break: keep-all;`;
 
 const CtaBand = styled.section`
   padding: 96px 0;
@@ -355,13 +355,13 @@ const CtaBand = styled.section`
   color: #FFFFFF; text-align: center;
   ${Container} { display: flex; flex-direction: column; align-items: center; gap: 16px; }
 `;
-const CtaTitle = styled.h2`font-size: 2rem; font-weight: 700; line-height: 1.4; margin: 0; word-break: keep-all; @media (max-width: 768px) { font-size: 1.5rem; }`;
-const CtaSub = styled.p`font-size: 0.9375rem; color: #94A3B8; font-weight: 300; margin: 0;`;
+const CtaTitle = styled.h2`${LT.section} font-weight: 700; line-height: 1.4; margin: 0; word-break: keep-all; `;
+const CtaSub = styled.p`${LT.lead} color: #94A3B8; font-weight: 400; margin: 0;`;
 const CtaButtons = styled.div`display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap; justify-content: center;`;
 const CtaPrimary = styled(Link)`
   padding: 16px 36px; border-radius: 999px;
   background: #14B8A6; color: #FFFFFF;
-  font-size: 0.9375rem; font-weight: 500; text-decoration: none;
+  ${LT.body} font-weight: 500; text-decoration: none;
   transition: all 0.3s; box-shadow: 0 0 40px rgba(20,184,166,0.3);
   &:hover { background: #0D9488; transform: translateY(-2px); }
 `;
@@ -369,7 +369,7 @@ const CtaSecondary = styled(Link)`
   padding: 16px 36px; border-radius: 999px;
   background: transparent; color: #94A3B8;
   border: 1px solid rgba(255,255,255,0.18);
-  font-size: 0.9375rem; font-weight: 400; text-decoration: none;
+  ${LT.body} font-weight: 400; text-decoration: none;
   transition: all 0.3s;
   &:hover { color: #FFFFFF; border-color: rgba(255,255,255,0.32); }
 `;

@@ -8,6 +8,7 @@ import { Reveal } from './Reveal';
 import { shotSrc } from './homeMotion';
 import { Section, Container, SectionTitle, SectionDesc, FillCta } from './homeParts';
 import { FaqList, FaqItem, FaqQ, FaqA } from './landingSections';
+import { LT } from './landingType';
 
 interface Qa { q: string; a: string }
 interface Named { name: string; body: string }
@@ -209,9 +210,9 @@ const Part = styled(Section)`
   padding: 104px 24px;
   @media (max-width: 768px) { padding: 64px 20px; }
 `;
-const Title = styled(SectionTitle)`display: block; margin: 0; text-wrap: balance; @media (max-width: 768px) { font-size: 1.625rem; }`;
+const Title = styled(SectionTitle)`display: block; margin: 0; text-wrap: balance; `;
 const Desc = styled(SectionDesc)`display: block; margin-top: 16px; font-weight: 400;`;
-const Body = styled.p`margin: 8px 0 0; font-size: 0.9375rem; line-height: 1.7; color: #475569; word-break: keep-all;`;
+const Body = styled.p`margin: 8px 0 0; ${LT.body} line-height: 1.7; color: #475569; word-break: keep-all;`;
 
 const SceneList = styled.ul`margin: 40px 0 0; padding: 0; list-style: none; border-top: 1px solid #E2E8F0; @media (max-width: 768px) { margin-top: 24px; }`;
 const Scene = styled.li`
@@ -219,9 +220,9 @@ const Scene = styled.li`
   padding: 28px 0; border-bottom: 1px solid #E2E8F0;
   @media (max-width: 768px) { grid-template-columns: minmax(0, 1fr); padding: 20px 0; }
 `;
-const SceneQ = styled.p`margin: 0; font-size: 1.375rem; font-weight: 700; line-height: 1.45; color: #0F172A; word-break: keep-all; @media (max-width: 768px) { font-size: 1.1875rem; }`;
-const SceneA = styled.p`margin: 0; font-size: 1.0625rem; line-height: 1.7; color: #475569; word-break: keep-all; @media (max-width: 768px) { font-size: 0.9375rem; }`;
-const Closing = styled.p`margin: 36px 0 0; font-size: 1.1875rem; font-weight: 600; line-height: 1.6; color: #0F766E; word-break: keep-all; @media (max-width: 768px) { margin-top: 24px; font-size: 1.0625rem; }`;
+const SceneQ = styled.p`margin: 0; ${LT.cardLg} font-weight: 700; line-height: 1.45; color: #0F172A; word-break: keep-all; `;
+const SceneA = styled.p`margin: 0; ${LT.lead} line-height: 1.7; color: #475569; word-break: keep-all; `;
+const Closing = styled.p`margin: 36px 0 0; ${LT.card} font-weight: 600; line-height: 1.6; color: #0F766E; word-break: keep-all; @media (max-width: 768px) { margin-top: 24px; }`;
 
 const Steps = styled.ol<{ $cols: number }>`
   margin: 44px 0 0; padding: 0; list-style: none; display: grid; gap: 32px 28px; grid-template-columns: repeat(${(p) => p.$cols}, minmax(0, 1fr));
@@ -231,9 +232,9 @@ const Steps = styled.ol<{ $cols: number }>`
 const Step = styled.li`display: flex; flex-direction: column; gap: 14px; min-width: 0; @media (max-width: 640px) { flex-direction: row; }`;
 const StepNum = styled.span`
   flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-  background: #0F766E; color: #FFFFFF; font-size: 1rem; font-weight: 700;
+  background: #0F766E; color: #FFFFFF; ${LT.body} font-weight: 700;
 `;
-const StepName = styled.h3`margin: 0; font-size: 1.1875rem; font-weight: 700; line-height: 1.45; color: #0F172A; word-break: keep-all;`;
+const StepName = styled.h3`margin: 0; ${LT.card} font-weight: 700; line-height: 1.45; color: #0F172A; word-break: keep-all;`;
 const LinkBox = styled.div`
   margin-top: 48px; padding: 28px 32px; border-radius: 16px; background: #F0FDFA; border: 1px solid #99F6E4;
   @media (max-width: 640px) { margin-top: 32px; padding: 22px 20px; }
@@ -253,12 +254,12 @@ const Cards = styled.div`
 `;
 const Card = styled.article`min-width: 0; padding: 26px 24px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E2E8F0; @media (max-width: 640px) { padding: 20px; }`;
 const CardHead = styled.div`display: flex; align-items: center; gap: 10px; flex-wrap: wrap;`;
-const Badge = styled.span`flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; background: #F1F5F9; color: #475569; font-size: 0.75rem; font-weight: 700;`;
-const CardWho = styled.h3`margin: 0; font-size: 1.0625rem; font-weight: 700; line-height: 1.45; color: #0F172A; word-break: keep-all;`;
+const Badge = styled.span`flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; background: #F1F5F9; color: #475569; ${LT.small} font-weight: 700;`;
+const CardWho = styled.h3`margin: 0; ${LT.card} font-weight: 700; line-height: 1.45; color: #0F172A; word-break: keep-all;`;
 const Dl = styled.dl`
   margin: 18px 0 0; display: flex; flex-direction: column; gap: 14px;
-  dt { font-size: 0.8125rem; font-weight: 700; color: #0F766E; }
-  dd { margin: 4px 0 0; font-size: 0.9375rem; line-height: 1.7; color: #334155; word-break: keep-all; }
+  dt { ${LT.small} font-weight: 700; color: #0F766E; }
+  dd { margin: 4px 0 0; ${LT.body} line-height: 1.7; color: #334155; word-break: keep-all; }
 `;
 const CaseGrid = styled.div`
   margin-top: 36px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: center;
@@ -266,7 +267,7 @@ const CaseGrid = styled.div`
   @media (max-width: 640px) { margin-top: 22px; }
 `;
 const CaseShot = styled.img`display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; border-radius: 12px; border: 1px solid #E2E8F0; box-shadow: 0 12px 40px rgba(15,23,42,0.08);`;
-const Numbers = styled.p`margin: 22px 0 0; font-size: 1.0625rem; font-weight: 700; color: #0F172A; word-break: keep-all;`;
+const Numbers = styled.p`margin: 22px 0 0; ${LT.card} font-weight: 700; color: #0F172A; word-break: keep-all;`;
 
 const FaqBox = styled(FaqList)`margin-top: 32px; max-width: 820px;`;
 const Fold = styled(FaqItem)`
@@ -275,11 +276,11 @@ const Fold = styled(FaqItem)`
     padding: 16px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none;
     ${FaqQ} { margin: 0; word-break: keep-all; }
     &::-webkit-details-marker { display: none; }
-    &::after { content: '+'; font-size: 1.25rem; font-weight: 300; color: #0F766E; }
+    &::after { content: '+'; ${LT.card} font-weight: 400; color: #0F766E; }
     &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 2px; border-radius: 8px; }
   }
   &[open] summary::after { content: '−'; }
   ${FaqA} { padding-bottom: 18px; word-break: keep-all; }
 `;
-const TextLink = styled(Link)`white-space: nowrap; font-size: 0.9375rem; font-weight: 600; color: #0F766E; text-decoration: underline; text-underline-offset: 3px;`;
-const MakerBody = styled.p`margin: 24px 0 20px; max-width: 760px; font-size: 1.125rem; line-height: 1.85; color: #334155; word-break: keep-all; @media (max-width: 768px) { font-size: 1rem; }`;
+const TextLink = styled(Link)`white-space: nowrap; ${LT.body} font-weight: 600; color: #0F766E; text-decoration: underline; text-underline-offset: 3px;`;
+const MakerBody = styled.p`margin: 24px 0 20px; max-width: 760px; ${LT.lead} line-height: 1.85; color: #334155; word-break: keep-all; `;

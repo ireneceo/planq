@@ -9,6 +9,7 @@ import { FaqList, FaqItem, FaqQ, FaqA } from '../../components/Landing/landingSe
 import NotionMove from '../../components/Landing/NotionMove';
 import { useReveal } from '../../hooks/useReveal';
 import { REFERRAL_PUBLIC } from '../../utils/referralPolicy';
+import { LT } from '../../components/Landing/landingType';
 
 // 추천 조건 — 할인을 알리면 조건을 같은 화면에(제안서 §1-4 · 표시광고법). 숫자는 utils/referralPolicy(서버 REFERRAL_POLICY 사본).
 const REFERRAL_TERMS = ['invitee', 'referrer', 'who', 'other'] as const;
@@ -175,22 +176,21 @@ const SubHero = styled.section`
 `;
 const Eyebrow = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 0.8125rem; font-weight: 500; color: #0D9488;
+  ${LT.small} font-weight: 500; color: #0D9488;
   letter-spacing: 3px; margin-bottom: 16px;
 `;
 const Title = styled.h1`
-  font-size: 2.75rem; font-weight: 700; color: #0F172A;
+  ${LT.hero} font-weight: 700; color: #0F172A;
   line-height: 1.3; word-break: keep-all;
   margin-bottom: 20px;
-  @media (max-width: 768px) { font-size: 2rem; }
 `;
 const Sub = styled.p`
-  font-size: 1.0625rem; font-weight: 300; color: #64748B;
+  ${LT.lead} font-weight: 400; color: #475569;
   line-height: 1.7; max-width: 640px; margin: 0 auto;
 `;
 
 const BizOnly = styled.p`
-  margin: 12px auto 0; max-width: 640px; font-size: 0.875rem; line-height: 1.6; color: #475569;
+  margin: 12px auto 0; max-width: 640px; ${LT.body} line-height: 1.6; color: #475569;
 `;
 const PlansSection = styled.section`padding: 64px 0 96px; background: #FFFFFF;`;
 const PlansGrid = styled.div`
@@ -206,12 +206,12 @@ const PlansFoot = styled.div`
   margin-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
 `;
 const TeamTrialLink = styled(Link)`
-  font-size: 0.9375rem; font-weight: 600; color: #0D9488; text-decoration: none;
+  ${LT.body} font-weight: 600; color: #0D9488; text-decoration: none;
   min-height: 44px; display: inline-flex; align-items: center;
   &:hover { text-decoration: underline; }
 `;
 const FreeNote = styled.p`
-  margin: 0; font-size: 0.8125rem; color: #64748B; line-height: 1.6;
+  margin: 0; ${LT.small} color: #475569; line-height: 1.6;
 `;
 const PlanCard = styled.div<{ $featured?: boolean }>`
   position: relative;
@@ -227,19 +227,19 @@ const PlanBadge = styled.span`
   position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
   padding: 6px 16px; background: #14B8A6; color: #FFFFFF;
   border-radius: 999px;
-  font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.4px;
+  ${LT.small} font-weight: 700; letter-spacing: 0.4px;
 `;
 const PlanName = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 0.875rem; font-weight: 500; color: #0D9488;
+  ${LT.card} font-weight: 500; color: #0D9488;
   text-transform: uppercase; letter-spacing: 1px;
 `;
 const PlanPrice = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 2.125rem; font-weight: 600; color: #0F172A;
+  ${LT.section} font-weight: 600; color: #0F172A;
   letter-spacing: -1px; line-height: 1.1;
 `;
-const PlanSub = styled.div`font-size: 0.8125rem; color: #94A3B8; font-weight: 300;`;
+const PlanSub = styled.div`${LT.small} line-height: 1.5; @media (min-width: 641px) { min-height: 3em; } color: #64748B; font-weight: 400;`;
 const PlanDivider = styled.div`height: 1px; background: #E2E8F0; margin: 12px 0;`;
 const PlanList = styled.ul`
   list-style: none; padding: 0; margin: 0;
@@ -248,7 +248,7 @@ const PlanList = styled.ul`
 `;
 const PlanItem = styled.li`
   display: flex; align-items: flex-start; gap: 10px;
-  font-size: 0.875rem; color: #334155; line-height: 1.6; word-break: keep-all;
+  ${LT.body} color: #334155; line-height: 1.6; word-break: keep-all;
 `;
 const Check = styled.svg`
   width: 18px; height: 18px;
@@ -263,7 +263,7 @@ const PlanCta = styled(Link)<{ $featured?: boolean }>`
   color: ${p => p.$featured ? '#FFFFFF' : '#0F172A'};
   border: 1px solid ${p => p.$featured ? '#14B8A6' : '#E2E8F0'};
   text-align: center;
-  font-size: 0.875rem; font-weight: 600;
+  ${LT.body} font-weight: 600;
   text-decoration: none;
   transition: all 0.2s;
   &:hover { background: ${p => p.$featured ? '#0D9488' : '#F8FAFC'}; }
@@ -276,12 +276,11 @@ const AddonSection = styled.section`
 `;
 const AddonEyebrow = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 0.8125rem; font-weight: 500; color: #0D9488;
+  ${LT.small} font-weight: 500; color: #0D9488;
   letter-spacing: 3px; margin-bottom: 12px;
 `;
 const AddonTitle = styled.h2`
-  font-size: 2rem; font-weight: 700; color: #0F172A; margin: 0 0 32px; letter-spacing: -0.5px;
-  @media (max-width: 768px) { font-size: 1.5rem; }
+  ${LT.section} font-weight: 700; color: #0F172A; margin: 0 0 32px; letter-spacing: -0.5px;
 `;
 const AddonGrid = styled.div`
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
@@ -291,13 +290,13 @@ const AddonCard = styled.div`
   padding: 28px 24px; background: #FFFFFF;
   border: 1px solid #E2E8F0; border-radius: 12px;
 `;
-const AddonName = styled.div`font-size: 0.875rem; font-weight: 700; color: #0F172A; margin-bottom: 8px;`;
+const AddonName = styled.div`${LT.card} font-weight: 700; color: #0F172A; margin-bottom: 8px;`;
 const AddonPrice = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 1.375rem; font-weight: 600; color: #0D9488;
+  ${LT.cardLg} font-weight: 600; color: #0D9488;
   margin-bottom: 8px;
 `;
-const AddonDesc = styled.div`font-size: 0.8125rem; color: #64748B; line-height: 1.6; word-break: keep-all;`;
+const AddonDesc = styled.div`${LT.body} color: #475569; line-height: 1.6; word-break: keep-all;`;
 
 const ReferralSection = styled.section`padding: 0 0 64px; background: #FFFFFF; scroll-margin-top: 80px;`;
 const ReferralBox = styled.div`
@@ -307,18 +306,17 @@ const ReferralBox = styled.div`
 `;
 const ReferralHead = styled.div`display: flex; flex-direction: column; gap: 6px;`;
 const ReferralEyebrow = styled.div`
-  font-family: 'Outfit', sans-serif; font-size: 0.75rem; font-weight: 500; color: #0D9488; letter-spacing: 3px;
+  font-family: 'Outfit', sans-serif; ${LT.small} font-weight: 500; color: #0D9488; letter-spacing: 3px;
 `;
 const ReferralTitle = styled.h2`
-  margin: 0; font-size: 1.5rem; font-weight: 700; color: #0F172A; letter-spacing: -0.3px; word-break: keep-all;
-  @media (max-width: 768px) { font-size: 1.25rem; }
+  margin: 0; ${LT.section} font-weight: 700; color: #0F172A; letter-spacing: -0.3px; word-break: keep-all;
 `;
-const ReferralLead = styled.p`margin: 0; font-size: 0.9375rem; line-height: 1.7; color: #334155; word-break: keep-all;`;
+const ReferralLead = styled.p`margin: 0; ${LT.body} line-height: 1.7; color: #334155; word-break: keep-all;`;
 const ReferralList = styled.ul`
   margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px;
-  li { font-size: 0.8125rem; line-height: 1.65; color: #475569; word-break: keep-all; }
+  li { ${LT.body} line-height: 1.65; color: #475569; word-break: keep-all; }
 `;
-const ReferralWhere = styled.p`margin: 0; font-size: 0.8125rem; font-weight: 600; color: #0F766E;`;
+const ReferralWhere = styled.p`margin: 0; ${LT.body} font-weight: 600; color: #0F766E;`;
 const FaqSection = styled.section`
   padding: 96px 0; background: #FFFFFF;
   .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.7s ease-out, transform 0.7s ease-out; }
@@ -326,12 +324,11 @@ const FaqSection = styled.section`
 `;
 const FaqEyebrow = styled.div`
   font-family: 'Outfit', sans-serif;
-  font-size: 0.8125rem; font-weight: 500; color: #0D9488;
+  ${LT.small} font-weight: 500; color: #0D9488;
   letter-spacing: 3px; margin-bottom: 12px;
 `;
 const FaqTitle = styled.h2`
-  font-size: 2rem; font-weight: 700; color: #0F172A; margin: 0 0 40px; letter-spacing: -0.5px;
-  @media (max-width: 768px) { font-size: 1.5rem; }
+  ${LT.section} font-weight: 700; color: #0F172A; margin: 0 0 40px; letter-spacing: -0.5px;
 `;
 
 const EnterpriseBand = styled.div`
@@ -339,11 +336,11 @@ const EnterpriseBand = styled.div`
   display: flex; align-items: center; justify-content: space-between; gap: 20px 32px; flex-wrap: wrap;
   @media (max-width: 640px) { padding: 24px 20px; }
 `;
-const EnterpriseTitle = styled.h2`margin: 0 0 6px; font-size: 1.25rem; font-weight: 700; color: #FFFFFF; line-height: 1.4; word-break: keep-all;`;
-const EnterpriseText = styled.p`margin: 0; font-size: 0.9375rem; color: #CCFBF1; line-height: 1.6; word-break: keep-all;`;
+const EnterpriseTitle = styled.h2`margin: 0 0 6px; ${LT.cardLg} font-weight: 700; color: #FFFFFF; line-height: 1.4; word-break: keep-all;`;
+const EnterpriseText = styled.p`margin: 0; ${LT.body} color: #CCFBF1; line-height: 1.6; word-break: keep-all;`;
 const EnterpriseLink = styled(Link)`
   min-height: 44px; padding: 0 22px; display: inline-flex; align-items: center; border-radius: 999px;
-  background: #FFFFFF; color: #0F766E; font-size: 0.9375rem; font-weight: 600; text-decoration: none; white-space: nowrap;
+  background: #FFFFFF; color: #0F766E; ${LT.body} font-weight: 600; text-decoration: none; white-space: nowrap;
   &:hover { background: #CCFBF1; }
 `;
 const ConsultBand = styled.div`
@@ -351,9 +348,9 @@ const ConsultBand = styled.div`
   display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap;
   border: 1px dashed #CBD5E1; border-radius: 12px;
 `;
-const ConsultText = styled.div`font-size: 0.875rem; color: #475569; line-height: 1.6; word-break: keep-all;`;
+const ConsultText = styled.div`${LT.body} color: #475569; line-height: 1.6; word-break: keep-all;`;
 const ConsultLink = styled(Link)`
-  font-size: 0.875rem; font-weight: 600; color: #0F766E; text-decoration: none; white-space: nowrap;
+  ${LT.body} font-weight: 600; color: #0F766E; text-decoration: none; white-space: nowrap;
   &:hover { color: #115E59; text-decoration: underline; }
 `;
 
@@ -363,17 +360,17 @@ const CtaBand = styled.section`
   color: #FFFFFF; text-align: center;
   ${Container} { display: flex; flex-direction: column; align-items: center; gap: 16px; }
 `;
-const CtaTitle = styled.h2`font-size: 2rem; font-weight: 700; line-height: 1.4; margin: 0; word-break: keep-all; @media (max-width: 768px) { font-size: 1.5rem; }`;
-const CtaSub = styled.p`font-size: 0.9375rem; color: #94A3B8; font-weight: 300; margin: 0;`;
+const CtaTitle = styled.h2`${LT.section} font-weight: 700; line-height: 1.4; margin: 0; word-break: keep-all; `;
+const CtaSub = styled.p`${LT.lead} color: #94A3B8; font-weight: 400; margin: 0;`;
 const CtaCallLink = styled(Link)`
-  font-size: 0.9375rem; color: #5EEAD4; text-decoration: none;
+  ${LT.body} color: #5EEAD4; text-decoration: none;
   &:hover { text-decoration: underline; }
 `;
 const CtaBtn = styled(Link)`
   margin-top: 12px;
   padding: 16px 48px; border-radius: 999px;
   background: #14B8A6; color: #FFFFFF;
-  font-size: 1rem; font-weight: 500;
+  ${LT.body} font-weight: 500;
   text-decoration: none;
   transition: all 0.3s;
   box-shadow: 0 0 40px rgba(20,184,166,0.3);

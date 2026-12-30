@@ -12,6 +12,7 @@ import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, SubHero, Eyebrow, Title, Sub, Group, GroupTitle, SmallCard, SmallName, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
 import NotionMove from '../../components/Landing/NotionMove';
 import { compareKey, compareLinks } from './compareLinks';
+import { LT, alignRows } from '../../components/Landing/landingType';
 
 const ROWS = ['clients', 'chat', 'tasks', 'docs', 'invoice', 'meeting', 'price', 'region'] as const;
 
@@ -133,7 +134,7 @@ const Row = styled.div<{ $head?: boolean }>`
   }
 `;
 const Cell = styled.div`
-  padding: 14px 16px; font-size: 0.875rem; line-height: 1.6; color: #334155; min-width: 0;
+  padding: 14px 16px; ${LT.body} line-height: 1.6; color: #334155; min-width: 0;
   &[data-col='planq'] { color: #0F766E; }
   @media (max-width: 640px) { padding: 4px 16px 10px; }
 `;
@@ -142,25 +143,26 @@ const Label = styled(Cell)`
   @media (max-width: 640px) { padding-top: 14px; }
 `;
 const ColName = styled.span`
-  display: none; font-size: 0.75rem; font-weight: 700; color: #64748B; margin-right: 6px;
+  display: none; ${LT.small} font-weight: 700; color: #475569; margin-right: 6px;
   @media (max-width: 640px) { display: inline; }
 `;
 const Checked = styled.p`
-  margin: 12px 0 0; font-size: 0.8125rem; color: #64748B; line-height: 1.7;
+  margin: 12px 0 0; ${LT.small} color: #475569; line-height: 1.7;
   display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline;
 `;
 const SourceLink = styled.a`color: #0D9488; text-decoration: none; word-break: break-all; &:hover { text-decoration: underline; }`;
 const Grid2 = styled.div`
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
   @media (max-width: 640px) { grid-template-columns: minmax(0, 1fr); }
+  ${alignRows(2)}
 `;
-const Bullets = styled.ul`margin: 8px 0 0; padding-left: 18px; font-size: 0.875rem; color: #475569; line-height: 1.7;`;
+const Bullets = styled.ul`margin: 8px 0 0; padding-left: 18px; ${LT.body} color: #475569; line-height: 1.7;`;
 const Faq = styled.div`margin-top: 20px; display: flex; flex-direction: column; gap: 12px;`;
 const FaqItem = styled.div`border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px 20px; background: #fff;`;
-const FaqQ = styled.h3`margin: 0 0 6px; font-size: 0.9375rem; font-weight: 700; color: #0F172A;`;
-const FaqA = styled.p`margin: 0; font-size: 0.875rem; color: #475569; line-height: 1.7;`;
+const FaqQ = styled.h3`margin: 0 0 6px; ${LT.card} font-weight: 700; color: #0F172A;`;
+const FaqA = styled.p`margin: 0; ${LT.body} color: #475569; line-height: 1.7;`;
 const Others = styled.div`
   margin-top: 24px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center;
-  font-size: 0.8125rem; color: #475569; font-weight: 700;
+  ${LT.small} color: #475569; font-weight: 700;
 `;
 const OtherLink = styled(Link)`font-weight: 600; color: #0D9488; text-decoration: none; &:hover { text-decoration: underline; }`;

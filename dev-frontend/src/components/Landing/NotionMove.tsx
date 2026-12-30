@@ -8,6 +8,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { notionImportOpen } from '../../services/notionImport';
 import { recordOnboarding } from '../../services/onboardingEvents';
 import { usesSystemBrowserAuth } from '../../services/native';
+import { LT } from './landingType';
 
 export type NotionMovePlace = 'home' | 'pricing' | 'compare' | 'welcome' | 'first';
 const PATH = '/import/notion';
@@ -43,9 +44,9 @@ const Box = styled.div<{ $dark: boolean }>`
   margin: 20px auto 0; max-width: 640px; text-align: center; word-break: keep-all;
   color: ${(p) => (p.$dark ? '#E2E8F0' : '#334155')};
 `;
-const Line = styled.p`margin: 0; font-size: 0.9375rem; line-height: 1.7;`;
+const Line = styled.p`margin: 0; ${LT.lead} line-height: 1.7;`;
 const Btn = styled.a<{ $dark: boolean }>`
   display: inline-block; padding: 4px 2px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; white-space: nowrap;
   ${(p) => (p.$dark ? css`color: #5EEAD4;` : css`color: #0F766E;`)}
 `;
-const Note = styled.p<{ $dark: boolean }>`margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.6; color: ${(p) => (p.$dark ? '#94A3B8' : '#64748B')};`;
+const Note = styled.p<{ $dark: boolean }>`margin: 2px 0 0; ${LT.small} line-height: 1.6; color: ${(p) => (p.$dark ? '#94A3B8' : '#475569')};`;

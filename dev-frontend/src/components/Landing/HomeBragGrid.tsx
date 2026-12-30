@@ -4,6 +4,7 @@
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { HOME_DETAIL_IDS } from './details';
+import { LT, alignRows } from './landingType';
 
 export default function HomeBragGrid() {
   const { t } = useTranslation('landing');
@@ -24,6 +25,7 @@ export default function HomeBragGrid() {
 }
 
 const Grid = styled.div`
+  ${alignRows(3, 8)}
   margin-top: 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; text-align: left;
   @media (max-width: 1024px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* 폰은 앞 4장만 — 나머지는 바로 아래 «전부 보기»(/details) */
@@ -39,14 +41,14 @@ const Card = styled.div<{ $lead: boolean }>`
   @media (prefers-reduced-motion: reduce) { transition: none; &:hover { transform: none; } }
 `;
 const Num = styled.span<{ $lead: boolean }>`
-  font-size: ${(p) => (p.$lead ? '1.75rem' : '1.25rem')}; font-weight: 800; line-height: 1;
+  ${LT.cardLg} font-weight: 800; line-height: 1;
   color: ${(p) => (p.$lead ? '#5EEAD4' : '#14B8A6')}; letter-spacing: -0.5px;
 `;
 const Name = styled.h3<{ $lead: boolean }>`
-  font-size: ${(p) => (p.$lead ? '1.0625rem' : '0.9375rem')}; font-weight: 700; margin: 0; line-height: 1.5;
+  ${LT.card} font-weight: 700; margin: 0; line-height: 1.5;
   color: ${(p) => (p.$lead ? '#FFFFFF' : '#0F172A')}; word-break: keep-all;
 `;
 const Lead = styled.p<{ $lead: boolean }>`
-  font-size: 0.8125rem; line-height: 1.7; margin: 0; word-break: keep-all;
-  color: ${(p) => (p.$lead ? '#CBD5E1' : '#64748B')};
+  ${LT.body} line-height: 1.7; margin: 0; word-break: keep-all;
+  color: ${(p) => (p.$lead ? '#CBD5E1' : '#475569')};
 `;

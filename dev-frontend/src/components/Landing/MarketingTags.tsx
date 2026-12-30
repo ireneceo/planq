@@ -16,6 +16,7 @@ import {
   hasAnyTag, isSignupDone, isTrackable, leaveScope, loadState, mustDropOpenai, pageTypeOf, readConsent, saveConsent, tagsLoaded, track,
 } from '../../services/marketingTags';
 import { closeLandingMenu } from '../../utils/landingMenu';
+import { LT } from './landingType';
 
 const MarketingTags: React.FC = () => {
   const { t } = useTranslation('landing');
@@ -195,19 +196,20 @@ const Banner = styled.div`
 `;
 const BannerText = styled.p`
   margin: 0; flex: 1 1 260px; min-width: 0;
-  font-size: 0.8125rem; line-height: 1.5; color: #334155;
+  ${LT.small} line-height: 1.5; color: #334155;
 `;
 const BannerActions = styled.div`
+  && button { ${LT.small} }
   display: flex; gap: 8px; flex-shrink: 0; margin-left: auto;
 `;
-const Intro = styled.p`margin: 0; font-size: 0.8125rem; line-height: 1.6; color: #475569;`;
+const Intro = styled.p`margin: 0; ${LT.small} line-height: 1.6; color: #475569;`;
 const Row = styled.div`
   display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #F1F5F9;
 `;
 const RowText = styled.div`
   flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;
-  strong { font-size: 0.875rem; color: #0F172A; }
-  span { font-size: 0.75rem; line-height: 1.5; color: #64748B; }
+  strong { ${LT.small} color: #0F172A; }
+  span { ${LT.small} line-height: 1.5; color: #475569; }
 `;
-const Always = styled.span`font-size: 0.75rem; color: #64748B; flex-shrink: 0;`;
-const PolicyLink = styled.a`font-size: 0.75rem; color: #0F766E; text-decoration: underline; align-self: flex-start;`;
+const Always = styled.span`${LT.small} color: #475569; flex-shrink: 0;`;
+const PolicyLink = styled.a`${LT.small} color: #0F766E; text-decoration: underline; align-self: flex-start;`;

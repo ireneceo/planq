@@ -1830,6 +1830,12 @@ function checkAdCopyGuard() {
   report('adcopy', `검색광고 문구 = plans.js·글자 수 (${n}개)`, bad.length === 0, bad);
 }
 
+// landingtype — 공개 페이지 글자 크기는 components/Landing/landingType.ts 한 곳 (2026-12-30). 본문은 scripts/lib/guard-landing-type.js
+function checkLandingTypeGuard() {
+  const { bad, n } = require('./lib/guard-landing-type').checkLandingType(ROOT);
+  report('landingtype', `공개 페이지 글자 = landingType.ts 기준만 (파일 ${n}개)`, bad.length === 0, bad);
+}
+
 // aiowner — AI 를 부르는 곳은 누구 몫인지 밝힌다 (2026-12-25). 본문은 scripts/lib/guard-ai-owner.js
 function checkAiOwnerGuard() {
   const { bad, n } = require('./lib/guard-ai-owner').checkAiOwner(ROOT);
@@ -4993,6 +4999,7 @@ const CATEGORIES = {
   plancopy: checkPlanCopyGuard,
   adcopy: checkAdCopyGuard,
   aiowner: checkAiOwnerGuard,
+  landingtype: checkLandingTypeGuard,
   spalink: checkSpaLink,
   applinks: checkAppLinks,
   panelhandle: checkPanelHandle,

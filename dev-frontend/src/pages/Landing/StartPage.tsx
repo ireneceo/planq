@@ -15,6 +15,7 @@ import {
   CtaBand, CtaTitle, CtaSub, CtaBtn,
 } from '../../components/Landing/landingSections';
 import { useAuth } from '../../contexts/AuthContext';
+import { LT, alignRows } from '../../components/Landing/landingType';
 
 const PRINCIPLES = ['p0', 'p1', 'p2'] as const;
 /** 단계마다 «해 볼 것» 개수 — 문구 키 t0… 와 맞춘다. */
@@ -112,15 +113,16 @@ const HeroCtas = styled.div`
 `;
 const PrimaryLink = styled(Link)`
   height: 44px; padding: 0 24px; display: inline-flex; align-items: center;
-  border-radius: 999px; background: #14B8A6; color: #FFFFFF; font-weight: 600; font-size: 0.9375rem;
+  border-radius: 999px; background: #14B8A6; color: #FFFFFF; font-weight: 600; ${LT.body}
   text-decoration: none; &:hover { background: #0D9488; }
 `;
 const GhostLink = styled(Link)`
   height: 44px; padding: 0 24px; display: inline-flex; align-items: center;
   border-radius: 999px; background: #FFFFFF; color: #0D9488; border: 1px solid #99F6E4;
-  font-weight: 600; font-size: 0.9375rem; text-decoration: none; &:hover { background: #F0FDFA; }
+  font-weight: 600; ${LT.body} text-decoration: none; &:hover { background: #F0FDFA; }
 `;
 const Grid3 = styled.div`
+  ${alignRows(2, 10, 769)}
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;
   @media (max-width: 768px) { grid-template-columns: minmax(0, 1fr); }
 `;
@@ -132,18 +134,18 @@ const StageRow = styled.li`
 `;
 const StageSide = styled.div`display: flex; flex-direction: column; gap: 4px;`;
 const StageNo = styled.div`
-  font-family: 'Outfit', sans-serif; font-size: 0.8125rem; font-weight: 600; color: #0D9488; letter-spacing: 1px;
+  font-family: 'Outfit', sans-serif; ${LT.small} font-weight: 600; color: #0D9488; letter-spacing: 1px;
 `;
-const Period = styled.div`font-size: 0.8125rem; color: #64748B;`;
+const Period = styled.div`${LT.small} color: #475569;`;
 const StageBody = styled.div`display: flex; flex-direction: column; gap: 8px; min-width: 0;`;
-const StageName = styled.h3`margin: 0; font-size: 1.125rem; font-weight: 700; color: #0F172A; word-break: keep-all;`;
-const Habit = styled.p`margin: 0; font-size: 0.9375rem; color: #334155; line-height: 1.7; word-break: keep-all;`;
+const StageName = styled.h3`margin: 0; ${LT.card} font-weight: 700; color: #0F172A; word-break: keep-all;`;
+const Habit = styled.p`margin: 0; ${LT.body} color: #334155; line-height: 1.7; word-break: keep-all;`;
 const Tries = styled.ul`
   margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px;
-  font-size: 0.875rem; color: #475569; line-height: 1.6; word-break: keep-all;
+  ${LT.body} color: #475569; line-height: 1.6; word-break: keep-all;
 `;
 const Tip = styled.div`
   align-self: flex-start; margin-top: 4px; padding: 4px 10px; border-radius: 8px;
-  background: #F0FDFA; color: #0F766E; font-size: 0.8125rem; font-weight: 600; word-break: keep-all;
+  background: #F0FDFA; color: #0F766E; ${LT.body} font-weight: 600; word-break: keep-all;
 `;
 const SetupCard = styled(SmallCard)`max-width: 720px;`;

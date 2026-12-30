@@ -102,3 +102,10 @@ seo-pages.json 의 `sectionsKo` 는 한국어 화면의 구역이 영어와 다�
 - ★ 자동으로 시간이 잡히기 전(희망 시간 방식)에는 «시간 잡았습니다»·«회의 링크를 보냈습니다» 라고 쓰지 않는다.
 - 도입 사례는 공개 허락을 받은 것만 `startCall.cases` 에 넣는다 — 비어 있으면 자리가 안 보인다.
 - 상단 메뉴에 `/service`(워프로랩 유료)를 되돌리지 않는다 — 푸터 «업무체계 설계 (워프로랩)» 하나. 검사 `--suite startcall` · `--suite landinggnb`.
+
+**★ 2026-12-30 — 공개 페이지 글자 기준은 `components/Landing/landingType.ts` 한 곳 (D155).** 첫 제목 48/32 · 구역 36/28 · 큰 카드 24/20 · 카드 소제목 20/18 · 도입 18/17 · 본문 16 · 보조 14(PC/폰).
+- `pages/Landing`·`components/Landing` 에서 `font-size:` 를 직접 쓰지 않는다 — `${LT.card}` 처럼 조각만 보간한다(폰 크기 포함). 가드 `--category=landingtype`. 앱 화면은 `theme/tokens` 그대로다.
+- 본문 굵기 400 이상, 흰 바탕 본문 회색은 #475569. 같은 줄 카드는 격자에 `alignRows(줄 수)` 를 걸어 제목·본문 시작 높이를 맞춘다.
+- 앱과 같이 쓰는 부품(신청 칸·고르기 칸)은 부품을 고치지 말고 공개 페이지 쪽 껍데기에서 크기를 올린다(StartCallPage `CallFields`).
+- 그려진 크기·넘침·카드 높이는 `node scripts/e2e/run.js --suite landingtype`(대조군 `LTYPE_CONTROL=1` · `LTYPE_PATHS`·`LTYPE_SIZE` 로 좁힘).
+- 보안 페이지: 쉬운 말 먼저, 기술 이름(bcrypt·AES-256)은 괄호로. 없는 것의 사실은 «알아 두실 점» 에만.

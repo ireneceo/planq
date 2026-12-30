@@ -373,7 +373,7 @@ ko/en 문구는 7절 문구를 그대로 쓴다(같은 i18n 키를 두 화면이
 | 4 | **두 겹의 보호** (신규) — 우리가 항상 하는 것 / 고객이 정하는 것 | 아래 문구 |
 | 5 | 보안 장치(전송·로그인·분리·암호화·공개 범위·링크·기록) | `encryption` 문구만 교체 |
 | 6 | AI · 백업 · 결제 · 서버 위치 | `backup` 은 2단계 뒤 교체 |
-| 7 | **한계도 그대로 적습니다** (기존 «아직 없는 것» 확장) | 아래 문구 |
+| 7 | **알아 두실 점** (2026-12-30 이름 바꿈 — 옛 «한계도 그대로 적습니다» · D155) | 아래 문구 |
 | 8 | 관련 문서 · 문의 | 유지 |
 
 **3. PlanQ 가 스스로 지키는 보관 기준** — 키 `securityPage.standard.*`
@@ -401,17 +401,17 @@ ko/en 문구는 7절 문구를 그대로 쓴다(같은 i18n 키를 두 화면이
 | `yours.name` | 고객이 정하는 것 | What you decide |
 | `yours.lead` | 자료마다 공개 범위(나만·프로젝트·팀·전체)와 등급(일반·내부·기밀). 등급을 올리면 외부 링크가 막히고 볼 수 있는 사람이 줄어듭니다. | Visibility (only me, project, team, everyone) and level (general, internal, confidential) for each item. Raising the level blocks external links and narrows who can see it. |
 
-**7. 한계도 그대로 적습니다** — 키 `securityPage.limits.*` (기존 `notYet` 을 넓힘)
+**7. 알아 두실 점** (D155 — 사실은 남기고 제목·순서만 바꿈. 위 표의 보안 장치·보관 기준 문구도 쉬운 말 먼저 · 기술 이름은 괄호로, 정본은 landing.json) — 키 `securityPage.limits.*` (기존 `notYet` 을 넓힘)
 
 | 키 | 한국어 | English |
 |---|---|---|
-| `title` | 한계도 그대로 적습니다 | The limits, stated plainly |
+| `title` | 알아 두실 점 | Good to know |
 | `body.name` | 본문은 칸 단위로 암호화하지 않습니다 | Content isn't encrypted field by field |
 | `body.lead` | 대화·문서·메일 본문은 검색·AI·번역이 읽어야 해서 칸 단위 암호화를 하지 않습니다. 비밀번호는 대화에 적지 말고 «비밀» 칸에 넣어 주세요. | Chats, documents and mail bodies must be readable by search, AI and translation, so they aren't encrypted field by field. Put passwords in a "Secret" field, not in a chat. |
 | `server.name` | 암호화의 범위 | What our encryption covers |
 | `server.lead` | 암호화 열쇠는 PlanQ 서버가 데이터와 따로 보관합니다. 데이터베이스나 백업이 유출되어도 암호화한 값은 읽을 수 없게 하기 위한 장치이며, 고객만 아는 암호로 잠그는 방식(종단 간 암호화)은 아닙니다. | Encryption keys are kept by PlanQ's server, apart from the data. This keeps encrypted values unreadable if a database or backup leaks; it is not end-to-end encryption locked with a password only you know. |
-| `notYet.name` | 아직 없는 것 | What we don't have yet |
-| `notYet.lead` | 2단계 인증(2FA)·SSO(회사 계정 통합 로그인)와 ISMS 같은 외부 보안 인증은 아직 없습니다. 도입에 꼭 필요한 조건이 있다면 알려 주세요. | (기존 문구 유지) |
+| `notYet.name` | 2단계 인증·회사 계정 로그인이 필요하다면 | If you need two-factor or company sign-in |
+| `notYet.lead` | 회사 전용 서버로 구축하면 2단계 인증과 회사 계정 로그인을 넣어 드립니다. 일반 요금제에는 아직 없고, ISMS 같은 외부 보안 인증도 아직 받지 않았습니다. 꼭 필요한 조건이 있으면 알려 주세요. | When we build PlanQ on your own server, we add two-factor authentication and company account sign-in. The standard plans don't have them yet, and we haven't obtained external security certifications such as ISMS yet. If there is something you must have, let us know. |
 
 `server.lead` 는 3-2 (3)의 열쇠 파일 분리가 운영에 반영된 뒤 넣는다(1단계). 영지식(결정 1)을 하게 되면 그때 «비밀 칸은 금고 암호를 켜면 PlanQ 도 열 수 없습니다» 를 더한다.
 

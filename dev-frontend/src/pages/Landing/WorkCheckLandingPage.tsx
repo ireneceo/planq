@@ -12,6 +12,7 @@ import { Container, Eyebrow, PrimaryCta, SecondaryCta } from '../../components/L
 import { useAuth } from '../../contexts/AuthContext';
 import { i18nArray } from '../../utils/i18nArray';
 import { track } from '../../services/marketingTags';
+import { LT } from '../../components/Landing/landingType';
 
 const WorkCheckLandingPage: React.FC = () => {
   const { t } = useTranslation('landing');
@@ -73,26 +74,26 @@ export default WorkCheckLandingPage;
 
 const Wrap = styled.section`padding: 72px 0 96px; background: linear-gradient(180deg, #F0FDFA 0%, #FFFFFF 40%); @media (max-width: 640px) { padding: 40px 0 64px; }`;
 const Inner = styled.div`max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;`;
-const H1 = styled.h1`margin: 0; font-size: 2rem; font-weight: 700; color: #0F172A; line-height: 1.35; word-break: keep-all; @media (max-width: 640px) { font-size: 1.5rem; }`;
-const Lead = styled.p`margin: 0; font-size: 1rem; color: #475569; line-height: 1.7; word-break: keep-all;`;
+const H1 = styled.h1`margin: 0; ${LT.hero} font-weight: 700; color: #0F172A; line-height: 1.35; word-break: keep-all; `;
+const Lead = styled.p`margin: 0; ${LT.lead} color: #475569; line-height: 1.7; word-break: keep-all;`;
 const Actions = styled.div`display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px;`;
 const Card = styled.div`background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; @media (max-width: 640px) { padding: 18px; }`;
-const CardTitle = styled.h2`margin: 0; font-size: 1.0625rem; font-weight: 700; color: #0F172A;`;
-const Body = styled.p`margin: 0; font-size: 0.9375rem; color: #334155; line-height: 1.7; word-break: keep-all;`;
+const CardTitle = styled.h2`margin: 0; ${LT.card} font-weight: 700; color: #0F172A;`;
+const Body = styled.p`margin: 0; ${LT.body} color: #334155; line-height: 1.7; word-break: keep-all;`;
 const Steps = styled.ol`
   margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px;
-  li { display: flex; align-items: center; gap: 12px; font-size: 0.9375rem; color: #334155; line-height: 1.5; word-break: keep-all; }
+  li { display: flex; align-items: center; gap: 12px; ${LT.body} color: #334155; line-height: 1.5; word-break: keep-all; }
 `;
 const Num = styled.span`
   flex-shrink: 0; width: 32px; height: 32px; border-radius: 8px; background: #CCFBF1; color: #0F766E;
-  display: inline-flex; align-items: center; justify-content: center; font-size: 0.8125rem; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; ${LT.small} font-weight: 700;
 `;
 const Bullets = styled.ul`
   margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px;
-  li { font-size: 0.9375rem; color: #334155; line-height: 1.6; word-break: keep-all; }
+  li { ${LT.body} color: #334155; line-height: 1.6; word-break: keep-all; }
 `;
 const Expert = styled.div`
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   margin-top: 8px; padding: 16px 20px; border-radius: 12px; background: #F8FAFC; border: 1px solid #E2E8F0;
-  font-size: 0.9375rem; color: #334155;
+  ${LT.body} color: #334155;
 `;

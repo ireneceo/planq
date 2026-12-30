@@ -18,6 +18,7 @@ import { track } from '../../services/marketingTags';
 import { takeStartCallPrefill, clearStartCallPrefill } from '../../services/onboardingEvents';
 import { touchesPayload } from '../../services/firstTouch';
 import { mapApiError } from '../../utils/apiError';
+import { LT } from '../../components/Landing/landingType';
 
 interface CaseStory { title: string; body: string }
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -103,7 +104,7 @@ const StartCallPage: React.FC = () => {
                   <Label htmlFor="start-call-contact">{S('fContact')}</Label>
                   <Input id="start-call-contact" type="email" inputMode="email" autoComplete="email" placeholder={S('fContactHint')} value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} />
                 </Field>
-                <OnboardingCallFields value={call} onChange={setCall} idPrefix="start-call" slotState={slotState} />
+                <CallFields><OnboardingCallFields value={call} onChange={setCall} idPrefix="start-call" slotState={slotState} /></CallFields>
                 <StartCallTrap store={trap} />
                 {err && <Err role="alert" data-testid="start-call-error">{err}</Err>}
                 <Submit type="submit" disabled={sending || slotState.mode === 'loading'} data-testid="start-call-submit">{sending ? t('contactPage.form.sending') : (slotState.mode === 'request' ? S('submit') : tCommon('onboardingCall.bookSubmit'))}</Submit>
@@ -144,22 +145,26 @@ const Card = styled.div`
   @media (max-width: 640px) { padding: 24px 18px; }
 `;
 const Side = styled.aside`display: flex; flex-direction: column; gap: 14px; padding: 28px 24px; background: #F0FDFA; border: 1px solid #CCFBF1; border-radius: 16px;`;
-const CardTitle = styled.h2`font-size: 1.125rem; font-weight: 700; color: #0F172A; margin: 0; word-break: keep-all;`;
-const Body = styled.p`margin: 0; font-size: 0.9375rem; line-height: 1.8; color: #334155; word-break: keep-all;`;
-const Takeaways = styled.ul`margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 0.9375rem; line-height: 1.6; color: #334155; word-break: keep-all;`;
+const CardTitle = styled.h2`${LT.card} font-weight: 700; color: #0F172A; margin: 0; word-break: keep-all;`;
+const Body = styled.p`margin: 0; ${LT.body} line-height: 1.8; color: #334155; word-break: keep-all;`;
+const Takeaways = styled.ul`margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; ${LT.body} line-height: 1.6; color: #334155; word-break: keep-all;`;
 const SideLinks = styled.div`display: flex; flex-wrap: wrap; gap: 4px 16px; padding-top: 10px; border-top: 1px solid #CCFBF1;`;
-const SideLink = styled(Link)`font-size: 0.8125rem; font-weight: 600; line-height: 2; color: #0F766E; text-decoration: none; &:hover { text-decoration: underline; }`;
+const SideLink = styled(Link)`${LT.small} font-weight: 600; line-height: 2; color: #0F766E; text-decoration: none; &:hover { text-decoration: underline; }`;
 const Field = styled.div`display: flex; flex-direction: column; gap: 8px;`;
-const Label = styled.label`font-size: 0.8125rem; font-weight: 600; color: #475569;`;
+const Label = styled.label`${LT.small} font-weight: 600; color: #475569;`;
 const Input = styled.input`
-  height: 44px; padding: 0 14px; font-size: 0.875rem; color: #0F172A; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px;
+  height: 44px; padding: 0 14px; ${LT.body} color: #0F172A; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px;
   &:focus { outline: none; border-color: #14B8A6; box-shadow: 0 0 0 3px rgba(20,184,166,0.12); }
-  @media (max-width: 640px) { font-size: 1rem; }
 `;
-const Err = styled.div`font-size: 0.8125rem; font-weight: 500; color: #B91C1C;`;
+// 신청 칸은 앱 대시보드와 같은 부품이라 앱 크기다 — 공개 페이지에서는 이 페이지 기준으로 올린다
+const CallFields = styled.div`
+  display: contents;
+  && * { ${LT.small} } && input, && textarea { ${LT.body} }
+`;
+const Err = styled.div`${LT.small} font-weight: 500; color: #B91C1C;`;
 const Submit = styled.button`
   align-self: flex-start; min-height: 48px; padding: 0 32px; border: none; border-radius: 999px; background: #0D9488; color: #FFFFFF;
-  font-size: 0.9375rem; font-weight: 600; cursor: pointer;
+  ${LT.body} font-weight: 600; cursor: pointer;
   &:hover:not(:disabled) { background: #0F766E; } &:disabled { opacity: 0.6; cursor: not-allowed; }
   @media (max-width: 640px) { align-self: stretch; }
 `;

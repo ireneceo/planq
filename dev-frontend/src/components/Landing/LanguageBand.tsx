@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguagePair } from '../../hooks/useLanguagePair';
 import { preferredLanguage } from '../../utils/langPreference';
+import { LT } from './landingType';
 
 const KEY = 'planq:lang-band-closed';
 const isClosed = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };   // storage-ok: 로그인 전 방문자의 기기 단위 닫기
@@ -41,12 +42,12 @@ const Band = styled.div`
 `;
 const Go = styled.a`
   display: inline-flex; align-items: center; min-height: 44px;
-  font-size: 0.8125rem; font-weight: 600; color: #0F766E; text-decoration: none;
+  ${LT.small} font-weight: 600; color: #0F766E; text-decoration: none;
   &:hover { text-decoration: underline; }
 `;
 const Close = styled.button`
   position: absolute; right: 4px; top: 0; width: 44px; height: 44px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: none; border: none; color: #64748B; cursor: pointer;
+  background: none; border: none; color: #475569; cursor: pointer;
   &:hover { color: #0F172A; }
 `;
