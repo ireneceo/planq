@@ -1,4 +1,10 @@
 - ✅ [Opus] 보안 점검 amxwq35zo55-1 남은 것 — 서버 외부 부품 높음 10→4 (e2a9c45e0 · 방 15b30053 · 2026-12-30) — zod 4(도구 형식 변환 services/zodJsonSchema.js 한 곳 · 입력 검사 1,503건·카드 칸 440개 전과 같음 · 형식 차이는 글자 칸 표시 1곳) · 메일 읽기 3.15.17 · HTML 읽기 12(업무 글 변환 24건 같음) · basic-ftp·chromium-bidi 고정 · 메일 받기/보내기 연결·업로드·소켓·Cue 검사 8종·health 112/112. 남은 높음 4 = 브라우저 내려받기 부품(extract-zip — 고친 판 없음 · puppeteer 26 은 Node 22 필요 · 앱 실행 중에는 안 씀). Fable 안 씀(부품 판·기계 대조로 갈림)
+### 답 기다림 — 홈 첫 화면 영상 자리 정하기 (방 465a202c · 2026-12-30 · [Opus] · Fable 안 씀 — 읽기 확인만)
+- 카드 todomxh5de6p(유튜브 30편): 운영 확인 — video_projects 발행됨 30 · 주소 30 · marketing_videos 공개 30(설명 15·쇼츠 15) · /api/public/marketing-videos 기능별로 나옴. 업로드는 방 e7193de3 가 12-22 확인.
+- 남은 것: 홈 자리(home_hero·home_flow·about_brand) 0 — 홈 «1분 만에 보기» 버튼·흐름 칸이 비어 있음. 새 판 «한눈에 보기»·«Q sales» 4편(#31~#34)은 «링크 대기»(방 450ca5dd — Irene [유튜브에 올리기]).
+- 묻는 것: 홈 첫 화면에 지금 판 «PlanQ 한눈에 보기»(marketing #2)를 바로 걸지, 새 판(#33) 올린 뒤 걸지.
+- 답이 오면: 운영 관리자 > 영상 공방 그 영상 상세 «자리» 칸에서 home_hero 고르는 순서를 act 카드로(운영 DB 쓰기라 Irene 화면에서) → 읽기로 placement 확인.
+
 ### 답 기다림 — 드라이브 «원본 연결» 설계 끝 · 정할 것 3개 (방 77f9ba43 · 2026-12-30 · [Opus] 실측 · [Fable] 설계 DESIGN-FIX → 반영)
 - 설계 `docs/DRIVE_LINK_DESIGN.md` · 그림 `docs/mockups/drive-link/{pc,phone}.png` · **코드는 안 바꿈**
 - 묻는 것(상황판 3장): ① 팀원이 PlanQ 안에서 바로 보기를 기본으로 하고 개발 시작할까 ② 팀원 자기 구글 파일을 이름·주소만 팀 자리에 허용할까(9월 «개인 것만» 을 고침) ③ 고객에게는 이름만 보일까
