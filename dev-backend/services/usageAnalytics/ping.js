@@ -17,6 +17,7 @@ const { QueryTypes } = require('sequelize');
 const { sequelize } = require('../../config/database');
 const { localDate, localHourParts, addDays, safeTz } = require('./tz');
 const online = require('./online');
+const { platformOf, groupOf, visitPeers } = require('./devices');
 const { isUsageMenu, MENU_TRACKING_FROM, ACTIVE_TIME_FROM } = require('../../config/usageMenus');
 
 const VISIT_GAP_MS = 30 * 60 * 1000;
@@ -24,7 +25,6 @@ const ACTIVE_GAP_MS = 300 * 1000;
 const HOUR_MS = 3600 * 1000;
 const MEMBER_CACHE_MS = 5 * 60 * 1000;
 const HUMAN_ROLES = ['owner', 'admin', 'member'];
-const PLATFORM_BY_KIND = { web: 'web', pwa: 'app', ios: 'app', android: 'app', desktop: 'desktop' };
 
 const memberCache = new Map(); // `${uid}:${biz}` → { ok, tz, until }
 
@@ -71,12 +71,8 @@ function splitByHour(fromMs, toMs, tz) {
   return out;
 }
 
-function platformOf(kind) {
-  return PLATFORM_BY_KIND[String(kind || '').toLowerCase()] || 'web';
-}
-
 /**
- * @param {{ userId:number, businessId:number, clientKind?:string, menu?:string|null, idle?:boolean, impersonator?:any, now?:Date }} p
+ * @param {{ userId:number, businessId:number, clientKind?:string, device?:string|null, menu?:string|null, idle?:boolean, impersonator?:any, now?:Date }} p
  * @returns {Promise<{recorded:boolean, reason?:string, usage_date?:string, new_visit?:boolean, menu_recorded?:boolean}>}
  */
 async function recordPing(p) {
@@ -87,7 +83,7 @@ async function recordPing(p) {
   if (p.impersonator) return { recorded: false, reason: 'impersonation' };
   const info = await memberInfo(userId, businessId, now.getTime());
   if (!info.ok) return { recorded: false, reason: 'not_member' };
-  const platform = platformOf(p.clientKind);
+  const platform = platformOf(p.clientKind, p.device);
   const day = localDate(now, info.tz);
 
   const nowMs = now.getTime();
@@ -101,9 +97,9 @@ async function recordPing(p) {
 
   return serial(`${userId}:${businessId}`, async () => {
     const prev = await sequelize.query(
-      `SELECT MAX(last_at) any_last, MAX(CASE WHEN platform = :pf THEN last_at END) pf_last FROM usage_daily
+      `SELECT MAX(last_at) any_last, MAX(CASE WHEN platform IN (:peers) THEN last_at END) pf_last FROM usage_daily
         WHERE user_id = :uid AND business_id = :biz AND usage_date >= :since AND usage_date <= :day AND last_at <= :now`,
-      { replacements: { uid: userId, biz: businessId, pf: platform, since: addDays(day, -1), day, now }, type: QueryTypes.SELECT });
+      { replacements: { uid: userId, biz: businessId, peers: visitPeers(platform), since: addDays(day, -1), day, now }, type: QueryTypes.SELECT });
     const pfLast = prev[0] && prev[0].pf_last ? new Date(prev[0].pf_last) : null;
     const anyLast = prev[0] && prev[0].any_last ? new Date(prev[0].any_last) : null;
     const newVisit = !pfLast || nowMs - pfLast.getTime() > VISIT_GAP_MS;
@@ -128,10 +124,12 @@ async function recordPing(p) {
     }
 
     if (menuOk) {
+      // 기기 몫은 두 칸(모바일·PC)만 — 구분 안 된 신호는 opens 에만 든다(opens_mobile + opens_pc ≤ opens)
+      const g = groupOf(platform);
       await sequelize.query(
-        `INSERT INTO usage_menu_daily (usage_date, business_id, user_id, menu_key, opens) VALUES (:day, :biz, :uid, :menu, 1)
-         ON DUPLICATE KEY UPDATE opens = opens + 1`,
-        { replacements: { day, biz: businessId, uid: userId, menu: p.menu } });
+        `INSERT INTO usage_menu_daily (usage_date, business_id, user_id, menu_key, opens, opens_mobile, opens_pc) VALUES (:day, :biz, :uid, :menu, 1, :m, :p)
+         ON DUPLICATE KEY UPDATE opens = opens + 1, opens_mobile = opens_mobile + VALUES(opens_mobile), opens_pc = opens_pc + VALUES(opens_pc)`,
+        { replacements: { day, biz: businessId, uid: userId, menu: p.menu, m: g === 'mobile' ? 1 : 0, p: g === 'pc' ? 1 : 0 } });
     }
     online.touch({ userId, businessId, platform, menu: menuOk ? p.menu : null, active: true, nowMs });
     return { recorded: true, usage_date: day, new_visit: newVisit, menu_recorded: menuOk, active_seconds: activeSeconds };

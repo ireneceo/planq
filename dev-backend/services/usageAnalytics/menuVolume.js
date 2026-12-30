@@ -11,6 +11,7 @@ const menuWork = require('./menuWork');
 const { excludedMap, visitScope } = require('./report');
 const { isExcludedAction, menuOfAction, prefixOf } = require('../../config/menuActions');
 const { taskFlow } = require('./taskFlow');
+const { splitFromDate } = require('./devices');
 
 const q = (sql, replacements = {}) => sequelize.query(sql, { replacements, type: QueryTypes.SELECT });
 const LIVE_DAYS = 3; // 밤 크론이 최근 3일을 닫는다 — 그보다 안쪽만 그때 센다
@@ -18,6 +19,29 @@ const LIVE_DAYS = 3; // 밤 크론이 최근 3일을 닫는다 — 그보다 안
 const MADE_MENUS = new Set(['task', 'talk', 'calendar', 'mail', 'docs', 'info', 'files', 'bill', 'sale', 'project', 'note', 'attendance']);
 const TOUCH_MENUS = new Set(['task', 'mail', 'calendar', 'docs', 'info', 'files', 'bill', 'sale', 'project', 'settings', 'other']);
 const ROW_KEYS = [...MENU_KEYS, 'other'];
+
+// 많이 연 메뉴(5차 · 2026-12-30) — 열기는 메뉴끼리 단위가 같아 몫을 낸다(만든 것·손댄 것과는 합치지 않는다).
+//   고르기 all·mobile·pc = opens·opens_mobile·opens_pc. 구분 안 됨 = opens − 둘. 몫은 열기 30 미만이면, 연 사람 비율은 사람 10 미만이면 null.
+const OPEN_COLS = { all: 'opens', mobile: 'opens_mobile', pc: 'opens_pc' };
+const MIN_OPENS = 30;
+const MIN_PEOPLE = 10;
+const OPEN_SQL = Object.entries(OPEN_COLS).map(([k, c]) => `SUM(${c}) ${k}_n, COUNT(DISTINCT CASE WHEN ${c} > 0 THEN user_id END) ${k}_p`).join(', ');
+const share = (n, d, min) => (d >= min ? Math.round((n / d) * 1000) / 10 : null);
+function topMenus(rows, tot, splitFrom) {
+  const out = { split_from: splitFrom, unknown_opens: 0, views: {} };
+  const sum = Object.fromEntries(Object.keys(OPEN_COLS).map((k) => [k, rows.reduce((a, r) => a + (Number(r[`${k}_n`]) || 0), 0)]));
+  out.unknown_opens = sum.all - sum.mobile - sum.pc;
+  for (const k of Object.keys(OPEN_COLS)) {
+    const people = Number(tot && tot[`${k}_p`]) || 0;
+    out.views[k] = {
+      opens: sum[k], people,
+      rows: rows.map((r) => ({ menu: r.menu, opens: Number(r[`${k}_n`]) || 0, people: Number(r[`${k}_p`]) || 0 })).filter((r) => r.opens > 0)
+        .sort((a, b) => b.opens - a.opens || b.people - a.people || (a.menu < b.menu ? -1 : 1))
+        .map((r) => ({ ...r, share: share(r.opens, sum[k], MIN_OPENS), people_rate: share(r.people, people, MIN_PEOPLE) })),
+    };
+  }
+  return out;
+}
 
 const blank = () => ({ made: { human: 0, ai: 0, system: 0, unsplit: 0 }, touched: { human: 0, ai: 0 }, people: 0 });
 // 쓴 날 판정 = 사람 몫(만든 것 human+unsplit · 손댄 것 human) — AI·시스템만 있는 날은 «쓴 날» 이 아니다
@@ -46,7 +70,7 @@ async function menuVolume({ days = 30, businessId = null, includeExcluded = fals
     menu_work_from: init ? init.from : null,
     backfilled_until: init && init.backfilledAt ? new Date(init.backfilledAt).toISOString().slice(0, 10) : null,
     menu_tracking_from: MENU_TRACKING_FROM, live_from: null, recorded_days: 0, menus: [], other_prefixes: [], workspaces: [],
-    task_flow: null,
+    task_flow: null, top_menus: null,
   };
   if (!ids.length) return out;
   // 업무 흐름(2026-12-22) — tasks 를 그때 센다 · 건수만
@@ -97,9 +121,12 @@ async function menuVolume({ days = 30, businessId = null, includeExcluded = fals
   //   위의 만든 것·손댄 것은 사람 칸이 없는 집계라 관리자가 한 일이 섞인다(화면 문구 menus.adminMixed)
   const vs = await visitScope({ excluded, includeExcluded: includeExcluded || onlyExcluded });
   const noAdmin = vs.mode === 'real' ? 'AND user_id NOT IN (:vsAd)' : '';
-  const opened = new Map((await q(`SELECT menu_key menu, COUNT(DISTINCT usage_date) d FROM usage_menu_daily
-      WHERE usage_date >= :since AND usage_date <= :until AND business_id IN (:ids) ${noAdmin} GROUP BY menu_key`, { since, until, ids, ...vs.repl }))
-    .map((r) => [r.menu, Number(r.d)]));
+  const openFrom = `FROM usage_menu_daily WHERE usage_date >= :since AND usage_date <= :until AND business_id IN (:ids) AND menu_key IN (:keys) ${noAdmin}`;
+  const openRepl = { since, until, ids, keys: MENU_KEYS, ...vs.repl };
+  const openRows = await q(`SELECT menu_key menu, COUNT(DISTINCT usage_date) d, ${OPEN_SQL} ${openFrom} GROUP BY menu_key`, openRepl);
+  const [openTot] = await q(`SELECT ${OPEN_SQL} ${openFrom}`, openRepl);
+  const opened = new Map(openRows.map((r) => [r.menu, Number(r.d)]));
+  out.top_menus = topMenus(openRows, openTot, await splitFromDate(now));
 
   for (const key of ROW_KEYS) {
     const m = per.get(key);

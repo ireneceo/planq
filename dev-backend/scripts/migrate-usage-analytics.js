@@ -1,7 +1,7 @@
 // 플랫폼 관리자 사용 통계 — 표 5개(멱등 · 매 배포 실행 안전). 2026-12-14
 //   설계: docs/ADMIN_USAGE_ANALYTICS_DESIGN.md (Fable DESIGN-FIX 차단 9 반영 · Irene «권고대로» 12-14)
 //   usage_daily          사람 × 워크스페이스 × 날(워크스페이스 시간대) × 기기 — 방문 수·처음/마지막 신호
-//   usage_menu_daily     사람 × 워크스페이스 × 날 × 메뉴 키 — 열기 수(처리방침 시행일부터만 쌓인다 · config/usageMenus)
+//   usage_menu_daily     사람 × 워크스페이스 × 날 × 메뉴 키 — 열기 수 + 그중 모바일·PC 몫(5차 2026-12-30 · 구분 안 됨 = opens − 둘)(처리방침 시행일부터만 쌓인다 · config/usageMenus)
 //   adoption_milestones  워크스페이스의 «처음 한 시각»(user_id 0) — source observed|backfill
 //   ai_work_daily        날 × 워크스페이스 × 사람 × 영역 × 통(human·ai_assisted·ai_auto·external_ai·system) 건수
 //   usage_hourly         사람 × 워크스페이스 × 날 × 시(0~23) — 활동 초(2차 · 처리방침 1.7 시행일부터만 쌓인다 · config/usageMenus ACTIVE_TIME_FROM)
@@ -16,6 +16,12 @@ const { sequelize } = require('../config/database');
 async function has(table) {
   const [rows] = await sequelize.query(
     'SELECT COUNT(*) n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', { replacements: [table] });
+  return Number(rows[0].n) > 0;
+}
+
+async function hasCol(table, col) {
+  const [rows] = await sequelize.query(
+    'SELECT COUNT(*) n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?', { replacements: [table, col] });
   return Number(rows[0].n) > 0;
 }
 
@@ -46,6 +52,11 @@ async function run() {
     KEY idx_usage_menu_biz (business_id, usage_date),
     KEY idx_usage_menu_user (user_id)
   ) ${TAIL}`);
+  // 5차 — 기기 몫 두 칸. UNIQUE 는 그대로라 옛 코드의 INSERT(칸 이름을 적음)도 돈다 — reload 전 사이의 줄은 «구분 안 됨».
+  for (const col of ['opens_mobile', 'opens_pc']) {
+    if (!(await hasCol('usage_menu_daily', col))) await sequelize.query(`ALTER TABLE usage_menu_daily ADD COLUMN ${col} INT UNSIGNED NOT NULL DEFAULT 0`);
+    if (!(await hasCol('usage_menu_daily', col))) throw new Error(`usage_menu_daily.${col} 가 없다 — 판정 실패`);
+  }
   await sequelize.query(`CREATE TABLE IF NOT EXISTS adoption_milestones (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     business_id INT NOT NULL,

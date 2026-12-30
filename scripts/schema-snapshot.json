@@ -4441,7 +4441,9 @@
       "business_id",
       "user_id",
       "menu_key",
-      "opens"
+      "opens",
+      "opens_mobile",
+      "opens_pc"
     ],
     "usage_rollup_days": [
       "rollup",

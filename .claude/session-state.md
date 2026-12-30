@@ -1,3 +1,7 @@
+- ✅ [Opus] 사용 통계 — 기기별 사용(모바일·PC) · 많이 연 메뉴 (방 fe398caa · 2026-12-31) — [Fable] 설계 READY · 완료 검증 PASS(차단 0) · 운영 반영: 다음 배포 때(마이그레이션 migrate-usage-analytics.js 에 칸 2개, 배포 슬롯 이미 있음)
+  값 사전 services/usageAnalytics/devices.js 한 곳 · 정본 docs/ADMIN_USAGE_ANALYTICS_DESIGN.md «5차» · 검사 check-usage-devices.js 33/33 · `--suite usagedevices`(3폭)
+  지난 기록은 나눌 수 없음 — 운영은 배포 다음 날부터 셈. 배포 뒤 며칠은 비율이 «—» 일 수 있음. 확인 못 함: 폰 앱을 다시 열 때 신호(운영 반영 뒤 실기기). dev 확인용 줄: usage_daily 2026-12-30 ws6 member1 ios 1
+
 - ✅ [Opus] 공개 페이지 글자 기준 + 보안 문구 + 소개 «앞으로» (방 54695df2 · 2026-12-30) — [검증 전] 묶음 검증 대기 · Fable 안 씀(화면·문구, 실측) · 운영 반영: 다음 배포 때
   기준 한 곳 components/Landing/landingType.ts(LT · alignRows) · 가드 landingtype · `--suite landingtype`(3폭, 대조군 LTYPE_CONTROL=1) · 결정 D155 · 규칙 rules/seo-landing.md
   2단계 인증이 실제로 나가는 배포에서 securityPage.notYet 문장(ko/en)을 바꾼다. lab 칼럼 «저 기다리지 마시고요» 는 아직 발행 전이라 소개 글에 링크 없음
