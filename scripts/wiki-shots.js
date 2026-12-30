@@ -68,7 +68,23 @@ async function setLanguage(page, lang) {
   if (!ok) throw new Error(`화면 언어를 ${lang} 로 못 바꿈`);
 }
 
+// 데이터 요청이 실패한 채 찍힌 빈 화면을 버린다 — 2026-12-30 서버가 다시 켜지는 틈에 대시보드가 숫자 «—» 로 찍혀 커밋됐다.
+//   끊긴 요청(화면을 옮기며 취소된 것 ERR_ABORTED)은 정상이라 세지 않는다.
+function watchApi(page) {
+  const bad = [];
+  const api = (u) => { try { return new URL(u).pathname.startsWith('/api/') ? new URL(u).pathname : null; } catch { return null; } };
+  const onRes = (r) => { const p = api(r.url()); if (p && (r.status() === 429 || r.status() >= 500)) bad.push(`${r.status()} ${p}`); };
+  const onFail = (r) => { const p = api(r.url()); const why = (r.failure() || {}).errorText || ''; if (p && !/ABORTED/.test(why)) bad.push(`${why} ${p}`); };
+  page.on('response', onRes); page.on('requestfailed', onFail);
+  return { bad, stop() { page.off('response', onRes); page.off('requestfailed', onFail); } };
+}
+
 async function shoot(page, s) {
+  const api = watchApi(page);
+  try { return await shootOnce(page, s, api.bad); } finally { api.stop(); }
+}
+
+async function shootOnce(page, s, apiBad) {
   await quiet(page);
   await goto(page, s.route);
   await sleep(2200);
@@ -97,6 +113,7 @@ async function shoot(page, s) {
   if (!st.text.includes('온무늬')) throw new Error('데모 워크스페이스가 아님');
   const bad = (await checkPage(page)).filter((i) => ['loading', 'error', 'banner'].includes(i.kind));
   if (bad.length) throw new Error(bad.map((i) => `${i.kind}: ${i.text}`).join(' / '));
+  if (apiBad.length) throw new Error(`데이터 요청 실패 ${apiBad.length}건(${[...new Set(apiBad)].slice(0, 3).join(' · ')})`);
   return page.screenshot({ type: 'png' });
 }
 
@@ -119,7 +136,7 @@ async function shoot(page, s) {
       for (const k of keys) {
         try {
           let png;
-          try { png = await shoot(page, SHOTS[k]); } catch { await sleep(3000); png = await shoot(page, SHOTS[k]); }   // 한 번은 다시(늦게 뜬 화면)
+          try { png = await shoot(page, SHOTS[k]); } catch { await sleep(20000); png = await shoot(page, SHOTS[k]); }   // 한 번은 다시(늦게 뜬 화면 · 서버가 다시 켜지는 중)
           const buf = await toWebp(png);
           const targets = [path.join(WIKI_DIR, `shot-${k}-${lang}.webp`)];
           if (lang === 'ko' && FEATURE_OF[k]) targets.push(path.join(FEAT_DIR, `${FEATURE_OF[k]}.webp`));

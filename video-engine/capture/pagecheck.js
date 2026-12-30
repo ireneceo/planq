@@ -45,7 +45,7 @@ function inPage(arg) {
   for (const el of document.querySelectorAll('[role="alert"],[role="alertdialog"]')) if (vis(el) && (el.textContent || '').trim()) issues.push({ kind: 'alert', text: el.textContent.trim().slice(0, 60) });
   // 글자 노드 단위로 빈 상태·공지·오류 문구를 찾는다
   const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  const banner = /자세히 보기|팀 적응 단계|알림이 차단|앱으로 설치|문제가 발생|다시 시도해|찾을 수 없습니다|권한이 없습니다/;
+  const banner = /자세히 보기|팀 적응 단계|알림이 차단|앱으로 설치|문제가 발생|다시 시도해|찾을 수 없습니다|권한이 없습니다|불러오지 못|(could not|couldn[’']t|failed to|unable to) load/i;
   let n;
   while ((n = tw.nextNode())) {
     const t = (n.textContent || '').trim(); if (t.length < 4) continue;
