@@ -1,5 +1,7 @@
 // Q info — AI 자동 분석 추가 모달
-// 사용자가 자유 텍스트 입력 → AI 가 토픽별 분리 + 분류 + 태그 추출 → 검수 → 일괄 저장
+// 자유 텍스트 입력 → Cue 가 부탁하는 말은 빼고 항목으로 정리(나눌 것은 알아서 나눔) → 등록.
+//   단추는 «등록» 하나로 끝난다(2026-12-30 Irene «뭐가 나누기야? 알아서 나누는 거 아니야?»).
+//   등록 전 확인은 ① 켰을 때 ② 원문 번호·주소가 빠졌을 때 ③ 일부만 가져왔을 때만 거친다.
 // 설계: docs/KB_AI_INGEST_DESIGN.md
 import CueHint from '../../components/Common/CueHint';
 import React, { useState, useCallback, useEffect } from 'react';
@@ -103,7 +105,9 @@ const KbAiIngestModal: React.FC<Props> = ({ businessId, onClose, onSaved, initia
   const [visibility, setVisibility] = useState<Visibility>('translate');
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [truncNote, setTruncNote] = useState<string | null>(null);   // #322
-  const [skipReview, setSkipReview] = useState(false);
+  // 문서에서 보낼 때는 항목이 많이 나와 확인을 기본으로 둔다(#284) · 직접 붙여넣을 때는 바로 등록
+  const [reviewFirst, setReviewFirst] = useState(fromPost);
+  const [missing, setMissing] = useState<string[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -157,40 +161,6 @@ const KbAiIngestModal: React.FC<Props> = ({ businessId, onClose, onSaved, initia
     setFileNote(notes.join(' ') || null);
   }, [t]);
 
-  const analyze = useCallback(async () => {
-    if (!text.trim() || analyzing) return;
-    setAnalyzing(true);
-    setError(null);
-    try {
-      const r = await apiFetch(`/api/businesses/${businessId}/kb/ai-ingest`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: text.trim(), source_language: sourceLanguage, source_title: sourceTitle || undefined }),
-      });
-      const j = await r.json();
-      if (!r.ok || !j.success) throw new Error(j.message || 'analysis_failed');
-      const list = (j.data?.candidates || []) as Candidate[];
-      // #322 — 잘렸으면 알린다.
-      if (j.data?.truncated) {
-        setTruncNote(t('aiIngest.truncated', '{{total}}건 중 {{returned}}건만 가져왔습니다 (한 번에 최대 {{limit}}건).', {
-          total: j.data.total_parsed, returned: j.data.returned, limit: j.data.limit,
-        }) as string);
-      } else setTruncNote(null);
-      if (list.length === 0) throw new Error(t('aiIngest.errEmpty', '추출된 항목이 없습니다. 입력 내용을 확인해주세요.') as string);
-      setCandidates(list);
-      // 검수 스킵 토글이 켜져 있으면 즉시 저장
-      if (skipReview) {
-        await saveBatch(list);
-      } else {
-        setStep('review');
-      }
-    } catch (e) {
-      setError(mapApiError(e, tErr));
-    } finally {
-      setAnalyzing(false);
-    }
-  }, [text, analyzing, businessId, sourceLanguage, skipReview, t]);
-
   const saveBatch = useCallback(async (items: Candidate[]) => {
     const filtered = items.filter(it => !it.excluded);
     if (filtered.length === 0) {
@@ -216,6 +186,16 @@ const KbAiIngestModal: React.FC<Props> = ({ businessId, onClose, onSaved, initia
       });
       const j = await r.json();
       if (!r.ok || !j.success) throw new Error(j.message || 'save_failed');
+      // 일부만 등록됐으면 못 들어간 것만 남겨 보인다 — 닫아 버리면 빠진 줄 모른다
+      const failed = ((j.data?.errors || []) as { index: number }[]).map((x) => filtered[x.index]).filter(Boolean);
+      if (failed.length) {
+        setCandidates(failed);
+        setMissing([]);
+        setTruncNote(null);
+        setStep('review');
+        setError(t('aiIngest.errPartial', { count: failed.length, defaultValue: '{{count}}건을 등록하지 못했습니다. 내용을 확인하고 다시 눌러 주세요.' }) as string);
+        return;
+      }
       onSaved();
       onClose();
     } catch (e) {
@@ -223,7 +203,39 @@ const KbAiIngestModal: React.FC<Props> = ({ businessId, onClose, onSaved, initia
     } finally {
       setSaving(false);
     }
-  }, [businessId, sourceLanguage, autoTranslate, visibility, onSaved, onClose, t, scope, projectId]);
+  }, [businessId, sourceLanguage, autoTranslate, visibility, onSaved, onClose, t, tErr, scope, projectId, sourcePostId]);
+
+  const analyze = useCallback(async () => {
+    if (!text.trim() || analyzing) return;
+    setAnalyzing(true);
+    setError(null);
+    try {
+      const r = await apiFetch(`/api/businesses/${businessId}/kb/ai-ingest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: text.trim(), source_language: sourceLanguage, source_title: sourceTitle || undefined }),
+      });
+      const j = await r.json();
+      if (!r.ok || !j.success) throw new Error(j.message || 'analysis_failed');
+      const list = (j.data?.candidates || []) as Candidate[];
+      // #322 — 잘렸으면 알린다.
+      if (j.data?.truncated) {
+        setTruncNote(t('aiIngest.truncated', '{{total}}건 중 {{returned}}건만 가져왔습니다 (한 번에 최대 {{limit}}건).', {
+          total: j.data.total_parsed, returned: j.data.returned, limit: j.data.limit,
+        }) as string);
+      } else setTruncNote(null);
+      if (list.length === 0) throw new Error(t('aiIngest.errEmpty', '추출된 항목이 없습니다. 입력 내용을 확인해주세요.') as string);
+      setCandidates(list);
+      const lost = (j.data?.missing_values || []) as string[];
+      setMissing(lost);
+      if (reviewFirst || lost.length || j.data?.truncated) setStep('review');
+      else await saveBatch(list);
+    } catch (e) {
+      setError(mapApiError(e, tErr));
+    } finally {
+      setAnalyzing(false);
+    }
+  }, [text, analyzing, businessId, sourceLanguage, sourceTitle, reviewFirst, saveBatch, t, tErr]);
 
   const updateCandidate = (idx: number, patch: Partial<Candidate>) => {
     setCandidates(prev => prev.map((c, i) => i === idx ? { ...c, ...patch } : c));
@@ -252,14 +264,14 @@ const KbAiIngestModal: React.FC<Props> = ({ businessId, onClose, onSaved, initia
               <Hint>
                 {fromPost
                   ? t('aiIngest.hintFromPost', { defaultValue: '이 문서를 Q info 항목으로 나눕니다. 항목마다 제목·분류·값(가격·연락처·기한 등)을 뽑아 두면 나중에 찾아 쓸 수 있습니다. 원문 정보만 사용 — 새 정보는 만들지 않습니다.' })
-                  : t('aiIngest.hint', '회의록·매뉴얼·이메일 같은 자유 텍스트를 붙여넣으면 Cue 가 토픽별로 분리하고 카테고리·태그를 자동 추출합니다. 원문 정보만 사용 — 새 정보는 만들지 않습니다.')}
+                  : t('aiIngest.hint', '메모·회의록·이메일을 그대로 붙여넣으세요. Cue 가 필요한 내용만 골라 제목·분류·값으로 정리하고, 주제가 여러 개면 나눠서 등록합니다. 새 정보는 만들지 않습니다.')}
               </Hint>
               <Field>
                 <Label>{t('aiIngest.text', '내용')}</Label>
                 <TextArea
                   value={text}
                   onChange={e => setText(e.target.value)}
-                  placeholder={t('aiIngest.textPh', '여기에 텍스트를 붙여넣으세요. 토픽이 여러 개면 자동으로 분리됩니다.') as string}
+                  placeholder={t('aiIngest.textPh', '저장할 내용을 말하듯 적거나 붙여넣으세요.') as string}
                   rows={10}
                   maxLength={50000}
                 />
@@ -336,13 +348,13 @@ const KbAiIngestModal: React.FC<Props> = ({ businessId, onClose, onSaved, initia
                 </Field>
               )}
 
-              <SkipReview>
-                <Switch type="button" role="switch" aria-checked={skipReview} $on={skipReview}
-                  onClick={() => setSkipReview(v => !v)}>
-                  <SwitchKnob $on={skipReview} />
+              <ReviewToggle>
+                <Switch type="button" role="switch" aria-checked={reviewFirst} $on={reviewFirst}
+                  onClick={() => setReviewFirst(v => !v)}>
+                  <SwitchKnob $on={reviewFirst} />
                 </Switch>
-                <SwitchHint>{t('aiIngest.skipReview', '검수 없이 즉시 저장 (효율 우선)')}</SwitchHint>
-              </SkipReview>
+                <SwitchHint>{t('aiIngest.reviewFirst', '등록하기 전에 내용 확인하기')}</SwitchHint>
+              </ReviewToggle>
 
               {error && <ErrorBox>{error}</ErrorBox>}
             </>
@@ -351,11 +363,14 @@ const KbAiIngestModal: React.FC<Props> = ({ businessId, onClose, onSaved, initia
           {step === 'review' && (
             <>
               <Hint>
-                {t('aiIngest.reviewHint', 'Cue 가 추출한 항목입니다. 수정·제외 후 일괄 저장합니다.')}
+                {t('aiIngest.reviewHint', 'Cue 가 정리한 항목입니다. 고치거나 뺀 뒤 등록하세요.')}
                 <ReviewCount>{candidates.filter(c => !c.excluded).length} / {candidates.length}</ReviewCount>
               </Hint>
               {/* #322 — 초과분이 조용히 잘리지 않게 */}
               {truncNote && <TruncBox>{truncNote}</TruncBox>}
+              {missing.length > 0 && (
+                <TruncBox role="alert">{t('aiIngest.missing', { values: missing.join(', '), defaultValue: '원문에 있던 값이 정리한 내용에 없습니다. 확인해 주세요: {{values}}' })}</TruncBox>
+              )}
               <ReviewList>
                 {candidates.map((c, idx) => (
                   <ReviewCard key={idx} $excluded={!!c.excluded}>
@@ -381,6 +396,13 @@ const KbAiIngestModal: React.FC<Props> = ({ businessId, onClose, onSaved, initia
                       placeholder={t('aiIngest.titlePh', '제목') as string} />
                     <CardBodyTextArea value={c.body} onChange={e => updateCandidate(idx, { body: e.target.value })}
                       placeholder={t('aiIngest.bodyPh', '본문') as string} rows={3} />
+                    {(c.custom_columns || []).map((col) => (
+                      <FieldRow key={col.id}>
+                        <FieldName title={col.name}>{col.name}</FieldName>
+                        <FieldInput value={c.custom_values?.[col.id] || ''} aria-label={col.name}
+                          onChange={e => updateCandidate(idx, { custom_values: { ...(c.custom_values || {}), [col.id]: e.target.value } })} />
+                      </FieldRow>
+                    ))}
                     <CardTagsInput value={(c.tags || []).join(', ')}
                       onChange={e => updateCandidate(idx, { tags: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })}
                       placeholder={t('aiIngest.tagsPh', '태그 (쉼표 구분)') as string} />
@@ -401,7 +423,9 @@ const KbAiIngestModal: React.FC<Props> = ({ businessId, onClose, onSaved, initia
           {step === 'input' && (
             <PrimaryBtn type="button" onClick={analyze} disabled={!text.trim() || analyzing || saving}>
               <CueStar size={14} />
-              {analyzing ? t('aiIngest.analyzing', '분석 중...') : t('aiIngest.analyze', '나누기')}
+              {saving ? t('aiIngest.saving', '등록 중...')
+                : analyzing ? t('aiIngest.analyzing', '정리 중...')
+                  : reviewFirst ? t('aiIngest.organize', '정리하기') : t('aiIngest.register', '등록')}
             </PrimaryBtn>
           )}
           {step === 'review' && (
@@ -410,7 +434,7 @@ const KbAiIngestModal: React.FC<Props> = ({ businessId, onClose, onSaved, initia
                 {t('aiIngest.back', '뒤로')}
               </SecondaryBtn>
               <PrimaryBtn type="button" onClick={() => saveBatch(candidates)} disabled={saving}>
-                {saving ? t('aiIngest.saving', '저장 중...') : t('aiIngest.saveAll', '일괄 저장')}
+                {saving ? t('aiIngest.saving', '등록 중...') : t('aiIngest.register', '등록')}
               </PrimaryBtn>
             </>
           )}
@@ -513,7 +537,7 @@ const SwitchKnob = styled.div<{ $on: boolean }>`
 const SwitchHint = styled.span`
   font-size: 0.75rem; color: #475569;
 `;
-const SkipReview = styled.div`
+const ReviewToggle = styled.div`
   display: flex; align-items: center; gap: 10px;
   padding: 12px 14px; background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 8px;
 `;
@@ -559,6 +583,19 @@ const CardBodyTextArea = styled.textarea`
   padding: 8px 10px;
   border: 1px solid #E2E8F0; border-radius: 6px;
   font-size: 0.8125rem; color: #334155; font-family: inherit; resize: vertical;
+  &:focus { outline: none; border-color: #14B8A6; }
+`;
+const FieldRow = styled.div`
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+`;
+const FieldName = styled.span`
+  flex: 0 0 34%; min-width: 0; font-size: 0.75rem; color: #64748B;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+`;
+const FieldInput = styled.input`
+  flex: 1; min-width: 0; padding: 6px 10px;
+  border: 1px solid #E2E8F0; border-radius: 6px;
+  font-size: 0.75rem; color: #0F172A;
   &:focus { outline: none; border-color: #14B8A6; }
 `;
 const CardTagsInput = styled.input`

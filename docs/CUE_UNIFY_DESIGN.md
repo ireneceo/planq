@@ -204,7 +204,7 @@ AI 가 아닌 것(이름에 «자동» 이 있을 뿐): 접수 확인 자동 회
 | G1 | AI · AI 신규작성 · AI 로 작성 · 자료 정리해서 시작 | **Cue 초안** 하나 · 창 안 두 칸 «새로 쓰기» / «자료 정리» | Cue draft · "Write new" / "Organize materials" |
 | G2 | AI 수정 | Cue 수정 | Edit with Cue |
 | G3 | AI 로 작성 | Cue 초안 | Cue draft |
-| H1 | AI 추가 · AI 자동 추가 · AI 분석 시작 | **Cue 추가** 하나 · 실행 단추 «나누기» | Add with Cue · "Split" |
+| H1 | AI 추가 · AI 자동 추가 · AI 분석 시작 | **Cue 추가** 하나 · 실행 단추 «등록»(등록 전 확인을 켜면 «정리하기») — 2026-12-30 Irene 지적으로 «나누기» 에서 바꿈 | Add with Cue · "Add" ("Organize") |
 | I2 | AI 로 채우기 | Cue 채우기 | Fill with Cue |
 | I3 | 갱신 · AI 로 다시 | Cue 요약 · 다시 만들기 | Cue summary · Regenerate |
 | I4·I5 | 명함 사진으로 추가 등 | 그대로 + 별 | — |
