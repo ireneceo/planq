@@ -78,6 +78,24 @@ async function runGdriveWatchCron() {
     }
   }
   if (out.checked > 0) console.log('[gdrive-watch]', JSON.stringify(out));
+  // 웹훅은 빠지거나 목록보다 먼저 온다(2026-12-30 Fable 실측 — 변경 3건이 9분 넘게 커서 뒤에 남아 있었다).
+  //   갱신 대상이 아니어도 틱마다 커서로 한 번 훑는다. 밀린 것이 없으면 목록 읽기 한 번이 전부다.
+  try {
+    const done = new Set(rows.map((r) => r.id));
+    const rest = await require('./workspaceAlive').filterAliveRows(await BusinessCloudToken.findAll({
+      where: { provider: 'gdrive', watch_page_token: { [Op.ne]: null } },
+    }));
+    for (const t of rest.filter((r) => !done.has(r.id))) {
+      try {
+        const r = await require('./gdriveSyncRun').runChanges(t.business_id);
+        if (r.scanned > 0) { out.caught += r.scanned; console.log(`[gdrive-sweep] biz${t.business_id} scanned=${r.scanned}`, JSON.stringify(r.applied && r.applied.byAction)); }
+      } catch (e) {
+        console.warn(`[gdrive-sweep] biz${t.business_id}`, e.message);
+        // 연결이 정말 죽었을 때만 화면에 알린다 — 잠깐의 네트워크 오류로 «연동 끊김» 을 띄우지 않는다
+        if (gdrive.isAuthDead(e)) await gdrive.recordTokenError(t, e).catch(() => null);
+      }
+    }
+  } catch (e) { console.warn('[gdrive-sweep]', e.message); }
   // §4.3 D-2 — 내려받기에 실패한 Drive 고침·휴지통 반영에 실패한 지움을 다시 시도한다(워크스페이스당 틱마다 20건).
   try {
     const { File } = require('../models');
