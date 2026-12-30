@@ -3243,5 +3243,37 @@
     "linePending": "Already using Notion? You can move it right after you create your workspace.",
     "btn": "Move from Notion",
     "note": "Pages, tables and files move over. Comments, page history and permissions do not. Your Notion is never deleted."
+  },
+  "stepUp": {
+    "title": "Confirm it’s you",
+    "cancelled": "Not completed because your identity was not confirmed.",
+    "confirm": "Confirm",
+    "sendCode": "Send code",
+    "passwordLabel": "PlanQ password",
+    "codeLabel": "6-digit code",
+    "codeLead": "Your account has no password, so we will email a 6-digit code to {{email}}.",
+    "codeSent": "We sent a code to {{email}}. Enter the 6 digits from that email.",
+    "note": "After this, we won’t ask again on this device for 10 minutes.",
+    "errPassword": "That password is not correct.",
+    "errCode": "That code is wrong or has expired.",
+    "errTooMany": "Too many wrong tries. Try again in 15 minutes.",
+    "errResting": "Too many wrong tries today. Try again tomorrow, or set a new password from the sign-in page.",
+    "errGeneric": "We could not confirm it. Try again shortly.",
+    "why": {
+      "export": "Confirm it’s you before downloading data.",
+      "email": "Confirm it’s you before changing your sign-in email.",
+      "secondary_email": "Confirm it’s you before changing your backup email.",
+      "password": "Confirm it’s you before changing your password.",
+      "oauth": "Confirm it’s you before changing linked sign-in accounts.",
+      "ai_key": "Confirm it’s you before connecting an AI app or key.",
+      "role": "Confirm it’s you before raising a role.",
+      "transfer_owner": "Confirm it’s you before transferring ownership.",
+      "mail_viewers": "Confirm it’s you before letting more people see this mailbox.",
+      "bank": "Confirm it’s you before changing the bank account.",
+      "delete_workspace": "Confirm it’s you before deleting the workspace.",
+      "delete_account": "Confirm it’s you before deleting your account.",
+      "devices": "Confirm it’s you before signing out devices.",
+      "other": "Confirm it’s you to continue."
+    }
   }
 }

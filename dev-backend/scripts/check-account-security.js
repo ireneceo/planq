@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 계정 보안 1단계 검사 — 실제 HTTP·소켓·음성 노트 서버로 본다 (docs/ACCOUNT_SECURITY_DESIGN.md 6절)
 //   node scripts/check-account-security.js            별도 포트에 스위치를 켠 서버를 잠깐 띄우고 잰다(개발 서버·다른 방에 영향 0)
+//   ★ 한 번에 한 벌만 — 여러 벌을 같이 띄우면 DB 연결 수를 넘어 헛빨강이 난다.
 //   시험 계정은 워크스페이스 6 에 만들고 끝나면 지운다. 개발 DB 에서만 돈다. AI 호출 0 · 메일 발송 0(개발은 발송이 꺼져 있다).
 'use strict';
 require('dotenv').config({ quiet: true });
@@ -74,12 +75,17 @@ async function main() {
     const sock = io(B, { auth: { token: b.token }, transports: ['websocket'], reconnection: false }); await new Promise((r) => { sock.on('connect', r); sock.on('connect_error', r); });
     const sockA = io(B, { auth: { token: a.token }, transports: ['websocket'], reconnection: false }); await new Promise((r) => { sockA.on('connect', r); sockA.on('connect_error', r); });
     ok('(대조) 끊기 전 b 읽기 200 · 소켓 · 음성 노트 200', (await b.call('GET', '/api/auth/me')).s === 200 && sock.connected && (await b.call('GET', `/api/sessions?business_id=${WS}`, undefined, { base: QN })).s === 200);
+    const note = await b.call('POST', '/api/sessions', { business_id: WS, title: '[확인용] 끊기' }, { base: QN }); const noteId = note.j?.data?.id;
+    const WebSocket = require('ws'); const live = new WebSocket(`ws://127.0.0.1:8000/ws/watch?session_id=${noteId}&token=${b.token}`); let liveClosed = 0; live.on('close', (c0) => { liveClosed = c0; }); live.on('error', () => {});
+    await sleep(700); ok('(대조) 끊기 전 음성 노트 실시간 연결 열림', !!noteId && live.readyState === 1, { s: note.s, j: note.j, liveClosed });
     const cut = await a.call('POST', '/api/auth/security/devices/revoke', { id: b.did() }); await sleep(500);
     ok('끊기 200', cut.s === 200, cut.j);
     ok('b 읽기 401', (await b.call('GET', '/api/auth/me')).s === 401);
     ok('b 쓰기 401', (await b.call('PUT', `/api/users/${u.id}`, { name: 'x' })).s === 401);
     ok('b 소켓 끊김 · a 소켓 유지', !sock.connected && sockA.connected);
     ok('b 음성 노트 401', (await b.call('GET', `/api/sessions?business_id=${WS}`, undefined, { base: QN })).s === 401);
+    ok('b 음성 노트 실시간 연결이 닫힘', liveClosed === 4001, liveClosed);
+    if (noteId) { const dn = await a.call('DELETE', `/api/sessions/${noteId}`, undefined, { base: QN }); if (dn.s >= 300) console.log('노트 지우기', dn.s, dn.j); }
     const rb = await b.refresh(); ok('b 새로고침 401 device_revoked', rb.s === 401 && rb.j.code === 'device_revoked', rb.j);
     ok('재사용 경보가 헛찍히지 않음', (await M.AuditLog.count({ where: { user_id: u.id, action: 'auth.refresh_reuse' } })) === 0);
     ok('a 는 그대로 200', (await a.call('GET', '/api/auth/me')).s === 200);
@@ -105,8 +111,10 @@ async function main() {
     ok('다른 기기에는 통하지 않음', (await c.call('POST', '/api/api-tokens', { business_id: WS, name: '[확인용]' })).s === 403);
     await M.LoginDevice.update({ step_up_at: new Date(Date.now() - 11 * 60000) }, { where: { id: a.did() } });
     ok('11분 뒤 다시 묻는다', (await a.call('POST', '/api/api-tokens', { business_id: WS, name: '[확인용]' })).s === 403);
+    await sleep(1100);   // 끊은 시각과 같은 초에 만든 토큰은 닫힌다(의도) — 그 겹침을 피한다
     const noDid = Object.assign(new Dev(), { token: jwt.sign({ userId: u.id, id: u.id, email: u.email, impersonator: 1 }, process.env.JWT_SECRET, { expiresIn: '5m' }) });
-    ok('대리 로그인 토큰은 본인 확인을 못 함', (await noDid.stepUp()).s === 403 && (await noDid.call('POST', '/api/api-tokens', { business_id: WS, name: '[확인용]' })).s === 403);
+    const imp = [await noDid.stepUp(), await noDid.call('POST', '/api/api-tokens', { business_id: WS, name: '[확인용]' })];
+    ok('대리 로그인 토큰은 본인 확인을 못 함', imp.every((r) => r.s === 403), imp.map((r) => [r.s, r.j?.code]));
     const many = await Promise.all(Array.from({ length: 12 }, () => c.stepUp('nope')));
     ok('동시 12번 틀려도 5번만 세고 막음', many.filter((r) => r.s === 401).length === 5 && many.filter((r) => r.s === 429).length === 7, many.map((r) => r.s));
     ok('막힌 기기는 맞는 비밀번호도 429 · 로그인은 됨', (await c.stepUp()).s === 429 && (await new Dev().login(u.email)).s === 200);
@@ -172,6 +180,14 @@ async function main() {
     const pr = await findOauthProspect(sm); ok('예비 이메일 = 막힘(연결도 새 계정도 없음)', pr.blocked === true && pr.user === null);
     ok('(대조) 로그인 이메일 = 그 사람', (await findOauthProspect(x.email)).user?.id === x.id);
     ok('예비 이메일 + 맞는 비밀번호 로그인 401', (await new Dev().login(sm)).s === 401);
+    console.log('⑩ 끝난 기기 행 90일 정리');
+    const { runLoginDevicePurge } = require('../services/loginDevicePurge'); const ago = (d0) => new Date(Date.now() - d0 * 86400e3);
+    const mkd = (o0) => M.LoginDevice.create({ user_id: x.id, browser_id: crypto.randomUUID(), client_kind: 'web', first_seen_at: ago(200), last_seen_at: ago(100), ...o0 });
+    const dead = await mkd({}); const cutOld = await mkd({ revoked_at: ago(91) }); const cutNew = await mkd({ revoked_at: ago(89) }); const alive = await mkd({ client_kind: 'ios' });
+    await M.RefreshToken.create({ user_id: x.id, token_hash: crypto.randomBytes(32).toString('hex'), client_kind: 'ios', expires_at: ago(-200), login_device_id: alive.id });
+    const rep = await runLoginDevicePurge({ onlyUserIds: [x.id], apply: false }); const del = await runLoginDevicePurge({ onlyUserIds: [x.id], apply: true });
+    const left = new Set((await M.LoginDevice.findAll({ where: { user_id: x.id }, attributes: ['id'], raw: true })).map((r0) => r0.id));
+    ok('안 쓴 지 90일·끊은 지 90일만 지움 · 살아 있는 앱 로그인·89일은 남음', rep.candidates === 2 && rep.deleted === 0 && del.deleted === 2 && !left.has(dead.id) && !left.has(cutOld.id) && left.has(cutNew.id) && left.has(alive.id), { rep, del });
     const s5 = readLog().split('\n').filter((l) => /Unhandled|ReferenceError|TypeError|SequelizeDatabaseError/.test(l)); ok('서버 오류 기록 0', s5.length === 0, s5.slice(0, 3));
   } finally {
     try { pm2(['delete', NAME]); } catch (e) { console.log('시험 서버 지우기', e.message); }

@@ -2570,6 +2570,7 @@ function checkMenuName() {
 const CUENAME_FREE_NS = new Set(['landing', 'admin', 'legal']);
 const CUENAME_ALLOW = [
   /^common:(apitoken|adminFeedback|adminInq|adminReplyDraft|provenance\.agent)/, // 외부 AI 앱 · 관리자
+  /^common:stepUp\.why\.ai_key$/, /^profile:security\.action\.agent_grant_create$/,   // 외부 AI 앱 연결(본인 확인 까닭 · 보안 기록)
   /^common:(limit|trialBanner)\./, /^auth:/, /^plan:/, /^settings:addon\./,         // 사용량·한도·요금
   /^layout:nav\.(aiUsage|searchAliases)/, /^settings:cue\.(usageLink|sectionDesc)$/, /^common:cueTip\.title$/,
   /^profile:(aiApps|agentConsent|devConnect)\./, /^settings:(aiAgent|serviceKey|wsDeletion|wspage)\./,

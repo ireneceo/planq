@@ -1137,8 +1137,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
   //   쿼리를 떼면 ws-backup(오너)과 me-data(멤버)가 같은 키가 되어 멤버에게 오너 메뉴가 보인다.
   const wsMenus = useMemo(() => visibleNavMenus({
     businessRole: user?.business_role, isPlatformAdmin: user?.platform_role === 'platform_admin',
-    scope: 'workspace', menuLevels: user?.menu_levels, modules: user?.modules, canManagePayroll: user?.can_manage_payroll,
-  }), [user?.business_role, user?.platform_role, user?.menu_levels, user?.modules, user?.can_manage_payroll]);
+    scope: 'workspace', menuLevels: user?.menu_levels, modules: user?.modules, canManagePayroll: user?.can_manage_payroll, accountSecurity: user?.account_security,
+  }), [user?.business_role, user?.platform_role, user?.menu_levels, user?.modules, user?.can_manage_payroll, user?.account_security]);
   const visiblePaths = useMemo(() => new Set(wsMenus.map((m) => m.to)), [wsMenus]);
   // 사이드바 «빠른 이동» 즐겨찾기(2026-12-19 · components/Layout/QuickNav) — 멤버·대표만, 관리자 범위 밖에서만
   const quickNavOn = !isAdminMode && !adminScope && hasBiz('owner', 'member');
@@ -2089,6 +2089,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                           <IconUsers /> {t('user.profile')}
                         </AccordionItem>
                       )}
+                      {show('/profile/security') && <AccordionItem to="/profile/security" $active={location.pathname.startsWith('/profile/security')}><IconShield /> {t('nav.mySecurity')}</AccordionItem>}
                       {show('/me/cards') && <AccordionItem to="/me/cards" $active={location.pathname.startsWith('/me/cards')}><IconIdCard /> {t('nav.myCards', '내 명함')}</AccordionItem>}
                       {show('/profile/integrations') && (
                         <AccordionItem to="/profile/integrations" $active={location.pathname.startsWith('/profile/integrations')}>
@@ -2514,6 +2515,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                 <IconUsers /> {t('user.profile')}
               </SecondaryNavItem>
             )}
+            {show('/profile/security') && <SecondaryNavItem $collapsed={secondaryCollapsed} to="/profile/security" $active={location.pathname.startsWith('/profile/security')}><IconShield /> {t('nav.mySecurity')}</SecondaryNavItem>}
             {show('/me/cards') && <SecondaryNavItem $collapsed={secondaryCollapsed} to="/me/cards" $active={location.pathname.startsWith('/me/cards')}><IconIdCard /> {t('nav.myCards', '내 명함')}</SecondaryNavItem>}
             {/* 개인 외부 연동 — 내 Google Drive/Calendar (워크스페이스 파일·외부연동과 별개) */}
             {show('/profile/integrations') && (

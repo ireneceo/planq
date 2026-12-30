@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../../contexts/AuthContext';
+import { apiFetch, adoptAccessToken, useAuth } from '../../contexts/AuthContext';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
@@ -37,6 +37,7 @@ export default function EmailChangeModal({ open, userId, currentEmail, onClose, 
     : kind === 'verify-secondary' ? 'secondary-email-verify-confirm'
     : 'email-change-verify';
   const { t } = useTranslation('profile');
+  const { user } = useAuth();
   const [step, setStep] = useState<Step>('enter-email');
   const [newEmail, setNewEmail] = useState('');
   const [code, setCode] = useState('');
@@ -136,6 +137,7 @@ export default function EmailChangeModal({ open, userId, currentEmail, onClose, 
         setSubmitting(false);
         return;
       }
+      adoptAccessToken(data.data.token);
       onChanged(data.data.email || data.data.secondary_email);
       onClose();
     } catch {
@@ -156,7 +158,7 @@ export default function EmailChangeModal({ open, userId, currentEmail, onClose, 
         {step === 'enter-email' && (
           <Body>
             <StepLabel>{t('emailChange.step1Title')}</StepLabel>
-            <Description>{t('emailChange.step1Desc')}</Description>
+            <Description>{t('emailChange.step1Desc')}{kind === 'primary' && user?.account_security ? ` ${t('security.emailUndoNote')}` : ''}</Description>
             <Field>
               <FieldLabel>{t('basic.email')}</FieldLabel>
               <ReadOnly>{currentEmail}</ReadOnly>

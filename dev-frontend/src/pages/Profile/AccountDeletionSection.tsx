@@ -12,6 +12,7 @@ import {
 
 interface Blocker { code: string; businesses?: { id: number; name: string }[] }
 interface Preflight {
+  step_up?: boolean;   // 본인 확인 창이 따로 묻는다 — 비밀번호 칸을 그리지 않는다
   can_delete: boolean;
   blockers: Blocker[];
   warnings: { code: string; count: number }[];
@@ -44,7 +45,7 @@ const AccountDeletionSection: React.FC = () => {
   useEffect(() => { load(); }, [load]);
 
   const emailMatches = !!user?.email && emailInput.trim().toLowerCase() === user.email.toLowerCase();
-  const canSubmit = emailMatches && password.length > 0 && !submitting;
+  const canSubmit = emailMatches && (pf?.step_up || password.length > 0) && !submitting;
 
   const submit = useCallback(async () => {
     if (!canSubmit) return;
@@ -58,7 +59,8 @@ const AccountDeletionSection: React.FC = () => {
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
-        if (res.status === 403) setError(t('accountDeletion.errWrongPassword'));
+        if (j?.code === 'step_up_cancelled') setError(j.message);
+        else if (res.status === 403) setError(t('accountDeletion.errWrongPassword'));
         else if (j?.code === 'deletion_blocked') setError(t('accountDeletion.errBlocked'));
         else if (j?.message?.includes('oauth_otp')) setError(t('accountDeletion.errOauth'));
         else setError(t('accountDeletion.errGeneric'));
@@ -136,13 +138,13 @@ const AccountDeletionSection: React.FC = () => {
             placeholder={user?.email || ''}
             autoComplete="off"
           />
-          <FieldLabel>{t('accountDeletion.password')}</FieldLabel>
-          <Input
+          {!pf?.step_up && <FieldLabel>{t('accountDeletion.password')}</FieldLabel>}
+          {!pf?.step_up && <Input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="current-password"
-          />
+          />}
           {error && <ErrText>{error}</ErrText>}
         </DetailDrawer.Body>
         <DetailDrawer.Footer>

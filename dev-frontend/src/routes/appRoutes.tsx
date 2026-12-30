@@ -42,6 +42,7 @@ const BriefViewerPage = lazyRetry(() => import('../pages/QDocs/BriefViewerPage')
 const ReceivedSignaturesPage = lazyRetry(() => import('../pages/Signatures/ReceivedSignaturesPage'));
 const AccessRequestsPage = lazyRetry(() => import('../pages/AccessRequests/AccessRequestsPage'));
 const ProfilePage = lazyRetry(() => import('../pages/Profile/ProfilePage'));
+const ProfileSecurityPage = lazyRetry(() => import('../pages/Profile/ProfileSecurityPage'));
 const ProfileIntegrationsPage = lazyRetry(() => import('../pages/Profile/ProfileIntegrationsPage'));
 const MyWorkSettingsPage = lazyRetry(() => import('../pages/Profile/MyWorkSettingsPage'));
 const MailPage = lazyRetry(() => import('../pages/QMail/MailPage'));
@@ -133,6 +134,7 @@ export const APP_ROUTES: AppRouteDef[] = [
   { path: '/signatures/received', element: <ReceivedSignaturesPage /> },
   { path: '/signatures/sent', element: <ReceivedSignaturesPage /> },
   { path: '/profile', element: <ProfilePage /> },
+  { path: '/profile/security', element: <ProfileSecurityPage /> },
   { path: '/profile/integrations', roles: STAFF, element: <ProfileIntegrationsPage /> },
   { path: '/me/work-settings', roles: STAFF, element: <MyWorkSettingsPage /> },
   { path: '/me/cards', roles: STAFF, element: <MyCardsPage /> },

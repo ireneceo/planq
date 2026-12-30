@@ -20,7 +20,7 @@ interface Summary {
   unpaid_by_currency: Record<string, number>;
   subscription_days_left: number;
 }
-interface Preflight { name: string; grace_days: number; oauth_only: boolean; summary: Summary }
+interface Preflight { name: string; grace_days: number; oauth_only: boolean; step_up?: boolean; summary: Summary }
 
 const norm = (s: string) => s.normalize('NFC').trim();
 
@@ -43,7 +43,7 @@ const WorkspaceDeletionSection: React.FC<{ businessId: number }> = ({ businessId
   }, [businessId]);
   useEffect(() => { void load(); }, [load]);
 
-  const canSubmit = !!pf && norm(nameInput) === norm(pf.name) && password.length > 0 && !submitting;
+  const canSubmit = !!pf && norm(nameInput) === norm(pf.name) && (pf.step_up || password.length > 0) && !submitting;
 
   const submit = useCallback(async () => {
     if (!canSubmit) return;
@@ -58,6 +58,7 @@ const WorkspaceDeletionSection: React.FC<{ businessId: number }> = ({ businessId
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
         if (res.status === 403 && j?.message === 'invalid_password') setError(t('wsDeletion.errWrongPassword'));
+        else if (j?.code === 'step_up_cancelled') setError(j.message);
         else if (j?.code === 'name_mismatch') setError(t('wsDeletion.errName'));
         else if (j?.code === 'oauth_otp_required') setError(t('wsDeletion.errOauth'));
         else setError(t('wsDeletion.errGeneric'));
@@ -95,14 +96,14 @@ const WorkspaceDeletionSection: React.FC<{ businessId: number }> = ({ businessId
       <ZoneTitle>{t('wsDeletion.title')}</ZoneTitle>
       <ZoneDesc>{t('wsDeletion.desc', { days: pf.grace_days })}</ZoneDesc>
 
-      {pf.oauth_only && (
+      {pf.oauth_only && !pf.step_up && (
         <BlockCard>
           <BlockTitle>{t('wsDeletion.oauthTitle')}</BlockTitle>
           <BlockBody>{t('wsDeletion.oauthBody')}</BlockBody>
         </BlockCard>
       )}
 
-      <DeleteBtn type="button" data-testid="ws-delete-open" disabled={pf.oauth_only} onClick={() => setOpen(true)}>
+      <DeleteBtn type="button" data-testid="ws-delete-open" disabled={pf.oauth_only && !pf.step_up} onClick={() => setOpen(true)}>
         {t('wsDeletion.deleteButton')}
       </DeleteBtn>
 
@@ -127,15 +128,15 @@ const WorkspaceDeletionSection: React.FC<{ businessId: number }> = ({ businessId
             placeholder={pf.name}
             autoComplete="off"
           />
-          <FieldLabel htmlFor="ws-delete-password">{t('wsDeletion.password')}</FieldLabel>
-          <Input
+          {!pf.step_up && <FieldLabel htmlFor="ws-delete-password">{t('wsDeletion.password')}</FieldLabel>}
+          {!pf.step_up && <Input
             id="ws-delete-password"
             data-testid="ws-delete-password"
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="current-password"
-          />
+          />}
           {error && <ErrText role="alert">{error}</ErrText>}
         </DetailDrawer.Body>
         <DetailDrawer.Footer>

@@ -263,6 +263,7 @@ const SUITES = {
   landingreveal: () => require('./canary-landing-reveal'),   // 공개 페이지 스크롤 등장 구역 — 긴 목록·전 페이지 3폭 (2026-12-22 /insights 빈 화면) (LRV_CONTROL=1 대조군)
   landingtype: () => require('./canary-landing-type'),   // 공개 페이지 글자 크기 = landingType.ts 기준값만 · 넘침 · 같은 줄 카드 높이 3폭 ko/en (LTYPE_CONTROL=1 대조군, 2026-12-30)
   landingoverlay: () => require('./canary-landing-overlay'),   // 랜딩 폰·태블릿 펼침 메뉴 ↔ 동의 띠·설정 창·Q helper 순서(2026-12-17) 4폭 (LOV_CONTROL=1 대조군)
+  accountsecurity: () => require('./account-security-canary'),   // «보안» 화면·본인 확인 창·보안 메일 링크 3폭 ko/en — 스위치 켠 서버를 따로 띄운다 (2026-12-30)
   mailviewers: () => require('./canary-mailviewers'),   // 공용 메일함 «볼 수 있는 사람» 3폭·확인창 수·실시간 (2026-12-19) (MV_CONTROL=1 대조군)
   quicknav: () => require('./canary-quicknav'),   // 사이드바 «빠른 이동» 즐겨찾기 줄 6폭 (2026-12-19) (QN_CONTROL=1 대조군)
   diagnosis: () => require('./canary-diagnosis'),   // #426 무료 자가진단 — 3폭 진입·12문항·결과·서버 합계

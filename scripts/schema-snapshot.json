@@ -18,6 +18,18 @@
       "created_at",
       "updated_at"
     ],
+    "account_security_tokens": [
+      "id",
+      "kind",
+      "user_id",
+      "token_hash",
+      "payload",
+      "held_email",
+      "expires_at",
+      "used_at",
+      "created_at",
+      "updated_at"
+    ],
     "ad_campaigns": [
       "id",
       "source",
@@ -2143,6 +2155,60 @@
       "created_at",
       "updated_at"
     ],
+    "import_items": [
+      "id",
+      "job_id",
+      "business_id",
+      "kind",
+      "source_id",
+      "parent_source_id",
+      "alt_id",
+      "root_title",
+      "title",
+      "depth",
+      "in_table",
+      "size",
+      "row_count",
+      "last_edited_at",
+      "scanned",
+      "verdict",
+      "reasons",
+      "hold",
+      "selected",
+      "state",
+      "error_code",
+      "target_type",
+      "target_id",
+      "target_hash",
+      "links_state",
+      "created_at",
+      "updated_at"
+    ],
+    "import_jobs": [
+      "id",
+      "business_id",
+      "user_id",
+      "source",
+      "status",
+      "access_token_encrypted",
+      "refresh_token_encrypted",
+      "source_workspace_id",
+      "source_workspace_name",
+      "options",
+      "totals",
+      "error_code",
+      "phase",
+      "active_key",
+      "served_at",
+      "revoke_at",
+      "lease_until",
+      "lease_key",
+      "scanned_at",
+      "move_started_at",
+      "finished_at",
+      "created_at",
+      "updated_at"
+    ],
     "intake_cases": [
       "id",
       "business_id",
@@ -2544,7 +2610,28 @@
       "consumed_at",
       "consumed_reason",
       "ip",
-      "created_at"
+      "created_at",
+      "purpose",
+      "login_device_id"
+    ],
+    "login_devices": [
+      "id",
+      "user_id",
+      "browser_id",
+      "client_kind",
+      "user_agent",
+      "country",
+      "login_method",
+      "first_seen_at",
+      "last_seen_at",
+      "alerted_at",
+      "step_up_at",
+      "step_up_method",
+      "trusted_until",
+      "revoked_at",
+      "revoked_reason",
+      "created_at",
+      "updated_at"
     ],
     "machine_keys": [
       "id",
@@ -3517,7 +3604,8 @@
       "last_used_at",
       "expired_at",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "login_device_id"
     ],
     "q_record_audits": [
       "id",
@@ -3680,7 +3768,8 @@
       "replaced_by_id",
       "grace_successor_id",
       "first_used_at",
-      "open_links"
+      "open_links",
+      "login_device_id"
     ],
     "report_shares": [
       "id",
@@ -3929,6 +4018,13 @@
       "supply_key_id",
       "supply_ref",
       "supply_hold"
+    ],
+    "step_up_attempts": [
+      "id",
+      "user_id",
+      "login_device_id",
+      "ok",
+      "created_at"
     ],
     "subscriptions": [
       "id",
@@ -4565,7 +4661,8 @@
       "signup_source",
       "signup_country",
       "attendance_prompt_on",
-      "attendance_auto_office"
+      "attendance_auto_office",
+      "sessions_valid_from"
     ],
     "video_jobs": [
       "id",
@@ -4692,7 +4789,8 @@
       "revoked_at",
       "revoked_reason",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "login_device_id"
     ],
     "work_check_snapshots": [
       "id",

@@ -149,7 +149,8 @@
       "me-mail-accounts": "개인 메일,내 메일",
       "me-work-env": "내 설정",
       "me-notifications": "알림,푸시",
-      "me-data": "내 데이터,내보내기"
+      "me-data": "내 데이터,내보내기",
+      "me-security": "보안,비밀번호,기기,로그아웃,로그인 기록,예비 이메일"
     },
     "attendance": "근태·휴가",
     "attendanceAdmin": "근태 관리",
@@ -293,7 +294,8 @@
       "today": "오늘",
       "yesterday": "어제",
       "earlier": "이전"
-    }
+    },
+    "mySecurity": "보안"
   },
   "user": {
     "profile": "내 프로필",

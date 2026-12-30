@@ -1,4 +1,5 @@
 import { noteClientScope } from '../services/clientScope';
+import { resolveStepUp, stepUpCancelled, type StepUpStage } from '../utils/stepUp';
 import { signalLimitReached, MEMBER_CAP_HEADER } from '../utils/limitSignal';
 import { confirmLeaveAsync } from '../services/recordingGuard';
 import type { NavPrefs } from '../config/navPrefs';
@@ -29,10 +30,12 @@ import { setCurrentAccountId, getCurrentAccountId, knownDeviceAccountIds, reboot
 //   쓰면 안 된다(트리 스왑 후 첫 렌더 크래시). 세션 종료(로그아웃·토큰만료) 이동은 window.location 로.
 //   풀 이동이 오히려 메모리 상태를 깨끗이 비워 안전. 현재 단일탭에서도 동작 동일(무회귀).
 // next — 로그인 뒤 돌아올 곳(초대 화면의 «다른 계정으로 로그인»). 같은 출처 경로만 받는다.
+// 다른 기기에서 이 기기를 로그아웃했다(보안 화면) — 로그인 화면이 까닭을 말한다
+let cutFromOtherDevice = false;
 const goLogin = (next?: string) => {
   const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : '';
   if (safeNext) { window.location.assign(`/login?redirect=${encodeURIComponent(safeNext)}`); return; }
-  if (window.location.pathname !== '/login') window.location.assign('/login');
+  if (window.location.pathname !== '/login') window.location.assign(cutFromOtherDevice ? '/login?oauth_error=device_revoked' : '/login');
 };
 
 export type UserRole = 'platform_admin' | 'business_owner' | 'business_member' | 'client';
@@ -81,6 +84,7 @@ export interface User {
   modules?: { payroll: boolean; attendance?: boolean; doc_billing_terms?: boolean } | null;
   /** Cue 에이전트(내 PC) — 켜진 워크스페이스의 직원에게만 서버가 true 를 싣는다. 꺼지면 키 자체가 없다(4단계 B1). */
   cue_agent?: boolean;
+  account_security?: boolean;   // «보안» 메뉴·본인 확인이 켜진 사람 — 서버 services/accountSecurityFlag
   /** 지금 워크스페이스에서 출퇴근을 기록하는가 — false = 대표·관리자가 «출퇴근 안 함» 으로 정함(utils/workspaceModules.attendanceTrackedHere) */
   attendance_tracked?: boolean;
   setup_prompt?: 'pending' | 'done' | 'skipped' | null;
@@ -227,6 +231,8 @@ export const _impersonateSetAccessToken = (token: string | null) => {
 const setAccessToken = (token: string | null) => {
   accessToken = token;
 };
+/** 비밀번호·이메일 변경처럼 서버가 새 접속 토큰을 준 응답 — 옛 토큰은 이미 닫혔다. */
+export const adoptAccessToken = (token?: string | null) => { if (token) accessToken = token; };
 
 // JWT exp 디코딩 — payload 의 exp (sec) 를 ms 로 변환. 실패 시 null.
 //   서명 검증은 서버가 함. 여기서는 만료시각 추출만 (능동 refresh 트리거용).
@@ -352,6 +358,7 @@ const tryRefresh = (): Promise<RefreshResult> => {
         try { code = (await res.clone().json())?.code; } catch { /* 본문 없음 */ }
         console.warn('[auth.refresh] 401 code=' + (code || 'unknown') + ' — 세션 종료.');
         setAccessToken(null);
+        cutFromOtherDevice = code === 'device_revoked';
         return { ok: false, reason: 'unauthorized', code };
       }
       if (res.status === 429) {
@@ -459,7 +466,7 @@ function noteSuccess(url: string): void { failLog.delete(circuitKey(url)); }
 //   그 창에서 **진행 중이던 요청이 전부 끊긴다**(실측: 이 세션에만 배포 5회).
 //   서버는 곧 정상으로 돌아오므로, 조회는 잠깐 뒤 다시 보내면 사용자가 끊김을 아예 못 느낀다.
 //   재시도로 못 덮는 것(쓰기 요청·긴 AI 호출)은 문구와 [다시 시도]가 받는다.
-export type ApiFetchOptions = RequestInit & { retryOnNetworkError?: boolean };
+export type ApiFetchOptions = RequestInit & { retryOnNetworkError?: boolean; stepUpStage?: StepUpStage };
 // 재기동 창(수 초)을 덮도록 점점 늦게. 그 이상은 진짜 네트워크 문제로 본다.
 // ★ 2026-09-08 실측: dev 에서 `pm2 reload` 한 번의 **끊긴 구간이 2.4초**였다 —
 //   옛 사다리(600+1800=2.4초)와 정확히 같아서 덮느냐 마느냐가 동전 던지기였다.
@@ -490,6 +497,13 @@ function takeBurstRetry(): boolean {
   return true;
 }
 
+// 403 step_up_required → 본인 확인 창 → 원래 요청을 한 번 다시(utils/stepUp). 그 밖의 403 은 그대로.
+const afterStepUp = async (res: Response, url: string, options: ApiFetchOptions, stage?: StepUpStage): Promise<Response> => {
+  const next = await resolveStepUp(res, stage, tryRefresh);
+  if (!next) return res;
+  return next === 'cancelled' ? stepUpCancelled(i18n.t('common:stepUp.cancelled') as string) : apiFetch(url, { ...options, stepUpStage: next });
+};
+
 const apiFetch = async (url: string, options: ApiFetchOptions = {}): Promise<Response> => {
   // 폭주 차단 중 — 네트워크로 내보내지 않고 즉시 실패 응답을 만든다(호출부는 !r.ok 로 처리).
   if (circuitOpen(url)) {
@@ -519,7 +533,7 @@ const apiFetch = async (url: string, options: ApiFetchOptions = {}): Promise<Res
     if (requestWorkspacePinned) headers.set('X-Workspace-Pinned', '1');
   }
 
-  const { retryOnNetworkError, ...init } = options;
+  const { retryOnNetworkError, stepUpStage, ...init } = options;
   // 기본값 — GET(및 method 미지정)은 멱등하므로 자동 재시도. 쓰기는 명시할 때만.
   const method = String(init.method || 'GET').toUpperCase();
   const mayRetry = retryOnNetworkError ?? (method === 'GET' || method === 'HEAD');
@@ -584,6 +598,7 @@ const apiFetch = async (url: string, options: ApiFetchOptions = {}): Promise<Res
         if (requestWorkspacePinned) retryHeaders.set('X-Workspace-Pinned', '1');
       }
       const retried = await fetch(url, { ...init, headers: retryHeaders, credentials: 'include' });
+      if (retried.status === 403) return afterStepUp(retried, url, options, stepUpStage);
       await signalWorkspaceStale(retried);
       return retried;
     }
@@ -601,6 +616,8 @@ const apiFetch = async (url: string, options: ApiFetchOptions = {}): Promise<Res
       try { window.dispatchEvent(new Event('planq:session-expired')); } catch { /* noop */ }
     }
   }
+
+  if (response.status === 403) response = await afterStepUp(response, url, options, stepUpStage);
 
   // 한도에 막힌 응답 → 한도 창(utils/limitSignal). 호출자는 그대로 응답 받음.
   await signalLimitReached(response);
@@ -802,6 +819,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     modules: (apiUser.modules as { payroll: boolean; attendance?: boolean; doc_billing_terms?: boolean }) || null,
     // Cue 에이전트(내 PC) — 서버가 켰을 때만 오는 키. 꺼지면 키 자체를 만들지 않는다(4단계 B1)
     ...(apiUser.cue_agent === true ? { cue_agent: true } : {}),
+    ...(apiUser.account_security === true ? { account_security: true } : {}),   // «보안» 메뉴
     attendance_tracked: apiUser.attendance_tracked !== false,
     // 세팅 초안 첫 화면 상태(pending·done·skipped · 옛 워크스페이스 null) — 값만. «대표 ∧ pending» 판정은 utils/setupGate
     setup_prompt: (apiUser.setup_prompt as User['setup_prompt']) || null,

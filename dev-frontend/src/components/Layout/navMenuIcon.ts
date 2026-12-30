@@ -64,6 +64,7 @@ const MENU_ICON: Record<string, NavIconComp> = {
   'ws-storage': IconFile,
   'ws-backup': IconDownload,
   'me-profile': IconUsers,
+  'me-security': IconShield,
   'me-cards': IconIdCard,
   'me-integrations': IconPlug,
   'me-mail-accounts': IconMail,

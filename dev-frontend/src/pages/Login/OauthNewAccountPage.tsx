@@ -64,7 +64,7 @@ const OauthNewAccountPage: React.FC = () => {
     try {
       const { status, j } = await post('create');
       if (j.success && j.data?.action === 'created') { window.location.replace(j.data.next || '/welcome'); return; }
-      setError(status === 409 ? t('oauth.newAccount.exists') as string : t('oauth.newAccount.failed') as string);
+      setError(status === 409 ? t(j.message === 'not_linked' ? 'login.oauthErr.notLinked' : 'oauth.newAccount.exists') as string : t('oauth.newAccount.failed') as string);
     } catch {
       setError(t('oauth.newAccount.failed') as string);
     }

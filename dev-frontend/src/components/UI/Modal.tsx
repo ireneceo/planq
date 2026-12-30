@@ -226,10 +226,12 @@ interface ModalComponentProps {
   size?: 'small' | 'medium' | 'large';
   headerActions?: React.ReactNode;
   zIndex?: number;
+  /** 열릴 때 초점을 둘 곳(CSS 선택자). 없으면 첫 단추(×) — 입력 창은 꼭 준다. autoFocus 만 쓰면 초점 훅이 한 박자 뒤에 ×로 빼앗아 앞 글자가 사라진다(2026-12-30). */
+  initialFocus?: string;
 }
 
 const ModalComponentInternal: React.FC<ModalComponentProps> = ({
-  isOpen, onClose, title, children, footer, maxWidth, size = 'medium', headerActions, zIndex
+  isOpen, onClose, title, children, footer, maxWidth, size = 'medium', headerActions, zIndex, initialFocus
 }) => {
   const contentRef = useRef<HTMLDivElement>(null);
   // ★ 2026-12-05 — 숨은 앱탭의 창은 그리지 않는다. 창은 body 로 포털되어 탭이 숨어도 화면 위에 남았다
@@ -242,7 +244,7 @@ const ModalComponentInternal: React.FC<ModalComponentProps> = ({
   //   훅은 early return **위**에 둔다 — 아래에 두면 닫힐 때 훅 수가 달라져 React 가 깨진다.
   useBodyScrollLock(shown);
   useEscapeStack(shown, onClose);
-  useFocusTrap(contentRef, shown);
+  useFocusTrap(contentRef, shown, initialFocus);
 
   if (!shown) return null;
 

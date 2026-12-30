@@ -40,6 +40,15 @@ paths:
 - `/refresh` 는 창이 실어 온 `user_id` 가 지금 계정과 다르면 409 `account_stale`(회전·이미지 쿠키 없음). 전환 문은 `/switch` 하나.
 - 푸시는 기기 주소 × 사람 UNIQUE — 다른 사람 행 유지 판정은 `device_proof`(본인 포함)만. 회귀: dev-backend 실호출 시험 37건(방 d5609fe9 기록).
 
+## 계정 보안 1단계 — 기기·끊기·본인 확인 (2026-12-30 · 정본 `docs/ACCOUNT_SECURITY_DESIGN.md`)
+- **세션을 세우는 문은 `services/loginSession.openSession` 하나**(가드 `loginfunnel`). 접속 토큰은 `services/accessToken` 만 만들고 읽는다 — `jwt.sign/verify(JWT_SECRET)` 를 새로 쓰지 않는다.
+- 끊기는 `services/deviceRevoke` 만. 접속 토큰·소켓·Q Note 가 같이 끊긴다(Q Note 는 `/api/internal/session-cut`).
+- **중요한 일을 하는 새 라우트에는 `stepUp.guard(req, why)` 를 건다**(가드 `stepup` 의 문 목록에 한 줄). why 를 늘리면 `common:stepUp.why.*` ko/en 과 `StepUpDialog` 의 WHYS 도 같이.
+- 화면은 403 을 스스로 풀지 않는다 — `apiFetch` 가 창을 띄우고 원래 요청을 다시 보낸다. 창을 닫으면 `step_up_cancelled` 가 온다. 403 을 «비밀번호 틀림» 으로 읽는 화면은 이 code 를 먼저 본다.
+- 비밀번호·이메일을 바꾸거나 끊은 응답의 `token` 은 `adoptAccessToken` 으로 바꿔 낀다(옛 토큰은 닫혔다).
+- 켜진 사람 판정은 서버 `accountSecurityFlag.isOnFor` · 화면 `user.account_security`.
+- 회귀 `node dev-backend/scripts/check-account-security.js` · `--suite accountsecurity`(둘 다 따로 띄운 서버).
+
 ## 이메일 6자리 코드 로그인 (2026-12-16 · 설계 `docs/EMAIL_CODE_LOGIN_DESIGN.md` · Fable 설계 FIX 6건)
 > Irene: *"비번 쓰는 방식 말고 이메일로 … 코드를 보내는 방식"* → «권고대로»(코드 방식 · 추가만 · 비번·구글·애플 유지 · 링크 아님 · 패스키는 다음).
 - 판정은 `services/loginCode.js` 한 곳, 라우트 `routes/auth_login_code.js`(`/api/auth/login-code/request|verify`), 세션은 `issueLoginSession(method:'email_code')`. 표 `login_codes`(원문 저장 0).

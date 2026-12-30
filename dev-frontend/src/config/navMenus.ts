@@ -35,7 +35,7 @@ export interface NavMenuEntry {
    *  'payroll' 은 켜져 있고 **급여 관리자**(owner + 지정 담당자 — can_manage_payroll)일 때만 보인다. */
   /** 'payroll_self' = 기능이 켜져 있으면 누구나(본인 급여명세서) — 관리자 술어 없음 */
   /** 'attendance' = 근태·휴가 기능이 켜져 있을 때만(기본 켜짐 — utils/workspaceModules.attendanceOn) */
-  module?: 'payroll' | 'payroll_self' | 'attendance';
+  module?: 'payroll' | 'payroll_self' | 'attendance' | 'account_security';
 }
 
 /** 섹션 헤더 i18n 키 (layout ns) */
@@ -124,6 +124,8 @@ export const WORKSPACE_MENUS: NavMenuEntry[] = [
 
   { key: 'me-profile', to: '/profile', labelKey: 'user.profile', section: 'account', roles: 'any' },
   // 내 명함 — 계정 것(워크스페이스 데이터 아님, docs/BUSINESS_CARD_DESIGN.md). 고객 계정은 «내 계정» 칸 자체가 좁아 owner/member 만.
+  // 보안 — 켜진 사람만(서버 services/accountSecurityFlag · docs/ACCOUNT_SECURITY_DESIGN.md)
+  { key: 'me-security', to: '/profile/security', labelKey: 'nav.mySecurity', section: 'account', roles: 'any', module: 'account_security' },
   { key: 'me-cards', to: '/me/cards', labelKey: 'nav.myCards', section: 'account', roles: ['owner', 'member'] },
   { key: 'me-integrations', to: '/profile/integrations', labelKey: 'nav.myIntegrations', section: 'account', roles: ['owner', 'member'] },
   { key: 'me-mail-accounts', to: '/business/settings/mail-accounts?scope=personal', labelKey: 'nav.myMailAccounts', section: 'account', roles: ['owner', 'member'] },
@@ -194,6 +196,8 @@ export function visibleNavMenus(opts: {
   modules?: { payroll?: boolean; attendance?: boolean } | null;
   /** 급여 관리자(GET /api/auth/me 의 can_manage_payroll) */
   canManagePayroll?: boolean;
+  /** «보안» 이 켜진 사람(GET /api/auth/me 의 account_security) */
+  accountSecurity?: boolean;
 }): NavMenuEntry[] {
   // #424 — 워크스페이스 admin 은 멤버 메뉴를 그대로 본다 + roles 에 'admin' 이 명시된 관리 메뉴도 본다.
   const role = (opts.businessRole || null) as NavRole | null;
@@ -201,6 +205,7 @@ export function visibleNavMenus(opts: {
     if (m.permKey && opts.menuLevels && opts.menuLevels[m.permKey] === 'none') return false;
     if (m.module === 'payroll' && !(opts.modules?.payroll && opts.canManagePayroll)) return false;
     if (m.module === 'payroll_self' && !opts.modules?.payroll) return false;
+    if (m.module === 'account_security' && !opts.accountSecurity) return false;
     if (m.module === 'attendance' && !attendanceOn(opts.modules)) return false;
     // App Store 3.1.3(f) — 앱 안에서는 «구독 플랜» 메뉴를 두지 않는다(2026-11-29 Fable 판정 가). 직접 주소는 App.tsx 가 돌려보낸다
     if (m.key === 'ws-plan' && isNativeApp()) return false;
@@ -379,6 +384,7 @@ export function workspaceSwitchLanding(currentPath: string, target: {
   menuLevels?: MenuLevels;
   modules?: { payroll?: boolean; attendance?: boolean } | null;
   canManagePayroll?: boolean;
+  accountSecurity?: boolean;
 }, fallback = '/talk', remembered?: string | null): string {
   const visible = visibleNavMenus({ ...target, scope: 'workspace' });
   const isVisible = (m: NavMenuEntry | null) => !!m && visible.some((v) => v.key === m.key);

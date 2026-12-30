@@ -6,7 +6,7 @@
 // Phase 1 — read/list + 옛 OAuth 연결 (Google 로그인) display.
 // Phase 2~: 개인 Google Calendar / Gmail / Drive 직접 등록 (옛 OAuth 인프라 재사용 + owner_scope='user')
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { startAuthRedirect, startAuthPopup } from '../../services/oauth';
+import { startAuthPopup } from '../../services/oauth';
 import { usesSystemBrowserAuth } from '../../services/native';
 import styled from 'styled-components';
 import { Link, useNavigate } from 'react-router-dom';
@@ -19,7 +19,8 @@ import TrustNote from '../../components/Common/TrustNote';
 import { Section, SectionTitle, SectionSub, Empty, ConnList, ConnRow, ConnIcon, ConnInfo, ConnTitle, ConnSub, ConnMeta, ConnActions, DangerBtn } from './integrationStyles';
 import ConnectedAiAppsSection from './ConnectedAiAppsSection';
 import DevConnectSection from './DevConnectSection';
-import GoogleLinkNotice from './GoogleLinkNotice';
+import OauthLoginSection from './OauthLoginSection';
+import { ConnectGoogleBtn, GoogleIcon } from './GoogleConnectButton';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { useOauthPopupDone } from '../../hooks/useOauthPopupDone';
@@ -47,16 +48,6 @@ interface ExternalConnection {
 }
 
 type PermissionStatus = 'ok' | 'read_only' | 'insufficient' | 'error';
-
-interface OauthConnectionRow {
-  id: number;
-  provider: 'google' | 'microsoft' | 'apple';
-  email: string;
-  display_name: string | null;
-  picture: string | null;
-  connected_at: string;
-  last_used_at: string | null;
-}
 
 // 개인 메일 (EmailAccount owner_user_id=me) — 외부 연동 Phase 3
 interface PersonalMailRow {
@@ -90,15 +81,6 @@ const PROVIDER_ICON: Record<string, string> = {
 };
 
 // Google 4색 G 로고 (브랜드 가이드라인) — 연결 버튼 공통
-const GoogleIcon: React.FC = () => (
-  <GoogleG viewBox="0 0 18 18" aria-hidden="true">
-    <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/>
-    <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/>
-    <path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"/>
-    <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/>
-  </GoogleG>
-);
-
 /**
  * 권한 상태 뱃지 + 안내 + 재연결 CTA — 캘린더·Drive 카드 공용.
  *
@@ -146,12 +128,11 @@ const PermissionBadge: React.FC<{ status: PermissionStatus }> = ({ status }) => 
 const ProfileIntegrationsPage: React.FC = () => {
   const { t } = useTranslation('profile');
   const navigate = useNavigate();
-  const { formatDate, formatDateTime } = useTimeFormat();
+  const { formatDateTime } = useTimeFormat();
   const { user } = useAuth();
   const isClient = useIsClientHere();   // AI 앱 연결은 직원만(서버 canConnect) — 고객에게 빈 칸을 보이지 않는다(D124)
   const businessId = user?.business_id ? Number(user.business_id) : null;
   const [personalConns, setPersonalConns] = useState<ExternalConnection[]>([]);
-  const [oauthConns, setOauthConns] = useState<OauthConnectionRow[]>([]);
   const [personalMail, setPersonalMail] = useState<PersonalMailRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -159,13 +140,11 @@ const ProfileIntegrationsPage: React.FC = () => {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [r1, r2, r3] = await Promise.all([
+      const [r1, r3] = await Promise.all([
         apiFetch(`/api/me/external-connections${businessId ? `?business_id=${businessId}` : ''}`).then(r => r.json()),
-        apiFetch('/api/auth/oauth-connections').then(r => r.json()),
         businessId ? apiFetch(`/api/me/email-accounts?business_id=${businessId}`).then(r => r.json()) : Promise.resolve({ success: false }),
       ]);
       if (r1.success) setPersonalConns(r1.data);
-      if (r2.success) setOauthConns(r2.data);
       if (r3.success) setPersonalMail(r3.data);
     } catch (_) { /* skip */ } finally {
       setLoading(false);
@@ -175,49 +154,7 @@ const ProfileIntegrationsPage: React.FC = () => {
   useEffect(() => { load(); }, [load]);
 
   // 연결 해제는 묻고 한다(0-J) — 로그인 수단·파일 저장소가 끊긴다.
-  const [disconnectAsk, setDisconnectAsk] = useState<{ kind: 'oauth' | 'personal'; id: number; label: string } | null>(null);
-  const onDisconnectOauth = async (id: number) => {
-    setErrorMsg(null);
-    try {
-      const r = await apiFetch(`/api/auth/oauth-connections/${id}`, { method: 'DELETE' });
-      const j = await r.json();
-      if (!j.success) {
-        // backend 의 lockout 방어 메시지를 사용자 친화 한글로
-        const friendlyMap: Record<string, string> = {
-          cannot_remove_last_oauth_method_set_password_first:
-            t('integrations.disconnectLockoutWarn', { defaultValue: '비밀번호가 설정되지 않아 마지막 로그인 수단을 해제할 수 없어요. 먼저 프로필에서 비밀번호를 설정해주세요.' }) as string,
-        };
-        setErrorMsg(friendlyMap[j.message] || j.message || (t('integrations.disconnectFailed', { defaultValue: '해제 실패' }) as string));
-        return;
-      }
-      await load();
-    } catch (e) {
-      setErrorMsg((e as Error).message);
-    }
-  };
-
-  // N+75-C — Google 연결 시작 (Settings 에서 신규 추가). backend POST /initiate → auth_url 받아 같은 창 redirect.
-  const [connectBusy, setConnectBusy] = useState(false);
-  const onConnectGoogle = async () => {
-    if (connectBusy) return;
-    setConnectBusy(true);
-    setErrorMsg(null);
-    try {
-      const r = await apiFetch('/api/auth/oauth-connections/google/initiate', { method: 'POST' });
-      const j = await r.json();
-      if (!j.success || !j.data?.auth_url) {
-        setErrorMsg(j.message || (t('integrations.connectFailed', { defaultValue: 'Google 연결 시작 실패' }) as string));
-        setConnectBusy(false);
-        return;
-      }
-      // Google OAuth redirect — 웹은 같은 탭, 네이티브는 시스템 브라우저(§6.8). callback 완료 시 복귀.
-      startAuthRedirect(j.data.auth_url);
-    } catch (e) {
-      setErrorMsg((e as Error).message);
-      setConnectBusy(false);
-    }
-  };
-
+  const [disconnectAsk, setDisconnectAsk] = useState<{ id: number; label: string } | null>(null);
   // ── 개인 외부 자원 연결 (캘린더 등) — popup OAuth (owner_scope='user') ──
   const [connProvider, setConnProvider] = useState<string | null>(null);
   // «캘린더 목록 보기» 추가 권한은 components/Calendar/GoogleCalendarListConsent 가 묻는다(Q calendar 와 한 벌).
@@ -296,7 +233,7 @@ const ProfileIntegrationsPage: React.FC = () => {
     setErrorMsg(null);
     try {
       const r = await apiFetch(`/api/me/external-connections/${id}`, { method: 'DELETE' });
-      if (!r.ok) { const j = await r.json().catch(() => ({})); setErrorMsg(j?.message || (t('integrations.disconnectFailed', { defaultValue: '해제 실패' }) as string)); return; }  // 실패 표면화(onDisconnectOauth 미러)
+      if (!r.ok) { const j = await r.json().catch(() => ({})); setErrorMsg(j?.message || (t('integrations.disconnectFailed', { defaultValue: '해제 실패' }) as string)); return; }  // 실패 표면화(OauthLoginSection 미러)
       await load();
     } catch (e) { setErrorMsg((e as Error).message); }
   };
@@ -319,61 +256,11 @@ const ProfileIntegrationsPage: React.FC = () => {
         <TrustNote spot="integrations" />
       </IntroCard>
       {errorMsg && <ErrorBanner>{errorMsg}</ErrorBanner>}
-      {!loading && <GoogleLinkNotice hasGoogle={oauthConns.some(c => c.provider === 'google')} />}
 
-      {/* ─── 로그인 (OauthConnection) ─── */}
-      <Section>
-        <SectionTitle>{t('integrations.login', '로그인') as string}</SectionTitle>
-        <SectionSub>{t('integrations.loginSub', 'PlanQ 에 로그인할 때 사용하는 외부 계정') as string}</SectionSub>
-        {oauthConns.length === 0 ? (
-          <Empty>
-            <span>{t('integrations.loginEmpty2', { defaultValue: '연결된 로그인 계정이 없어요.' }) as string}</span>
-            <ConnectGoogleBtn type="button" onClick={onConnectGoogle} disabled={connectBusy}>
-              <GoogleG viewBox="0 0 18 18" aria-hidden="true">
-                <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/>
-                <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/>
-                <path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"/>
-                <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/>
-              </GoogleG>
-              {connectBusy
-                ? t('integrations.connectingGoogle', { defaultValue: '연결 중…' }) as string
-                : t('integrations.connectGoogle', { defaultValue: 'Google 계정 연결' }) as string}
-            </ConnectGoogleBtn>
-          </Empty>
-        ) : (
-          <ConnList>
-            {oauthConns.map(c => (
-              <ConnRow key={`oauth-${c.id}`}>
-                <ConnIcon>{c.provider === 'microsoft' ? '🪟' : '🔐'}</ConnIcon>
-                <ConnInfo>
-                  <ConnTitle>{c.provider === 'google' ? 'Google' : c.provider === 'apple' ? 'Apple' : 'Microsoft'}</ConnTitle>
-                  <ConnSub>{c.email}{c.display_name && ` · ${c.display_name}`}</ConnSub>
-                  <ConnMeta>{t('integrations.connectedAt', '연결: {{date}}', { date: formatDate(c.connected_at) }) as string}</ConnMeta>
-                </ConnInfo>
-                <ConnActions>
-                  <DangerBtn type="button" onClick={() => setDisconnectAsk({ kind: 'oauth', id: c.id, label: c.email || c.provider })}>
-                    {t('integrations.disconnect', '해제') as string}
-                  </DangerBtn>
-                </ConnActions>
-              </ConnRow>
-            ))}
-            {/* N+75-C — 추가 provider (Microsoft) 안내 + 같은 google 다른 계정 추가는 향후 */}
-            {!oauthConns.some(c => c.provider === 'google') && (
-              <ConnectGoogleBtn type="button" onClick={onConnectGoogle} disabled={connectBusy}>
-                <GoogleG viewBox="0 0 18 18" aria-hidden="true">
-                  <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/>
-                  <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/>
-                  <path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"/>
-                  <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/>
-                </GoogleG>
-                {connectBusy
-                  ? t('integrations.connectingGoogle', { defaultValue: '연결 중…' }) as string
-                  : t('integrations.connectGoogle', { defaultValue: 'Google 계정 연결' }) as string}
-              </ConnectGoogleBtn>
-            )}
-          </ConnList>
-        )}
-      </Section>
+      {/* ─── 로그인 (OauthConnection) ─── 켜진 사람은 «보안» 에서 바꾼다 */}
+      {user?.account_security
+        ? <Section><SectionTitle>{t('integrations.login', '로그인') as string}</SectionTitle><Link to="/profile/security">{t('security.moved')}</Link></Section>
+        : <OauthLoginSection />}
 
       {/* ─── 개인 캘린더 ─── */}
       <Section>
@@ -438,7 +325,7 @@ const ProfileIntegrationsPage: React.FC = () => {
                 </ConnInfo>
                 <ConnActions>
                   {c.permission_status && <PermissionBadge status={c.permission_status} />}
-                  <DangerBtn type="button" onClick={() => { if (typeof c.id === 'number') setDisconnectAsk({ kind: 'personal', id: c.id, label: c.account_email || c.provider }); }}>{t('integrations.disconnect', '해제') as string}</DangerBtn>
+                  <DangerBtn type="button" onClick={() => { if (typeof c.id === 'number') setDisconnectAsk({ id: c.id, label: c.account_email || c.provider }); }}>{t('integrations.disconnect', '해제') as string}</DangerBtn>
                 </ConnActions>
               </ConnRow>
             ))}
@@ -518,7 +405,7 @@ const ProfileIntegrationsPage: React.FC = () => {
                 </ConnInfo>
                 <ConnActions>
                   {c.permission_status && <PermissionBadge status={c.permission_status} />}
-                  <DangerBtn type="button" onClick={() => { if (typeof c.id === 'number') setDisconnectAsk({ kind: 'personal', id: c.id, label: c.account_email || c.provider }); }}>{t('integrations.disconnect', '해제') as string}</DangerBtn>
+                  <DangerBtn type="button" onClick={() => { if (typeof c.id === 'number') setDisconnectAsk({ id: c.id, label: c.account_email || c.provider }); }}>{t('integrations.disconnect', '해제') as string}</DangerBtn>
                 </ConnActions>
               </ConnRow>
             ))}
@@ -539,9 +426,7 @@ const ProfileIntegrationsPage: React.FC = () => {
       <ConfirmDialog
         isOpen={!!disconnectAsk}
         title={t('integrations.disconnectConfirmTitle', { defaultValue: '연결을 해제할까요?' }) as string}
-        message={(disconnectAsk?.kind === 'oauth'
-          ? t('integrations.disconnectConfirmLogin', { label: disconnectAsk?.label || '', defaultValue: '«{{label}}» 로 더 이상 로그인할 수 없습니다.' })
-          : t('integrations.disconnectConfirmPersonal', { label: disconnectAsk?.label || '', defaultValue: '«{{label}}» 연결이 끊깁니다. 다시 쓰려면 새로 연결해야 합니다.' })) as string}
+        message={t('integrations.disconnectConfirmPersonal', { label: disconnectAsk?.label || '', defaultValue: '«{{label}}» 연결이 끊깁니다. 다시 쓰려면 새로 연결해야 합니다.' }) as string}
         confirmText={t('integrations.disconnect', '해제') as string}
         cancelText={t('integrations.cancel', { defaultValue: '취소' }) as string}
         variant="danger"
@@ -549,8 +434,7 @@ const ProfileIntegrationsPage: React.FC = () => {
         onConfirm={() => {
           const a = disconnectAsk; setDisconnectAsk(null);
           if (!a) return;
-          if (a.kind === 'oauth') void onDisconnectOauth(a.id).catch(() => { /* 화면이 이미 이유를 보인다 */ });
-          else void onDisconnectPersonal(a.id);
+          void onDisconnectPersonal(a.id);
         }}
       />
     </PageShell>
@@ -607,26 +491,6 @@ const PermBadge = styled.span<{ $kind: 'ok' | 'warn' | 'bad' }>`
     : $kind === 'warn'
       ? 'background:#FFFBEB;color:#B45309;'
       : 'background:#FEF2F2;color:#B91C1C;'}
-`;
-// N+75-C — Google 연결 버튼 (Empty / ConnList 둘 다 사용). Google 브랜드 가이드라인 정합.
-const ConnectGoogleBtn = styled.button`
-  display: inline-flex; align-items: center; gap: 10px;
-  height: 40px; padding: 0 16px;
-  background: #FFFFFF; color: #1F1F1F;
-  border: 1px solid #DADCE0; border-radius: 8px;
-  font-size: 0.875rem; font-weight: 500;
-  cursor: pointer;
-  transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
-  &:hover:not(:disabled) {
-    background: #F8FAFC; border-color: #CBD5E1;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
-  }
-  &:disabled { opacity: 0.6; cursor: wait; }
-  &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 2px; }
-`;
-const GoogleG = styled.svg`
-  width: 16px; height: 16px;
-  flex-shrink: 0;
 `;
 const DividerBox = styled.div`
   margin-top: 24px; padding: 16px 18px;

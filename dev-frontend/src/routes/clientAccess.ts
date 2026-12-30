@@ -12,6 +12,6 @@ export const CLIENT_OPEN_PATHS = [
   '/talk', '/talk/:conversationId', '/tasks', '/tasks/:scope',
   '/projects', '/projects/p/:id', '/projects/:view', '/calendar',
   '/docs', '/docs/brief/:id', '/signatures/received', '/signatures/sent',
-  '/profile', '/bills',
+  '/profile', '/profile/security', '/bills',
   '/me/feedback',   // 고객도 문의를 남기고, 답 알림이 이 주소로 온다
 ];

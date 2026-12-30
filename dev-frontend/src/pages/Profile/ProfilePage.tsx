@@ -2,7 +2,7 @@ import { staffFetch } from '../../services/staffFetch';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import styled from 'styled-components';
 import { useTranslation, Trans } from 'react-i18next';
-import { useLocation } from 'react-router-dom';
+import { useLocation, Link } from 'react-router-dom';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import FontScaleSection from '../../components/Common/FontScaleSection';
 import { useAuth, apiFetch, apiUpload } from '../../contexts/AuthContext';
@@ -25,6 +25,7 @@ import { CheckIcon, XIcon } from '../../components/Common/Icons';
 import { useTimezones } from '../../hooks/useTimezones';
 import { InlineErrorBar } from '../../components/Common/ReportProblem';
 import EmailChangeModal from './EmailChangeModal';
+import SecondaryEmailManager from './SecondaryEmailManager';
 import { mapApiError } from '../../utils/apiError';
 import {
   cityFromTz,
@@ -507,11 +508,11 @@ export default function ProfilePage() {
           <FieldRow>
             <Label>{t('basic.secondaryEmail', '보조 이메일')}</Label>
             <FieldBody>
-              <SecondaryEmailManager
+              {user?.account_security ? <Link to="/profile/security" data-testid="profile-to-security">{t('security.moved')}</Link> : <SecondaryEmailManager
                 user={user as { id?: number; secondary_email?: string | null; secondary_email_verified_at?: string | null } | null}
                 updateUser={updateUser}
-              />
-              <Hint>{t('basic.secondaryEmailHint', '아이디·이메일을 잊었을 때 복구용. 인증된 이메일만 활성됩니다.')}</Hint>
+              />}
+              {!user?.account_security && <Hint>{t('basic.secondaryEmailHint', '아이디·이메일을 잊었을 때 복구용. 인증된 이메일만 활성됩니다.')}</Hint>}
             </FieldBody>
           </FieldRow>
 
@@ -1457,85 +1458,6 @@ export function UserTimezoneSection() {
         {saveErr === 'refs' && <InlineErrorBar message={t('timezone.saveFailed')} hideReport />}
       </Card>
 
-    </>
-  );
-}
-
-// 보조 이메일 관리자 — 추가/변경/제거 + 인증 상태
-function SecondaryEmailManager({
-  user,
-  updateUser,
-}: {
-  user: { id?: number; secondary_email?: string | null; secondary_email_verified_at?: string | null } | null;
-  updateUser?: (patch: Partial<User>) => void;
-}) {
-  const { t } = useTranslation('profile');
-  const [modalOpen, setModalOpen] = useState(false);
-  const [verifyOpen, setVerifyOpen] = useState(false);
-  const [removing, setRemoving] = useState(false);
-
-  const has = !!user?.secondary_email;
-  const verified = !!user?.secondary_email_verified_at;
-
-  const handleRemove = async () => {
-    if (!user?.id || removing) return;
-    setRemoving(true);
-    try {
-      const res = await apiFetch(`/api/users/${user.id}/secondary-email`, { method: 'DELETE' });
-      const data = await res.json();
-      if (res.ok && data.success && updateUser) {
-        updateUser({ secondary_email: null, secondary_email_verified_at: null } as Partial<User>);
-      }
-    } finally {
-      setRemoving(false);
-    }
-  };
-
-  const handleChanged = (newEmail: string) => {
-    if (updateUser) {
-      updateUser({ secondary_email: newEmail, secondary_email_verified_at: new Date().toISOString() } as Partial<User>);
-    }
-  };
-
-  return (
-    <>
-      <EmailRow>
-        <ReadOnly style={{ flex: 1 }}>{has ? user.secondary_email : t('basic.secondaryEmailEmpty', '등록되지 않음')}</ReadOnly>
-        {has && (verified
-          ? <VerifyBadge $ok>{t('basic.verified', '인증됨')}</VerifyBadge>
-          : <VerifyBadge>{t('basic.notVerified', '미인증')}</VerifyBadge>)}
-        {has && !verified && (
-          <SecondaryBtn type="button" onClick={() => setVerifyOpen(true)}>
-            {t('basic.emailVerify', '인증')}
-          </SecondaryBtn>
-        )}
-        <SecondaryBtn type="button" onClick={() => setModalOpen(true)}>
-          {has ? t('basic.emailChange', '변경') : t('basic.secondaryEmailAdd', '추가')}
-        </SecondaryBtn>
-        {has && (
-          <SecondaryBtn type="button" onClick={handleRemove} disabled={removing}>
-            {t('basic.secondaryEmailRemove', '제거')}
-          </SecondaryBtn>
-        )}
-      </EmailRow>
-      <EmailChangeModal
-        open={modalOpen}
-        userId={user?.id || ''}
-        currentEmail={user?.secondary_email || ''}
-        kind="secondary"
-        onClose={() => setModalOpen(false)}
-        onChanged={handleChanged}
-      />
-      <EmailChangeModal
-        open={verifyOpen}
-        userId={user?.id || ''}
-        currentEmail={user?.secondary_email || ''}
-        kind="verify-secondary"
-        onClose={() => setVerifyOpen(false)}
-        onChanged={() => {
-          if (updateUser) updateUser({ secondary_email_verified_at: new Date().toISOString() } as Partial<User>);
-        }}
-      />
     </>
   );
 }

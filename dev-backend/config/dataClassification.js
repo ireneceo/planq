@@ -71,6 +71,7 @@ const COLUMNS = {
   'agent_grants.prev_refresh_token_hash': hash('AI 앱 연결'),
   'api_tokens.token_hash': hash('API 토큰'),
   'refresh_tokens.token_hash': hash('로그인 유지'),
+  'account_security_tokens.token_hash': hash('sha256 — 보안 메일 링크(내가 아닙니다·이메일 되돌리기)와 대조 · 7일'),
   'widget_tokens.token_hash': hash('아이폰 위젯·폰 도착 확인'),
   'machine_keys.token_hash': hash('상황판 콘텐츠 공급 열쇠'),
   'guest_links.token_hash': hash('게스트 링크'),

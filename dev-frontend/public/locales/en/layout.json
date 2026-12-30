@@ -149,7 +149,8 @@
       "me-mail-accounts": "personal mail,my mail",
       "me-work-env": "my settings",
       "me-notifications": "notification,push",
-      "me-data": "my data,export"
+      "me-data": "my data,export",
+      "me-security": "security,password,devices,sign out,login history,backup email"
     },
     "attendance": "Attendance & leave",
     "attendanceAdmin": "Attendance",
@@ -293,7 +294,8 @@
       "today": "Today",
       "yesterday": "Yesterday",
       "earlier": "Earlier"
-    }
+    },
+    "mySecurity": "Security"
   },
   "user": {
     "profile": "My Profile",

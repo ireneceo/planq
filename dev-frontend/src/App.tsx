@@ -41,6 +41,7 @@ const BuildVersionGuard = lazyRetry(() => import('./components/Common/BuildVersi
 const WorkspaceSyncGuard = lazyRetry(() => import('./components/Common/WorkspaceSyncGuard'));
 // 브라우저 탭 고정(다른 워크스페이스 링크 — 이 탭만) 안내 한 줄 · utils/popout getPinKind 'tab'
 const PinnedTabBand = lazyRetry(() => import('./components/Common/PinnedTabBand'));
+const StepUpDialog = lazyRetry(() => import('./components/Common/StepUpDialog'));
 const AccountSyncGuard = lazyRetry(() => import('./components/Common/AccountSyncGuard'));
 const SignupSourceReporter = lazyRetry(() => import('./components/Common/SignupSourceReporter'));
 const MarketingTags = lazyRetry(() => import('./components/Landing/MarketingTags'));
@@ -75,6 +76,7 @@ import LeaveGate from './components/Tab/LeaveGate';
 const RegisterPage = lazyRetry(() => import('./pages/Register/RegisterPage'));
 const ForgotPasswordPage = lazyRetry(() => import('./pages/Login/ForgotPasswordPage'));
 const ResetPasswordPage = lazyRetry(() => import('./pages/Login/ResetPasswordPage'));
+const SecurityLinkPage = lazyRetry(() => import('./pages/Login/SecurityLinkPage'));
 const VerifyEmailPage = lazyRetry(() => import('./pages/Login/VerifyEmailPage'));
 const OAuthCallbackPage = lazyRetry(() => import('./pages/Login/OAuthCallbackPage'));
 const NativeReturnPage = lazyRetry(() => import('./pages/Login/NativeReturnPage'));
@@ -95,6 +97,7 @@ const NativeWikiBar = lazyRetry(() => import('./components/Layout/NativeWikiBar'
 const WikiPage = lazyRetry(() => import('./pages/Wiki/WikiPage'));
 const WikiArticlePage = lazyRetry(() => import('./pages/Wiki/WikiArticlePage'));
 const ProfilePage = lazyRetry(() => import('./pages/Profile/ProfilePage'));
+const ProfileSecurityPage = lazyRetry(() => import('./pages/Profile/ProfileSecurityPage'));
 const ProfileIntegrationsPage = lazyRetry(() => import('./pages/Profile/ProfileIntegrationsPage'));
 const MyWorkSettingsPage = lazyRetry(() => import('./pages/Profile/MyWorkSettingsPage'));
 const WorkspaceSettingsPage = lazyRetry(() => import('./pages/Settings/WorkspaceSettingsPage'));
@@ -352,6 +355,9 @@ function ShellApp() {
         <Route path="/r/:code" element={<ReferralLanding />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+        {/* 보안 메일의 한 번 쓰는 링크 — 여는 것만으로는 아무 일도 하지 않는다 */}
+        <Route path="/security-not-me/:token" element={<SecurityLinkPage kind="not-me" />} />
+        <Route path="/security-undo-email/:token" element={<SecurityLinkPage kind="undo-email" />} />
         <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
         {/* 앱 베타 받기 — 공개. 네이티브 앱 안에서는 의미가 없으므로(이미 앱이다) 마케팅 리다이렉트. */}
         {/* ★ 2026-09-07 — `/beta` 와 `/app` 이 **같은 일을 하는 두 페이지**였다.
@@ -654,6 +660,11 @@ function ShellApp() {
         <Route path="/profile" element={
           <ProtectedRoute>
             <MainLayout><ProfilePage /></MainLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/profile/security" element={
+          <ProtectedRoute>
+            <MainLayout><ProfileSecurityPage /></MainLayout>
           </ProtectedRoute>
         } />
         <Route path="/profile/integrations" element={
@@ -1135,6 +1146,8 @@ function App() {
       <Suspense fallback={null}><PinnedTabBand /></Suspense>
       {/* 한 기기 여러 계정 — 다른 창·알림이 계정을 바꾸면 이 창도 따라간다(docs/MULTI_ACCOUNT_DESIGN.md) */}
       <Suspense fallback={null}><AccountSyncGuard /></Suspense>
+      {/* 본인 확인 창 — 두 렌더 트리와 단독 화면(/connect 동의 등)이 같이 쓴다 */}
+      <Suspense fallback={null}><StepUpDialog /></Suspense>
       {/* 가입 출처 보고(로그인된 순간 한 번) — 같은 이유로 루트 한 곳 */}
       <Suspense fallback={null}><SignupSourceReporter /></Suspense>
       {/* 로그아웃 전 확인 — 범위를 골라야 저장되는 글이 남았을 때. 같은 이유로 **루트 한 곳**(두 렌더 트리 공통) */}

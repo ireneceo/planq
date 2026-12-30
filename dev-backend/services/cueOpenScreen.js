@@ -21,7 +21,7 @@ const SCREENS = {
   'stats-attendance': [A], 'stats-finance': [M, 'insights'], 'stats-entry': [M, 'insights'], 'stats-reports': [M, 'insights'],
   'ws-settings': [M], 'ws-plan': [O], 'ws-attendance-admin': [A], 'ws-activity': [A], 'ws-signatures': [A], 'ws-work-env': [M], 'ws-public-page': [M],
   'ws-permissions': [M], 'ws-billing': [O], 'ws-org': [O], 'ws-members': [O], 'ws-payroll': [O], 'ws-cue': [M], 'ws-company-mail': [M], 'ws-email': [O], 'ws-storage': [O], 'ws-backup': [O],
-  'me-profile': ['any'], 'me-cards': [M], 'me-integrations': [M], 'me-mail-accounts': [M], 'me-work-env': [M], 'me-notifications': ['any'], 'me-data': [M],
+  'me-profile': ['any'], 'me-security': ['any'], 'me-cards': [M], 'me-integrations': [M], 'me-mail-accounts': [M], 'me-work-env': [M], 'me-notifications': ['any'], 'me-data': [M],
 };
 // 별도 창(팝아웃) — 우하단 버튼과 같은 창. 직원에게만(그 버튼도 고객에게는 없다)
 const POPOUTS = { popout_task: 'qtask', popout_talk: 'qtalk', popout_note: 'qnote', popout_mail: 'qmail' };
@@ -46,6 +46,7 @@ async function check(businessId, userId, target) {
   if (lv && lv.role === 'ai') return 'hidden';
   const role = lv ? lv.role : 'client';   // 여기까지 온 비멤버는 고객뿐이다(/help 가 워크스페이스 접근을 이미 봤다)
   if (pop) return lv && lv.menus[POPOUTS[target]] !== 'none' ? 'ok' : 'hidden';
+  if (target === 'me-security' && !(await require('./accountSecurityFlag').isOnFor(userId))) return 'unknown';   // 메뉴도 켜진 사람에게만 있다
   const [roles, perm] = SCREENS[target];
   if (roles !== 'any' && !roles.includes(role) && !(role === 'admin' && roles.includes('member'))) return 'hidden';
   return perm && lv && lv.menus[perm] === 'none' ? 'hidden' : 'ok';

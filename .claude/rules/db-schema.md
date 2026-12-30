@@ -218,3 +218,6 @@ surface `drawer`(Q helper) / `talk`·`mail`(우측 패널 — 대상마다 1개,
 - `businesses.first_request` ENUM(pending·done·skipped) NULL — 첫날 3단계. 새 워크스페이스만 pending, 옛 것은 NULL 그대로. `task_sources` 붙여 넣은 부탁의 원문(task_id UNIQUE · business_id · kind · text · created_by, FK CASCADE). 마이그레이션 `migrate-first-request.js`(배포 슬롯).
 - `task_pending_assigns` 초대를 수락하면 넘길 할 일(task_id UNIQUE · member_id=초대 행 · created_by, FK CASCADE). `tasks` 에 칸을 더하지 않는다. 마이그레이션 `migrate-task-pending-assigns.js`(배포 슬롯).
 - `businesses.tax_country` CHAR(2) NULL — 사업자등록(세무 등록)을 한 나라(2026-12-30). NULL = 모름 = 한국 기준. 유효한 한국 사업자번호가 있는 곳만 KR 로 채움. 고객 쪽은 `clients.country`(기본 KR). 마이그레이션 `migrate-business-tax-country.js`.
+
+## 계정 보안 (2026-12-30 · `docs/ACCOUNT_SECURITY_DESIGN.md`)
+- `login_devices` 로그인한 기기(user_id × browser_id × client_kind · revoked_at · step_up_at · alerted_at). 접속 주소는 넣지 않는다. `account_security_tokens` 보안 메일의 한 번 쓰는 링크(token_hash 만). `step_up_attempts` 본인 확인 오답 세기. `refresh_tokens`·푸시·위젯 행에 `login_device_id`.

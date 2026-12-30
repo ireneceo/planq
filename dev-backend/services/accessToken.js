@@ -75,6 +75,7 @@ function verifyAccess(token) {
   return decoded;
 }
 
+// cronalive-exempt: 사람·기기 단위 로그인 끊기 목록이다 — 워크스페이스 데이터가 아니다
 /** 서버 시작 때 — 방금(토큰 수명 안) 끊긴 것을 표에서 다시 읽는다. */
 async function boot() {
   const { Op } = require('sequelize');

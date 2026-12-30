@@ -389,6 +389,8 @@ const LoginPage: React.FC = () => {
       invalid_or_expired_code: t('login.oauthErr.expired', { defaultValue: '로그인 링크가 만료됐어요. 다시 시도해 주세요.' }) as string,
       account_unavailable: t('login.oauthErr.unavailable', { defaultValue: '사용할 수 없는 계정입니다. 관리자에게 문의해 주세요.' }) as string,
       account_suspended: t('login.oauthErr.unavailable', { defaultValue: '사용할 수 없는 계정입니다. 관리자에게 문의해 주세요.' }) as string,
+      not_linked: t('login.oauthErr.notLinked') as string,
+      device_revoked: t('login.oauthErr.deviceRevoked') as string,
       native_exchange: t('login.oauthErr.nativeExchange', { defaultValue: '앱으로 로그인 정보를 넘기지 못했어요. 다시 시도해 주세요.' }) as string,
       invalid_request: t('login.oauthErr.generic', { defaultValue: 'Google 로그인을 마치지 못했어요. 다시 시도해 주세요.' }) as string,
     };
@@ -400,6 +402,7 @@ const LoginPage: React.FC = () => {
       apple_not_configured: t('login.oauthErr.appleOff', { defaultValue: 'Apple 로그인이 아직 준비되지 않았어요. 다른 방법으로 로그인해 주세요.' }) as string,
       invalid_state: known.invalid_state,
       account_suspended: known.account_suspended,
+      not_linked: known.not_linked,
     };
     const genericMsg = isApple
       ? t('login.oauthErr.appleGeneric', { defaultValue: 'Apple 로그인을 마치지 못했어요. 다시 시도해 주세요.' }) as string

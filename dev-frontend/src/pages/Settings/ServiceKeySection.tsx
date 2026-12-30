@@ -6,7 +6,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../../contexts/AuthContext';
+import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import DetailDrawer from '../../components/Common/DetailDrawer';
 import ActionButton from '../../components/Common/ActionButton';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
@@ -34,6 +34,7 @@ const ServiceKeySection: React.FC<{ businessId: number }> = ({ businessId }) => 
   const [copied, setCopied] = useState(false);
   const [revokeAsk, setRevokeAsk] = useState(false);
 
+  const stepUp = !!useAuth().user?.account_security;   // 본인 확인 창이 따로 묻는다 — 비밀번호 칸을 그리지 않는다
   const load = useCallback(async () => {
     try {
       const res = await apiFetch(`/api/agent/service-key/${businessId}`);
@@ -50,7 +51,7 @@ const ServiceKeySection: React.FC<{ businessId: number }> = ({ businessId }) => 
   };
 
   const issue = async () => {
-    if (!password || submitting) return;
+    if ((!stepUp && !password) || submitting) return;
     setSubmitting(true); setError(null);
     try {
       const res = await apiFetch(`/api/agent/service-key/${businessId}`, {
@@ -59,7 +60,7 @@ const ServiceKeySection: React.FC<{ businessId: number }> = ({ businessId }) => 
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j.success) {
         const code = j?.code || j?.message;
-        setError(code === 'invalid_password' ? t('serviceKey.errWrongPassword')
+        setError(code === 'step_up_cancelled' ? j.message : code === 'invalid_password' ? t('serviceKey.errWrongPassword')
           : code === 'oauth_otp_required' ? t('serviceKey.errOauthOnly')
             : res.status === 429 ? t('serviceKey.errTooMany') : t('serviceKey.errGeneric'));
         return;
@@ -121,16 +122,16 @@ const ServiceKeySection: React.FC<{ businessId: number }> = ({ businessId }) => 
             <>
               <Note>{t('serviceKey.scopeNote')}</Note>
               {st.active && <Note>{t('serviceKey.reissueNote')}</Note>}
-              <FieldLabel htmlFor="service-key-password">{t('serviceKey.password')}</FieldLabel>
+              {!stepUp && <FieldLabel htmlFor="service-key-password">{t('serviceKey.password')}</FieldLabel>}
               {/* draft-exempt: 비밀번호 — 민감 입력은 초안에 남기지 않는다 */}
-              <Input
+              {!stepUp && <Input
                 id="service-key-password"
                 data-testid="service-key-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
-              />
+              />}
               {error && <ErrText role="alert">{error}</ErrText>}
             </>
           )}
@@ -146,7 +147,7 @@ const ServiceKeySection: React.FC<{ businessId: number }> = ({ businessId }) => 
           ) : (
             <>
               <ActionButton tone="secondary" onClick={close} disabled={submitting}>{t('serviceKey.cancel')}</ActionButton>
-              <ActionButton tone="primary" data-testid="service-key-issue-submit" onClick={issue} disabled={!password || submitting} loading={submitting}>
+              <ActionButton tone="primary" data-testid="service-key-issue-submit" onClick={issue} disabled={(!stepUp && !password) || submitting} loading={submitting}>
                 {st.active ? t('serviceKey.reissue') : t('serviceKey.issue')}
               </ActionButton>
             </>

@@ -28,7 +28,7 @@ export function useWorkspaceSwitchTo() {
         businessRole: u.business_role || target.role,
         menuLevels: u.menu_levels,
         modules: u.modules,
-        canManagePayroll: u.can_manage_payroll,
+        canManagePayroll: u.can_manage_payroll, accountSecurity: u.account_security,
       }, '/talk', remembered);
       // 확정 착지를 남긴다(후보가 새 워크스페이스에서 안 보이는 메뉴였으면 여기서 /talk 등으로 고쳐진다)
       rememberWorkspacePath(target.business_id, landing);

@@ -146,6 +146,8 @@ function initRetentionCron() {
       // 끝난 로그인 기록(refresh_tokens) 90일 — LOGIN_RECORD_PURGE_APPLY=1 일 때만 지운다(기본 세기만)
       try { console.log('[login-record purge]', JSON.stringify(await require('./loginRecordPurge').runLoginRecordPurge())); }
       catch (e) { console.warn('[login-record purge] failed', e.message); }
+      try { console.log('[login-device purge]', JSON.stringify(await require('./loginDevicePurge').runLoginDevicePurge())); }
+      catch (e) { console.warn('[login-device purge] failed', e.message); }
       schedule();
     }, ms);
   };

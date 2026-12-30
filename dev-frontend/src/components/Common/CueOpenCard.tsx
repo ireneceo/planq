@@ -17,7 +17,7 @@ export default function CueOpenCard({ target, autoAt, onOpen }: Props) {
   const tool = CUE_POPOUTS[target];
   const menu = tool ? null : cueMenuTarget(target, {
     businessRole: user?.business_role, isPlatformAdmin: user?.platform_role === 'platform_admin',
-    menuLevels: user?.menu_levels, modules: user?.modules, canManagePayroll: user?.can_manage_payroll,
+    menuLevels: user?.menu_levels, modules: user?.modules, canManagePayroll: user?.can_manage_payroll, accountSecurity: user?.account_security,
   });
   const open = () => {
     if (tool) setState(openCuePopout(tool) ? 'opened' : 'blocked');

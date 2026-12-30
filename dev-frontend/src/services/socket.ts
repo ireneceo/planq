@@ -71,6 +71,13 @@ function ensureSocket(): Socket | null {
       s.connect();
     }, delay);
   });
+  // 서버가 끊은 소켓은 스스로 다시 붙지 않는다 — 다른 기기에서 이 기기를 로그아웃했거나(→ /me 가 401 → 로그인 화면),
+  //   이 사람의 접속 토큰만 새로 바뀐 경우(→ 새 토큰으로 다시 붙는다).
+  s.on('disconnect', async (reason) => {
+    if (reason !== 'io server disconnect') return;
+    const r = await apiFetch('/api/auth/me').catch(() => null);
+    if (r?.ok && socket === s && !s.connected && getAccessToken()) s.connect();
+  });
   // 최초 connect + 재연결 시 활성 room 전부 재join (서버 auto-join 과 이중 보장, 멱등).
   let everConnected = false;
   s.on('connect', () => {
