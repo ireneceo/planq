@@ -25,6 +25,8 @@ async function run() {
       for (const [from, sel] of [['워크스페이스 표', '[data-testid^="us-ws-row-"]'], ['오늘 접속한 사람', '[data-testid="us-today"] button[data-testid^="us-today-row"]']]) {
         await page.goto(`${b.BASE}/admin/usage-stats`, { waitUntil: 'domcontentloaded' }).catch(() => null);
         await page.waitForSelector('[data-testid^="us-ws-row-"]', { timeout: 25000 }).catch(() => null);
+        // 오늘 접속한 사람은 따로 불러온다 — 안 기다리면 «0명» 미측정으로 지나간다
+        if (from !== '워크스페이스 표') await page.waitForSelector(sel, { timeout: 15000 }).catch(() => null);
         await b.sleep(1500);
         await b.dismissBlockers(page).catch(() => null);
         const rows = await page.$$(sel);
