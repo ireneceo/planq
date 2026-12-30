@@ -3506,6 +3506,7 @@
 - ① 알림 두 장(50dfabcf3): 다른 워크스페이스 채팅 한 건이 «○○ 의 메시지»(message:new) + «워크스페이스 · Q Talk · 새 메시지»(notification:new) 두 카드. emitConvWide 가 user: 방(워크스페이스 무관)으로 보내 다른 워크스페이스 메시지도 message:new 로 왔다. → 페이로드에 business_id · 토스터 message:new 는 다른 워크스페이스면 버림. 실소켓: ws6 member1 에게 ws3 메시지 → message:new business_id=3 + notification:new 1건.
 - ② 입력 중 표시(ccf7445c8): `services/chatTyping`(서버) · `pages/QTalk/ChatTyping`(화면 훅 2 + 표시) · 소켓 `conversation:typing`/`:stop`. 고객방은 고객도 직원 입력 중을 본다(요청 «왓츠앱처럼»). 소켓 11/11 · 두 브라우저 3폭 24/24.
 - ③ Cue 파일 업로드·파일 보고 답·문서/파일 넣기: AI 쓰기 표면·사용자 파일→LLM 입력면이라 Fable 설계 먼저 → 대기열 앞으로(정찰 계획 `.claude/plans/qmxcq6cqd.md`, 결정 D1~D4 포함).
+  - 2026-12-30 다시 꺼냄 확인: 방 ee55775e 가 같은 날 `fda301789` 로 끝냄(Fable 설계 DESIGN-FIX 반영 · `docs/CUE_FILE_ATTACH_DESIGN.md`) — Cue 입력줄 클립·끌어놓기·붙여넣기(5개) · 파일 보고 답(`services/cueFiles`) · 폴더·업무·문서에 넣기/문서 만들기 쓰기 카드. 지금 코드에 그대로 있음. 이 방 남은 일 없음.
 - 남은 것: 고객으로만 참여한 «남의 워크스페이스» 대화(conv: 방 직접)는 business_id 가 없어 ①의 두 장이 남을 수 있음(드묾) · 게스트 링크 채팅은 입력 중 없음(소켓 없음) · 대화 목록 미리보기 «입력 중…» 없음(열린 방만).
 - 운영 반영: 다음 배포 때(백엔드 재시작 필요 · 스키마 없음).
 
