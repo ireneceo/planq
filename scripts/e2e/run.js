@@ -260,6 +260,7 @@ const SUITES = {
   publicscroll: () => require('./canary-public-scroll'),   // 공개 페이지 이동 스크롤(2026-12-25) — 새 화면 맨 위·뒤로 보던 자리·#항목 3폭 (PSCROLL_CONTROL=1 대조군)
   landinggnb: () => require('./canary-landing-gnb'),   // 랜딩 상단 메뉴 정리(2026-10-12 Fable) — 메뉴 5·리소스·문의 버튼·시트·소개 순서 4폭 (LGNB_CONTROL=1 대조군)
   landingreveal: () => require('./canary-landing-reveal'),   // 공개 페이지 스크롤 등장 구역 — 긴 목록·전 페이지 3폭 (2026-12-22 /insights 빈 화면) (LRV_CONTROL=1 대조군)
+  landingtype: () => require('./canary-landing-type'),   // 공개 페이지 글자 크기 = landingType.ts 기준값만 · 넘침 · 같은 줄 카드 높이 3폭 ko/en (LTYPE_CONTROL=1 대조군, 2026-12-30)
   landingoverlay: () => require('./canary-landing-overlay'),   // 랜딩 폰·태블릿 펼침 메뉴 ↔ 동의 띠·설정 창·Q helper 순서(2026-12-17) 4폭 (LOV_CONTROL=1 대조군)
   mailviewers: () => require('./canary-mailviewers'),   // 공용 메일함 «볼 수 있는 사람» 3폭·확인창 수·실시간 (2026-12-19) (MV_CONTROL=1 대조군)
   quicknav: () => require('./canary-quicknav'),   // 사이드바 «빠른 이동» 즐겨찾기 줄 6폭 (2026-12-19) (QN_CONTROL=1 대조군)
