@@ -504,6 +504,7 @@ const SUITES = {
   chatattachentity: () => require('./canary-chat-attach-entity'),   // 채팅 «+» 업무·일정 첨부(이미 있는 것을 골라 카드로) · 옛 «추가» 없음 · 데스크탑 카드 0→1 (2026-12-09)
   chatattachremove: () => require('./canary-chat-attach-remove'),   // 채팅 첨부 하나씩·모두 삭제(3폭 · 남의 창 실시간 · 남의 글 × 없음) + 새 대화 참여자 1명 이상(운영 «탁부장님 1:1» 2026-12-14)
   chatphotopick: () => require('./canary-chat-photo-pick'),   // 채팅 «+» 사진 찍기·고르기 바로 열림(폰·태블릿) · 고객 파일 바로 · 데스크탑 종전 시트 (2026-12-23)
+  photosource: () => require('./canary-photo-source'),   // 문의·피드백 큰 사진 줄여 담기 · 안드로이드 앱 명함·Cue 에서 사진 찍기(옛 앱·폰 브라우저 대조) (2026-12-30)
   chatplusstay: () => require('./canary-chat-plus-stay'),   // 채팅 «+» 메뉴가 저절로 안 닫힘(방 뜨자마자·새 메시지) · 사람이 굴리면 닫힘 · 행 메뉴 대조 3폭 (2026-12-29)
   timelineticks: () => require('./canary-timeline-ticks'),   // 프로젝트 타임라인 달 이름 겹침 0 · 막대=세로선 4폭+창 줄이기 (2026-12-29)
   qnoteleft: () => require('./canary-qnote-textleft'),   // 노트 녹취 글의 왼쪽 시작 자리 고정(말하는 중·확정·이름·질문 카드) 3폭 · 실제 말소리(STT 30초) (2026-12-29)
