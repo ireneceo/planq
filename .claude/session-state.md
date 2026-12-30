@@ -28,7 +28,8 @@
 ### ✅ 메일함 끄기·다시 켜기 · 책임자 안내 (방 02f11efb · 2026-12-30 · [Opus] · Fable 안 씀 — 되돌릴 수 있고 기계로 잼 · fb#485 · D152)
 - 규칙 `services/mailAccountPower.js` · 화면 `MailPowerSection`·`MailNoAccount` · 회귀 `scripts/checks/mail-power.js` 16건 · 화면 세 폭 통과. 운영 반영은 다음 배포 때
 - 안 바꾼 것: 새 메일 **알림**은 책임자를 정해도 볼 수 있는 사람 모두에게 간다(사람별 «받지 않음» 으로 끔)
-- 고객 답글(fb#485) 초안은 방 보고에 있음 — 운영에 «다시 켜기» 가 나간 뒤 보낸다. 아직 안 보냄
+- **나중에 — fb#485 완료 답장 · 197334a0b 가 운영에 나가면** (Irene 12-30 «배포 뒤 이 글 그대로 보내 주세요» — 다시 묻지 않는다). 상황판 «완료 답장·닫기» 일이 보낸다(한 번만 · 보내기 전에 지금 답글·상태·고객 새 글 읽기).
+  글은 `docs/feedback/fb485-replies-1.json`(반영중) → `-2.json`(완료) 순서로 `scripts/feedback-reply.js` 시험 실행 → `--apply`. 글자를 바꾸지 않는다
 
 ### 답 기다림 — lab 글 끝맺음을 이 모양으로 업무 글 57편에 넣어도 될까요? (방 73225b50 · 2026-12-30 · [Opus] · 문구 검토 [Fable])
 - 끝난 것(D151): 규칙 `docs/marketing/lab/README.md` · 날짜와 원고 검사 `scripts/content-supply/lab.js`(금요일 보고가 부름) · lab 원고 2편 1,200자 이상 · planq.kr → lab 링크 표식(다음 배포)
