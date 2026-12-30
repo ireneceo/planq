@@ -1,0 +1,47 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}body{font-family:Pretendard,'Noto Sans KR','Noto Sans CJK KR',sans-serif;background:#EEF2F6;color:#0F172A;font-size:14px;line-height:1.5;word-break:keep-all}
+.wrap{padding:28px;display:grid;gap:24px;grid-template-columns:1fr 1fr;width:1280px;align-items:start}
+.cap{font-weight:700;font-size:15px;margin:0 0 8px}.cap b{color:#0F766E}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;overflow:hidden}
+.hd{padding:14px 18px;border-bottom:1px solid #E2E8F0;font-weight:700;font-size:16px}
+.bd{padding:16px 18px}.ft{padding:12px 18px;border-top:1px solid #E2E8F0;display:flex;justify-content:flex-end;gap:8px}
+.btn{border:1px solid #CBD5E1;border-radius:8px;padding:8px 14px;font-weight:600;font-size:13px;background:#fff;white-space:nowrap;display:inline-block}.pri{background:#14B8A6;border-color:#14B8A6;color:#fff}
+.file{display:flex;gap:10px;align-items:center;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:10px 12px;margin-bottom:14px}
+.ic{width:32px;height:32px;border-radius:6px;color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;flex-shrink:0}.d{background:#3B82F6}.p{background:#DC2626}.x{background:#15803D}.g{background:#94A3B8}
+.nm{font-weight:600;min-width:0}.sub{color:#64748B;font-size:12px}
+.q{font-weight:700;margin:4px 0 8px}
+.opt{display:flex;gap:10px;border:1px solid #E2E8F0;border-radius:10px;padding:11px 12px;margin-bottom:8px}.on{border-color:#14B8A6;background:#F0FDFA}
+.r{width:18px;height:18px;border:2px solid #94A3B8;border-radius:50%;flex-shrink:0;margin-top:2px}.on .r{border:5px solid #14B8A6}
+.opt b{display:block}.note{font-size:12px;color:#64748B;margin-top:6px}
+.row{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid #F1F5F9}.row:last-child{border:0}.row>.t{flex:1;min-width:0}
+.tag{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;background:#F0FDFA;color:#0F766E;border:1px solid #99F6E4;margin-left:6px;white-space:nowrap}.tag.k{background:#F8FAFC;color:#475569;border-color:#E2E8F0}
+.pv{background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:18px;display:grid;gap:8px}.pv i{display:block;height:8px;background:#CBD5E1;border-radius:4px}
+.warn{color:#B45309}.full{grid-column:1/-1}
+.phone{padding:20px;display:flex;gap:20px;width:1230px;align-items:flex-start}.ph{width:375px}.ph .card{min-height:690px;display:flex;flex-direction:column}.ph .bd{flex:1}.ph .btn{min-height:44px;display:grid;place-items:center}.ph .ft .btn{flex:1}.ph .row{flex-wrap:wrap}.ph .row>.t{flex:0 0 calc(100% - 42px)}.ph .row .btn{margin-left:42px;min-height:40px}
+</style><body><script>
+const F=(c,l,n,s)=>`<div class="file"><div class="ic ${c}">${l}</div><div><div class="nm">${n}</div><div class="sub">${s}</div></div></div>`;
+const O=(on,b,s)=>`<div class="opt ${on?'on':''}"><div class="r"></div><div><b>${b}</b><span class="sub">${s}</span></div></div>`;
+const ft=`<div class="ft"><span class="btn">취소</span><span class="btn pri">붙이기</span></div>`;
+const how=on=>`<div class="q">이 파일을 어떻게 붙일까요?</div>`+O(on,'원본 연결','원본은 드라이브에 그대로 있습니다. 구글에서 고치면 여기에도 새 내용이 보입니다. PlanQ 저장공간을 쓰지 않습니다.')+O(!on,'지금 내용 보관','지금 내용을 PlanQ 에 따로 남깁니다. 원본을 고쳐도 바뀌지 않습니다.');
+const A=`<div class="card"><div class="hd">회사 Drive 에서 붙이기</div><div class="bd">${F('d','문서','봄 캠페인 기획안','구글 문서 · 구글에서 고친 날 12월 30일 14:20')}${how(1)}
+<div class="q" style="margin-top:14px">누가 볼 수 있나요?</div>${O(1,'프로젝트 «봄 캠페인» 팀원 6명','PlanQ 안에서 내용을 볼 수 있습니다.')}${O(0,'구글에서 권한이 있는 사람만','다른 사람에게는 이름과 날짜만 보입니다.')}
+<div class="note">구글 공유 상태: 주인 외 1명<br>PlanQ 는 구글 드라이브의 공유 설정을 바꾸지 않습니다.</div></div>${ft}</div>`;
+const B=`<div class="card"><div class="hd">회사 Drive 에서 붙이기</div><div class="bd">${F('p','PDF','견적서 최종.pdf','PDF · 구글에서 고친 날 12월 26일 13:57')}${how(0)}
+<div class="note">이 대화방에는 고객이 있습니다. «원본 연결» 을 고르면 고객에게는 이름과 날짜만 보입니다.</div></div>${ft}</div>`;
+const R=(c,l,n,t,s,b)=>`<div class="row"><div class="ic ${c}">${l}</div><div class="t"><div class="nm">${n}${t}</div><div class="sub">${s}</div></div>${b?`<span class="btn">${b}</span>`:''}</div>`;
+const L='<span class="tag">원본 연결</span>',K='<span class="tag k">12월 26일 내용 보관</span>';
+const C=`<div class="card"><div class="hd">프로젝트 파일</div><div class="bd" style="padding-top:4px;padding-bottom:4px">
+${R('d','문서','봄 캠페인 기획안',L,'구글에서 고친 날 12월 30일 14:20 · 붙인 뒤 고쳐짐','Google 에서 열기')}
+${R('x','엑셀','광고비 정리.xlsx',L,'구글에서 고친 날 12월 29일 18:05','Google 에서 열기')}
+${R('p','PDF','계약서 서명본.pdf',K,'1.2 MB · 원본을 고쳐도 바뀌지 않음','내려받기')}
+${R('g','PDF','지난 회의 자료.pdf',L,'<span class="warn">원본이 구글 드라이브 휴지통에 있습니다. 거기서 되살리면 다시 보입니다.</span>','Google 에서 열기')}
+${R('g','문서','옛 기획안',L,'<span class="warn">원본이 지워졌거나 공유가 풀려 더 읽을 수 없습니다. 이름만 남아 있습니다.</span>','연결 지우기')}</div></div>`;
+const pv='<div class="pv"><i style="width:55%;height:13px"></i><i></i><i style="width:92%"></i><i style="width:96%"></i><i style="width:70%"></i></div>';
+const H='<div class="note" style="margin:0 0 10px">원본은 드라이브에 그대로 있습니다 · 구글에서 고친 날 12월 30일 14:20</div>';
+const D=`<div class="card"><div class="hd">봄 캠페인 기획안${L}</div><div class="bd">${H}${pv}</div><div class="ft"><span class="btn">Google 에서 열기</span></div></div>`;
+const E=`<div class="card"><div class="hd">봄 캠페인 기획안${L}</div><div class="bd">${H}<div class="pv" style="text-align:center;padding:30px 18px">구글에서 권한이 있는 사람만 볼 수 있습니다.</div></div><div class="ft"><span class="btn">Google 에서 열기</span></div></div>`;
+const c=(n,t,h)=>`<div><p class="cap"><b>${n}</b> ${t}</p>${h}</div>`;
+document.body.innerHTML=location.hash=='#phone'
+?`<div class="phone"><div class="ph">${c(1,'붙일 때 (팀 자리)',A)}</div><div class="ph">${c(2,'고객이 있는 대화방',B)}</div><div class="ph">${c(3,'붙은 뒤 목록',C)}</div></div>`
+:`<div class="wrap">${c(1,'붙일 때 — 프로젝트·업무·문서',A)}${c(2,'붙일 때 — 고객이 있는 대화방',B)}<div class="full">${c(3,'붙은 뒤 목록 — 휴지통·끊김 표시까지',C)}</div>${c(4,'열었을 때 — 볼 수 있는 팀원',D)}${c(5,'열었을 때 — 구글 권한이 있어야 하는 경우',E)}</div>`;
+</script></body></html>
