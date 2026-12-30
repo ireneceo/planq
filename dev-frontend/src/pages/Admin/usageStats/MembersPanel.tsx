@@ -26,7 +26,7 @@ interface Member {
 }
 interface Data {
   business_id: number; name: string | null; created_at: string; deleted: boolean; days: number; since: string; invites_pending: number;
-  menu_keys: string[]; menu_tracking_from: string; menu_tracking_on: boolean; ai_work_from: string; active_time_from: string; members: Member[];
+  menu_keys: string[]; menu_tracking_from: string; menu_tracking_on: boolean; menu_recorded_days: number; ai_work_from: string; active_time_from: string; members: Member[];
 }
 
 const COLS = 'minmax(0, 1.6fr) 56px 56px 84px minmax(0, 1fr) 84px 56px 56px';
@@ -131,7 +131,7 @@ export default function MembersPanel({ businessId, days, online, onClose }: { bu
           )}
 
           <MenuTitle>{t('usageStats.members.menuTitle')}</MenuTitle>
-          <Hint>{data.menu_tracking_on ? t('usageStats.members.menuHint') : t('usageStats.members.menuHintBefore', { date: data.menu_tracking_from })}</Hint>
+          <Hint data-testid="us-menu-hint">{data.menu_tracking_on ? t('usageStats.members.menuHint', { recorded: data.menu_recorded_days, days: data.days, from: data.menu_tracking_from }) : t('usageStats.members.menuHintBefore', { date: data.menu_tracking_from })}</Hint>
           {data.members.length > 0 && (
             <Scroll data-testid="us-menu-grid">
               <Grid $cols={data.menu_keys.length}>
@@ -139,7 +139,12 @@ export default function MembersPanel({ businessId, days, online, onClose }: { bu
                 {data.menu_keys.map((k) => <GridHead key={k} title={t(`usageStats.menu.${k}`) as string}>{t(`usageStats.menu.${k}`)}</GridHead>)}
                 {data.members.map((m) => [
                   <GridName key={`n${m.user_id}`} title={m.name || ''}>{m.name || t('usageStats.members.noName', { id: m.user_id })}</GridName>,
-                  ...data.menu_keys.map((k) => <GridCell key={`${m.user_id}-${k}`}>{cell(m.menus[k], data.menu_tracking_on)}</GridCell>),
+                  ...data.menu_keys.map((k) => (
+                    <GridCell key={`${m.user_id}-${k}`}
+                      title={data.menu_tracking_on && m.menus[k]?.allowed ? t('usageStats.members.menuCellTitle', { used: m.menus[k].days, recorded: data.menu_recorded_days, opens: m.menus[k].opens }) as string : undefined}>
+                      {cell(m.menus[k], data.menu_tracking_on)}
+                    </GridCell>
+                  )),
                 ])}
               </Grid>
             </Scroll>

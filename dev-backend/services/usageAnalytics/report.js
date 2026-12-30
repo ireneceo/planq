@@ -28,6 +28,10 @@ const ymd = (d) => d.toISOString().slice(0, 10);
 // 창의 끝 — 워크스페이스 시간대 날짜는 UTC 보다 최대 하루 앞선다(Asia/Seoul +9h). 미래 날짜 줄(시험 데이터)이 섞이지 않게 막는다.
 const untilOf = (now) => ymd(new Date(now.getTime() + DAY));
 // 창의 시작 — 서울 날짜 «오늘» 에서 (days−1)일 전(usage_date 는 워크스페이스 시간대 날짜 · trend 와 같은 끝). UTC 로 자르면 한국 00~09시에 하루가 밀린다.
+const menuRecordedDays = (since, today) => {
+  const from = since > MENU_TRACKING_FROM ? since : MENU_TRACKING_FROM;
+  return Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1);
+};
 const sinceOf = (now, days) => addDays(localDate(now, 'Asia/Seoul'), -(days - 1));
 
 /** 통째로 빼는 워크스페이스 — 요금 면제뿐. 값은 화면 꼬리표 까닭 */
@@ -215,6 +219,8 @@ async function workspaceMembers(businessId, { days = 30, now = new Date() } = {}
     business_id: biz, name: b.brand_name || b.name || null, created_at: b.created_at, deleted: !!b.deleted_at, days, since,
     invites_pending: num(pending[0] && pending[0].n),
     menu_keys: MENU_KEYS, menu_tracking_from: MENU_TRACKING_FROM, menu_tracking_on: ymd(now) >= MENU_TRACKING_FROM,
+    // 기간 안에서 메뉴를 기록한 날 수 — 칸 «연 날» 의 분모(시행일 직후 30일 창이 «0 = 안 씀» 으로 보이지 않게 · Fable 비차단 4단계)
+    menu_recorded_days: menuRecordedDays(since, localDate(now, 'Asia/Seoul')),
     active_time_from: ACTIVE_TIME_FROM,
     members, ai: aiSummary(ai), ai_work_from: AI_WORK_FROM,
   };
@@ -301,4 +307,4 @@ async function aiOverview({ days = 30, now = new Date() } = {}) {
   };
 }
 
-module.exports = { workspaceTable, workspaceMembers, funnel, aiOverview, aiSummary, rate, excludedMap, adminUserIds, visitScope };
+module.exports = { menuRecordedDays, workspaceTable, workspaceMembers, funnel, aiOverview, aiSummary, rate, excludedMap, adminUserIds, visitScope };
