@@ -138,6 +138,10 @@ async function purgeRest(businessId) {
     if (M.CueTurn) await M.CueTurn.destroy({ where, transaction: t });
     if (M.CueThread) await M.CueThread.destroy({ where, transaction: t });
 
+    // 붙여 넣은 부탁의 원문(고객의 말) · 초대 수락을 기다리던 맡기기 — soft 삭제라 FK CASCADE 가 안 돈다(docs/FIRST_DAY_DESIGN.md)
+    if (M.TaskSource) await M.TaskSource.destroy({ where, transaction: t });
+    if (M.TaskPendingAssign) await M.TaskPendingAssign.destroy({ where, transaction: t });
+
     // 업무 사건 기록(work_events) — 판단 재료일 뿐 증빙이 아니다. 워크스페이스와 같이 지운다(Phase 2 ① D2).
     if (M.WorkEvent) await M.WorkEvent.destroy({ where, transaction: t });
     // 사용 통계 — 워크스페이스 단위 표지(user_id 0)는 남긴다(흐름 통계 분모 · docs/ADMIN_USAGE_ANALYTICS_DESIGN.md 차단 7)

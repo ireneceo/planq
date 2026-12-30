@@ -57,6 +57,8 @@ async function createWorkspace(userId, { name, brand_name_en = null, lang = 'ko'
     cue_mode: 'auto', cue_paused: false,
     // 세팅 초안 첫 화면 — 새 워크스페이스만 pending(옛 곳은 NULL = 안 뜸). docs/WORKSPACE_SETUP_DRAFT_DESIGN.md
     setup_prompt: 'pending',
+    // 첫날 3단계(/first) — 새 워크스페이스만 pending. 이 값이 있으면 /setup 은 저절로 안 뜨고 대시보드 카드로(docs/FIRST_DAY_DESIGN.md §3)
+    first_request: 'pending',
     ...(validTimeZone(timezone) ? { timezone: validTimeZone(timezone) } : {}),
     // 청구서(Q Bill) 기본값 — 구독 통화와 같은 «해외» 술어(언어 ko·시간대 Asia/Seoul → 원화·부가세 10%, 아니면 USD·세금 없음).
     //   시간대가 안 오면 모델 기본값 Asia/Seoul → 원화(지금과 같은 결과). 2026-12-09 Fable 설계 · services/invoiceDefaults

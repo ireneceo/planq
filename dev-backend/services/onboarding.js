@@ -97,7 +97,7 @@ async function getOnboardingState({ businessId, userId }) {
   if (!membership || !PERSONAL_ROLES.has(membership.role)) return null;
   const isManager = ELIGIBLE_ROLES.has(membership.role);
 
-  const business = await Business.findByPk(bizId, { attributes: ['id', 'onboarding_dismissed_at', 'setup_prompt'] });
+  const business = await Business.findByPk(bizId, { attributes: ['id', 'onboarding_dismissed_at', 'setup_prompt', 'first_request'] });
   if (!business) return null;
 
   const meSteps = await personalSetup(userId, bizId);
@@ -133,6 +133,7 @@ async function getOnboardingState({ businessId, userId }) {
   const stages = await getAdoptionStages({ businessId: bizId, userId, role: membership.role });
   stages.dismissed = !!dismissedAt && dismissedAt.getTime() > STAGES_RELEASED_AT;
 
+  const isOwner = await require('./payrollAccess').isOwnerOf(userId, bizId);
   return {
     dismissed: isManager ? !!business.onboarding_dismissed_at : true,
     done_count: legacySteps.filter((s) => s.done).length,
@@ -142,7 +143,10 @@ async function getOnboardingState({ businessId, userId }) {
     stages,
     // 세팅 초안을 «나중에» 로 미룬 대표에게만 — 만들면 setup_prompt='done' 이라 저절로 사라진다(옛 워크스페이스 NULL 은 안 뜬다)
     //   대표 판정은 routes/setup_draft.js 와 같은 함수
-    setup_draft: business.setup_prompt === 'skipped' && await require('./payrollAccess').isOwnerOf(userId, bizId),
+    //   새 워크스페이스(first_request 있음)는 /setup 이 저절로 안 뜨므로 pending 도 여기서 연다(docs/FIRST_DAY_DESIGN.md §3)
+    setup_draft: isOwner && (business.setup_prompt === 'skipped' || (business.setup_prompt === 'pending' && !!business.first_request)),
+    // «첫 부탁 넣기» — «나중에» 를 누른 대표가 다시 들어오는 문. 다른 길로 업무를 만들었으면 사라진다.
+    first_request: isOwner && ['pending', 'skipped'].includes(await require('./firstRequest').state(bizId)),
   };
 }
 

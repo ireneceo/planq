@@ -2118,5 +2118,34 @@
       "cue_needs_content": "There is nothing to summarize yet. Add a task description first.",
       "cue_needs_conversation": "This task has no linked conversation, so a reply cannot be drafted."
     }
+  },
+  "receivedSource": {
+    "title": "Original message",
+    "delete": "Delete original",
+    "failed": "Couldn't delete it. Please try again shortly.",
+    "confirmTitle": "Delete the original message?",
+    "confirmBody": "The task stays. Only the pasted text is deleted, and this can't be undone."
+  },
+  "delegate": {
+    "open": "Hand off by email",
+    "ask": "Who should do this? Just type their email and they can see this task right away",
+    "placeholder": "Teammate's email",
+    "go": "Hand off",
+    "waiting": "This moves to {{email}} once they accept the invitation",
+    "ended": "The invitation to {{email}} has expired. Please hand it off again.",
+    "confirmTitle": "Send the invitation email?",
+    "confirmBody": "To: {{email}}\nWorkspace: {{workspace}}\nTask: {{task}}\n\nThis adds 1 member (now {{members}}).",
+    "taskMore": "{{title}} and {{n}} more",
+    "confirmSend": "Send",
+    "err": {
+      "invalid": "Please check the email address.",
+      "ownerOnly": "Only the workspace owner can invite a new teammate.",
+      "expired": "The invitation to this address has expired. Remove it on the Members page, then hand it off again.",
+      "closed": "A finished task can't be handed off.",
+      "tooMany": "You can hand off up to 20 tasks to one person at a time.",
+      "quota": "There are no seats left to invite anyone.",
+      "rate": "Please try again in a moment.",
+      "failed": "Couldn't hand it off. Please try again shortly."
+    }
   }
 }

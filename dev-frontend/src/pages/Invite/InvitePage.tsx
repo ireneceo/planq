@@ -22,6 +22,9 @@ interface InviteInfo {
   contact_name?: string | null;
   contact_email?: string | null;
   role?: string;
+  /** 맡긴 할 일 — 건수와 가장 이른 마감만 온다(제목은 수락 뒤에) */
+  task_count?: number;
+  task_due?: string | null;
 }
 
 // 이 화면이 직접 사람 말로 바꾸는 코드 — 공용 매퍼로 보내면 «처리 중 오류 (…)» 가 된다.
@@ -182,6 +185,12 @@ const InvitePage: React.FC = () => {
         {info.client_company && <CompanyName>{info.client_company}</CompanyName>}
         {info.company_name && <CompanyName>{info.company_name}</CompanyName>}
         {info.contact_name && <ContactInfo>{info.contact_name} {info.contact_email ? `(${info.contact_email})` : ''}</ContactInfo>}
+
+        {!!info.task_count && (
+          <Message data-testid="invite-handed">
+            {t('invite.handed', { count: info.task_count })}{info.task_due && <> {t('invite.handedDue', { date: info.task_due.replace(/-/g, '.') })}</>}
+          </Message>
+        )}
 
         {user && emailMismatch ? (
           <>

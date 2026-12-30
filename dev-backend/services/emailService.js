@@ -571,7 +571,18 @@ const INVITE_MAIL_TEXT_EN = {
   subjectClient: (inviter, ctx) => `${inviter || 'Someone'} invited you${ctx ? ` to ${ctx}` : ''}`,
 };
 
-function inviteEmailHtml({ workspaceName, inviterName, targetName, kind, contextName, inviteUrl, message, lang, partner }) {
+// 맡긴 할 일 — 건수와 마감만. 받는 사람은 아직 멤버가 아니고 메일은 전달된다 — 제목·고객사 이름을 싣지 않는다(docs/FIRST_DAY_DESIGN.md §4)
+function handedLine(handed, en) {
+  const n = Number(handed?.task_count) || 0;
+  if (!n) return '';
+  const due = /^\d{4}-\d{2}-\d{2}$/.test(handed.task_due || '') ? handed.task_due : null;
+  const text = en
+    ? `${n === 1 ? '1 task is' : `${n} tasks are`} waiting for you.${due ? ` Due ${due}.` : ''}`
+    : `할 일 ${n}건을 맡겼습니다.${due ? ` 마감은 ${due.replace(/-/g, '.')}입니다.` : ''}`;
+  return `<div style="font-size:15px;line-height:1.7;color:#0F172A;margin-bottom:8px;">${text}</div>`;
+}
+
+function inviteEmailHtml({ workspaceName, inviterName, targetName, kind, contextName, inviteUrl, message, lang, partner, handed }) {
   if (mailLang(lang) === 'en') {
     const E = INVITE_MAIL_TEXT_EN;
     const bodyEn = `
@@ -579,6 +590,7 @@ function inviteEmailHtml({ workspaceName, inviterName, targetName, kind, context
     <div style="font-size:15px;line-height:1.7;color:#0F172A;margin-bottom:8px;">
       ${E.lead(inviterName, workspaceName, E.role(kind, contextName, partner))}
     </div>
+    ${handedLine(handed, true)}
     ${quoteBlock(normalizeInviteMessage(message))}
     <div style="margin-top:20px;text-align:center;">
       ${ctaButton(inviteUrl, E.cta)}
@@ -599,6 +611,7 @@ function inviteEmailHtml({ workspaceName, inviterName, targetName, kind, context
     <div style="font-size:15px;line-height:1.7;color:#0F172A;margin-bottom:8px;">
       <b>${escapeHtml(inviterName || '')}</b> 님이 <b>${escapeHtml(workspaceName || '')}</b> 워크스페이스${roleLine}
     </div>
+    ${handedLine(handed, false)}
     ${quoteBlock(normalizeInviteMessage(message))}
     <div style="margin-top:20px;text-align:center;">
       ${ctaButton(inviteUrl, '초대 수락하기')}
@@ -626,7 +639,7 @@ async function resolveRecipientLang({ email, businessId }) {
   return 'ko';
 }
 
-async function sendInviteEmail({ to, workspaceName, inviterName, targetName, kind, contextName, token, fromName, replyTo, message, lang, businessId, partner = false }) {
+async function sendInviteEmail({ to, workspaceName, inviterName, targetName, kind, contextName, token, fromName, replyTo, message, lang, businessId, partner = false, handed = null }) {
   if (!to) return false;
   if (!lang) lang = await resolveRecipientLang({ email: to, businessId });
   const inviteUrl = `${APP_URL}/invite/${token}`;
@@ -638,7 +651,7 @@ async function sendInviteEmail({ to, workspaceName, inviterName, targetName, kin
     : (en ? INVITE_MAIL_TEXT_EN.subjectClient(inviterName, contextName) : `${inviterName || ''}님이 ${contextName ? `${contextName} 에 ` : ''}초대했습니다`);
   return sendEmail({
     to, subject,
-    html: inviteEmailHtml({ workspaceName, inviterName, targetName, kind, contextName, inviteUrl, message, lang, partner }),
+    html: inviteEmailHtml({ workspaceName, inviterName, targetName, kind, contextName, inviteUrl, message, lang, partner, handed }),
     ...(member ? {} : { fromName, replyTo }),
     template: 'invite', relatedEntityType: 'invite_token',
   });

@@ -30,6 +30,7 @@ const KINDS = {
   'task.status_changed': ['event', 'round'],
   'task.assignee_changed': ['to_user_id'],
   'task.due_changed': [],
+  'task.assignee_opened': [],   // 맡은 사람이 상세를 처음 열어 본 때(남이 만든 업무만) — 첫날 재기의 «열어 본 때»
   'task.output_submitted': ['round'],
   'task.review_decided': ['decision', 'round'],
   'task.deleted': [],

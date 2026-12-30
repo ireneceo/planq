@@ -1,0 +1,45 @@
+{
+  "step": "{{n}} / 3",
+  "later": "Later",
+  "next": "Next",
+  "back": "Back",
+  "loading": "Loading",
+  "loadFailed": "Couldn't load this. Please try again shortly.",
+  "retry": "Try again",
+  "goDashboard": "Go to dashboard",
+  "saveFailed": "Couldn't save. Please try again shortly.",
+  "title": "Shall we start with just one client?",
+  "desc": "Pick one that asked you for something today.",
+  "s1": {
+    "title": "Type the client's name",
+    "required": "Please type the client's name."
+  },
+  "s2": {
+    "title": "Paste what that client recently asked for, word for word",
+    "example": "e.g. \"Please change the banner text to this, by Friday\"",
+    "privacy": "Please remove what other people said before pasting. Only the text of the requests you add is kept with the task.",
+    "required": "Please paste the request.",
+    "reading": "Reading"
+  },
+  "s3": {
+    "title": "Who will do it, and by when?",
+    "task": "Task",
+    "who": "Assignee",
+    "when": "Due",
+    "me": "Me ({{name}})",
+    "noDue": "Pick a date",
+    "unread": "We couldn't turn this into a task. Please type the task in a few words.",
+    "titleRequired": "Please type the task.",
+    "drop": "Remove this task",
+    "save": "Add as task"
+  },
+  "done": {
+    "title": "Your first request is now a task. Your whole team can see it.",
+    "invite": "Hand it to a teammate",
+    "client": "Send your client a link",
+    "clientHint": "You don't have to",
+    "task": "See the task",
+    "assigned": "Handed off to {{email}}.",
+    "waiting": "We invited {{email}}. Once they accept, they'll see this task right away."
+  }
+}

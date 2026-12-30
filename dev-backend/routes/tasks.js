@@ -427,14 +427,14 @@ router.post('/ai-create', authenticateToken, aiCreateModeLimiter, async (req, re
     //   미리보기까지 만들고 확정에서 막히면 기다린 시간·비용을 다 버린다.
     {
       const { countEnumeratedItems, MAX_CONFIRM_CANDIDATES } = require('../services/aiTaskPlanner');
-      const listed = String(mode || '') === 'routine' ? 0 : countEnumeratedItems(prompt);
+      const listed = ['routine', 'paste'].includes(String(mode || '')) ? 0 : countEnumeratedItems(prompt);
       if (listed > MAX_CONFIRM_CANDIDATES) {
         return res.status(400).json({ success: false, message: 'too_many_items', max: MAX_CONFIRM_CANDIDATES, got: listed });
       }
     }
 
     // #354 — 모드 화이트리스트. 모르는 값은 조용히 낙하시키지 않고 **거절**한다.
-    const AI_MODES = ['quick', 'routine'];
+    const AI_MODES = ['quick', 'routine', 'paste'];
     const effectiveMode = mode == null || mode === '' ? null : (AI_MODES.includes(String(mode)) ? String(mode) : undefined);
     if (effectiveMode === undefined) return errorResponse(res, 'unknown_mode', 400);
     // 루틴 설계는 영역(워크스트림)을 만들어 배치하는 일이라 프로젝트 없이는 성립하지 않는다.
@@ -482,6 +482,15 @@ router.post('/ai-create', authenticateToken, aiCreateModeLimiter, async (req, re
         role: m.role || '',
       }))
       .filter(m => m.name.trim());   // 이름 없는 후보는 고를 수도, 보여줄 수도 없다
+
+    // 붙여 넣은 부탁(부탁 하나 = 할 일 하나) — 분해와 규칙이 반대라 따로 간다(services/taskPaste · docs/FIRST_DAY_DESIGN.md §5)
+    if (effectiveMode === 'paste') {
+      if (bm && ['client', 'ai'].includes(bm.role)) return errorResponse(res, 'forbidden — members only', 403);
+      return successResponse(res, await require('../services/taskPaste').planFromPaste({
+        text: prompt, businessId: Number(business_id), userId: req.user.id, members,
+        todayLocal: todayInTz(await getWorkspaceTz(business_id)), language: language || (req.user.language === 'en' ? 'en' : 'ko'),
+      }));
+    }
 
     // ★ business_id 를 WHERE 에 반드시 건다. findByPk 만 쓰면 **다른 워크스페이스의 프로젝트
     //   이름·설명이 그대로 LLM 프롬프트에 실린다** — 클라이언트가 보낸 id 를 믿은 셈이라
@@ -733,6 +742,10 @@ router.post('/ai-create/confirm', authenticateToken, async (req, res, next) => {
       return errorResponse(res, 'forbidden — members only', 403);
     }
 
+    // 붙여 넣기 확정 — 고객은 후보마다 고른다. 남의 고객이 하나라도 섞이면 만들기 전에 끊는다.
+    const isPasteConfirm = String(confirmMode || '') === 'paste';
+    if (isPasteConfirm && !(await require('../services/taskPaste').clientsBelong(candidates, business_id))) return errorResponse(res, 'client_not_found', 404);
+
     // 컨텍스트 연결 — 채팅/메일 작업대에서 등록하면 그 대화·스레드에 붙는다 (안 붙으면 그 자리 리스트에 안 보인다).
     //   클라이언트가 보낸 id 를 믿지 않는다 — 이 워크스페이스 소유인지 재검증하고, 메일이면 고객도 상속.
     let ctxFields = {};
@@ -940,6 +953,7 @@ router.post('/ai-create/confirm', authenticateToken, async (req, res, next) => {
         businessId: business_id,
         projectId: project_id || null,
         ...ctxFields,
+        ...(isPasteConfirm && Number(c.client_id) ? { clientId: Number(c.client_id) } : {}),
         title,
         description: mergedDescription,
         // ★ `|| req.user.id` 를 두면 **항상 명시값**이 되어 프로젝트 기본담당자 체인이
@@ -971,7 +985,7 @@ router.post('/ai-create/confirm', authenticateToken, async (req, res, next) => {
         priorityLevel: c.priority || null,
         // 출처 표시 전용(권한·전이 무관) — «말하듯 써서 AI 로 등록» 했는지 팀 적응 단계가 읽는다
         //   (docs/TEAM_ADOPTION_STAGES_DESIGN.md). 화면 배지는 cue/agent 만 그려 이 값은 보이지 않는다.
-        createdVia: 'ai_draft',
+        createdVia: isPasteConfirm ? 'paste' : 'ai_draft',
         // 템플릿에서 온 디테일(본문·주요·분류·공개 범위) — 없으면 종전과 같다(templateDetails.candidateTaskFields).
         ...templateDetails.candidateTaskFields(c, project_id),
       }, {
@@ -986,6 +1000,13 @@ router.post('/ai-create/confirm', authenticateToken, async (req, res, next) => {
           ? result.code.replace('cannot_assign:', 'assignee_not_assignable:')
           : result.code;
         return errorResponse(res, code, result.http || 400);
+      }
+
+      // 받은 원문 — 그 부탁의 구간만 따로 둔다. 원문을 못 남겨도 업무는 남는다(응답에 말한다).
+      let sourceFailed = false;
+      if (isPasteConfirm && c.source_excerpt) {
+        try { await require('../services/taskSource').saveSource({ taskId: result.data.task.id, businessId: Number(business_id), userId: req.user.id, text: c.source_excerpt }); }
+        catch (e) { sourceFailed = true; console.warn('[ai-create/confirm] task source', e.message); }
       }
 
       // #237 — 완료로 추가. **행동 계층 complete() 를 지난다** (createTask 에 status:'completed' 를
@@ -1008,6 +1029,7 @@ router.post('/ai-create/confirm', authenticateToken, async (req, res, next) => {
       const fullJson = full.toJSON();
       await applyMemberDisplayName([fullJson], business_id, ['assignee', 'requester']);
       if (completedSkipped) fullJson.completed_skipped = completedSkipped;
+      if (sourceFailed) fullJson.source_failed = true;
       created.push(fullJson);
 
       // #353 ④ — 후보 순번 → 실제 업무 id. 링크는 전 후보 생성 후 한 번에 건다.
@@ -1075,6 +1097,9 @@ router.post('/ai-create/confirm', authenticateToken, async (req, res, next) => {
         }
       } catch (e) { console.warn('[ai-create/confirm] template usage', e.message); }
     }
+
+    // 첫날 3단계 — 첫 부탁이 할 일이 됐다(새 워크스페이스에서만 바뀐다 · services/firstRequest)
+    if (created.length) await require('../services/firstRequest').markDone(Number(business_id)).catch((e) => console.warn('[first_request]', e.message));
 
     // #354 — 착지 결과를 전부 실어 보낸다. 모달이 "영역 3개 만들고 2개는 기존 것 재사용, 업무 16건,
     //   링크 12건" 을 그대로 보여줄 수 있어야 부분 성공도 사용자가 읽을 수 있다.
@@ -2134,6 +2159,8 @@ router.get('/:id/detail', authenticateToken, async (req, res, next) => {
     // 고객에게는 내부 라우트 노출 안 함 (serializeTaskForClient 이전이지만 isClient 가드).
     if (!scope.isClient) {
       json.source_ref = await buildSourceRef(task, req.user.id);
+      json.received_source = await require('../services/taskSource').sourceForDetail(task, req.user.id, scope);   // 붙여 넣은 부탁의 원문 — 직원 상세에만
+      json.pending_assign = await require('../services/taskPendingAssign').forTask(task);   // 초대 수락을 기다리는 사람 — 직원 상세에만
       // 이어지는 업무 — 칩 값·앞/다음 수(흐름 줄은 GET /:id/baton 이 따로 그린다)
       await require('../services/taskBaton/state').attachBatonStates([json], { businessId: task.business_id, viewer: { userId: req.user.id, platformRole: req.user.platform_role } });
     }

@@ -19,7 +19,7 @@ const FIRST_RUN_MS = 60_000;
 const DISMISS_KEY = 'planq_desktop_notify_band_dismissed_at';
 const DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
 // 로그인·가입 화면 등에서는 묻지 않는다(앱 화면에 들어온 뒤)
-const NOT_APP_RE = /^\/(login|register|signup|forgot|reset|verify|oauth|invite|welcome|dev-login)(\/|$)/;
+const NOT_APP_RE = /^\/(login|register|signup|forgot|reset|verify|oauth|invite|welcome|first|dev-login)(\/|$)/;
 
 const dismissedRecently = () => {
   try { const v = Number(localStorage.getItem(DISMISS_KEY)); return !!v && Date.now() - v < DISMISS_MS; } catch { return false; }   // storage-ok: OS 알림 허락은 앱(이 컴퓨터) 단위 — 계정과 무관

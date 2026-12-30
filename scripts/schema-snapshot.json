@@ -1,5 +1,5 @@
 {
-  "_generated": "2026-12-29",
+  "_generated": "2026-12-30",
   "_db": "planq_dev_db",
   "_note": "스키마 변경 후 `node scripts/dump-schema.js` 로 갱신할 것. guard-invariants schemacol 이 읽는다.",
   "tables": {
@@ -661,7 +661,8 @@
       "admin_discount_until",
       "admin_discount_note",
       "admin_discount_set_by",
-      "admin_discount_set_at"
+      "admin_discount_set_at",
+      "first_request"
     ],
     "calendar_categories": [
       "id",
@@ -2522,6 +2523,15 @@
       "created_at",
       "updated_at"
     ],
+    "link_suggest_dismissals": [
+      "id",
+      "business_id",
+      "source_type",
+      "source_id",
+      "client_id",
+      "dismissed_by",
+      "created_at"
+    ],
     "login_codes": [
       "id",
       "user_id",
@@ -2865,6 +2875,15 @@
       "created_at",
       "updated_at"
     ],
+    "onboarding_events": [
+      "id",
+      "user_id",
+      "business_id",
+      "kind",
+      "surface",
+      "meta",
+      "created_at"
+    ],
     "ops_capacity_log": [
       "id",
       "snapshot_at",
@@ -3168,6 +3187,15 @@
       "sort_order",
       "created_at",
       "updated_at"
+    ],
+    "post_clients": [
+      "id",
+      "business_id",
+      "post_id",
+      "client_id",
+      "created_by",
+      "via",
+      "created_at"
     ],
     "post_comments": [
       "id",
@@ -4154,6 +4182,14 @@
       "created_at",
       "updated_at"
     ],
+    "task_pending_assigns": [
+      "id",
+      "business_id",
+      "task_id",
+      "member_id",
+      "created_by",
+      "created_at"
+    ],
     "task_reviewers": [
       "id",
       "task_id",
@@ -4167,6 +4203,15 @@
       "added_by_user_id",
       "created_at",
       "updated_at"
+    ],
+    "task_sources": [
+      "id",
+      "task_id",
+      "business_id",
+      "kind",
+      "text",
+      "created_by",
+      "created_at"
     ],
     "task_status_history": [
       "id",

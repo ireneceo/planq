@@ -12,17 +12,13 @@
 - 개발 설정: dev `.env` 두 값 = 워크스페이스 7 · 사용자 15, 워크스페이스 7 의 예약 켜짐(되돌리지 않음 — 개발 화면에서 시간 고르기가 보이게)
 - 남은 작은 것(Fable 비차단): 신청 이메일이 초대·관리자 계정과 같으면 막힌 단계 계산에서 «가입함» 으로 센다
 
-### 답 기다림: 개발서버에 새 표 하나를 만들고 «동료에게 맡기기» 를 이어서 만들까요? (방 eb5147a6 · 2026-12-30 · [Opus])
-- 무엇: C단계(동료 이메일만 적어 할 일 맡기기 = 초대) 시작 명령 — 개발 DB 새 표 `task_pending_assigns` + 서버 코드 + 개발서버 재시작. 운영 DB·운영 배포·실제 메일 발송은 들어 있지 않다
-- 왜: 실행 허락 창에서 답을 못 받아 실행 안 함. 파일·표 하나도 안 들어갔다(확인함)
-- 답이 «이어서» 면: `docs/FIRST_DAY_DESIGN.md` 4절대로 C 구현(초안 코드 = 이 방 대화 기록의 마지막 Bash) → 시험 → Fable 완료 검증 1회(B+C 같이) → 커밋 → D → E
-- 답이 «여기까지» 면: B 만 Fable 검증 → 커밋, C·D·E 는 대기열로
-- **B단계(첫날 3단계 `/first`)는 끝났고 미커밋** — «Fable 독립 검증 뒤 커밋» 지시라 남겨 둠. 다른 방은 되돌리거나 커밋하지 말 것(first_request·task_source·taskPaste·firstRequest·ReceivedSource·FirstRequestPage·first.json·firstGate·canary-firstrequest 와 그것을 부르는 수정 파일들). package.json 2개·v1.70.36.json 은 이 방 것 아님
-- B 검사: 빌드 0 · guard 0 · health 0 · 서버 실호출 27 PASS · check-setup-draft 71/0 · `--suite firstrequest` 실패 0(대조군 FR_CONTROL=1 은 빨강 4). 안 함: 고친 `--suite firstday` ⑥ 재실행 · 영어 화면 · 실기기
+### 고객이 멈추는 지점 — B·C 단계 끝 (방 eb5147a6 · 2026-12-30 · [Opus] · Fable PASS)
+- B 첫날 3단계 `/first`(고객사 → 붙여 넣기 → 담당·마감) · C 맡기기 = 초대(`/api/tasks/:id/delegate`). 규칙 `.claude/rules/first-day.md` · 판정 `docs/FABLE_GATE_QUEUE.md`
+- 검사: 서버 실호출 27+36 PASS · `--suite firstrequest`·`handoff`·`firstday`·`billingcountry` 실패 0 · 운영 반영은 다음 배포 때(마이그레이션 2개 슬롯 등록됨)
+- 남은 것: `--suite wsdelete` ⑥ 대조 항목(«소켓 막힌 창은 신호를 못 받았다»)이 834·1440 에서 들쭉날쭉 빨강 — 원인 확인 못 함 · 영어 화면·실기기
 
 ### 다음 할 일 — 고객이 멈추는 지점 (방 eb5147a6)
-- B 마무리: Fable 검증 → 커밋 · `.claude/rules/first-day.md`·`db-schema.md`·`docs/DECISIONS.md`·도움말에 /first·first_request·task_sources 적기 · /setup·대시보드 «여기서 막히셨나요» 를 새 워크스페이스에만
-- C 맡기기=초대 · D 폰 대시보드 붙여 넣기 칸·메뉴 줄이기 · E 멈춘 곳 표·3일 알림·금요일 보고·하루 뒤 메일(꺼진 채)
+- D 폰 대시보드 붙여 넣기 칸(새 워크스페이스만)·Cue 업무 추가 «붙여 넣기» 탭·메뉴 줄이기·맡은 일 먼저·고객 링크 문장 복사 · E 멈춘 곳 표·3일 알림·금요일 보고·7·9·10 문구·하루 뒤 메일(꺼진 채) · 도움말에 /first·맡기기
 
 ### (이전) 고객이 멈추는 지점 찾아 풀기 — 1단계 찾기 (방 eb5147a6 · 2026-12-29)
 - 1단계 보고 `docs/CUSTOMER_STALL_2026-12-29.md` — 가입 7명 중 4명이 가입 직후(워크스페이스 만들기 전)에서 멈춤 · 동료가 합류한 3곳만 꾸준히 씀 · 초대받은 직원 첫 화면에 맡은 일이 없음

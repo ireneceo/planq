@@ -214,3 +214,5 @@ surface `drawer`(Q helper) / `talk`·`mail`(우측 패널 — 대상마다 1개,
 
 ## 첫날 기록 (2026-12-29 · `docs/FIRST_DAY_DESIGN.md` §8 · D147)
 - `onboarding_events` 가입 직후 화면에서 무엇을 보고 골랐나(user_id · business_id NULL 허용 · kind · surface · meta · created_at, FK 둘 다 CASCADE). kind·meta 사전은 `services/onboardingEvents` 한 곳, 자유 글 금지, 보관 1년. 마이그레이션 `migrate-onboarding-events.js`(배포 슬롯).
+- `businesses.first_request` ENUM(pending·done·skipped) NULL — 첫날 3단계. 새 워크스페이스만 pending, 옛 것은 NULL 그대로. `task_sources` 붙여 넣은 부탁의 원문(task_id UNIQUE · business_id · kind · text · created_by, FK CASCADE). 마이그레이션 `migrate-first-request.js`(배포 슬롯).
+- `task_pending_assigns` 초대를 수락하면 넘길 할 일(task_id UNIQUE · member_id=초대 행 · created_by, FK CASCADE). `tasks` 에 칸을 더하지 않는다. 마이그레이션 `migrate-task-pending-assigns.js`(배포 슬롯).

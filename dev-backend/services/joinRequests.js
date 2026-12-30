@@ -165,6 +165,9 @@ async function approve({ businessId, requestId, role, approver, io, actorReq }) 
   require('./clientToMember').afterPromote(conv, { businessId, userId: row.user_id, actorUserId: approver.id, io });
   const biz = await Business.findByPk(businessId, { attributes: ['id', 'brand_name', 'name'] });
   const wsName = biz?.brand_name || biz?.name || '';
+  // 이 주소로 맡겨 둔 할 일이 있으면 여기서도 넘긴다(초대 수락과 같은 결과)
+  await require('./taskPendingAssign').settleByEmail(businessId, await User.findByPk(row.user_id, { attributes: ['id', 'email'] }))
+    .catch((e) => console.warn('[join settle]', e.message));
   const { notify } = require('../routes/notifications');
   notify({
     userId: row.user_id, businessId, eventKind: 'invite',

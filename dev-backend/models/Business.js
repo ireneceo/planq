@@ -381,6 +381,8 @@ Business.init({
   // 세팅 초안 첫 화면(2026-12-21 · docs/WORKSPACE_SETUP_DRAFT_DESIGN.md §3-4) — NULL = 옛 워크스페이스(첫 화면 없음).
   //   createWorkspace 가 'pending' 으로 만든다 · 적용 done · «나중에» skipped. 쓰는 문은 services/setupDraft 하나.
   setup_prompt: { type: DataTypes.ENUM('pending', 'done', 'skipped'), allowNull: true },
+  // 첫날 3단계(2026-12-29 · docs/FIRST_DAY_DESIGN.md §3) — NULL = 옛 워크스페이스(안 뜬다). 쓰는 문은 services/firstRequest 하나 · migrate-first-request.js
+  first_request: { type: DataTypes.ENUM('pending', 'done', 'skipped'), allowNull: true },
   public_category: { type: DataTypes.STRING(32), allowNull: true },
   public_region: { type: DataTypes.STRING(32), allowNull: true },
   public_published_at: { type: DataTypes.DATE, allowNull: true },

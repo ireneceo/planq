@@ -32,6 +32,13 @@ async function markSeen(task, actor) {
     await task.update({ revision_seen_at: now });
     changed = true;
   }
+  // 맡은 사람이 처음 열어 본 때 — 기록만(화면·알림 없음 · docs/FIRST_DAY_DESIGN.md §4). 업무+사람에 한 줄.
+  if (Number(task.assignee_id) === Number(actor.userId) && Number(task.created_by) !== Number(actor.userId)) {
+    await require('../workEvents').record({
+      kind: 'task.assignee_opened', business_id: task.business_id, task_id: task.id, project_id: task.project_id,
+      dedupe_key: `assignee_opened:${task.id}:${actor.userId}`, fallback_user_id: actor.userId,
+    });
+  }
   if (changed) broadcastTask(task, 'task:updated', actor.userId);
   return done({ changed });
 }

@@ -60,7 +60,7 @@ function resolveAccessRole(raw) {
   return { error: 'invalid_invite_role' };
 }
 
-async function createInvite(req, businessId, { email, existingUserId, inviteRole, accessRole = 'member', org, message }) {
+async function createInvite(req, businessId, { email, existingUserId, inviteRole, accessRole = 'member', org, message, beforeMail }) {
   const token = crypto.randomBytes(24).toString('hex');
   const created = await BusinessMember.create({
     business_id: businessId,
@@ -77,6 +77,7 @@ async function createInvite(req, businessId, { email, existingUserId, inviteRole
     department_id: org?.department_id || null,
     team_id: org?.team_id || null,
   });
+  if (beforeMail) await beforeMail(created);   // 맡긴 할 일을 먼저 건다 — 메일이 건수를 말한다(routes/task_delegate)
   try {
     const { sendInviteEmail } = require('./emailService');
     const biz = await Business.findByPk(businessId, { attributes: ['brand_name', 'name'] });
@@ -89,6 +90,7 @@ async function createInvite(req, businessId, { email, existingUserId, inviteRole
       token,
       message,
       businessId,
+      handed: beforeMail ? await require('./taskPendingAssign').summary(created.id) : null,
     });
   } catch (e) { console.warn('member invite email failed:', e.message); }
   if (existingUserId) {

@@ -861,6 +861,12 @@ sync_database() {
   # 2026-12-29 첫날 기록(docs/FIRST_DAY_DESIGN.md §8) — onboarding_events 새 표. 멱등.
   #   ★ 순서: PM2 reload 보다 먼저 — 계정 삭제·보관 정리가 이 표를 지우므로 없으면 그 일이 실패한다.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-onboarding-events.js 2>&1 | tail -3"
+  # 2026-12-29 첫날 3단계(docs/FIRST_DAY_DESIGN.md §3·§5) — businesses.first_request 칸 + task_sources 표. 멱등.
+  #   ★ 순서: PM2 reload 보다 먼저 — Business 모델이 이 칸을 SELECT 하므로 없으면 워크스페이스 조회 전부 500.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-first-request.js 2>&1 | tail -4"
+  # 2026-12-30 맡기기=초대(docs/FIRST_DAY_DESIGN.md §4) — task_pending_assigns 새 표. 멱등.
+  #   ★ 순서: PM2 reload 보다 먼저 — 초대 화면·업무 상세가 이 표를 읽으므로 없으면 500.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-task-pending-assigns.js 2>&1 | tail -3"
   # 2026-10-09 체험 중 결제 환불 요청(docs/TRIAL_REFUND_DESIGN.md) — payments 컬럼 6개 + 인덱스. 멱등.
   #   ★ 순서: PM2 reload 보다 먼저 — Payment 모델이 이 칸을 SELECT 하므로 없으면 결제 조회 전부 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-trial-refund.js 2>&1 | tail -10"

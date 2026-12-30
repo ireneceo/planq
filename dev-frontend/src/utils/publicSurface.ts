@@ -64,7 +64,7 @@ export function isPublicViewPath(pathname: string): boolean {
  * 로그인 뒤 앱 화면과 팝아웃 창은 안쪽 상자가 스크롤하므로 아니다.
  */
 const DOCUMENT_SCROLL_EXTRA = /^\/(directory|w|for|service\/check|account-deletion)(\/|$)/;
-const INNER_SCROLL_WINDOW = /^\/(memo|welcome|setup|[a-z]+-popout)(\/|$)/;
+const INNER_SCROLL_WINDOW = /^\/(memo|welcome|setup|first|[a-z]+-popout)(\/|$)/;
 export function isDocumentScrollPath(pathname: string): boolean {
   return isPublicSurfacePath(pathname) || DOCUMENT_SCROLL_EXTRA.test(pathname)
     || (isNonAppPath(pathname) && !INNER_SCROLL_WINDOW.test(pathname));

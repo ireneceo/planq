@@ -509,6 +509,7 @@ app.use('/api/businesses', require('./routes/approvers'));   // 결재자 지정
 app.use('/api/me/brands', require('./routes/brands').myBrands);            // 개인 브랜드(내 명함용, 본인 것만)
 app.use('/api/businesses', require('./routes/workspace_deletion').deleteRouter);   // 워크스페이스 삭제 (2026-10-29) — «/:id/delete»·«/:id/deletion-preflight» 꼬리만, businesses.js 보다 앞
 app.use('/api/businesses', require('./routes/setup_draft'));   // 세팅 초안 (2026-12-21, docs/WORKSPACE_SETUP_DRAFT_DESIGN.md) — «/:businessId/setup…» 꼬리만, businesses.js 보다 앞
+app.use('/api/businesses', require('./routes/first_request'));   // 첫날 3단계 상태 (2026-12-29, docs/FIRST_DAY_DESIGN.md) — «/:businessId/first-request» 꼬리만, businesses.js 보다 앞
 app.use('/api/businesses', require('./routes/cue_settings'));   // Cue 설정·«Cue 가 알아서 하는 일» (2026-12-25 businesses.js 에서 옮김) — «/:businessId/cue…» 꼬리만, businesses.js 보다 앞
 app.use('/api/businesses', require('./routes/businesses'));
 // KNOWLEDGE_LOOP 축1 — Cue 워크스페이스 지식 카드
@@ -626,6 +627,8 @@ app.use('/api/messages', require('./routes/message_reactions'));   // #138 이�
 app.use('/api/tasks', require('./routes/task_action_items'));
 app.use('/api/tasks', require('./routes/task_baton'));   // 이어지는 업무(바통) /:id/baton* — 고유 꼬리, routes/tasks.js 앞 (docs/TASK_BATON_DESIGN.md)
 app.use('/api/task-actions', require('./routes/task_action_items').handoffRouter);
+app.use('/api/tasks', require('./routes/task_delegate'));   // 이메일로 맡기기 /:id/delegate — 고유 꼬리 (2026-12-30)
+app.use('/api/tasks', require('./routes/task_source'));   // 받은 원문 지우기 /:id/source — 고유 꼬리
 app.use('/api/tasks', require('./routes/tasks'));
 app.use('/api/tasks', require('./routes/task_workflow'));
 app.use('/api/tasks', require('./routes/task_deliverables'));   // 결과물 회차 /:id/deliverable-versions* — 고유 꼬리 경로라 순서 영향 없음

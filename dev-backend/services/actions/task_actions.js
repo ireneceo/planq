@@ -207,6 +207,14 @@ function deniedFields(fields, ctx) {
   return fields.filter((f) => FIELD_RULES[f] && !FIELD_RULES[f](ctx));
 }
 
+// 요청 업무의 모양 — 만들 때(createTask)와 넘길 때(reassign asRequest)가 같은 값을 쓴다
+const requestFields = (userId) => ({ source: 'internal_request', request_by_user_id: userId, request_ack_at: null });
+const addRequesterReviewer = (taskId, userId, isClient, transaction) => TaskReviewer.findOrCreate({
+  where: { task_id: taskId, user_id: userId },
+  defaults: { task_id: taskId, user_id: userId, is_client: isClient, added_by_user_id: userId },
+  transaction,
+});
+
 /** 담당자 변경 이력 한 줄 — 사람이 읽는 기록이라 id 가 아니라 이름(2026-08-25). */
 async function assigneeChangeEvent(prevId, nextId) {
   const [fromU, toU] = await Promise.all([
@@ -229,6 +237,8 @@ async function afterAssigneeChange({ task, prevAssigneeId, actorUserId, cueInstr
   }
   // Cue 에이전트(내 PC) 일감이 걸린 업무면 멈춘다 — 서버 Cue 자동 실행보다 **먼저**(두 실행자 겹침 방지 · docs/cue-agent §2-3).
   //   env 가 없으면 DB 조회 없이 끝난다(OFF 불변) · 실패해도 담당자 변경은 막지 않는다.
+  // 사람이 담당을 다시 정했다 — 초대 수락을 기다리던 맡기기는 끝(services/taskPendingAssign)
+  if (next !== prevAssigneeId) await require('../taskPendingAssign').clearTask(task.id).catch((e) => console.warn('[taskPendingAssign clear]', e.message));
   if (next !== prevAssigneeId) await require('../cueAgent/hooks').onAssigneeChanged([task.id], actorUserId);
   if (!next || next === prevAssigneeId) return;
   try {
@@ -255,7 +265,8 @@ async function afterAssigneeChange({ task, prevAssigneeId, actorUserId, cueInstr
  * 담당자 변경 — PUT /tasks/:id 와 **같은 규칙**(FIELD_RULES.assignee_id · assertAssignable · 이력 · Cue 자동 실행 · 알림).
  *   외부 AI 에이전트(#439 assign_task)가 지나는 문. 같은 사람으로 바꾸면 아무것도 안 한다(changed:false).
  */
-async function reassign(task, actor, { assigneeId } = {}) {
+//   asRequest — «요청» 으로 넘긴다(확인 단계 + 넘긴 사람이 컨펌자). 맡긴 할 일을 초대받은 사람이 수락한 때(services/taskPendingAssign).
+async function reassign(task, actor, { assigneeId, asRequest = false } = {}) {
   const subj = await resolveSubject(actor);
   if (!subj.ok) return subj;
   const next = assigneeId === null ? null : Number(assigneeId);
@@ -272,9 +283,13 @@ async function reassign(task, actor, { assigneeId } = {}) {
   const ev = await assigneeChangeEvent(prevAssigneeId, next);
   const t = await sequelize.transaction();
   try {
-    await task.update({ assignee_id: next }, { transaction: t });
+    const request = asRequest && next && next !== subj.subjectId;
+    // 이미 다른 사람이 요청한 업무면 요청자는 그대로 둔다 — 넘긴 사람은 컨펌자로만 더한다
+    const asker = request && task.request_by_user_id && Number(task.request_by_user_id) !== next ? task.request_by_user_id : subj.subjectId;
+    await task.update({ assignee_id: next, ...(request ? requestFields(asker) : {}) }, { transaction: t });
     await TaskStatusHistory.create({ task_id: task.id, actor_user_id: subj.subjectId, ...ev }, { transaction: t });
     if (next) await absorbWatchers(task.id, [next], t);
+    if (request) await addRequesterReviewer(task.id, subj.subjectId, false, t);
     await t.commit();
   } catch (e) { await t.rollback(); throw e; }
   await task.reload();
@@ -960,15 +975,7 @@ async function createTask(actor, params = {}, opts = {}) {
     //   ★ opts.autoReviewer === false 는 그 결과물이 곧 «보낸 것» 인 업무만 — 메일 답변 업무(services/mailReplyTask):
     //     보낸 답장 뒤의 컨펌은 뜻 없는 단계라 담당자가 답장하면 닫힌다(Fable 2026-10-22 결정). 요청자에게는 완료 알림이 간다.
     if (isRequest && opts.autoReviewer !== false) {
-      await TaskReviewer.findOrCreate({
-        where: { task_id: task.id, user_id: subjectId },
-        defaults: {
-          task_id: task.id, user_id: subjectId,
-          is_client: opts.autoReviewerIsClient !== undefined ? !!opts.autoReviewerIsClient : isClient,
-          added_by_user_id: subjectId,
-        },
-        transaction: t,
-      });
+      await addRequesterReviewer(task.id, subjectId, opts.autoReviewerIsClient !== undefined ? !!opts.autoReviewerIsClient : isClient, t);
     }
 
     // 태그 — 이 워크스페이스 사전에 **이미 있는** 태그만 붙인다(새로 만들지 않는다 — Fable B 판정 3 ③).

@@ -84,6 +84,7 @@ export interface User {
   /** 지금 워크스페이스에서 출퇴근을 기록하는가 — false = 대표·관리자가 «출퇴근 안 함» 으로 정함(utils/workspaceModules.attendanceTrackedHere) */
   attendance_tracked?: boolean;
   setup_prompt?: 'pending' | 'done' | 'skipped' | null;
+  first_request?: 'pending' | 'done' | 'skipped' | null;
   can_manage_payroll?: boolean;
   /** 받을 수 있는 데스크탑 앱 세션이 살아 있다 — 브라우저 «데스크탑 앱에서 열기» 띠(utils/desktopHandoff · 서버 getUserWithBusiness 가 싣는다) */
   desktop_open_links?: boolean;
@@ -804,6 +805,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     attendance_tracked: apiUser.attendance_tracked !== false,
     // 세팅 초안 첫 화면 상태(pending·done·skipped · 옛 워크스페이스 null) — 값만. «대표 ∧ pending» 판정은 utils/setupGate
     setup_prompt: (apiUser.setup_prompt as User['setup_prompt']) || null,
+    first_request: (apiUser.first_request as User['first_request']) || null,   // 첫날 3단계 — 판정은 utils/firstGate
     can_manage_payroll: !!apiUser.can_manage_payroll,
     desktop_open_links: apiUser.desktop_open_links === true,
     // 고정 창(브라우저 탭 고정·메일 팝아웃) — 서버가 이 창 범위로 답했다 · 정본(다른 창·데스크탑 앱이 보는 곳)

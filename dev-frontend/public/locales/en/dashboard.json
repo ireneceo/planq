@@ -226,6 +226,10 @@
     "dismiss": "Don't show again",
     "howto": "How to",
     "step": {
+      "first_request": {
+        "label": "Add your first request",
+        "why": "Paste what a client asked for and it becomes a task"
+      },
       "setup_draft": {
         "label": "Create your setup draft",
         "why": "Answer a few questions to set up teams, roles and task templates at once",

@@ -359,7 +359,7 @@ const SetupDraftPage: React.FC = () => {
         {step === 4 && (
           <SetupNextStep businessId={businessId} size={answers.size} suggestedRoles={createdRoles} onFinish={finish} />
         )}
-        <StuckHelp screen="setup" businessId={businessId} />
+        {!!user?.first_request && <StuckHelp screen="setup" businessId={businessId} />}
       </Main>
     </Page>
   );

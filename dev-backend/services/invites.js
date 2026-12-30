@@ -93,6 +93,8 @@ async function resolveInviteToken(token) {
         workspace_name: biz.brand_name || biz.name,
         contact_email: bm.invite_email,
         role: bm.role,
+        // 맡긴 할 일 — 건수·가장 이른 마감만(이 응답은 토큰만으로 열린다 — 제목·고객사 이름 금지)
+        ...(bm.joined_at ? {} : await require('./taskPendingAssign').summary(bm.id)),
       } : null,
     };
   }
@@ -236,7 +238,10 @@ async function acceptInviteInner(user, resolved, opts = {}) {
     // 같은 사람이 다시 부르면(가입 직후 InvitePage 자동 수락) 멱등으로 받는다. 남이면 거절.
     if (Number(resolved.linkedUserId) === Number(user.id)) {
       await landOn(user, resolved.business_id);
-      return { type: resolved.type, business_id: resolved.business_id, redirect: REDIRECT[resolved.type], already: true };
+      // 가입이 곧 합류였던 사람은 여기로 돌아온다 — 방금 받은 할 일이 있으면 그 할 일로
+      const P = require('./taskPendingAssign');
+      const handed = resolved.type === 'workspace_member' ? P.landing(await P.justHandedTask(resolved.business_id, user.id)) : null;
+      return { type: resolved.type, business_id: resolved.business_id, redirect: handed || REDIRECT[resolved.type], already: true };
     }
     throw new InviteError('already_accepted', 400);
   }
@@ -367,6 +372,9 @@ async function acceptInviteInner(user, resolved, opts = {}) {
 
     if (resolved.type === 'workspace_member') {
       const bm = resolved.record;
+      // 맡겨 둔 할 일 — 초대 행을 지우는 갈래가 있어 먼저 읽고, 커밋 뒤에 넘긴다(services/taskPendingAssign)
+      const P = require('./taskPendingAssign');
+      const handed = await P.listOf(bm.id, t);
       // ★ unscoped — 모델 defaultScope(removed_at NULL)를 타면 «나갔던 멤버» 의 행을 못 보고 아래 update 가
       //   UNIQUE(business_id,user_id) 에 걸려 409 ERR_DUPLICATE 로 죽었다(2026-11-06 Fable 실측 — 참여 승인과 같은 계열).
       const dup = await BusinessMember.unscoped().findOne({
@@ -399,7 +407,7 @@ async function acceptInviteInner(user, resolved, opts = {}) {
         broadcast(io, dup.business_id, 'member:updated', { id: dup.id });
         notifyInviterOnAccept(bm.invited_by, null, 'workspace_member', user.id, dup.business_id).catch((e) => console.warn('[notify invite workspace_member]', e.message));
         audit(opts, user, { action: 'invite.accept', targetType: 'workspace_member', targetId: dup.id, businessId: dup.business_id, newValue: { type: 'workspace_member', role, rejoined: true } });
-        return { type: 'workspace_member', business_id: dup.business_id, redirect: REDIRECT.workspace_member, already: false };
+        return { type: 'workspace_member', business_id: dup.business_id, redirect: P.landing(await P.settle(handed, user.id)) || REDIRECT.workspace_member, already: false };
       }
       if (dup) {
         // 남의 초대면 지우지 않는다 — 이 계정은 이미 그 워크스페이스 멤버다(초대는 원래 받는 사람 몫으로 남긴다)
@@ -414,7 +422,7 @@ async function acceptInviteInner(user, resolved, opts = {}) {
         require('./clientToMember').afterPromote(conv, { businessId: dup.business_id, userId: user.id, actorUserId: user.id, io });
         await landOn(user, dup.business_id);
         broadcast(io, dup.business_id, 'member:updated', { id: dup.id });
-        return { type: 'workspace_member', business_id: dup.business_id, redirect: REDIRECT.workspace_member, already: false };
+        return { type: 'workspace_member', business_id: dup.business_id, redirect: P.landing(await P.settle(handed, user.id)) || REDIRECT.workspace_member, already: false };
       }
       // 플랜 쿼터 재확인 — 지금 수락하는 이 행(bm)은 이미 만들어진 자리라 세지 않는다(excludeMemberId)
       const planEngine = require('./plan');
@@ -434,7 +442,7 @@ async function acceptInviteInner(user, resolved, opts = {}) {
       broadcast(io, bm.business_id, 'member:updated', { id: bm.id });
       notifyInviterOnAccept(bm.invited_by, null, 'workspace_member', user.id, bm.business_id).catch((e) => console.warn('[notify invite workspace_member]', e.message));
       audit(opts, user, { action: 'invite.accept', targetType: 'workspace_member', targetId: bm.id, businessId: bm.business_id, newValue: { type: 'workspace_member', role: bm.role } });
-      return { type: 'workspace_member', business_id: bm.business_id, redirect: REDIRECT.workspace_member, already: false };
+      return { type: 'workspace_member', business_id: bm.business_id, redirect: P.landing(await P.settle(handed, user.id)) || REDIRECT.workspace_member, already: false };
     }
 
     await t.rollback();

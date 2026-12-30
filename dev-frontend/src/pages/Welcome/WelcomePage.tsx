@@ -7,6 +7,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { startNextOf } from '../../utils/welcomeGate';
+import { FIRST_PATH } from '../../utils/firstGate';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
@@ -14,7 +15,6 @@ import { landOnWorkspace } from '../../services/workspaceSync';
 import TrialPlanPicker, { DEFAULT_TRIAL_PLAN, parseTrialPlan, type TrialPlanCode } from '../../components/Auth/TrialPlanPicker';
 import { formatDay } from '../../utils/dateFormat';
 import { onSocket } from '../../services/socket';
-import { SURVEY_AUTO_OPEN_KEY } from '../../components/Common/SignupSurveyCard';
 import {
   getJoinSuggestions, lookupJoinCode, requestJoin, getMyJoinRequests, cancelJoinRequest, JoinApiError,
   type JoinWorkspaceCard,
@@ -245,10 +245,8 @@ const WelcomePage: React.FC = () => {
       if (r.status === 400 && j?.message === 'referral_code_not_found') { setCreateErr(t('create.referralNotFound', '없는 추천 코드예요. 코드를 확인하거나 칸을 비워 주세요.') as string); setCreating(false); return; }
       if (!r.ok || !j?.success) throw new Error(j?.message || 'create');
       clearReferralCode();
-      // 첫 워크스페이스면 대시보드에서 시작 설문을 한 번 저절로 연다(SignupSurveyCard — 자격은 서버가 다시 본다)
-      if (!hasWorkspace) { try { sessionStorage.setItem(SURVEY_AUTO_OPEN_KEY, '1'); } catch { /* 못 남기면 카드로만 */ } }
       if (user) landOnWorkspace(user.id, j.data?.id);
-      window.location.assign(startNext || '/dashboard');
+      window.location.assign(startNext || FIRST_PATH);   // 만들면 바로 첫날 3단계 — 시작 설문은 저절로 열지 않는다(카드는 남는다)
     } catch {
       setCreateErr(t('create.failed') as string);
       setCreating(false);

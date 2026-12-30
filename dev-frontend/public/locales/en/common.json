@@ -23,6 +23,9 @@
     "point3": "Summarizes and organizes docs & meeting notes"
   },
   "invite": {
+    "handed_one": "{{count}} task is waiting for you.",
+    "handed_other": "{{count}} tasks are waiting for you.",
+    "handedDue": "Due {{date}}.",
     "loading": "Loading invite...",
     "invalid": "Invalid or expired invite link.",
     "emailMismatch": "This invite was sent to a different email. Please sign in with the invited email.",

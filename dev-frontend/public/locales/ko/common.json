@@ -23,6 +23,9 @@
     "point3": "자료·회의 내용 요약과 정리"
   },
   "invite": {
+    "handed_one": "할 일 {{count}}건을 맡겼습니다.",
+    "handed_other": "할 일 {{count}}건을 맡겼습니다.",
+    "handedDue": "마감은 {{date}}입니다.",
     "loading": "초대 정보를 불러오는 중...",
     "invalid": "유효하지 않거나 만료된 초대 링크입니다.",
     "emailMismatch": "이 초대는 다른 이메일 주소로 발송되었습니다. 초대받은 이메일로 로그인해 주세요.",
