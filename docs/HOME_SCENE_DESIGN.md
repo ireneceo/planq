@@ -20,7 +20,7 @@
 - 고객 이야기(라)는 `homeKo.stories.items` 가 비어 있으면 구역이 없다 — 인터뷰 기록과 공개 동의가 있는 것만 넣는다.
 - 그림 `scripts/home-shots.js`(데모 회사 온무늬) — 실제 고객 화면을 쓰지 않는다. (다) 그림은 매일 다시 찍는 `/screenshots/features/q-talk.webp`.
 
-## 숫자 — Irene 확인 전에는 숨김 (`config/homeCase.ts` = null)
+## 숫자 — 숨긴 채 둔다 (Irene 2026-12-30 결정 · `config/homeCase.ts` = null)
 2026-12-30 00:44 UTC 운영 읽기, 워프로랩(1번 워크스페이스):
 
 | | 전체 | 뺀 것 | 남은 수 |
