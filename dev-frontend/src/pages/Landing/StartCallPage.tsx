@@ -1,6 +1,6 @@
 // 무료 시작 상담 30분 신청 — /start-call · /en/start-call (2026-12-29 · docs/START_CALL_DESIGN.md)
 //   칸은 여섯: 이름 / 회사 / 연락처(메일) / 인원 / 자주 놓치는 일 / 편한 시간. 문구는 Irene 확정 원본 — 방에서 새로 짓지 않는다.
-//   ★ 지금은 «희망 시간» 방식이다 — 시간이 바로 잡히지 않으므로 «시간 잡았습니다» 라고 쓰지 않는다(2단계에서 실제 시간 고르기).
+//   ★ 시간이 열려 있으면 그 자리에서 잡고(«시간 잡았습니다»), 안 열리면 희망 시간으로 받는다(«신청 받았습니다») — 가르는 것은 서버(services/startCall).
 //   ★ 연락처는 메일 주소로 받는다 — 확인 메일과 회의 링크가 그리로 간다.
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -10,8 +10,10 @@ import LandingLayout from '../../components/Landing/LandingLayout';
 import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import { Container, SubHero, Eyebrow, Title, Sub, GroupTitle, SmallCard, SmallName, SmallLead } from '../../components/Landing/landingSections';
 import OnboardingCallFields, {
-  emptyOnboardingCall, toDetails, hasValidSlot, browserTimezone, type OnboardingCallValue,
+  emptyOnboardingCall, hasValidSlot, type OnboardingCallValue,
 } from '../../components/Common/OnboardingCallFields';
+import { StartCallBooked, StartCallTrap } from '../../components/Common/StartCallParts';
+import { useStartCall, type CallResult } from '../../hooks/useStartCall';
 import { track } from '../../services/marketingTags';
 import { takeStartCallPrefill, clearStartCallPrefill } from '../../services/onboardingEvents';
 import { touchesPayload } from '../../services/firstTouch';
@@ -23,6 +25,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const StartCallPage: React.FC = () => {
   const { t, i18n } = useTranslation('landing');
   const { t: tErr } = useTranslation('errors');
+  const { t: tCommon } = useTranslation('common');
   const S = (k: string) => t(`startCall.${k}`) as string;
   const [params] = useSearchParams();
   // 앱 화면의 «같이 해 주세요» 에서 왔으면 이름·회사·메일·적은 한 줄을 미리 채운다(이 탭 안에서만)
@@ -33,8 +36,8 @@ const StartCallPage: React.FC = () => {
   const [name, setName] = useState(prefill.name || '');
   const [company, setCompany] = useState(prefill.company || '');
   const [email, setEmail] = useState(prefill.email || '');
-  const [sending, setSending] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<CallResult | null>(null);
+  const { state: slotState, busy: sending, submit: send, trap } = useStartCall({ enabled: !done, value: call, setValue: setCall });
   const [err, setErr] = useState<string | null>(null);
   const doneRef = useRef<HTMLDivElement>(null);
 
@@ -49,33 +52,21 @@ const StartCallPage: React.FC = () => {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (sending) return;
-    if (!name.trim() || !company.trim() || !email.trim() || !call.team_size || !hasValidSlot(call)) { setErr(S('errRequired')); return; }
+    if (!name.trim() || !company.trim() || !email.trim() || !call.team_size || !hasValidSlot(call, slotState.mode)) { setErr(S('errRequired')); return; }
     if (!EMAIL_RE.test(email.trim())) { setErr(S('errEmail')); return; }
-    setSending(true); setErr(null);
+    setErr(null);
     try {
-      const r = await fetch('/api/inquiries', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          touches: touchesPayload(),
-          kind: 'onboarding_call',
-          source: 'start_call',
-          from_name: name.trim(),
-          from_email: email.trim(),
-          from_company: company.trim(),
-          details: toDetails(call),
-          timezone: browserTimezone(),
-          locale: i18n.language,
-        }),
-      });
-      const j = await r.json();
-      if (!r.ok || !j.success) throw new Error(j.message || 'submit_failed');
-      setDone(true);
+      setDone(await send({
+        touches: touchesPayload(),
+        source: 'start_call',
+        from_name: name.trim(),
+        from_email: email.trim(),
+        from_company: company.trim(),
+        locale: i18n.language,
+      }));
       track('pq_lead', { lead_type: 'start_call' });   // 이름·메일·적은 글은 보내지 않는다
     } catch (e2) {
       setErr(mapApiError(e2, tErr));
-    } finally {
-      setSending(false);
     }
   };
 
@@ -94,8 +85,8 @@ const StartCallPage: React.FC = () => {
           <Layout>
             {done ? (
               <Card ref={doneRef} tabIndex={-1} role="status" data-testid="start-call-done">
-                <CardTitle>{S('doneTitle')}</CardTitle>
-                <Body>{S('doneBody')}</Body>
+                <CardTitle>{done.start_at ? tCommon('onboardingCall.booked.title') : S('doneTitle')}</CardTitle>
+                <Body>{done.start_at ? <StartCallBooked result={{ ...done, start_at: done.start_at }} /> : S('doneBody')}</Body>
               </Card>
             ) : (
               <Card as="form" onSubmit={submit} noValidate data-testid="start-call-form">
@@ -112,9 +103,10 @@ const StartCallPage: React.FC = () => {
                   <Label htmlFor="start-call-contact">{S('fContact')}</Label>
                   <Input id="start-call-contact" type="email" inputMode="email" autoComplete="email" placeholder={S('fContactHint')} value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} />
                 </Field>
-                <OnboardingCallFields value={call} onChange={setCall} idPrefix="start-call" />
+                <OnboardingCallFields value={call} onChange={setCall} idPrefix="start-call" slotState={slotState} />
+                <StartCallTrap store={trap} />
                 {err && <Err role="alert" data-testid="start-call-error">{err}</Err>}
-                <Submit type="submit" disabled={sending} data-testid="start-call-submit">{sending ? t('contactPage.form.sending') : S('submit')}</Submit>
+                <Submit type="submit" disabled={sending || slotState.mode === 'loading'} data-testid="start-call-submit">{sending ? t('contactPage.form.sending') : (slotState.mode === 'request' ? S('submit') : tCommon('onboardingCall.bookSubmit'))}</Submit>
               </Card>
             )}
             <Side>
@@ -147,7 +139,7 @@ const Layout = styled.div`
   @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); gap: 20px; }
 `;
 const Card = styled.div`
-  display: flex; flex-direction: column; gap: 20px; padding: 32px 28px;
+  position: relative; display: flex; flex-direction: column; gap: 20px; padding: 32px 28px;
   background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; outline: none;
   @media (max-width: 640px) { padding: 24px 18px; }
 `;

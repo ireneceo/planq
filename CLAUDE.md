@@ -246,6 +246,7 @@ memory `feedback_unwired_guard_is_no_guard` 와 같은 계열이다.
 | `security-detail.md` | 보안 — 응답 비밀값·공유·참조·권한 회수 상세 |
 | `seo-landing.md` | 랜딩 SEO·방문 집계 |
 | `social.md` | SNS 발송(플랫폼 마케팅 도구) |
+| `start-call.md` | 무료 시작 상담 — 시간 고르기·관리자 처리·깔때기 |
 | `status-values.md` | 상태값 규약 — 알 수 없는 값은 보이게 |
 | `tab-scope.md` | 탭 범위 계약 |
 | `trash.md` | 휴지통 |

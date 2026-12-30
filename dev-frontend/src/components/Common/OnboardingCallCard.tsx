@@ -3,7 +3,7 @@
 // ★ 보일지는 서버가 정한다 — /api/plan/:biz/status.onboarding_call (체험 중 ∧ 면제 아님 ∧ 대표·관리자 ∧ 열린 신청 0건).
 //   화면이 역할·체험을 스스로 판정하지 않는다(접수 라우트와 같은 함수 services/onboardingCall.availability).
 // ★ 결제·유료 전환·가격 이야기를 싣지 않는다(앱 심사 3.1 — 이 카드는 구매 유도가 아니다).
-// ★ 시간 확정은 플랫폼 관리자가 메일로 한다 — 여기서 일정이 잡히지 않는다(문구도 그렇게 말한다).
+// ★ 시간이 열려 있으면 여기서 바로 잡히고, 아니면 희망 시간으로 받는다 — 랜딩 /start-call 과 같은 훅·부품(docs/START_CALL_DESIGN.md B⑥).
 import React, { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -12,11 +12,13 @@ import { fetchStatus } from '../../services/plan';
 import { mapApiError } from '../../utils/apiError';
 import CreateDrawer from './CreateDrawer';
 import OnboardingCallFields, {
-  emptyOnboardingCall, toDetails, hasValidSlot, browserTimezone, type OnboardingCallValue,
+  emptyOnboardingCall, hasValidSlot, type OnboardingCallValue,
 } from './OnboardingCallFields';
+import { StartCallBooked, StartCallTrap } from './StartCallParts';
+import { useStartCall, type CallResult } from '../../hooks/useStartCall';
 import { useAccountDismiss } from '../../hooks/useAccountDismiss';
 
-interface CallStatus { available: boolean; requested_at: string | null }
+interface CallStatus { available: boolean; requested_at: string | null; booked?: { start_at: string; meet: boolean; mail: boolean } | null }
 const OnboardingCallCard: React.FC<{ businessId: number | null | undefined }> = ({ businessId }) => {
   const { t, i18n } = useTranslation('common');
   const { t: tErr } = useTranslation('errors');
@@ -30,7 +32,8 @@ const OnboardingCallCard: React.FC<{ businessId: number | null | undefined }> = 
   const dismissed = !forceShow && (!acct.loaded || acct.hidden || localClosed);
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState<OnboardingCallValue>(emptyOnboardingCall);
-  const [submitting, setSubmitting] = useState(false);
+  const { state: slotState, busy: submitting, submit: send, trap } = useStartCall({ enabled: open, fetcher: apiFetch, value, setValue });
+  const [result, setResult] = useState<CallResult | null>(null);   // 방금 잡은 것 — 메일이 못 나갔을 때의 회의 링크는 이 응답에만 있다
   const [err, setErr] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -56,34 +59,22 @@ const OnboardingCallCard: React.FC<{ businessId: number | null | undefined }> = 
 
   const submit = async () => {
     if (!businessId || submitting) return;
-    if (!hasValidSlot(value)) { setErr(t('onboardingCall.errSlot', '희망 시간을 하나 이상 골라 주세요.') as string); return; }
-    setSubmitting(true); setErr(null);
+    if (!hasValidSlot(value, slotState.mode)) { setErr(t('onboardingCall.errSlot', '희망 시간을 하나 이상 골라 주세요.') as string); return; }
+    setErr(null);
     try {
-      const r = await apiFetch('/api/inquiries', {
-        method: 'POST',
-        // apiFetch 는 JSON 헤더를 붙이지 않는다 — 없으면 본문이 비어 400 이다.
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          kind: 'onboarding_call',
-          source: 'app_dashboard',
-          business_id: businessId,
-          from_name: user?.name || user?.email || '',
-          from_email: user?.email || '',
-          from_company: user?.business_name || undefined,
-          details: toDetails(value),
-          timezone: browserTimezone(),
-          locale: i18n.language,
-        }),
-      });
-      const j = await r.json().catch(() => null);
-      if (!r.ok || !j?.success) throw new Error(j?.message || `HTTP ${r.status}`);
+      setResult(await send({
+        source: 'app_dashboard',
+        business_id: businessId,
+        from_name: user?.name || user?.email || '',
+        from_email: user?.email || '',
+        from_company: user?.business_name || undefined,
+        locale: i18n.language,
+      }));
       setOpen(false);
       setValue(emptyOnboardingCall());
       load();
     } catch (e) {
       setErr(mapApiError(e, tErr));
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -91,15 +82,17 @@ const OnboardingCallCard: React.FC<{ businessId: number | null | undefined }> = 
   const requested = !!status.requested_at;
   if (!status.available && !requested) return null;
   if (!requested && dismissed) return null;
+  const booked = requested ? (result?.start_at ? { ...result, start_at: result.start_at } : status.booked || null) : null;
+  if (booked && new Date(booked.start_at).getTime() + 30 * 60000 < Date.now()) return null;   // 지난 상담을 «만나요» 라고 하지 않는다
 
   return (
     <>
       <Card data-testid="onboarding-call-card" role="complementary">
         <Texts>
-          <Title>{requested
+          <Title>{booked ? t('onboardingCall.booked.title') : requested
             ? t('onboardingCall.card.requestedTitle', '신청 받았습니다')
             : t('onboardingCall.card.title', '무료 시작 상담 30분')}</Title>
-          <Desc>{requested
+          <Desc>{booked ? <StartCallBooked result={booked} /> : requested
             ? t('onboardingCall.card.requestedDesc')
             : t('onboardingCall.card.desc')}</Desc>
         </Texts>
@@ -117,12 +110,13 @@ const OnboardingCallCard: React.FC<{ businessId: number | null | undefined }> = 
       {/* autosave-exempt: 제출형 신청서 — 한 번에 보내는 요청이라 칸마다 저장하지 않는다 */}
       <CreateDrawer open={open} onClose={() => setOpen(false)}
         title={t('onboardingCall.drawerTitle', '무료 시작 상담 30분')}
-        onSubmit={submit} submitting={submitting} submitDisabled={!hasValidSlot(value)}
-        submitLabel={t('onboardingCall.submit', '신청하기')} submitTestId="onboarding-call-submit">
+        onSubmit={submit} submitting={submitting} submitDisabled={!hasValidSlot(value, slotState.mode)}
+        submitLabel={slotState.mode === 'request' ? t('onboardingCall.submit', '신청하기') : t('onboardingCall.bookSubmit')} submitTestId="onboarding-call-submit">
         <Form>
           <Lead>{t('onboardingCall.lead')}</Lead>
           <Who>{t('onboardingCall.who', { email: user?.email || '', defaultValue: '안내 메일 받을 주소: {{email}}' })}</Who>
-          <OnboardingCallFields value={value} onChange={setValue} idPrefix="app-call" />
+          <OnboardingCallFields value={value} onChange={setValue} idPrefix="app-call" slotState={slotState} />
+          <StartCallTrap store={trap} />
           {err && <Err role="alert">{err}</Err>}
         </Form>
       </CreateDrawer>
@@ -155,7 +149,7 @@ const CloseBtn = styled.button`
   &:hover { color: #475569; background: #F1F5F9; }
   @media (max-width: 640px) { width: 40px; height: 40px; }
 `;
-const Form = styled.div`display: flex; flex-direction: column; gap: 18px;`;
+const Form = styled.div`position: relative; display: flex; flex-direction: column; gap: 18px;`;
 const Lead = styled.p`margin: 0; font-size: 0.8125rem; color: #475569; line-height: 1.6;`;
 const Who = styled.div`font-size: 0.75rem; color: #64748B;`;
 const Err = styled.div`font-size: 0.8125rem; color: #B91C1C;`;

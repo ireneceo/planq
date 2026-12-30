@@ -1,16 +1,19 @@
-// 화상 업무설계·사용안내 신청 — 판정·입력 정규화 한 곳 (docs/ONBOARDING_CALL_DESIGN.md · Fable 설계 PASS 2026-10-22).
+// 무료 시작 상담 30분 신청 — 판정·입력 정규화 한 곳 (docs/ONBOARDING_CALL_DESIGN.md · docs/START_CALL_DESIGN.md).
 //
 // ★ 노출(/api/plan/:biz/status.onboarding_call)과 접수(POST /api/inquiries 의 로그인+워크스페이스 경로)가
 //   **같은 함수(availability)** 를 쓴다. 화면만 숨기고 서버가 받아 주면 술어가 두 벌이 된다.
-// ★ 신청은 contact_inquiries 원장의 한 종류(kind='onboarding_call')다. 시간 확정·회의 링크는 플랫폼 관리자가
-//   메일로 직접 보낸다 — 자동 예약 엔진(services/booking.js)은 «워크스페이스 → 그 고객» 의 것이라 쓰지 않는다.
+// ★ 신청은 contact_inquiries 원장의 한 종류(kind='onboarding_call')다. 시간을 바로 잡는 것·회의 링크·확인 메일은
+//   services/startCall 이 맡는다(희망 시간 방식이면 관리자가 메일로 확정).
 const { Op } = require('sequelize');
 const { ContactInquiry, BusinessMember } = require('../models');
 const planEngine = require('./plan');
 
 const KIND = 'onboarding_call';
-// «무료 업무 진단 30분» — 같은 신청서의 다른 이름(광고 랜딩 · 2026-12-29). 무료 자가진단(kind 'diagnosis')과 다르다 — source 로만 가른다.
+// 신청이 들어온 곳(source). 새 신청은 start_call(랜딩)·app_dashboard(앱)뿐이고, 옛 두 값은 읽기만 한다(옛 이름 «업무 진단 30분»·«화상 안내»).
+const START_CALL_SOURCE = 'start_call';
+const APP_CALL_SOURCE = 'app_dashboard';
 const DIAGNOSIS_CALL_SOURCE = 'landing_contact:diagnosis_call';
+const CALL_SOURCES = [START_CALL_SOURCE, APP_CALL_SOURCE, DIAGNOSIS_CALL_SOURCE, 'landing_contact:onboarding'];
 const OPEN_STATUSES = ['new', 'in_progress'];
 const PARTS = ['morning', 'afternoon', 'evening'];
 const TEAM_SIZES = ['solo', '2_5', '6_20', '21_plus'];
@@ -51,8 +54,12 @@ function normalizeDetails(raw, timezoneRaw) {
   const timezone = validTimezone(timezoneRaw) || 'Asia/Seoul';
   const today = todayIn(timezone);
 
-  const slotsIn = Array.isArray(d.slots) ? d.slots : [];
-  if (slotsIn.length < 1) throw new OnboardingCallError('onboarding_slots_required');
+  // v2 «시간 잡기» — 고른 시작 시각 하나(services/startCall 이 빈 시간인지 다시 본다). 없으면 희망 시간 방식(아래).
+  const startAt = typeof d.start_at === 'string' && d.start_at ? new Date(d.start_at) : null;
+  if (startAt && Number.isNaN(startAt.getTime())) throw new OnboardingCallError('onboarding_slot_invalid');
+
+  const slotsIn = !startAt && Array.isArray(d.slots) ? d.slots : [];
+  if (!startAt && slotsIn.length < 1) throw new OnboardingCallError('onboarding_slots_required');
   if (slotsIn.length > MAX_SLOTS) throw new OnboardingCallError('onboarding_slots_too_many');
   const seen = new Set();
   const slots = slotsIn.map((s) => {
@@ -77,6 +84,9 @@ function normalizeDetails(raw, timezoneRaw) {
   return {
     timezone,
     details: {
+      v: 2,
+      mode: startAt ? 'slot' : 'request',
+      ...(startAt ? { start_at: startAt.toISOString() } : {}),
       slots,
       topics,
       team_size: teamSize,
@@ -89,13 +99,15 @@ function normalizeDetails(raw, timezoneRaw) {
 /** 관리자 목록이 그대로 읽을 요약 본문 — 정규화한 값으로 서버가 만든다(화면이 보낸 message 를 믿지 않는다). */
 function summaryMessage(details, timezone, extra) {
   const lines = [
-    `[시작 안내 30분] 주제: ${details.topics.map((x) => ({ workflow: '업무 설계', migration: '자료 옮기기' })[x]).join(' · ')}`,
-    `희망 시간 (${timezone})`,
-    ...details.slots.map((s, i) => `  ${i + 1}. ${s.date} ${({ morning: '오전', afternoon: '오후', evening: '저녁' })[s.part]}`),
+    `[시작 상담 30분] 주제: ${details.topics.map((x) => ({ workflow: '업무 설계', migration: '자료 옮기기' })[x]).join(' · ')}`,
+    ...(details.mode === 'slot' ? [`잡은 시간: ${require('./startCallMail').whenOf(details.start_at, 'ko').text} (한국 시간)`] : [
+      `희망 시간 (${timezone})`,
+      ...details.slots.map((s, i) => `  ${i + 1}. ${s.date} ${({ morning: '오전', afternoon: '오후', evening: '저녁' })[s.part]}`),
+    ]),
   ];
   if (details.team_size) lines.push(`인원: ${details.team_size}`);
   if (details.current_tools) lines.push(`지금 쓰는 도구·자료 양: ${details.current_tools}`);
-  if (details.focus) lines.push(`먼저 맞추고 싶은 일: ${details.focus}`);
+  if (details.focus) lines.push(`자주 놓치는 일: ${details.focus}`);
   const note = cleanText(extra);
   if (note) lines.push(`메모: ${note}`);
   return lines.join('\n');
@@ -104,19 +116,19 @@ function summaryMessage(details, timezone, extra) {
 async function openRequestOf(businessId) {
   return ContactInquiry.findOne({
     where: { business_id: businessId, kind: KIND, status: { [Op.in]: OPEN_STATUSES } },
-    attributes: ['id', 'createdAt'],
+    attributes: ['id', 'createdAt', 'details'],
     order: [['createdAt', 'DESC']],
   });
 }
 
 /**
- * 이 워크스페이스·사람에게 «화상 안내 신청» 을 보여 주고 받아도 되는가.
+ * 이 워크스페이스·사람에게 «무료 시작 상담» 을 보여 주고 받아도 되는가.
  *   in_trial ∧ ¬exempt ∧ role ∈ {owner, admin} ∧ 열린 신청 0건
- * @returns {{ available: boolean, reason: string|null, requested_at: Date|null, plan: string|null, trial_ends_at: Date|null }}
+ * @returns {{ available: boolean, reason: string|null, requested_at: Date|null, booked: {start_at,meet,mail}|null, plan: string|null, trial_ends_at: Date|null }}
  */
 async function availability(businessId, userId) {
   const bid = Number(businessId);
-  const out = { available: false, reason: null, requested_at: null, plan: null, trial_ends_at: null };
+  const out = { available: false, reason: null, requested_at: null, booked: null, plan: null, trial_ends_at: null };
   if (!bid || !userId) { out.reason = 'no_scope'; return out; }
   const [bp, member, open] = await Promise.all([
     planEngine.getBusinessPlan(bid),
@@ -125,6 +137,9 @@ async function availability(businessId, userId) {
   ]);
   out.plan = bp && bp.plan ? bp.plan.code : null;
   out.trial_ends_at = bp ? bp.trialEndsAt || null : null;
+  // 시간이 잡힌 신청이면 카드가 그 시각을 말한다(«적어 주신 시간에 맞춰…» 는 희망 시간 신청의 문구다)
+  const od = open && open.details;
+  if (od && od.mode === 'slot' && od.call_status === 'booked') out.booked = { start_at: od.start_at, meet: od.meet === 'created', mail: od.confirm_mail === true };
   if (open) out.requested_at = open.createdAt;   // underscored 모델 — 속성 이름은 createdAt(칸 이름은 created_at)
   if (!bp || !bp.inTrial) { out.reason = 'not_trial'; return out; }
   if (bp.exempt) { out.reason = 'exempt'; return out; }
@@ -137,6 +152,6 @@ async function availability(businessId, userId) {
 }
 
 module.exports = {
-  DIAGNOSIS_CALL_SOURCE, KIND, OPEN_STATUSES, PARTS, TEAM_SIZES, TOPICS, MAX_SLOTS,
+  START_CALL_SOURCE, APP_CALL_SOURCE, DIAGNOSIS_CALL_SOURCE, CALL_SOURCES, KIND, OPEN_STATUSES, PARTS, TEAM_SIZES, TOPICS, MAX_SLOTS,
   OnboardingCallError, normalizeDetails, summaryMessage, availability, validTimezone, todayIn,
 };

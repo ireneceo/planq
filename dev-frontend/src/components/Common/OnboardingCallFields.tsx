@@ -5,6 +5,8 @@ import React from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import SingleDateField from './SingleDateField';
+import { StartCallSlotPicker } from './StartCallParts';
+import type { CallMode, SlotState } from '../../hooks/useStartCall';
 
 export type CallPart = 'morning' | 'afternoon' | 'evening';
 export type TeamSize = 'solo' | '2_5' | '6_20' | '21_plus';
@@ -14,6 +16,7 @@ export interface CallSlot { date: string; part: CallPart | '' }
 export interface OnboardingCallValue {
   topics: CallTopic[];
   slots: CallSlot[];
+  start_at: string;   // 고른 시작 시각(ISO) — 시간이 열려 있을 때만
   team_size: TeamSize | '';
   focus: string;
 }
@@ -24,7 +27,7 @@ export const MAX_SLOTS = 3;
 
 export const emptyOnboardingCall = (topics: CallTopic[] = ['workflow', 'migration']): OnboardingCallValue => ({
   topics,
-  slots: [{ date: '', part: '' }], team_size: '', focus: '',
+  slots: [{ date: '', part: '' }], start_at: '', team_size: '', focus: '',
 });
 
 /** 신청자 시간대(브라우저) — 서버가 IANA 이름을 다시 검사한다. */
@@ -39,25 +42,27 @@ export function tomorrowLocal(): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-/** 서버로 보낼 details — 다 채운 희망 시간만 싣는다. */
-export function toDetails(v: OnboardingCallValue) {
+/** 서버로 보낼 details — 시간이 열려 있으면 고른 시각 하나, 아니면 다 채운 희망 시간만 싣는다. */
+export function toDetails(v: OnboardingCallValue, mode: CallMode) {
   return {
     topics: v.topics,
-    slots: v.slots.filter(s => s.date && s.part).map(s => ({ date: s.date, part: s.part })),
+    ...(mode === 'slots' ? { start_at: v.start_at } : {}),
+    slots: mode === 'slots' ? [] : v.slots.filter(s => s.date && s.part).map(s => ({ date: s.date, part: s.part })),
     team_size: v.team_size || null,
     focus: v.focus.trim() || null,
   };
 }
 
-export const hasValidSlot = (v: OnboardingCallValue) => v.slots.some(s => s.date && s.part) && v.topics.length > 0;
+export const hasValidSlot = (v: OnboardingCallValue, mode: CallMode) => (mode === 'slots' ? !!v.start_at : mode === 'request' && v.slots.some(s => s.date && s.part)) && v.topics.length > 0;
 
 interface Props {
   value: OnboardingCallValue;
   onChange: (v: OnboardingCallValue) => void;
   idPrefix: string;
+  slotState: SlotState;
 }
 
-const OnboardingCallFields: React.FC<Props> = ({ value, onChange, idPrefix }) => {
+const OnboardingCallFields: React.FC<Props> = ({ value, onChange, idPrefix, slotState }) => {
   const { t } = useTranslation('common');
   const minDate = tomorrowLocal();
   const setSlot = (i: number, patch: Partial<CallSlot>) =>
@@ -82,6 +87,13 @@ const OnboardingCallFields: React.FC<Props> = ({ value, onChange, idPrefix }) =>
         <Input id={`${idPrefix}-focus`} type="text" maxLength={200} value={value.focus}
           onChange={e => onChange({ ...value, focus: e.target.value })} />
       </Field>
+      {slotState.mode !== 'request' ? (
+        <Field>
+          <Label>{t('onboardingCall.slot.label')}</Label>
+          <Hint>{t(slotState.mode === 'loading' ? 'onboardingCall.slot.loading' : 'onboardingCall.slot.hint')}</Hint>
+          {slotState.mode === 'slots' && <StartCallSlotPicker slots={slotState.slots} value={value.start_at} onChange={(start_at) => onChange({ ...value, start_at })} idPrefix={idPrefix} />}
+        </Field>
+      ) : (
       <Field>
         <Label>{t('onboardingCall.slotsLabel', '편한 시간')}</Label>
         <Hint>{t('onboardingCall.slotsHint', { tz: browserTimezone(), defaultValue: '30분 정도 걸려요. 시간대: {{tz}}' })}</Hint>
@@ -112,6 +124,7 @@ const OnboardingCallFields: React.FC<Props> = ({ value, onChange, idPrefix }) =>
           </AddBtn>
         )}
       </Field>
+      )}
     </>
   );
 };

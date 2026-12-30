@@ -32,7 +32,8 @@ const REVENUE_DAYS = 90;
 const VAT_DIVISOR = 1.1;
 const TEST_SLUGS = ['planq-test', 'brand-partners-test'];
 const COVERAGE_WARN = 0.6;
-const { DIAGNOSIS_CALL_SOURCE: CALL_FORM } = require('./onboardingCall');   // «무료 업무 진단 30분» 신청
+const { DIAGNOSIS_CALL_SOURCE, START_CALL_SOURCE } = require('./onboardingCall');
+const CALL_FORMS = [START_CALL_SOURCE, DIAGNOSIS_CALL_SOURCE];   // «무료 시작 상담 30분» 신청 — 옛 이름(업무 진단)과 같이 센다
 
 const rate = (n, d) => (d >= MIN_BASE ? Math.round((n / d) * 1000) / 10 : null);
 const per = (money, n) => (n > 0 && money > 0 ? Math.round(money / n) : null);
@@ -223,7 +224,7 @@ async function adPerformance({ from, to, attr = 'last' }) {
     const id = `${r.lead_kind}:${r.lead_id}`; const prev = byLead.get(id);
     if (attr === 'first') { if (r.touch === 'first') byLead.set(id, r); } else if (!prev || r.touch === 'last_paid') byLead.set(id, r);
   }
-  let leadRows = [...byLead.entries()].map(([id, r]) => ({ ...r, id, n: 1, call: r.form === CALL_FORM }));
+  let leadRows = [...byLead.entries()].map(([id, r]) => ({ ...r, id, n: 1, call: CALL_FORMS.includes(r.form) }));
 
   // 가입·문의 귀속도 방문과 같은 양동이로 접는다 — 대장에 없는 값(오타·임의 문자열)은 «(대장에 없음)» 한 줄(Fable 완료 검증 비차단 3).
   const reg = await registry();

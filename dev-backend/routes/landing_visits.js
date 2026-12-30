@@ -145,6 +145,11 @@ router.post('/signup-source', authenticateToken, perUserLimiter('signup-source',
 });
 
 // 플랫폼 관리자 — 최근 N일(7~180) 요약
+// 상담·가입 깔때기 — 숫자·정의는 services/leadFunnel 한 곳(월요일 요약과 같은 함수)
+router.get('/admin/funnel', authenticateToken, requireRole('platform_admin'), async (req, res, next) => {
+  try { return successResponse(res, await require('../services/leadFunnel').funnel()); } catch (e) { return next(e); }
+});
+
 router.get('/admin', authenticateToken, requireRole('platform_admin'), async (req, res, next) => {
   try {
     const days = Math.min(180, Math.max(7, Number(req.query.days) || 30));

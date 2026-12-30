@@ -1817,19 +1817,18 @@ async function sendTrialRefundDoneEmail({ to, workspaceName, amount, currency = 
 // ═══════════════════════════════════════════════════════════════
 // ★ 문의자 언어로 보낸다 (2026-08-25). 여태 한국어 고정이라 영어로 문의한 사람도 한국어 안내를 받았다.
 //   locale 은 contact_inquiries.locale 에 기록된다(폼이 보낸 브라우저/앱 언어).
-function inquiryReceivedEmailHtml({ name, message, inquiryId, locale, kind, diagnosisCall }) {
+function inquiryReceivedEmailHtml({ name, message, inquiryId, locale, kind }) {
   const en = String(locale || '').toLowerCase().startsWith('en');
-  // 화상 업무설계·사용안내 신청 — 시간 확정은 사람이 메일로 한다(자동 예약 아님). 지킬 수 없는 «N시간 내» 약속은 쓰지 않는다.
+  // 무료 시작 상담 신청(희망 시간 방식) — 시간 확정은 사람이 메일로 한다. 시간이 바로 잡힌 신청의 확인 메일은 services/startCallMail. 지킬 수 없는 «N시간 내» 약속은 쓰지 않는다.
   const call = kind === 'onboarding_call';
-  const callEn = diagnosisCall ? 'free work review' : 'video onboarding'; const callKo = diagnosisCall ? '무료 업무 진단 30분' : '화상 업무설계·사용안내';
   const t = call ? (en ? {
-    title: diagnosisCall ? 'Free work review request received' : 'Video onboarding request received',
-    head: `${escapeHtml(name || 'Hello')}, we received your ${callEn} request`,
+    title: 'Kickoff call request received',
+    head: `${escapeHtml(name || 'Hello')}, we received your kickoff call request`,
     lead: `We'll check your preferred times and email you the schedule and meeting link. Reference <b>#${inquiryId}</b>.`,
     foot: 'This email was sent automatically. Reply to this message if you need to change your preferred times.',
   } : {
-    title: diagnosisCall ? '무료 업무 진단 신청 접수' : '화상 안내 신청 접수',
-    head: `${escapeHtml(name || '안녕하세요')}님, ${callKo} 신청이 접수됐습니다`,
+    title: '시작 상담 신청 접수',
+    head: `${escapeHtml(name || '안녕하세요')}님, 시작 상담 신청이 접수됐습니다`,
     lead: `희망 시간을 확인한 뒤 일정과 회의 링크를 메일로 안내드릴게요. 접수 번호 <b>#${inquiryId}</b>.`,
     foot: '이 메일은 자동 발송됐습니다. 희망 시간을 바꾸려면 본 메일에 회신해 주세요.',
   }) : en ? {
@@ -1850,21 +1849,22 @@ function inquiryReceivedEmailHtml({ name, message, inquiryId, locale, kind, diag
     <div style="margin-top:16px;padding:12px 14px;background:#F8FAFC;border-left:3px solid #14B8A6;border-radius:0 8px 8px 0;font-size:13px;color:#334155;line-height:1.6;white-space:pre-wrap;">${escapeHtml(message).slice(0, 800)}</div>
     ` : ''}
     <div style="margin-top:18px;font-size:12px;color:#94A3B8;line-height:1.6;">${t.foot}</div>`;
-  return emailWrap({ title: t.title, body, lang: locale });
+  // 본문이 «이 메일에 회신» 이라 말하므로 꼬리말의 «발신 전용» 을 걷고 답장 주소를 단다(2026-12-30)
+  return emailWrap({ title: t.title, body, lang: locale, footerOptions: { replyableText: en ? 'Reply to this email to reach the PlanQ support team' : '이 메일에 회신하시면 PlanQ 운영팀이 받습니다' } });
 }
 
-async function sendInquiryReceivedEmail({ to, name, message, inquiryId, locale, kind, diagnosisCall }) {
+async function sendInquiryReceivedEmail({ to, name, message, inquiryId, locale, kind }) {
   if (!to) return false;
   const en = String(locale || '').toLowerCase().startsWith('en');
   const call = kind === 'onboarding_call';
   const subject = call
-    ? (en ? `${diagnosisCall ? 'Free work review' : 'Video onboarding'} request received #${inquiryId}` : `${diagnosisCall ? '무료 업무 진단 30분' : '화상 안내'} 신청이 접수됐습니다 #${inquiryId}`)
+    ? (en ? `Kickoff call request received #${inquiryId}` : `시작 상담 신청이 접수됐습니다 #${inquiryId}`)
     : en
     ? `We received your inquiry #${inquiryId}`
     : `문의가 접수됐습니다 #${inquiryId}`;
   return sendEmail({
-    to, subject,
-    html: inquiryReceivedEmailHtml({ name, message, inquiryId, locale, kind, diagnosisCall }),
+    to, subject, replyTo: (await getPlatform()).supportEmail,
+    html: inquiryReceivedEmailHtml({ name, message, inquiryId, locale, kind }),
     template: 'inquiry_received', relatedEntityType: 'inquiry', relatedEntityId: inquiryId,
   });
 }
@@ -2277,7 +2277,7 @@ async function sendTermsNoticeEmail({ to, name, lang, userId, effectiveOn, templ
 module.exports = {
   sendTrialRefundDoneEmail,
   MAIL_FONT_STACK, emailWrap, escapeHtml, mailLang,   // 따로 둔 메일 모듈(loginCodeMail)이 같은 껍데기를 쓴다
-  sendEmail, emailSendingDisabled, mailSendingOff, systemFromAddress, isSingleAddress,
+  sendEmail, getPlatform, emailSendingDisabled, mailSendingOff, systemFromAddress, isSingleAddress,
   deliverClientNotice, ctaButton,
   sendEventInviteEmail,
   sendInviteEmail, normalizeInviteMessage, sendPostShareEmail, sendEntityShareEmail, buildSignatureRequestEmail, sendSignatureRequestEmail, sendSignatureOtpEmail,

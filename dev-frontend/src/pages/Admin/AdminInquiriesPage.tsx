@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import AdminReplyDraftButton from './AdminReplyDraftButton';
+import AdminStartCallPanel, { StartCallChip, StartCallEngineNote, type StartCallDetails } from './AdminStartCallPanel';
 import { useDraftKey, useDraftText } from '../../hooks/useDraftText';
 import DiagnosisStatsCard from '../../components/Admin/DiagnosisStatsCard';
 import { useSearchParams, useNavigate } from 'react-router-dom';
@@ -23,8 +24,8 @@ import ConfirmDialog from '../../components/Common/ConfirmDialog';
 type Status = 'new' | 'in_progress' | 'resolved' | 'spam';
 type Kind = 'enterprise' | 'general' | 'landing' | 'diagnosis' | 'onboarding_call';
 
-// 화상 업무설계·사용안내 신청(kind onboarding_call)의 구조 칸 — 서버 services/onboardingCall.normalizeDetails 가 만든 모양.
-interface CallDetails {
+// 무료 시작 상담 신청(kind onboarding_call)의 구조 칸 — 서버 services/onboardingCall.normalizeDetails 가 만든 모양.
+interface CallDetails extends StartCallDetails {
   slots?: { date: string; part: 'morning' | 'afternoon' | 'evening' }[];
   topics?: ('workflow' | 'migration')[];   // 2026-10-23 — 무엇을 도와드릴까요(옛 신청은 없음 = 둘 다)
   team_size?: string | null;
@@ -108,7 +109,7 @@ const AdminInquiriesPage = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [activeStatus, setActiveStatus] = useState<Status>('new');
-  const [kindFilter, setKindFilter] = useState<Kind | 'all'>('all');
+  const [kindFilter, setKindFilter] = useState<Kind | 'all'>(() => (params.get('kind') === 'onboarding_call' ? 'onboarding_call' : 'all'));   // 깔때기 탭의 «문의함에서 처리하기»
   const [detailId, setDetailId] = useState<number | null>(null);
   const [detail, setDetail] = useState<InquiryItem | null>(null);
   const [replyNote, setReplyNote] = useState('');
@@ -319,6 +320,7 @@ const AdminInquiriesPage = () => {
 
       {/* #426 자가진단 — 고른 종류가 자가진단이면 응답 통계를 위에 */}
       {kindFilter === 'diagnosis' && <DiagnosisStatsCard />}
+      {kindFilter === 'onboarding_call' && <StartCallEngineNote />}
 
       {loading ? (
         <Loading>{t('common.loading', '불러오는 중...')}</Loading>
@@ -360,6 +362,7 @@ const AdminInquiriesPage = () => {
               <RowHeader>
                 <FromName>{it.from_name}</FromName>
                 <KindTag>{kindLabel(it.kind, t)}</KindTag>
+                {it.kind === 'onboarding_call' && <StartCallChip details={it.details} />}
                 {Number(it.reply_count || 0) > 0 && (
                   <ReplyTag title={it.last_reply_sent_at ? tf.formatDateTime(it.last_reply_sent_at) : undefined}>
                     {t('adminInq.reply.rowTag', { count: Number(it.reply_count) })}
@@ -429,7 +432,7 @@ const AdminInquiriesPage = () => {
                       <td>{(detail.details.topics && detail.details.topics.length ? detail.details.topics : ['workflow', 'migration'])
                         .map((k) => t(`onboardingCall.topic.${k}`)).join(' · ')}</td>
                     </tr>
-                    <tr>
+                    {detail.details.mode !== 'slot' && <tr>
                       <th>{t('adminInq.call.slots', '희망 시간')}</th>
                       <td>
                         {(detail.details.slots || []).map((sl, i) => (
@@ -437,7 +440,7 @@ const AdminInquiriesPage = () => {
                         ))}
                         {detail.details.timezone && <TzTag>{detail.details.timezone}</TzTag>}
                       </td>
-                    </tr>
+                    </tr>}
                     <tr><th>{t('adminInq.call.team', '인원')}</th><td>{detail.details.team_size ? t(`onboardingCall.team.${detail.details.team_size}`) : '—'}</td></tr>
                     <tr><th>{t('adminInq.call.tools', '지금 쓰는 도구·자료 양')}</th><td>{detail.details.current_tools || '—'}</td></tr>
                     <tr><th>{t('adminInq.call.focus', '먼저 맞추고 싶은 일')}</th><td>{detail.details.focus || '—'}</td></tr>
@@ -453,6 +456,14 @@ const AdminInquiriesPage = () => {
                     )}
                   </tbody>
                 </CallTable>
+                <AdminStartCallPanel key={detail.id} inquiryId={detail.id} email={detail.from_email} details={detail.details}
+                  onChanged={(row) => {
+                    const r = row as Partial<InquiryItem>;
+                    // 처리하면 목록 탭에서 빠질 수 있다 — 열린 상세는 새 값으로 그대로 둔다(회신과 같은 규칙)
+                    setDetail((d) => (d && d.id === detail.id ? { ...d, details: r.details, status: r.status || d.status } : d));
+                    if (r.status) setNextStatus(r.status);
+                    void load(); refreshAdminTodo();
+                  }} />
               </DSection>
             )}
 

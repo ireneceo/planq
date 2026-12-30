@@ -3,6 +3,7 @@
 //   «들어온 방문» 은 사이트 안 이동을 뺀 것, 페이지별은 사이트 안 이동까지 센다(어느 페이지가 읽히는지).
 import { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../../components/Layout/PageShell';
 import EmptyState from '../../components/Common/EmptyState';
@@ -11,6 +12,8 @@ import { apiFetch } from '../../contexts/AuthContext';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import AdPerformanceCard from './AdPerformanceCard';
 import AdManageCard from './AdManageCard';
+import LeadFunnelTab from './LeadFunnelTab';
+import { Tabs, Tab } from '../../components/Common/TabComponents';
 
 interface Row { key: string; views: number }
 interface Data {
@@ -34,6 +37,8 @@ interface CountryRow {
 
 export default function AdminLandingVisitsPage() {
   const { t, i18n } = useTranslation('admin');
+  const [params, setParams] = useSearchParams();
+  const funnel = params.get('tab') === 'funnel';   // 탭은 주소에 — 월요일 요약 메일이 이 탭을 바로 연다
   const [days, setDays] = useState(30);
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
@@ -78,7 +83,7 @@ export default function AdminLandingVisitsPage() {
   return (
     <PageShell
       title={t('landingVisits.title') as string}
-      actions={(
+      actions={funnel ? undefined : (
         <SelWrap>
           <PlanQSelect size="sm" isSearchable={false} isClearable={false}
             value={dayOptions.find((o) => o.value === String(days))} options={dayOptions}
@@ -86,6 +91,11 @@ export default function AdminLandingVisitsPage() {
         </SelWrap>
       )}
     >
+      <Tabs>
+        <Tab active={!funnel} onClick={() => setParams({}, { replace: true })}>{t('landingVisits.tabVisits')}</Tab>
+        <Tab active={funnel} onClick={() => setParams({ tab: 'funnel' }, { replace: true })}>{t('landingVisits.tabFunnel')}</Tab>
+      </Tabs>
+      {funnel ? <LeadFunnelTab /> : (<>
       <Note>{t('landingVisits.note')}</Note>
       {err && <ErrLine>{err}</ErrLine>}
       {loading && !data ? (
@@ -171,6 +181,7 @@ export default function AdminLandingVisitsPage() {
       {/* 2026-12-14 광고 성과측정 — 방문 표와 따로 서버 한 곳(services/adPerformanceStats)이 숫자를 만든다. 같은 기간 선택을 따른다. */}
       <AdPerformanceCard days={days} />
       <AdManageCard />
+      </>)}
     </PageShell>
   );
 }

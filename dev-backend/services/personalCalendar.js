@@ -44,6 +44,8 @@ function normalize(ev, conn, cal = null) {
     //   PlanQ 규약(마지막 날 23:59 포함)으로 되돌린다. 쓰기 경로의 +1 과 정확히 대칭.
     end_at: end.dateTime || (end.date ? `${exclusiveEndToInclusive(end.date)}T23:59:59.000Z` : null),
     all_day: allDay,
+    // 이 시간을 차지하는가 — 구글 «한가함» 으로 둔 일정과 내가 거절한 초대는 아니다(무료 시작 상담 빈 시간 계산이 쓴다)
+    busy: ev.transparency !== 'transparent' && !(ev.attendees || []).some((a) => a.self && a.responseStatus === 'declined'),
     html_link: ev.htmlLink || null,
     organizer_email: (ev.organizer && ev.organizer.email) || null,
     // 구글 원본 일정을 PlanQ 에서 고치기 위한 필드들.

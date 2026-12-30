@@ -12,6 +12,7 @@ const { perUserLimiter } = require('../middleware/costGuard');
 // 공개 폼이 보낼 수 있는 종류 — 모델 목록(ContactInquiry.KINDS)에서 고른다. diagnosis 는 자가진단 라우트만 만든다.
 const VALID_KINDS = ContactInquiry.KINDS.filter(k => k !== 'diagnosis' && k !== 'report');   // report 는 공개 페이지 신고 라우트(routes/public_workspace.js)만 만든다
 const onboardingCall = require('../services/onboardingCall');
+const startCall = require('../services/startCall');
 
 // 비용폭탄 C3 — 공개 문의폼이 임의 from_email 로 Irene SMTP 자동회신을 발송 → 스팸 릴레이·발신평판 파괴.
 //   전역 600/분(IP) 위에 전용 엄격 limiter: IP당 3/시간 + 10/일. 익명 접수는 유지.
@@ -22,6 +23,13 @@ const inquiryDayLimiter = perUserLimiter('inquiry-d', { windowMs: 24 * 60 * 60 *
 function isValidEmail(s) {
   return typeof s === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim());
 }
+
+// ─── GET /api/inquiries/start-call/slots — 무료 시작 상담 고를 수 있는 시간 (공개) ───
+//   응답은 { mode, slots, duration, timezone } 네 칸뿐이다(담당자·막힌 까닭을 싣지 않는다). 60초 캐시는 서비스가 갖는다.
+router.get('/start-call/slots', perUserLimiter('start-call-slots', { windowMs: 60 * 1000, max: 60 }), async (req, res, next) => {
+  try { return successResponse(res, await startCall.publicSlots()); } catch (err) { next(err); }
+});
+const startCallFail = (res, e) => res.status(e.status).json({ success: false, message: e.code, ...(e.data ? { data: e.data } : {}) });
 
 // ─── POST /api/inquiries — 문의 접수 (공개) ───
 // 인증 토큰 있으면 사용자/워크스페이스 자동 연결, 없어도 접수 가능 (랜딩 페이지 용).
@@ -49,6 +57,10 @@ router.post('/', inquiryHourLimiter, inquiryDayLimiter, async (req, res, next) =
       } catch (e) {
         if (e instanceof onboardingCall.OnboardingCallError) return errorResponse(res, e.code, e.status);
         throw e;
+      }
+      // 숨긴 칸을 채웠거나 3초 안에 보낸 것은 버린다 — 행도 메일도 없다. 무엇이 걸렸는지 알려 주지 않는다.
+      if (startCall.looksAutomated(req.body, callDetails.mode)) {
+        return successResponse(res, { id: null, submitted_at: new Date(), mode: callDetails.mode, start_at: callDetails.start_at || null, meet: false, mail: false, meeting_url: null }, 'submitted', 201);
       }
     }
 
@@ -103,9 +115,12 @@ router.post('/', inquiryHourLimiter, inquiryDayLimiter, async (req, res, next) =
       callDetails.timezone = callTimezone;
     }
 
-    const inquiry = await ContactInquiry.create({
+    const row = {
       kind: normalizedKind,
-      source: source ? String(source).slice(0, 50) : null,
+      // 상담 신청이 들어온 곳은 아는 이름만 — 깔때기가 이 값으로 센다(services/leadFunnel)
+      source: isCall && !onboardingCall.CALL_SOURCES.includes(source)
+        ? (businessId ? onboardingCall.APP_CALL_SOURCE : onboardingCall.START_CALL_SOURCE)
+        : (source ? String(source).slice(0, 50) : null),
       business_id: businessId,
       from_user_id: fromUserId,
       from_name: String(from_name).trim().slice(0, 100),
@@ -119,7 +134,16 @@ router.post('/', inquiryHourLimiter, inquiryDayLimiter, async (req, res, next) =
       //   접수 확인 메일·답변을 이 언어로 보내기 위한 것. 없으면 ko 로 본다.
       locale: (String(req.body?.locale || '').toLowerCase().startsWith('en') ? 'en' : 'ko'),
       status: 'new',
-    });
+    };
+    // 시간 바로 잡기 — 같은 시각을 둘이 누르면 한 사람만 201(services/startCall.book). 그 밖은 희망 시간·일반 문의.
+    let booked = null;
+    if (isCall && callDetails.mode === 'slot') {
+      try { booked = await startCall.book(row, { ip: req.ip }); } catch (e) {
+        if (e instanceof startCall.StartCallError) return startCallFail(res, e);
+        throw e;
+      }
+    }
+    const inquiry = booked ? booked.inquiry : await ContactInquiry.create(row);
     // 광고 귀속(첫 접점·마지막 광고 접점) — 로그인 안 한 랜딩 문의만. 실패해도 접수와 무관(docs/marketing/AD_MEASUREMENT_DESIGN.md §5-1)
     if (!fromUserId) {
       try { await require('../services/adTouch').recordLeadTouches('inquiry', inquiry.id, req.body); } catch (e) { console.warn('[lead-attr]', e.message); }
@@ -131,7 +155,12 @@ router.post('/', inquiryHourLimiter, inquiryDayLimiter, async (req, res, next) =
     }));
 
     // 응답 최소화 — 내부 필드 노출 금지
-    return successResponse(res, { id: inquiry.id, submitted_at: inquiry.created_at }, 'submitted', 201);
+    return successResponse(res, {
+      id: inquiry.id, submitted_at: inquiry.created_at,
+      ...(isCall ? { mode: callDetails.mode } : {}),
+      // 회의 링크는 메일이 못 나갔을 때만 화면에 적는다(설계 B⑤)
+      ...(booked ? { start_at: booked.startAt, meet: booked.meet, mail: booked.mail, meeting_url: booked.meet && !booked.mail ? booked.meetingUrl : null } : {}),
+    }, 'submitted', 201);
   } catch (err) { next(err); }
 });
 
@@ -149,7 +178,9 @@ async function sendInquiryNotifications(inquiry) {
     // 키는 (이메일, 종류) — 자가진단 → 화상 안내 신청을 하루에 하면 일정 요청의 확인 메일이 안 갔다(Fable 2026-10-22).
     where: { from_email: inquiry.from_email, kind: inquiry.kind, id: { [Op.ne]: inquiry.id }, created_at: { [Op.gte]: since24h } },
   }).catch(() => 0);
-  if (priorSameEmail === 0) {
+  // 시간이 바로 잡힌 상담은 확인 메일이 이미 나갔다(services/startCall) — 접수 메일을 또 보내지 않는다.
+  const booked = inquiry.kind === onboardingCall.KIND && inquiry.details && inquiry.details.mode === 'slot';
+  if (priorSameEmail === 0 && !booked) {
     await emailService.sendInquiryReceivedEmail({
       to: inquiry.from_email,
       name: inquiry.from_name,
@@ -158,7 +189,6 @@ async function sendInquiryNotifications(inquiry) {
       // 언어 칸은 2026-08-25 에 만들었는데 여기서 안 넘겨 영어 신청자도 한국어 메일을 받았다.
       locale: inquiry.locale,
       kind: inquiry.kind,
-      diagnosisCall: inquiry.source === onboardingCall.DIAGNOSIS_CALL_SOURCE,
     }).catch(() => null);
   }
 
@@ -166,18 +196,23 @@ async function sendInquiryNotifications(inquiry) {
   // 화상 안내 신청 — 제목이 종류를 말하고, 본문에 «같은 이메일 열린 신청 N건»(비로그인은 중복을 막지 않으므로 관리자가 본다)
   //   과 시간대(한국 시간이 아니면 그 사실)를 싣는다. 알림 본문은 관리자 전원이 같으므로 «관리자 시간대» 는 쓰지 않는다.
   let callNote = '';
+  let callTag = '';
   if (inquiry.kind === onboardingCall.KIND) {
     const sameOpen = await ContactInquiry.count({
       where: { from_email: inquiry.from_email, kind: inquiry.kind, id: { [Op.ne]: inquiry.id }, status: { [Op.in]: onboardingCall.OPEN_STATUSES } },
     }).catch(() => 0);
     const tz = inquiry.details && inquiry.details.timezone;
     if (tz && tz !== 'Asia/Seoul') callNote += `\n※ 신청자 시간대 ${tz} (한국 시간 아님)`;
-    if (sameOpen > 0) callNote += `\n※ 같은 이메일의 열린 화상 안내 신청 ${sameOpen}건 더 있음`;
+    if (sameOpen > 0) callNote += `\n※ 같은 이메일의 열린 시작 상담 신청 ${sameOpen}건 더 있음`;
+    const noLink = booked && inquiry.details.meet !== 'created';
+    callTag = noLink ? '[시작 상담·회의 링크 없음] ' : '[시작 상담 30분] ';
+    if (noLink) callNote += '\n※ 회의 링크를 만들지 못했습니다 — 문의 화면에서 «회의 링크 다시 만들기» 를 눌러 주세요';
+    if (booked && !inquiry.details.confirm_mail) callNote += '\n※ 신청자 확인 메일이 나가지 않았습니다 — 직접 회신해 주세요';
   }
   await notifyPlatformAdmins({
     eventKind: 'inquiry',
     // 옛 화면(요금제 «환불 요청» 이 문의 창이던 번들)에서 온 것은 제목이 말하게 — 지금은 결제에 묶인 요청(routes/plan_refund)으로 받는다.
-    title: `${inquiry.source === 'plan_refund' ? '[환불 요청] ' : ''}${inquiry.kind === onboardingCall.KIND ? (inquiry.source === onboardingCall.DIAGNOSIS_CALL_SOURCE ? '[업무 진단 30분] ' : '[시작 안내 30분] ') : ''}새 문의 #${inquiry.id} — ${inquiry.from_name}`,
+    title: `${inquiry.source === 'plan_refund' ? '[환불 요청] ' : ''}${callTag}새 문의 #${inquiry.id} — ${inquiry.from_name}`,
     body: `${inquiry.from_company ? `[${inquiry.from_company}] ` : ''}${inquiry.from_email}\n\n${(inquiry.message || '').slice(0, 400)}${(inquiry.message || '').length > 400 ? '…' : ''}${callNote}`,
     link: `${APP_URL}/admin/inquiries?inquiry=${inquiry.id}`,
     ctaLabel: '문의 보기',
@@ -230,9 +265,32 @@ router.get('/admin/counts', authenticateToken, requireRole('platform_admin'), as
   } catch (err) { next(err); }
 });
 
+// ─── 무료 시작 상담 처리 (platform_admin) — 판정·일정·메일은 services/startCall 한 곳 ───
+const adminOnly = [authenticateToken, requireRole('platform_admin')];
+const callRead = (fn) => async (req, res, next) => {
+  try { return successResponse(res, await fn(Number(req.params.id) || 0)); } catch (e) {
+    if (e instanceof startCall.StartCallError) return startCallFail(res, e);
+    next(e);
+  }
+};
+router.get('/admin/start-call/status', ...adminOnly, callRead(() => startCall.status()));
+router.get('/admin/:id/call', ...adminOnly, callRead(startCall.adminDetail));        // 회의 링크 · 연결 후보
+router.get('/admin/:id/call-slots', ...adminOnly, callRead(startCall.adminSlots));   // «시간 변경» 이 고를 시각
+
 // ─── PATCH /api/inquiries/admin/:id — 상태/답변 업데이트 (platform_admin) ───
+//   call_action(상담 완료·안 옴·취소·시간 변경·회의 링크 다시 만들기)이 있으면 그 처리만 한다(감사 로그는 services/startCall).
 router.patch('/admin/:id', authenticateToken, requireRole('platform_admin'), async (req, res, next) => {
   try {
+    if (req.body && req.body.call_action) {
+      try {
+        const { start_at, linked_business_id } = req.body;
+        const out = await startCall.adminAction(Number(req.params.id) || 0, { action: req.body.call_action, start_at, linked_business_id }, { userId: req.user.id, ip: req.ip });
+        return successResponse(res, { ...out.inquiry.toJSON(), call_mail: out.mail, call_meet: out.meet });
+      } catch (e) {
+        if (e instanceof startCall.StartCallError) return startCallFail(res, e);
+        throw e;
+      }
+    }
     const inquiry = await ContactInquiry.findByPk(req.params.id);
     if (!inquiry) return errorResponse(res, 'not_found', 404);
 

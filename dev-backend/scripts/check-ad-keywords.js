@@ -112,13 +112,13 @@ async function clean() {
     const [id] = await sequelize.query("INSERT INTO contact_inquiries (from_name,from_email,message,source,status,created_at,updated_at) VALUES ('zz',?,'zz',?,?,?,?)", { replacements: [mail, src, st, `${D} 03:00:00`, `${D} 03:00:00`] });
     for (const t of ['first', 'last_paid']) await q("INSERT INTO lead_attributions (lead_kind,lead_id,touch,channel,source,medium,campaign,adgroup,creative,term,created_at) VALUES ('inquiry',?,?,'paid:google','google','paid_search',?,'c','c-1','c01',?)", [id, t, C, `${D} 03:00:00`]);
   };
-  await lead('zzkw1@example.com', 'landing_contact:diagnosis_call', 'new'); await lead('ZZkw2@example.com', 'landing_contact', 'new'); await lead('zzkw3@example.com', 'landing_contact', 'spam');
+  await lead('zzkw1@example.com', 'landing_contact:diagnosis_call', 'new'); await lead('ZZkw2@example.com', 'start_call', 'new'); await lead('zzkw3@example.com', 'landing_contact', 'spam');
   const cols = (await q('SHOW COLUMNS FROM users')).map((c) => c.Field);
   const [uid] = await sequelize.query(`INSERT INTO users (email,name${cols.includes('password_hash') ? ',password_hash' : ',password'},created_at,updated_at) VALUES ('zzkw1@example.com','zz','x',?,?)`, { replacements: [`${D} 04:00:00`, `${D} 04:00:00`] });
   for (const t of ['first', 'last_paid']) await q("INSERT INTO signup_attributions (user_id,touch,channel,source,medium,campaign,adgroup,creative,term,created_at) VALUES (?,?,'paid:google','google','paid_search',?,'c','c-1','c01',?)", [uid, t, C, `${D} 04:00:00`]);
   const r = await adPerformance({ from: '2020-01-05', to: '2020-01-15' });
   const c = r.rows.find((x) => x.level === 'campaign' && x.campaign === C) || {};
-  ok('검산③ 전환 2명 · 전환 단가 75,000 · 도착률 85% · 신청 2(스팸 뺌) · 진단 1 · 가입 1', c.conversions === 2 && c.conversion_cost === 75000 && c.arrival_rate === 85 && c.leads === 2 && c.calls === 1 && c.signups === 1, c);
+  ok('검산③ 전환 2명 · 전환 단가 75,000 · 도착률 85% · 신청 2(스팸 뺌) · 상담 신청 2(옛 이름 1 + 새 이름 1) · 가입 1', c.conversions === 2 && c.conversion_cost === 75000 && c.arrival_rate === 85 && c.leads === 2 && c.calls === 2 && c.signups === 1, c);
   ok('클릭률 4.2% · 클릭당 2,500 · 노출 1,434', c.impressions === 1434 && c.ctr === 4.2 && c.cpc === 2500, c);
   ok('두 그룹에 온 한 사람은 캠페인에서 한 명(36) · 이탈률 63.9%', c.ad_visitors === 36 && c.bounce_rate === 63.9 && c.cta === 2, c);
   const k = Object.fromEntries(r.keywords.filter((x) => x.campaign === C).map((x) => [x.code, x]));
@@ -128,16 +128,16 @@ async function clean() {
   const f = await adPerformance({ from: '2020-01-05', to: '2020-01-15', attr: 'first' });
   ok('첫 접점 기준도 같은 사람 수', (f.rows.find((x) => x.level === 'campaign' && x.campaign === C) || {}).conversions === 2);
 
-  // ⑥ 진단 30분 신청 — 메일·알림은 가로채고(발송 0) 진짜 라우터로 접수한다
+  // ⑥ 시작 상담 30분 신청 — 메일·알림은 가로채고(발송 0) 진짜 라우터로 접수한다
   const sent = {}; const mail = require('../services/emailService'); const pn = require('../services/platformNotify');
   mail.sendInquiryReceivedEmail = async (o) => { sent.mail = o; }; pn.notifyPlatformAdmins = async (o) => { sent.admin = o; };
   const express = require('express'); const app = express(); app.use(express.json()); app.use('/x', require('../routes/inquiries'));
   const srv = await new Promise((r) => { const x = app.listen(0, '127.0.0.1', () => r(x)); });
   const at = Date.now(); const tomorrow = new Date(at + 2 * 86400000).toISOString().slice(0, 10);
   const utm = { source: 'google', medium: 'paid_search', campaign: C, content: 'c__c-1', term: 'c01' };
-  const rs = await fetch(`http://127.0.0.1:${srv.address().port}/x`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'onboarding_call', source: 'landing_contact:diagnosis_call', from_name: '시험', from_email: 'zzkw9@example.com', timezone: 'Asia/Seoul', details: { slots: [{ date: tomorrow, part: 'morning' }], topics: ['workflow'] }, touches: { first: { r: '', u: utm, c: 'gclid', p: '/for/quotes-invoices/', at }, last_paid: { r: '', u: utm, c: 'gclid', p: '/for/quotes-invoices/', at } } }) });
+  const rs = await fetch(`http://127.0.0.1:${srv.address().port}/x`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'onboarding_call', source: 'start_call', from_name: '시험', from_email: 'zzkw9@example.com', timezone: 'Asia/Seoul', details: { slots: [{ date: tomorrow, part: 'morning' }], topics: ['workflow'] }, touches: { first: { r: '', u: utm, c: 'gclid', p: '/for/quotes-invoices/', at }, last_paid: { r: '', u: utm, c: 'gclid', p: '/for/quotes-invoices/', at } } }) });
   await new Promise((r) => { setTimeout(r, 1200); }); srv.close();
   const [la] = await q("SELECT la.term, la.channel, ci.source, ci.kind FROM contact_inquiries ci JOIN lead_attributions la ON la.lead_id = ci.id AND la.lead_kind='inquiry' AND la.touch='last_paid' WHERE ci.from_email='zzkw9@example.com'");
-  ok('진단 신청 접수 → 키워드 c01 귀속 · 관리자 제목 «[업무 진단 30분]» · 확인 메일도 진단 문구', rs.status === 201 && la && la.term === 'c01' && la.channel === 'paid:google' && la.source === 'landing_contact:diagnosis_call' && /^\[업무 진단 30분\] /.test(sent.admin?.title || '') && sent.mail?.diagnosisCall === true, { s: rs.status, la, t: sent.admin?.title, b: rs.status === 201 ? null : await rs.text() });
+  ok('시작 상담 신청 접수 → 키워드 c01 귀속 · 관리자 제목 «[시작 상담 30분]» · 접수 메일도 상담 문구', rs.status === 201 && la && la.term === 'c01' && la.channel === 'paid:google' && la.source === 'start_call' && /^\[시작 상담 30분\] /.test(sent.admin?.title || '') && sent.mail?.kind === 'onboarding_call', { s: rs.status, la, t: sent.admin?.title, b: rs.status === 201 ? null : await rs.text() });
 })().catch((e) => { bad += 1; console.error('FAIL 멈춤', e.message, e.stack.split('\n')[1]); })
   .finally(async () => { await clean().catch((e) => { bad += 1; console.error('FAIL 정리', e.message); }); console.log(`\n${bad ? 'FAIL' : 'PASS'} ${n - bad}/${n}`); process.exit(bad ? 1 : 0); });

@@ -224,9 +224,11 @@ async function busyIntervals(businessId, memberId, from, to, { transaction, excl
 }
 
 /**
+ * @param {Array<[number, number]>} [opts.extraBusy] PlanQ 일정 밖의 바쁜 시간(ms) — 무료 시작 상담이 담당자의 구글 일정을 넘긴다(services/startCall).
+ *   겹침에만 쓴다. 고객 예약 호출부는 넘기지 않는다(결과 그대로).
  * @returns {Promise<{ slots: string[], duration: number, timezone: string, memberId: number|null }>}
  */
-async function computeSlots(biz, { client = null, now = new Date(), transaction, excludeEventId } = {}) {
+async function computeSlots(biz, { client = null, now = new Date(), transaction, excludeEventId, extraBusy = null } = {}) {
   const cfg = bookingOf(biz);
   const tz = safeTz(biz.timezone || 'Asia/Seoul');
   const memberId = await resolveMemberId(biz, cfg, client, transaction);
@@ -244,6 +246,7 @@ async function computeSlots(biz, { client = null, now = new Date(), transaction,
     const k = dayKey(partsIn(new Date(s), tz));
     perDay.set(k, (perDay.get(k) || 0) + 1);
   }
+  const blocked = extraBusy && extraBusy.length ? busy.concat(extraBusy) : busy;
 
   // #424 — 워크스페이스 휴일(공휴일·직접 추가, 켜진 것만)에는 슬롯을 내지 않는다.
   //   근무 달력은 가용시간·휴가와 같은 한 벌(services/workspaceHolidays).
@@ -268,7 +271,7 @@ async function computeSlots(biz, { client = null, now = new Date(), transaction,
       const start = wallToUtc(p.y, p.m, p.d, m, tz).getTime();
       if (start < earliest) continue;
       const end = start + step;
-      if (busy.some(([bs, be]) => bs < end && be > start)) continue;
+      if (blocked.some(([bs, be]) => bs < end && be > start)) continue;
       slots.push(new Date(start).toISOString());
     }
   }
@@ -922,7 +925,7 @@ function initBookingCron() {
 module.exports = {
   BookingError, PURPOSES, BOOKING_DEFAULTS,
   normalizeBooking, bookingOf, normalizeWorkHours, serializeWorkHours, workHoursOf,
-  computeSlots, slotsForGuest, requestBooking, listGuestBookings, guestAccept, guestCancel, guestReschedule,
+  computeSlots, busyIntervals, slotsForGuest, requestBooking, listGuestBookings, guestAccept, guestCancel, guestReschedule,
   accountActor, slotsForActor, requestForActor, listActorBookings, acceptForActor, cancelForActor, rescheduleForActor,
   teamApprove, teamPropose, teamDecline, teamCancel, guestRecipientOf,
   recordFinishedBookings, initBookingCron, buildIcs,

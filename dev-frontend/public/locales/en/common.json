@@ -2301,7 +2301,7 @@
     "kindLanding": "Landing page",
     "mailSubject": "PlanQ inquiry",
     "title": "Inquiry inbox",
-    "kindOnboardingCall": "Video onboarding request",
+    "kindOnboardingCall": "Kickoff call request",
     "kindOnboardingCallShort": "Video onboarding",
     "call": {
       "title": "30-minute kickoff call request",
@@ -2313,7 +2313,61 @@
       "noWorkspace": "Not signed up (landing)",
       "plan": "Trial plan",
       "trialEnds": "Trial ends",
-      "topics": "Topics"
+      "topics": "Topics",
+      "status": "Call",
+      "when": "Call time",
+      "meet": "Meeting link",
+      "meetMissing": "None yet",
+      "statusLabel": {
+        "waiting": "Time not set",
+        "booked": "Booked",
+        "done": "Completed",
+        "no_show": "No-show",
+        "canceled": "Canceled"
+      },
+      "act": {
+        "done": "Mark completed",
+        "no_show": "No-show",
+        "cancel": "Cancel call",
+        "reschedule": "Change time",
+        "remake": "Create meeting link again",
+        "working": "Working…"
+      },
+      "link": "Linked workspace",
+      "linkNone": "Not linked",
+      "linkHint": "If they signed up with a different email, pick their workspace so the funnel counts them as one. Nothing is linked automatically.",
+      "linkSave": "Save link",
+      "pickTitle": "New time",
+      "pickNext": "Move to this time",
+      "pickEmpty": "No free time in the next 14 days.",
+      "confirm": {
+        "cancelTitle": "Cancel this call",
+        "cancelBody": "This cancels the {{when}} call and emails {{email}}. The event and meeting link are removed too.",
+        "cancelOk": "Cancel and email",
+        "rescheduleTitle": "Change the call time",
+        "rescheduleBody": "This moves the {{from}} call to {{to}} and emails {{email}}.",
+        "rescheduleOk": "Move and email",
+        "remakeTitle": "Create meeting link again",
+        "remakeBody": "This creates a meeting link and, once it exists, sends the confirmation email to {{email}}.",
+        "remakeOk": "Create and email",
+        "keep": "Keep as is"
+      },
+      "result": {
+        "saved": "Done.",
+        "mailSent": "Done. We emailed {{email}}.",
+        "mailFailed": "Done, but the email to {{email}} didn't go out. Use the reply below to let them know.",
+        "meetFailed": "We couldn't create a meeting link. Check the host's Google Calendar connection."
+      },
+      "engine": {
+        "no_google": "Times are open, but the host's Google Calendar isn't connected — calls may overlap Google events and no meeting link is created.",
+        "env_missing": "Collecting preferred times for now — no call host is set on the server.",
+        "no_workspace": "Collecting preferred times for now — the host workspace doesn't exist.",
+        "switch_off": "Collecting preferred times for now — booking is off in the host workspace.",
+        "host_not_member": "Collecting preferred times for now — the call host isn't a member of that workspace.",
+        "google_read_failed": "Collecting preferred times for now — we couldn't read the host's Google Calendar.",
+        "daily_cap": "6 calls were booked today, so we're collecting preferred times until tomorrow.",
+        "no_free_time": "Collecting preferred times for now — no free time in the next 14 days."
+      }
     },
     "dReplyDraft": "Reply (to send to the sender)",
     "dReplyDraftPh": "Write the reply to the sender or get an AI draft. What you write stays in this browser; \"Send from PlanQ\" emails it to the sender.",
@@ -2550,6 +2604,24 @@
     "slotsLabel": "A time that works",
     "slotsHint": "Takes about 30 minutes. Pick up to three. Time zone: {{tz}}",
     "datePlaceholder": "Date",
+    "slot": {
+      "label": "A time that works",
+      "hint": "Takes about 30 minutes. Times are in Korea time (KST).",
+      "loading": "Loading available times.",
+      "dates": "Date",
+      "times": "Time",
+      "am": "AM",
+      "pm": "PM",
+      "kst": "(KST)",
+      "local": "Your time {{time}}"
+    },
+    "bookSubmit": "Book a time",
+    "booked": {
+      "title": "You're booked",
+      "body": "See you on {{when}}. We've emailed your meeting link. Nothing to prepare — just think of one request that slipped recently.",
+      "noLink": "See you on {{when}}. We'll email your meeting link within a day. Nothing to prepare — just think of one request that slipped recently.",
+      "noMail": "See you on {{when}}. The email is delayed, so here is your meeting link:"
+    },
     "partLabel": "Time of day",
     "part": {
       "morning": "Morning",

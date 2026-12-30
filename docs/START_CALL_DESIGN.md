@@ -139,7 +139,7 @@
 | 2 상담 신청 | `contact_inquiries` kind='onboarding_call' ∧ source ∈ {start_call, 앱 대시보드, 옛 두 값} ∧ status≠'spam'. 사람 = 소문자 이메일 중복 제거. 자동 확정/희망 시간 구분 표시. | 신청일 기준 주. |
 | 3 상담 완료 | `details.call_status='done'`(관리자 처리). | 분모 = 그 주에 상담 시각이 지난 신청(취소 제외). 미처리는 «처리 안 함» 으로 따로. |
 | 4 가입 | `adPerformanceStats` L3 가입 술어 그대로. | 가입일 기준 주. |
-| 5 첫 부탁 등록 | 가입 후 168시간 안에, 대표 워크스페이스(삭제 제외)에서 사람이 등록한 업무 1건 이상: `recurrence_parent_id` NULL ∧ 작성자 is_ai=0 ∧ `created_via` NULL 또는 'manual'. 활성 (a)와 두 가지가 다르다 — 3건이 아니라 1건, 후보에서 사람이 등록한 것(`from_candidate_id`)도 센다. | 분모 = 가입 후 168시간 지났고 대표 워크스페이스가 있는 가입자. 지운 업무는 못 센다(행 삭제). |
+| 5 첫 부탁 등록 | 가입 후 168시간 안에, 대표 워크스페이스(삭제 제외)에서 사람이 등록한 업무 1건 이상: `recurrence_parent_id` NULL ∧ 작성자 is_ai=0 ∧ `created_via` NULL·'manual'·'paste'(첫날 붙여 넣기 · 12-30 Fable). 활성 (a)와 두 가지가 다르다 — 3건이 아니라 1건, 후보에서 사람이 등록한 것(`from_candidate_id`)도 센다. | 분모 = 가입 후 168시간 지났고 대표 워크스페이스가 있는 가입자. 지운 업무는 못 센다(행 삭제). |
 | 6 2주째 사용 | 가입 후 8~14일째(168~336시간)에 대표 워크스페이스에서 사람이 남긴 `audit_logs` 행이 서로 다른 한국 날짜 2일 이상. 로그인·인증 행(action 'auth.%')은 제외. | 분모 = 가입 후 336시간 지난 가입자. |
 | 7 유료 | 대표 워크스페이스에 payments paid·plan·is_revenue=1이 1건 이상. | 성숙 = 가장 긴 체험 + 7일 지난 가입자. 그 전은 «집계 중». |
 
@@ -174,6 +174,27 @@
 - 본문: 지난주 단계별 곳 수(두 길) · 누적 · 막힌 단계 + 권고 한 줄 · 처리 안 한 상담 건수. 링크는 `AdminLandingVisitsPage` 의 새 «깔때기» 탭.
 - 저장 표 없음 — 매번 계산한다.
 - 새 알림 종류를 관리자 알림 설정 화면에 등록해야 하는지는 확인 못 함(구현 방 확인).
+
+**구현에서 정해진 것 (2026-12-30 · [Opus] 실측)**
+- 가입 직후 자동 업무 0건 · 후보 등록은 `created_via` NULL(`from_candidate_id` 만) · 업무 등록·수정은 `audit_logs` 에 남는다. 다만 서버가 사람 이름으로 남기는 자동 행(`attendance.midnight_split`·`*.auto_*`·`*.purge`)이 있어 6단계에서 뺀다.
+- `direct_invite` 는 `utm:direct_invite` 로 들어온다 → 별칭 추가 없이 묶음에서만 «소개·직접 연락». 유료 광고는 «기타».
+- 방문은 검색 로봇·로그인한 사람을 이미 빼고 센다(내부 사람의 비로그인 방문은 못 뺀다).
+- 새 알림 종류는 만들지 않는다 — 기존 `inquiry` 를 쓴다(ENUM 이라 새 값은 DB 변경).
+- 3→4 의 «성숙» = 상담 시각 뒤 168시간(설계에 값이 없던 칸 · 12-30 Fable 확인).
+- «상담 완료» 는 상담 시각이 지난 뒤에만 된다. 담당자의 구글 연결이 없으면 시간은 열리되 관리자 화면에 한 줄로 알린다.
+- 희망 시간 신청은 관리자가 완료·안 옴으로 처리한 것만 3단계 대상에 든다. 처리 전이면 «시간 확정 전» 으로 따로 센다.
+
+**권고 고정 문장** (정본 `services/leadFunnel.js` `ADVICE`)
+
+| 막힌 곳 | 한국어 | 영어 |
+|---|---|---|
+| 신청 → 상담 완료 | 신청은 왔는데 상담까지 못 갔습니다. 안 온 분께 다른 시간을 먼저 제안하세요. | Requests came in but the calls did not happen. Offer another time to the people who missed theirs. |
+| 상담 완료 → 가입 | 상담은 했는데 가입으로 이어지지 않았습니다. 상담 끝에 그 자리에서 워크스페이스를 같이 여세요. | Calls happened but sign-ups did not follow. Open the workspace together before the call ends. |
+| 가입 → 첫 부탁 | 가입은 했는데 첫 부탁을 올리지 않았습니다. 가입한 분께 최근에 놓친 부탁 하나를 같이 올려 보자고 하세요. | People signed up but added no first request. Offer to add one recently missed request together. |
+| 첫 부탁 → 2주째 | 첫 부탁은 올렸는데 다음 주에 다시 오지 않았습니다. 그 부탁이 어떻게 됐는지 물어보세요. | They added a first request but did not come back the next week. Ask how that request went. |
+| 2주째 → 유료 | 계속 쓰는데 결제로 이어지지 않았습니다. 체험이 끝나기 전에 쓰는 사람 수와 맞는 요금제를 짚어 주세요. | They keep using it but have not paid. Before the trial ends, point out the plan that fits their team size. |
+| 4주 신청 0건 | 4주 동안 상담 신청이 한 건도 없습니다. 신청 길(/start-call)로 가는 링크부터 늘리세요. | No call requests in 4 weeks. Start by adding more links to /start-call. |
+| 표본 부족 | 아직 표본이 적어 막힌 단계를 고르지 않습니다. 신청과 가입을 더 모은 뒤 판단하세요. | The sample is still too small to name a stuck step. Collect more requests and sign-ups first. |
 
 ## Irene 에게 올릴 것
 1. 제품 순서 질문(A 끝 문장).
