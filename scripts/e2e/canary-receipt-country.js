@@ -48,7 +48,7 @@ async function run() {
     const l = await (await fetch(`${API}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: u.email, password: PASSWORD }) })).json();
     const mk = await (await fetch(`${API}/api/businesses`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${l.data.token}` }, body: JSON.stringify({ brand_name: '[확인용] 나라', industry: 'design', default_language: 'ko', timezone: 'Asia/Seoul' }) })).json();
     const biz = mk.data.id;
-    await M.Business.update({ first_request: null, setup_draft: null }, { where: { id: biz } }).catch(() => M.Business.update({ first_request: null }, { where: { id: biz } }));
+    await M.Business.update({ first_request: 'skipped' }, { where: { id: biz } });   // 첫날 화면·세팅 초안이 가로채지 않게
     const cl = await M.Client.create({ business_id: biz, display_name: '바다상사', is_business: true, biz_name: '바다상사', biz_tax_id: '211-87-03118', biz_ceo: '이고객', biz_address: '부산', status: 'managed' });
     const inv = await M.Invoice.create({ business_id: biz, client_id: cl.id, invoice_number: `RC-${Date.now()}`, title: '나라 시험 청구', status: 'paid', receipt_type: 'none', currency: 'KRW', vat_rate: 0.1, subtotal: 1000, tax_amount: 100, grand_total: 1100, total_amount: 1000, created_by: u.id, issued_at: new Date(), paid_at: new Date(), share_token: crypto.randomBytes(16).toString('hex') });
     ({ browser } = await b.launch({}));

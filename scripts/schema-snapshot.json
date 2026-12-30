@@ -556,6 +556,7 @@
       "website",
       "timezone",
       "billing_country",
+      "tax_country",
       "work_hours",
       "plan_expires_at",
       "cue_mode",

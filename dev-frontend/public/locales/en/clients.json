@@ -454,11 +454,7 @@
     "confirm": "Change",
     "inFileTitle": "Cannot change this now",
     "inFile": "Some tax invoices are in a Hometax file and waiting for their numbers. In Q bill > Receipts, enter the numbers or release the file, then try again.",
-    "removed_one": "{{count}} item leaves the \"To issue\" list.",
-    "removed_other": "{{count}} items leave the \"To issue\" list.",
-    "added_one": "{{count}} item is added to the \"To issue\" list.",
-    "added_other": "{{count}} items are added to the \"To issue\" list.",
-    "removed": "{{count}} item(s) leave the \"To issue\" list.",
-    "added": "{{count}} item(s) are added to the \"To issue\" list."
+    "removed": "Leaving the \"To issue\" list: {{n}}.",
+    "added": "Added to the \"To issue\" list: {{n}}."
   }
 }

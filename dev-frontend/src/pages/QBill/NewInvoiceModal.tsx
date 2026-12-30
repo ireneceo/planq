@@ -1458,7 +1458,7 @@ const ZeroRate = styled.div`
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   margin-top: 8px; padding: 8px 10px; font-size: 0.75rem; line-height: 1.5; color: #475569; background: #F8FAFC; border-radius: 6px;
   span { flex: 1 1 200px; }
-  button { height: 28px; padding: 0 12px; font-size: 0.75rem; font-weight: 600; color: #0F766E; background: #fff; border: 1px solid #CBD5E1; border-radius: 6px; cursor: pointer; }
+  button { height: 32px; padding: 0 12px; font-size: 0.75rem; font-weight: 600; color: #0F766E; background: #fff; border: 1px solid #CBD5E1; border-radius: 6px; cursor: pointer; }
   button:focus-visible { outline: 2px solid #14B8A6; outline-offset: 2px; }
 `;
 const NoBizMsg = styled.div`

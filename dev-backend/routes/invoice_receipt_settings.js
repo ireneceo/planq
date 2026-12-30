@@ -6,6 +6,7 @@
 //   ★ 꼬리 경로만 — invoices.js 보다 앞에 마운트(server.js). 판정은 services/receiptsDue · receiptIssue 한 곳.
 const express = require('express');
 const router = express.Router();
+const { Op } = require('sequelize');
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
 const { requireMenu } = require('../middleware/menu_permission');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
@@ -28,8 +29,9 @@ router.get('/:businessId/receipt-scope', authenticateToken, attachWorkspaceScope
     const staff = isMemberOrAbove(req.scope);
     let applicable = !outsideKr(biz.tax_country);
     if (applicable && !staff) {
-      const mine = await Client.findAll({ where: { business_id: businessId, id: req.scope.clientIds }, attributes: ['id', 'country'] });
-      applicable = !mine.length || mine.some((c) => !outsideKr(c.country));
+      const mine = { business_id: businessId, id: req.scope.clientIds };
+      const [all, domestic] = await Promise.all([Client.count({ where: mine }), Client.count({ where: { ...mine, country: { [Op.or]: [null, '', 'KR'] } } })]);
+      applicable = !all || domestic > 0;
     }
     const visible = applicable || (await fetchReceiptRows({ Invoice, Client, InvoiceInstallment }, where)).length > 0;
     const looksForeign = outsideKr(biz.billing_country) || (biz.default_currency || 'KRW') !== 'KRW';

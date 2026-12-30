@@ -30,8 +30,8 @@ export function useReceiptImpact() {
   }, []);
 
   const lines = ask?.impact ? [
-    ask.impact.removed > 0 ? t('receiptImpact.removed', { count: ask.impact.removed }) : '',
-    ask.impact.added > 0 ? t('receiptImpact.added', { count: ask.impact.added }) : '',
+    ask.impact.removed > 0 ? t('receiptImpact.removed', { n: ask.impact.removed }) : '',
+    ask.impact.added > 0 ? t('receiptImpact.added', { n: ask.impact.added }) : '',
     t('receiptImpact.keep'),
   ].filter(Boolean).join(' ') : t('receiptImpact.inFile');
   const dialog = (
