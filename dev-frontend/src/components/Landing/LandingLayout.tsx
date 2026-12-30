@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { PublicLink as Link, PublicNavLink as NavLink } from './PublicLink';
-import { LAB_URL } from '../../config/labLinks';
+import { LAB_URL, labHref } from '../../config/labLinks';
 import LanguageBand from './LanguageBand';
 import { useLanguagePair } from '../../hooks/useLanguagePair';
 import { stripEn } from '../../utils/englishPath';
@@ -115,7 +115,7 @@ const ResourceMenu: React.FC<{ light: boolean }> = ({ light }) => {
             <ResItem key={item.to} to={item.to}>{t(item.key)}</ResItem>
           ))}
           {/* PlanQ Lab — 따로 운영하는 업무 연구 사이트(한국어 글뿐이라 한국어 화면에만) */}
-          {isKo && <ResExternal href={LAB_URL} target="_blank" rel="noopener" data-testid="landing-gnb-lab">{t('nav.lab')}</ResExternal>}
+          {isKo && <ResExternal href={labHref(LAB_URL, 'menu')} target="_blank" rel="noopener" data-testid="landing-gnb-lab">{t('nav.lab')}</ResExternal>}
         </ResPanel>
       )}
     </ResWrap>
@@ -286,7 +286,7 @@ const LandingLayout: React.FC<Props> = ({ children, transparentTop = true, pill 
             {RESOURCE_ITEMS.map(item => (
               <MobileNavItem key={item.to} to={item.to}>{t(item.key)}</MobileNavItem>
             ))}
-            {isKo && <MobileExternal href={LAB_URL} target="_blank" rel="noopener" data-testid="landing-mobile-lab">{t('nav.lab')}</MobileExternal>}
+            {isKo && <MobileExternal href={labHref(LAB_URL, 'menu')} target="_blank" rel="noopener" data-testid="landing-mobile-lab">{t('nav.lab')}</MobileExternal>}
             <MobileDivider />
             <MobileCtaRow>
               <SecondaryBtn to="/contact" $light={false}>{t('nav.contact')}</SecondaryBtn>
@@ -325,7 +325,7 @@ const LandingLayout: React.FC<Props> = ({ children, transparentTop = true, pill 
             <FooterCol>
               <FooterTitle>{t('footer.company', 'COMPANY')}</FooterTitle>
               <FooterLink to="/about">{t('nav.about')}</FooterLink>
-              {isKo && <FooterExternal href={LAB_URL} target="_blank" rel="noopener" data-testid="landing-footer-lab">{t('nav.lab')}</FooterExternal>}
+              {isKo && <FooterExternal href={labHref(LAB_URL, 'footer')} target="_blank" rel="noopener" data-testid="landing-footer-lab">{t('nav.lab')}</FooterExternal>}
               <FooterLink to="/contact">{t('nav.contact')}</FooterLink>
             </FooterCol>
             <FooterCol>

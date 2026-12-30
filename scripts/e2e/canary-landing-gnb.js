@@ -18,7 +18,7 @@ const WIDTHS = [390, 820, 1024, 1440];
 //   소개자료(/brochure)는 2026-12-24 에 도움말 앞으로 들어왔다.
 //   ★ 2026-12-28 — 공개 링크는 대표 주소 모양(끝 «/»)이고 KO·EN 도 링크다(components/Landing/PublicLink).
 //   2026-12-29 — 마지막 줄 PlanQ Lab(밖의 사이트 · 한국어 화면에만 · D138).
-const RES = ['/directory/', '/start/', '/brochure/', '/guide/', 'https://lab.planq.kr/'];
+const RES = ['/directory/', '/start/', '/brochure/', '/guide/', 'https://lab.planq.kr/?utm_source=planq&utm_medium=referral&utm_campaign=menu'];
 
 // 요소가 실제로 그려져 손가락/마우스가 닿는가 — 페이지에 함수로 심는다(CSP 가 문자열 eval 을 막는 페이지가 있다)
 const VIS_FN = 'window.__pqVis';

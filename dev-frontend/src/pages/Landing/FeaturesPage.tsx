@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, SubHero, Eyebrow, Title, Sub, Anchors, Anchor, Group, GroupTag, GroupTitle, GroupDesc, SmallCard, SmallName, SmallLead, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
 import HomeCompare from '../../components/Landing/HomeCompare';
-import { FEATURE_LAB_ARTICLES } from '../../config/labLinks';
+import { FEATURE_LAB_ARTICLES, labHref } from '../../config/labLinks';
 import { useReveal } from '../../hooks/useReveal';
 import YouTubeLite from '../../components/Common/YouTubeLite';
 import { useMarketingVideos, pickFeatureVideo, type MarketingVideo } from '../../hooks/useMarketingVideos';
@@ -256,7 +256,7 @@ const FeaturesPage: React.FC = () => {
             <CardGrid $cols={3}>
               {FEATURE_LAB_ARTICLES.map(a => (
                 <Reveal key={a.key}>
-                  <LabCard href={a.url} target="_blank" rel="noopener">
+                  <LabCard href={labHref(a.url, 'features')} target="_blank" rel="noopener">
                     <FeatureLabel>Q {a.key}</FeatureLabel>
                     <SmallName>{t(`labLinks.items.${a.key}.title`)}</SmallName>
                     <SmallLead>{t(`labLinks.items.${a.key}.lead`)}</SmallLead>

@@ -5,7 +5,7 @@
 > **바뀜 (2026-12-29 18:30 · D142) — 이 상자가 아래 본문보다 우선이다.**
 > - 블로그는 연다. **첫 글은 상담 신청 화면과 첫날 3단계(전략 문서 5번)가 운영에 나간 뒤**, **2주에 1편**, 소재는 전략 문서 6번 **SNS 8편부터**. 2절 날짜표와 초안 8편은 보류다.
 > - 무료 제안 이름은 «무료 시작 상담 30분». «진단» 은 워프로랩 유료 서비스 이름이라 PlanQ 에 쓰지 않는다.
-> - 이어받는 방: lab 글 방향·글 끝 칸·블로그 시점 = `my8i7nbp` · 네이버 원고 = `my8c6kpu` · 신청 화면 = `my7hkidh`. 원본 문구는 전략 문서 `claude/planq-copy-strategy.md`.
+> - 이어받는 방: lab 글 방향·글 끝 칸·블로그 시점 = `docs/marketing/lab/README.md`(끝남) · 네이버 원고 = `my8c6kpu` · 신청 화면 = `my7hkidh`. 원본 문구는 전략 문서 `claude/planq-copy-strategy.md`.
 > - 그대로 쓰는 것: 1절 역할, 4절 유입 이름(`lab` · `naver:blog`), 2024년 이전 글 제외. 5절 판정선은 주 1편 기준이라 첫 글이 나갈 때 다시 정한다.
 > - 신청 주소 `/contact/?type=diagnosis-call` 은 글자에 «diagnosis» 가 남는다. 아직 밖에 나간 글이 없으니, 바꾸려면 첫 글 전에 바꾼다(`my7hkidh` 가 정함).
 
@@ -59,8 +59,8 @@
 - 둘 다 못 넘고 블로그 글 조회도 편당 20 미만 → 멈춤. 글은 남긴다.
 - 조회는 있는데 넘어오지 않음 → 찾는 말은 맞고 이어 주는 글이 약하다 → 끝부분만 바꿔 4주 더.
 
-## 6. lab 쪽에서 할 일 (워드프레스 관리자) — `my8i7nbp` 가 이어받음
-1. 글 끝 신청 칸 — `lab-article-end.php` 를 코드 스니펫 플러그인(WPCode 등)에 넣고 켠다. **상담 신청 화면이 운영에 나간 뒤에.** 문법만 확인했고 실제 워드프레스에서는 돌려 보지 못했다 — 켠 뒤 글 2편(`client-document-handover`, `expense-approval-scope`)을 연다. 앞은 신청 단추와 PlanQ 링크, 뒤는 신청 단추만 보여야 한다.
+## 6. lab 쪽에서 할 일 (워드프레스 관리자) — 규칙은 `docs/marketing/lab/README.md`(D151)
+1. 글 끝 상담 안내 — **D151 로 바뀜**: `docs/marketing/lab/planq-lab-ending.php` 한 파일(업무 글 전체 · 글마다 다른 관련 페이지 링크는 뺐다). 넣는 법은 `docs/marketing/lab/README.md` 5절.
 2. 머리 메뉴나 바닥글에 `https://planq.kr/?utm_source=lab&utm_medium=referral&utm_campaign=nav` «PlanQ» 를 하나 둔다. 지금 바닥 카드는 그대로.
-3. 나머지(색인 확인·글쓴이 표시·글 사이 연결)는 `02-LAB-NAVER.md` 와 `../multisite-2026-12-28/03-LAB-WORK-ORDER.md`. 03 문서 4절의 «글 하나에 PlanQ 링크 하나» 는 이 문서로 바뀐다 — 신청 단추 1 + 관련 페이지 1.
+3. 나머지(색인 확인·글쓴이 표시·글 사이 연결)는 `02-LAB-NAVER.md` 와 `../multisite-2026-12-28/03-LAB-WORK-ORDER.md`. 03 문서 4절의 «글 하나에 PlanQ 링크 하나» 는 이 문서로 바뀐다 — 상담 단추 1(D151).
 4. 2024년 이전 개인 글·책 리뷰는 이미 검색 제외(noindex)이고 사이트맵에도 없다 — 할 것 없음. 신청 칸도 그 글에는 안 붙게 했다.

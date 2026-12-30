@@ -3,6 +3,8 @@
 //   ★ 글을 바꿀 때는 lab 에 실제로 있는 주소인지 먼저 열어 본다 — 밖의 사이트라 우리 검사가 404 를 잡지 못한다.
 //   같은 목록이 검색 로봇용 본문(public/seo-pages.json 의 /features/ labArticles)에도 있다 — 같이 고친다.
 export const LAB_URL = 'https://lab.planq.kr/';
+//   누른 자리 표식 — lab 서버 접속 기록에서 어디서 왔는지 갈라 본다. 검색용 본문(seo-pages.json)에는 붙이지 않는다(대표 주소 그대로).
+export const labHref = (url: string, place: 'menu' | 'footer' | 'features') => `${url}?utm_source=planq&utm_medium=referral&utm_campaign=${place}`;
 export const FEATURE_LAB_ARTICLES = [
   { key: 'talk', url: `${LAB_URL}customer-status-inquiry/` },
   { key: 'task', url: `${LAB_URL}both-agree-completion-criteria-before-starting/` },

@@ -84,6 +84,7 @@ seo-pages.json 의 `sectionsKo` 는 한국어 화면의 구역이 영어와 다�
 - 유입 `naver` = 네이버 검색. 블로그·카페·그 밖은 `naver:blog`·`naver:cafe`·`naver:etc` — 네이버 전체는 합이다(12-28 이전 `naver` 줄은 갈래 없이 네이버 전체).
 - 검사 `node dev-backend/scripts/check-seo-feeds.js`.
 - **역할(D138, 2026-12-29)**: 업무 연구 글 = lab.planq.kr(정본) · 네이버 블로그 = 새로 쓴 실무판 · planq.kr 인사이트 = 제품 업데이트. 새 업무 연구 글을 인사이트에 쓰지 않는다. lab 링크는 `config/labLinks.ts` 와 `seo-pages.json`(`lab`·`labArticles`) 두 곳 — 한국어 화면에만.
+- **lab 글 규칙(D151)** `docs/marketing/lab/README.md` — 2주 1편·글 모양·나가기 전 검사(`scripts/content-supply/lab.js`)·공통 끝맺음. planq.kr 화면에서 lab 으로 가는 링크는 `labHref()` 로 표식을 붙이고, 검색용 본문(`seo-pages.json`)에는 붙이지 않는다.
 - **★ PlanQ 무료 제안 이름은 «무료 시작 상담 30분»(D142, 2026-12-29)** — «진단» 은 워프로랩 유료 서비스 이름이라 PlanQ 화면·메일·블로그·lab 끝맺음에 쓰지 않는다. 문구 원본은 전략 문서 `claude/planq-copy-strategy.md`(방에서 새로 짓지 않는다).
 
 **★ 2026-12-25 — 공개 페이지 이동의 스크롤은 `components/Landing/PublicScrollManager` 한 곳.** 새 화면 = 맨 위 · 뒤로/앞으로 = 보던 자리(본문이 늦게 와도 다시 맞춤) ·
