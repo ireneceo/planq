@@ -11,11 +11,12 @@ import { useSecurityLevelLabel } from '../Common/SecurityLevelBadge';
 
 // vlevel·projectId — 서명 문서 공개 범위 바닥(2026-10-23 Fable): «나만 보기» 문서는 보내는 순간 서버가 L2 로 올린다.
 //   창이 미리 말한다(계산은 서버 signatureCore.raisePostToSignatureFloor — 여기선 지금 값이 L1 인지만 본다).
+// memberListed — «특정 멤버» 문서(D47). 요청이 살아 있거나 서명이 끝나면 명단에 없는 대표·관리자도 본다(access_scope postLevelAllows) — 보내기 전에 말한다.
 // securityLevel — 일반 밖이면 «서명자에게 본문이 보입니다» 경고(2026-12-01 Irene «서명은 막지 않고 경고» · CONFIDENTIAL_TIGHTEN §7).
 //   서명 링크는 그 서명자 앞으로 낸 문이라 등급과 무관하게 열린다 — 보내기 버튼은 막지 않는다.
-interface Props { postId: number; open: boolean; vlevel?: string | null; projectId?: number | null; securityLevel?: string | null; }
+interface Props { postId: number; open: boolean; vlevel?: string | null; memberListed?: boolean; projectId?: number | null; securityLevel?: string | null; }
 
-const SignOutboundScope: React.FC<Props> = ({ postId, open, vlevel, projectId, securityLevel }) => {
+const SignOutboundScope: React.FC<Props> = ({ postId, open, vlevel, memberListed, projectId, securityLevel }) => {
   const { t } = useTranslation('qdocs');
   const secLabel = useSecurityLevelLabel();
   const restricted = !!securityLevel && securityLevel !== 'general';
@@ -40,6 +41,8 @@ const SignOutboundScope: React.FC<Props> = ({ postId, open, vlevel, projectId, s
         ? t('sign.floor.project', { defaultValue: '서명·확인 요청을 보내면 이 문서는 «나만 보기» 로 둘 수 없습니다. 보내는 순간 프로젝트 멤버와 그 프로젝트 고객에게 보입니다.' })
         : t('sign.floor.members', { defaultValue: '서명·확인 요청을 보내면 이 문서는 «나만 보기» 로 둘 수 없습니다. 보내는 순간 서명자와 워크스페이스 대표·관리자에게 보입니다.' })}
     </FloorNote>
+  ) : vlevel === 'L2' && memberListed ? (
+    <FloorNote data-testid="sign-visibility-listed">{t('sign.floor.listed')}</FloorNote>
   ) : null;
   const floorNote = (levelNote || floorNote0) ? <>{levelNote}{floorNote0}</> : null;
   if (!scope) return floorNote;

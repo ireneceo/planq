@@ -3134,7 +3134,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
           currentTargetMemberIds={detail.target_member_ids ?? null}
           canChooseL2
           // 서명 바닥 — 서명·확인 요청이 살아 있으면 «나만 보기» 를 고를 수 없다(서버도 409 signature_visibility_floor)
-          hide={detail.signature_visibility_floor ? { L1: true } : undefined}
+          hide={detail.signature_visibility_floor ? { L1: true } : undefined} labels={detail.signature_visibility_floor ? { L2_members: { hint: t('visibility.signatureMembersHint') as string } } : undefined}
           notice={detail.signature_visibility_floor ? t('visibility.signatureFloor', { defaultValue: '서명·확인 요청을 보낸 문서는 회사 기록이라 «나만 보기» 로 바꿀 수 없습니다. 요청을 모두 취소하면 다시 고를 수 있습니다.' }) as string : undefined}
           projects={visProjects.map(p => ({ id: p.id, name: p.name }))}
           members={visMembers}

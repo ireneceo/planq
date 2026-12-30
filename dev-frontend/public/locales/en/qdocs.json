@@ -574,6 +574,7 @@
     "resendPrefilled": "We filled in last time's recipients. Change only what you need.",
     "resendNoteDefault": "I've made the changes you requested.",
     "floor": {
+      "listed": "This document is limited to selected members. Once you send a request it becomes a company record, so owners and admins can see it even if not listed.",
       "project": "A document with a signature or confirmation request can't stay \"Only me\". Sending makes it visible to the project members and the project's client.",
       "members": "A document with a signature or confirmation request can't stay \"Only me\". Sending makes it visible to the signers and the workspace owners and admins.",
       "projectRestricted": "A document with a signature or confirmation request can't stay \"Only me\". Once sent, project members can see it. (Project clients can't, because of its security level.)"
@@ -758,7 +759,8 @@
     "change": "Change visibility",
     "changeHint": "Change visibility — Only me / Team (project members) / Workspace / External",
     "label": "Visibility",
-    "signatureFloor": "A document with a signature or confirmation request is a company record, so it can't be set to \"Only me\". Cancel all requests to choose it again."
+    "signatureFloor": "A document with a signature or confirmation request is a company record, so it can't be set to \"Only me\". Cancel all requests to choose it again.",
+    "signatureMembersHint": "Selected members, plus workspace owners and admins. A document with a signature or confirmation request is a company record, so owners and admins can see it even if not listed."
   },
   "share": {
     "button": "Share",

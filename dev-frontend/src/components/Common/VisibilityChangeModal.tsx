@@ -8,7 +8,7 @@ import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import type { VLevel } from './VisibilityBadge';
-import VisibilityField, { serializeVisibility, type VisibilityValue, type VVariant } from './VisibilityField';
+import VisibilityField, { serializeVisibility, type VisibilityFieldProps, type VisibilityValue, type VVariant } from './VisibilityField';
 
 interface Props {
   open: boolean;
@@ -36,9 +36,11 @@ interface Props {
   extra?: React.ReactNode;
   /** «특정 프로젝트» 인데 고를 프로젝트가 없을 때 안내 — 화면마다 «어디서 연결하나» 가 다르다(업무 상세·업무 만들기) */
   projectEmptyNote?: string;
+  /** 선택지 설명 바꾸기 — 예: 서명 요청이 걸린 문서의 «특정 멤버» 는 대표·관리자도 본다(기본 설명과 반대) */
+  labels?: VisibilityFieldProps['labels'];
 }
 
-const VisibilityChangeModal: React.FC<Props> = ({ open, current, canChooseL2 = true, projects = [], members = [], clients = [], onConfirm, onClose, onOpenShare, hide: hideProp, currentProjectId = null, currentTargetMemberIds = null, notice, title, hint, confirmLabel, extra, projectEmptyNote }) => {
+const VisibilityChangeModal: React.FC<Props> = ({ open, current, canChooseL2 = true, projects = [], members = [], clients = [], onConfirm, onClose, onOpenShare, hide: hideProp, currentProjectId = null, currentTargetMemberIds = null, notice, title, hint, confirmLabel, extra, projectEmptyNote, labels }) => {
   const { t } = useTranslation('common');
   const cur = (current || 'L3') as string;
   // L2 는 특정 멤버가 있으면 «특정 멤버», 아니면 «특정 프로젝트»(지금 연결된 프로젝트를 미리 고른다)
@@ -100,6 +102,7 @@ const VisibilityChangeModal: React.FC<Props> = ({ open, current, canChooseL2 = t
           members={members}
           hide={hide}
           projectEmptyNote={projectEmptyNote}
+          labels={labels}
         />
         {extra}
 
