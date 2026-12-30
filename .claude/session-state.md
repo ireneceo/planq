@@ -1,4 +1,16 @@
-### 진행 중 — 고객이 멈추는 지점 찾아 풀기 (방 eb5147a6 · 2026-12-29 · [Opus] 조사 · [Fable] 순위·설계 판정 중)
+### 답 기다림: 개발서버에 새 표 하나를 만들고 «동료에게 맡기기» 를 이어서 만들까요? (방 eb5147a6 · 2026-12-30 · [Opus])
+- 무엇: C단계(동료 이메일만 적어 할 일 맡기기 = 초대) 시작 명령 — 개발 DB 새 표 `task_pending_assigns` + 서버 코드 + 개발서버 재시작. 운영 DB·운영 배포·실제 메일 발송은 들어 있지 않다
+- 왜: 실행 허락 창에서 답을 못 받아 실행 안 함. 파일·표 하나도 안 들어갔다(확인함)
+- 답이 «이어서» 면: `docs/FIRST_DAY_DESIGN.md` 4절대로 C 구현(초안 코드 = 이 방 대화 기록의 마지막 Bash) → 시험 → Fable 완료 검증 1회(B+C 같이) → 커밋 → D → E
+- 답이 «여기까지» 면: B 만 Fable 검증 → 커밋, C·D·E 는 대기열로
+- **B단계(첫날 3단계 `/first`)는 끝났고 미커밋** — «Fable 독립 검증 뒤 커밋» 지시라 남겨 둠. 다른 방은 되돌리거나 커밋하지 말 것(first_request·task_source·taskPaste·firstRequest·ReceivedSource·FirstRequestPage·first.json·firstGate·canary-firstrequest 와 그것을 부르는 수정 파일들). package.json 2개·v1.70.36.json 은 이 방 것 아님
+- B 검사: 빌드 0 · guard 0 · health 0 · 서버 실호출 27 PASS · check-setup-draft 71/0 · `--suite firstrequest` 실패 0(대조군 FR_CONTROL=1 은 빨강 4). 안 함: 고친 `--suite firstday` ⑥ 재실행 · 영어 화면 · 실기기
+
+### 다음 할 일 — 고객이 멈추는 지점 (방 eb5147a6)
+- B 마무리: Fable 검증 → 커밋 · `.claude/rules/first-day.md`·`db-schema.md`·`docs/DECISIONS.md`·도움말에 /first·first_request·task_sources 적기 · /setup·대시보드 «여기서 막히셨나요» 를 새 워크스페이스에만
+- C 맡기기=초대 · D 폰 대시보드 붙여 넣기 칸·메뉴 줄이기 · E 멈춘 곳 표·3일 알림·금요일 보고·하루 뒤 메일(꺼진 채)
+
+### (이전) 고객이 멈추는 지점 찾아 풀기 — 1단계 찾기 (방 eb5147a6 · 2026-12-29)
 - 1단계 보고 `docs/CUSTOMER_STALL_2026-12-29.md` — 가입 7명 중 4명이 가입 직후(워크스페이스 만들기 전)에서 멈춤 · 동료가 합류한 3곳만 꾸준히 씀 · 초대받은 직원 첫 화면에 맡은 일이 없음
 - **«PlanQ 홈 장면형 개편» 방에 전함**: 고객이 가장 먼저 쓰고 계속 쓰는 것 3개 = **대화 · 업무 · 파일**(근거 위 문서 6절). 홈에서는 이 셋이 나오는 장면을 앞에 둔다. **고객 사용 숫자는 홈에 싣지 않는다**(Irene)
 - 시험 계정 `walk-%@test.planq.kr` 와 그 워크스페이스 «걸음 스튜디오» 는 이 방이 끝날 때 지운다
