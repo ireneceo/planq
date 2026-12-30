@@ -15,6 +15,7 @@ WidgetToken.init({
   user_id: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'users', key: 'id' } },
   business_id: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'businesses', key: 'id' } },
   device_id: { type: DataTypes.STRING(64), allowNull: false },   // 앱이 만든 무작위 값(키체인) — 같은 기기 재발급 = 옛 행 회수
+  login_device_id: { type: DataTypes.INTEGER, allowNull: true },   // 발급받은 로그인 기기 — 그 기기를 끊으면 같이 닫는다
   purpose: { type: DataTypes.STRING(16), allowNull: false, defaultValue: 'widget' },
   token_hash: { type: DataTypes.STRING(64), allowNull: false },  // sha256(평문). 평문은 DB 에 없다
   expires_at: { type: DataTypes.DATE, allowNull: false },        // 발급 + 30일 (앱을 열면 다시 발급)

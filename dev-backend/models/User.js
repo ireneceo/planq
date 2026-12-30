@@ -104,6 +104,8 @@ User.init({
   deletion_requested_at: { type: DataTypes.DATE, allowNull: true },
   deletion_scheduled_at: { type: DataTypes.DATE, allowNull: true },
   anonymized_at: { type: DataTypes.DATE, allowNull: true },
+  // 이 시각까지 나간 접속 토큰은 받지 않는다(모두 끊기 · services/accessToken)
+  sessions_valid_from: { type: DataTypes.DATE, allowNull: true },
   last_login_at: {
     type: DataTypes.DATE,
     allowNull: true

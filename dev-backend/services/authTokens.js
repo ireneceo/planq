@@ -65,18 +65,14 @@ async function createRefreshTokenRow(user, rawToken, req, transaction = null, op
     open_links: kind === 'desktop' && opts.openLinks === true,
     expires_at: expiresAt,
     last_used_at: new Date(),
+    login_device_id: opts.loginDeviceId || null,
   }, transaction ? { transaction } : {});
 }
 // ============================================
 // Helper: 토큰 생성
 // ============================================
-const generateAccessToken = (user) => {
-  return jwt.sign(
-    { userId: user.id, email: user.email },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN || '15m' }
-  );
-};
+// did = 로그인 기기 행 id. 발급·확인·끊기 판정은 services/accessToken 한 곳(끊은 직후 같은 초의 iat 처리까지).
+const generateAccessToken = (user, did = null) => require('./accessToken').signAccess(user, did);
 
 const generateRefreshToken = (user, clientKind = 'web', persist = true) => {
   // jti (UUID) 추가 — jwt.iat 가 초 단위라 같은 초에 두 번 sign 시 동일 토큰 → token_hash unique 충돌.

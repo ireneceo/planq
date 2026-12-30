@@ -7,6 +7,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const { User } = require('../models');
 const { authenticateToken } = require('../middleware/auth');
+const stepUp = require('../services/stepUp');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { perUserLimiter } = require('../middleware/costGuard');
 const { loadOwnedBusiness, OAUTH_SENTINEL_PREFIX } = require('./workspace_deletion');
@@ -36,12 +37,16 @@ router.post('/service-key/:id', authenticateToken, issueLimit, async (req, res, 
     noStore(res);
     const me = await User.findByPk(req.user.id, { attributes: ['id', 'password_hash'] });
     if (!me) return errorResponse(res, 'user_not_found', 404);
-    if (me.password_hash && me.password_hash.startsWith(OAUTH_SENTINEL_PREFIX)) {
-      return res.status(400).json({ success: false, message: 'oauth_otp_required', code: 'oauth_otp_required' });
+    if (await stepUp.isOn(req)) {
+      if (!(await stepUp.guard(req, res, 'ai_key'))) return undefined;   // «보안» 이 켜진 사람 — 비밀번호 칸 대신 본인 확인
+    } else {
+      if (me.password_hash && me.password_hash.startsWith(OAUTH_SENTINEL_PREFIX)) {
+        return res.status(400).json({ success: false, message: 'oauth_otp_required', code: 'oauth_otp_required' });
+      }
+      const password = req.body?.password;
+      if (!password) return errorResponse(res, 'password_required', 400);
+      if (!(await bcrypt.compare(String(password), me.password_hash || ''))) return errorResponse(res, 'invalid_password', 403);
     }
-    const password = req.body?.password;
-    if (!password) return errorResponse(res, 'password_required', 400);
-    if (!(await bcrypt.compare(String(password), me.password_hash || ''))) return errorResponse(res, 'invalid_password', 403);
     try {
       const key = await svc.issueKey(req, biz.id, me.id);
       return successResponse(res, key);

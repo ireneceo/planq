@@ -35,21 +35,22 @@ function loginable(user) {
 }
 
 // 24시간 오답 합계 — 행의 attempts 는 «맞혀 본 횟수»(맞힌 1회 포함)라 used 행은 1을 뺀다.
-async function recentFailures(userId, transaction) {
+//   purpose 로 가른다 — «본인 확인» 을 틀린 것이 이메일 코드 로그인을 쉬게 하지 않는다(그 반대도). docs/ACCOUNT_SECURITY_DESIGN.md FIX-10
+async function recentFailures(userId, transaction, purpose = 'login') {
   const { LoginCode } = require('../models');
   const rows = await LoginCode.findAll({
-    where: { user_id: userId, created_at: { [Op.gt]: new Date(Date.now() - USER_FAIL_WINDOW_MS) } },
+    where: { user_id: userId, purpose, created_at: { [Op.gt]: new Date(Date.now() - USER_FAIL_WINDOW_MS) } },
     attributes: ['attempts', 'consumed_reason'], raw: true, transaction,
   });
   return rows.reduce((n, r) => n + Math.max(0, Number(r.attempts) - (r.consumed_reason === 'used' ? 1 : 0)), 0);
 }
-async function coolingDown(userId, transaction) { return (await recentFailures(userId, transaction)) >= USER_FAIL_CAP; }
+async function coolingDown(userId, transaction, purpose) { return (await recentFailures(userId, transaction, purpose)) >= USER_FAIL_CAP; }
 
 /**
  * 요청 — 화면에 돌려줄 challenge 는 지금 만들고, DB·메일은 응답 뒤(job)에 한다.
  * 가입 여부와 상관없이 같은 모양을 돌려준다.
  */
-function prepareRequest({ email, ip, lang }) {
+function prepareRequest({ email, ip, lang, purpose = 'login', did = null }) {
   const challenge = newChallenge();
   const job = async () => {
     const { User, LoginCode } = require('../models');
@@ -66,15 +67,15 @@ function prepareRequest({ email, ip, lang }) {
     const issued = await sequelize.transaction(async (t) => {
       const user = await User.findByPk(found.id, { lock: t.LOCK.UPDATE, transaction: t });
       if (!loginable(user)) return null;
-      if (await coolingDown(user.id, t)) return null;
-      const lastHour = await LoginCode.count({ where: { user_id: user.id, created_at: { [Op.gt]: new Date(Date.now() - 60 * 60 * 1000) } }, transaction: t });
+      if (await coolingDown(user.id, t, purpose)) return null;
+      const lastHour = await LoginCode.count({ where: { user_id: user.id, purpose, created_at: { [Op.gt]: new Date(Date.now() - 60 * 60 * 1000) } }, transaction: t });
       if (lastHour >= USER_REQ_PER_HOUR) return null;
       await LoginCode.update({ consumed_at: new Date(), consumed_reason: 'superseded' },
-        { where: { user_id: user.id, consumed_at: null }, transaction: t });
-      await LoginCode.destroy({ where: { user_id: user.id, created_at: { [Op.lt]: new Date(Date.now() - KEEP_MS) } }, transaction: t });
+        { where: { user_id: user.id, purpose, consumed_at: null }, transaction: t });
+      await LoginCode.destroy({ where: { user_id: user.id, purpose, created_at: { [Op.lt]: new Date(Date.now() - KEEP_MS) } }, transaction: t });
       const challengeHash = sha256(challenge);
       await LoginCode.create({
-        user_id: user.id, challenge_hash: challengeHash, code_hmac: codeHmac(challengeHash, code),
+        user_id: user.id, purpose, login_device_id: did, challenge_hash: challengeHash, code_hmac: codeHmac(challengeHash, code),
         email_hash: sha256(normEmail(user.email)), expires_at: new Date(Date.now() + TTL_MIN * 60_000), ip: String(ip || '').slice(0, 64),
       }, { transaction: t });
       return user;
@@ -88,7 +89,8 @@ function prepareRequest({ email, ip, lang }) {
     if (process.env.NODE_ENV !== 'production' && mailOff) {
       console.log(`[DEV-LOGIN-CODE] user_id=${user.id} code=${code}`);
     }
-    await require('./loginCodeMail').sendLoginCodeEmail({
+    const mail = require('./loginCodeMail');
+    await (purpose === 'step_up' ? mail.sendStepUpCodeEmail : mail.sendLoginCodeEmail)({
       to: user.email, code, ttlMinutes: TTL_MIN, name: user.name, lang: user.language || lang,
     }).catch(() => false);
     return { sent: true, userId: user.id };
@@ -97,14 +99,14 @@ function prepareRequest({ email, ip, lang }) {
 }
 
 /** 확인 — 성공이면 { ok:true, user }, 아니면 { ok:false } 하나뿐(사유는 서버 안에서만 · 감사용). */
-async function verify({ challenge, code }) {
+async function verify({ challenge, code, purpose = 'login', userId = null, did = null }) {
   const { User, LoginCode } = require('../models');
   const { sequelize } = require('../config/database');
   const fail = (why, user = null) => ({ ok: false, why, user });
   const c = String(code || '').trim();
   if (!CHALLENGE_RE.test(String(challenge || '')) || !/^\d{6}$/.test(c)) return fail('shape');
   const challengeHash = sha256(challenge);
-  const row = await LoginCode.findOne({ where: { challenge_hash: challengeHash } });
+  const row = await LoginCode.findOne({ where: { challenge_hash: challengeHash, purpose, ...(purpose === 'login' ? {} : { user_id: userId, login_device_id: did }) } });
   if (!row) { codeHmac(challengeHash, c); return fail('no_row'); }
 
   // ★ 한 사람의 확인도 한 줄로 — 사람 행을 잠그고 «쉼 판정 → 세기 → 비교 → 닫기» 를 한 트랜잭션에서.
@@ -112,7 +114,7 @@ async function verify({ challenge, code }) {
   return sequelize.transaction(async (t) => {
     const user = await User.findByPk(row.user_id, { lock: t.LOCK.UPDATE, transaction: t });
     if (!user) return fail('no_user');
-    if (await coolingDown(user.id, t)) return fail('cooldown', user);
+    if (await coolingDown(user.id, t, purpose)) return fail('cooldown', user);
     const [, meta] = await sequelize.query(
       `UPDATE login_codes SET attempts = attempts + 1
         WHERE id = ? AND consumed_at IS NULL AND attempts < ? AND expires_at > NOW()`,
@@ -140,7 +142,7 @@ async function verify({ challenge, code }) {
   });
 }
 
-/** 비번 재설정·이메일 변경 — 살아 있는 코드를 닫는다(FIX 5). */
+/** 비번 재설정·이메일 변경 — 살아 있는 코드를 닫는다(FIX 5). 로그인·본인 확인 두 용도 모두 — 주소·비밀번호가 바뀌었으면 둘 다 옛것이다. */
 async function revokeForUser(userId) {
   if (!userId) return 0;
   const { LoginCode } = require('../models');
@@ -157,11 +159,7 @@ async function revokeForUser(userId) {
 async function claimUnverifiedAccount(req, user) {
   if (user.email_verified_at) return false;
   const bcrypt = require('bcryptjs');
-  const { RefreshToken } = require('../models');
-  await RefreshToken.update({ revoked_at: new Date(), revoked_reason: 'admin' },
-    { where: { user_id: user.id, revoked_at: null } });
-  try { require('./socketRevoke').disconnectUser(req.app.get('io'), user.id); } catch { /* 소켓 없음 */ }
-  try { await require('./widgetTokens').revokeForUser(user.id, 'password_reset'); } catch { /* 위젯 없음 */ }
+  await require('./deviceRevoke').revokeAll(user.id, 'claimed', { rowReason: 'admin' });
   // 선점 가입자가 미리 만들어 둔 바깥 열쇠도 끊는다(Fable 완료 검증 비차단 — API 토큰·AI 앱 연결)
   const { ApiToken, AgentGrant } = require('../models');
   await ApiToken.update({ revoked_at: new Date() }, { where: { user_id: user.id, revoked_at: null } });

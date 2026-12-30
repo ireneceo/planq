@@ -4,6 +4,7 @@
 //   ③이름은 첫 동의 때 form `user` 로 한 번만 온다.
 const appleOauthLogin = require('../../services/apple_oauth_login');
 const { logOauthFailure } = require('../../utils/oauthLog');
+const loginDevice = require('../../services/loginDevice');
 const { buildRedirectTarget, safeRedirectPath } = require('./core');
 const { finishOauthLogin, failLogin } = require('./finish');
 
@@ -26,7 +27,7 @@ router.get('/apple/initiate', async (req, res) => {
     const redirect = native ? null : safeRedirectPath(req.query.redirect);
     // 체험 플랜은 «시작하기»(/welcome) 의 만들기에서 고른다(docs/SIGNUP_START_JOIN_DESIGN.md D1)
     const intent = req.query.intent === 'signup' ? 'signup' : null;   // 가입 화면에서 시작 — finish.js 끼움 화면 판정
-    const url = await appleOauthLogin.buildAuthUrl({ pair, native, redirect, intent });
+    const url = await appleOauthLogin.buildAuthUrl({ pair, native, redirect, intent, browserId: native ? null : loginDevice.ensureBrowserId(req, res) });
     return res.redirect(302, url);
   } catch (e) {
     logOauthFailure('auth/apple initiate', e.message, { ua: String(req.get('user-agent') || '').slice(0, 120) });
@@ -68,6 +69,7 @@ router.post('/apple/callback', async (req, res) => {
       pairId: st.pair,
       logTag,
       redirect: safeRedirectPath(st.redirect),
+      browserId: st.browserId,
     });
   } catch (e) {
     console.error('[auth_oauth/apple/callback]', e.message);

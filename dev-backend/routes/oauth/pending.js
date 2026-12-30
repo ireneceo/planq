@@ -8,11 +8,10 @@
 // ★ 이 문들은 **새 계정을 만들거나 아무것도 안 하는 것** 둘뿐이다. 기존 계정에 붙이는 길은 없다(토큰에 user_id 없음).
 // ★ 응답에는 이 토큰을 만든 사람 자신의 공급자 이메일·이름·사진만 — 다른 계정의 존재·이메일·이름은 어디에도 없다.
 // ★ 웹은 콜백이 심은 묶음 쿠키(oauth_pend)가 맞아야 한다(core.peekPending) — 남에게 토큰 링크를 보내도 열리지 않는다.
-const { Op } = require('sequelize');
-const { User, OauthConnection } = require('../../models');
+const { OauthConnection } = require('../../models');
 const { logOauthFailure } = require('../../utils/oauthLog');
 const { peekPending, consumePending, clearPendingCookie, issueSessionCookie, safeRedirectPath } = require('./core');
-const { createOauthUser, SIGNUP_START_PATHS } = require('./finish');
+const { createOauthUser, findOauthProspect, SIGNUP_START_PATHS } = require('./finish');
 
 module.exports = function registerPendingRoutes(router) {
 // GET /api/auth/oauth/pending-signup/info?token=… — 화면이 보여 줄 것(본인 공급자 계정 정보뿐). 소비하지 않는다.
@@ -57,17 +56,9 @@ router.post('/oauth/pending-signup', async (req, res) => {
     //   새로 만들지 않는다(로그인을 다시 시작하면 분기 1·2 로 간다). 술어는 finish.js 분기 2 와 같다(#259).
     const provider = p.provider === 'apple' ? 'apple' : 'google';
     const conn = await OauthConnection.findOne({ where: { provider, subject: p.subject } });
-    const sameEmail = await User.findOne({
-      where: {
-        is_ai: false, is_guest: false,
-        [Op.or]: [
-          { email: p.email },
-          { secondary_email: p.email, secondary_email_verified_at: { [Op.ne]: null } },
-        ],
-      },
-      attributes: ['id'],
-    });
-    if (conn || sameEmail) return res.status(409).json({ success: false, message: 'account_exists_restart_login' });
+    const match = await findOauthProspect(p.email);
+    if (match.blocked) return res.status(409).json({ success: false, message: 'not_linked' });
+    if (conn || match.user) return res.status(409).json({ success: false, message: 'account_exists_restart_login' });
 
     const user = await createOauthUser(req, {
       provider,
@@ -75,7 +66,7 @@ router.post('/oauth/pending-signup', async (req, res) => {
       via: 'interstitial',
     });
     // 세션은 이 요청을 보낸 창에 심는다 — 앱이면 앱 WebView 안이라 code 교환이 필요 없다.
-    await issueSessionCookie(req, res, user, { method: provider });
+    await issueSessionCookie(req, res, user, { method: provider, created: true });
     // 실제로 만들었을 때만 «가입 완료» 착지를 한 번 지난다(가입 전환 측정 — finish.js 와 같은 자리).
     const redirect = safeRedirectPath(p.redirect);
     const startQ = redirect && SIGNUP_START_PATHS.has(redirect) ? `&redirect=${encodeURIComponent(redirect)}` : '';

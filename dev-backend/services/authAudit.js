@@ -13,11 +13,11 @@ const { logAudit } = require('./auditService');
 
 const ua = (req) => String((req && req.headers && req.headers['user-agent']) || '').slice(0, 80);
 
-function signInOk(req, user, { method = 'password', clientKind = null, remember = null } = {}) {
+function signInOk(req, user, { method = 'password', clientKind = null, remember = null, deviceId = null, newDevice = false } = {}) {
   if (!user) return;
   logAudit(req, {
     action: 'auth.login', targetType: 'User', targetId: user.id, userId: user.id, businessId: null,
-    newValue: { method, client_kind: clientKind, remember, ua: ua(req) },
+    newValue: { method, client_kind: clientKind, remember, ua: ua(req), device_id: deviceId, ...(newDevice ? { new_device: true } : {}) },
   });
 }
 

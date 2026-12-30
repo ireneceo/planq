@@ -32,6 +32,7 @@ PushSubscription.init({
   device_name: { type: DataTypes.STRING(100), allowNull: true },
   // UA 메타 — 디바이스 식별 (사용자가 "이 기기에서 알림 끄기" 가능하게)
   user_agent: { type: DataTypes.STRING(500), allowNull: true },
+  login_device_id: { type: DataTypes.INTEGER, allowNull: true },   // 구독한 로그인 기기 — 그 기기를 끊으면 같이 닫는다(services/deviceRevoke)
   last_used_at: { type: DataTypes.DATE, allowNull: true },
   // 410 Gone 응답 받으면 expired 처리 (자동 정리)
   expired_at: { type: DataTypes.DATE, allowNull: true },

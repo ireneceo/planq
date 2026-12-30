@@ -9,6 +9,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { Op } = require('sequelize');
 const { File, Document, Post, BusinessMember, Business, BusinessStorageUsage, ExportJob } = require('../models');
+const { requireStepUp } = require('../services/stepUp');
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
 const { getUserScope, isMemberOrAbove } = require('../middleware/access_scope');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
@@ -143,7 +144,7 @@ router.get('/:businessId/me/preview', authenticateToken, checkBusinessAccess, as
 });
 
 // POST /api/export/:businessId/me — 본인 자료 zip 다운로드
-router.post('/:businessId/me', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+router.post('/:businessId/me', authenticateToken, checkBusinessAccess, requireStepUp('export'), async (req, res, next) => {
   try {
     const businessId = Number(req.params.businessId);
     const scope = await getUserScope(req.user.id, businessId, req.user.platform_role);
@@ -191,7 +192,7 @@ router.get('/:businessId/workspace/preview', authenticateToken, checkBusinessAcc
 //   ★ 옛 동기 zip 스트리밍은 파일·문서만 담고 요청 하나가 수십 초 붙잡혔다. 구조 데이터(업무·대화·고객·청구…)까지
 //     담으면 더 길어지므로 개인 내보내기와 같은 ExportJob 로 돌린다(30일 보관·완료 알림·작업 내역).
 //   같은 워크스페이스에 대기·처리 중 백업이 있으면 409 already_running.
-router.post('/:businessId/workspace', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+router.post('/:businessId/workspace', authenticateToken, checkBusinessAccess, requireStepUp('export'), async (req, res, next) => {
   try {
     const businessId = Number(req.params.businessId);
     const scope = await getUserScope(req.user.id, businessId, req.user.platform_role);
@@ -251,7 +252,7 @@ router.get('/:businessId/me/transfer-targets', authenticateToken, checkBusinessA
 
 // POST /api/export/:businessId/me/transfer  body { target_business_id }
 // 본인 L1 파일 + 본인 작성 문서를 타겟 워크스페이스에 복사(원본 유지). 본인이 양쪽 멤버여야.
-router.post('/:businessId/me/transfer', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+router.post('/:businessId/me/transfer', authenticateToken, checkBusinessAccess, requireStepUp('export'), async (req, res, next) => {
   try {
     const sourceBiz = Number(req.params.businessId);
     const targetBiz = Number(req.body?.target_business_id);
@@ -344,7 +345,7 @@ router.post('/:businessId/me/transfer', authenticateToken, checkBusinessAccess, 
 // ════════════════════════════════════════════════════════════════
 
 // POST /:businessId/me/transfer-job — 본인 L1 자료를 다른 워크스페이스로 이동/복사 (비동기)
-router.post('/:businessId/me/transfer-job', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+router.post('/:businessId/me/transfer-job', authenticateToken, checkBusinessAccess, requireStepUp('export'), async (req, res, next) => {
   try {
     const sourceBiz = Number(req.params.businessId);
     const targetBiz = Number(req.body?.target_business_id);
@@ -370,7 +371,7 @@ router.post('/:businessId/me/transfer-job', authenticateToken, checkBusinessAcce
 });
 
 // POST /:businessId/me/export-job — 본인 L1 자료 다운로드 zip 생성 (비동기, 대용량)
-router.post('/:businessId/me/export-job', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+router.post('/:businessId/me/export-job', authenticateToken, checkBusinessAccess, requireStepUp('export'), async (req, res, next) => {
   try {
     const businessId = Number(req.params.businessId);
     const includeQnote = !!req.body?.include_qnote;
@@ -437,7 +438,7 @@ router.get('/:businessId/me/jobs/:jobId', authenticateToken, checkBusinessAccess
 });
 
 // GET /:businessId/me/jobs/:jobId/download?token= — export zip 다운로드 (본인 + 토큰)
-router.get('/:businessId/me/jobs/:jobId/download', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+router.get('/:businessId/me/jobs/:jobId/download', authenticateToken, checkBusinessAccess, requireStepUp('export'), async (req, res, next) => {
   try {
     const job = await ExportJob.findOne({
       where: { id: Number(req.params.jobId), business_id: Number(req.params.businessId) },

@@ -9,10 +9,6 @@
 //   sweep 타이머도 여기 하나뿐이다 — 모듈이 캐시되므로 몇 번 require 해도 한 번만 돈다.
 
 const jwt = require('jsonwebtoken');
-const { setRefreshCookies } = require('../../services/authTokens');
-// 옛 /login 의 refresh_token cookie 패턴 재사용 (다중 디바이스 + sliding renewal 정합)
-const { helpers } = require('../auth');
-const { createRefreshTokenRow, generateRefreshToken, resolveClientKind, TTL_MS_BY_KIND } = helpers;
 
 // connect-confirm token — "이 계정에 구글을 연결할까요?" 확인 사이를 잇는 5분짜리 토큰.
 //   ★ 2026-09-10 — 메모리 `Map`(confirmStash) 에서 `ephemeral_tokens`(kind='oauth_confirm') 로.
@@ -172,17 +168,15 @@ function buildRedirectTarget({ ok, error, redirect }) {
 // refresh_token cookie 발급 — 옛 login 라우트와 동일
 // ★ 외부 로그인의 세션은 **전부 이 함수**로 나간다(OAuth 완료 · 앱 페어링 2곳 · 웹 복귀 · 계정 연결 확인).
 //   그래서 로그인 감사(docs/AUDIT_GAPS_DECISIONS.md §A)도 여기 한 곳에서 쓴다 — 호출부마다 쓰면 앱 로그인만 빠진다.
-async function issueSessionCookie(req, res, user, { method = 'oauth' } = {}) {
-  const clientKind = resolveClientKind(req);
-  const refreshToken = generateRefreshToken(user, clientKind);
-  const row = await createRefreshTokenRow(user, refreshToken, req, null, { clientKind });
-  await user.update({ last_login_at: new Date() });
-  // 세션 쿠키 한 벌(rt_<id>·rt_last·옛 refresh_token·힌트·이미지)은 services/authTokens.setRefreshCookies 한 곳.
-  //   그 뒤 기기 계정 묶음 — «계정 추가» 의도가 안 보이면 다른 계정 정리. 애플 form_post 처럼 쿠키가 안 실려 오면
-  //   rt_solo 표식만 남기고 다음 /api/auth 요청(부팅 refresh)이 마저 판정한다(MULTI_ACCOUNT_DESIGN 7절 2).
-  setRefreshCookies(res, refreshToken, row, true);
-  await require('../../services/deviceAccounts').afterLogin(req, res, user.id, TTL_MS_BY_KIND[clientKind]);
-  require('../../services/authAudit').signInOk(req, user, { method, clientKind });
+async function issueSessionCookie(req, res, user, { method = 'oauth', browserId = null, created = false } = {}) {
+  // 기기·행·쿠키·계정 묶음·감사·새 기기 알림은 비밀번호 로그인과 같은 함수 하나(services/loginSession).
+  //   애플 form_post 처럼 쿠키가 안 실려 오면 browserId(state 에 실어 온 표식)를 쓴다.
+  //   앱(시스템 브라우저 → 앱 복귀)으로 방금 가입한 사람은 계정을 만든 요청과 세션을 여는 요청이 다르다 —
+  //   만든 지 15분 안이고 기기가 하나도 없으면 첫 로그인이다(웹 가입은 기기 행이 먼저 생기므로 여기 걸리지 않는다).
+  if (!created && Date.now() - new Date(user.createdAt || user.created_at || 0).getTime() < 15 * 60 * 1000) {
+    created = (await require('../../models').LoginDevice.count({ where: { user_id: user.id } })) === 0;
+  }
+  await require('../../services/loginSession').openSession(req, res, user, { method, remember: true, browserId, created });
 }
 
 module.exports = {

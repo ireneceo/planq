@@ -36,6 +36,9 @@ router.use(requireInternalKey);
 router.get('/cue-agent-flag', (req, res) => successResponse(res, { fingerprint: require('../services/cueAgentFlag').fingerprint() }));
 
 // ─── 특정 user 가 특정 project 의 멤버인지 ───
+// GET /session-cuts — Q Note 가 시작할 때 «방금 끊긴 기기·사람» 을 받아 간다(services/accessToken · docs/ACCOUNT_SECURITY_DESIGN.md FIX-1)
+router.get('/session-cuts', (req, res) => successResponse(res, require('../services/accessToken').snapshot()));
+
 // GET /api/internal/project-membership/:userId/:projectId
 router.get('/project-membership/:userId/:projectId', async (req, res, next) => {
   try {

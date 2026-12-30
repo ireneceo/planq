@@ -47,8 +47,7 @@ async function maintenanceMiddleware(req, res, next) {
   try {
     const auth = req.headers['authorization'];
     if (auth && auth.startsWith('Bearer ')) {
-      const jwt = require('jsonwebtoken');
-      const decoded = jwt.verify(auth.slice(7), process.env.JWT_SECRET);
+      const decoded = require('../services/accessToken').verifyAccess(auth.slice(7));
       const { User } = require('../models');
       const user = await User.findByPk(decoded.userId || decoded.id, { attributes: ['platform_role'] });
       if (user?.platform_role === 'platform_admin') return next();

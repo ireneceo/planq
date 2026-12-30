@@ -561,6 +561,8 @@ router.put('/:businessId/billing', authenticateToken, checkBusinessAccess, async
       return errorResponse(res, 'owner_or_admin_only', 403);
     }
 
+    // 계좌가 실제로 바뀔 때만 본인 확인(docs/ACCOUNT_SECURITY_DESIGN.md 2-4)
+    if (bankTouched && !(await require('../services/bankStepUp')(req, res, business))) return undefined;
     if (bank_name !== undefined) updates.bank_name = bank_name ? String(bank_name).trim().slice(0, 100) : null;
     if (bank_account_name !== undefined) updates.bank_account_name = bank_account_name ? String(bank_account_name).trim().slice(0, 100) : null;
     if (bank_account_number !== undefined) updates.bank_account_number = bank_account_number ? String(bank_account_number).trim().slice(0, 50) : null;
@@ -1248,6 +1250,7 @@ router.patch('/:id/members/:memberId/role', authenticateToken, async (req, res, 
     //   멤버→관리자 임명은 PUT /:businessId/members/:userId/role 문이 따로 맡는다(이 문을 우회 임명 길로 쓰지 않게).
     if (nextRole === 'admin' && member.role !== 'owner') { await t.rollback(); return errorResponse(res, 'invalid_role', 400); }
 
+    if (nextRole === 'owner' && !(await require('../services/stepUp').guard(req, res, 'role'))) { await t.rollback(); return undefined; }   // 올릴 때만
     // 마지막 오너 강등 방지 (FOR UPDATE 잠금으로 race 방어)
     //   ★ 대기(user_id 없음) 행은 세지 않는다 — 초대만 된 owner 행이 «다른 오너가 있다» 로 읽히면 유일한 활성 오너가
     //     스스로 내려가 오너 0명이 된다(자기 강등을 열며 막음). removed_at 은 BusinessMember defaultScope 가 이미 빼지만
@@ -1381,7 +1384,7 @@ router.delete('/:id/members/:memberId', authenticateToken, async (req, res, next
 // 워크스페이스 소유권 이전 — owner → 다른 활성 member. (계정 삭제 선행 기능. ACCOUNT_DELETION_DESIGN)
 //   owner 판정은 두 곳: businesses.owner_id (auth.js:149 가 이걸로 role override) + business_members.role.
 //   둘을 한 트랜잭션에서 원자적으로 스왑해야 정합이 깨지지 않는다. FOR UPDATE 로 동시 강등 race 방어.
-router.post('/:id/transfer-ownership', authenticateToken, async (req, res, next) => {
+router.post('/:id/transfer-ownership', authenticateToken, require('../services/stepUp').requireStepUp('transfer_owner'), async (req, res, next) => {
   const { sequelize } = require('../config/database');
   const { Op } = require('sequelize');
   const t = await sequelize.transaction();

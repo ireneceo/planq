@@ -367,7 +367,7 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
             try {
               const fetchRes = await fetch(`http://localhost:${process.env.PORT || 3003}/api/dashboard/todo?business_id=${businessId}`, {
                 signal: controller.signal,
-                headers: { Authorization: `Bearer ${require('jsonwebtoken').sign({id:userId,email:'sys@planq',platform_role:'business_member'}, process.env.JWT_SECRET, {expiresIn:'10s'})}` }
+                headers: { Authorization: `Bearer ${require('../services/accessToken').signAccess({ id: userId, email: 'sys@planq' })}` }
               });
               const j = await fetchRes.json();
               if (j.success) inboxTotal = Number(j.data?.total || 0);

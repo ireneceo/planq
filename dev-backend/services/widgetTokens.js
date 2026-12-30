@@ -38,7 +38,7 @@ async function isStaffMember(userId, businessId) {
  * 발급. 호출 전에 req.user(JWT) 가 있어야 한다.
  * @returns {{ ok:true, token, expires_at, business:{id,name} } | { ok:false, status, message }}
  */
-async function issue({ userId, businessId, deviceId, purpose = 'widget' }) {
+async function issue({ userId, businessId, deviceId, purpose = 'widget', loginDeviceId = null }) {
   if (typeof purpose !== 'string' || !Object.hasOwn(PREFIXES, purpose)) return { ok: false, status: 400, message: 'invalid_purpose' };
   const bid = Number(businessId);
   const did = normalizeDeviceId(deviceId);
@@ -62,7 +62,7 @@ async function issue({ userId, businessId, deviceId, purpose = 'widget' }) {
   const plaintext = `${PREFIXES[purpose]}${crypto.randomBytes(32).toString('base64url')}`;
   const expiresAt = new Date(now.getTime() + TTL_DAYS * 86400000);
   const row = await WidgetToken.create({
-    user_id: userId, business_id: bid, device_id: did, purpose,
+    user_id: userId, business_id: bid, device_id: did, purpose, login_device_id: loginDeviceId,   // 이 기기를 끊으면 같이 닫힌다
     token_hash: sha256(plaintext), expires_at: expiresAt,
   });
   return {

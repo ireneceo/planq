@@ -8,6 +8,7 @@ const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
 const { User, Business, BusinessMember, Client, Invoice, ExternalConnection, EmailAccount, File, RefreshToken, ApiToken, PushSubscription } = require('../models');
 const { authenticateToken } = require('../middleware/auth');
+const stepUp = require('../services/stepUp');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 
 const GRACE_DAYS = 30;
@@ -83,6 +84,7 @@ router.get('/me/deletion-preflight', authenticateToken, async (req, res, next) =
     ]);
 
     return successResponse(res, {
+      step_up: await stepUp.isOn(req),   // 켜졌으면 창이 비밀번호 칸을 그리지 않는다
       can_delete: ev.blockers.length === 0,
       blockers: ev.blockers,
       warnings: ev.warnings,
@@ -103,15 +105,19 @@ router.post('/me/deletion-request', authenticateToken, async (req, res, next) =>
     if (me.is_ai) return errorResponse(res, 'ai_account_cannot_delete', 400);
     if (me.status === 'deleted') return errorResponse(res, 'already_pending_deletion', 400);
 
-    // 본인 확인 — 비밀번호 계정은 비번, OAuth 전용 계정은 OTP(후속 D9)
-    const isOauthOnly = me.password_hash && me.password_hash.startsWith(OAUTH_SENTINEL_PREFIX);
-    if (isOauthOnly) {
-      return errorResponse(res, 'oauth_otp_required — OAuth 계정은 이메일 OTP 확인이 필요합니다', 400);
+    if (await stepUp.isOn(req)) {
+      if (!(await stepUp.guard(req, res, 'delete_account'))) return undefined;   // «보안» 이 켜진 사람 — 비밀번호 칸 대신 본인 확인
+    } else {
+      // 본인 확인 — 비밀번호 계정은 비번, OAuth 전용 계정은 OTP(후속 D9)
+      const isOauthOnly = me.password_hash && me.password_hash.startsWith(OAUTH_SENTINEL_PREFIX);
+      if (isOauthOnly) {
+        return errorResponse(res, 'oauth_otp_required — OAuth 계정은 이메일 OTP 확인이 필요합니다', 400);
+      }
+      const password = req.body?.password;
+      if (!password) return errorResponse(res, 'password_required', 400);
+      const ok = await bcrypt.compare(String(password), me.password_hash);
+      if (!ok) return errorResponse(res, 'invalid_password', 403);
     }
-    const password = req.body?.password;
-    if (!password) return errorResponse(res, 'password_required', 400);
-    const ok = await bcrypt.compare(String(password), me.password_hash);
-    if (!ok) return errorResponse(res, 'invalid_password', 403);
 
     // 차단 사유 재확인 (preflight 우회 방지 — 서버가 진실 원천)
     const ev = await evaluateDeletion(userId);
@@ -168,9 +174,8 @@ router.post('/me/deletion-request', authenticateToken, async (req, res, next) =>
       newValue: { scheduled_at: scheduled, solo_workspaces: ev.soloToDelete.map((w) => w.id) },
     });
 
-    require('../services/socketRevoke').disconnectUser(req.app.get('io'), userId);
-    // 아이폰 위젯 열쇠 — 복구하면 앱이 다시 받는다(docs/IOS_WIDGET_DESIGN.md 필수 1)
-    await require('../services/widgetTokens').revokeForUser(userId, 'account_deleted');
+    // 접속 토큰·실시간·위젯 열쇠·Q Note 까지(복구하면 다시 로그인한다) — services/deviceRevoke 한 곳
+    await require('../services/deviceRevoke').revokeAll(userId, 'account_deleted');
     return successResponse(res, { status: 'deleted', grace_until: scheduled, recoverable: true });
   } catch (err) { next(err); }
 });

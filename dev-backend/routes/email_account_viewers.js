@@ -80,6 +80,9 @@ router.put('/:businessId/email-accounts/:id/viewers', authenticateToken, checkBu
     const p = await parseBody(req, acc);
     if (p.error) return errorResponse(res, p.error, 400);
     const before = { mode: acc.viewer_mode || 'all', user_ids: (await MV.storedViewers(acc)).map((v) => v.user_id) };
+    // 보는 사람이 늘 때만 본인 확인 — 줄이는 것은 묻지 않는다
+    const widen = before.mode === 'list' && (p.mode === 'all' || p.ids.some((id) => !before.user_ids.map(Number).includes(id)));
+    if (widen && !(await require('../services/stepUp').guard(req, res, 'mail_viewers'))) return undefined;
     const r = await MV.setViewers({ account: acc, mode: p.mode, userIds: p.ids, actorId: req.user.id });
     // 답변 업무 맞추기 — «고른 사람만» 이면 «나만 보기»로 · 빠진 사람이 담당인 열린 답변 업무는 담당 비움(services/mailReplyTask)
     const fresh = await EmailAccount.findByPk(acc.id, { attributes: ['id', 'business_id', 'owner_user_id', 'viewer_mode', 'responsible_user_id'] });

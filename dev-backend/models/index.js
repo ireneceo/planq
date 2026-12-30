@@ -264,6 +264,9 @@ const ClientInteraction = require('./ClientInteraction');
 const RefreshToken = require('./RefreshToken');
 const EphemeralToken = require('./EphemeralToken');
 const LoginCode = require('./LoginCode');
+const LoginDevice = require('./LoginDevice');
+const AccountSecurityToken = require('./AccountSecurityToken');
+const StepUpAttempt = require('./StepUpAttempt');
 const MessageSecret = require('./MessageSecret');   // 채팅 비밀값 금고(2026-12-17)
 const ApiToken = require('./ApiToken');
 const WidgetToken = require('./WidgetToken');
@@ -288,6 +291,8 @@ const SECRET_HASH_KEYS = new Set([
   'password_reset_token', 'email_verify_token', 'reset_token',
   // 아이폰 위젯 열쇠 해시(widget_tokens · 2026-12-08) — 내보내는 라우트는 없지만 생기면 여기서 막힌다
   'token_hash',
+  // 브라우저 표식(login_devices · 2026-12-30) — 쿠키 pq_dev 의 값. 화면은 기기 행 id 만 쓴다
+  'browser_id',
   'portone_api_secret', 'portone_webhook_secret', 'popbill_secret_key',
   // 워크스페이스 참여 코드 — 알면 참여 신청을 낼 수 있는 열쇠. 읽는 문은 GET …/join-settings(대표) 하나(2026-11-06)
   'join_code',
@@ -998,6 +1003,9 @@ module.exports = {
   RefreshToken,
   EphemeralToken,
   LoginCode,
+  LoginDevice,
+  AccountSecurityToken,
+  StepUpAttempt,
   MessageSecret,
   ApiToken,
   WidgetToken,

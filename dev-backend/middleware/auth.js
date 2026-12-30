@@ -1,4 +1,4 @@
-const jwt = require('jsonwebtoken');
+const { verifyAccess } = require('../services/accessToken');
 const User = require('../models/User');
 
 // ─────────────────────────────────────────────
@@ -32,15 +32,13 @@ const authenticateToken = async (req, res, next) => {
   // JWT verify 만 별도 try — 위조/만료 vs DB 에러를 분리해서 다룬다.
   let decoded;
   try {
-    decoded = jwt.verify(token, process.env.JWT_SECRET);
-    // ★ 2차 방어 — 용도가 박힌 토큰(kind)은 일반 인증에 쓸 수 없다.
-    //   1차 방어는 서명 열쇠 분리다(이미지 토큰은 파생 비밀로 서명해 여기서 애초에 검증이 안 된다).
-    //   그래도 여기 한 줄을 둔다 — 앞으로 누가 용도별 토큰을 JWT_SECRET 으로 만들면
-    //   그 순간 이 자리가 다시 뚫린다. 열쇠 분리를 잊어도 이 줄이 잡는다.
-    if (decoded && decoded.kind) {
+    // 서명 → 용도(kind) → 방금 끊긴 기기·사람인가. 확인은 services/accessToken 한 곳(소켓·점검 모드·문의도 같은 함수).
+    //   용도가 박힌 토큰(이미지 등)은 1차로 서명 열쇠가 달라 막히고, 여기서 이름으로 한 번 더 막는다.
+    decoded = verifyAccess(token);
+  } catch (error) {
+    if (error.code === 'wrong_token_kind') {
       return res.status(401).json({ success: false, message: 'Invalid token', code: 'wrong_token_kind' });
     }
-  } catch (error) {
     if (error.name === 'TokenExpiredError') {
       return res.status(401).json({
         success: false,
@@ -110,6 +108,8 @@ const authenticateToken = async (req, res, next) => {
       // 사칭(impersonate) 토큰이면 사칭한 관리자 id — 사칭 중에는 대상 사용자의 정본(워크스페이스)을 바꾸지 않는다
       //   (docs/WORKSPACE_SCOPE_DESIGN.md C4). 여태 토큰에만 있고 req.user 에 안 실려 판정할 수 없었다.
       impersonator: decoded.impersonator || null,
+      // 로그인 기기(login_devices.id) — 본인 확인·«지금 기기». 옛 토큰·대리 로그인에는 없다
+      did: decoded.did || null,
     };
 
     // 창이 믿는 워크스페이스(X-Workspace-Id)를 정본과 대조해 req 에 싣는다 — 설계 C2·C3 (middleware/workspaceContext)
@@ -160,9 +160,9 @@ const optionalAuth = async (req, res, next) => {
   req.user = null;
   if (!token) return next();
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = verifyAccess(token);
     const user = await User.findByPk(decoded.userId || decoded.id);
-    if (user && user.status === 'active') {
+    if (user && user.status === 'active' && !user.is_guest) {
       req.user = {
         id: user.id,
         email: user.email,
@@ -175,6 +175,7 @@ const optionalAuth = async (req, res, next) => {
         active_business_id: user.active_business_id || null,
         // 사칭 여부도 같은 모양으로 — 없으면 이 경로의 adoptPinned 가 사칭 토큰을 거르지 못한다(2026-12-24)
         impersonator: decoded.impersonator || null,
+        did: decoded.did || null,
       };
       try { require('./workspaceContext').observe(req, user.active_business_id); } catch { /* 관찰 실패 무시 */ }
       try { await require('./workspaceContext').adoptPinned(req); } catch { /* stale 그대로 */ }

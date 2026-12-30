@@ -23,7 +23,9 @@ async function linkGoogleToSignedInUser(req, res, link, profile) {
   // ★ true 를 돌려준다 — res.redirect 는 undefined 를 돌려주므로 그 값을 그대로 돌려주면 호출부가 «안 보냄» 으로 읽고
   //   로그인 3분기로 계속 흘러가 이미 보낸 응답에 쿠키를 또 쓴다(ERR_HTTP_HEADERS_SENT · 남는 세션 행 · 거절된 시도가 남의 계정 갱신
   //   — Fable 완료 검증 1차 FAIL 2026-12-15). 호출부도 res.headersSent 로 한 번 더 끊는다.
-  const back = (q) => { res.redirect(303, `/profile/integrations?${q}`); return true; };
+  // 돌아갈 화면 — «보안» 이 켜진 사람은 보안, 아니면 종전 연결 화면
+  const page = (await require('../../services/accountSecurityFlag').isOnFor(link.user_id)) ? '/profile/security' : '/profile/integrations';
+  const back = (q) => { res.redirect(303, `${page}?${q}`); return true; };
   const user = await User.findByPk(link.user_id);
   if (!user || user.status !== 'active' || user.is_ai || user.is_guest) return back('oauth_link_error=account_unavailable');
   const taken = await OauthConnection.findOne({ where: { provider: 'google', subject: profile.google_sub } });
@@ -40,6 +42,7 @@ async function linkGoogleToSignedInUser(req, res, link, profile) {
     oldValue: existing ? { provider: 'google', email: prevEmail } : null,
     newValue: { provider: 'google', email: profile.email, updated_existing: !!existing, via: 'signed_in_link' },
   });
+  require('../../services/securityNotice').changedLater(req, user, { change: 'oauth_connected', provider: 'google' });
   return back('linked=google');
 }
 
@@ -68,7 +71,7 @@ router.get('/google/initiate', async (req, res) => {
     // 체험 플랜은 가입이 아니라 «시작하기»(/welcome) 의 만들기에서 고른다(docs/SIGNUP_START_JOIN_DESIGN.md D1)
     // 가입 화면에서 시작했는가 — 안 맞는 계정이면 가입 화면은 바로 만들고, 로그인 화면은 먼저 묻는다(finish.js, 2026-12-15).
     const intent = req.query.intent === 'signup' ? 'signup' : null;
-    const { url } = await googleOauthLogin.buildAuthUrl(pair, { redirect, intent });
+    const { url } = await googleOauthLogin.buildAuthUrl(pair, { redirect, intent, browserId: req.query.client === 'native' ? null : require('../../services/loginDevice').ensureBrowserId(req, res) });
     return res.redirect(302, url);
   } catch (e) {
     return res.redirect(302, buildRedirectTarget({ ok: false, error: e.message }));
@@ -119,6 +122,7 @@ router.get('/google/callback', async (req, res) => {
       pairId: stateEntry.challenge,   // state 가 나른 흐름 식별자
       logTag: 'auth/google callback',
       redirect: safeRedirectPath(stateEntry.redirect),
+      browserId: stateEntry.browserId,
     });
   } catch (e) {
     console.error('[auth_oauth/google/callback]', e);

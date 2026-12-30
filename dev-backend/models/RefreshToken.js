@@ -45,7 +45,7 @@ RefreshToken.init({
   revoked_reason: {
     // superseded_undelivered — #244. 회전으로 만들어졌지만 **클라이언트에 도달하지 못한** 후속.
     //   (옛 토큰이 다시 왔고 이 후속은 한 번도 안 쓰였다 = Set-Cookie 유실) 폐기하고 새로 발급한다.
-    type: DataTypes.ENUM('rotated', 'logout', 'reuse_detected', 'admin', 'expired', 'superseded_undelivered'),
+    type: DataTypes.ENUM('rotated', 'logout', 'reuse_detected', 'admin', 'expired', 'superseded_undelivered', 'device_revoked'),
     allowNull: true,
   },
   // rotate 시 옛 row 의 후속 row id. 옛 토큰으로 refresh 호출 (다중 탭 race) 시
@@ -80,6 +80,8 @@ RefreshToken.init({
   //   껍데기 안 웹이 preload capabilities.openLinks 를 보고 자기 행에 표시한다 → 브라우저는 이 표시가 있는
   //   desktop 세션이 살아 있을 때만 «앱에서 열기» 띠를 보인다(옛 1.1.0 껍데기는 표시 안 함 = 띠 없음).
   //   회전·치유 때 후속 행이 물려받는다. 운영: scripts/migrate-desktop-open-links.js(배포 슬롯, PM2 reload 전).
+  // 로그인한 기기(login_devices.id) — 회전·치유 때 후속 행이 물려받는다. NULL = 기기 표식이 생기기 전 로그인(2026-12-30)
+  login_device_id: { type: DataTypes.INTEGER, allowNull: true },
   open_links: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
 }, {
   sequelize,
@@ -93,6 +95,7 @@ RefreshToken.init({
     // 2026-11-19 — services/lastActive MAX(last_used_at) GROUP BY user_id 가 사람마다 색인 끝만 읽게(scripts/migrate-refresh-last-used-index.js)
     { name: 'refresh_tokens_user_last_used', fields: ['user_id', 'last_used_at'] },
     // 2026-12-26 — «살아 있는 <종류> 세션이 있나»(/auth/me 의 desktopOpenLinks · installedApps)(scripts/migrate-refresh-live-index.js)
+    { name: 'refresh_tokens_login_device', fields: ['login_device_id'] },
     { name: 'refresh_tokens_user_live', fields: ['user_id', 'client_kind', 'revoked_at', 'expires_at'] },
   ],
 });

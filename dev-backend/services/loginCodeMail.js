@@ -11,6 +11,9 @@ const TEXT = {
     ttl: (m) => `이 코드는 ${m}분 동안, 한 번만 쓸 수 있어요.`,
     never: 'PlanQ 직원은 이 코드를 절대 묻지 않아요. 누구에게도 알려 주지 마세요.',
     ignore: '직접 요청하지 않았다면 이 메일은 무시하세요 — 코드 없이는 아무도 로그인할 수 없어요.',
+    stepSubject: 'PlanQ 본인 확인 코드',
+    stepLead: (n) => `${n ? `${n}님, ` : ''}PlanQ 화면의 «본인 확인» 칸에 아래 6자리 코드를 넣어 주세요.`,
+    stepIgnore: '직접 요청하지 않았다면 로그인된 기기를 확인해 주세요. 보안 메뉴에서 모르는 기기를 로그아웃할 수 있습니다.',
     claimSubject: 'PlanQ 이메일 인증이 끝났어요 — 보안 안내',
     claimTitle: '이메일 코드로 로그인해 이메일 인증을 마쳤어요',
     claimLead: (n) => `${n ? `${n}님, ` : ''}이 주소의 주인임이 확인되어, 보안을 위해 이 계정의 다른 기기 로그인과 AI 앱 연결을 모두 끊었어요.`,
@@ -25,6 +28,9 @@ const TEXT = {
     ttl: (m) => `This code works once and expires in ${m} minutes.`,
     never: 'PlanQ staff will never ask you for this code. Do not share it with anyone.',
     ignore: "If you didn't ask for this, ignore this email — nobody can sign in without the code.",
+    stepSubject: 'Your PlanQ identity check code',
+    stepLead: (n) => `${n ? `Hi ${n}, e` : 'E'}nter this 6-digit code in the identity check window in PlanQ.`,
+    stepIgnore: "If you didn't ask for this, check your signed-in devices. You can sign out unknown devices under Security.",
     claimSubject: 'Your PlanQ email is verified — security notice',
     claimTitle: 'You verified your email by signing in with a code',
     claimLead: (n) => `${n ? `Hi ${n}, w` : 'W'}e confirmed you own this address, so for safety we signed this account out on other devices and disconnected AI apps.`,
@@ -34,8 +40,9 @@ const TEXT = {
   },
 };
 
-function loginCodeEmailHtml({ code, ttlMinutes, name, lang }) {
-  const L = mailLang(lang); const T = TEXT[L];
+function loginCodeEmailHtml({ code, ttlMinutes, name, lang, purpose = 'login' }) {
+  const L = mailLang(lang);
+  const T = purpose === 'step_up' ? { ...TEXT[L], title: TEXT[L].stepSubject, lead: TEXT[L].stepLead, ignore: TEXT[L].stepIgnore } : TEXT[L];
   const body = `
     <h1 style="margin:0 0 12px;font-size:20px;color:#0F172A;font-weight:700;">${escapeHtml(T.title)}</h1>
     <p style="margin:0 0 16px;font-size:14px;color:#475569;line-height:1.7;">${escapeHtml(T.lead(name))}</p>
@@ -56,6 +63,15 @@ async function sendLoginCodeEmail({ to, code, ttlMinutes = 10, name = '', lang }
     template: 'login_code',
   });
 }
+// 본인 확인 한 번 더(services/stepUp) — 비밀번호가 없는 계정의 6자리 코드. 로그인에는 쓸 수 없는 코드다.
+async function sendStepUpCodeEmail({ to, code, ttlMinutes = 10, name = '', lang }) {
+  if (!to || !code) return false;
+  return sendEmail({
+    to, subject: TEXT[mailLang(lang)].stepSubject,
+    html: loginCodeEmailHtml({ code, ttlMinutes, name, lang, purpose: 'step_up' }),
+    template: 'step_up_code',
+  });
+}
 
 // 이메일 인증 전 계정을 코드로 처음 증명했을 때 — 무엇을 끊었는지 알린다(services/loginCode.claimUnverifiedAccount)
 async function sendAccountClaimedEmail({ to, name = '', lang, passwordReset = true }) {
@@ -71,4 +87,4 @@ async function sendAccountClaimedEmail({ to, name = '', lang, passwordReset = tr
   return sendEmail({ to, subject: T.claimSubject, html: emailWrap({ title: T.claimTitle, body, lang: L }), template: 'login_code_claim' });
 }
 
-module.exports = { sendLoginCodeEmail, sendAccountClaimedEmail, _test: { loginCodeEmailHtml } };
+module.exports = { sendLoginCodeEmail, sendStepUpCodeEmail, sendAccountClaimedEmail, _test: { loginCodeEmailHtml } };

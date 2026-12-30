@@ -10,9 +10,10 @@
 const { Op } = require('sequelize');
 
 // 받은 사람만 써야 하는 코드·링크가 든 종류
-const SECRET_TEMPLATES = ['login_code', 'password_reset', 'signup_verify', 'email_change_otp', 'guest_verify_otp', 'signature_otp'];
+const SECRET_TEMPLATES = ['login_code', 'password_reset', 'signup_verify', 'email_change_otp', 'guest_verify_otp', 'signature_otp',
+  'step_up_code', 'security_new_device', 'security_email_undo'];
 // 코드·로그인 링크가 없는 종류(초대·공유·서명 요청은 «받는 메일함이 보는 것» 이 원래 뜻이다). 뒤가 바뀌는 이름은 `앞부분*`.
-const OPEN_TEMPLATES = ['login_code_claim', 'invite', 'post_share', 'entity_share', 'signature_request', 'guest_reply_notify', 'guest_link_send', 'guest_booking_*',
+const OPEN_TEMPLATES = ['login_code_claim', 'security_changed', 'invite', 'post_share', 'entity_share', 'signature_request', 'guest_reply_notify', 'guest_link_send', 'guest_booking_*',
   'event_*', 'workspace_inquiry_ack', 'survey_invite', 'invoice', 'payment_reminder', 'receipt_issued', 'receipt_correction', '*_request', 'plan_renewal_*', 'plan_request',
   'trial_refund_done', 'inquiry_received', 'inquiry_reply', 'diagnosis_result', 'notify:*', 'unread_escalation', 'policy_notice_2026_10', 'terms_notice_*', 'client_notice', 'welcome_back', 'start_call_*'];
 
@@ -21,13 +22,13 @@ const MARK = 'x-planq-redacted';   // triage_headers 안의 표시: 'verified' |
 // 표식 줄 — 원문 어디에 있든(첨부로 통째 전달·반송 메일 안의 원문) 걸린다.
 const NOTICE_RE = new RegExp(`^X-PlanQ-Notice:[ \\t]*(?:${SECRET_TEMPLATES.join('|')})[ \\t]*\\r?$`, 'im');
 // 로그인·인증 링크 — 메일 검사기가 주소를 바꿔 써도(%2F·%252F) 걸린다.
-const LINK_RE = /((?:reset(?:-|[-%]2D)password|verify(?:-|[-%]2D)email))((?:\/|_|%(?:25)*2F)+)[0-9a-f]{64}/gi;
+const LINK_RE = /((?:reset(?:-|[-%]2D)password|verify(?:-|[-%]2D)email|security(?:-|[-%]2D)(?:not(?:-|[-%]2D)me|undo(?:-|[-%]2D)email)))((?:\/|_|%(?:25)*2F)+)[0-9a-f]{64}/gi;
 // 표식이 떨어졌거나 본문에 옮겨 적은 전달 — 우리 인증 메일의 제목·머리말이 있으면 6자리 숫자를 가린다.
 //   ★ 우리 메일에만 있는 말만 적는다 — «확인 코드»·«verification code» 처럼 누구나 쓰는 말을 넣으면 다른 회사 메일·견적 금액까지 가린다(Fable 12-29).
 //   «전자서명 인증코드» 는 같은 발송 주소를 쓰는 다른 서비스의 제목이다 — 가리지 않는다.
-const TITLE_RE = /PlanQ 로그인 코드|PlanQ sign-in code|이메일 변경 (?:확인 )?코드|email change code|(?<!전자)서명 (?:본인 확인 )?인증 ?코드|(?<!전자)서명 확인 ?코드|signing code|PlanQ 서명 인증|PlanQ 확인 코드|답글 알림 신청 확인 코드|PlanQ verification code|code (?:to turn on|for) reply alerts/i;
+const TITLE_RE = /PlanQ 로그인 코드|PlanQ sign-in code|PlanQ 본인 확인 코드|PlanQ identity check code|이메일 변경 (?:확인 )?코드|email change code|(?<!전자)서명 (?:본인 확인 )?인증 ?코드|(?<!전자)서명 확인 ?코드|signing code|PlanQ 서명 인증|PlanQ 확인 코드|답글 알림 신청 확인 코드|PlanQ verification code|code (?:to turn on|for) reply alerts/i;
 // 보낸 주소가 우리일 때만 보는 제목 — 표식이 떨어지고 링크까지 바뀐 재설정·가입 확인 메일
-const OWN_TITLE_RE = /비밀번호 재설정 안내|Reset your PlanQ password|이메일 인증 안내|Verify your email for PlanQ/i;
+const OWN_TITLE_RE = /비밀번호 재설정 안내|Reset your PlanQ password|이메일 인증 안내|Verify your email for PlanQ|\[PlanQ\] (?:새 기기에서 로그인했습니다|New sign-in to your PlanQ account|로그인 이메일이 바뀌었습니다|Your sign-in email was changed)/i;
 const CODE_RE = /(?<![#\w&/=+.-])\d{6}(?![\w/=+-]|\s*원)/g;
 const HIDE = '••••••';
 

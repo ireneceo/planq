@@ -2,7 +2,6 @@
 // POST: 공개 (인증 optional · rate limit 적용). GET/PATCH: platform_admin 전용 (관리자 대시보드).
 const express = require('express');
 const router = express.Router();
-const jwt = require('jsonwebtoken');
 const { Op, literal } = require('sequelize');
 const { ContactInquiry, User, Business } = require('../models');
 const { authenticateToken, requireRole } = require('../middleware/auth');
@@ -72,7 +71,7 @@ router.post('/', inquiryHourLimiter, inquiryDayLimiter, async (req, res, next) =
     const token = authHeader && authHeader.split(' ')[1];
     if (token) {
       try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = require('../services/accessToken').verifyAccess(token);
         const user = await User.findByPk(decoded.userId || decoded.id, { attributes: ['id', 'active_business_id', 'timezone'] });
         if (user) {
           fromUserId = user.id;

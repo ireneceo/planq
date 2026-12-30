@@ -208,7 +208,7 @@ router.post('/subscribe', authenticateToken, async (req, res, next) => {
         business_id: existing.business_id || null,
         p256dh: keys.p256dh, auth: keys.auth,
         user_agent: user_agent || existing.user_agent,
-        expired_at: null, last_used_at: new Date(),
+        expired_at: null, last_used_at: new Date(), login_device_id: req.user.did || null,
       });
       // 같은 host 의 옛 active sub 들 (다른 endpoint) 자동 정리.
       // 사이클 N+13 — iOS Safari endpoint 갱신 시 옛 sub 가 active 로 남아
@@ -222,7 +222,7 @@ router.post('/subscribe', authenticateToken, async (req, res, next) => {
       endpoint,
       p256dh: keys.p256dh, auth: keys.auth,
       user_agent: user_agent || null,
-      last_used_at: new Date(),
+      last_used_at: new Date(), login_device_id: req.user.did || null,   // 이 기기를 끊으면 같이 닫힌다
     });
     // 새 sub 등록 — 같은 host 의 옛 active sub 들 자동 만료.
     const zombies = await expireSameHostZombies(req.user.id, endpoint, row.id);
@@ -259,7 +259,7 @@ router.post('/subscribe-native', authenticateToken, async (req, res, next) => {
         business_id: existing.business_id || null,
         kind, device_token: tok, device_name: dname || existing.device_name,
         user_agent: (req.headers['user-agent'] || '').slice(0, 500) || existing.user_agent,
-        expired_at: null, last_used_at: new Date(),
+        expired_at: null, last_used_at: new Date(), login_device_id: req.user.did || null,
       });
       const zombies = await expireNativeSiblings(req.user.id, kind, dname || existing.device_name, existing.id);
       return successResponse(res, { id: existing.id, updated: true, zombies_expired: zombies, others });
@@ -269,7 +269,7 @@ router.post('/subscribe-native', authenticateToken, async (req, res, next) => {
       business_id: null,   // 기기 단위 구독 — 추측값 저장 금지(2026-09-11)
       kind, endpoint, device_token: tok, device_name: dname,
       user_agent: (req.headers['user-agent'] || '').slice(0, 500) || null,
-      last_used_at: new Date(),
+      last_used_at: new Date(), login_device_id: req.user.did || null,   // 이 기기를 끊으면 같이 닫힌다
     });
     const zombies = await expireNativeSiblings(req.user.id, kind, dname, row.id);
     return successResponse(res, { id: row.id, created: true, zombies_expired: zombies, others }, 'subscribed', 201);

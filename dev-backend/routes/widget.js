@@ -37,7 +37,7 @@ router.post('/token', authenticateToken, issueLimit, async (req, res, next) => {
     // 대리 로그인(관리자가 남의 계정으로 30분 들어온 것)으로는 30일 열쇠를 만들 수 없다 — 기록상 본인이 만든 열쇠로 보이게 된다(Fable 완료 검증 차단 1)
     if (req.user.impersonator) return errorResponse(res, 'impersonation_forbidden', 403);
     const r = await widgetTokens.issue({
-      userId: req.user.id, businessId: req.body?.business_id, deviceId: req.body?.device_id, purpose: req.body?.purpose || 'widget',
+      userId: req.user.id, businessId: req.body?.business_id, deviceId: req.body?.device_id, purpose: req.body?.purpose || 'widget', loginDeviceId: req.user.did || null,
     });
     if (!r.ok) return errorResponse(res, r.message, r.status);
     require('../services/auditService').logAudit(req, {

@@ -14,7 +14,7 @@ logging.basicConfig(
 logger = logging.getLogger('q-note')
 
 from services.database import init_db
-from routers import live, sessions, llm, voice, audio_upload, note_asks, prep_notes
+from routers import session_cut, live, sessions, llm, voice, audio_upload, note_asks, prep_notes
 
 
 @asynccontextmanager
@@ -28,7 +28,11 @@ async def lifespan(app: FastAPI):
   # AI 실비 장부 — 시작할 때 브레이크 상태를 한 번 묻고(60초 루프는 첫 AI 호출 때 뜬다), 끝날 때 남은 몫을 보낸다
   from services import ai_usage as _ai_usage
   _ai_usage._ensure_loop()
+  # 방금 끊긴 로그인 목록 — 메인 서버에서 한 번(끊을 때마다는 /api/internal/session-cut 으로 온다)
+  from services import session_cut as _session_cut
+  _cut_task = _asyncio.create_task(_session_cut.load_from_main())
   yield
+  _cut_task.cancel()
   _retention_task.cancel()
   try:
     await _ai_usage.flush()
@@ -114,6 +118,7 @@ async def _request_timing(request, call_next):
   return response
 
 
+app.include_router(session_cut.router)   # 2026-12-30 끊긴 로그인 받기 (내부 전용 — 위 관문이 지킨다)
 app.include_router(sessions.router)
 app.include_router(llm.router)
 app.include_router(note_asks.router)   # 2026-12-08 노트에게 묻기 (생성자 본인만)

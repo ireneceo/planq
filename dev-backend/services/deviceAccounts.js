@@ -152,6 +152,11 @@ async function revokeRaw(raw, reason = 'logout') {
   if (!raw) return 0;
   const hash = crypto.createHash('sha256').update(raw).digest('hex');
   const [n] = await RefreshToken.update({ revoked_at: new Date(), revoked_reason: reason }, { where: { token_hash: hash, revoked_at: null } });
+  // 로그아웃하면 그 기기의 «본인 확인» 표식도 비운다(FIX-3) — 기기는 «아는 기기» 로 남는다
+  if (n) {
+    const row = await RefreshToken.findOne({ where: { token_hash: hash }, attributes: ['login_device_id'], raw: true });
+    if (row && row.login_device_id) await require('../models').LoginDevice.update({ step_up_at: null }, { where: { id: row.login_device_id } });
+  }
   return n || 0;
 }
 

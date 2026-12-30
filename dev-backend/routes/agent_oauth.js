@@ -8,6 +8,7 @@
 const express = require('express');
 const router = express.Router();
 const { authenticateToken } = require('../middleware/auth');
+const stepUp = require('../services/stepUp');
 const { successResponse, errorResponse, parsePagination, paginatedResponse } = require('../middleware/errorHandler');
 const { perUserLimiter } = require('../middleware/costGuard');
 const cfg = require('../services/agent_oauth/config');
@@ -79,6 +80,8 @@ router.post('/oauth/consent', authenticateToken, consentLimit, async (req, res, 
     const p = row.payload || {};
     // 서버 열쇠 클라이언트는 동의 흐름에 쓰지 않는다(redirect 가 없어 오지 않지만 명시로 닫는다 — Fable FIX-11)
     if (p.client_id === require('../services/agent_oauth/service').SERVICE_CLIENT_ID) return errorResponse(res, 'request_expired', 404);
+    // 허용일 때만 본인 확인 — 요청을 쓰기 **전에**(확인 뒤 같은 요청을 다시 보내야 한다)
+    if (approve && !(await stepUp.guard(req, res, 'ai_key'))) return undefined;
     // 요청은 한 번만 쓴다 — 동의·거절 어느 쪽이든 끝나면 지운다(같은 요청으로 코드를 두 번 받지 못하게).
     if ((await store.consume('agent_authreq', String(request_id))) !== 1) return errorResponse(res, 'request_expired', 404);
 
@@ -204,6 +207,9 @@ router.get('/grants', authenticateToken, async (req, res, next) => {
 router.patch('/grants/:id/permissions', authenticateToken, permLimit, async (req, res, next) => { // audit-exempt: 감사는 permissions.updateGrantPermissions 가 쓴다(agent_grant.update — 연결이 닿는 워크스페이스마다)
   try {
     if (!cfg.enabled()) return errorResponse(res, 'agent_disabled', 404);
+    // 넓힐 때만 — 끄는 것은 묻지 않는다
+    const widen = req.body && (req.body.add_new_abilities === true || Object.values(req.body).some((v) => v === true));
+    if (widen && !(await stepUp.guard(req, res, 'ai_key'))) return undefined;
     const r = await perms.updateGrantPermissions(req, req.params.id, req.body);
     if (!r.ok) return errorResponse(res, r.code, r.status);
     const sc = r.after;

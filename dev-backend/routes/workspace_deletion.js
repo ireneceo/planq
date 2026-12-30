@@ -13,6 +13,7 @@ const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
 const { User, Business, BusinessMember, Client, Invoice, Subscription } = require('../models');
 const { authenticateToken } = require('../middleware/auth');
+const stepUp = require('../services/stepUp');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const workspaceAliveGate = require('../middleware/workspaceAlive');
 const { logAudit } = require('../services/auditService');
@@ -64,6 +65,7 @@ deleteRouter.get('/:id/deletion-preflight', authenticateToken, async (req, res, 
     return successResponse(res, {
       name: displayNameOf(biz),
       grace_days: GRACE_DAYS,
+      step_up: await stepUp.isOn(req),   // 켜졌으면 창이 비밀번호 칸을 그리지 않는다
       oauth_only: !!(me?.password_hash && me.password_hash.startsWith(OAUTH_SENTINEL_PREFIX)),
       summary: await deletionSummary(biz, req.user.id),
     });
@@ -77,13 +79,17 @@ deleteRouter.post('/:id/delete', authenticateToken, async (req, res, next) => {
     if (!biz) return;
     const me = await User.findByPk(req.user.id, { attributes: ['id', 'password_hash'] });
     if (!me) return errorResponse(res, 'user_not_found', 404);
-    // OAuth 전용 계정은 비밀번호가 없다 — 이메일 확인 코드는 다음 단계(설계 ⑤-1). 지금은 이유를 알려 막는다.
-    if (me.password_hash && me.password_hash.startsWith(OAUTH_SENTINEL_PREFIX)) {
-      return res.status(400).json({ success: false, message: 'oauth_otp_required', code: 'oauth_otp_required' });
+    if (await stepUp.isOn(req)) {
+      if (!(await stepUp.guard(req, res, 'delete_workspace'))) return undefined;   // «보안» 이 켜진 사람 — 비밀번호 칸 대신 본인 확인
+    } else {
+      // OAuth 전용 계정은 비밀번호가 없다 — 이메일 확인 코드는 다음 단계(설계 ⑤-1). 지금은 이유를 알려 막는다.
+      if (me.password_hash && me.password_hash.startsWith(OAUTH_SENTINEL_PREFIX)) {
+        return res.status(400).json({ success: false, message: 'oauth_otp_required', code: 'oauth_otp_required' });
+      }
+      const password = req.body?.password;
+      if (!password) return errorResponse(res, 'password_required', 400);
+      if (!(await bcrypt.compare(String(password), me.password_hash || ''))) return errorResponse(res, 'invalid_password', 403);
     }
-    const password = req.body?.password;
-    if (!password) return errorResponse(res, 'password_required', 400);
-    if (!(await bcrypt.compare(String(password), me.password_hash || ''))) return errorResponse(res, 'invalid_password', 403);
     if (norm(req.body?.confirm_name) !== norm(displayNameOf(biz))) {
       return res.status(400).json({ success: false, message: 'name_mismatch', code: 'name_mismatch' });
     }

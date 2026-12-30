@@ -28,7 +28,6 @@ try { require('./services/keyring').assertProductionKey(); } catch (e) {
 const express = require('express');
 const compression = require('compression');
 const http = require('http');
-const jwt = require('jsonwebtoken');
 const cookieParser = require('cookie-parser');
 const { Server } = require('socket.io');
 const { setupSecurity } = require('./middleware/security');
@@ -56,12 +55,13 @@ io.use((socket, next) => {
   }
   // Cue PC 연결 프로그램 열쇠(pqcl_)는 소켓에 못 붙는다 — 모양으로 먼저 닫는다(5단계 §2-2 ⑤)
   if (String(token).startsWith('pqcl_')) return next(new Error('Invalid token'));
+  let decoded;
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    // ★ 용도가 박힌 토큰(kind)은 소켓 인증에도 못 쓴다 — middleware/auth.js 와 같은 규칙.
-    if (decoded && decoded.kind) return next(new Error('Invalid token'));
+    // 서명 → 용도(kind) → 방금 끊긴 기기·사람 — HTTP 와 같은 함수(services/accessToken)
+    decoded = require('./services/accessToken').verifyAccess(token);
     socket.userId = decoded.userId || decoded.id;
     socket.data.userId = socket.userId;   // fetchSockets()(services/socketRevoke)가 읽는 자리 — 원격 소켓에는 data 만 실린다
+    socket.data.did = decoded.did || null;   // 로그인 기기 — 기기 하나만 끊을 때 이 값으로 고른다(services/deviceRevoke)
   } catch (err) {
     return next(new Error('Invalid token'));
   }
@@ -70,6 +70,7 @@ io.use((socket, next) => {
   require('./models').User.findByPk(socket.userId, { attributes: ['id', 'status'] })
     .then((u) => {
       if (!u || (u.status && u.status !== 'active')) return next(new Error('Invalid token'));
+      if (require('./services/accessToken').isCut(decoded)) return next(new Error('Invalid token'));   // 확인하는 사이에 끊겼다
       next();
     })
     .catch(() => next(new Error('Invalid token')));
@@ -448,6 +449,8 @@ require('./models');
 app.use('/api/auth', require('./routes/auth'));
 // 한 기기 여러 계정 — 목록·전환·추가 의도 (docs/MULTI_ACCOUNT_DESIGN.md · 쿠키 path /api/auth 안)
 app.use('/api/auth', require('./routes/auth_accounts'));
+// 내 계정 > 보안 — 본인 확인·기기·비밀번호 바꾸기·보안 메일 링크(docs/ACCOUNT_SECURITY_DESIGN.md)
+app.use('/api/auth', require('./routes/account_security'));
 // 이메일 6자리 코드 로그인(2026-12-16 · docs/EMAIL_CODE_LOGIN_DESIGN.md) — 한도는 middleware/security.js
 app.use('/api/auth', require('./routes/auth_login_code'));
 // dev-login(상황판 «시험 계정으로 열기») — 개발서버에서만 마운트. 꺼지면 라우트가 없다(404). 계약 ~/dev-server/kit/DEV-LOGIN.md
@@ -819,6 +822,8 @@ app.use(errorHandler);
 const PORT = process.env.PORT || 3003;
 const BIND_HOST = process.env.BIND_HOST || '127.0.0.1';
 server.listen(PORT, BIND_HOST, () => {
+  // 방금 끊긴 기기·사람을 다시 읽는다 — 재시작 직전에 끊은 접속 토큰이 되살아나지 않게(services/accessToken)
+  require('./services/accessToken').boot().catch((e) => console.error('[accessToken] boot failed', e.message));
   // 검색용 공개 페이지·사이트맵 — 시작할 때 한 번(배포 직후 = 새 빌드 기준). 실패해도 서버는 뜬다.
   // 스테이징(PLANQ_CRON_DISABLED=1)은 건너뛴다 — 사본 DB 로 dev 서빙 폴더(절대 경로)를 덮어쓰지 않게. env 없으면 그대로.
   if (!require('./utils/stagingSwitches').cronDisabled()) setTimeout(() => {

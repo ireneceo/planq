@@ -19,6 +19,9 @@ LoginCode.init({
   consumed_at: { type: DataTypes.DATE, allowNull: true },
   // used = 로그인에 씀 · superseded = 새 코드 · locked = 5회 오답 · revoked = 비번 재설정·이메일 변경. 끝에만 append.
   consumed_reason: { type: DataTypes.ENUM('used', 'superseded', 'locked', 'revoked'), allowNull: true },
+  // 'login' = 로그인 코드 · 'step_up' = 본인 확인 한 번 더(그 기기에서만) — 서로의 코드를 닫거나 세지 않는다(ACCOUNT_SECURITY FIX-10)
+  purpose: { type: DataTypes.STRING(16), allowNull: false, defaultValue: 'login' },
+  login_device_id: { type: DataTypes.INTEGER, allowNull: true },
   ip: { type: DataTypes.STRING(64), allowNull: true },
 }, {
   sequelize, tableName: 'login_codes', timestamps: true, updatedAt: false, underscored: true,

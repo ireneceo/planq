@@ -49,7 +49,7 @@ router.get('/', authenticateToken, async (req, res, next) => {
 });
 
 // POST /api/api-tokens — 발급. 응답에 평문 token 1회 노출 (이후 조회 불가)
-router.post('/', authenticateToken, async (req, res, next) => {
+router.post('/', authenticateToken, require('../services/stepUp').requireStepUp('ai_key'), async (req, res, next) => {
   try {
     const businessId = Number(req.body?.business_id);
     // 이름은 **필수**다 — 토큰이 여러 개면 어느 것을 회수할지 구분할 단서가 이름뿐이다.

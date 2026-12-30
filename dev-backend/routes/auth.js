@@ -19,6 +19,10 @@ const {
 } = require('../services/authTokens');
 const authAudit = require('../services/authAudit');
 const deviceAccounts = require('../services/deviceAccounts');
+const loginSession = require('../services/loginSession');
+const loginDevice = require('../services/loginDevice');
+const refreshRotation = require('../services/refreshRotation');
+const deviceRevoke = require('../services/deviceRevoke');
 
 
 
@@ -375,7 +379,7 @@ router.post('/register', async (req, res, next) => {
     }
 
     // Check duplicate
-    const existing = await User.findOne({ where: { email }, transaction });
+    const existing = await User.findOne({ where: { email }, transaction }) || await require('../services/securityLinks').isHeldEmail(email);   // 되돌리기 7일 안의 옛 주소
     if (existing) {
       await transaction.rollback();
       return errorResponse(res, 'Email already registered', 409);
@@ -441,25 +445,19 @@ router.post('/register', async (req, res, next) => {
     // remember=false (공용 PC OFF): session cookie — 브라우저 닫으면 자동 로그아웃
     //   #244 — remember 를 토큰 발급보다 먼저 읽어 persist claim 에 실어 보낸다 (회전 시 승격 차단).
     const remember = req.body?.remember !== false;
-    const clientKind = resolveClientKind(req);
-    const accessToken = generateAccessToken(user);
-    const refreshToken = generateRefreshToken(user, clientKind, remember);
-
-    // 6. Save refresh token row (다중 디바이스 세션 — 신규 row, 기존 row 영향 X)
-    const regRow = await createRefreshTokenRow(user, refreshToken, req, transaction, { clientKind });
+    // 6. 로그인 열기 — 기기·refresh 행은 트랜잭션 안, 쿠키·감사는 커밋 뒤(services/loginSession 한 곳)
+    const session = await loginSession.prepareSession(req, user, { method: 'register', remember, transaction, created: true });
+    const { accessToken } = session;
 
     await transaction.commit();
-    // 가입 = 곧 첫 로그인(세션을 준다). commit **뒤**에 쓴다 — 롤백된 가입에 로그인 기록이 남지 않게.
-    authAudit.signInOk(req, user, { method: 'register', clientKind, remember });
     if (inviteResolved) {
       try {
         await require('../services/invites').acceptInvite(user, inviteResolved, { io: req.app.get('io'), actorReq: { user: { id: user.id }, ip: req.ip, headers: req.headers, body: {} } });
       } catch (e) { console.warn('[register invite accept]', e.code || e.message); }
     }
 
-    // 6. 세션 쿠키 한 벌(rt_<id>·rt_last·옛 refresh_token·힌트·이미지) — setRefreshCookies 한 곳 + 기기 계정 묶음 정리
-    setRefreshCookies(res, refreshToken, regRow, remember);
-    await deviceAccounts.afterLogin(req, res, user.id, remember ? TTL_MS_BY_KIND[clientKind] : undefined);
+    // 가입 = 곧 첫 로그인. commit **뒤**에 쓴다 — 롤백된 가입에 로그인 기록이 남지 않게.
+    await loginSession.finishSession(req, res, session);
 
     // ★ 2026-09-08 — 여기서 user 객체를 **손으로 다시 만들면서 workspaces 를 빼먹고 있었다.**
     //   WorkspaceSwitcher 는 /api/businesses 가 아니라 이 응답의 user.workspaces 를 렌더한다
@@ -513,23 +511,9 @@ async function issueLoginSession(req, res, user, { method = 'password' } = {}) {
   // remember=false (공용 PC): session cookie — 브라우저 닫으면 자동 로그아웃
   //   #244 — remember 를 발급 전에 읽어 persist claim 으로 실어 보낸다 (회전 시 영구쿠키 승격 차단).
   const remember = req.body?.remember !== false;
-  const clientKind = resolveClientKind(req);
-  const accessToken = generateAccessToken(user);
-  const refreshToken = generateRefreshToken(user, clientKind, remember);
-
-  // 다중 디바이스 — 신규 row 추가 (기존 디바이스 row 들 영향 X)
-  const row = await createRefreshTokenRow(user, refreshToken, req, null, { clientKind });
-  await user.update({ last_login_at: new Date() });
-
-  // 세션 쿠키 한 벌(rt_<id>·rt_last·옛 refresh_token·힌트·이미지)은 setRefreshCookies 한 곳.
-  //   그 뒤 기기 계정 묶음 — «계정 추가» 의도가 없으면 이 기기의 다른 계정은 정리(공용 PC, MULTI_ACCOUNT_DESIGN 7절 2).
-  setRefreshCookies(res, refreshToken, row, remember);
-  await deviceAccounts.afterLogin(req, res, user.id, remember ? TTL_MS_BY_KIND[clientKind] : undefined);
-
+  const accessToken = await loginSession.openSession(req, res, user, { method, remember });
   // Get user with business info
   const userData = await getUserWithBusiness(user.id);
-
-  authAudit.signInOk(req, user, { method, clientKind, remember });
   return { accessToken, userData };
 }
 
@@ -673,7 +657,10 @@ router.post('/refresh', async (req, res, next) => {
     //              정상 사용자의 다른 active row 보존 → cookie 살아있는 한 다음 호출은 정상 통과.
     //      도난 trade-off: 도난자가 stale token 으로 한 번 401 받지만 chain 차단 없음.
     //                     PlanQ 의 실제 도난 의심 0건 vs race-induced logout 빈도 vs UX 안정성 trade-off.
+    // 사람이 끊은 기기 — 도난 신호(reuse)가 아니다. 로그인 화면이 «다른 기기에서 로그아웃했습니다» 라고 말한다.
+    const deviceRevoked = () => errorResponse(res, 'Signed out from another device', 401, 'device_revoked');
     if (tokenRow.revoked_at) {
+      if (tokenRow.revoked_reason === 'device_revoked') return deviceRevoked();
       const ROTATION_GRACE_MS = 15 * 60 * 1000;  // 5min → 15min
       const revokedAgo = Date.now() - new Date(tokenRow.revoked_at).getTime();
 
@@ -720,9 +707,11 @@ router.post('/refresh', async (req, res, next) => {
           if (user && user.status === 'active' && !user.is_ai && !user.is_guest) {
             const persist = decoded.persist !== false;
             const inheritKind = tokenRow.client_kind || 'web';
-            const accessTok = generateAccessToken(user);
+            const did = await loginDevice.attachToRow(req, res, tokenRow);
+            const accessTok = generateAccessToken(user, did);
             const healToken = generateRefreshToken(user, inheritKind, persist);
-            const healRow = await createRefreshTokenRow(user, healToken, req, null, { clientKind: inheritKind, openLinks: tokenRow.open_links === true });
+            const healRow = await createRefreshTokenRow(user, healToken, req, null, { clientKind: inheritKind, openLinks: tokenRow.open_links === true, loginDeviceId: did });
+            if (await refreshRotation.cutMeanwhile(succ.id, healRow)) return deviceRevoked();
             // 미수령 후속은 폐기 — 놔두면 회전마다 체인이 갈라져 활성 row 가 무한 증식한다.
             await succ.update({ revoked_at: new Date(), revoked_reason: 'superseded_undelivered', replaced_by_id: healRow.id });
             await tokenRow.update({ replaced_by_id: healRow.id });
@@ -758,13 +747,15 @@ router.post('/refresh', async (req, res, next) => {
             //   캡: stale row 당 1회. 도난된 stale 쿠키 하나로 365일 체인을 반복 분기시키는 것을 막는다.
             //   2회차부터는 종전 동작(access token 만, 쿠키 미갱신)으로 폴백 — 무회귀.
             const persist = decoded.persist !== false;
-            const accessTok = generateAccessToken(user);
+            const did = await loginDevice.attachToRow(req, res, tokenRow);
+            const accessTok = generateAccessToken(user, did);
             const userData = await getUserWithBusiness(user.id, deviceViewOpts(req, user.id));
 
             if (!tokenRow.grace_successor_id) {
               const inheritKind = tokenRow.client_kind || 'web';
               const healToken = generateRefreshToken(user, inheritKind, persist);
-              const healRow = await createRefreshTokenRow(user, healToken, req, null, { clientKind: inheritKind, openLinks: tokenRow.open_links === true });
+              const healRow = await createRefreshTokenRow(user, healToken, req, null, { clientKind: inheritKind, openLinks: tokenRow.open_links === true, loginDeviceId: did });
+              if (await refreshRotation.cutMeanwhile(successor.id, healRow)) return deviceRevoked();
               await tokenRow.update({ grace_successor_id: healRow.id });
               setRefreshCookies(res, healToken, healRow, persist);
               authWarn(
@@ -772,6 +763,7 @@ router.post('/refresh', async (req, res, next) => {
                 user.id, tokenRow.id, healRow.id, Math.round(revokedAgo / 1000), inheritKind
               );
             } else {
+              if (await refreshRotation.cutMeanwhile(successor.id)) return deviceRevoked();
               // 캡 발동 — 이미 이 stale row 로 한 번 치유했다. 종전 동작 유지.
               authWarn(
                 'refresh grace_cap user=%d stale_row=%d already_reissued_row=%d',
@@ -817,15 +809,13 @@ router.post('/refresh', async (req, res, next) => {
 
     const inheritKind = tokenRow.client_kind || 'web';
     const persist = decoded.persist !== false;
-    const newAccessToken = generateAccessToken(user);
+    const did = await loginDevice.attachToRow(req, res, tokenRow);
+    const newAccessToken = generateAccessToken(user, did);
     const newRefreshToken = generateRefreshToken(user, inheritKind, persist);
 
-    const successorRow = await createRefreshTokenRow(user, newRefreshToken, req, null, { clientKind: inheritKind, openLinks: tokenRow.open_links === true });
-    await tokenRow.update({
-      revoked_at: new Date(),
-      revoked_reason: 'rotated',
-      replaced_by_id: successorRow.id,
-    });
+    const successorRow = await createRefreshTokenRow(user, newRefreshToken, req, null, { clientKind: inheritKind, openLinks: tokenRow.open_links === true, loginDeviceId: did });
+    if (!(await refreshRotation.markRotated(tokenRow, successorRow))) return deviceRevoked();
+    await refreshRotation.closeUndeliveredSiblings(user.id, did, [tokenRow.id, successorRow.id]);
 
     // Rolling renewal — DB 새 row 의 expires_at 과 cookie maxAge 를 동기화.
     // 회귀 fix: 이전엔 옛 row.expires_at 기준이라 DB(매번 새로 갱신)와 cookie(점진 감소)가
@@ -1041,18 +1031,7 @@ router.post('/forgot-password', async (req, res, next) => {
     }
     // 이메일 존재 여부 누설 방지 — 무조건 200 + 동일 메시지
     if (user && user.status === 'active') {
-      const crypto = require('crypto');
-      const tokenRaw = crypto.randomBytes(32).toString('hex');
-      const tokenHash = crypto.createHash('sha256').update(tokenRaw).digest('hex');
-      const expires = new Date(Date.now() + 60 * 60 * 1000); // 1시간
-      await user.update({
-        password_reset_token: tokenHash,
-        password_reset_expires: expires,
-      });
-      const emailService = require('../services/emailService');
-      emailService.sendPasswordResetEmail({
-        to: user.email, name: user.name, resetToken: tokenRaw, ttlMinutes: 60, lang: user.language,
-      }).catch(() => null);
+      require('../services/securityLinks').sendReset(user).catch(() => null);   // 1시간 · 보안 메일 링크와 같은 함수
       // 감사 — 있는 활성 계정일 때만 쓴다(없는 이메일은 행을 만들지 않는다 — 열거 흔적·무인증 INSERT 방지). 이메일·토큰은 싣지 않는다.
       require('../services/auditService').logAudit(req, { action: 'auth.password_reset_request', targetType: 'User', targetId: user.id, userId: user.id, businessId: null });
     }
@@ -1086,16 +1065,11 @@ router.post('/reset-password', async (req, res, next) => {
     // ★ 살아 있는 로그인을 전부 끊는다 — 비밀번호를 바꾸는 가장 흔한 이유가 «누가 내 계정을 쓰는 것 같다» 다.
     //   여태 새로 정해도 훔쳐 간 refresh 쿠키(웹 30일·앱 365일)는 그대로 살았다(2026-10-09 보안점검).
     //   grace·수령치유 두 경로 모두 «후속 row 가 살아 있을 것» 을 요구하므로 전부 revoke 하면 둘 다 닫힌다.
-    //   ENUM 확장 없이 기존 값 'admin'(사람이 명시적으로 끊음)을 쓴다.
-    await RefreshToken.update(
-      { revoked_at: new Date(), revoked_reason: 'admin' },
-      { where: { user_id: user.id, revoked_at: null } },
-    );
-    require('../services/socketRevoke').disconnectUser(req.app.get('io'), user.id);
+    //   기기·접속 토큰·실시간·푸시·위젯 열쇠·Q Note 까지 끊는 한 곳 = services/deviceRevoke.
+    await deviceRevoke.revokeAll(user.id, 'password_reset', { rowReason: 'admin' });
     // 살아 있는 이메일 로그인 코드도 닫는다(docs/EMAIL_CODE_LOGIN_DESIGN.md · Fable FIX 5)
     await require('../services/loginCode').revokeForUser(user.id);
-    // 아이폰 위젯 열쇠도 — 비밀번호를 바꾼 사람의 홈 화면 요약이 옛 열쇠로 계속 읽히지 않게(docs/IOS_WIDGET_DESIGN.md 필수 1)
-    await require('../services/widgetTokens').revokeForUser(user.id, 'password_reset');
+    require('../services/securityNotice').changedLater(req, user, { change: 'password' });
     // 감사 — 비밀번호 재설정은 계정 탈취의 마지막 단계와 모양이 같다. 누구 계정이 언제 어디서 바뀌었나(비밀번호·토큰은 싣지 않는다).
     require('../services/auditService').logAudit(req, { action: 'auth.password_reset', targetType: 'User', targetId: user.id, userId: user.id, businessId: null });
     return successResponse(res, { reset: true }, 'password_reset_success');

@@ -30,12 +30,13 @@ const STATE_TTL_MS = 5 * 60 * 1000;
 //   값은 시작 라우트가 safeRedirectPath 로 자른 것만 싣는다.
 // intent — 'signup'(가입 화면에서 시작 — 안 맞으면 바로 만든다) · null(로그인 화면 — 안 맞으면 끼움 화면, 2026-12-15).
 // link — { user_id, bind_hash } 로그인한 사람이 자기 계정에 구글을 붙이는 흐름(routes/oauth/core.js LINK_COOKIE).
-async function genState(pair, redirect = null, plan = null, { intent = null, link = null } = {}) {
+async function genState(pair, redirect = null, plan = null, { intent = null, link = null, browserId = null } = {}) {
   const s = crypto.randomBytes(24).toString('base64url');
   await ephemeral.set(STATE_KIND, s, {
     pair: pair || null, redirect: redirect || null, plan: plan || null,
     intent: intent === 'signup' ? 'signup' : null,
     link: link && link.user_id && link.bind_hash ? { user_id: link.user_id, bind_hash: link.bind_hash } : null,
+    browser_id: browserId || null,   // 브라우저 표식(services/loginDevice) — 콜백에 쿠키가 안 실려도 같은 기기로 센다
   }, STATE_TTL_MS);
   return s;
 }
@@ -52,7 +53,7 @@ async function consumeStateEntry(s) {
   const plan = (row.payload && row.payload.plan) || null;   // 가입 화면에서 고른 체험 플랜(비밀 아님 — 해석은 newTrialBusinessFields)
   const intent = (row.payload && row.payload.intent) || null;
   const link = (row.payload && row.payload.link) || null;
-  return { exp: new Date(row.expires_at).getTime(), challenge: pair, redirect, plan, intent, link, state: s };   // 호출부 이름 호환
+  return { exp: new Date(row.expires_at).getTime(), challenge: pair, redirect, plan, intent, link, browserId: (row.payload && row.payload.browser_id) || null, state: s };   // 호출부 이름 호환
 }
 
 // 참/거짓만 쓰던 옛 호출부 호환.

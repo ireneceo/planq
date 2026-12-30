@@ -80,11 +80,14 @@ router.post('/switch', async (req, res, next) => {
     const o = { httpOnly: true, secure: cookieSecure(res), sameSite: 'lax', path: deviceAccounts.COOKIE_PATH };
     res.cookie(deviceAccounts.LEGACY, raw, o);
     setImageCookie(res, user);   // 이미지 신원은 지금 계정으로만(7절 3)
+    const did = await require('../services/loginDevice').attachToRow(req, res, chk.row);
+    const token = generateAccessToken(user, did);
+    if (await require('../services/refreshRotation').cutMeanwhile(chk.row.replaced_by_id || chk.row.id)) return errorResponse(res, 'Sign in again', 401, 'relogin_required');
     logAudit(req, {
       action: 'auth.account_switch', targetType: 'User', targetId: target, userId: target, businessId: null,
       oldValue: { user_id: fromId || null }, newValue: { user_id: target },
     });
-    return successResponse(res, { user_id: target, token: generateAccessToken(user) });
+    return successResponse(res, { user_id: target, token });
   } catch (e) { next(e); }
 });
 

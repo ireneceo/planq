@@ -3587,7 +3587,8 @@ function checkWidgetRevoke() {
     }
     if (!userWide) continue;
     sites += 1;
-    if (!/widgetTokens'\)\.revokeForUser\(|widgetTokens\.revokeForUser\(|WidgetToken\.destroy\(/.test(src)) {
+    // deviceRevoke.revokeAll 은 안에서 위젯 열쇠까지 닫는다(services/deviceRevoke.closeSideKeys)
+    if (!/deviceRevoke'\)\.revokeAll\(|deviceRevoke\.revokeAll\(|widgetTokens'\)\.revokeForUser\(|widgetTokens\.revokeForUser\(|WidgetToken\.destroy\(/.test(src)) {
       bad.push(`${rel(f)} — 로그인을 사용자 단위로 끊는데 위젯 열쇠는 그대로 둔다. require('../services/widgetTokens').revokeForUser(userId, '<이유>') 를 같이 부를 것`);
     }
   }
@@ -5031,6 +5032,9 @@ const CATEGORIES = {
   deadroute: checkDeadRoute,
   todayparity: checkTodayParity,
   widgetrevoke: checkWidgetRevoke,
+  // 계정 보안 — 로그인을 여는/끊는/확인하는 문이 한 곳인가 · 중요한 일 앞에 본인 확인이 걸렸는가 (scripts/guard-account-security.js)
+  loginfunnel: () => require('./guard-account-security').loginFunnel({ ROOT, walk, read, rel, report }),
+  stepup: () => require('./guard-account-security').stepUp({ ROOT, walk, read, rel, report }),
   publicroutes: checkPublicRoutes,
 };
 

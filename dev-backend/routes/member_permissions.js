@@ -176,6 +176,7 @@ router.put('/:businessId/members/:userId/role', authenticateToken, checkBusiness
     if (targetMember.role === role) {
       return successResponse(res, { user_id: targetUserId, role, unchanged: true });
     }
+    if (role === 'admin' && !(await require('../services/stepUp').guard(req, res, 'role'))) return undefined;   // 올릴 때만
     const oldRole = targetMember.role;
     await targetMember.update({ role });
     require('../services/auditService').logAudit(req, {

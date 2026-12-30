@@ -43,6 +43,7 @@ function failLogin(req, res, reason, { native, provider = 'google' } = {}) {
     invalid_state: { ko: '로그인 시간이 초과됐습니다. 앱에서 다시 시도해 주세요.', en: 'Sign-in timed out. Please try again in the app.' },
     email_not_verified: { ko: `이메일이 확인되지 않은 ${label} 계정입니다.`, en: `This ${label} account's email isn't verified.` },
     email_missing: { ko: `${label} 계정의 이메일을 받지 못했습니다. 앱에서 다시 시도해 주세요.`, en: `We didn't receive an email address from your ${label} account. Please try again in the app.` },
+    not_linked: { ko: '이 계정은 연결되어 있지 않습니다. 원래 쓰던 방법으로 로그인한 뒤 «보안» 에서 연결해 주세요.', en: 'This account is not linked. Sign in the way you usually do, then link it under Security.' },
     account_suspended: { ko: '사용할 수 없는 계정입니다. 관리자에게 문의해 주세요.', en: 'This account can\'t be used. Please contact an administrator.' },
   };
   return sendNativeReturn(res, { error: code }, {
@@ -54,6 +55,19 @@ function failLogin(req, res, reason, { native, provider = 'google' } = {}) {
 
 // 가입 뒤 갈 «시작 목적지» — 화면 dev-frontend/src/utils/welcomeGate.ts SIGNUP_START_PATHS 와 같은 목록
 const SIGNUP_START_PATHS = new Set(['/work-check', '/import/notion']);
+
+/**
+ * 이 공급자 이메일로 이미 있는 계정 — 분기 2 와 끼움 화면(pending.js)이 같이 쓰는 술어 하나.
+ * @returns {{user:User|null, blocked:boolean}} blocked = 로그인할 수 없는 주소(남의 예비 이메일 · 되돌리기 기간의 옛 주소)
+ */
+async function findOauthProspect(email) {
+  // #259 — 시스템 계정(Cue·게스트 그림자)에는 절대 붙이지 않는다.
+  const people = { is_ai: false, is_guest: false };
+  const user = await User.findOne({ where: { ...people, email } });
+  if (user) return { user, blocked: false };
+  const second = await User.findOne({ where: { ...people, secondary_email: email, secondary_email_verified_at: { [Op.ne]: null } }, attributes: ['id'] });
+  return { user: null, blocked: !!second || await require('../../services/securityLinks').isHeldEmail(email) };
+}
 
 /**
  * 외부 로그인(구글·애플)으로 **새 계정**을 만든다 — 세 길(가입 화면 · 초대 링크 · 끼움 화면 «새 계정 만들기»)이 같이 쓴다.
@@ -120,7 +134,7 @@ async function createOauthUser(req, { provider, profile, via }) {
  * @param {string} p.logTag
  * @param {string|null} [p.redirect] 시작할 때 state 에 실어 온 돌아갈 앱 경로(0-F F-2). 초대 링크면 초대 모드 가입.
  */
-async function finishOauthLogin(req, res, { provider, profile, native, pairId, logTag, redirect = null, intent = null }) {
+async function finishOauthLogin(req, res, { provider, profile, native, pairId, logTag, redirect = null, intent = null, browserId = null }) {
   redirect = safeRedirectPath(redirect);
   const logCtx = { ua: String(req.get('user-agent') || '').slice(0, 120), native: native || undefined };
   const fail = (reason) => {
@@ -142,18 +156,12 @@ async function finishOauthLogin(req, res, { provider, profile, native, pairId, l
   } else {
     // 연결이 없는데 이메일도 없으면 어디에도 붙일 수 없다(애플은 첫 동의 뒤로 이메일을 안 줄 수 있다).
     if (!profile.email) return fail('email_missing');
-    // [분기 2] email 매칭 (primary or verified secondary) — 연결 확인 페이지로
-    const prospectUser = await User.findOne({
-      where: {
-        // #259 — 시스템 계정(Cue·게스트 그림자)에는 절대 붙이지 않는다.
-        is_ai: false,
-        is_guest: false,
-        [Op.or]: [
-          { email: profile.email },
-          { secondary_email: profile.email, secondary_email_verified_at: { [Op.ne]: null } },
-        ],
-      },
-    });
+    // [분기 2] 로그인 이메일이 같은 계정 — 연결 확인 페이지로
+    const match = await findOauthProspect(profile.email);
+    // 확인된 예비 이메일과만 같거나, 방금 주소를 바꾼 사람의 옛 주소면 — 연결도 새 계정도 만들지 않는다.
+    //   예비 이메일은 알림·복구용이지 로그인 열쇠가 아니다(docs/ACCOUNT_SECURITY_DESIGN.md FIX-12).
+    if (match.blocked) return fail('not_linked');
+    const prospectUser = match.user;
     if (prospectUser) {
       // confirm token 5분 — ephemeral_tokens(kind=oauth_confirm). 재시작에도 남는다.
       const confirmToken = await stashConfirm({
@@ -259,7 +267,7 @@ async function finishOauthLogin(req, res, { provider, profile, native, pairId, l
     });
   }
 
-  await issueSessionCookie(req, res, user, { method: provider });
+  await issueSessionCookie(req, res, user, { method: provider, browserId, created: isNewUser });
   // 303 — 애플 콜백은 POST 라 302 면 일부 브라우저가 POST 를 다시 보낸다. GET 콜백에도 무해하다.
   // 새로 가입한 사람(초대 아님·돌아갈 곳 없음)은 «가입 완료» 착지를 한 번 지난다 — 이메일 가입과 같은 자리에서
   //   가입 전환(pq_sign_up)을 한 번 재고 앱으로 간다(docs/MARKETING_TRACKING_DESIGN.md §3-3, Fable D).
@@ -272,4 +280,4 @@ async function finishOauthLogin(req, res, { provider, profile, native, pairId, l
   return res.redirect(303, buildRedirectTarget({ ok: true, isNewUser, redirect }));
 }
 
-module.exports = { finishOauthLogin, failLogin, createOauthUser, PROVIDER_LABEL, SIGNUP_START_PATHS };
+module.exports = { finishOauthLogin, failLogin, createOauthUser, findOauthProspect, PROVIDER_LABEL, SIGNUP_START_PATHS };

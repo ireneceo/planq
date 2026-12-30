@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
+const { requireStepUp } = require('../services/stepUp');
+const securityNotice = require('../services/securityNotice');
 const { User } = require('../models');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
@@ -283,7 +285,7 @@ router.put('/:id', authenticateToken, async (req, res, next) => {
 // body: { new_email }
 // ============================================
 // audit-exempt: 요청(인증 코드 발송)만 — 확정은 *-verify/*-confirm 라우트가 감사를 남긴다
-router.post('/:id/email-change-request', authenticateToken, async (req, res, next) => {
+router.post('/:id/email-change-request', authenticateToken, requireStepUp('email'), async (req, res, next) => {
   try {
     if (req.user.id !== parseInt(req.params.id, 10)) {
       return errorResponse(res, 'only_self', 403);
@@ -301,7 +303,7 @@ router.post('/:id/email-change-request', authenticateToken, async (req, res, nex
     if (newEmail === user.email) return errorResponse(res, 'same_as_current', 400);
     if (/^cue\+\d+@system\.planq\.kr$/.test(newEmail)) return errorResponse(res, 'reserved_email', 400);
 
-    const dup = await User.findOne({ where: { email: newEmail } });
+    const dup = await User.findOne({ where: { email: newEmail } }) || await require('../services/securityLinks').isHeldEmail(newEmail, user.id);   // 되돌리기 기간의 옛 주소
     if (dup) return errorResponse(res, 'email_already_used', 409);
 
     const code = genOtp();
@@ -339,7 +341,7 @@ router.post('/:id/email-change-request', authenticateToken, async (req, res, nex
 // body: { code }
 // → 검증 성공 시 email = pending_email 로 교체
 // ============================================
-router.post('/:id/email-change-verify', authenticateToken, async (req, res, next) => {
+router.post('/:id/email-change-verify', authenticateToken, requireStepUp('email'), async (req, res, next) => {
   try {
     if (req.user.id !== parseInt(req.params.id, 10)) {
       return errorResponse(res, 'only_self', 403);
@@ -383,7 +385,7 @@ router.post('/:id/email-change-verify', authenticateToken, async (req, res, next
 
     // 마지막 충돌 검증 (race)
     const dup = await User.findOne({ where: { email: user.pending_email } });
-    if (dup && dup.id !== user.id) {
+    if ((dup && dup.id !== user.id) || await require('../services/securityLinks').isHeldEmail(user.pending_email, user.id)) {
       await user.update({
         pending_email: null, email_change_otp_hash: null,
         email_change_otp_expires_at: null, email_change_otp_attempts: 0,
@@ -400,6 +402,7 @@ router.post('/:id/email-change-verify', authenticateToken, async (req, res, next
       email_change_otp_hash: null,
       email_change_otp_expires_at: null,
       email_change_otp_attempts: 0,
+      password_reset_token: null, password_reset_expires: null,   // 옛 주소로 간 재설정 링크도 닫는다
     });
     // 옛 주소로 보낸 이메일 로그인 코드는 닫는다(docs/EMAIL_CODE_LOGIN_DESIGN.md · Fable FIX 5 — 확인 때 주소 대조도 한다)
     await require('../services/loginCode').revokeForUser(user.id);
@@ -409,7 +412,9 @@ router.post('/:id/email-change-verify', authenticateToken, async (req, res, next
       action: 'user.email_change', targetType: 'User', targetId: user.id, businessId: null,
       oldValue: { email: oldEmail }, newValue: { email: newEmail },
     });
-    return successResponse(res, { email: newEmail, changed: true });
+    // «보안» 이 켜진 사람 — 다른 기기는 로그아웃, 옛 주소로 되돌리기 메일(7일). 꺼진 사람은 종전 그대로.
+    const token = await securityNotice.afterEmailChange(req, user, oldEmail);
+    return successResponse(res, { email: newEmail, changed: true, ...(token ? { token } : {}) });
   } catch (err) { next(err); }
 });
 
@@ -525,7 +530,7 @@ router.post('/:id/email-verify-confirm', authenticateToken, async (req, res, nex
 // 현재 secondary 이메일이 미인증 상태일 때 — 그 이메일로 OTP 발송
 // ============================================
 // audit-exempt: 요청(인증 코드 발송)만 — 확정은 *-verify/*-confirm 라우트가 감사를 남긴다
-router.post('/:id/secondary-email-verify-request', authenticateToken, ...perUserDaily('otp-email', { perMin: 3, perDay: 20, message: '인증 메일 요청이 너무 잦습니다. 잠시 후 다시 시도하세요.' }), async (req, res, next) => {
+router.post('/:id/secondary-email-verify-request', authenticateToken, requireStepUp('secondary_email'), ...perUserDaily('otp-email', { perMin: 3, perDay: 20, message: '인증 메일 요청이 너무 잦습니다. 잠시 후 다시 시도하세요.' }), async (req, res, next) => {
   try {
     if (req.user.id !== parseInt(req.params.id, 10)) {
       return errorResponse(res, 'only_self', 403);
@@ -571,7 +576,7 @@ router.post('/:id/secondary-email-verify-request', authenticateToken, ...perUser
 // ============================================
 // POST /api/users/:id/secondary-email-verify-confirm
 // ============================================
-router.post('/:id/secondary-email-verify-confirm', authenticateToken, async (req, res, next) => {
+router.post('/:id/secondary-email-verify-confirm', authenticateToken, requireStepUp('secondary_email'), async (req, res, next) => {
   try {
     if (req.user.id !== parseInt(req.params.id, 10)) {
       return errorResponse(res, 'only_self', 403);
@@ -621,6 +626,7 @@ router.post('/:id/secondary-email-verify-confirm', authenticateToken, async (req
       secondary_email_otp_attempts: 0,
     });
     require('../services/auditService').logAudit(req, { action: 'user.secondary_email_verified', targetType: 'User', targetId: user.id, businessId: null, newValue: { secondary_email: user.secondary_email } });
+    securityNotice.changedLater(req, user, { change: 'secondary_set' });
     return successResponse(res, { email: user.secondary_email, verified: true });
   } catch (err) { next(err); }
 });
@@ -631,7 +637,7 @@ router.post('/:id/secondary-email-verify-confirm', authenticateToken, async (req
 // body: { new_email }
 // ============================================
 // audit-exempt: 요청(인증 코드 발송)만 — 확정은 *-verify/*-confirm 라우트가 감사를 남긴다
-router.post('/:id/secondary-email-change-request', authenticateToken, ...perUserDaily('otp-email', { perMin: 3, perDay: 20, message: '인증 메일 요청이 너무 잦습니다. 잠시 후 다시 시도하세요.' }), async (req, res, next) => {
+router.post('/:id/secondary-email-change-request', authenticateToken, requireStepUp('secondary_email'), ...perUserDaily('otp-email', { perMin: 3, perDay: 20, message: '인증 메일 요청이 너무 잦습니다. 잠시 후 다시 시도하세요.' }), async (req, res, next) => {
   try {
     if (req.user.id !== parseInt(req.params.id, 10)) {
       return errorResponse(res, 'only_self', 403);
@@ -688,7 +694,7 @@ router.post('/:id/secondary-email-change-request', authenticateToken, ...perUser
 // body: { code }
 // → 검증 성공 시 secondary_email = pending_secondary_email 로 교체 + verified_at 마킹
 // ============================================
-router.post('/:id/secondary-email-change-verify', authenticateToken, async (req, res, next) => {
+router.post('/:id/secondary-email-change-verify', authenticateToken, requireStepUp('secondary_email'), async (req, res, next) => {
   try {
     if (req.user.id !== parseInt(req.params.id, 10)) {
       return errorResponse(res, 'only_self', 403);
@@ -732,6 +738,7 @@ router.post('/:id/secondary-email-change-verify', authenticateToken, async (req,
 
     const newEmail = user.pending_secondary_email;
     const prevSecondary = user.secondary_email;
+    const prevVerified = !!user.secondary_email_verified_at;
     await user.update({
       secondary_email: newEmail,
       secondary_email_verified_at: new Date(),
@@ -750,6 +757,7 @@ router.post('/:id/secondary-email-change-verify', authenticateToken, async (req,
       newValue: { secondary_email: newEmail, verified_at: user.secondary_email_verified_at },
     });
 
+    securityNotice.changedLater(req, user, { change: 'secondary_set', oldSecondary: prevVerified ? prevSecondary : null });
     return successResponse(res, { secondary_email: newEmail, changed: true });
   } catch (err) { next(err); }
 });
@@ -757,7 +765,7 @@ router.post('/:id/secondary-email-change-verify', authenticateToken, async (req,
 // ============================================
 // DELETE /api/users/:id/secondary-email — 보조 이메일 제거
 // ============================================
-router.delete('/:id/secondary-email', authenticateToken, async (req, res, next) => {
+router.delete('/:id/secondary-email', authenticateToken, requireStepUp('secondary_email'), async (req, res, next) => {
   try {
     if (req.user.id !== parseInt(req.params.id, 10)) {
       return errorResponse(res, 'only_self', 403);
@@ -765,6 +773,7 @@ router.delete('/:id/secondary-email', authenticateToken, async (req, res, next) 
     const user = await User.findByPk(req.user.id);
     if (!user) return errorResponse(res, 'user_not_found', 404);
     const prevSecondary = user.secondary_email;
+    const prevVerified = !!user.secondary_email_verified_at;
     await user.update({
       secondary_email: null,
       secondary_email_verified_at: null,
@@ -781,6 +790,7 @@ router.delete('/:id/secondary-email', authenticateToken, async (req, res, next) 
       userId: user.id,
       oldValue: { secondary_email: prevSecondary },
     });
+    if (prevSecondary) securityNotice.changedLater(req, user, { change: 'secondary_removed', oldSecondary: prevVerified ? prevSecondary : null });
     return successResponse(res, { removed: true });
   } catch (err) { next(err); }
 });
@@ -798,10 +808,8 @@ router.patch('/:id/status', authenticateToken, requireRole('platform_admin'), as
 
     const prevStatus = user.status;
     await user.update({ status });
-    // 정지하면 열린 실시간 연결도 끊는다(소켓 인증이 계정 상태를 보므로 다시 붙지 못한다).
-    if (status === 'suspended') require('../services/socketRevoke').disconnectUser(req.app.get('io'), user.id);
-    // 위젯 열쇠도 회수(요청마다 계정 상태를 보지만 다시 활성화해도 옛 열쇠가 살아나지 않게)
-    if (status === 'suspended') await require('../services/widgetTokens').revokeForUser(user.id, 'suspended');
+    // 정지하면 로그인·실시간·푸시·위젯 열쇠까지 전부 끊는다 — 다시 활성화해도 옛 로그인이 살아나지 않게(services/deviceRevoke 한 곳)
+    if (status === 'suspended') await require('../services/deviceRevoke').revokeAll(user.id, 'suspended', { rowReason: 'admin' });
     // 사이클 N+51 — audit. platform admin 의 계정 상태 변경 (suspend/activate)
     require('../services/auditService').logAudit(req, {
       action: 'user.status_change',
