@@ -5,7 +5,7 @@
 //      메시지 목록 시작 y 가 칩 없는 내부 방과 같다 · 내부 방에는 칩이 없다
 //   ② 상태 칩 → 팝오버(보기 3개 그려짐 · 폰이면 화면 안) → «보류» 고르면 DB state = hold · 칩 글자 바뀜
 //   ③ 담당 칩 → «내가 맡기» → DB assignee = 나
-//   ④ 좌측 «답할 문의 N» — 라벨 숫자 = 걸렀을 때 행 수 · 내 것·미배정 방은 남고 남의 담당·보류 방은 빠진다 · 폰에서 세그먼트 3칸 한 줄(넘치면 가로 흘림)
+//   ④ 좌측 «답할 문의 N» — 라벨 숫자 = 걸렀을 때 행 수 · 내 것·미배정 방은 남고 남의 담당·보류·이미 답한 방은 빠진다 · 폰에서 세그먼트 3칸 한 줄(넘치면 가로 흘림)
 //   ⑤ 모르는 state 는 글자 그대로 — 목록 응답을 가로채 'escalated' 를 넣으면 칩에 'escalated'
 //   ⑥ 양성 대조군 — 상태 칩을 숨기는 CSS 를 넣으면 ① 의 «그려짐» 판정이 뒤집힌다
 require('./lib/mem-slot');
@@ -22,12 +22,15 @@ const VIEWPORTS = [
   { key: '데스크탑 1440×900', touch: false, vp: { width: 1440, height: 900 } },
 ];
 
-async function mkConv(title, type = 'customer') {
+async function mkConv(title, type = 'customer', answered = false) {
   const [id] = await sequelize.query(
     `INSERT INTO conversations (business_id, title, channel_type, status, last_message_at, created_at, updated_at)
      VALUES (?, ?, ?, 'active', NOW(), NOW(), NOW())`, { replacements: [BIZ, title, type] });
   await sequelize.query(`INSERT INTO conversation_participants (conversation_id, user_id, role, joined_at, created_at) VALUES (?, ?, 'member', NOW(), NOW())`, { replacements: [id, OWNER] });
-  await sequelize.query(`INSERT INTO messages (conversation_id, sender_id, content, kind, created_at, updated_at) VALUES (?, ?, '[카나리] 응대 시험 글', 'text', NOW(), NOW())`, { replacements: [id, OWNER] });
+  // 고객 방은 게스트가 묻고 끝난 상태(= 답을 기다림) · answered 면 직원 답이 뒤에 온다(2026-12-30 — 답한 문의는 «답할 문의» 에서 빠진다)
+  const [[g]] = await sequelize.query('SELECT id FROM users WHERE is_guest = 1 LIMIT 1');
+  const who = type === 'customer' ? [g.id, ...(answered ? [OWNER] : [])] : [OWNER];
+  for (const u of who) await sequelize.query(`INSERT INTO messages (conversation_id, sender_id, content, kind, created_at, updated_at) VALUES (?, ?, '[카나리] 응대 시험 글', 'text', NOW(), NOW())`, { replacements: [id, u] });
   return id;
 }
 async function setCare(id, state, assignee) {
@@ -44,7 +47,8 @@ async function seed() {
   const mine = await mkConv('[카나리] 응대 — 내 담당');     // open · 나 → 답할 문의
   const other = await mkConv('[카나리] 응대 — 남의 담당');  // open · 남 → 빠짐
   const held = await mkConv('[카나리] 응대 — 보류');        // hold · 나 → 빠짐
-  return { main, internal, mineUn, mine, other, held };
+  const done = await mkConv('[카나리] 응대 — 답함', 'customer', true);   // open · 나 · 답함 → 빠짐
+  return { main, internal, mineUn, mine, other, held, done };
 }
 async function resetCare(ids) {
   await setCare(ids.main, null);
@@ -52,6 +56,7 @@ async function resetCare(ids) {
   await setCare(ids.mine, 'open', OWNER);
   await setCare(ids.other, 'open', OTHER);
   await setCare(ids.held, 'hold', OWNER);
+  await setCare(ids.done, 'open', OWNER);
 }
 async function cleanup(ids) {
   for (const id of Object.values(ids || {})) {
@@ -215,11 +220,11 @@ async function run() {
       await b.sleep(500);
       const rows = await page.evaluate((I) => {
         const ids = [...document.querySelectorAll('[data-qtalk-chat]')].map((x) => Number(x.getAttribute('data-qtalk-chat')));
-        return { n: ids.length, has: { mineUn: ids.includes(I.mineUn), mine: ids.includes(I.mine), other: ids.includes(I.other), held: ids.includes(I.held), main: ids.includes(I.main) } };
+        return { n: ids.length, has: { mineUn: ids.includes(I.mineUn), mine: ids.includes(I.mine), other: ids.includes(I.other), held: ids.includes(I.held), done: ids.includes(I.done), main: ids.includes(I.main) } };
       }, ids);
       const labelN = Number((label.match(/\d+/) || ['0'])[0]);
       push(`${key} · «답할 문의 N» = 걸렀을 때 행 수`, labelN === rows.n && rows.n >= 2, `라벨 «${label}» · 행 ${rows.n}`);
-      push(`${key} · 내 담당·미배정만 남고 남의 담당·보류·문의 없음 빠짐`, rows.has.mineUn && rows.has.mine && !rows.has.other && !rows.has.held && !rows.has.main, JSON.stringify(rows.has));
+      push(`${key} · 내 담당·미배정만 남고 남의 담당·보류·답함·문의 없음 빠짐`, rows.has.mineUn && rows.has.mine && !rows.has.other && !rows.has.held && !rows.has.done && !rows.has.main, JSON.stringify(rows.has));
       const tagMine = await page.evaluate((id) => document.querySelector(`[data-qtalk-chat="${id}"] [data-testid="qtalk-care-tag"]`)?.innerText || '', ids.mineUn);
       push(`${key} · 행 태그 — 미배정 방은 «미배정»`, /미배정|Unassigned/.test(tagMine), `«${tagMine}»`);
       await tapOrClick(page, '[data-testid="qtalk-filter-all"]', touch);
