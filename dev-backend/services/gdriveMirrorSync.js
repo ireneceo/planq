@@ -23,6 +23,7 @@ const crypto = require('crypto');
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
 const { File, GdriveSyncLog, BusinessStorageUsage } = require('../models');
+const { withDeadline, downloadToFile } = require('./driveStall');
 
 const TRASH_BREAKER_WINDOW_MS = 10 * 60 * 1000;
 const TRASH_BREAKER_LIMIT = 100;
@@ -191,24 +192,19 @@ async function applyMirrorEdit(businessId, local, f, ctx, known) {
   let gotMd5 = null; let gotSha = null; let gotSize = 0;
   try {
     const gdrive = require('./gdrive');
-    const drive = ctx && ctx.drive ? ctx.drive : await gdrive.getDriveClient(await gdrive.getTokenForBusiness(businessId));
-    const stream = await gdrive.getFileStream(drive, driveId);
+    // 시도한 순간 센다 — 멈춘 내려받기도 시간을 쓴다. 성공만 세면 Drive 가 멈춘 날 바뀐 파일 수만큼 줄이 선다.
+    if (budget) budget.count += 1;
+    const drive = ctx && ctx.drive ? ctx.drive
+      : await withDeadline('client', async () => gdrive.getDriveClient(await gdrive.getTokenForBusiness(businessId)));
     const hMd5 = crypto.createHash('md5'); const hSha = crypto.createHash('sha256');
-    await new Promise((resolve, reject) => {
-      const out = fs.createWriteStream(temp);
-      let over = false;
-      stream.on('data', (c) => {
-        gotSize += c.length;
-        if (gotSize > perFile && !over) { over = true; stream.destroy(new Error('too_large')); return; }
-        hMd5.update(c); hSha.update(c);
-      });
-      stream.on('error', reject);
-      out.on('error', reject);
-      out.on('finish', resolve);
-      stream.pipe(out);
+    // ★ 멈추면 끊는다(services/driveStall) — 워크스페이스당 한 줄이라 하나가 멈추면 뒤가 전부 선다(§6.4 ①)
+    await downloadToFile(drive, driveId, temp, (c) => {
+      gotSize += c.length;
+      if (gotSize > perFile) throw new Error('too_large');
+      hMd5.update(c); hSha.update(c);
     });
     gotMd5 = hMd5.digest('hex'); gotSha = hSha.digest('hex');
-    if (budget) { budget.count += 1; budget.bytes += gotSize; }
+    if (budget) budget.bytes += gotSize;
   } catch (e) {
     try { fs.unlinkSync(temp); } catch { /* noop */ }
     if (String(e.message) === 'too_large') return fail('file_size_exceeded', 'edit_too_large');
@@ -404,7 +400,11 @@ async function applyMirrorDelete(businessId, local, change, ctx) {
   if (!f.md5Checksum || f.md5Checksum !== known) {
     const r = await applyMirrorEdit(businessId, local, f, ctx, known);
     if (!r.ok || r.action !== 'content') {
-      // 고침이 반영되지 않았으면 지우지 않는다 — 고침 쪽이 남긴 표시(edit_*)를 그대로 둔다
+      // 고침이 반영되지 않았으면 지우지 않는다 — 고침 쪽이 남긴 표시(edit_*)를 그대로 둔다.
+      //   고침 쪽이 표시를 안 남기는 까닭은 여기서 남긴다(§6.4 ② — 화면이 말하지 않는 어긋남 금지):
+      //   md5 없음(구글 문서로 변환된 사본 등) = 비교할 길이 없어 보류 · 받는 사이 바뀜 = 다시 시도.
+      if (r.reason === 'no_md5') await setIssue(local, 'trash_held');
+      else if (r.reason === 'changed_during_download' || r.reason === 'row_changed') await setIssue(local, 'trash_retry');
       await log(businessId, { gdrive_file_id: local.gdrive_mirror_id, file_id: local.id, action: 'skip', reason: 'trash_after_edit_held' });
       return { action: 'skip', reason: 'trash_after_edit_held' };
     }
@@ -430,11 +430,15 @@ async function applyMirrorDelete(businessId, local, change, ctx) {
   } catch (e) {
     try { await t.rollback(); } catch { /* noop */ }
     console.warn('[gdriveMirrorSync] 휴지통 반영 실패', local.id, e.message);
-    await log(businessId, { gdrive_file_id: local.gdrive_mirror_id, file_id: local.id, action: 'skip', reason: 'error', detail: { message: String(e.message).slice(0, 200) } });
-    return { action: 'skip', reason: 'error' };
+    // 커서는 넘어간다 — 표시를 남겨 30분 크론(gdriveSyncRun.retryFailed)이 분기표를 처음부터 다시 태운다(§6.4 ③)
+    await setIssue(local, 'trash_retry');
+    await log(businessId, { gdrive_file_id: local.gdrive_mirror_id, file_id: local.id, action: 'skip', reason: 'trash_error', detail: { message: String(e.message).slice(0, 200) } });
+    return { action: 'skip', reason: 'trash_error' };
   }
   const driveId = local.gdrive_mirror_id;
-  await filesRoute.flushMirrorRecalls(mq);   // ★ 커밋 **뒤** — 되돌릴 수 없는 외부 호출
+  // ★ 커밋 **뒤** — 되돌릴 수 없는 외부 호출. 멈추면 기다리지 않는다(휴지통은 이미 반영됐다).
+  await withDeadline('recall', () => filesRoute.flushMirrorRecalls(mq))
+    .catch((e) => console.warn('[gdriveMirrorSync] Drive 사본 회수 대기 끊음', local.id, e.message));
   broadcast(row, 'file:deleted');
   await log(businessId, { gdrive_file_id: driveId, file_id: row.id, action: 'trash', detail: { via: 'gdrive', actor: deletedBy ? 'member' : 'external' } });
   audit('file.delete', row, deletedBy, { via: 'gdrive', file_name: row.file_name });
@@ -444,7 +448,7 @@ async function applyMirrorDelete(businessId, local, change, ctx) {
 
 /** Drive 에서 되살렸다(`trashed=false`) — 보류 표시만 지운다(행·포인터는 그대로였다). */
 async function clearHeldIfRestored(local, f) {
-  if (local.drive_sync_issue === 'trash_held' && f && f.trashed === false) await setIssue(local, null);
+  if (['trash_held', 'trash_retry'].includes(local.drive_sync_issue) && f && f.trashed === false) await setIssue(local, null);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

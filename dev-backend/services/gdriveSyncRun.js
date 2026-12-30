@@ -11,6 +11,10 @@
 // 범위: 프로세스 안 Map — PM2 fork 1개(ecosystem 확인). 여러 프로세스로 늘리면 이 잠금을 DB 로 옮긴다.
 const { Op } = require('sequelize');
 const gdrive = require('./gdrive');
+const { withDeadline } = require('./driveStall');
+
+// 다시 시도할 표시 — 내려받기 실패 · 휴지통 반영 실패. 쓰는 곳은 gdriveMirrorSync, 읽는 곳은 여기와 gdriveWatchCron.
+const RETRY_ISSUES = ['edit_download_failed', 'trash_retry'];
 
 const chains = new Map();   // business_id → 지금 도는 Promise
 
@@ -35,14 +39,15 @@ async function runChanges(businessId, opts = {}) {
     if (!token) return { scanned: 0, applied: null, note: 'no_token' };
     let pageToken = token.watch_page_token;
     if (!pageToken) return { scanned: 0, applied: null, note: 'no_cursor' };
-    const drive = opts.drive || await gdrive.getDriveClient(token);
+    // 한 줄이라 멈춘 호출 하나가 전체를 세운다 — 전부 시간 제한(driveStall). 끊기면 커서는 그대로라 다음 실행이 잇는다.
+    const drive = opts.drive || await withDeadline('client', () => gdrive.getDriveClient(token));
 
     const changes = [];
     let nextCursor = null;
     let guard = 0;
     while (pageToken && guard < 50) {   // 상한 — 페이지가 끝없이 이어져도 한 번에 50쪽까지만
       guard += 1;
-      const data = await gdrive.listChanges(drive, pageToken);
+      const data = await withDeadline('changes', () => gdrive.listChanges(drive, pageToken));
       (data.changes || []).forEach((c) => changes.push(c));
       if (data.nextPageToken) { pageToken = data.nextPageToken; nextCursor = data.nextPageToken; continue; }
       if (data.newStartPageToken) nextCursor = data.newStartPageToken;
@@ -63,27 +68,27 @@ async function runChanges(businessId, opts = {}) {
 }
 
 /**
- * D-2 — 내려받기에 실패한 고침을 다시 시도한다(30분 크론 틱). 워크스페이스당 최대 20건.
+ * D-2 — 내려받기에 실패한 고침 · 휴지통 반영에 실패한 지움(2026-12-30)을 다시 시도한다(30분 크론 틱). 워크스페이스당 최대 20건.
  *   Changes 는 지나갔으므로 파일을 다시 읽어 «같은 모양의 변경» 으로 넣는다. 같은 줄에서 돈다.
  */
-async function retryFailedEdits(businessId, limit = 20) {
+async function retryFailed(businessId, limit = 20) {
   return serialize(businessId, async () => {
     const { File } = require('../models');
     const rows = await File.findAll({
       where: {
         business_id: businessId, deleted_at: null, storage_provider: 'planq',
-        drive_sync_issue: 'edit_download_failed', gdrive_mirror_id: { [Op.ne]: null },
+        drive_sync_issue: { [Op.in]: RETRY_ISSUES }, gdrive_mirror_id: { [Op.ne]: null },
       },
       attributes: ['id', 'gdrive_mirror_id'], order: [['id', 'ASC']], limit,
     });
     if (!rows.length) return { retried: 0 };
     const token = await gdrive.getTokenForBusiness(businessId);
     if (!token) return { retried: 0, note: 'no_token' };
-    const drive = await gdrive.getDriveClient(token);
+    const drive = await withDeadline('client', () => gdrive.getDriveClient(token));
     const changes = [];
     for (const r of rows) {
       try {
-        const file = await gdrive.getChangeShapedFile(drive, r.gdrive_mirror_id);
+        const file = await withDeadline('meta', () => gdrive.getChangeShapedFile(drive, r.gdrive_mirror_id));
         changes.push({ fileId: r.gdrive_mirror_id, removed: false, file });
       } catch (e) {
         // 다시 읽지도 못하면 다음 틱에 또 본다(접근 상실이면 Changes 가 따로 알려 준다)
@@ -96,4 +101,4 @@ async function retryFailedEdits(businessId, limit = 20) {
   });
 }
 
-module.exports = { runChanges, retryFailedEdits, _serialize: serialize };
+module.exports = { runChanges, retryFailed, RETRY_ISSUES, _serialize: serialize };

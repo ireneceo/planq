@@ -801,7 +801,8 @@
       "edit_ext": "This file type can't be stored in PlanQ, so the edit made in Google Drive wasn't applied.",
       "edit_download_failed": "Couldn't fetch the edit made in Google Drive. PlanQ will retry shortly.",
       "edit_not_applied": "This file is tied to a document image or billing record, so the edit made in Google Drive wasn't applied.",
-      "trash_held": "It was deleted in Google Drive along with its folder (or with many other files), so PlanQ kept it."
+      "trash_held": "It was deleted in Google Drive, but PlanQ kept it. It was deleted with its folder or with many other files, or PlanQ couldn't confirm its contents before the deletion.",
+      "trash_retry": "The deletion in Google Drive hasn't been applied in PlanQ yet. PlanQ will retry shortly."
     }
   },
   "canvas": {

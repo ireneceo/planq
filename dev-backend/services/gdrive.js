@@ -435,7 +435,7 @@ async function getFileMeta(drive, fileId) {
   return r.data;
 }
 
-async function getFileStream(drive, fileId) {
+async function getFileStream(drive, fileId, { signal } = {}) {
   // alt=media → response.data 는 stream
   //
   // ★ 2026-10-04 (Irene: *"다운로드들이 너무 느려 … % 가 보이게"*) — `Range: bytes=0-` 를 싣는다.
@@ -448,11 +448,11 @@ async function getFileStream(drive, fileId) {
   let r;
   try {
     r = await drive.files.get({ fileId, alt: 'media', supportsAllDrives: true, },
-      { responseType: 'stream', headers: { Range: 'bytes=0-' } });
+      { responseType: 'stream', headers: { Range: 'bytes=0-' }, ...(signal ? { signal } : {}) });
   } catch (e) {
     const status = e && (e.status || e.code || (e.response && e.response.status));
     if (Number(status) !== 416) throw e;
-    r = await drive.files.get({ fileId, alt: 'media', supportsAllDrives: true, }, { responseType: 'stream' });
+    r = await drive.files.get({ fileId, alt: 'media', supportsAllDrives: true, }, { responseType: 'stream', ...(signal ? { signal } : {}) });
   }
   // 길이 — **확실할 때만** 붙인다(틀린 Content-Length 는 다운로드를 잘라먹거나 멈추게 한다).
   //   206 이면 Content-Range 의 전체 길이, 200 이면 압축되지 않았을 때의 Content-Length.

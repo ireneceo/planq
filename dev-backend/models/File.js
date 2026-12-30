@@ -98,7 +98,7 @@ File.init({
     allowNull: true
   },
   // Drive 사본이 PlanQ 와 다른데 반영하지 못한 이유 (2026-11-18 docs/GDRIVE_FINDER_EDIT_SYNC_DESIGN.md §4 B-5).
-  //   값: edit_too_large · edit_quota · edit_ext · edit_download_failed(다시 시도) · edit_not_applied · trash_held.
+  //   값: edit_too_large · edit_quota · edit_ext · edit_download_failed(다시 시도) · edit_not_applied · trash_held · trash_retry(다시 시도).
   //   NULL = 문제 없음. 쓰는 곳은 services/gdriveApply 하나. 화면은 모르는 값도 값 그대로 보인다.
   drive_sync_issue: {
     type: DataTypes.STRING(40),

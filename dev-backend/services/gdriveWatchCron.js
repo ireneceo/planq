@@ -78,18 +78,18 @@ async function runGdriveWatchCron() {
     }
   }
   if (out.checked > 0) console.log('[gdrive-watch]', JSON.stringify(out));
-  // §4.3 D-2 — 내려받기에 실패한 Drive 고침을 다시 시도한다(워크스페이스당 틱마다 20건).
+  // §4.3 D-2 — 내려받기에 실패한 Drive 고침·휴지통 반영에 실패한 지움을 다시 시도한다(워크스페이스당 틱마다 20건).
   try {
     const { File } = require('../models');
     const bizIds = (await File.findAll({
-      where: { drive_sync_issue: 'edit_download_failed', deleted_at: null },
+      where: { drive_sync_issue: { [Op.in]: require('./gdriveSyncRun').RETRY_ISSUES }, deleted_at: null },
       attributes: ['business_id'], group: ['business_id'], raw: true,
     })).map((r) => r.business_id);
     const alive = await require('./workspaceAlive').filterAliveRows(
       await BusinessCloudToken.findAll({ where: { provider: 'gdrive', business_id: { [Op.in]: bizIds.length ? bizIds : [0] } } }),
     );
     for (const t of alive) {
-      const r = await require('./gdriveSyncRun').retryFailedEdits(t.business_id).catch((e) => ({ error: e.message }));
+      const r = await require('./gdriveSyncRun').retryFailed(t.business_id).catch((e) => ({ error: e.message }));
       console.log(`[gdrive-retry] biz${t.business_id}`, JSON.stringify(r));
     }
   } catch (e) { console.warn('[gdrive-retry]', e.message); }

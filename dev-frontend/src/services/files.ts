@@ -63,7 +63,7 @@ export interface ProjectFile {
   gdrive_mirror_id?: string | null;
   gdrive_unmirrored?: boolean;
   /** Drive 사본이 PlanQ 와 다른데 반영하지 못한 이유(서버 gdriveMirrorSync). null = 문제 없음.
-   *  값: edit_too_large · edit_quota · edit_ext · edit_download_failed · edit_not_applied · trash_held — 모르는 값도 그대로 보인다. */
+   *  값: edit_too_large · edit_quota · edit_ext · edit_download_failed · edit_not_applied · trash_held · trash_retry — 모르는 값도 그대로 보인다. */
   drive_sync_issue?: string | null;
   // N+67 — visibility 필드 (source='direct' 일 때만 변경 가능)
   visibility?: 'L1' | 'L2' | 'L3' | 'L4' | null;

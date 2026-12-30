@@ -167,6 +167,7 @@ Q file(`ProjectGroups`)과 프로젝트>파일(`FolderTree`)은 **같은 행**�
   옛 판 = 휴지통 행(`deleted_via='gdrive_edit'`, **하루 1판**). 쌍둥이·문서 그림·증빙(청구·급여·서명 스냅샷·메일 첨부)은 반영 안 함(`edit_not_applied`).
 - 못 반영한 이유는 `files.drive_sync_issue` → 파일 목록 «Drive 와 다름» 태그. 지운 곳은 `files.deleted_via` → 휴지통 «Google Drive 에서 지움». 복구가 둘 다 지운다.
 - **커서 → 변경 → 적용 → 커서 저장은 워크스페이스당 한 줄**(`services/gdriveSyncRun`) — 웹훅·크론이 같은 함수. 커서는 적용 **뒤** 저장. 프로세스 안 잠금이라 PM2 를 여러 개로 늘리면 DB 잠금으로 옮긴다.
+- **이 줄에서 부르는 Drive 호출에는 전부 시간 제한을 건다**(`services/driveStall` — 2026-12-30). 한 줄이라 멈춘 호출 하나가 그 워크스페이스 전체를 세운다. 다시 시도할 표시는 `RETRY_ISSUES`(`edit_download_failed`·`trash_retry`) 한 곳.
 - 끄는 스위치 `GDRIVE_FINDER_TRASH=0`(지움만 종전 미러 해제로). 회귀 `node scripts/health-check.js --category=drivesync`.
 - ★ PlanQ 에 파일 바이트를 고치는 길을 새로 만들면 충돌 판정(§4.2 B-7)을 다시 연다.
 
