@@ -206,6 +206,13 @@ export default function EditableNavSection({ section, items, prefs, editable, is
           {renderMore({ expanded: open, hiddenCount: hiddenItems.length, badge: open ? 0 : hiddenBadge, onClick: toggleMore })}
         </>
       )}
+      {/* 처음이라 줄여 둔 메뉴 — 마지막 칸 아래 한 줄, 한 번 누르면 기본 메뉴로(docs/FIRST_DAY_DESIGN.md §6) */}
+      {section === 'personal' && canEdit && prefs?.starter && (
+        <Starter data-testid="nav-starter">
+          {t('nav.starterNote')}<button type="button" onClick={() => { setSaveFailed(false); onSave(null).catch(() => setSaveFailed(true)); }} data-testid="nav-starter-all">{t('nav.starterAll')}</button>
+          {saveFailed && <SaveFailed role="status">{t('nav.editSaveFailed')}</SaveFailed>}
+        </Starter>
+      )}
     </>
   );
 }
@@ -276,6 +283,12 @@ const FooterLink = styled.button`
   ${ctrlBase}
   height: 32px; padding: 0 6px; margin-left: -6px; font-size: 0.75rem; font-weight: 500;
   ${mediaTablet} { height: 36px; }
+`;
+
+const Starter = styled.div`
+  padding: 8px 16px 4px; font-size: 0.75rem; line-height: 1.5; color: rgba(204, 251, 241, 0.8); white-space: normal;
+  button { display: block; background: none; border: none; padding: 6px 0; min-height: 32px; font: inherit; font-weight: 700; color: #5EEAD4; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  button:focus-visible { outline: 2px solid #5EEAD4; outline-offset: 2px; }
 `;
 
 const SaveFailed = styled.span`

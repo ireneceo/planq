@@ -33,7 +33,28 @@ function normalizeNavPrefs(input) {
     const hidden = cleanKeys(sec.hidden);
     if (order.length || hidden.length) sections[name] = { order, hidden };
   }
-  return Object.keys(sections).length ? { v: 1, sections } : null;
+  if (!Object.keys(sections).length) return null;
+  // starter — 처음이라 줄여 둔 값. 메뉴 편집을 저장하면 화면(withSection)이 이 표시 없이 보내 저절로 빠진다.
+  return { v: 1, ...(input.starter === true ? { starter: true } : {}), sections };
 }
 
-module.exports = { normalizeNavPrefs, NAV_PREF_SECTIONS: SECTIONS };
+// 새 가입자의 줄인 메뉴 (docs/FIRST_DAY_DESIGN.md §6 · D147) — 남기는 것: 업무·대화·상담·파일 · 내 문의·근태.
+const STARTER_HIDDEN = {
+  features: ['mail', 'project', 'calendar', 'note', 'docs', 'info', 'bill'],
+  personal: ['personal-vault', 'received-signatures', 'payroll'],
+};
+function starterNavPrefs() {
+  return { v: 1, starter: true, sections: { features: { order: [], hidden: [...STARTER_HIDDEN.features] }, personal: { order: [], hidden: [...STARTER_HIDDEN.personal] } } };
+}
+
+/** 새로 합류한 멤버 행에 줄인 메뉴를 심는다 — 첫날 흐름이 있는 워크스페이스(first_request NOT NULL)만, 이미 고른 메뉴는 덮지 않는다. */
+async function seedStarterNav(memberRow, { transaction } = {}) {
+  if (!memberRow || memberRow.nav_prefs) return false;
+  const { Business } = require('../models');
+  const biz = await Business.findByPk(memberRow.business_id, { attributes: ['id', 'first_request'], transaction });
+  if (!biz || !biz.first_request) return false;
+  await memberRow.update({ nav_prefs: starterNavPrefs() }, { transaction });
+  return true;
+}
+
+module.exports = { normalizeNavPrefs, starterNavPrefs, seedStarterNav, NAV_PREF_SECTIONS: SECTIONS };

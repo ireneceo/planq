@@ -68,6 +68,7 @@ async function createWorkspace(userId, { name, brand_name_en = null, lang = 'ko'
 
   await BusinessMember.create({
     business_id: business.id, user_id: userId, role: 'owner', joined_at: new Date(),
+    nav_prefs: require('./navPrefs').starterNavPrefs(),   // 처음이라 줄인 메뉴 — «전체 메뉴 보기» 한 번으로 되돌린다
   }, { transaction });
   // 체험 시작 이력 — planEngine.teamTrialAvailability 가 «팀 체험을 이미 썼나» 를 이력으로 읽는다(2026-11-25 Fable 비차단 ②:
   //   Basic 으로 시작해 체험 중 Starter 로 바꾼 뒤 끝나면 팀 체험을 한 번 더 받던 틈).

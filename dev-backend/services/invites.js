@@ -400,6 +400,7 @@ async function acceptInviteInner(user, resolved, opts = {}) {
           invited_by: bm.invited_by, invited_at: bm.invited_at,
           default_role: bm.default_role ?? dup.default_role, department_id: bm.department_id ?? null, team_id: bm.team_id ?? null,
         }, { transaction: t });
+        await require('./navPrefs').seedStarterNav(dup, { transaction: t });
         const conv = await require('./clientToMember').promoteClientToMember({ businessId: dup.business_id, userId: user.id, transaction: t });
         await t.commit();
         require('./clientToMember').afterPromote(conv, { businessId: dup.business_id, userId: user.id, actorUserId: user.id, io });
@@ -434,6 +435,7 @@ async function acceptInviteInner(user, resolved, opts = {}) {
       // 초대 때 정한 권한을 지금 적용한다(invited_role — 수락 전에는 member 로 둔다)
       const acceptedRole = bm.invited_role === 'admin' ? 'admin' : (bm.role === 'admin' ? 'admin' : 'member');
       await bm.update({ user_id: user.id, joined_at: new Date(), role: acceptedRole }, { transaction: t });
+      await require('./navPrefs').seedStarterNav(bm, { transaction: t });
       // 같은 계정이 이 워크스페이스 고객이었으면 고객 자국을 멤버로 바꾼다(2026-10-16 — Irene «그대로 고객이야»)
       const conv = await require('./clientToMember').promoteClientToMember({ businessId: bm.business_id, userId: user.id, transaction: t });
       await t.commit();

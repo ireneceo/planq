@@ -38,6 +38,7 @@ import { groupKanban, kanbanBoardOf } from '../../components/QTask/kanbanColumns
 import { listSeenText } from '../../components/QTask/reviewSeen';
 import { getRoles, primaryPerspective, isReviewingOthersTask } from '../../utils/taskRoles';
 import TaskQuickSearch from '../../components/QTask/TaskQuickSearch';
+import StuckHelp from '../../components/Common/StuckHelp';
 import TaskDetailDrawer from '../../components/QTask/TaskDetailDrawer';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { cacheKey, readCache, hasCache, writeCache } from '../../lib/pageCache';
@@ -2097,7 +2098,7 @@ const QTaskPage:React.FC=()=>{
             <TaskPopoutView embedded={{
               tab: tab==='today'?'today':'week', compact: phoneDensity.compact, onOpenTask: openDetail, activeId: detailTaskId,
               headLeft: tab==='week' ? <>{weekLoadChips}{holdChip}</> : null,
-              headRight: addActions, onEditInForm: (init)=>openAddForm(false, init),
+              headRight: addActions, footer: <StuckHelp screen="tasks" businessId={bizId} firstDayOnly />, onEditInForm: (init)=>openAddForm(false, init),
             }} />
           </PopoutEmbedSlot>
         )}
@@ -2896,6 +2897,7 @@ const QTaskPage:React.FC=()=>{
             </KanbanBoard>
           )}
 
+          <StuckHelp screen="tasks" businessId={bizId} firstDayOnly />
         </ListScroll>
         )}
       </Panel>

@@ -775,7 +775,7 @@ const TaskPopoutView: React.FC<TaskPopoutViewProps> = ({ pinSlot, embedded }) =>
             {t('popout.reorderFailed', '순서를 저장하지 못했어요 — 원래 순서로 되돌렸어요. 다시 끌어 주세요.')}
           </PrioGapHint>
         )}
-
+        {embedded?.footer}
       </Body>
       {submitDialog}
 

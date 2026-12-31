@@ -36,3 +36,5 @@ paths:
 **창구 «안내» 탭은 버튼을 겹치지 않는다 (2026-12-29, Irene «안내 탭에 버튼들만 죄다 겹쳐 있잖아»)**
 - 신원 띠는 확인 전에는 「문의하기」 탭(문의 폼 위)에만, 확인을 마친 개인 링크에서는 늘(메일 `?unsub=1` 이 여기로 온다). 본문 [문의하기][상담 예약] 은 탭과 같은 일이라 `hideActions`.
 - 비어 있는 칸(소개글·서비스)은 고칠 수 있는 사람에게만 말한다 — `auth-check.editUrl`(기준 = `customer_entry.assertEntryAdmin`). 무인증 응답(`GET /:token`)에는 싣지 않는다. 회귀 `--suite guestentry`.
+
+**할 일 화면의 «고객에게 링크 보내기» 도 대화방 링크다** (2026-12-31 · D147) — `POST /api/conversations/:businessId/client-link/:clientId`(직원만) → `services/guestClientLink.linkForClient`. 발급은 위와 같은 두 함수를 지난다. 다른 고객이 있는 방·**누른 사람이 못 읽는 방**에는 내지 않고, 맞는 방이 없으면 고객 행을 잡고 하나 만든다. 목록·발급·메일도 `canAccessConversation` 으로 막는다(참여 안 한 직원이 주소로 읽던 구멍 · Fable). 검사 `--suite firstdayd`.

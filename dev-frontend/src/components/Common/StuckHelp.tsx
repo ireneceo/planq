@@ -7,9 +7,10 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { isNativeApp } from '../../services/native';
 import { sendStuckLine, stashStartCallPrefill, type OnboardingScreen } from '../../services/onboardingEvents';
+import { inFirstDayWorkspace } from '../../utils/firstGate';
 import { isEnterAction } from '../../utils/imeKey';
 
-const StuckHelp: React.FC<{ screen: OnboardingScreen; businessId?: number | null }> = ({ screen, businessId }) => {
+const StuckHelp: React.FC<{ screen: OnboardingScreen; businessId?: number | null; firstDayOnly?: boolean }> = ({ screen, businessId, firstDayOnly }) => {
   const { t, i18n } = useTranslation('common');
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
@@ -36,6 +37,8 @@ const StuckHelp: React.FC<{ screen: OnboardingScreen; businessId?: number | null
     window.location.assign(i18n.language?.startsWith('en') ? '/en/start-call' : '/start-call');
   };
 
+  // 앱 안 화면(대시보드·업무) — 이미 쓰는 워크스페이스에는 띄우지 않는다(설계 §7)
+  if (firstDayOnly && !inFirstDayWorkspace(user)) return null;
   if (!open) {
     return <Opener type="button" onClick={() => setOpen(true)} data-testid="stuck-open">{t('stuck.open')}</Opener>;
   }
@@ -61,7 +64,7 @@ const StuckHelp: React.FC<{ screen: OnboardingScreen; businessId?: number | null
 export default StuckHelp;
 
 const Opener = styled.button`
-  align-self: center; background: none; border: none; cursor: pointer; padding: 0 12px; min-height: 44px;
+  display: block; margin: 0 auto; align-self: center; background: none; border: none; cursor: pointer; padding: 0 12px; min-height: 44px;
   font-size: 0.8125rem; font-weight: 600; color: #475569; text-decoration: underline; text-underline-offset: 3px;
   &:hover { color: #0F766E; }
   &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 2px; border-radius: 6px; }

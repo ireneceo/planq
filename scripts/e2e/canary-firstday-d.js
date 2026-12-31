@@ -25,12 +25,16 @@ const VPS = [
 ];
 const TWO = '한빛카페입니다. 배너 문구 이걸로 바꿔 주세요, 금요일까지요.\n그리고 명함 시안도 하나 보내 주세요.';
 const T = (id) => `[data-testid=${id}]`;
-const seen = (page, sel) => page.evaluate((s) => {
-  const el = [...document.querySelectorAll(s)].find((e) => e.getClientRects().length); if (!el) return false;
-  el.scrollIntoView({ block: 'center' });
-  const r = el.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 16));
-  return !!h && (el === h || el.contains(h));
+const seenNow = (page, sel) => page.evaluate((s) => {
+  // 상세 패널에 가린 뒤쪽 줄이 같이 있을 수 있다 — 하나라도 실제로 눌리는 자리에 있으면 보이는 것이다
+  return [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length).some((el) => {
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 16));
+    return !!h && (el === h || el.contains(h));
+  });
 }, sel);
+// 서버가 바쁘면 화면이 늦게 찬다 — 정해진 시간 대신 나올 때까지 본다
+const seen = async (page, sel, ms = 20000) => { const end = Date.now() + ms; for (;;) { if (await seenNow(page, sel)) return true; if (Date.now() > end) return false; await b.sleep(400); } };
 const wait = (page, sel, ms = 15000) => page.waitForSelector(sel, { timeout: ms }).then(() => true, () => false);
 const click = (page, sel) => page.$eval(sel, (e) => e.click());
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -71,25 +75,25 @@ async function run() {
     const shot = async (page, n) => { if (SHOT) await page.screenshot({ path: `${SHOT}/fdd-${n}.png` }); };
     const linked = [];
 
-    for (const [i, { key, vp, lang }] of VPS.entries()) {
+    await Promise.all(VPS.map(async ({ key, vp, lang }, i) => {
       const phone = vp.width <= 768;
-      const owner = await mkUser(`o${i}`, lang); const tok = await tokenOf(owner);
+      const owner = await mkUser(`o${'abc'[i]}`, lang); const tok = await tokenOf(owner);
       const biz = await mkBiz(tok, `${stamp}-${i}`, 'done', lang);
       const client = await mkClient(biz, '한빛카페');
       const page = await open(vp, owner, lang);
       await go(page, '/dashboard');
 
       // ②
-      if (!(await page.evaluate((s) => !!document.querySelector(s)?.getClientRects().length, T('nav-starter')))) {
-        await page.evaluate(() => { const e = [...document.querySelectorAll('button')].find((x) => x.getClientRects().length && /메뉴 열기|open menu|^menu$|^메뉴$/i.test(x.getAttribute('aria-label') || '')); e?.click(); }); await b.sleep(700);
-      }
+      await wait(page, T('nav-starter'), 20000);   // 접힌 메뉴는 화면 밖에 있을 뿐 자리는 있다 — 좁은 폭은 늘 연다
+      if (vp.width <= 1024) { await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.getClientRects().length && /펼치기|expand sidebar/i.test(x.getAttribute('aria-label') || ''))?.click()); await b.sleep(900); }
       const links = () => page.evaluate(() => [...document.querySelectorAll('nav a[href], aside a[href]')].filter((a) => a.getClientRects().length).map((a) => a.getAttribute('href')));
       const n0 = (await links()).length; const see = await seen(page, T('nav-starter-all'));
       await shot(page, `${vp.width}-nav`);
       let n1 = 0;
       if (see) { await click(page, T('nav-starter-all')); await b.sleep(1500); n1 = (await links()).length; }
       const gone = !(await page.$(T('nav-starter')));
-      const [row] = await sequelize.query('SELECT nav_prefs FROM business_members WHERE business_id=? AND user_id=?', { replacements: [biz, owner.id] });
+      const read = () => sequelize.query('SELECT nav_prefs FROM business_members WHERE business_id=? AND user_id=?', { replacements: [biz, owner.id] }).then((x) => x[0]);
+      let row = await read(); for (let k = 0; k < 30 && row[0].nav_prefs !== null; k += 1) { await b.sleep(300); row = await read(); }
       push(`${key} · ② 줄인 메뉴 안내 → 한 번에 전체 메뉴`, see && gone && n1 > n0 && row[0].nav_prefs === null, `메뉴 ${n0} → ${n1} · 저장 ${JSON.stringify(row[0].nav_prefs)}`);
 
       // ① · ④ 대시보드
@@ -103,18 +107,17 @@ async function run() {
       push(`${key} · ④ 대시보드 «여기서 막히셨나요?»`, await seen(page, T('stuck-open')), '');
 
       if (!phone) {
-        await go(page, '/tasks');
+        await go(page, '/tasks'); await wait(page, T('stuck-open'), 20000);
         push(`${key} · ④ 업무 화면 «여기서 막히셨나요?»`, await seen(page, T('stuck-open')), '');
         await shot(page, `${vp.width}-tasks`);
-        const opener = await page.evaluate(() => { const el = [...document.querySelectorAll('button')].find((e) => e.getClientRects().length && /cue|자세히|업무 추가|add task/i.test(e.innerText)); return [...document.querySelectorAll('button')].filter((e) => e.getClientRects().length && /cue/i.test(e.innerText + (e.getAttribute('aria-label') || ''))).map((e) => (e.innerText || e.getAttribute('aria-label')).trim().slice(0, 40)).concat(el ? [] : ['없음']); });
-        await page.evaluate(() => { const c = [...document.querySelectorAll('button')].filter((e) => e.getClientRects().length); (c.find((e) => /^(Cue 업무 추가|Add tasks? with Cue|Cue add tasks?)$/i.test((e.innerText || e.getAttribute('aria-label') || '').trim())) || c.find((e) => /cue/i.test(e.innerText) && /추가|add|task/i.test(e.innerText)))?.click(); });
-        const tab = await wait(page, T('ai-tab-paste'), 8000);
-        push(`${key} · ① Cue 업무 추가 창에 «붙여 넣기» 탭`, tab && await seen(page, T('ai-tab-paste')), JSON.stringify(opener));
+        await click(page, T('qtask-ai-open')).catch(() => null);
+        const tab = await wait(page, T('ai-tab-paste'), 15000);
+        push(`${key} · ① Cue 업무 추가 창에 «붙여 넣기» 탭`, tab && await seen(page, T('ai-tab-paste')), '');
         if (tab) { await click(page, T('ai-tab-paste')); await wait(page, T('paste-text'), 5000); }
       }
       if (await page.$(T('paste-text'))) {
         const t0 = Date.now();
-        await page.type(T('paste-text'), TWO); await click(page, T('paste-read'));
+        await page.type(T('paste-text'), TWO, { delay: 0 }); await click(page, T('paste-read'));
         const got = await wait(page, T('paste-item'), 60000); await b.sleep(1500);
         const items = (await page.$$(T('paste-item'))).length;
         const vis = got && await seen(page, T('paste-title')) && await seen(page, T('paste-due')) && await seen(page, T('paste-who')) && await seen(page, T('paste-client')) && await seen(page, T('paste-save'));
@@ -144,12 +147,12 @@ async function run() {
         const wantKo = `한빛카페님, 문의하실 일이 있으면 이 페이지에 남겨 주세요. 가입하지 않아도 열리고, 저희 팀이 바로 확인합니다. ${url}`;
         const vis2 = await seen(page, T('client-link-copy')); await shot(page, `${vp.width}-link`);
         push(`${key} · ⑤ 고객 링크 문장`, vis && vis2 && !!url && (lang === 'ko' ? text === wantKo : text.startsWith('Hi 한빛카페')) && (await overflow(page)) <= 0, text);
-        linked.push({ url, biz, tok, client, owner });
+        linked[i] = ({ url, biz, tok, client, owner });
       } else push(`${key} · ⑤ 고객 링크 단추`, false, '없음');
       await page.close();
 
       // ③ · ④ 초대로 들어온 직원
-      const mem = await mkUser(`m${i}`, lang); await M.BusinessMember.create({ business_id: biz, user_id: mem.id, role: 'member', joined_at: new Date() });
+      const mem = await mkUser(`m${'abc'[i]}`, lang); await M.BusinessMember.create({ business_id: biz, user_id: mem.id, role: 'member', joined_at: new Date() });
       const mt = await M.Task.create({ business_id: biz, title: lang === 'en' ? 'Assigned one' : '맡은 할 일', created_by: owner.id, assignee_id: mem.id, due_date: '2027-03-05', status: 'not_started', source: 'manual' });
       const mp = await open(vp, mem, lang); await go(mp, '/dashboard'); await wait(mp, T('dashboard-handed'), 10000);
       const a = await topOf(mp, T('dashboard-handed')); await wait(mp, T('onboarding-checklist'), 4000); const c = await topOf(mp, T('onboarding-checklist'));
@@ -158,14 +161,20 @@ async function run() {
       await go(mp, `/tasks?task=${mt.id}&from=invite`); await wait(mp, T('stuck-open'), 10000);
       push(`${key} · ④ 초대로 들어온 업무 «여기서 막히셨나요?»`, await seen(mp, T('stuck-open')), ''); await shot(mp, `${vp.width}-invited`);
       await mp.close();
-    }
+    }));
 
     // ⑤ 서버 규칙
-    if (linked.length) {
+    if (linked[0]) {
       const { url, biz, tok, client } = linked[0];
       const P = (c, z = biz) => `/api/conversations/${z}/client-link/${c}`;
       const again = await call(tok, 'POST', P(client.id));
       push('⑤ 다시 누르면 같은 주소', again.status === 200 && again.body.data.url === url && again.body.data.room_created === false, `${again.status}`);
+      // 참여하지 않은 직원 — 못 읽는 방의 주소를 받지 못한다(2026-12-31 Fable FAIL 재현)
+      const out = await mkUser('out'); await M.BusinessMember.create({ business_id: biz, user_id: out.id, role: 'member', joined_at: new Date() }); const xt = await tokenOf(out);
+      const room0 = await M.Conversation.findOne({ where: { business_id: biz, client_id: client.id } }); const R = `/api/conversations/${biz}/${room0.id}`;
+      const x = [await call(xt, 'GET', R), await call(xt, 'POST', `${R}/guest-links`, {}), await call(xt, 'GET', `${R}/guest-links`)];
+      const mine = await call(xt, 'POST', P(client.id)); const owns = await call(tok, 'GET', `${R}/guest-links`);
+      push('⑤ 참여 안 한 직원 — 그 방 주소 0 · 자기 방을 새로 연다', x.every((r) => r.status === 403) && mine.status === 201 && mine.body.data.room_created === true && mine.body.data.url !== url && owns.status === 200, `${x.map((r) => r.status)} · ${mine.status} · 대표 ${owns.status}`);
       const c2 = await mkClient(biz, '서울공방');
       const two = await Promise.all([call(tok, 'POST', P(c2.id)), call(tok, 'POST', P(c2.id))]);
       const rooms = await M.Conversation.count({ where: { business_id: biz, client_id: c2.id } });

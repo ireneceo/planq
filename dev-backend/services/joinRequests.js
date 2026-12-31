@@ -153,6 +153,7 @@ async function approve({ businessId, requestId, role, approver, io, actorReq }) 
         business_id: businessId, user_id: row.user_id, role: accessRole.role, joined_at: now, invited_by: approver.id, invited_at: now,
       }, { transaction: t });
     }
+    await require('./navPrefs').seedStarterNav(memberRow, { transaction: t });
     conv = await require('./clientToMember').promoteClientToMember({ businessId, userId: row.user_id, transaction: t });
     await row.update({ status: 'approved', decided_at: now, decided_by: approver.id, decision_note: null, retry_after: null }, { transaction: t });
     // 신청자에게 지금 워크스페이스가 없으면 이곳으로(있으면 건드리지 않는다)

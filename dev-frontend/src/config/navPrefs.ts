@@ -10,7 +10,8 @@ export type NavPrefSection = 'features' | 'personal';
 
 export interface NavPrefSectionValue { order: string[]; hidden: string[] }
 
-export interface NavPrefs { v: 1; sections: Partial<Record<NavPrefSection, NavPrefSectionValue>> }
+/** starter — 처음이라 줄여 둔 메뉴(서버 navPrefs.starterNavPrefs). 편집을 저장하면 withSection 이 이 표시를 싣지 않아 빠진다 */
+export interface NavPrefs { v: 1; starter?: boolean; sections: Partial<Record<NavPrefSection, NavPrefSectionValue>> }
 
 /** 보이는 메뉴 키(기본 순서) + 저장 값 → { shown, hidden } (둘 다 저장 순서) */
 export function arrangeSection(defaultKeys: string[], pref?: NavPrefSectionValue | null): { all: string[]; shown: string[]; hidden: string[] } {

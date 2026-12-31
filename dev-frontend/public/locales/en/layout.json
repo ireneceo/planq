@@ -295,7 +295,9 @@
       "yesterday": "Yesterday",
       "earlier": "Earlier"
     },
-    "mySecurity": "Security"
+    "mySecurity": "Security",
+    "starterNote": "We kept the menu short to start",
+    "starterAll": "Show the full menu"
   },
   "user": {
     "profile": "My Profile",

@@ -22,6 +22,8 @@ import AiRegenerateBar from '../Common/AiRegenerateBar';
 import AiAreaBlock, { type AiArea } from './AiAreaBlock';
 import AiLoadSummary from './AiLoadSummary';
 import { refineTemplateCandidates } from './templateRefine';
+import PasteRequests from './PasteRequests';
+import { SegmentedToggle, SegmentedBtn } from '../Common/segmentedToggle';
 import { isEnterAction } from '../../utils/imeKey';
 
 interface Member { user_id: number; name: string; }
@@ -77,6 +79,7 @@ export default function AiTaskCreateModal({ open, onClose, businessId, projectId
   const { t: tc } = useTranslation('common');   // 연결 문구 정본
   const { t: tErr } = useTranslation('errors');
   const [stage, setStage] = useState<Stage>('input');
+  const [paste, setPaste] = useState(false);   // «붙여 넣기» 탭 — 받은 부탁을 할 일로(첫날 카드와 같은 칸)
   const [prompt, setPrompt] = useState('');
   const [reasoning, setReasoning] = useState('');
   const [candidates, setCandidates] = useState<Candidate[]>([]);
@@ -121,6 +124,7 @@ export default function AiTaskCreateModal({ open, onClose, businessId, projectId
   useEffect(() => {
     if (open) {
       setStage('input');
+      setPaste(false);
       setPrompt(initialPrompt || '');
       setCandidates([]);
       setReasoning('');
@@ -403,7 +407,16 @@ export default function AiTaskCreateModal({ open, onClose, businessId, projectId
           </CloseBtn>
         </Header>
         <Body>
-          {stage === 'input' && (
+          {stage === 'input' && !seed && !initialPrompt && (
+            <Tabs role="tablist">
+              <SegmentedBtn type="button" role="tab" aria-selected={!paste} $active={!paste} onClick={() => setPaste(false)} data-testid="ai-tab-write">{t('paste.tabWrite')}</SegmentedBtn>
+              <SegmentedBtn type="button" role="tab" aria-selected={paste} $active={paste} onClick={() => setPaste(true)} data-testid="ai-tab-paste">{t('paste.tab')}</SegmentedBtn>
+            </Tabs>
+          )}
+          {stage === 'input' && paste && (
+            <PasteRequests businessId={businessId} clientId={clientId} projectId={projectFixed ? projectId : null} onCreated={(made) => { onCreated(made); onClose(); }} />
+          )}
+          {stage === 'input' && !paste && (
             <AIForm>
               {!projectFixed && (
                 <FieldRow>
@@ -586,7 +599,8 @@ export default function AiTaskCreateModal({ open, onClose, businessId, projectId
           )}
         </Body>
         <Footer>
-          {stage === 'input' && (
+          {stage === 'input' && paste && <ModalActionButton variant="secondary" onClick={onClose}>{t('ai.cancel', '취소')}</ModalActionButton>}
+          {stage === 'input' && !paste && (
             <>
               <CueHint action={cueCost.action} testId="ai-task-cost" />
               <ModalActionButton variant="secondary" onClick={onClose}>{t('ai.cancel', '취소')}</ModalActionButton>
@@ -678,6 +692,7 @@ const Footer = styled.div`
   /* 하단 라운드 — 배경이 껍데기 라운드를 덮지 않게. 규격은 Common/modalShell 하나다. */
   ${modalFooterRadius}
 `;
+const Tabs = styled(SegmentedToggle)`margin-bottom: 14px;`;
 const AIForm = styled.div`display:flex;flex-direction:column;gap:14px;`;
 const FieldRow = styled.div`display:flex;flex-direction:column;gap:6px;`;
 const FieldLabel = styled.label`font-size:0.75rem;font-weight:600;color:#0F172A;`;

@@ -295,7 +295,9 @@
       "yesterday": "어제",
       "earlier": "이전"
     },
-    "mySecurity": "보안"
+    "mySecurity": "보안",
+    "starterNote": "처음이라 메뉴를 줄여 두었습니다",
+    "starterAll": "전체 메뉴 보기"
   },
   "user": {
     "profile": "내 프로필",

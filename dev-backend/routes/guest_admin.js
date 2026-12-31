@@ -7,7 +7,7 @@ const express = require('express');
 const router = express.Router();
 const { GuestLink, Client, Conversation, User, PlatformSetting, Business } = require('../models');
 const { authenticateToken } = require('../middleware/auth');
-const { attachWorkspaceScope, assertMemberOrAbove } = require('../middleware/access_scope');
+const { attachWorkspaceScope, assertMemberOrAbove, canAccessConversation } = require('../middleware/access_scope');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { createAuditLog } = require('../services/auditService');
 const { issueOrReuseSharedLink, urlForSharedLink, serializeGuestLink, serializeGuestContact, assertGuestLinkIssuable } = require('../services/guest_link');
@@ -22,6 +22,28 @@ const serialize = serializeGuestLink;
 //   프로젝트 경로(routes/projects.js)와 **같은 함수**를 부른다. 베껴 두면 갈라진다(실제로 갈라졌다).
 const serializeContact = serializeGuestContact;
 
+// POST — 고객 한 곳에게 보낼 대화 링크(할 일 화면). 방 고르기·발급은 services/guestClientLink 한 곳. 메일은 보내지 않는다(복사만).
+router.post('/:businessId/client-link/:clientId', authenticateToken, attachWorkspaceScope(), async (req, res, next) => {
+  try {
+    const businessId = Number(req.params.businessId);
+    const clientId = Number(req.params.clientId);
+    if (!(await assertMemberOrAbove(req.user.id, businessId, req.user.platform_role))) return errorResponse(res, 'forbidden', 403);
+    if (!Number.isInteger(clientId) || clientId <= 0) return errorResponse(res, 'client_not_found', 404);
+    const r = await require('../services/guestClientLink').linkForClient({ businessId, clientId, userId: req.user.id, scope: req.scope });
+    if (!r.ok) {
+      if (r.quota) return res.status(r.status).json(require('../services/plan').buildQuotaError(r.quota, businessId));
+      return errorResponse(res, r.code, r.status);
+    }
+    if (r.roomCreated) {
+      createAuditLog({ userId: req.user.id, businessId, action: 'create', targetType: 'conversation', targetId: r.room.id, newValue: { client_id: clientId, channel_type: 'customer', reason: 'client_link' } });
+    }
+    if (!r.reused) {
+      createAuditLog({ userId: req.user.id, businessId, action: 'guest_link.create', targetType: 'GuestLink', targetId: r.link.id, newValue: { conversation_id: r.room.id, client_id: clientId, can_write: true, from: 'task' } });
+    }
+    return successResponse(res, { url: r.url, client_name: r.clientName, room_title: r.room.title, room_created: r.roomCreated }, r.reused ? 'reused' : 'issued', r.reused ? 200 : 201);
+  } catch (err) { next(err); }
+});
+
 // GET — 이 대화방의 링크 목록
 router.get('/:businessId/:id/guest-links', authenticateToken, attachWorkspaceScope(), async (req, res, next) => {
   try {
@@ -29,6 +51,9 @@ router.get('/:businessId/:id/guest-links', authenticateToken, attachWorkspaceSco
     if (!(await assertMemberOrAbove(req.user.id, businessId, req.user.platform_role))) {
       return errorResponse(res, 'forbidden', 403);
     }
+    // 주소를 주는 것은 그 방을 읽게 하는 것이다 — 그 방을 볼 수 있는 사람만(security-detail 규칙 1 · 2026-12-31 Fable)
+    const conv = await Conversation.findOne({ where: { id: Number(req.params.id), business_id: businessId } });
+    if (conv && !(await canAccessConversation(req.user.id, conv, req.scope))) return errorResponse(res, 'forbidden', 403);
     // ★ **shared 만 링크다.** 답글 알림을 신청한 사람마다 자식 행(kind='personal')이 생기는데,
     //   그것까지 여기 섞이면 등록자 수만큼 "링크" 가 늘고 각각 회수 버튼이 달린다 —
     //   등록자가 50명이면 정작 부모 링크가 목록에서 밀려난다.
@@ -51,7 +76,6 @@ router.get('/:businessId/:id/guest-links', authenticateToken, attachWorkspaceSco
       byParent.get(c.parent_link_id).push(serializeContact(c));
     }
     // 메일로 보낼 사람 — 화면이 누르기 전에 주소를 보여 주고 확인받는다. 발송 라우트와 **같은 함수**.
-    const conv = await Conversation.findOne({ where: { id: Number(req.params.id), business_id: businessId } });
     const recipient = conv ? await guestLinkRecipient(conv, businessId) : null;
     return successResponse(res, rows.map((l) => ({
       ...serialize(l),
@@ -75,6 +99,7 @@ router.post('/:businessId/:id/guest-links', authenticateToken, attachWorkspaceSc
     const conversationId = Number(req.params.id);
     const conv = await Conversation.findOne({ where: { id: conversationId, business_id: businessId } });
     if (!conv) return errorResponse(res, 'conversation_not_found', 404);
+    if (!(await canAccessConversation(req.user.id, conv, req.scope))) return errorResponse(res, 'forbidden', 403);
 
     // ── fail-closed 3종 (S0) ─────────────────────────────────────────────
     //   여태 이 라우트는 **화면이 숨기는 것에만 의존**했다. 서버는 아무것도 안 봤다.
@@ -145,6 +170,7 @@ router.post('/:businessId/:id/guest-links/:linkId/email', authenticateToken, att
       }
       const conv = await Conversation.findOne({ where: { id: Number(req.params.id), business_id: businessId } });
       if (!conv) return errorResponse(res, 'conversation_not_found', 404);
+      if (!(await canAccessConversation(req.user.id, conv, req.scope))) return errorResponse(res, 'forbidden', 403);
       const link = await GuestLink.findOne({
         where: { id: Number(req.params.linkId), business_id: businessId, conversation_id: conv.id, kind: 'shared' },
       });

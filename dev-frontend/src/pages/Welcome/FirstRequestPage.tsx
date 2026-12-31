@@ -8,6 +8,7 @@ import styled from 'styled-components';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import PlanQSelect from '../../components/Common/PlanQSelect';
 import SingleDateField from '../../components/Common/SingleDateField';
+import ClientLinkLine from '../../components/QTask/ClientLinkLine';
 import DelegateByEmail, { type DelegateResult } from '../../components/QTask/DelegateByEmail';
 import NotionMove from '../../components/Landing/NotionMove';
 import StuckHelp from '../../components/Common/StuckHelp';
@@ -231,7 +232,7 @@ const FirstRequestPage: React.FC = () => {
               : inviting ? <DelegateByEmail tasks={made} workspaceName={user?.business_name || ''} autoFocus onDone={setHanded} />
                 : <BigBtn type="button" onClick={() => setInviting(true)} data-testid="first-done-invite">{t('done.invite')}</BigBtn>}
             <Links>
-              <TextLink href={`/sale/${clientId}`} data-testid="first-done-client">{t('done.client')}</TextLink>
+              {clientId ? <ClientLinkLine businessId={bizId} clientId={clientId} /> : null}
               <Hint>{t('done.clientHint')}</Hint>
               <TextLink href={`/tasks?task=${made[0]?.id}`} data-testid="first-done-task">{t('done.task')}</TextLink>
             </Links>

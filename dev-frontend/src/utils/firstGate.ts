@@ -17,3 +17,8 @@ export function needsFirst(user: MinimalUser | null | undefined, pathname?: stri
   if (!user || user.view_pinned || isSignupStartPath(pathname) || held()) return false;
   return user.business_role === 'owner' && user.first_request === 'pending';
 }
+
+/** 첫날 흐름이 있는 워크스페이스(새로 만든 곳 — first_request 가 있음)의 직원인가. 이미 쓰던 곳은 NULL 이라 늘 거짓이다. */
+export function inFirstDayWorkspace(user: MinimalUser | null | undefined): boolean {
+  return !!user?.first_request && ['owner', 'admin', 'member'].includes(String(user.business_role));
+}

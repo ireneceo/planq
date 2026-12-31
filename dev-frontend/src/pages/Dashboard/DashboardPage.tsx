@@ -21,6 +21,8 @@ import SignupSurveyCard from '../../components/Common/SignupSurveyCard';
 import UsageWarningCard from '../../components/Common/UsageWarningCard';
 import OnboardingChecklist from '../../components/Onboarding/OnboardingChecklist';
 import SetupDoneBand from '../../components/Onboarding/SetupDoneBand';
+import { HandedCard, PasteCard, useHandedTasks } from '../../components/Dashboard/FirstDayCards';
+import StuckHelp from '../../components/Common/StuckHelp';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
@@ -172,6 +174,7 @@ const DashboardPage: React.FC = () => {
       return { pri, rows };
     }).filter((x) => x.rows.length > 0);
   }, [todo]);
+  const handed = useHandedTasks(bizId, week);
   const myRows = useMemo(() => pickMyWeekRows(week, myId), [week, myId]);
   const myBand = useMemo(() => myWeekBand(week, myId), [week, myId]);
   const myTotal = useMemo(() => (week && myId ? week.tasks.filter((x) => Number(x.assignee_id) === myId && !['completed', 'canceled'].includes(x.status)).length : 0), [week, myId]);
@@ -264,6 +267,8 @@ const DashboardPage: React.FC = () => {
         </HelpDot>
       }
     >
+      <HandedCard rows={handed} onGo={go} />
+      <PasteCard bizId={bizId} />
       <SetupDoneBand businessId={bizId} />
       <OnboardingChecklist businessId={bizId} variant="dashboard" />
       <TrialStatusBanner businessId={bizId} />
@@ -299,7 +304,7 @@ const DashboardPage: React.FC = () => {
         <Grid>
           <Col>
             {todoCard}
-            <MyWeekCard rows={myRows} total={myTotal} band={myBand} loading={weekLoading} today={week?.today || null} onGo={go} />
+            {handed.length === 0 && <MyWeekCard rows={myRows} total={myTotal} band={myBand} loading={weekLoading} today={week?.today || null} onGo={go} />}
             <Card data-testid="dashboard-weekly-done">
               <CardHead>
                 <CardTitle>{t('charts.weeklyDone.title')}</CardTitle>
@@ -317,6 +322,7 @@ const DashboardPage: React.FC = () => {
           </Col>
         </Grid>
       </>)}
+      <StuckHelp screen="dashboard" businessId={bizId} firstDayOnly />
       <PlanStatusNotice open={planNoticeOpen} onClose={() => setPlanNoticeOpen(false)} />
     </PageShell>
   );

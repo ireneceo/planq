@@ -97,6 +97,7 @@ import TaskCollaboratorsField, { type CollaboratorRow } from './TaskCollaborator
 import { useOptionalFields, OptionalFieldChips, type OptKey, type OptValues } from './TaskDetailOptionalFields';
 import { MetaLock } from './metaLock';
 import DelegateRow, { type PendingAssign } from './DelegateRow';
+import TaskFirstDay from './TaskFirstDay';
 import ReceivedSource, { type ReceivedSourceValue } from './ReceivedSource';
 import TaskOutputKindsField from './TaskOutputKindsField';
 import TaskReminderField from './TaskReminderField';
@@ -182,7 +183,7 @@ interface CueMeta {
   } | null;
 }
 interface TaskDetail {
-  id: number; title: string; description: string | null; body: string | null; received_source?: ReceivedSourceValue | null; pending_assign?: PendingAssign | null;
+  id: number; title: string; description: string | null; body: string | null; received_source?: ReceivedSourceValue | null; client_id?: number | null; pending_assign?: PendingAssign | null;
   revision_seen_at?: string | null;   // 수정요청 뒤 담당자 «열어봄» — 고객 응답엔 없음
   status: string; priority_order: number | null;
   // #250 — 서버가 이름 사전순으로 실어 보낸다. 편집은 PUT /api/tasks/:id/tags 전용 경로.
@@ -2813,6 +2814,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               </DescEditorWrap>
               {fieldDrafts.description && <DraftRestoredNote draft={fieldDraftNote('description')} />}
               {detailTask.received_source && <ReceivedSource key={`src-${detailTask.id}`} taskId={detailTask.id} value={detailTask.received_source} onDeleted={() => setDetailTask((prev) => (prev ? { ...prev, received_source: null } : prev))} />}
+              <TaskFirstDay key={`fd-${detailTask.id}`} taskId={detailTask.id} clientId={detailTask.client_id} />
               <TaskOutputKindsField key={`ok-${detailTask.id}`} bizId={bizId} taskId={detailTask.id} value={detailTask.output_kinds || []} isClient={myWsRole === 'client'} isSeries={isSeries} dueDate={detailTask.due_date ?? null} canEdit={iAmCreator || iAmAssignee || iAmWsOwner || myWsRole === 'admin'} onSaved={(ks) => setDetailTask((prev) => (prev ? { ...prev, output_kinds: ks } as TaskDetail : prev))} />
               {/* description 영역 첨부 (의뢰자 자료) — 결과물(body) 영역 첨부와 분리. 권한 = description 편집 권한. */}
               <DescriptionAttachments taskId={detailTask.id} businessId={bizId} canEdit={canEditDescription} myId={myId} />

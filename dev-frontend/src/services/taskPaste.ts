@@ -37,12 +37,12 @@ export async function draftFromPaste(businessId: number, text: string, language:
 
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
 
-export async function registerPaste(businessId: number, today: string, drafts: PasteDraft[]): Promise<{ id: number; title: string }[] | null> {
+export async function registerPaste(businessId: number, today: string, drafts: PasteDraft[], projectId?: number | null): Promise<{ id: number; title: string }[] | null> {
   try {
     const r = await apiFetch('/api/tasks/ai-create/confirm', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        business_id: businessId, mode: 'paste', base_date: today,
+        business_id: businessId, mode: 'paste', base_date: today, ...(projectId ? { project_id: projectId } : {}),
         candidates: drafts.map((d, idx) => ({
           idx, title: d.title.trim(), source_excerpt: d.source_excerpt, client_id: d.client_id,
           assignee_user_id: d.assignee_user_id, due_offset_days: d.due ? dayDiff(today, d.due) : null,

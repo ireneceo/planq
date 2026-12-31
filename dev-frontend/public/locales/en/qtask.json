@@ -2147,5 +2147,43 @@
       "rate": "Please try again in a moment.",
       "failed": "Couldn't hand it off. Please try again shortly."
     }
+  },
+  "paste": {
+    "tab": "Paste a message",
+    "tabWrite": "Write it yourself",
+    "label": "Paste a request you received",
+    "example": "e.g. \"Please change the banner text to this, by Friday\"",
+    "privacy": "Remove what other people said before you paste. Only the original text of the requests you add stays with the task.",
+    "empty": "Paste the request first.",
+    "read": "Turn into tasks",
+    "reading": "Reading…",
+    "unread": "We couldn't turn this into a task. Write the task in a few words.",
+    "task": "Task",
+    "titleRequired": "Write the task.",
+    "pick": "Add {{title}}",
+    "client": "Client",
+    "clientNone": "Not set",
+    "who": "Assignee",
+    "me": "Me ({{name}})",
+    "when": "Due",
+    "noDue": "Pick a date",
+    "back": "Paste again",
+    "save": "Add",
+    "saveN": "Add {{n}} tasks",
+    "failed": "We couldn't add it. Please try again in a moment.",
+    "done": "Tasks added: {{n}}",
+    "see": "View task"
+  },
+  "clientLink": {
+    "open": "Send a link to the client",
+    "message": "Hi {{name}}, if there's anything you'd like to ask, please leave it on this page. It opens without signing up, and our team will see it right away. {{link}}",
+    "copy": "Copy message",
+    "copyUrl": "Copy link only",
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy. Press and hold the text to select it.",
+    "room": "When the client opens the link, they see the “{{room}}” conversation.",
+    "roomNew": "We made a new conversation, “{{room}}”, for this client. They see it when they open the link.",
+    "failed": "We couldn't make the link. Please try again in a moment.",
+    "off": "Client links are turned off. Ask your workspace admin."
   }
 }

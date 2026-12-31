@@ -418,5 +418,11 @@
     "text": "All set — {{n}} items created",
     "view": "View or undo",
     "close": "Close"
+  },
+  "handed": {
+    "title": "Assigned to you"
+  },
+  "paste": {
+    "title": "Got a request by chat? Paste it here"
   }
 }
