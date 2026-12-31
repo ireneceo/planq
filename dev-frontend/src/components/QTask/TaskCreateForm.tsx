@@ -56,6 +56,7 @@ import { orderProjectsForMe } from '../../utils/projectOrder';
 import { StarGlyph } from '../../components/Common/StarToggle';
 import TaskReminderField from './TaskReminderField';
 import { actsAsPlatformAdmin } from '../../utils/platformRole';
+import { displayName } from '../../utils/displayName';
 
 export interface TaskFormMember { user_id: number; name: string }
 export interface TaskFormProject { id: number; name: string; my_pinned_at?: string | null }
@@ -136,7 +137,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
   members: membersProp, projects: projectsProp, tagDict: tagDictProp, onTagDictAdd,
   autoFocus = true, drawerTitle, submitLabel, onPickTemplate, onClose, onCreated,
 }) => {
-  const { t } = useTranslation('qtask');
+  const { t, i18n } = useTranslation('qtask');
   const { user } = useAuth();
   const myId = user ? Number(user.id) : null;
   // 모드는 첫 값(mode)에서 시작하고, allowModeSwitch 면 폼 안에서 바뀐다. 새 진입(initialNonce)마다 첫 값으로 돌아간다.
@@ -322,6 +323,9 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
     void fetchAssignableExternals(bizId, projectId).then((list) => { if (alive) setExternals(list); });
     return () => { alive = false; };
   }, [bizId, projectId]);
+  // 고객은 직원 명단·외부 참여자를 읽지 못한다(staffFetch) — 내 이름은 로그인 정보로 쓴다. 목록을 넓히지 않는다.
+  const nameOf = (id: number | null) => members.find((m) => m.user_id === id)?.name || externals.find((e) => e.user_id === id)?.name
+    || (id != null && id === myId ? displayName(user, i18n.language) : '') || '-';
 
   // 담당자 미선택 시 서버 체인(프로젝트 기본담당자→PM→생성자)이 정하는 **실제 배정자** 미리보기.
   //   값은 서버가 createTask 와 같은 함수로 계산한다(미리보기 ≠ 실제 방지).
@@ -533,7 +537,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
             placeholder={assigneePlaceholder as string}
             value={assigneeId == null ? null : {
               value: String(assigneeId),
-              label: (members.find((m) => m.user_id === assigneeId)?.name || externals.find((e) => e.user_id === assigneeId)?.name || '-')
+              label: nameOf(assigneeId)
                 + (assigneeId === myId ? t('detail.meSuffix', ' (나)') : ''),
             }}
             onChange={(v) => setAssigneeId((v as { value?: string })?.value ? Number((v as { value: string }).value) : null)}
@@ -565,12 +569,12 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
               value={[
                 ...(autoMeReviewer ? [{
                   value: String(myId),
-                  label: (members.find((m) => m.user_id === myId)?.name || '-') + t('add.reviewerMeAuto', ' (나 · 요청자)'),
+                  label: nameOf(myId) + t('add.reviewerMeAuto', ' (나 · 요청자)'),
                   isFixed: true,
                 }] : []),
                 ...reviewerIds.map((id) => ({
                   value: String(id),
-                  label: (members.find((m) => m.user_id === id)?.name || externals.find((e) => e.user_id === id)?.name || '-')
+                  label: nameOf(id)
                     + (id === myId ? t('detail.meSuffix', ' (나)') : ''),
                 })),
               ]}
