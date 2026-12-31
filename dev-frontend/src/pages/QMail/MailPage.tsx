@@ -179,7 +179,8 @@ import {
   DraftStatusLine, DraftReloadBtn,
   PromoteErrTag, InquiryFilterBar, InquiryFilterClear, SentViaBar, SentViaHint,
 } from './MailPage.styles';
-import { loadServerDraft, type ServerDraft } from './draftLoad';
+import { openFirstScreen } from '../../utils/firstScreen';
+import { loadServerDraft, prefetchServerDraft, replyDraftUrl, type ServerDraft } from './draftLoad';
 import { mailCatchText } from './mailNetError';
 import { useComposeDraft } from './useComposeDraft';
 import { ComposeDraftList, ComposeDraftNotes, ComposeDraftStatusLine, type RestoredDraft } from './ComposeDraftList';
@@ -1261,6 +1262,7 @@ const MailPage: React.FC = () => {
     setDetailStatus('loading');
     try {
       const r = await apiFetch(`/api/businesses/${businessId}/email-threads/${id}`);
+      if (!r.ok) openFirstScreen();   // 상세를 못 읽었다 — 초안을 기다릴 까닭이 없다(아래 «다른 워크스페이스» 조회도 세우지 않게)
       if (stale()) return;
       // ★ 실패를 삼키지 않는다 (2026-08-30). 여태는 `if (j.success)` 만 처리해서
       //   404·403·429·500 이 전부 아래 **"메일에서 시작해 보세요" 온보딩**으로 떨어졌다 —
@@ -1310,6 +1312,7 @@ const MailPage: React.FC = () => {
         }
       }
     } catch (e) {
+      openFirstScreen();
       if (stale()) return;
       setDetailStatus('error');   // 까닭·[다시 시도] 는 본문 자리에 나온다 — 멀쩡한 목록 위에 오류를 또 띄우지 않는다
     } finally {
@@ -1364,6 +1367,7 @@ const MailPage: React.FC = () => {
     setDetail(null);
     if (activeId) {
       if (unreadOnly) keepReadIdsRef.current.add(activeId);   // «안 읽음만» 에서 연 행은 읽어도 제자리에 남긴다
+      if (replyParam && businessId) prefetchServerDraft(replyDraftUrl(businessId, activeId));   // 초안 링크 — 상세와 같이 부른다
       justMarkedRef.current = null; void loadDetailRef.current(activeId);     // 새로 여는 것 — 방금 표시한 메일도 열면 읽음
     }
   }, [activeId, businessId]);   // eslint-disable-line react-hooks/exhaustive-deps -- unreadOnly 가 바뀌면 thread 가 지워진다 · loadDetail 은 ref(위)
@@ -1745,7 +1749,7 @@ const MailPage: React.FC = () => {
     if (!replyOpen || !businessId || !activeId) { replyDraftReady.current = false; return; }
     replyDraftReady.current = false; replyOnServer.current = false;
     let alive = true;
-    void loadServerDraft(`/api/businesses/${businessId}/email-drafts?thread_id=${activeId}`, () => alive).then((res) => {
+    void loadServerDraft(replyDraftUrl(businessId, activeId), () => alive).then((res) => {
       if (!alive) return;   // 다른 메일로 옮겼다 — 늦은 응답이 그 폼을 채우지 않게
       // 못 읽었으면 자동저장을 계속 잠근다 — 보지 못한 서버 초안을 덮지 않는다
       if (!res.ok) { replyLoadFailed.current = true; setReplyDraftStatus('loadFailed'); return; }

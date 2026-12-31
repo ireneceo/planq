@@ -26,3 +26,6 @@ paths:
 
 - **몰려 있을 때 끊긴 조회도 한 번은 다시 보낸다 — 예산 안에서** (2026-12-29, 메일 링크 재발 3번째) — nginx 는 HTTP/2 연결 하나를 1000번째 요청에서 닫고(기본 `keepalive_requests`), 그 순간 나가던 요청을 크롬이 `ERR_FAILED` 로 버린다. `apiFetch` 는 «진행 중 12개 이상이면 재시도 안 함»(폭풍 대책)이라 요청 40개가 한꺼번에 나가는 **첫 화면에서만 재시도가 꺼져** 있었다. → 조회 1건당 1번, 앱 전체 10초에 8건(`takeBurstRetry`). 12개 상한·폭주 차단·쓰기 재시도 금지는 그대로 둔다. nginx 쪽은 PlanQ server 블록에만 `keepalive_requests 100000`(`scripts/apply-nginx-keepalive.sh`, sudo). 연결 수명 1시간 제한은 남아 GOAWAY 가 0 이 되지는 않으니 둘 다 필요하다.
   재현은 «빠르게 여러 번 열기» 로 하지 않는다 — 분당 600건 한도(429)에 걸려 안 뜬 것이 섞인다. 화면 catch 는 `(e as Error).message` 를 그대로 띄우지 않는다(메일은 `mailNetError.mailCatchText`, 보내기는 «보냈는지 확인 못 함»).
+
+- **메일 초안 링크의 첫 화면은 초안이 먼저다** (2026-12-31) — `/mail?thread=…&reply=1` 로 처음 열면 `utils/firstScreen` 이 상세·초안·`/api/auth/*` 말고 다른 **조회(GET)** 를 초안이 뜬 뒤(+250ms)까지 세워 둔다(`apiFetch` 한 줄). 버리지 않는다 — 상세 실패·다른 화면·4초 상한이면 바로 다 나간다. 초안은 상세와 같이 부른다(`draftLoad.prefetchServerDraft`).
+  상세를 그리는 데 꼭 필요한 조회를 새로 더하면 `FIRST` 목록에도 넣는다(안 넣으면 그 칸만 초안 뒤에 뜬다). 속도는 부하 5 아래에서 옛/새를 번갈아 재서 견준다 — 부하 10 넘으면 브라우저 자체가 밀려 차이가 안 보인다.

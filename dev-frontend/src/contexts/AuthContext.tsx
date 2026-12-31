@@ -1,5 +1,6 @@
 import { noteClientScope } from '../services/clientScope';
 import { resolveStepUp, stepUpCancelled, type StepUpStage } from '../utils/stepUp';
+import { holdForFirstScreen } from '../utils/firstScreen';
 import { signalLimitReached, MEMBER_CAP_HEADER } from '../utils/limitSignal';
 import { confirmLeaveAsync } from '../services/recordingGuard';
 import type { NavPrefs } from '../config/navPrefs';
@@ -510,6 +511,9 @@ const apiFetch = async (url: string, options: ApiFetchOptions = {}): Promise<Res
     return new Response(JSON.stringify({ success: false, message: 'request_throttled' }),
       { status: 503, headers: { 'Content-Type': 'application/json' } });
   }
+  // 메일 초안 링크로 처음 연 화면 — 초안보다 먼저 필요 없는 조회는 초안이 뜬 뒤에(utils/firstScreen)
+  const hold = holdForFirstScreen(url, options.method);
+  if (hold) await hold;
   const isAuthEndpoint =
     url.includes('/api/auth/refresh') ||
     url.includes('/api/auth/login') ||
