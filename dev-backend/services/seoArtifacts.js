@@ -61,6 +61,8 @@ function pick(obj, dotted) {
 const stripTags = (t) => String(t).replace(/<\/?\d+>/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 
 /** 섹션 → [{ tag: 'h2'|'h3'|'p'|'li', text }] (문서 순서 그대로, 중복 제거) */
+// 홈 «직접 눌러 보는 칸» 은 여는 날부터만 — 화면에 없는 글을 검색 본문에 싣지 않는다
+const tryBoxOpen = () => { const { openAt } = require('../config/homeTry.json'); return !!openAt && Date.now() >= Date.parse(openAt); };
 function sectionBlocks(landing, sections) {
   const out = []; const seen = new Set();
   const walk = (v, key) => {
@@ -367,7 +369,7 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
     urls.push({ loc, changefreq: p.changefreq, priority: p.priority });
     const intro = ((p.intro && p.intro.ko) || []).map((t) => ({ tag: 'p', text: t }));
     // sectionsKo — 한국어 화면의 구역이 영어와 다를 때만(홈 · 기능, 2026-12-30). 없으면 두 언어가 같은 구역이다
-    const blocks = [...intro, ...sectionBlocks(landing, p.sectionsKo || p.sections), ...labBlocks(p.labArticles), ...(p.list ? listBlocks(p.list) : [])];
+    const blocks = [...intro, ...sectionBlocks(landing, (p.sectionsKo || p.sections || []).filter((s) => !s.startsWith('homeKo.try') || tryBoxOpen())), ...labBlocks(p.labArticles), ...(p.list ? listBlocks(p.list) : [])];
     const faq = p.faq ? faqPairs(landing, p.faq) : [];
     const graph = [
       { '@type': 'WebPage', name: p.title.ko, description: p.description.ko, url: loc, inLanguage: 'ko', isPartOf: { '@id': `${origin}/#site` }, publisher: org },

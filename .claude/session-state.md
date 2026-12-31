@@ -126,10 +126,9 @@
 - 금요일 16시(KST) 보고 방이 저절로 열림(`supply.js due` · 숫자 `friday.js`) · 글별 반응은 아직 못 읽음 · 글감 `scene/SOURCES.md` 0건
 - 옛 카드 todomy6s38oe(창업자 글 3편) 뺌 — 8편이 대신함
 
-### 답 기다림 — 홈 «직접 눌러 보는 칸» 문구 셋과 처리방침 한 줄 (방 4750b911 · 2026-12-31 · [Opus] · Fable 설계 READY-WITH-FIXES · 완료 FAIL→고침→PASS)
-- 개발서버에서 동작 끝(공개 `POST /api/home-try` · 화면 `KoTry`). 정본 `docs/HOME_TRY_DESIGN.md`. **운영은 `config/homeTry.json` openAt=null 이라 닫힌 채 나간다**
-- 물은 것: ① «적은 글은 저장하지 않습니다» — OpenAI 가 악용 감시용으로 최대 30일 보관 → 사실 한 줄을 붙일지 ② 예시 결과의 «디자이너»(제품은 직무를 짐작하지 않음)를 뺄지 ③ 예시 버튼 2개의 글 ④ 처리방침에 비회원 글 → OpenAI 전송 한 줄
-- 답이 오면: 문구·예시 글 반영(`notStored`·`examples`) → 처리방침 개정(legal.json 이력 · policyNotices · bump-privacy-version — 시행 7일 전 공지) → openAt = 시행일 → `seo-pages.json` sectionsKo 에 `homeKo.try.title` → check-home-try · homestory
+### ✅ 홈 «직접 눌러 보는 칸» (방 4750b911 · 2026-12-31 · [Opus] · Fable 설계 READY-WITH-FIXES · 완료 FAIL→고침→PASS · D160)
+- Irene 답 «네 가지 모두 권고대로» 반영: OpenAI 전송·30일 보관 줄 · «디자이너» 뺌 · 예시 버튼 3개 · 처리방침 1.9(시행 2027-01-11)
+- **운영은 2027-01-11 0시(한국)에 배포 없이 저절로 열린다**(`config/homeTry.json` openAt). 이 커밋이 1월 4일까지 운영에 못 나가면 배포 점검이 막는다 → 시행일과 openAt 을 같이 미룬다(고칠 곳 `docs/HOME_TRY_DESIGN.md` «여는 날»)
 
 ### ✅ 한국어 홈 장면형 개편 (방 77327eaf · 2026-12-30 · [Opus] · Fable 완료 검증 PASS)
 - 워프로랩 숫자 줄은 **숨긴 채 둔다**(Irene 2026-12-30 결정) — `config/homeCase.ts` null 유지. 다시 묻지 않는다

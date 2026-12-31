@@ -76,13 +76,14 @@ async function checkTry(browser, ok, [w, h], real) {
     await page.waitForSelector('[data-testid="home-try-input"]'); await page.$eval('[data-testid="home-try"]', (e) => e.scrollIntoView()); await sleep(1000);
     const first = await page.evaluate(() => { const i = document.querySelector('[data-testid="home-try-input"]'); return { v: i.value, name: i.getAttribute('name'), form: !!i.closest('form'), fs: parseFloat(getComputedStyle(i).fontSize), said: document.querySelector('[data-testid="home-try"]').innerText }; });
     ok(`${tag} 예시 글·단추가 있고 폼·이름 없음 · 글자 16px 이상(폰 확대 방지)`, first.v === '배너 문구 이걸로 바꿔 주세요, 금요일까지요. 아 그리고 로고도 좀 키워 주세요!' && !first.name && !first.form && first.fs >= 16 && first.said.includes('최근에 받은 부탁, 여기에 붙여 넣어 보세요') && first.said.includes('할 일로 바꿔 보기'), first);
+    ok(`${tag} «저장하지 않습니다» 와 OpenAI 보관 사실이 같이 보임 · 예시 버튼 3개`, ['가입하지 않아도 됩니다. 적은 글은 저장하지 않습니다.', 'AI 처리를 위해 OpenAI 로 보내며, OpenAI 는 악용 감시용으로 최대 30일 보관합니다. 학습에는 쓰지 않습니다.', '대행사 부탁', '디자인 수정 요청', '개발 오류 신고'].every((s) => first.said.includes(s)), first.said);
     if (real) {
       const r = await go(); ok(`${tag} 예시 글 — 진짜 서버의 결과(«예시» 표시 없음) 할 일 2개`, !r.ex && r.count === '할 일 2개' && r.rows.length === 2 && /금요일까지|오늘까지/.test(r.rows[0][1]) && r.rows[1][1] === '언제까지인지 고객에게 물어보기' && r.after && r.cta === '/register' && r.seen && r.over <= 0, r);
     } else {
       await page.click('[data-testid="home-try-input"]', { clickCount: 3 }); await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control'); await page.type('[data-testid="home-try-input"]', mark);
       reply = { tasks: [{ title: '메뉴판 고치기', due_date: '2027-03-15', due_in: 40 }] }; const a = await go();
       ok(`${tag} 고친 글 — 받은 결과 그대로 · 마감 글자`, !a.ex && a.count === '할 일 1개' && a.rows[0].join('|') === '메뉴판 고치기|3월 15일까지' && a.seen && a.over <= 0, a);
-      const sample = '배너 문구 교체|디자이너, 금요일까지|로고 크게|언제까지인지 고객에게 물어보기';
+      const sample = '배너 문구 교체|금요일까지|로고 크게|언제까지인지 고객에게 물어보기';
       reply = { example: true, reason: 'limit' }; const b = await go(); ok(`${tag} 한도 — «예시» 표시와 준비된 결과`, b.ex && b.count === '할 일 2개' && b.rows.flat().join('|') === sample && b.seen && b.over <= 0, b);
       reply = 'cut'; const c = await go(); ok(`${tag} 연결 실패 — 같은 «예시»`, c.ex && c.rows.flat().join('|') === sample, c);
       reply = { tasks: [] }; const d = await go(); ok(`${tag} 부탁이 없는 글 — 할 일 0개(예시 아님)`, !d.ex && d.count === '할 일 0개' && !d.after, d);
@@ -90,7 +91,7 @@ async function checkTry(browser, ok, [w, h], real) {
       const leak = out.filter(([p, body]) => p !== '/api/home-try' && decodeURIComponent(body.replace(/%(?![0-9a-f]{2})/gi, '%25')).includes(mark));
       ok(`${tag} 적은 글은 /api/home-try 한 곳으로만 · 브라우저에 안 남음`, out.filter(([p, body]) => p === '/api/home-try' && body.includes(mark)).length === 4 && !leak.length && !Object.values(kept).some(Boolean), { kept, leak, n: out.length });
     }
-    if (process.env.HS_SHOT) { if (!real) { reply = { tasks: [{ title: '배너 문구 교체', due_date: '2027-01-01', due_in: 1 }, { title: '로고 크게', due_date: null, due_in: null }] }; await page.evaluate(() => document.querySelector('[data-testid="home-try-ex-agency"]').click()); await sleep(200); await go(); } await page.addStyleTag({ content: 'html{scroll-behavior:auto !important}' }); await page.$eval('[data-testid="home-try"]', (e) => e.scrollIntoView({ behavior: 'instant' })); await sleep(1200); await (await page.$('[data-testid="home-try"]')).screenshot({ path: `${process.env.HS_SHOT}/home-try-${w}.png` }); }
+    if (process.env.HS_SHOT) { if (!real) { reply = { tasks: [{ title: '배너 문구 교체', due_date: '2027-01-01', due_in: 1 }, { title: '로고 크게', due_date: null, due_in: null }] }; await page.evaluate(() => document.querySelector('[data-testid="home-try-ex-agency"]').click()); await sleep(200); await go(); } await page.addStyleTag({ content: 'html{scroll-behavior:auto !important}' }); await page.$eval('[data-testid="home-try"]', (e) => e.scrollIntoView({ behavior: 'instant' })); await sleep(1200); if (w >= 1000) { await page.screenshot({ path: `${process.env.HS_SHOT}/home-try-${w}.png`, captureBeyondViewport: false }); } else { await (await page.$('[data-testid="home-try"]')).screenshot({ path: `${process.env.HS_SHOT}/home-try-${w}.png` }); } }
   } catch (e) { ok(`${tag} 오류`, false, e.message); } finally { await ctx.close(); }
 }
 

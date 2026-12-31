@@ -6,6 +6,7 @@
 //   · 이미 운영에 나간 공지(직전 배포 커밋의 policyNotices.ts 에 같은 id)는 다시 보지 않는다(뒤 배포는 막지 않는다).
 //   · 시행일이 지난 공지는 보지 않는다.
 //   · 막히면: 시행일을 미룬다 — policyNotices.ts effective · 그 문서 화면 effectiveDate · legal.json 변경 이력 · common.json 띠 문구
+//     (+ 처리방침 1.9 면 dev-backend/config/homeTry.json openAt)
 //     (+ 처리방침 1.6 이면 dev-backend/config/usageMenus.js MENU_TRACKING_FROM).
 //
 // 사용: node scripts/check-policy-notice-lead.js <검사할 루트> [직전 배포 커밋] [git 저장소]
@@ -51,5 +52,12 @@ for (const n of now) {
     console.log(`[policy-lead] FAIL ${n.id} 시행 ${n.effective} — 오늘(${today}) 처음 나가면 공지 ${lead}일(< ${LEAD_DAYS}). 시행일을 미뤄라`);
     bad += 1;
   } else console.log(`[policy-lead] OK ${n.id} 시행 ${n.effective} — 공지 ${lead}일`);
+}
+// 홈 «직접 눌러 보는 칸» 은 처리방침 1.9 시행 전에 열리면 안 된다 — 시행일만 미루고 여는 시각을 잊는 것을 막는다(docs/HOME_TRY_DESIGN.md)
+const TRY = path.join(root, 'dev-backend/config/homeTry.json');
+if (fs.existsSync(TRY)) {
+  const { openAt } = JSON.parse(fs.readFileSync(TRY, 'utf8'));
+  const eff = now.find((n) => n.id === 'privacy_1_9')?.effective;
+  if (openAt && !(eff && Date.parse(openAt) >= Date.parse(`${eff}T00:00:00+09:00`))) { console.log(`[policy-lead] FAIL 홈 눌러 보는 칸 openAt ${openAt} 이 처리방침 1.9 시행(${eff || '공지 없음'})보다 이르다`); bad += 1; }
 }
 process.exit(bad ? 1 : 0);

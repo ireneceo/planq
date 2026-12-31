@@ -3214,8 +3214,8 @@
     },
     "try": {
       "title": "Paste a request you got recently",
-      "desc": "No sign-up needed.",
-      "notStored": "We do not store what you write.",
+      "desc": "No sign-up needed. We do not store what you write.",
+      "fact": "We send it to OpenAI for AI processing. OpenAI keeps it for up to 30 days to monitor for abuse and does not use it for training.",
       "button": "Turn it into tasks",
       "examples": {
         "agency": "Agency request",
@@ -3238,7 +3238,6 @@
       "sample": [
         {
           "title": "Replace banner copy",
-          "who": "Designer",
           "due": "by Friday"
         },
         {

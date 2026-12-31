@@ -12,7 +12,7 @@ import { Head, Part, Badge } from './homeKoSections';
 import { LT } from './landingType';
 
 interface Task { title: string; due_date: string | null; due_in: number | null }
-interface Row { title: string; who?: string; due?: string }
+interface Row { title: string; due?: string }
 type Result = { example: boolean; rows: Row[] };
 
 const MAX_CHARS = 500;
@@ -57,7 +57,9 @@ export function KoTry() {
   return (
     <Part $bg="bg" data-testid="home-try">
       <Container>
-        <Head title={t('homeKo.try.title')} desc={config.notStored ? `${t('homeKo.try.desc')} ${t('homeKo.try.notStored')}` : t('homeKo.try.desc') as string} />
+        <Head title={t('homeKo.try.title')} desc={t('homeKo.try.desc') as string} />
+        {/* ★ «저장하지 않습니다» 와 한 몸 — 이 줄 없이 위 문장만 두지 않는다(OpenAI 최대 30일 보관) */}
+        <Fact data-testid="home-try-fact">{t('homeKo.try.fact')}</Fact>
         <Reveal>
           <Grid>
             <div>
@@ -74,7 +76,7 @@ export function KoTry() {
                   <OutHead>{result.example && <Badge data-testid="home-try-example">{t('homeKo.examples.badge')}</Badge>}<Count data-testid="home-try-count">{t('homeKo.try.count', { n: result.rows.length })}</Count></OutHead>
                   <List>
                     {result.rows.map((r, i) => (
-                      <li key={`${i}-${r.title}`} data-testid="home-try-task"><Name>{r.title}</Name><Meta>{[r.who, r.due || t('homeKo.try.ask')].filter(Boolean).join(', ')}</Meta></li>
+                      <li key={`${i}-${r.title}`} data-testid="home-try-task"><Name>{r.title}</Name><Meta>{r.due || t('homeKo.try.ask')}</Meta></li>
                     ))}
                   </List>
                   {result.rows.length > 0 && <After>{t('homeKo.try.after')}</After>}
@@ -90,8 +92,9 @@ export function KoTry() {
 }
 
 // ─── styled ───
+const Fact = styled.p`margin: 8px 0 0; ${LT.small} line-height: 1.6; color: #64748B; word-break: keep-all;`;
 const Grid = styled.div`
-  margin-top: 36px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: start;
+  margin-top: 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: start;
   @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   @media (max-width: 640px) { margin-top: 22px; }
 `;

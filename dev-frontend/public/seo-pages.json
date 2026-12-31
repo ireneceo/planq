@@ -36,6 +36,7 @@
       "label": "홈",
       "sectionsKo": [
         "homeKo.hero",
+        "homeKo.try.title",
         "homeKo.scenes",
         "homeKo.what",
         "homeKo.start",
