@@ -2695,6 +2695,7 @@
     "privacy_1_6": "Our Privacy Policy changes on December 29, 2026 — we will record which menus you open as daily counts for feature tips and service improvement (never titles or contents; kept 13 months).",
     "privacy_1_7": "Our Privacy Policy changes on January 6, 2027 — we will record how long you actively use the service as per-day and per-hour totals for usage statistics (never what you did; kept 13 months).",
     "privacy_1_8": "Our Privacy Policy changes on January 11, 2027 — it now explains that, if your workspace turns on office check, we compare your IP address with its office addresses, keep the result (office/outside) in your attendance record and use it for arrival alerts (no GPS location is collected).",
+    "privacy_1_9": "Our Privacy Policy changes on January 11, 2027 — it now explains that text written in the «try it» box on our home page is sent to OpenAI (USA) for AI processing (PlanQ does not store it; OpenAI keeps it for up to 30 days to monitor for abuse).",
     "privacy_openai": "Our Privacy Policy changes on {{date}} — our public pages may use the OpenAI measurement pixel to measure ChatGPT ad performance (only while OpenAI's «automatic advanced matching» is off; not on sign-up or contact screens; no names or emails are sent; you can turn it off in «Cookie settings»).",
     "details": "Details",
     "dismiss": "Dismiss",
@@ -2707,6 +2708,7 @@
     "privacy_1_6": "daily menu-open counts",
     "privacy_1_7": "usage-time totals",
     "privacy_1_8": "office check and arrival alerts",
+    "privacy_1_9": "AI processing in the home page try-it box",
     "privacy_openai": "ChatGPT ad measurement pixel"
   },
   "focusBlock": {
