@@ -122,6 +122,8 @@ async function runExtract(threadId, businessId, io) {
     console.warn('[mailAutoExtract] extract failed', threadId, e.message);
     return;
   }
+  // 사용량 초과·AI 불가로 **못 읽은 것**은 «봤다» 로 남기지 않는다 — 남기면 다음 수신·수동 추출이 이 메일을 건너뛴다.
+  if (result.skipped === 'usage_limit_exceeded' || result.fallback) return;
   markDaily(businessId, threadId);
 
   // 어디까지 봤는지 기록 — 다음 수신 때 그 뒤만 본다.

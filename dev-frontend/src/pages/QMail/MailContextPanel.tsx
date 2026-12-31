@@ -269,8 +269,9 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
     try {
       const r = await apiFetch(`/api/businesses/${businessId}/email-threads/${tid}/task-candidates`);
       const j = await r.json();
-      if (candThreadRef.current === tid && j.success) setCandidates(j.data || []);
+      if (candThreadRef.current === tid && j.success) { setCandidates(j.data || []); return (j.data || []).length as number; }
     } catch { /* */ }
+    return 0;
   }, [businessId, thread.id]);
   useEffect(() => {
     setCandidates([]); setExtractMsg(null); setCandOpen(null); setMergeSel([]);
@@ -289,9 +290,14 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
       if (r.status === 503) { setExtractMsg(t('context.aiUnavailable', { defaultValue: 'Cue 를 잠시 사용할 수 없어요. 잠시 후 다시 시도해 주세요.' }) as string); return; }
       if (j.success) {
         const got = j.data?.candidates || [];
-        if (got.length) await reloadCandidates();   // «왜 내 것인가» 칸까지 목록에서 읽는다
-        // 2026-10-30 — 뽑은 뒤로 새 메일이 없으면 서버가 AI 를 다시 부르지 않는다(같은 메일 = 같은 결과).
-        if (j.data?.reason === 'already_extracted') setExtractMsg(t('context.alreadyExtracted', { defaultValue: '이 메일은 이미 업무를 뽑았어요. 새 메일이 오면 다시 뽑을 수 있어요.' }) as string);
+        // 2026-10-30 — 뽑아 둔 것이 있고 새 메일이 없으면 서버가 AI 를 다시 부르지 않는다(같은 메일 = 같은 결과).
+        //   남은 후보가 있으면 «아래에 있다», 다 처리했으면 «이미 처리했다» — 무엇이 어디 있는지 말한다(2026-12-31).
+        const already = j.data?.reason === 'already_extracted';
+        const left = got.length || already ? await reloadCandidates() : 0;   // «왜 내 것인가» 칸까지 목록에서 읽는다
+        if (candThreadRef.current !== thread.id) return;
+        if (already) setExtractMsg((left
+          ? t('context.alreadyExtracted', { defaultValue: '이 메일에서 뽑아 둔 업무예요. 새 메일이 오면 다시 뽑을 수 있어요.' })
+          : t('context.alreadyHandled', { defaultValue: '이 메일에서 뽑은 업무는 이미 등록하거나 버렸어요. 새 메일이 오면 다시 뽑을 수 있어요.' })) as string);
         else if (got.length === 0) setExtractMsg(t('context.noTasksFound', { defaultValue: '추출할 업무를 찾지 못했어요.' }) as string);
       } else setExtractMsg(j.message || 'error');
     } finally { setExtractBusy(false); }

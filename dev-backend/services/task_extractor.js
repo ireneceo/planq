@@ -696,6 +696,20 @@ async function extractTaskCandidates({ conversationId, userId, businessId }) {
 // ─── 메일 스레드 → 업무 후보 추출 (N+87 Phase B) ───
 //   extractTaskCandidates 와 동일 파이프라인(프롬프트·LLM·assignee·유사업무·dedup) 재사용.
 //   입력만 email_messages, 스코프는 email_thread_id + source_email_message_ids.
+/**
+ * 이 메일에서 **실제로 뽑아 둔 것**이 있는가 — [업무 추출] 이 AI 를 다시 안 부르는 유일한 근거.
+ *   커서(last_extracted_email_message_id)만 보면 «봤지만 0건» 도 «이미 뽑음» 이 돼, 아무것도 못 뽑은 메일이 영영 막혔다(2026-12-31).
+ *   마지막 받은 메일을 근거로 한 후보(어떤 상태든)·업무가 있으면 true. 근거 칸이 빈 후보도 센다(다시 뽑으면 겹쳐 생긴다).
+ */
+async function hasExtractedFromLatest(thread) {
+  const EmailMessage = require('../models/EmailMessage');
+  const lastIn = await EmailMessage.findOne({ where: { thread_id: thread.id, business_id: thread.business_id, direction: 'inbound' }, order: [['id', 'DESC']], attributes: ['id'] });
+  const cands = await TaskCandidate.findAll({ where: { email_thread_id: thread.id }, attributes: ['source_email_message_ids'] });
+  if (!lastIn) return cands.length > 0;
+  if (cands.some((c) => { const ids = c.source_email_message_ids || []; return !ids.length || ids.map(Number).includes(lastIn.id); })) return true;
+  return (await Task.count({ where: { email_thread_id: thread.id, source_email_message_id: lastIn.id } })) > 0;
+}
+
 async function extractEmailTaskCandidates({ emailThreadId, userId, businessId }) {
   const EmailThread = require('../models/EmailThread');
   const EmailMessage = require('../models/EmailMessage');
@@ -741,7 +755,18 @@ AUTOMATED NOTICES (email only): a system/automated mail that tells US a specific
 "서명 대기") IS a task — this overrides "be conservative". Extract ONE task per listed item, title = item name + action
 (e.g. "가나상사 세금계산서 발행"), description = the item's amount/deadline/link verbatim.
 The same notice repeated on several days is ONE task per item — cite every repeat's msg_id, and use the LATEST message's list.
-NOT tasks: notices that something is already done (발행 완료·결제 완료·receipt), newsletters, ads, security/login alerts.`;
+NOT tasks: notices that something is already done (발행 완료·결제 완료·receipt), newsletters, ads, security/login alerts.
+
+CHANGE / HANDOVER NOTICES FROM A PERSON (email only): when a customer or partner writes that something we work on has changed
+(server or site moved, new account, new portal, new procedure) and lists what WE now have to do because of it, every such step
+IS a task — this overrides "be conservative" and "NEW deliverable" above. The step need not produce a file, and it counts whether it is
+written as a request ("새로 설정해 주세요"), as a requirement ("등록이 필요합니다", "올려 주셔야 합니다") or as a bare list item ending in an
+action noun ("신규 서버에서 라이선스 활성화 및 기존 서버에서 비활성화").
+e.g. a mail "사이트를 새 호스팅으로 옮겼습니다 / 변경된 사항: 관리자 비밀번호 새로 설정 · 로그인 시 인증 앱 등록 · 플러그인 라이선스 신규 서버 활성화, 기존 서버 비활성화"
+→ 3 tasks: "관리자 비밀번호 재설정", "관리자 2단계 인증 앱 등록", "플러그인 라이선스 신규 서버 활성화 및 기존 서버 비활성화".
+One listed step = one task (activate-here-and-deactivate-there for the same thing stays ONE task). Put the site, address, account and how-to from the mail in the description.
+NOT tasks: what the notice says did NOT change or continues as before ("기존과 동일", "그대로 이행"), what the sender already did,
+"문의 사항은 회신 주세요", and conditional advice ("본인이 아니라면 …"). A machine-sent password-reset or login mail is a security alert, not this.`;
 
   // 제목도 함께 본다 — 한글 제목 + 영문 템플릿 본문에서 업무 제목이 영어로 나오던 것을 막는다.
   const language = detectLang(messagesText, 'ko', thread.subject);
@@ -754,7 +779,8 @@ NOT tasks: notices that something is already done (발행 완료·결제 완료�
   await recordUsage(businessId, 'task_extraction', MODEL, llmResult.input_tokens, llmResult.output_tokens, { userId, automatic: !userId });
 
   let extracted = [];
-  try { const parsed = JSON.parse(llmResult.content); extracted = Array.isArray(parsed.tasks) ? parsed.tasks : []; } catch { extracted = []; }
+  // 답이 깨졌으면(JSON 아님) «업무 없음» 이 아니라 «못 뽑음» 이다 — 부르는 쪽이 «봤다» 표시를 남기지 않게 fallback 으로 돌린다
+  try { const parsed = JSON.parse(llmResult.content); extracted = Array.isArray(parsed.tasks) ? parsed.tasks : []; } catch { return { candidates: [], message_count: msgs.length, reason: 'unreadable_answer', fallback: true }; }
   if (extracted.length === 0) return { candidates: [], message_count: msgs.length, reason: 'no_tasks_found', fallback: llmResult.fallback };
 
   // source 검증 (LLM 의 source_message_ids → 메일 메시지 id)
@@ -774,6 +800,8 @@ NOT tasks: notices that something is already done (발행 완료·결제 완료�
   for (const c of resolvedC) for (const id of (c.source_email_message_ids || [])) blocked.add(Number(id));
   for (const t of tasksWithSrc) blocked.add(Number(t.source_email_message_id));
   extracted = extracted.filter((t) => { const ids = (t.source_email_message_ids || []).map(Number); if (!ids.length) return true; return !ids.every((id) => blocked.has(id)); });
+  // 뽑긴 했는데 모두 이미 후보·업무로 있는 것 — «찾지 못했어요» 가 아니라 «이미 있어요» 다
+  if (extracted.length === 0) return { candidates: [], message_count: msgs.length, reason: 'already_extracted', fallback: llmResult.fallback };
 
   // assignee (#90: 프로젝트 멤버 풀 + 표시명 매칭) + 유사업무 (프로젝트 연결 시만)
   let withSimilar = extracted;
@@ -1283,6 +1311,7 @@ module.exports = {
   extractTaskCandidates,
   restoreCandidate,
   extractEmailTaskCandidates,
+  hasExtractedFromLatest,
   extractNoteTaskCandidates,
   registerCandidate,
   registerCandidatesAsOne,
