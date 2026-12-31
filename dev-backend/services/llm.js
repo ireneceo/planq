@@ -51,6 +51,8 @@ const PURPOSES = {
   // 2026-10-12 — Cue 바에 업무를 8개 넘게 나열하면 2,000토큰에서 JSON 이 잘려 전량 유실됐다(422).
   //   같은 분해에 출력 상한만 넓힌다(상한은 천장 — 짧은 답의 비용은 그대로). aiTaskPlanner 가 나열 수로 고른다.
   task_plan_list: { model: 'gpt-6-luna', temperature: 0.2, maxTokens: 8000, timeoutMs: 90_000, maxInputChars: 16_000 },
+  // 공개 홈 «직접 눌러 보는 칸»(2026-12-31 · docs/HOME_TRY_DESIGN.md) — 비회원 글이라 sensitive: 실패 기록에 제공사 오류 본문을 싣지 않고 store:false 를 못 박는다. 다시 부르지 않는다.
+  home_try:       { model: 'gpt-6-luna', temperature: 0.2, maxTokens: 1000, timeoutMs: 12_000, maxInputChars: 6_000, tier: 'background', maxAttempts: 1, sensitive: true },
   // 2026-11-16 — 프로젝트 «전체 업무 일정» 만들기(프로젝트 화면 AI 업무추가, 나열·재생성 지시 없음).
   //   Irene «너무 조금 생성돼 … 체계적인 제대로 된 프로페셔널한 일정». 4o-mini 는 5~15 범위 하단(6~9건)으로 몰리고
   //   단계 구조·기간 배치를 지키지 못했다. Cue 답·문서 수정처럼 판단 품질이 곧 기능인 곳이라 gpt-5.1.
@@ -213,6 +215,8 @@ function resolve(purpose, opts = {}) {
     maxInputChars: opts.maxInputChars || base.maxInputChars,
     // 일일 브레이크 등급 — 'background'(뒷일) 는 1차 한도에서 멈추고, 나머지(사람이 누른 일)는 2차에서만 멈춘다(services/aiBudget)
     tier: base.tier || 'interactive',
+    maxAttempts: base.maxAttempts || MAX_ATTEMPTS,
+    sensitive: !!base.sensitive,   // 원문을 어디에도 남기면 안 되는 용도 — 실패 기록은 상태 코드만, store:false
   };
 }
 
@@ -286,7 +290,7 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
 
   let lastStatus = 0;
   let lastMessage = '';
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+  for (let attempt = 1; attempt <= cfg.maxAttempts; attempt++) {
     try {
       const r = await fetch(`${API_BASE}/chat/completions`, {
         method: 'POST',
@@ -294,6 +298,7 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
         body: JSON.stringify({
           model: cfg.model,
           messages: capped.messages,
+          ...(cfg.sensitive ? { store: false } : {}),
           // ★ 파라미터 이름·지원 여부는 모델마다 다르다 (modelCaps). 틀리면 400 → 조용한 fallback.
           ...(caps.temperature ? { temperature: cfg.temperature } : {}),
           [caps.maxTokensParam]: cfg.maxTokens,
@@ -313,12 +318,12 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
         const errBody = await r.text();
         lastMessage = errBody.slice(0, 300);
         if (noteOutage(r.status, errBody)) break;
-        if (RETRYABLE.has(r.status) && attempt < MAX_ATTEMPTS) {
+        if (RETRYABLE.has(r.status) && attempt < cfg.maxAttempts) {
           // Retry-After 를 존중한다 — 무시하고 두드리면 레이트리밋이 더 길어진다
           const ra = Number(r.headers.get('retry-after'));
           const backoff = Number.isFinite(ra) && ra > 0 ? ra * 1000 : 400 * Math.pow(2, attempt - 1);
           stats.retries++;
-          console.warn(`[llm] ${purpose} ${r.status} → ${backoff}ms 후 재시도 (${attempt}/${MAX_ATTEMPTS - 1})`);
+          console.warn(`[llm] ${purpose} ${r.status} → ${backoff}ms 후 재시도 (${attempt}/${cfg.maxAttempts - 1})`);
           await sleep(Math.min(backoff, 8_000));
           continue;
         }
@@ -374,9 +379,9 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
       // 조각을 이미 화면에 흘렸으면 다시 보내지 않는다 — 같은 글이 두 번 흐른다.
       if (err.streamed) break;
       const timedOut = err.name === 'TimeoutError' || /abort/i.test(lastMessage);
-      if (timedOut && attempt < MAX_ATTEMPTS) {
+      if (timedOut && attempt < cfg.maxAttempts) {
         stats.retries++;
-        console.warn(`[llm] ${purpose} 타임아웃(${cfg.timeoutMs}ms) → 재시도 (${attempt}/${MAX_ATTEMPTS - 1})`);
+        console.warn(`[llm] ${purpose} 타임아웃(${cfg.timeoutMs}ms) → 재시도 (${attempt}/${cfg.maxAttempts - 1})`);
         continue;
       }
       break;
@@ -384,11 +389,12 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
   }
 
   const ms = Date.now() - started;
+  if (cfg.sensitive) lastMessage = '(내용 숨김)';
   stats.failed++; stats.fallback++; stats.total_ms += ms;
   bump(purpose, 'failed'); bump(purpose, 'ms', ms);
   stats.last_error = { at: new Date().toISOString(), purpose, status: lastStatus, message: lastMessage.slice(0, 200) };
   console.warn(`[llm] ${purpose} 실패 (${lastStatus || 'exception'}): ${lastMessage.slice(0, 200)}`);
-  return { content: fallback, tool_calls: [], input_tokens: 0, output_tokens: 0, fallback: true, model: cfg.model, ms, attempts: MAX_ATTEMPTS, truncated: capped.truncated };
+  return { content: fallback, tool_calls: [], input_tokens: 0, output_tokens: 0, fallback: true, model: cfg.model, ms, attempts: cfg.maxAttempts, truncated: capped.truncated };
 }
 
 /**

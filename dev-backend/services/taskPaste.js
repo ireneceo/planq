@@ -61,27 +61,25 @@ function assigneeFrom(text, members) {
   return { id, name: members.find((m) => m.user_id === id)?.name || null };
 }
 
-async function planFromPaste({ text, businessId, userId, members, todayLocal, language }) {
+/**
+ * 붙여 넣은 글 → 부탁 목록. DB 를 보지 않는 순수 부분 — 로그인한 화면(planFromPaste)과 공개 홈(services/homeTry)이 같이 쓴다.
+ * @returns {{ items: {title, source_excerpt, due, due_offset_days}[], failed, blocked, fallback, input_tokens, output_tokens }}
+ */
+async function readRequests({ text, todayLocal, language, ctx, purpose = PURPOSE }) {
   const input = String(text);
   const r = await callLLM({
-    ctx: { businessId }, purpose: PURPOSE, json: true, fallback: '{"tasks":[]}',
+    ctx, purpose, json: true, fallback: '{"tasks":[]}',
     messages: [{ role: 'system', content: systemPrompt(language, todayLocal) }, { role: 'user', content: input }],
   });
   let raw = [];
   let failed = !!r.fallback;
   try { raw = JSON.parse(r.content || '{}').tasks || []; }
   catch { raw = require('./aiTaskPlanner').salvageTruncatedTasks(r.content); if (!raw.length) failed = true; }
-  if (!r.fallback) {
-    try { await require('./cue_orchestrator').recordUsage(businessId, 'ai_task_create', modelFor(PURPOSE), r.input_tokens, r.output_tokens); }
-    catch (e) { console.warn('[taskPaste] recordUsage failed', e.message); }
-  }
-  const clients = await loadClients(businessId, userId);
-  const whole = await recommendClient({ text: input, clients, businessId, userId });
   const { MAX_CONFIRM_CANDIDATES } = require('./aiTaskPlanner');
-  const candidates = (Array.isArray(raw) ? raw : [])
+  const items = (Array.isArray(raw) ? raw : [])
     .filter((t) => t && typeof t === 'object' && String(t.title || '').trim())
     .slice(0, MAX_CONFIRM_CANDIDATES)
-    .map((t, idx) => {
+    .map((t) => {
       const said = String(t.source_excerpt || '').trim();
       // 모델이 고쳐 쓴 원문은 원문이 아니다 — 입력에 그대로 없으면 입력 전체를 원문으로 둔다
       const source_excerpt = said && input.includes(said) ? said.replace(CHAT_HEAD, '') : input.trim().split('\n').map((l) => l.replace(CHAT_HEAD, '')).join('\n');
@@ -89,16 +87,30 @@ async function planFromPaste({ text, businessId, userId, members, todayLocal, la
       const guess = YMD.test(String(t.due_date || '')) && !Number.isNaN(Date.parse(`${t.due_date}T00:00:00Z`)) ? String(t.due_date) : null;
       const due = spoken || guess;
       const off = due ? dayDiff(todayLocal, due) : null;
-      const c = clientInText(source_excerpt, clients) || whole;
-      const a = assigneeFrom(source_excerpt, members);
-      return {
-        idx, title: String(t.title).trim().slice(0, 200), source_excerpt,
-        due_offset_days: off !== null && off >= 0 && off <= 730 ? off : null,
-        client_id: c ? c.id : null, client_name: c ? clientName(c) : null,
-        assignee_user_id: a ? a.id : null, assignee_display_name: a ? a.name : null,
-      };
+      return { title: String(t.title).trim().slice(0, 200), source_excerpt, due, due_offset_days: off !== null && off >= 0 && off <= 730 ? off : null };
     });
-  return { mode: 'paste', candidates, fallback: failed, today: todayLocal };
+  return { items, failed, blocked: r.blocked || null, fallback: !!r.fallback, input_tokens: r.input_tokens, output_tokens: r.output_tokens };
+}
+
+async function planFromPaste({ text, businessId, userId, members, todayLocal, language }) {
+  const input = String(text);
+  const r = await readRequests({ text: input, todayLocal, language, ctx: { businessId } });
+  if (!r.fallback) {
+    try { await require('./cue_orchestrator').recordUsage(businessId, 'ai_task_create', modelFor(PURPOSE), r.input_tokens, r.output_tokens); }
+    catch (e) { console.warn('[taskPaste] recordUsage failed', e.message); }
+  }
+  const clients = await loadClients(businessId, userId);
+  const whole = await recommendClient({ text: input, clients, businessId, userId });
+  const candidates = r.items.map((t, idx) => {
+    const c = clientInText(t.source_excerpt, clients) || whole;
+    const a = assigneeFrom(t.source_excerpt, members);
+    return {
+      idx, title: t.title, source_excerpt: t.source_excerpt, due_offset_days: t.due_offset_days,
+      client_id: c ? c.id : null, client_name: c ? clientName(c) : null,
+      assignee_user_id: a ? a.id : null, assignee_display_name: a ? a.name : null,
+    };
+  });
+  return { mode: 'paste', candidates, fallback: r.failed, today: todayLocal };
 }
 
 /** 확정 전 — 후보마다 고른 고객이 이 워크스페이스 것인지. 하나라도 아니면 아무것도 만들지 않는다. */
@@ -111,4 +123,4 @@ async function clientsBelong(candidates, businessId) {
   return (await Client.count({ where: { id: nums, business_id: businessId } })) === new Set(nums).size;
 }
 
-module.exports = { planFromPaste, clientsBelong, clientInText };
+module.exports = { planFromPaste, readRequests, clientsBelong, clientInText };

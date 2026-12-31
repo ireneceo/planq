@@ -1,0 +1,10 @@
+{
+  "//": "홈 «직접 눌러 보는 칸» 공용 설정 — 서버(services/homeTry)와 화면(components/Landing/KoTry)이 같이 읽는다. openAt: 운영에서 열리는 시각(ISO). null 이면 운영에서는 화면도 주소도 닫혀 있다(개발은 늘 열림). notStored: «적은 글은 저장하지 않습니다» 를 보일지 — OpenAI 최대 30일 보관 때문에 Irene 답 전에는 false. examples: 버튼 순서, 글이 비면 버튼이 안 보인다.",
+  "openAt": null,
+  "notStored": false,
+  "examples": [
+    { "key": "agency", "text": "배너 문구 이걸로 바꿔 주세요, 금요일까지요. 아 그리고 로고도 좀 키워 주세요!" },
+    { "key": "design", "text": "" },
+    { "key": "bug", "text": "" }
+  ]
+}

@@ -73,6 +73,9 @@ const errorHandler = (err, req, res, next) => {
   let statusCode = err.statusCode || 500;
   let message = err.message || 'Internal server error';
   let code = err.code || null;
+  // 깨진 JSON — 엔진의 오류 문구(와 stack 첫 줄)에 본문 앞부분이 그대로 들어 있다. 기록·응답 어디에도 싣지 않는다(2026-12-31).
+  const badJson = err.type === 'entity.parse.failed';
+  if (badJson) message = 'Invalid JSON body';
 
   if (err.name === 'SequelizeValidationError') {
     statusCode = 400;
@@ -98,10 +101,10 @@ const errorHandler = (err, req, res, next) => {
     user_id: req.user?.id,
     business_id: req.businessId,
     err_name: err.name,
-    err_message: err.message,
+    err_message: badJson ? message : err.message,
   };
   if (statusCode >= 500) {
-    logger.error({ ...logPayload, stack: err.stack }, 'unhandled error');
+    logger.error({ ...logPayload, stack: badJson ? undefined : err.stack }, 'unhandled error');
   } else {
     logger.warn(logPayload, 'request error');
   }

@@ -3212,6 +3212,42 @@
       "note": "30-day free trial on team plans · Clients don’t need to sign up",
       "shotAlt": "PlanQ task list for one client — assignee and due date on each task, overdue work at the top"
     },
+    "try": {
+      "title": "Paste a request you got recently",
+      "desc": "No sign-up needed.",
+      "notStored": "We do not store what you write.",
+      "button": "Turn it into tasks",
+      "examples": {
+        "agency": "Agency request",
+        "design": "Design change",
+        "bug": "Bug report"
+      },
+      "count": "{{n}} tasks",
+      "ask": "Ask the client for a deadline",
+      "today": "by today",
+      "weekday": [
+        "by Sunday",
+        "by Monday",
+        "by Tuesday",
+        "by Wednesday",
+        "by Thursday",
+        "by Friday",
+        "by Saturday"
+      ],
+      "date": "by {{m}}/{{d}}",
+      "sample": [
+        {
+          "title": "Replace banner copy",
+          "who": "Designer",
+          "due": "by Friday"
+        },
+        {
+          "title": "Make the logo bigger"
+        }
+      ],
+      "after": "A request only one person knew about is now visible to the whole team.",
+      "cta": "Start with one client"
+    },
     "scenes": {
       "title": "Did this happen again this week?",
       "items": [

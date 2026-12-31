@@ -794,6 +794,7 @@ app.use('/api', require('./routes/signature_round'));
 // 받는 쪽 «수정 요청·거절» — /api/sign/:token/reject (2026-10-22 signatures.js 에서 분리, 꼬리 경로 고유)
 app.use('/api', require('./routes/signature_reject'));
 app.use('/api/inquiries', require('./routes/inquiries'));
+app.use('/api/home-try', require('./routes/home_try'));   // 한국어 홈 «직접 눌러 보는 칸» — 공개 · AI (docs/HOME_TRY_DESIGN.md)
 app.use('/api/diagnosis', require('./routes/diagnosis'));   // #426 무료 업무체계 자가진단 — 공개 제출 + 관리자 통계
 app.use('/api/onboarding-events', require('./routes/stuck').events);   // 첫날 기록 (docs/FIRST_DAY_DESIGN.md §8)
 app.use('/api/stuck', require('./routes/stuck').stuck);                // «여기서 막히셨나요?» §7

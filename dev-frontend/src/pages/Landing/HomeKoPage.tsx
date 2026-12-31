@@ -1,7 +1,7 @@
 // 한국어 홈 — 고객이 겪는 장면 중심 (2026-12-30 · 문구 원본 = Irene 최종본 2026-12-29 · docs/HOME_SCENE_DESIGN.md).
 //   ★ 문구(landing.json homeKo)는 글자 그대로다 — 방에서 새로 짓거나 다듬지 않는다.
 //   ★ 맨 아래 서비스 소개·Google Calendar 문장과 개인정보처리방침 링크는 Google 앱 심사가 홈에서 보는 것이다 — 지우지 않는다.
-//   첫 화면 바로 아래는 «직접 눌러 보는 칸» 자리다(2단계 — 서버와 같이 들어온다).
+//   첫 화면 바로 아래는 «직접 눌러 보는 칸»(KoTry · docs/HOME_TRY_DESIGN.md) — 운영에서는 openAt 전까지 안 보인다.
 import styled, { keyframes } from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
@@ -9,6 +9,7 @@ import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import { HeroStage, darkRevealCss, useDarkReveal } from '../../components/Landing/homeMotion';
 import { FillCta, CtaSecondary } from '../../components/Landing/homeParts';
 import { KoScenes, KoWhat, KoStart, KoProfit, KoExamples, KoOwnCase, KoStories, KoFaq, KoMaker } from '../../components/Landing/homeKoSections';
+import { KoTry } from '../../components/Landing/KoTry';
 import NotionMove from '../../components/Landing/NotionMove';
 import { START_CALL_URL } from '../../config/startCall';
 import { LT } from '../../components/Landing/landingType';
@@ -40,6 +41,7 @@ const HomeKoPage: React.FC = () => {
         </HeroStage>
       </Hero>
 
+      <KoTry />
       <KoScenes />
       <KoWhat />
       <KoStart />

@@ -183,6 +183,9 @@ const sqlInjectionPatterns = [
 
 const SECRET_VALUE_PATH = /^\/api\/conversations\/\d+\/\d+\/secret-messages\/?$/;
 
+// 홈 «직접 눌러 보는 칸»(2026-12-31 · docs/HOME_TRY_DESIGN.md) — 방문자 글을 남기지 않기로 했다. 여기서 걸리면 앞 50자가 로그에 남는다. DB 에 안 들어가는 값이다.
+const HOME_TRY_PATH = /^\/api\/home-try\/?$/i;
+
 const sqlInjectionProtection = (req, res, next) => {
   const checkValue = (value, path) => {
     if (typeof value === 'string') {
@@ -208,9 +211,11 @@ const sqlInjectionProtection = (req, res, next) => {
   // 채팅 비밀값(2026-12-17 · docs/CHAT_SECRET_MESSAGE_DESIGN.md Fable FIX 1) — 비밀번호는 «' or '» 같은 모양일 수 있고,
   //   여기서 걸리면 값 앞 50자가 로그에 평문으로 남는다. 그 값은 DB 에 바인딩·암호화로만 들어가므로 이 검사에서 뺀다(다른 칸은 그대로 본다).
   const secretValueExempt = req.method === 'POST' && SECRET_VALUE_PATH.test(req.path || req.originalUrl || '');
+  const homeTryExempt = req.method === 'POST' && HOME_TRY_PATH.test(req.path || '');
   if (req.body && typeof req.body === 'object') {
     for (const [key, value] of Object.entries(req.body)) {
       if (secretValueExempt && key === 'value') continue;
+      if (homeTryExempt && key === 'text') continue;
       if (checkValue(value, `body.${key}`)) {
         return res.status(400).json({
           success: false,

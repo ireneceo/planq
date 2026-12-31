@@ -2,7 +2,7 @@
 //   대조군: HS_CONTROL=1 — 상담 단추 주소를 바꾸고 · Google 심사 문장을 가리고 · «예시» 표시 하나를 지우면 빨강 3개가 나와야 한다.
 const { BASE } = require('./browser');
 
-const ORDER = ['home-hero', 'home-scenes', 'home-what', 'home-steps', 'home-profit', 'home-examples', 'home-own-case', 'home-faq', 'home-maker', 'home-final-cta', 'home-purpose'];
+const ORDER = ['home-hero', 'home-try', 'home-scenes', 'home-what', 'home-steps', 'home-profit', 'home-examples', 'home-own-case', 'home-faq', 'home-maker', 'home-final-cta', 'home-purpose'];
 const LINKS = {
   'home-hero-start': '/register', 'home-hero-call': '/start-call', 'home-steps-start': '/register', 'home-final-start': '/register',
   'home-call-link': '/start-call', 'home-pricing-link': '/pricing', 'home-about-link': '/about', 'home-privacy-link': '/privacy',
@@ -52,10 +52,45 @@ async function checkHome(browser, ok, [w, h]) {
         broken: [...document.querySelectorAll('[data-testid^="home-"] img')].filter((i) => !i.naturalWidth).map((i) => i.src), over: document.documentElement.scrollWidth - innerWidth,
       };
     }, ORDER, LINKS, BANNED).catch((e) => ({ err: e.message }));
-    ok(`${tag} 구역 11개 순서 · 글자·그림이 다 보임 · 넘침 0 · 글자 열쇠 0 · 안 쓰는 말 0`, !s.err && !s.missing.length && !s.unseen.length && s.order && s.over <= 0 && !s.raw && !s.banned.length && !s.broken.length && s.hero === (w < 768 ? 'team-tasks-m.webp' : 'team-tasks.webp'), s);
+    ok(`${tag} 구역 12개 순서 · 글자·그림이 다 보임 · 넘침 0 · 글자 열쇠 0 · 안 쓰는 말 0`, !s.err && !s.missing.length && !s.unseen.length && s.order && s.over <= 0 && !s.raw && !s.banned.length && !s.broken.length && s.hero === (w < 768 ? 'team-tasks-m.webp' : 'team-tasks.webp'), s);
     ok(`${tag} 단추 8곳 도착 주소`, !s.err && !s.badLinks.length, s.badLinks || s.err);
     ok(`${tag} «예시» 카드 3장에 모두 표시 · 고객 이야기는 숨김 · 심사 문장 있음`, s.examples === 3 && s.unmarked === 0 && !s.hidden && s.purpose, s);
     if (process.env.HS_SHOT) { await page.evaluate(() => { document.querySelectorAll('[data-testid="home-faq"] details').forEach((d) => { d.open = false; }); scrollTo(0, 0); }); await sleep(300); await page.screenshot({ path: `${process.env.HS_SHOT}/after-home-${w}-top.png` }); /* fullPage 는 폭을 잠깐 바꿔 폰 그림이 찍힌다 — 창을 길게 늘려 찍는다 */ await page.setViewport({ width: w, height: await page.evaluate(() => document.documentElement.scrollHeight), isMobile: w < 900, hasTouch: w < 900 }); await sleep(1200); await page.screenshot({ path: `${process.env.HS_SHOT}/after-home-${w}-full.png` }); }
+  } catch (e) { ok(`${tag} 오류`, false, e.message); } finally { await ctx.close(); }
+}
+
+/** 직접 눌러 보는 칸 — 실제 결과 · 한도/실패 때 «예시» · 나가는 요청 하나 · 브라우저에 안 남김 (docs/HOME_TRY_DESIGN.md)
+ *   폭 하나(1440)만 진짜 서버를 부르고(예시 글이라 하루 한 번만 AI), 나머지는 답을 가로챈다 — 공개 주소라 분당 3번이 한도다. */
+async function checkTry(browser, ok, [w, h], real) {
+  const tag = `${w}px 눌러 보는 칸`; const mark = '표식원문배너'; const { ctx, page } = await openKo(browser, w, h, '/');
+  try {
+    let reply = null; const out = [];
+    page.removeAllListeners('request');
+    page.on('request', (r) => {
+      if (/landing-visits/.test(r.url())) return r.abort();
+      if (r.method() !== 'GET') out.push([new URL(r.url()).pathname, r.postData() || '']);
+      if (/\/api\/home-try/.test(r.url()) && !real) return reply === 'cut' ? r.abort() : r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: reply }) });
+      return r.continue();
+    });
+    const go = async () => { await page.click('[data-testid="home-try-go"]'); await page.waitForSelector('[data-testid="home-try-count"]', { timeout: 20000 }); return page.evaluate(() => { const q = (i) => document.querySelector(`[data-testid="${i}"]`); const b = q('home-try-out'); b.scrollIntoView({ block: 'center', behavior: 'instant' }); const seen = [...b.querySelectorAll('p,a')].every((e) => { const r = e.getBoundingClientRect(); const x = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.width > 10 && !!x && (x === e || e.contains(x)); }); return { ex: !!q('home-try-example'), count: q('home-try-count').innerText, rows: [...document.querySelectorAll('[data-testid="home-try-task"]')].map((e) => e.innerText.split('\n').filter(Boolean)), after: b.innerText.includes('받은 사람만 알던 부탁이, 이제 팀 모두에게 보입니다.'), cta: q('home-try-start').getAttribute('href').replace(/\/$/, ''), seen, over: document.documentElement.scrollWidth - innerWidth }; }); };
+    await page.waitForSelector('[data-testid="home-try-input"]'); await page.$eval('[data-testid="home-try"]', (e) => e.scrollIntoView()); await sleep(1000);
+    const first = await page.evaluate(() => { const i = document.querySelector('[data-testid="home-try-input"]'); return { v: i.value, name: i.getAttribute('name'), form: !!i.closest('form'), fs: parseFloat(getComputedStyle(i).fontSize), said: document.querySelector('[data-testid="home-try"]').innerText }; });
+    ok(`${tag} 예시 글·단추가 있고 폼·이름 없음 · 글자 16px 이상(폰 확대 방지)`, first.v === '배너 문구 이걸로 바꿔 주세요, 금요일까지요. 아 그리고 로고도 좀 키워 주세요!' && !first.name && !first.form && first.fs >= 16 && first.said.includes('최근에 받은 부탁, 여기에 붙여 넣어 보세요') && first.said.includes('할 일로 바꿔 보기'), first);
+    if (real) {
+      const r = await go(); ok(`${tag} 예시 글 — 진짜 서버의 결과(«예시» 표시 없음) 할 일 2개`, !r.ex && r.count === '할 일 2개' && r.rows.length === 2 && /금요일까지|오늘까지/.test(r.rows[0][1]) && r.rows[1][1] === '언제까지인지 고객에게 물어보기' && r.after && r.cta === '/register' && r.seen && r.over <= 0, r);
+    } else {
+      await page.click('[data-testid="home-try-input"]', { clickCount: 3 }); await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control'); await page.type('[data-testid="home-try-input"]', mark);
+      reply = { tasks: [{ title: '메뉴판 고치기', due_date: '2027-03-15', due_in: 40 }] }; const a = await go();
+      ok(`${tag} 고친 글 — 받은 결과 그대로 · 마감 글자`, !a.ex && a.count === '할 일 1개' && a.rows[0].join('|') === '메뉴판 고치기|3월 15일까지' && a.seen && a.over <= 0, a);
+      const sample = '배너 문구 교체|디자이너, 금요일까지|로고 크게|언제까지인지 고객에게 물어보기';
+      reply = { example: true, reason: 'limit' }; const b = await go(); ok(`${tag} 한도 — «예시» 표시와 준비된 결과`, b.ex && b.count === '할 일 2개' && b.rows.flat().join('|') === sample && b.seen && b.over <= 0, b);
+      reply = 'cut'; const c = await go(); ok(`${tag} 연결 실패 — 같은 «예시»`, c.ex && c.rows.flat().join('|') === sample, c);
+      reply = { tasks: [] }; const d = await go(); ok(`${tag} 부탁이 없는 글 — 할 일 0개(예시 아님)`, !d.ex && d.count === '할 일 0개' && !d.after, d);
+      const kept = await page.evaluate((m) => ({ ls: JSON.stringify({ ...localStorage }).includes(m), ss: JSON.stringify({ ...sessionStorage }).includes(m), url: decodeURIComponent(location.href).includes(m), ck: document.cookie.includes(m) }), mark);
+      const leak = out.filter(([p, body]) => p !== '/api/home-try' && decodeURIComponent(body.replace(/%(?![0-9a-f]{2})/gi, '%25')).includes(mark));
+      ok(`${tag} 적은 글은 /api/home-try 한 곳으로만 · 브라우저에 안 남음`, out.filter(([p, body]) => p === '/api/home-try' && body.includes(mark)).length === 4 && !leak.length && !Object.values(kept).some(Boolean), { kept, leak, n: out.length });
+    }
+    if (process.env.HS_SHOT) { if (!real) { reply = { tasks: [{ title: '배너 문구 교체', due_date: '2027-01-01', due_in: 1 }, { title: '로고 크게', due_date: null, due_in: null }] }; await page.evaluate(() => document.querySelector('[data-testid="home-try-ex-agency"]').click()); await sleep(200); await go(); } await page.addStyleTag({ content: 'html{scroll-behavior:auto !important}' }); await page.$eval('[data-testid="home-try"]', (e) => e.scrollIntoView({ behavior: 'instant' })); await sleep(1200); await (await page.$('[data-testid="home-try"]')).screenshot({ path: `${process.env.HS_SHOT}/home-try-${w}.png` }); }
   } catch (e) { ok(`${tag} 오류`, false, e.message); } finally { await ctx.close(); }
 }
 
@@ -86,6 +121,7 @@ async function checkFeatures(browser, ok, [w, h]) {
 
 exports.checkKo = (browser, ok) => Promise.all([
   ...[[375, 812], [820, 1180], [1440, 900]].map((v) => checkHome(browser, ok, v)),
+  ...[[375, 812], [820, 1180]].map((v) => checkTry(browser, ok, v, false)), checkTry(browser, ok, [1440, 900], true),
   checkTitle(browser, ok).catch((e) => ok('제목 검사 오류', false, e.message)),
   ...[[375, 812], [1440, 900]].map((v) => checkFeatures(browser, ok, v)),
 ]);

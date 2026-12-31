@@ -4,7 +4,7 @@
 const EXACT = {
   task_estimate: 'task', task_extract: 'task', task_plan: 'task', cue_task: 'task', brief: 'task', report: 'task',
   cue_reply: 'chat', chat_compose: 'chat', translation: 'chat', translation_long: 'chat',
-  admin_reply: 'platform', social_draft: 'platform', social_draft_check: 'platform', video_youtube_meta: 'platform', wiki_cluster: 'platform', alert: 'platform', release_note: 'platform', thinking_studio_bench: 'platform',
+  home_try: 'platform', admin_reply: 'platform', social_draft: 'platform', social_draft_check: 'platform', video_youtube_meta: 'platform', wiki_cluster: 'platform', alert: 'platform', release_note: 'platform', thinking_studio_bench: 'platform',
   doc_edit: 'doc', invoice_draft: 'bill', bizreg_read: 'bill',
   kb_answer: 'knowledge', kb_tags: 'knowledge', kb_extract: 'knowledge', kb_help: 'knowledge', embed: 'knowledge', cue_learn: 'knowledge',
   sale_extract: 'client', sale_summary: 'client', card_read: 'client',

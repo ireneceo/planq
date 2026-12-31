@@ -115,3 +115,8 @@ seo-pages.json 의 `sectionsKo` 는 한국어 화면의 구역이 영어와 다�
 - 카드를 더하거나 문구를 바꾸면 `dev-backend/scripts/check-details-cards.js` 와 `docs/marketing/DETAIL_FEATURES_2026-12-30.md` 를 같이 고친다. 해 보기 전에 «됨» 이라고 적지 않는다.
 - `app` 은 카드가 말한 자리가 바로 열리는 주소만. 메뉴 첫 화면이면 비운다(단추가 빠진다).
 - 목록이 바뀌면 HOME_DETAIL_IDS · `config/featureHighlights.js` · `check-wiki-freshness.js` LANDING_AREAS · seo-pages.json · llms.txt 를 같이 맞춘다.
+
+## 홈 «직접 눌러 보는 칸» — 공개 AI 주소 (2026-12-31 · D148 · `docs/HOME_TRY_DESIGN.md`)
+- 방문자가 적은 글은 우리 쪽 어디에도 안 남긴다. 이 길에 로그·오류 문구·집계를 더할 때 글(또는 `err.message`)을 넣지 않는다. 새 비회원 AI 용도는 `llm.js` `sensitive: true`.
+- 여닫기·예시 글·«저장하지 않습니다» 표시는 `dev-backend/config/homeTry.json` 한 곳(서버·화면 공용 → 바뀌면 --skip-build 금지).
+- 실제 결과에 직무·담당을 짐작해 붙이지 않는다. 준비된 결과에는 늘 «예시» 를 적는다. 검사 `node dev-backend/scripts/check-home-try.js`.

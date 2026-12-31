@@ -22,7 +22,7 @@ const useList = <T,>(key: string): T[] => {
   return Array.isArray(v) ? (v as T[]) : [];
 };
 
-const Head: React.FC<{ title: string; desc?: string; light?: boolean }> = ({ title, desc, light }) => (
+export const Head: React.FC<{ title: string; desc?: string; light?: boolean }> = ({ title, desc, light }) => (
   <>
     <Reveal as="h2"><Title as="span" $light={light}>{title}</Title></Reveal>
     {desc && <Reveal as="p"><Desc as="span" $teal={light}>{desc}</Desc></Reveal>}
@@ -206,7 +206,7 @@ export function KoMaker() {
 }
 
 // ─── styled ───
-const Part = styled(Section)`
+export const Part = styled(Section)`
   padding: 104px 24px;
   @media (max-width: 768px) { padding: 64px 20px; }
 `;
@@ -254,7 +254,7 @@ const Cards = styled.div`
 `;
 const Card = styled.article`min-width: 0; padding: 26px 24px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E2E8F0; @media (max-width: 640px) { padding: 20px; }`;
 const CardHead = styled.div`display: flex; align-items: center; gap: 10px; flex-wrap: wrap;`;
-const Badge = styled.span`flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; background: #F1F5F9; color: #475569; ${LT.small} font-weight: 700;`;
+export const Badge = styled.span`flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; background: #F1F5F9; color: #475569; ${LT.small} font-weight: 700;`;
 const CardWho = styled.h3`margin: 0; ${LT.card} font-weight: 700; line-height: 1.45; color: #0F172A; word-break: keep-all;`;
 const Dl = styled.dl`
   margin: 18px 0 0; display: flex; flex-direction: column; gap: 14px;
