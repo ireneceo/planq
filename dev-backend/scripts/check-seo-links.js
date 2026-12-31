@@ -52,6 +52,8 @@ const ok = (name, cond, note = '') => { if (!cond) fail += 1; console.log(`${con
       ok(`${pre}/compare/ — 낱장 ${slugs.length}개 링크(화면 목록과 같다)`, slugs.length === 7 && own.length === 7 && slugs.every(([s]) => own.includes(`${pre}/compare/${s}/`)), own.length);
       const g = graph(h); const c = g.find((x) => x['@type'] === 'CollectionPage'); const T = JSON.parse(read(`locales/${l}/landing.json`));
       ok(`${pre}/compare/ — 목록 구조화 데이터 7 · 경로`, c && c.mainEntity.itemListElement.length === 7 && g.some((x) => x['@type'] === 'BreadcrumbList'));
+      const want = (pre ? [...slugs.slice(3), ...slugs.slice(0, 3)] : slugs).map(([s]) => `${pre}/compare/${s}/`);   // 화면 순서(compareLinks.ts: 국내 3 → 해외 4)
+      ok(`${pre}/compare/ — 화면과 같은 순서(${pre ? '해외' : '국내'} 먼저)`, own.join() === want.join(), own[0]);
       ok(`${pre}/compare/ — 이름·한 줄 빈칸 0`, slugs.every(([, k]) => T.comparePages[k].short && T.compareHub.leads[k]));
       ok(`${pre} 비교 낱장 — 경로가 모음을 거친다`, slugs.every(([s]) => { const b = graph(read(file(`${pre}/compare/${s}/`))).find((x) => x['@type'] === 'BreadcrumbList'); return b.itemListElement.length === 3 && b.itemListElement[1].item === `https://planq.kr${pre}/compare/`; }));
     }

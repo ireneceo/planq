@@ -41,10 +41,15 @@ function forFeatures(landing, pages, pre = '') {
   return Object.entries(cfg.features).flatMap(([f, v]) => [...(v.article ? [m.article(v.article)] : []), m.guide(f, v.guide)]);
 }
 
-/** 비교 모음(/compare/) 본문 — 화면과 같은 이름·한 줄 */
-const compareList = (landing, pages, pre = '') => (pages || []).filter((p) => /^\/compare\/[^/]+\/$/.test(p.path)).map((p) => {
-  const key = compareKey(pages, p.path);
-  return { tag: 'a', href: `${pre}${p.path}`, text: landing.comparePages?.[key]?.short || p.title.ko, sub: landing.compareHub?.leads?.[key] || '' };
-});
+/** 비교 모음(/compare/) 본문 — 화면(compareLinks.ts)과 같은 이름·한 줄·순서(한국어는 국내 먼저, 영어는 해외 먼저). 순서표에 없는 새 글은 맨 뒤 */
+const compareList = (landing, pages, pre = '') => {
+  const { kr, global } = cfg.compareOrder;
+  const order = pre ? [...global, ...kr] : [...kr, ...global];
+  const at = (p) => { const i = order.indexOf(p.path.split('/')[2]); return i < 0 ? order.length : i; };
+  return (pages || []).filter((p) => /^\/compare\/[^/]+\/$/.test(p.path)).sort((a, b) => at(a) - at(b)).map((p) => {
+    const key = compareKey(pages, p.path);
+    return { tag: 'a', href: `${pre}${p.path}`, text: landing.comparePages?.[key]?.short || p.title.ko, sub: landing.compareHub?.leads?.[key] || '' };
+  });
+};
 
 module.exports = { compareList, sortInsights, forArticle, forGuide, forFeatures };

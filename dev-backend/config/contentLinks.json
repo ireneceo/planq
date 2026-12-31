@@ -1,6 +1,10 @@
 {
   "_comment": "공개 페이지끼리 이어 주는 링크 정본 — 화면(dev-frontend/src/components/Landing/RelatedLinks.tsx)과 검색용 HTML(services/contentLinks.js)이 같이 읽는다. 글자는 landing.json relatedLinks. 바꾸면 프론트 빌드가 필요하다(--skip-build 금지). 까닭: docs/seo/multisite-2026-12-28/02-PLANQ-FIX-PLAN.md 2-5",
   "insightsFirst": ["agency-workflow", "dev-agency-workflow", "consulting-workflow", "production-studio-workflow", "scattered-client-requests", "too-many-tools", "project-profitability", "meeting-notes-to-tasks"],
+  "compareOrder": {
+    "kr": ["client-work-tools-for-agencies", "daouoffice-free-plan-alternatives", "planq-vs-naver-works"],
+    "global": ["planq-vs-honeybook", "planq-vs-dubsado", "planq-vs-bonsai", "honeybook-alternatives"]
+  },
   "articles": {
     "agency-workflow": { "feature": "q-task", "compare": "client-work-tools-for-agencies" },
     "dev-agency-workflow": { "feature": "q-bill", "compare": "client-work-tools-for-agencies" },
