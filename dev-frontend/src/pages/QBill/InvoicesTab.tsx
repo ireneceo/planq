@@ -145,7 +145,8 @@ export default function InvoicesTab() {
         );
       });
     }
-    return list.sort((a, b) => (b.issued_at || b.created_at).localeCompare(a.issued_at || a.created_at));
+    // 발행일은 날짜라 같은 날이면 값이 같다 → id 로 가른다
+    return list.sort((a, b) => (b.issued_at || b.created_at).localeCompare(a.issued_at || a.created_at) || b.id - a.id);
   }, [query, filter, invoices]);
 
   const openDetail = useCallback((id: number) => {

@@ -1,3 +1,7 @@
+### ✅ 청구서 발행일 — 한국 새벽 발송분이 하루 이르던 것 (방 908ec419 · 2026-12-31 · [Opus] 구현 · [Fable] 설계 READY-WITH-FIXES, 완료 재검증 불필요 판정) — 운영 반영: 다음 배포 때
+- 저장 한 곳 services/invoiceIssuedAt(워크스페이스 날짜 12:00Z) · 통계 «오늘» services/statsPeriod · 검사 scripts/checks/issued-day.js 65/65 · 규칙 rules/qbill.md · 설계 docs/INVOICE_DATE_EDIT_DESIGN.md 끝 절
+- 운영 옛 새벽분 2건(id 2·3)은 일부러 안 고침(완납·세금계산서 발행, 달 안 바뀜). 배포 뒤 그 두 값이 그대로인지 읽기로만 확인. 확인용 청구서 dev 35914(ws 6)
+
 ### ✅ 묶음 검증 5건 통과 (방 4f513073 · 2026-12-30 23:15Z · [Opus] · Fable 미검증(자체 검증))
 - 기준 커밋 ae712eaaa · 이 방 고침: 297bae5cc(도움말 «?») c9269ef4f(검사 대기) 3628208e9(Q talk 배지) ae712eaaa(공개 페이지 뒤로 가기)
 - 순찰은 41e1065d5(계정 보안 1단계 포함) 빌드에서 이어 돌림 — 그 3개 커밋 자체는 이 방이 검토하지 않음
