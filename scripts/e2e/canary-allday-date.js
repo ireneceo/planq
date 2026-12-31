@@ -185,7 +185,9 @@ async function run() {
         } finally { await browser.close(); }
       }
     }
-    const vals = Object.values(drawerTexts);
+    // 화면은 그 시간대의 «올해» 면 연도를 뺀다(utils/dateFormat) — 연말연시엔 서울만 이미 새해라 «2026년 10월 20일» 과 «10월 20일» 로 갈린다(2027-01-01 헛빨강).
+    //   같은 해 표기만 맞춘다: 다른 연도가 보이거나 월·일·요일이 다르면 그대로 빨강.
+    const vals = Object.values(drawerTexts).map((v) => v && v.replace(/^2026년 /, ''));
     results.push({ name: 'drawer-date', fail: vals.length === TZS.length && vals.every((v) => v && v === vals[0]) ? 0 : 1, hasCanary: true, details: [JSON.stringify(drawerTexts)] });
   } finally {
     try {
