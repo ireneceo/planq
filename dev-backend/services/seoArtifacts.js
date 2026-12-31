@@ -20,6 +20,7 @@ const HelpArticle = require('../models/HelpArticle');
 const { BLOG_WHERE, WIKI_PUBLIC_WHERE } = require('./publicContent');
 const { insightOgImageUrl } = require('./ogSources');
 const seoFeeds = require('./seoFeeds');
+const links = require('./contentLinks');
 
 const MANIFEST = '.seo-generated.json';
 
@@ -164,10 +165,12 @@ function renderPage(template, p) {
     h = h.replace('</head>', `    <script type="application/ld+json">${ld}</script>\n  </head>`);
   }
   const navHtml = `<nav>${(p.nav || []).map((l) => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join(' · ')}</nav>`;
+  // 이어서 보기 — 화면의 RelatedLinks 와 같은 링크. <nav> 라 본문 지문(IndexNow·lastmod)에는 안 들어간다
+  const relHtml = p.related && p.related.length ? `<nav aria-label="related">${p.related.map((l) => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join(' · ')}</nav>` : null;
   const body = [
     `<h1>${esc(p.h1 || p.title)}</h1>`,
     ...(p.paragraphs || []).map((t) => `<p>${esc(t)}</p>`),
-    navHtml,
+    ...(relHtml ? [relHtml] : []), navHtml,
   ].join('\n      ');
   // ★ 2026-12-08 — <body> 안의 noscript 만 바꾼다. 머리(<head>)에 글꼴용 <noscript><link…> 가 먼저 있어
   //   종전 정규식(첫 noscript)이 그것을 페이지 요약으로 덮고, 본문의 «홈 한국어 요약»은 모든 페이지(/en/ 포함)에 남았다.
@@ -184,7 +187,7 @@ function renderPage(template, p) {
     `<h1>${esc(p.h1 || p.title)}</h1>`,
     ...blocks.map((b) => (b.tag === 'a' ? `<p><a href="${esc(b.href)}">${esc(b.text)}</a>${b.sub ? ` — ${esc(b.sub)}` : ''}</p>`
       : b.tag === 'li' ? `<ul><li>${esc(b.text)}</li></ul>` : `<${b.tag}>${esc(b.text)}</${b.tag}>`)),
-    navHtml,
+    ...(relHtml ? [relHtml] : []), navHtml,
   ].join('\n        ');
   const SR = 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0';
   h = h.replace(/<div id="root"><\/div>/, `<div id="root"><main id="seo-prerender" style="${SR}">\n        ${rich}\n      </main></div>`);
@@ -248,21 +251,23 @@ async function entityGraph(origin, cfg) {
   } catch (e) { console.warn('[seo-artifacts] channels', e.message); }
   const orgSameAs = [...sameAs, ...channels];   // 채널은 운영사(Organization)에만 — 앱(SoftwareApplication)은 앱스토어 주소만
   const def = (cfg.definition && cfg.definition.ko) || null;
+  const dis = (l) => (cfg.disambiguation && cfg.disambiguation[l] ? { disambiguatingDescription: cfg.disambiguation[l] } : {});
+  const feats = (l) => (cfg.featureList && cfg.featureList[l] ? { featureList: cfg.featureList[l] } : {});
   const org = {
     '@type': 'Organization', '@id': `${origin}/#org`, name: 'PlanQ', alternateName: ['플랜큐', 'PlanQ 업무관리'],
     url: origin, logo: `${origin}/icon-512.png`,
     ...(v('legal_entity') ? { legalName: v('legal_entity') } : {}),
-    ...(def ? { description: def } : {}),
+    ...(def ? { description: def } : {}), ...dis('ko'),
     ...(v('company_email') ? { email: v('company_email') } : {}),
     ...(v('company_phone') ? { telephone: v('company_phone') } : {}),
-    // 나라를 글자로 박지 않는다 — 운영사(법인) 주소가 정본(platform_settings). 'KR' 고정이 해외 법인 표기와 어긋났다(A6).
-    ...(v('company_address') ? { address: { '@type': 'PostalAddress', streetAddress: v('company_address') } } : {}),
+    // 나라는 주소가 한글(한국 주소)일 때만 KR 을 붙인다. 무조건 박지 않는다 — 운영사(법인) 주소가 정본(platform_settings). 'KR' 고정이 해외 법인 표기와 어긋났다(A6).
+    ...(v('company_address') ? { address: { '@type': 'PostalAddress', streetAddress: v('company_address'), ...(/[가-힣]/.test(v('company_address')) ? { addressCountry: 'KR' } : {}) } } : {}),
     ...(orgSameAs.length ? { sameAs: orgSameAs } : {}),
   };
   const app = {
     '@type': 'SoftwareApplication', '@id': `${origin}/#app`, name: 'PlanQ', alternateName: '플랜큐',
     applicationCategory: 'BusinessApplication', operatingSystem: 'Web, iOS, Android', url: origin,
-    ...(def ? { description: def } : {}),
+    ...(def ? { description: def } : {}), ...dis('ko'), ...feats('ko'),
     publisher: { '@id': `${origin}/#org` }, inLanguage: ['ko', 'en'],
     // 한국어 페이지 요금 — 영어판(USD)과 같은 방식으로 config/plans.js KRW 한 곳에서 만든다(2026-12-21 SEO 점검 —
     //   전에는 «무료 체험 0원» 한 줄뿐이라 AI 답·검색이 한국 요금을 구조로 읽을 근거가 없었다).
@@ -275,17 +280,30 @@ async function entityGraph(origin, cfg) {
   const defEn = (cfg.definition && cfg.definition.en) || null;
   const appEn = {
     ...app,
-    ...(defEn ? { description: defEn } : {}),
+    ...(defEn ? { description: defEn } : {}), ...dis('en'), ...feats('en'),
     // 요금표와 같은 숫자 — config/plans.js USD 한 곳에서 만든다(글자로 적으면 요금표와 갈라진다 · 2026-12-09 Fable B).
     offers: planOffers('USD'),
   };
   // 영어 페이지의 운영사 설명은 영어로 — 같은 @id, 설명만 바꾼다(141 영어 페이지가 한국어 설명을 싣던 것 · A6).
-  const orgEn = { ...org, ...(defEn ? { description: defEn } : {}) };
+  const orgEn = { ...org, ...(defEn ? { description: defEn } : {}), ...dis('en') };
   return { org, orgEn, app, appEn, site };
 }
 
 /** 영어 페이지를 만드는 공개 페이지 — 문구가 영어로 다 있는 것만(약관은 한국어 글이라 제외).
  *  2026-12-08 — 인사이트·도움말 목록도 영어로 연다(글마다 title_en·body_en 이 있다 · 영어 글은 seoArtifactsEn). */
+/** 비교 모음(/compare/) — 목록 페이지 + 낱장 목록 */
+const compareLd = (origin, landing, pages, pre, page) => ({
+  ...page, '@type': 'CollectionPage',
+  mainEntity: { '@type': 'ItemList', itemListElement: links.compareList(landing, pages, pre).map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.text, url: origin + c.href })) },
+});
+/** 정적 페이지의 경로 — 비교 낱장은 모음을 거친다 */
+const trailOf = (cfg, p, lang) => {
+  const pre = lang === 'en' ? '/en' : '';
+  const name = (x) => (lang === 'en' ? (x.h1 && x.h1.en) || x.title.en : x.label || x.title.ko);
+  const hub = /^\/compare\/[^/]+\/$/.test(p.path) ? cfg.pages.find((x) => x.path === '/compare/') : null;
+  return [{ name: 'PlanQ', path: `${pre}/` }, ...(hub ? [{ name: name(hub), path: pre + hub.path }] : []), { name: name(p), path: pre + p.path }];
+};
+
 const EN_SKIP = new Set(['/privacy', '/terms']);
 const EN_PREFIX = '/en';
 const enPath = (p) => EN_PREFIX + p;   // '/' → '/en/' · '/features/' → '/en/features/'
@@ -329,12 +347,14 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
   const urls = [];     // sitemap 항목
 
   // 글 목록은 목록 페이지(/insights/ · /guide/)의 본문 링크로도 쓴다 — 크롤러가 글로 따라 들어가게
-  const blog = await HelpArticle.findAll({ where: BLOG_WHERE, attributes: ['slug', 'title_ko', 'summary_ko', 'body_ko', 'title_en', 'summary_en', 'body_en', 'blog_published_at', 'updatedAt', 'og_image_path', 'marketing_video_id'] });
+  const blog = await HelpArticle.findAll({ where: BLOG_WHERE, attributes: ['slug', 'title_ko', 'summary_ko', 'body_ko', 'title_en', 'summary_en', 'body_en', 'blog_published_at', 'blog_category', 'updatedAt', 'og_image_path', 'marketing_video_id'] });
   // 영상 자동 글의 머리 영상 — 공개 술어 한 함수(marketingVideo.publishedWhere) · VideoObject JSON-LD (DEMO_VIDEO_DESIGN §10·§21.8)
   const MV = require('./video/marketingVideo');
   const videoIds = blog.map((a) => a.marketing_video_id).filter(Boolean);
   const videoById = new Map(videoIds.length ? (await require('../models').MarketingVideo.findAll({ where: MV.publishedWhere({ id: videoIds }) })).map((m) => [m.id, m]) : []);
-  const wiki = await HelpArticle.findAll({ where: WIKI_PUBLIC_WHERE, attributes: ['slug', 'title_ko', 'summary_ko', 'body_ko', 'title_en', 'summary_en', 'body_en', 'updatedAt'] });
+  const wiki = await HelpArticle.findAll({ where: WIKI_PUBLIC_WHERE, attributes: ['slug', 'title_ko', 'summary_ko', 'body_ko', 'title_en', 'summary_en', 'body_en', 'updatedAt', 'category_id'] });
+  const HelpCategory = require('../models/HelpCategory');
+  const catSlug = new Map((await HelpCategory.findAll({ attributes: ['id', 'slug'], raw: true })).map((c) => [c.id, c.slug]));
   const blogSlugSet = new Set(blog.map((a) => a.slug));
   const { buildEnglishArticles, hasEnArticle } = require('./seoArtifactsEn');
   const enOk = (a) => hasEnArticle(a, blocksToParagraphs);
@@ -343,15 +363,16 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
     const pre = en ? '/en' : '';
     const pickT = (a) => (en ? a.title_en : a.title_ko);
     const pickS = (a) => (en ? a.summary_en : a.summary_ko) || '';
+    if (kind === 'compare') return links.compareList(en ? landingEn : landing, cfg.pages, pre);
     return kind === 'insights'
-      ? blog.filter((a) => !en || enOk(a)).sort((x, y) => new Date(y.blog_published_at) - new Date(x.blog_published_at))
+      ? links.sortInsights(blog.filter((a) => !en || enOk(a)))
         .map((a) => ({ tag: 'a', href: `${pre}/insights/${encodeURIComponent(a.slug)}/`, text: pickT(a), sub: pickS(a) }))
       : wiki.filter((a) => !blogSlugSet.has(a.slug) && (!en || enOk(a)))
         .map((a) => ({ tag: 'a', href: `${pre}/guide/a/${encodeURIComponent(a.slug)}/`, text: pickT(a), sub: pickS(a) }));
   };
   // PlanQ Lab 관련 글 — 화면(config/labLinks.ts)과 같은 주소·같은 문구, 한국어 페이지에만
-  const labBlocks = (items) => (items ? [
-    { tag: 'h2', text: landing.labLinks.title }, { tag: 'p', text: landing.labLinks.desc },
+  const labBlocks = (items, head) => (items ? [
+    { tag: 'h2', text: landing.labLinks[head ? `${head}Title` : 'title'] }, { tag: 'p', text: landing.labLinks[head ? `${head}Desc` : 'desc'] },
     ...Object.entries(items).map(([k, href]) => ({ tag: 'a', href, text: landing.labLinks.items[k].title, sub: landing.labLinks.items[k].lead })),
   ] : []);
   const navEn = cfg.pages.filter(hasEn).map((x) => ({ href: enPath(x.path), label: (x.h1 && x.h1.en) || x.title.en }));
@@ -366,20 +387,20 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
     //   미리 만든 HTML 이 없어 그 주소는 홈 HTML(canonical=/ · 홈 제목·설명)로 나간다. 사이트맵에 두면
     //   «사이트맵은 /privacy 가 대표라는데 페이지는 / 가 대표라 한다» 로 검색엔진에 엇갈린 신호를 준다.
     if (p.noPrerender) continue;
-    urls.push({ loc, changefreq: p.changefreq, priority: p.priority });
+    urls.push({ loc, changefreq: p.changefreq, priority: p.priority, page: true });
     const intro = ((p.intro && p.intro.ko) || []).map((t) => ({ tag: 'p', text: t }));
     // sectionsKo — 한국어 화면의 구역이 영어와 다를 때만(홈 · 기능, 2026-12-30). 없으면 두 언어가 같은 구역이다
-    const blocks = [...intro, ...sectionBlocks(landing, (p.sectionsKo || p.sections || []).filter((s) => !s.startsWith('homeKo.try') || tryBoxOpen())), ...labBlocks(p.labArticles), ...(p.list ? listBlocks(p.list) : [])];
+    const blocks = [...intro, ...sectionBlocks(landing, (p.sectionsKo || p.sections || []).filter((s) => !s.startsWith('homeKo.try') || tryBoxOpen())), ...labBlocks(p.labArticles, p.labHead), ...(p.list ? listBlocks(p.list) : [])];
     const faq = p.faq ? faqPairs(landing, p.faq) : [];
     const graph = [
-      { '@type': 'WebPage', name: p.title.ko, description: p.description.ko, url: loc, inLanguage: 'ko', isPartOf: { '@id': `${origin}/#site` }, publisher: org },
+      (p.list === 'compare' ? (x) => compareLd(origin, landing, cfg.pages, '', x) : (x) => x)({ '@type': 'WebPage', name: p.title.ko, description: p.description.ko, url: loc, inLanguage: 'ko', isPartOf: { '@id': `${origin}/#site` }, publisher: org }),
       ent.org, ent.app, ent.site,
-      ...(p.path === '/' ? [] : [breadcrumb(origin, [{ name: 'PlanQ', path: '/' }, { name: p.label || p.title.ko, path: p.path }])]),
+      ...(p.path === '/' ? [] : [breadcrumb(origin, trailOf(cfg, p, 'ko'))]),
       ...(faq.length ? [{ '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }] : []),
     ];
     let html = renderPage(template, {
       title: p.title.ko, description: p.description.ko, url: loc, canonical: loc,
-      h1: p.h1 && p.h1.ko, paragraphs: (p.intro && p.intro.ko) || [], blocks, nav,
+      h1: p.h1 && p.h1.ko, paragraphs: (p.intro && p.intro.ko) || [], blocks, nav, related: p.path === '/features/' ? links.forFeatures(landing, cfg.pages) : null,
       jsonld: { '@context': 'https://schema.org', '@graph': graph },
       alternates: hasEn(p) ? { ko: loc, en: origin + enPath(p.path) } : null,
     });
@@ -410,18 +431,19 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
   for (const p of cfg.pages) {
     if (!hasEn(p)) continue;
     const loc = origin + enPath(p.path);
-    urls.push({ loc, changefreq: p.changefreq, priority: p.priority });
+    urls.push({ loc, changefreq: p.changefreq, priority: p.priority, page: true });
     const intro = ((p.intro && p.intro.en) || []).map((t) => ({ tag: 'p', text: t }));
     const blocks = [...intro, ...sectionBlocks(landingEn, p.sections), ...(p.list ? listBlocks(p.list, 'en') : [])];
     const faq = p.faq ? faqPairs(landingEn, p.faq) : [];
     const graph = [
-      { '@type': 'WebPage', name: p.title.en, description: p.description.en, url: loc, inLanguage: 'en', isPartOf: { '@id': `${origin}/#site` }, publisher: org },
+      (p.list === 'compare' ? (x) => compareLd(origin, landingEn, cfg.pages, EN_PREFIX, x) : (x) => x)({ '@type': 'WebPage', name: p.title.en, description: p.description.en, url: loc, inLanguage: 'en', isPartOf: { '@id': `${origin}/#site` }, publisher: org }),
       ent.orgEn, ent.appEn, ent.site,
+      ...(p.path === '/' ? [] : [breadcrumb(origin, trailOf(cfg, p, 'en'))]),
       ...(faq.length ? [{ '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }] : []),
     ];
     const html = renderPage(template, {
       lang: 'en', title: p.title.en, description: p.description.en, url: loc, canonical: loc, image: enOgImage,
-      h1: p.h1 && p.h1.en, paragraphs: (p.intro && p.intro.en) || [], blocks, nav: navEn,
+      h1: p.h1 && p.h1.en, paragraphs: (p.intro && p.intro.en) || [], blocks, nav: navEn, related: p.path === '/features/' ? links.forFeatures(landingEn, cfg.pages, EN_PREFIX) : null,
       jsonld: { '@context': 'https://schema.org', '@graph': graph },
       alternates: { ko: origin + p.path, en: loc },
     });
@@ -443,7 +465,7 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
       rel: path.join('insights', a.slug, 'index.html'),
       html: renderPage(template, {
         title: `${a.title_ko} | PlanQ`, description: desc, url: loc, canonical: loc, ogType: 'article',
-        image: insightOgImageUrl(a),
+        image: insightOgImageUrl(a), related: links.forArticle(a.slug, landing, cfg.pages),
         alternates: enOk(a) ? { ko: loc, en: `${origin}/en/insights/${encodeURIComponent(a.slug)}/` } : null,
         h1: a.title_ko, paragraphs: [a.summary_ko, ...blocksToParagraphs(a.body_ko)].filter(Boolean), nav,
         blocks: [...(a.summary_ko ? [{ tag: 'p', text: a.summary_ko }] : []), ...st.blocks],
@@ -468,7 +490,7 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
     out.push({
       rel: path.join('guide', 'a', a.slug, 'index.html'),
       html: renderPage(template, {
-        title: `${a.title_ko} | 도움말 — PlanQ`, description: desc, url: own, canonical, ogType: 'article',
+        title: `${a.title_ko} | 도움말 — PlanQ`, description: desc, url: own, canonical, ogType: 'article', related: links.forGuide(catSlug.get(a.category_id), landing, cfg.pages),
         alternates: enOk(a) ? { ko: own, en: `${origin}/en/guide/a/${encodeURIComponent(a.slug)}/` } : null,
         h1: a.title_ko, paragraphs: [a.summary_ko, ...blocksToParagraphs(a.body_ko)].filter(Boolean), nav,
         blocks: [...(a.summary_ko ? [{ tag: 'p', text: a.summary_ko }] : []), ...st.blocks],
@@ -485,7 +507,8 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
 
   // ②-en·③-en 영어 인사이트·도움말 글 (2026-12-08) — 영어 본문이 있는 글만, 한국어 글과 hreflang 짝
   const enArts = buildEnglishArticles({ origin, enOgImage, template, renderPage, breadcrumb, faqLd, articleStructure, blocksToParagraphs,
-    isoDate, blog, wiki, blogSlugSet, navEn, ent, org, MV, videoById });
+    isoDate, blog, wiki, blogSlugSet, navEn, ent, org, MV, videoById,
+    relatedArticle: (a) => links.forArticle(a.slug, landingEn, cfg.pages, EN_PREFIX), relatedGuide: (a) => links.forGuide(catSlug.get(a.category_id), landingEn, cfg.pages, EN_PREFIX) });
   out.push(...enArts.out); urls.push(...enArts.urls);
 
   // 공개 회사 페이지·회사 찾기(2026-11-20 · docs/WORKSPACE_PUBLIC_PAGE_DESIGN.md §8) — 공개를 켜고 승인된 워크스페이스만.
@@ -502,19 +525,20 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
   });
   for (const o of safe) writeAtomic(path.join(dir, o.rel), o.html, { gz: true });
 
-  // sitemap.xml
-  const xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}${u.changefreq ? `<changefreq>${u.changefreq}</changefreq>` : ''}${u.priority ? `<priority>${u.priority}</priority>` : ''}</url>`),
-    '</urlset>', ''].join('\n');
-  writeAtomic(path.join(dir, 'sitemap.xml'), xml, { gz: true });
-
   // 본문 지문(IndexNow 가 바뀐 주소만 보내는 근거) · 한국어 전용 사이트맵 · RSS — services/seoFeeds.js
   //   사이트맵과 같은 목록·같은 대표 주소를 쓴다 — 서로 다른 주소를 가리키면 중복 색인이 된다.
   const htmlByLoc = new Map(safe.map((o) => [`${origin}/${o.rel.split(path.sep).map(encodeURIComponent).join('/').replace(/index\.html$/, '')}`, o.html]));
   const listed = urls.filter((u) => htmlByLoc.has(u.loc)).map((u) => ({ loc: u.loc, html: htmlByLoc.get(u.loc) }));
+  const prints = seoFeeds.updateFingerprints(dir, listed, writeAtomic);
+  // sitemap.xml — 글은 고친 날, 정적 페이지는 글자가 실제로 바뀐 날(지문). 배포한 날을 쓰지 않는다
+  const lastmodOf = (u) => u.lastmod || (u.page ? seoFeeds.pageLastmod(prints, u.loc) : undefined);
+  const xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${lastmodOf(u) ? `<lastmod>${lastmodOf(u)}</lastmod>` : ''}${u.changefreq ? `<changefreq>${u.changefreq}</changefreq>` : ''}${u.priority ? `<priority>${u.priority}</priority>` : ''}</url>`),
+    '</urlset>', ''].join('\n');
+  writeAtomic(path.join(dir, 'sitemap.xml'), xml, { gz: true });
+
   const koEntries = seoFeeds.koreanEntries({ origin, staticPaths: cfg.pages.filter((p) => !p.noPrerender && !p.noindex).map((p) => p.path), blog, wiki, blogSlugSet })
     .filter((e) => htmlByLoc.has(e.loc));
-  const prints = seoFeeds.updateFingerprints(dir, listed, writeAtomic);
   writeAtomic(path.join(dir, 'sitemap-ko.xml'), seoFeeds.buildKoreanSitemap(koEntries, prints), { gz: true });
   const rss = seoFeeds.buildRss({ origin, blog, wiki, blogSlugSet, articleStructure });
   writeAtomic(path.join(dir, 'rss.xml'), rss.xml, { gz: true });

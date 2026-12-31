@@ -11,6 +11,9 @@ import { mediaPhone } from '../../theme/breakpoints';
 import { useAuth } from '../../contexts/AuthContext';
 import { useHelpReturn } from './useHelpReturn';
 import { useMarketingVideos } from '../../hooks/useMarketingVideos';
+import { GuideRelated } from '../../components/Landing/RelatedLinks';
+import { useNoindex } from '../../hooks/useNoindex';
+import { isNativeApp } from '../../services/native';
 import YouTubeLite from '../../components/Common/YouTubeLite';
 
 export default function WikiArticlePage() {
@@ -32,6 +35,7 @@ export default function WikiArticlePage() {
   const [article, setArticle] = useState<WikiArticleDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<number | null>(null);
+  useNoindex(status === 404);
 
   useEffect(() => {
     // 인증이 해소되기 전에 fetch 하면 visibility='authenticated' 문서가 401 로 떨어진다.
@@ -135,6 +139,8 @@ export default function WikiArticlePage() {
               </RelatedList>
             </Related>
           )}
+          {/* 검색으로 도움말에 바로 들어온 사람에게 제품을 보여 주는 길 — 쓰는 사람(로그인)과 폰 앱에는 안 보인다 */}
+          {!authLoading && !user && !isNativeApp() && <GuideRelated category={article.category?.slug || ''} />}
         </Wrap>
       )}
     </WikiFrame>

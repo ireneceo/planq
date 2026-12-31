@@ -15,6 +15,8 @@ import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, Eyebrow, PrimaryCta, SecondaryCta } from '../../components/Landing/landingShell';
 import { useReveal } from '../../hooks/useReveal';
 import { VisitConsultOffer, VISIT_URL } from '../../components/Landing/VisitConsultOffer';
+import { SERVICE_LAB_ARTICLES, labHref } from '../../config/labLinks';
+import { SmallCard, SmallName, SmallLead } from '../../components/Landing/landingSections';
 import { LT } from '../../components/Landing/landingType';
 
 const Reveal: React.FC<{ children: React.ReactNode; as?: React.ElementType }> = ({ children, as = 'div' }) => {
@@ -36,7 +38,8 @@ const QUOTE_URL = '/contact?type=quote';
 const AUDIT_URL = '/contact?type=quote&scope=audit';
 
 const ServicePage: React.FC = () => {
-  const { t } = useTranslation('landing');
+  const { t, i18n } = useTranslation('landing');
+  const isKo = !(i18n.language || '').startsWith('en');
   const S = (k: string, d?: string) => t(`servicePage.${k}`, d ?? '') as string;
 
   return (
@@ -195,6 +198,24 @@ const ServicePage: React.FC = () => {
         </Container>
       </Section>
 
+      {/* 이 방법의 바탕 — 업무 연구 글 2개. 글이 한국어뿐이라 한국어 화면에만 (2026-12-31) */}
+      {isKo && (
+        <Section $bg="#FAFBFC" data-testid="service-lab">
+          <Container>
+            <Reveal><SectionTitle>{t('labLinks.serviceTitle')}</SectionTitle></Reveal>
+            <Reveal><SectionSub>{t('labLinks.serviceDesc')}</SectionSub></Reveal>
+            <LabGrid>
+              {SERVICE_LAB_ARTICLES.map((a) => (
+                <LabCard key={a.key} href={labHref(a.url, 'service_page')} target="_blank" rel="noopener">
+                  <SmallName>{t(`labLinks.items.${a.key}.title`)}</SmallName>
+                  <SmallLead>{t(`labLinks.items.${a.key}.lead`)}</SmallLead>
+                </LabCard>
+              ))}
+            </LabGrid>
+          </Container>
+        </Section>
+      )}
+
       {/* Why WOR-PRO */}
       <Section $bg="#F0FDFA">
         <Container>
@@ -236,6 +257,12 @@ const ServicePage: React.FC = () => {
 };
 
 export default ServicePage;
+
+const LabGrid = styled.div`
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
+  @media (max-width: 640px) { grid-template-columns: minmax(0, 1fr); }
+`;
+const LabCard = styled(SmallCard).attrs({ as: 'a' })<{ href: string; target?: string; rel?: string }>`text-decoration: none;`;
 
 // ─── styled ───
 const DiagnosisLink = styled(PrimaryCta).attrs({})`

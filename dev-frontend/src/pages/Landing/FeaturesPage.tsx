@@ -7,6 +7,7 @@ import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, SubHero, Eyebrow, Title, Sub, Anchors, Anchor, Group, GroupTag, GroupTitle, GroupDesc, SmallCard, SmallName, SmallLead, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
+import { FeatureMoreLinks } from '../../components/Landing/RelatedLinks';
 import HomeCompare from '../../components/Landing/HomeCompare';
 import { FEATURE_LAB_ARTICLES, labHref } from '../../config/labLinks';
 import { useReveal } from '../../hooks/useReveal';
@@ -119,6 +120,7 @@ const FeaturesPage: React.FC = () => {
                         </FeatureItem>
                       ))}
                     </FeatureList>
+                    <FeatureMoreLinks feature={`q-${k}`} />
                     <FeatureShort videos={shorts} card={k} />
                   </FeatureCopy>
                 </Reveal>
@@ -167,6 +169,7 @@ const FeaturesPage: React.FC = () => {
               </Reveal>
             ))}
           </CardGrid>
+          <FeatureMoreLinks feature="workspace" top />
         </Container>
       </Group>
 
@@ -195,6 +198,7 @@ const FeaturesPage: React.FC = () => {
               </Reveal>
             ))}
           </CardGrid>
+          <FeatureMoreLinks feature="ai" light top />
         </Container>
       </Group>
 
@@ -214,6 +218,7 @@ const FeaturesPage: React.FC = () => {
               </Reveal>
             ))}
           </CardGrid>
+          <FeatureMoreLinks feature="foundation" top />
         </Container>
       </Group>
 
@@ -241,6 +246,7 @@ const FeaturesPage: React.FC = () => {
               </Reveal>
             ))}
           </CardGrid>
+          <FeatureMoreLinks feature="more" top />
         </Container>
       </Group>
 

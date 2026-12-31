@@ -14,6 +14,10 @@ const { logAudit, auditDiff } = require('../services/auditService');
 // 감사 — 위키는 플랫폼 공통 콘텐츠라 businessId 는 명시적으로 null. 본문(body_*)은 «바뀜» 만 적는다.
 const WIKI_BODY = ['body_ko', 'body_en'];
 
+// 발행·고침·내림을 검색용 페이지·사이트맵에 바로 반영한다(2초 묶음) — 다음 0시까지 기다리면 내린 글이 하루 동안 검색에 남는다.
+//   ★ «없는 주소는 404» 로 바꾸는 전제이기도 하다 — 새 글의 파일이 없으면 그 글이 404 가 된다. 사본 서버(스테이징)는 건너뛴다(server.js 시작 생성과 같은 규칙).
+const seoSoon = () => { if (!require('../utils/stagingSwitches').cronDisabled()) require('../services/seoWorkspacePages').regenerateSoon(); };
+
 router.use(authenticateToken, requireRole('platform_admin'));
 
 const slugify = (s) => String(s || '').toLowerCase().trim()
@@ -127,6 +131,7 @@ router.post('/articles', async (req, res, next) => {
       sort_order: Number(b.sort_order) || 0,
       is_published: !!b.is_published,
     });
+    seoSoon();
     // 비동기 재인덱싱 (검색/RAG 갱신) — fan-out 패턴
     indexArticle(article.id).catch((e) => console.warn('[admin_wiki] index fail', e.message));
     logAudit(req, { action: 'wiki_article.create', targetType: 'help_article', targetId: article.id, businessId: null,
@@ -150,6 +155,7 @@ router.put('/articles/:id', async (req, res, next) => {
     await a.update(patch);
     const artDiff = auditDiff(artBefore, a.get({ plain: true }), Object.keys(patch), { nameOnly: WIKI_BODY });
     if (artDiff) logAudit(req, { action: 'wiki_article.update', targetType: 'help_article', targetId: a.id, businessId: null, ...artDiff });
+    seoSoon();
     // 본문/제목/요약 바뀌었으면 재인덱싱
     if (['title_ko', 'title_en', 'summary_ko', 'summary_en', 'body_ko', 'body_en'].some((f) => b[f] !== undefined)) {
       indexArticle(a.id).catch((e) => console.warn('[admin_wiki] reindex fail', e.message));
@@ -164,6 +170,7 @@ router.delete('/articles/:id', async (req, res, next) => {
     if (!a) return errorResponse(res, 'not_found', 404);
     await removeArticleIndex(a.id);
     await a.destroy();
+    seoSoon();
     logAudit(req, { action: 'wiki_article.delete', targetType: 'help_article', targetId: a.id, businessId: null, oldValue: { slug: a.slug, title_ko: a.title_ko, visibility: a.visibility, is_published: a.is_published } });
     return successResponse(res, { id: a.id }, '삭제됨');
   } catch (err) { next(err); }
@@ -222,6 +229,7 @@ router.put('/articles/:id/blog', async (req, res, next) => {
     } else {
       await article.update({ blog_published_at: null });
     }
+    seoSoon();
     const blogDiff = auditDiff(blogBefore, article.get({ plain: true }), ['blog_published_at', 'blog_category']);
     if (blogDiff) logAudit(req, { action: b.published ? 'wiki_article.blog_publish' : 'wiki_article.blog_unpublish', targetType: 'help_article', targetId: article.id, businessId: null, ...blogDiff });
     return successResponse(res, {

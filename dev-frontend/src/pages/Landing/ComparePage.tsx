@@ -4,13 +4,14 @@
 //   확인 안 된 칸은 쓰지 않는다 — 틀린 비교는 신뢰를 잃고, 바뀌면 낡는다. 바꿀 때 `checkedOn` 날짜도 같이 고친다.
 // ★ 문구는 landing.json `comparePages.<slug>` 한 곳 — 검색·AI 용 HTML(seo-pages.json sections·faq)이 같은 키를 읽는다.
 // ★ 껍데기는 랜딩 공용(components/Landing/landingSections) — 새 디자인을 만들지 않는다.
-import { Navigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { PublicLink as Link } from '../../components/Landing/PublicLink';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, SubHero, Eyebrow, Title, Sub, Group, GroupTitle, SmallCard, SmallName, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
 import NotionMove from '../../components/Landing/NotionMove';
+import NotFoundPage from './NotFoundPage';
 import { compareKey, compareLinks } from './compareLinks';
 import { LT, alignRows } from '../../components/Landing/landingType';
 
@@ -20,9 +21,8 @@ const ComparePage: React.FC = () => {
   const { slug = '' } = useParams<{ slug: string }>();
   const { t, i18n } = useTranslation('landing');
   const isEn = !String(i18n.language || '').startsWith('ko');
-  const pre = isEn ? '/en' : '';
   const key = compareKey(slug);
-  if (!key) return <Navigate to={pre || '/'} replace />;
+  if (!key) return <NotFoundPage />;
   const k = `comparePages.${key}`;
   const list = (path: string) => {
     const v = t(path, { returnObjects: true }) as unknown;
@@ -100,6 +100,7 @@ const ComparePage: React.FC = () => {
               {compareLinks(isEn).filter(([s]) => s !== slug).map(([s, otherKey]) => (
                 <OtherLink key={s} to={`/compare/${s}`}>{t(`comparePages.${otherKey}.short`)} →</OtherLink>
               ))}
+              <OtherLink to="/compare" data-testid="compare-back">{t('compareHub.back')} →</OtherLink>
             </Others>
           </Container>
         </Group>

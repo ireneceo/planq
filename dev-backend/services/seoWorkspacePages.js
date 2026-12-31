@@ -176,7 +176,7 @@ async function buildWorkspacePages({ origin, template, renderPage, breadcrumb })
         ] },
       }), lang)),
     });
-    if (!emptyDir) urls.push({ loc: dirLoc, changefreq: 'daily', priority: '0.6' });
+    if (!emptyDir) urls.push({ loc: dirLoc, page: true, changefreq: 'daily', priority: '0.6' });
     for (const [c, items] of byCat) {
       const loc = `${origin}${pre}/directory/${c}/`;
       const label = CAT_LABEL[lang][c];
@@ -193,7 +193,7 @@ async function buildWorkspacePages({ origin, template, renderPage, breadcrumb })
           breadcrumb(origin, [{ name: 'PlanQ', path: `${pre}/` }, { name: T.dir, path: `${pre}/directory/` }, { name: label, path: `${pre}/directory/${c}/` }]),
         ] },
       });
-      if (thin) html = noindex(html); else urls.push({ loc, changefreq: 'weekly', priority: '0.5' });
+      if (thin) html = noindex(html); else urls.push({ loc, page: true, changefreq: 'weekly', priority: '0.5' });
       out.push({ rel: path.join(...(lang === 'en' ? ['en'] : []), 'directory', c, 'index.html'), html: mark(html, lang) });
     }
   }

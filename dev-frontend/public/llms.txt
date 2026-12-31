@@ -30,6 +30,7 @@ Languages: the app, emails and invoices are available in English and Korean; mee
 - [For consultants](https://planq.kr/en/insights/consulting-workflow/)
 - [For video and content studios](https://planq.kr/en/insights/production-studio-workflow/)
 - [Too many tools? How to decide whether to consolidate](https://planq.kr/en/insights/too-many-tools/)
+- [All comparisons](https://planq.kr/en/compare/) · [한국어 비교 모음](https://planq.kr/compare/)
 - [PlanQ vs HoneyBook](https://planq.kr/en/compare/planq-vs-honeybook/)
 - [PlanQ vs Dubsado](https://planq.kr/en/compare/planq-vs-dubsado/)
 - [PlanQ vs Bonsai](https://planq.kr/en/compare/planq-vs-bonsai/)

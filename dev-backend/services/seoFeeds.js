@@ -33,19 +33,23 @@ function fingerprintOf(html) {
 /**
  * 이번에 만든 페이지들의 지문을 지난번과 견줘 저장한다.
  * @param {{loc:string, html:string}[]} pages — 사이트맵에 싣는 대표 주소만
- * @returns {Object<string,{h:string, changed:string|null}>} changed = 글자가 바뀐 날(처음 본 주소는 모르므로 null — 날짜를 꾸미지 않는다)
+ * @returns {{pages:Object<string,{h:string, changed:string|null}>, since:string}} changed = 글자가 바뀐 날(처음 본 주소는 모르므로 null — 날짜를 꾸미지 않는다)
+ *   since = 지문을 기록하기 시작한 날. changed 가 없는 페이지는 «그날부터 지금까지 안 바뀌었다» 가 사실이라 사이트맵 lastmod 로 쓴다
+ *   (한 번 정해지면 안 움직인다 — 배포 날짜를 쓰면 매번 전부 바뀐 것으로 보인다 · 2026-12-31).
  */
 function updateFingerprints(dir, pages, writeAtomic, today = kstDay()) {
-  let prev = null;
-  try { prev = JSON.parse(fs.readFileSync(path.join(dir, FINGERPRINTS), 'utf8')).pages || null; } catch { prev = null; }
+  let file = {};
+  try { file = JSON.parse(fs.readFileSync(path.join(dir, FINGERPRINTS), 'utf8')) || {}; } catch { file = {}; }
+  const prev = file.pages || null;
+  const since = file.since || today;
   const next = {};
   for (const p of pages) {
     const h = fingerprintOf(p.html);
     const old = prev && prev[p.loc];
     next[p.loc] = { h, changed: old ? (old.h === h ? old.changed || null : today) : (prev ? today : null) };
   }
-  writeAtomic(path.join(dir, FINGERPRINTS), JSON.stringify({ pages: next }));
-  return next;
+  writeAtomic(path.join(dir, FINGERPRINTS), JSON.stringify({ since, pages: next }));
+  return { pages: next, since };
 }
 
 /** 한국어 전용 사이트맵의 순서 — 홈 → 제품·도입 → 비교 → 글 → 도움말 → 최근 업데이트. 영상 글(본문 200자 안팎)은 뺀다. */
@@ -63,10 +67,13 @@ function koreanEntries({ origin, staticPaths, blog, wiki, blogSlugSet }) {
   ];
 }
 
+/** 글이 아닌 페이지(홈·기능·비교 …)의 마지막 바뀐 날 */
+const pageLastmod = (prints, loc) => (prints.pages[loc] ? prints.pages[loc].changed || prints.since : undefined);
+
 function buildKoreanSitemap(entries, prints) {
   const line = (e) => {
-    const fp = prints[e.loc];
-    const lastmod = (fp && fp.changed) || (e.updated ? kstDay(e.updated) : null);
+    const fp = prints.pages[e.loc];
+    const lastmod = (fp && fp.changed) || (e.updated ? kstDay(e.updated) : pageLastmod(prints, e.loc));
     return `  <url><loc>${esc(e.loc)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`;
   };
   return ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
@@ -127,4 +134,4 @@ function channelUrls(accounts) {
   return [...new Set(ordered.map(url).filter(Boolean))];
 }
 
-module.exports = { channelUrls, FINGERPRINTS, fingerprintOf, updateFingerprints, koreanEntries, buildKoreanSitemap, buildRss };
+module.exports = { channelUrls, FINGERPRINTS, fingerprintOf, updateFingerprints, pageLastmod, koreanEntries, buildKoreanSitemap, buildRss };

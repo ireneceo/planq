@@ -314,6 +314,7 @@ const LandingLayout: React.FC<Props> = ({ children, transparentTop = true, pill 
               <FooterLink to="/pricing">{t('nav.pricing')}</FooterLink>
               <FooterLink to="/enterprise" data-testid="landing-footer-enterprise">{t('enterprisePage.nav')}</FooterLink>
               <FooterLink to="/service" data-testid="landing-footer-service">{t('nav.service')}</FooterLink>
+              <FooterLink to="/compare" data-testid="landing-footer-compare">{t('compareHub.footer')}</FooterLink>
               <FooterLink to="/insights">{t('nav.blog')}</FooterLink>
               {/* 영어 화면엔 «회사 찾기» 를 걸지 않는다 — 목록이 한국어 회사뿐이라 해외 방문자에게 엉뚱하다(2026-12-09 해외 전수검사 A7 · 영어 회사 페이지가 생기면 되살린다) */}
               {isKo && <FooterLink to="/directory">{t('nav.directory', '회사 찾기')}</FooterLink>}

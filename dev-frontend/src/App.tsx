@@ -190,6 +190,8 @@ const LandingPricing = lazyRetry(() => import('./pages/Landing/PricingPage'));
 const LandingDetails = lazyRetry(() => import('./pages/Landing/DetailsPage'));
 const LandingSecurity = lazyRetry(() => import('./pages/Landing/SecurityPage'));
 const LandingCompare = lazyRetry(() => import('./pages/Landing/ComparePage'));
+const LandingCompareHub = lazyRetry(() => import('./pages/Landing/CompareHubPage'));
+const LandingNotFound = lazyRetry(() => import('./pages/Landing/NotFoundPage'));
 const LandingAdLanding = lazyRetry(() => import('./pages/Landing/AdLandingPage'));
 const LandingStart = lazyRetry(() => import('./pages/Landing/StartPage'));
 const LandingStartCall = lazyRetry(() => import('./pages/Landing/StartCallPage'));
@@ -244,6 +246,15 @@ const PlaceholderPage = ({ title }: { title: string }) => (
     <p style={{ color: '#475569', marginTop: '8px' }}>Coming soon</p>
   </div>
 );
+
+// 없는 주소 — 로그인 안 한 사람·검색 로봇에게는 «없는 페이지»(noindex). 전에는 홈으로 보내 아무 주소나 홈의 사본으로 색인될 수 있었다(2026-12-31).
+//   로그인한 사람과 데스크탑 앱은 종전대로 홈(앱은 거기서 앱 첫 화면으로) — 낡은 앱 링크를 눌러도 막다른 길이 아니다.
+function UnknownRoute() {
+  const { user, isLoading } = useAuth();
+  if (isDesktopApp() || user) return <Navigate to="/" replace />;
+  if (isLoading) return <PageLoadingFallback />;
+  return <LandingNotFound />;
+}
 
 // 옛 /blog/:slug → /insights/:slug 파라미터 보존 리다이렉트 (SEO·외부 링크)
 function BlogSlugRedirect() {
@@ -929,6 +940,7 @@ function ShellApp() {
         {/* 보안·데이터 정책 (2026-10-23, docs/TRUST_SERVICES_DESIGN.md D2) */}
         <Route path="/security" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingSecurity />} />
         {/* 비교 페이지 (2026-12-09 · docs/EN_POSITIONING_DRAFT_2026-12-09.md §5 — 상대 제품 사실은 공식 페이지 확인 날짜와 함께) */}
+        <Route path="/compare" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingCompareHub />} />
         <Route path="/compare/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingCompare />} />
         {/* 광고 그룹 전용 랜딩 (2026-12-14 · noindex — docs/marketing/AD_MEASUREMENT_DESIGN.md Q2) */}
         <Route path="/for/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingAdLanding />} />
@@ -942,6 +954,7 @@ function ShellApp() {
         <Route path="/en/features" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingFeatures />} />
         <Route path="/en/details" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingDetails />} />
         <Route path="/en/security" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingSecurity />} />
+        <Route path="/en/compare" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingCompareHub />} />
         <Route path="/en/compare/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingCompare />} />
         <Route path="/en/for/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingAdLanding />} />
         <Route path="/en/start" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingStart />} />
@@ -976,8 +989,8 @@ function ShellApp() {
         <Route path="/about" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingAbout />} />
         <Route path="/contact" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingContact />} />
 
-        {/* Default fallback — 웹은 랜딩 홈, 네이티브는 마케팅 봉쇄 redirect */}
-        <Route path="*" element={isNativeApp() ? <NativeMarketingRedirect /> : <Navigate to="/" replace />} />
+        {/* 없는 주소 — 네이티브는 마케팅 봉쇄 redirect, 웹은 UnknownRoute */}
+        <Route path="*" element={isNativeApp() ? <NativeMarketingRedirect /> : <UnknownRoute />} />
       </Routes>
       </PathLanguage>
       </Suspense>

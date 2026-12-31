@@ -14,7 +14,7 @@ export const stripEn = (pathname: string): string => pathname.replace(/^\/en(?=\
 
 // 한국어·영어 짝이 있는 공개 화면. 로그인·가입·약관·공유 링크·서명·게스트·앱 화면은 없다(그쪽은 보는 사람의 언어).
 //   새 공개 페이지를 만들면 여기에도 넣는다 — 빠지면 구글봇에게 영어로 보이고 링크에 /en 이 안 붙는다.
-const PAIRED = /^\/(features|details|security|start|start-call|brochure|pricing|enterprise|service(\/(diagnosis|check))?|insights(\/[^/]+)?|guide(\/a\/[^/]+)?|about|contact|app|compare\/[^/]+|for\/[^/]+|directory(\/[^/]+)?|w\/[^/]+)\/?$/;
+const PAIRED = /^\/(features|details|security|start|start-call|brochure|pricing|enterprise|service(\/(diagnosis|check))?|insights(\/[^/]+)?|guide(\/a\/[^/]+)?|about|contact|app|compare(\/[^/]+)?|for\/[^/]+|directory(\/[^/]+)?|w\/[^/]+)\/?$/;
 export const isPairedPath = (pathname: string): boolean => {
   const p = stripEn(pathname);
   return p === '/' || PAIRED.test(p);

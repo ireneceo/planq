@@ -7,6 +7,38 @@
     "ko": "PlanQ는 업무, 프로젝트, 일정 등 기업의 업무 운영을 하나의 공간에서 관리할 수 있는 비즈니스 업무관리 및 협업 플랫폼입니다. 고객 대화(Q talk), 업무(Q task), 회의 기록·요약(Q note), 자료(Q file), 청구(Q bill)가 하나의 흐름으로 연결됩니다.",
     "en": "PlanQ is a business management and collaboration platform: client chat, tasks, meeting notes, files and billing in one connected workflow."
   },
+  "disambiguation": {
+    "_comment": "같은 이름의 다른 회사·가상화폐와 기계가 구분할 근거 — 구조화 데이터 disambiguatingDescription (2026-12-31 · 02-PLANQ-FIX-PLAN 2-4).",
+    "ko": "한국의 업무관리 서비스 PlanQ(플랜큐, planq.kr)입니다. 네덜란드 가구 회사 Planq, 가상화폐 Planq(PLQ)와 관계없습니다.",
+    "en": "PlanQ (planq.kr) is a work management service from Korea. It is not related to the Dutch furniture company Planq or the cryptocurrency Planq (PLQ)."
+  },
+  "featureList": {
+    "_comment": "실제로 되는 것만 — 전자결재·회사 메일 발급은 없으므로 넣지 않는다.",
+    "ko": [
+      "고객 대화방",
+      "업무와 고객 컨펌",
+      "프로젝트 관리",
+      "일정",
+      "문서와 전자서명",
+      "회의 녹음·기록·요약",
+      "자료 관리",
+      "견적·청구",
+      "근태·휴가",
+      "메일 연결"
+    ],
+    "en": [
+      "Client chat",
+      "Tasks and client sign-off",
+      "Project management",
+      "Calendar",
+      "Documents and e-signature",
+      "Meeting recording, transcripts and summaries",
+      "File management",
+      "Quotes and invoices",
+      "Attendance and leave",
+      "Email account connection"
+    ]
+  },
   "ogImage": "https://planq.kr/og-default.png",
   "lab": "https://lab.planq.kr/",
   "pages": [
@@ -151,6 +183,28 @@
       "sections": [
         "securityPage"
       ]
+    },
+    {
+      "path": "/compare/",
+      "changefreq": "monthly",
+      "priority": "0.8",
+      "title": {
+        "ko": "업무툴 비교 — 그룹웨어·협업툴·고객 업무툴, 우리 팀에 맞는 것 | PlanQ",
+        "en": "Compare work tools — PlanQ vs HoneyBook, Dubsado, Bonsai and more | PlanQ"
+      },
+      "description": {
+        "ko": "다우오피스 무료 종료 대안, 네이버웍스, 대행사·스튜디오 업무툴까지. 공식 페이지에서 확인한 요금과 기능으로 비교합니다.",
+        "en": "PlanQ compared with HoneyBook, Dubsado, Bonsai, NAVER WORKS and more, using prices and features checked on each official page."
+      },
+      "h1": {
+        "ko": "업무툴 비교",
+        "en": "Compare PlanQ"
+      },
+      "label": "업무툴 비교",
+      "sections": [
+        "compareHub.sub"
+      ],
+      "list": "compare"
     },
     {
       "path": "/compare/daouoffice-free-plan-alternatives/",
@@ -451,7 +505,12 @@
       "label": "서비스",
       "sections": [
         "servicePage"
-      ]
+      ],
+      "labHead": "service",
+      "labArticles": {
+        "os": "https://lab.planq.kr/what-is-operating-system/",
+        "flow": "https://lab.planq.kr/flow-before-tools/"
+      }
     },
     {
       "path": "/service/diagnosis/",

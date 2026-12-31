@@ -267,8 +267,18 @@
       "file": {
         "title": "A handover passes on the state of materials, not the files",
         "lead": "How to avoid asking a client for the same materials when owners change"
+      },
+      "os": {
+        "title": "What an operating system for work is",
+        "lead": "When there is an org chart and tools, but no design for how work flows"
+      },
+      "flow": {
+        "title": "Draw the flow before adding tools",
+        "lead": "Work gets stuck between tools, not inside them"
       }
-    }
+    },
+    "serviceTitle": "Where this method comes from",
+    "serviceDesc": "Read why we design the way of working before the tools, on our research site PlanQ Lab."
   },
   "featuresPage": {
     "shortLabel": "Watch the video",
@@ -1093,8 +1103,8 @@
       "platform": {
         "name": "Platform",
         "en": "Platform",
-        "desc": "A design is finished only when it runs. We build the designed operating system on groupware, web, app and POS.",
-        "tags": "PlanQ groupware · WordPress · Web · App · POS"
+        "desc": "A design is finished only when it runs. We build the designed operating system on PlanQ, web, app and POS.",
+        "tags": "PlanQ · WordPress · Web · App · POS"
       }
     },
     "services": {
@@ -1125,7 +1135,7 @@
         "name": "Platform Development",
         "en": "Platform Development",
         "lead": "We turn the designed operating system into a system people actually use.",
-        "desc": "From groupware rollout to web, app and POS development, ERP integration and operations dashboards.",
+        "desc": "From PlanQ rollout to web, app and POS development, ERP integration and operations dashboards.",
         "output": "Web · App · POS · ERP integration · Dashboards"
       },
       "improve": {
@@ -1165,7 +1175,7 @@
       "s3": {
         "en": "Build",
         "title": "We build the real system.",
-        "desc": "We implement the design with PlanQ groupware, web, app and AI automation — and stay until the team actually starts using it."
+        "desc": "We implement the design with PlanQ, web, app and AI automation — and stay until the team actually starts using it."
       },
       "s4": {
         "en": "Improve",
@@ -3437,5 +3447,62 @@
       "primary": "Start with one client",
       "secondary": "Free 30-minute kickoff call"
     }
+  },
+  "relatedLinks": {
+    "title": "Read next",
+    "features": "See what PlanQ does",
+    "feature": "See {{name}} in PlanQ",
+    "guide": "How to use {{name}}",
+    "compare": "Comparison — {{name}}",
+    "start": "How a team starts, in 5 stages",
+    "names": {
+      "q-talk": "client chat",
+      "q-task": "tasks and sign-off",
+      "q-note": "meeting notes",
+      "q-file": "files",
+      "q-bill": "quotes and invoices",
+      "workspace": "projects, schedule, docs and mail",
+      "ai": "Cue and profitability",
+      "foundation": "security and settings",
+      "more": "attendance, e-signature and reports"
+    },
+    "articles": {
+      "scattered-client-requests": "Bringing scattered client requests into one place",
+      "agency-workflow": "Work management for agencies and design studios",
+      "meeting-notes-to-tasks": "Meeting notes, from recording to follow-up tasks",
+      "dev-agency-workflow": "Acceptance and split billing for dev agencies",
+      "too-many-tools": "When to merge separate tools into one",
+      "project-profitability": "How to calculate project profitability",
+      "consulting-workflow": "Time tracking and work management for consultants"
+    }
+  },
+  "compareHub": {
+    "eyebrow": "COMPARE",
+    "title": "Compare PlanQ",
+    "sub": "Client workflow tools, collaboration tools and groupware are good at different jobs. Compare prices and features checked on each official page, and pick what fits your team.",
+    "krTitle": "Tools used in Korea",
+    "krDesc": "For teams that use groupware or a collaboration tool, or are choosing their first one",
+    "globalTitle": "Client workflow tools",
+    "globalDesc": "For teams that want client contracts, invoices and chat in one place",
+    "open": "See the comparison",
+    "back": "All comparisons",
+    "footer": "Compare",
+    "leads": {
+      "agencyTools": "How to choose by what fills your week: internal approvals, projects or work with clients",
+      "daouFree": "What it costs after the free plan ends, and the options for teams of five or fewer",
+      "naverworks": "An internal tool that is free up to 30 people, or a workspace you share with clients",
+      "honeybook": "A booking, contract and billing tool, or a workspace that also holds team chat and tasks",
+      "dubsado": "A tool strong at forms, contracts and automated mail, or a workspace for daily client work",
+      "bonsai": "Pricing per person compared with pricing per workspace",
+      "alternatives": "What to look at when your country is not supported or you bill in another currency"
+    }
+  },
+  "notFoundPage": {
+    "title": "Page not found",
+    "desc": "This address has changed or the page was removed. Try one of these.",
+    "home": "Go home",
+    "features": "See features",
+    "guide": "Help",
+    "login": "Log in"
   }
 }

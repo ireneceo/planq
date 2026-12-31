@@ -19,6 +19,7 @@ const { successResponse, errorResponse } = require('../middleware/errorHandler')
 //     드로어는 자기 엔드포인트(routes/whats_new.js)를 그대로 쓴다 — 두 곳에서 보이는 것이 맞다.
 // 조회 조건은 services/publicContent.js 한 곳 — 사이트맵·검색용 페이지 생성(seoArtifacts)도 같은 조건을 쓴다
 const { BLOG_WHERE, BLOG_EXCLUDED_CATEGORIES } = require('../services/publicContent');
+const { sortInsights } = require('../services/contentLinks');   // 순서 — 검색용 목록과 같은 함수
 const { MarketingVideo } = require('../models');
 const MV = require('../services/video/marketingVideo');
 const FC = require('../services/video/featureCatalog');
@@ -49,9 +50,9 @@ router.get('/posts', async (req, res, next) => {
     const rows = await HelpArticle.findAll({
       where,
       order: [['blog_published_at', 'DESC']],
-      limit: 100,
+      limit: 500,   // 업데이트 소식이 107개라 100 에서 자르면 오래된 글이 통째로 빠진다(운영 실측: 통계·Cue 글 3개가 목록에 없었다 · 2026-12-31)
     });
-    return successResponse(res, rows.map(serializeCard));
+    return successResponse(res, sortInsights(rows).map(serializeCard));
   } catch (err) { next(err); }
 });
 

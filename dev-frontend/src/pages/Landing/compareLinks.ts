@@ -12,5 +12,6 @@ const GLOBAL: [slug: string, key: string][] = [
   ['honeybook-alternatives', 'alternatives'],
 ];
 
+export const COMPARE_GROUPS = { kr: KR, global: GLOBAL };
 export const compareLinks = (isEn: boolean) => (isEn ? [...GLOBAL, ...KR] : [...KR, ...GLOBAL]);
 export const compareKey = (slug: string) => [...KR, ...GLOBAL].find(([s]) => s === slug)?.[1];

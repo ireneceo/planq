@@ -120,3 +120,12 @@ seo-pages.json 의 `sectionsKo` 는 한국어 화면의 구역이 영어와 다�
 - 방문자가 적은 글은 우리 쪽 어디에도 안 남긴다. 이 길에 로그·오류 문구·집계를 더할 때 글(또는 `err.message`)을 넣지 않는다. 새 비회원 AI 용도는 `llm.js` `sensitive: true`.
 - 여는 날(`openAt`)·예시 글은 `dev-backend/config/homeTry.json` 한 곳(서버·화면 공용 → 바뀌면 --skip-build 금지). `openAt` 은 처리방침 1.9 시행일과 같이 움직인다(배포 점검이 막음). «저장하지 않습니다» 와 OpenAI 보관 줄은 늘 같이 보인다.
 - 실제 결과에 직무·담당을 짐작해 붙이지 않는다. 준비된 결과에는 늘 «예시» 를 적는다. 검사 `node dev-backend/scripts/check-home-try.js`.
+
+## 이어서 보기·비교 모음·없는 페이지 (2026-12-31 · `docs/seo/multisite-2026-12-28/02-PLANQ-FIX-PLAN.md` 4-1)
+- 공개 페이지끼리의 링크 정본은 `dev-backend/config/contentLinks.json` + `landing.json` `relatedLinks` — 화면(`components/Landing/RelatedLinks.tsx`)과 검색용 HTML(`services/contentLinks.js`)이 같이 읽는다. 화면에만 더하지 않는다. 기능 페이지의 자리 이름(`#q-task` …)을 바꾸면 이 파일도 고친다.
+- 비교 글을 더하면: `compareLinks.ts` · `seo-pages.json` · `comparePages.<key>` · `compareHub.leads.<key>`.
+- 인사이트 순서(의도형 글 → 그 밖 → 업데이트)는 `contentLinks.sortInsights` 한 곳 — 목록 API 와 검색용 목록이 같이 쓴다.
+- 없는 주소: 로그인 안 한 사람에게 `NotFoundPage`(noindex · 대표 주소 뗌). 로그인·앱은 종전대로. ★ `useNoindex` 는 서버가 404 라고 답했을 때만 — 연결 실패에 쓰면 멀쩡한 글이 검색에서 빠진다.
+- 글을 발행·고침·내림 하는 새 길을 만들면 `regenerateSoon()` 을 부른다(안 부르면 자정까지 검색용 페이지가 옛것).
+- 사이트맵 lastmod = 글은 고친 날, 정적 페이지는 글자가 바뀐 날(지문). 배포한 날을 쓰지 않는다.
+- 검사 `node dev-backend/scripts/check-seo-links.js` · `node scripts/e2e/run.js --suite seolinks`(대조군 `SEOLINKS_BASE=https://planq.kr`).

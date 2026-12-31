@@ -54,7 +54,7 @@ const ko = (s) => (s.match(/[가-힣]/g) || []).length;
     // PlanQ Lab 링크 — 화면과 검색용 본문이 같은 주소, 영어에는 없음
     const labSrc = fs.readFileSync(path.join(SRC, 'src/config/labLinks.ts'), 'utf8');
     const labUi = [...labSrc.matchAll(/\$\{LAB_URL\}([a-z0-9-]+\/)/g)].map((m) => `https://lab.planq.kr/${m[1]}`);
-    ok('기능 페이지 Lab 글 — 화면 목록과 검색용 본문이 같다', labUi.length === 3 && labUi.every((u) => read('features/index.html').includes(`href="${u}"`)), labUi.length);
+    ok('기능 3·업무체계 설계 2 Lab 글 — 화면 목록과 검색용 본문이 같다', labUi.length === 5 && labUi.every((u, i) => read(i < 3 ? 'features/index.html' : 'service/index.html').includes(`href="${u}"`)), labUi.length);
     ok('Lab 링크 — 한국어에만', read('index.html').includes('href="https://lab.planq.kr/"') && !read('en/features/index.html').includes('lab.planq.kr'));
 
     // IndexNow — 무엇을 보내나(보내는 함수를 가짜로)
@@ -71,12 +71,13 @@ const ko = (s) => (s.match(/[가-힣]/g) || []).length;
     await gen();
     ok('IndexNow 새 빌드(글자 그대로) → 0번', Object.keys(await ping()).length === 0);
     // 글자 하나를 바꾸면 그 주소만(양성 대조군) + 네이버만 실패
+    const fp0 = JSON.parse(read('.seo-fingerprints.json')); fp0.since = '2026-01-02'; fs.writeFileSync(path.join(dir, '.seo-fingerprints.json'), JSON.stringify(fp0));   // 기록 시작일 — 안 바뀐 페이지의 날짜
     const lp = path.join(dir, 'locales/ko/landing.json');
     const L = JSON.parse(fs.readFileSync(lp, 'utf8')); L.workCheckPage.stepsTitle += ' 시험'; fs.writeFileSync(lp, JSON.stringify(L));
     await gen(); naverStatus = 503;
     const one = await ping();
     ok('IndexNow 문구 하나 바꿈 → 그 주소 하나', JSON.stringify(one.naver) === '["https://planq.kr/service/check/"]', JSON.stringify(one));
-    ok('바뀐 날이 사이트맵에 실림', /service\/check\/<\/loc><lastmod>/.test(read('sitemap-ko.xml')) && !/service\/diagnosis\/<\/loc><lastmod>/.test(read('sitemap-ko.xml')));
+    ok('바뀐 날이 사이트맵에 실림', /service\/check\/<\/loc><lastmod>(?!2026-01-02)/.test(read('sitemap-ko.xml')) && /service\/diagnosis\/<\/loc><lastmod>2026-01-02/.test(read('sitemap-ko.xml')));
     naverStatus = 200;
     const again = await ping();
     ok('네이버만 실패 → 네이버에만 다시', again.naver && again.naver.length === 1 && !again.indexnow);

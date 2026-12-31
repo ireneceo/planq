@@ -12,6 +12,8 @@ import LandingLayout from '../../components/Landing/LandingLayout';
 import type { BlogPostCard } from './BlogPage';
 import YouTubeLite from '../../components/Common/YouTubeLite';
 import { useMarketingVideos, pickFeatureVideo, type MarketingVideo } from '../../hooks/useMarketingVideos';
+import { ArticleRelated } from '../../components/Landing/RelatedLinks';
+import { useNoindex } from '../../hooks/useNoindex';
 import { LT } from '../../components/Landing/landingType';
 
 interface BlogBlock {
@@ -54,14 +56,16 @@ const BlogPostPage: React.FC = () => {
   const { t, i18n } = useTranslation('landing');
   const [post, setPost] = useState<BlogPostDetail | null>(null);
   const [status, setStatus] = useState<'loading' | 'ok' | 'notfound'>('loading');
+  const [gone, setGone] = useState(false);   // 서버가 «없는 글» 이라고 답했을 때만 — 연결 실패로 멀쩡한 글을 검색에서 빼지 않는다
+  useNoindex(gone);
 
   const lang = (i18n.language || 'ko').slice(0, 2) === 'en' ? 'en' : 'ko';
 
   useEffect(() => {
     let alive = true;
-    setStatus('loading');
+    setStatus('loading'); setGone(false);
     fetch(`/api/blog/posts/${encodeURIComponent(slug)}?lang=${lang}`) // lang = 영상 제목 언어(본문은 두 언어 다 온다)
-      .then((r) => r.json())
+      .then((r) => { if (alive && r.status === 404) setGone(true); return r.json(); })
       .then((j) => {
         if (!alive) return;
         if (j.success) { setPost(j.data); setStatus('ok'); } else setStatus('notfound');
@@ -136,6 +140,7 @@ const BlogPostPage: React.FC = () => {
                 })}
               </Body>
               {!post.video && post.feature_keys && post.feature_keys.length > 0 && <FeatureVideoCard keys={post.feature_keys} />}
+              <ArticleRelated slug={post.slug} />
               <CtaBand>
                 <CtaTitle>{t('blogPost.ctaTitle', '읽는 것보다 써 보는 게 빠릅니다')}</CtaTitle>
                 <CtaBtn to="/register">{t('blogPage.cta.btn', '무료로 시작하기')}</CtaBtn>
