@@ -70,7 +70,7 @@ async function purgeFiles(businessId) {
     try {
       for (const f of batch) {
         if (!f.deleted_at) { f.deleted_at = new Date(); await f.save({ transaction: t, hooks: false }); }
-        await purgeFile(f, t, queue);
+        await purgeFile(f, t, queue, { wholeWorkspace: true });
       }
       await t.commit();
     } catch (e) { await t.rollback().catch(() => {}); throw e; }

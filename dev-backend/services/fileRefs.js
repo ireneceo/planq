@@ -33,6 +33,23 @@ function pathVariants(p) {
   return Array.from(new Set([s, abs, rel].filter(Boolean)));
 }
 
+/** 원격(Drive·S3) 저장분의 바이트 열쇠 — 자체 저장이면 null.
+ *  planq 행의 external_id 는 «Drive 에서 들여온 출처» 라 바이트 열쇠가 아니다(세면 안 된다). */
+function remoteKey(row) {
+  return row && (row.storage_provider === 'gdrive' || row.storage_provider === 's3') ? (row.external_id || null) : null;
+}
+
+/** 같은 바이트를 가리키는 행의 조건 — 원격은 external_id 로도 묻는다(옛 행은 file_path 에만 Drive id 가 있다). */
+function sameBytesWhere(row) {
+  const paths = pathVariants(row && row.file_path);
+  const key = remoteKey(row);
+  if (!key) return { file_path: { [Op.in]: paths } };
+  return { [Op.or]: [
+    { file_path: { [Op.in]: Array.from(new Set([...paths, key])) } },
+    { external_id: key, storage_provider: row.storage_provider },
+  ] };
+}
+
 /**
  * 이 파일의 바이트를 참조하는 **다른 산 행**의 수.
  *   - File 형제: 같은 경로 · 미삭제 · 자기 자신 제외
@@ -49,10 +66,10 @@ function pathVariants(p) {
 async function countLiveRefs(file, transaction, opts = {}) {
   const variants = pathVariants(file && file.file_path);
   const out = { fileSiblings: 0, taskAttachments: 0, messageAttachments: 0, total: 0, variants };
-  if (!variants.length) return out;
+  if (!variants.length && !remoteKey(file)) return out;
 
   const { File, TaskAttachment, MessageAttachment } = require('../models');
-  const where = { file_path: { [Op.in]: variants } };
+  const where = sameBytesWhere(file);
 
   // 주체(지금 지우려는 행)는 자기 자신을 참조로 세면 안 된다. 주체가 File 이면 excludeFileId,
   // 첨부면 excludeTaskAttachmentId / excludeMessageAttachmentId 로 알린다.
@@ -95,9 +112,9 @@ async function isLastLiveRef(file, transaction) {
 /** 이 바이트가 **아직 필요한가** — 물리 파일을 지우기 전의 판정(⒝).
  *  휴지통에 있어도 복구 가능한 행(`purged_at IS NULL`)과 첨부는 바이트를 필요로 한다. */
 async function bytesStillNeeded(file, transaction, opts = {}) {
-  if (!file || !file.file_path) return true;
+  if (!file || (!file.file_path && !remoteKey(file))) return true;
   const r = await countLiveRefs(file, transaction, { ...opts, siblingScope: 'unpurged' });
   return r.total > 0;
 }
 
-module.exports = { pathVariants, countLiveRefs, isLastLiveRef, bytesStillNeeded, BACKEND_ROOT };
+module.exports = { pathVariants, sameBytesWhere, remoteKey, countLiveRefs, isLastLiveRef, bytesStillNeeded, BACKEND_ROOT };

@@ -44,6 +44,12 @@ paths:
 - 삭제는 소프트 삭제 (`deleted_at`) + `ref_count` 감소. 0 도달 시 물리 파일 제거
 - 외부 클라우드(gdrive) 연동 시 dedup 비활성 (외부 정책 위임)
 
+### 원격(Drive·S3) 원본을 지우는 문은 하나다 (2026-12-31)
+- 업무에서 첨부를 떼면 Q file 의 Drive 원본까지 사라졌다(운영 유실 확인 — Drive 삭제는 휴지통을 안 거쳐 되돌릴 수 없다). 바이트를 지우는 새 자리는 `gdrive.deleteFile` 을 직접 부르지 않고
+  `services/filePurge.deleteRemoteIfUnused(행)` 를 부른다 — 산 파일·휴지통에서 복구할 수 있는 파일·업무/채팅 첨부·문서 버전 기록이 있으면 남기고, **판정이 실패해도 남긴다**. 주체 행을 **먼저** 없앤 뒤 부른다.
+- «같은 바이트» 조건은 `fileRefs.sameBytesWhere` 한 곳(원격은 external_id·file_path 둘 다). planq 행의 external_id 는 «들여온 출처» 라 바이트 열쇠가 아니다.
+- 워크스페이스째 정리만 `wholeWorkspace` 로 참조를 무시한다. 회귀 `--suite drivemirror` «원격원본/…».
+
 ### 파일 시스템 문서
 - **설계:** `docs/FILE_SYSTEM_DESIGN.md` (스키마·API·UI·외부 연동 전 10섹션)
 - **운영 로드맵:** `docs/OPS_ROADMAP.md` (Stage 0~4 임계치, 자동 경보 스크립트)

@@ -248,6 +248,48 @@ async function run() {
         (await fileRefs.isLastLiveRef(A, undefined)) === true);
     }
 
+    // ── B8. 원격 원본은 아무도 안 쓸 때만 지운다 (2026-12-31) ─────────────
+    //   업무 첨부를 떼면 Q file 의 Drive 원본까지 사라졌다. 실 Drive 호출 0 — deleteFile 을 가짜로 바꿔 부른 id 를 센다.
+    {
+      const gd = require('/opt/planq/dev-backend/services/gdrive');
+      const { purgeFile, deleteRemoteIfUnused, flushPurgeExternals } = require('/opt/planq/dev-backend/services/filePurge');
+      const fileRefs = require('/opt/planq/dev-backend/services/fileRefs');
+      const real = { del: gd.deleteFile, cli: gd.getDriveClient, tok: db.BusinessCloudToken.findOne };
+      const gone = []; gd.deleteFile = async (_d, id) => { gone.push(id); }; gd.getDriveClient = async () => ({});
+      db.BusinessCloudToken.findOne = async () => ({});
+      const key = (n) => `CANREMOTE${n}${Date.now()}`;
+      const mkR = (id, over = {}) => mk({ storage_provider: 'gdrive', external_id: id, file_path: id, gdrive_mirror_id: null, ...over });
+      const purge = async (f, opts) => { const q = []; f.deleted_at = new Date(); await purgeFile(f, undefined, q, opts); await flushPurgeExternals(q); };
+      const att = (id) => ({ id: 1, business_id: BIZ, storage_provider: 'gdrive', external_id: id, file_path: id });
+      let task = null;
+      try {
+        const k1 = key('a'); const f1 = await mkR(k1);
+        push('원격원본/산 파일이 있으면 첨부를 떼도 남긴다', (await deleteRemoteIfUnused(att(k1))) === 'kept' && !gone.includes(k1), gone);
+        await f1.update({ deleted_at: new Date() });
+        push('원격원본/휴지통에서 복구할 수 있으면 남긴다', (await deleteRemoteIfUnused(att(k1))) === 'kept' && !gone.includes(k1), gone);
+        const cnt = db.File.count; db.File.count = async () => { throw new Error('판정 실패 흉내'); };
+        const bad = await deleteRemoteIfUnused(att(key('x'))); db.File.count = cnt;
+        push('원격원본/판정이 실패하면 지우지 않는다', bad === 'failed' && gone.length === 0, `${bad} ${gone}`);
+        await purge(f1);
+        push('원격원본/대조군: 혼자 쓰는 파일을 영구 삭제하면 지운다', gone.filter((x) => x === k1).length === 1, gone);
+        const k2 = key('b'); const t1 = await mkR(k2, { ref_count: 2 }); const t2 = await mkR(k2);
+        await purge(t2); const kept = !gone.includes(k2); await purge(t1);
+        push('원격원본/쌍둥이는 마지막 것을 지울 때만 지운다', kept && gone.includes(k2), `kept=${kept} ${gone}`);
+        // 업무 첨부가 남은 원본 — 시험 워크스페이스(ws 6)에 업무를 잠깐 만들었다 지운다
+        const k3 = key('c'); const f3 = await mkR(k3); const own = await db.User.findOne({ where: { email: 'owner@test.planq.kr' } });
+        task = await db.Task.create({ business_id: 6, title: 'ZZ-PLANQ-TEST-remote', created_by: own.id, assignee_id: own.id });
+        await db.TaskAttachment.create({ business_id: 6, task_id: task.id, original_name: 'a.txt', stored_name: k3, file_path: k3, file_size: 1, uploaded_by: own.id, storage_provider: 'gdrive', external_id: k3 });
+        await purge(f3);
+        push('원격원본/업무 첨부가 남아 있으면 영구 삭제해도 남긴다', !gone.includes(k3), gone);
+        const f4 = await mkR(k3); await purge(f4, { wholeWorkspace: true });
+        push('원격원본/워크스페이스째 정리는 첨부가 있어도 지운다', gone.includes(k3), gone);
+        push('원격원본/자체 저장 행의 출처 id 는 바이트 열쇠가 아니다', fileRefs.remoteKey({ storage_provider: 'planq', external_id: k3 }) === null);
+      } finally {
+        gd.deleteFile = real.del; gd.getDriveClient = real.cli; db.BusinessCloudToken.findOne = real.tok;
+        if (task) { await db.TaskAttachment.destroy({ where: { task_id: task.id } }); await task.destroy({ force: true }); }
+      }
+    }
+
     // ── D. **실 Drive 왕복** — 업로드→사본 생성, 삭제→사본 회수, 폴더 정리 ──────
     //   토큰이 없으면 «미측정» 으로 남긴다(통과로 세지 않는다 — run.js `unmeasured` 계약).
     {

@@ -441,16 +441,9 @@ router.delete('/attachments/:id', authenticateToken, async (req, res, next) => {
       return errorResponse(res, 'forbidden', 403);
     }
 
-    if (att.storage_provider === 'gdrive' && att.external_id) {
-      // Drive 파일 삭제 (실패해도 DB 는 제거). 외부 저장이라 planq 쿼터 미차감.
-      try {
-        const cloudToken = await BusinessCloudToken.findOne({ where: { business_id: att.business_id, provider: 'gdrive' } });
-        if (cloudToken) {
-          const drive = await gdrive.getDriveClient(cloudToken);
-          await gdrive.deleteFile(drive, att.external_id);
-        }
-      } catch (e) { console.error('[task_attachments] gdrive delete failed:', e.message); }
-    } else {
+    // 원격(Drive·S3) 원본은 행을 없앤 **뒤에** 판정·삭제한다(아래 deleteRemoteIfUnused). 외부 저장이라 planq 쿼터 미차감.
+    const isRemote = !!require('../services/fileRefs').remoteKey(att);
+    if (!isRemote) {
       // 비용폭탄 재게이트(2026-07-03) — 자체(planq) 저장분. 같은 물리 파일을 참조하는 다른 행이
       //   없을 때만(단독 소유) 물리 삭제 + 쿼터 반환한다. files.js 의 siblings 정책과 동일.
       //   · Q File 링크 첨부(/attachments/link)는 File 행이 물리파일·쿼터를 소유 → 여기서 차감하면
@@ -470,9 +463,10 @@ router.delete('/attachments/:id', authenticateToken, async (req, res, next) => {
       }
     }
     await att.destroy();
+    const remote = isRemote ? await require('../services/filePurge').deleteRemoteIfUnused(att) : undefined;
     // 그 첨부를 가리키던 «결과물 액션» 은 pending 으로 — «완료인데 결과물에 없는» 상태를 남기지 않는다
     await require('../services/taskActionItems').onAttachmentDeleted(att, req.user.id);
-    require('../services/auditService').logAudit(req, { action: 'task_attachment.delete', targetType: 'task_attachment', targetId: att.id, businessId: task.business_id, oldValue: { task_id: task.id, name: att.original_name, storage: att.storage_provider } }); // 감사 — Drive 바이트까지 지운다
+    require('../services/auditService').logAudit(req, { action: 'task_attachment.delete', targetType: 'task_attachment', targetId: att.id, businessId: task.business_id, oldValue: { task_id: task.id, name: att.original_name, storage: att.storage_provider, external_id: att.external_id || undefined, remote } }); // 감사 — 원격 원본을 지웠나(deleted)·남겼나(kept)
     return successResponse(res, { id: Number(req.params.id), deleted: true });
   } catch (err) { next(err); }
 });

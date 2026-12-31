@@ -13,6 +13,45 @@ const fs = require('fs');
 const { Op } = require('sequelize');
 const { File, BusinessCloudToken } = require('../models');
 const gdrive = require('./gdrive');
+const { remoteKey, sameBytesWhere, bytesStillNeeded } = require('./fileRefs');
+
+/**
+ * 원격(Drive·S3) 원본을 지우는 **한 문** — 아무도 안 쓸 때만 지운다 (2026-12-31).
+ *   업무 첨부 떼기와 파일 영구 삭제가 각자 `gdrive.deleteFile` 을 불러, 업무에서 첨부를 떼면 Q file 의
+ *   원본까지 사라졌다(dev 재현: Drive 404 · 내려받기 502). Drive 삭제는 휴지통을 안 거쳐 되돌릴 수 없다.
+ *
+ * 부르는 쪽 계약: 주체 행을 **먼저** 없앤다(첨부 = destroy, 파일 = purged_at 커밋) — 그래서 자기 제외가 필요 없고,
+ *   둘을 동시에 떼도 «서로를 보고 둘 다 안 지움» 이 안 생긴다.
+ * 남기는 경우: 산 파일 · 휴지통에서 복구할 수 있는 파일 · 업무/채팅 첨부 · 문서 버전 기록. **판정이 실패해도 남긴다.**
+ * wholeWorkspace — 워크스페이스째 정리(workspacePurge)만. 첨부 행이 남아 있어도 지운다(바로 뒤에 Drive 토큰이 사라져 다시 못 치운다).
+ * @returns {'deleted'|'gone'|'kept'|'failed'|'no_connection'|'none'} gone = 이미 없었음
+ */
+async function deleteRemoteIfUnused(row, { wholeWorkspace = false } = {}) {
+  const key = remoteKey(row);
+  if (!key) return 'none';
+  try {
+    if (!wholeWorkspace) {
+      if (await bytesStillNeeded(row, undefined, { excludeFileId: null })) return 'kept';
+      // 문서 버전 기록은 파일 번호로 적힌다 — 같은 원본을 가리키던 파일 행(영구 삭제된 것 포함)마다 묻는다
+      const { isReferencedByPostRevision } = require('./fileRetention');
+      for (const f of await File.findAll({ where: sameBytesWhere(row) })) if (await isReferencedByPostRevision(f)) return 'kept';
+    }
+    if (row.storage_provider === 's3') {
+      const cfg = await require('../models').WorkspaceStorageConfig.findOne({ where: { business_id: row.business_id } });
+      if (!cfg) return 'no_connection';
+      await require('./s3Storage').deleteObject(cfg, key);
+      return 'deleted';
+    }
+    const cloudToken = await BusinessCloudToken.findOne({ where: { business_id: row.business_id, provider: 'gdrive' } });
+    if (!cloudToken) return 'no_connection';
+    await gdrive.deleteFile(await gdrive.getDriveClient(cloudToken), key);
+    return 'deleted';
+  } catch (e) {
+    if (row.storage_provider === 'gdrive' && gdrive.isNotFoundError(e)) return 'gone';
+    console.error('[filePurge] remote delete failed:', row.storage_provider, key, e.message);
+    return 'failed';
+  }
+}
 
 /**
  * @param {Array} externalQueue  **되돌릴 수 없는 외부 호출**(Drive/S3 삭제·미러 회수)을 담아
@@ -25,7 +64,7 @@ const gdrive = require('./gdrive');
  *   `routes/files.js` 의 `flushMirrorRecalls` 와 **같은 방식**이다(큐를 호출측이 만든다 —
  *   모듈 전역에 두면 요청끼리 섞여 산 파일의 사본을 지운다. Fable 9차 N1).
  */
-async function purgeFile(file, transaction, externalQueue) {
+async function purgeFile(file, transaction, externalQueue, opts = {}) {
   // 큐를 안 받았으면 경고하고 **적어도 트랜잭션 밖(다음 틱)** 으로 미룬다.
   // 조용히 안쪽에서 치면 이 계약이 새 호출부에서 그대로 사라진다.
   const queue = externalQueue || null;
@@ -64,28 +103,11 @@ async function purgeFile(file, transaction, externalQueue) {
       if (siblings === 0 && !referencedByRevision && attachRefs === 0 && fs.existsSync(file.file_path)) {
         fs.unlinkSync(file.file_path);
       }
-    } else if (file.storage_provider === 'gdrive' && file.external_id) {
-      const bizId = file.business_id, extId = file.external_id;
-      defer(async () => {
-        try {
-          const cloudToken = await BusinessCloudToken.findOne({ where: { business_id: bizId, provider: 'gdrive' } });
-          if (cloudToken) {
-            const drive = await gdrive.getDriveClient(cloudToken);
-            await gdrive.deleteFile(drive, extId);
-          }
-        } catch (e) { console.error('[files] gdrive delete failed:', e.message); }
-      });
-    } else if (file.storage_provider === 's3' && file.external_id) {
-      const bizId = file.business_id, extId = file.external_id;
-      defer(async () => {
-        try {
-          const { WorkspaceStorageConfig } = require('../models');
-          const cfg = await WorkspaceStorageConfig.findOne({ where: { business_id: bizId } });
-          if (cfg) await require('./s3Storage').deleteObject(cfg, extId);
-        } catch (e) { console.error('[files] s3 delete failed:', e.message); }
-      });
     }
   }
+  // 원격(Drive·S3) — ref_count 로 가르지 않는다. 같은 원본을 나눠 쓰는 행을 직접 센다(deleteRemoteIfUnused).
+  //   커밋 뒤에 판정한다: 이 행은 이미 purged_at 이 찍혀 자기를 세지 않고, 한 묶음에서 쌍둥이를 같이 지워도 마지막에 지워진다.
+  if (remoteKey(file)) defer(() => deleteRemoteIfUnused(file, { wholeWorkspace: !!opts.wholeWorkspace }));
   // ★ 2026-09-17 (Fable 게이트 #57 2차) — **Drive 미러 사본도 거둔다.**
   //   주 회수는 이제 **trash 시점**이다(routes/files.js trashFile) — 보존기간 동안 사본이
   //   공유 폴더에 남는 창을 닫기 위해서다. 여기는 **그물**이다: trash 를 거치지 않고 온 경로,
@@ -114,4 +136,4 @@ async function flushPurgeExternals(queue) {
   }
 }
 
-module.exports = { purgeFile, flushPurgeExternals };
+module.exports = { purgeFile, deleteRemoteIfUnused, flushPurgeExternals };
