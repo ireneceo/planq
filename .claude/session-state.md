@@ -69,7 +69,7 @@
   서명 이미지의 사진 읽기 함수를 utils/shrinkImage 로 옮김(동작 그대로) · 시험 `--suite photosource` 17/17 · chatphotopick 33/33 · 빌드 0 · 가드 0 · 확인 못 함: 실기기
 
 - ✅ [Opus] 보안 점검 amxwq35zo55-1 남은 것 — 서버 외부 부품 높음 10→4 (e2a9c45e0 · 방 15b30053 · 2026-12-30) — zod 4(도구 형식 변환 services/zodJsonSchema.js 한 곳 · 입력 검사 1,503건·카드 칸 440개 전과 같음 · 형식 차이는 글자 칸 표시 1곳) · 메일 읽기 3.15.17 · HTML 읽기 12(업무 글 변환 24건 같음) · basic-ftp·chromium-bidi 고정 · 메일 받기/보내기 연결·업로드·소켓·Cue 검사 8종·health 112/112. 남은 높음 4 = 브라우저 내려받기 부품(extract-zip — 고친 판 없음 · puppeteer 26 은 Node 22 필요 · 앱 실행 중에는 안 씀). Fable 안 씀(부품 판·기계 대조로 갈림)
-### 답 기다림 — 홈 첫 화면 영상 자리: Irene 가 영상 공방에서 고르기 (방 465a202c · 2026-12-30 · [Opus] · Fable 안 씀 — 읽기 확인만)
+### ✅ 홈 첫 화면 영상 자리 정함 — 12-31 운영 marketing_videos #2 placement=home_hero 읽기 확인 · 공개 home_hero 1편(Sv1f_PnGF38) · (이전) 답 기다림 (방 465a202c · 2026-12-30 · [Opus] · Fable 안 씀 — 읽기 확인만)
 - 카드 todomxh5de6p(유튜브 30편): 운영 확인 — video_projects 발행됨 30 · 주소 30 · marketing_videos 공개 30(설명 15·쇼츠 15) · /api/public/marketing-videos 기능별로 나옴. 업로드는 방 e7193de3 가 12-22 확인.
 - 남은 것: 홈 자리(home_hero·home_flow·about_brand) 0 — 홈 «1분 만에 보기» 버튼·흐름 칸이 비어 있음. 새 판 «한눈에 보기»·«Q sales» 4편(#31~#34)은 «링크 대기»(방 450ca5dd — Irene [유튜브에 올리기]).
 - 묻는 것: 홈 첫 화면에 지금 판 «PlanQ 한눈에 보기»(marketing #2)를 바로 걸지, 새 판(#33) 올린 뒤 걸지.
@@ -595,7 +595,7 @@
 - 원문 119 글(101·102·129·131)은 가격 문구로 자리에서 막힐 것이라 품질 기록을 빼거나 fail 로 적음
 - 영어 LinkedIn 연결됨(계정 7 PlanQ Global · 운영 읽기 12-30 03:14Z). 12-29 자리 4건(41·48·55·56) 모두 발송됨
 - 12-30 08:57Z Irene 승인 = 한국어 168(글 120 · 1-7 자리)이었음. 영어 170 은 아직 draft → act 카드 askmy9wl3tudv 로 다시 안내([English] 먼저 누르기)
-- 답 기다림(act): 영어 LinkedIn 시험 1건 + 준비됨 켜기 — 열쇠로는 못 함(관리자 전용). 시험 = 글 120 의 170(링크·첫 답글 없음). 답이 오면: 170 sent·linkedin en ready 읽기 확인 → 169 가 목요일 자리에 드는지 inventory 확인 → 다음 영어 LinkedIn 글은 다음 주간 계획에서. 영어 Threads 는 카드 todomxlitni3
+- ✅ 12-31 01:54Z 영어 LinkedIn 시험 170 sent · linkedin en 준비됨 켜짐(운영 읽기) · 01:55Z 169 가 01-07 01:00Z 자리에 배정됨. 다음 영어 글은 다음 주간 계획에서 · 영어 Threads 는 카드 todomxlitni3
 - 위 «18건 예약» 가운데 한국어 다수는 방 f379e686(D150)이 멈춤 — `docs/marketing/scene/STOPPED_2026-12-30.md`. 되살리지 않는다
 - 쓰지 않는 초안: 159~161(164~166 이 대신함 · 통과 기록 없음 → 안 나감)
 - 다음 계획 방: README 3번 예시와 달리 계획 항목은 `slot_at`·`ref.post_id` 모양이라야 받는다(marketing_video_id 는 bad_ref) · 카드 글은 PATCH 로 못 고쳐 새 ref 로 다시 만든다 · 남은 영상 글 = qbill 부터
