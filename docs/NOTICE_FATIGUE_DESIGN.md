@@ -147,5 +147,5 @@ Irene 답(§2.7) → 1단계 구현(답 1 이 «바꿈» 이면 푸시 허락 �
 - **안내방 [알림 끄기]** = 설정 «PlanQ 팀 메시지» 줄(푸시·앱 안·메일) · 숫자 배지·종은 남음. **체험 띠** 7일 넘게 남은 안내만 접기(계정 기록 `trial_band`), 7일 이하는 접어 두었어도 펼쳐진다.
 - 검사: `dev-backend/scripts/check-notice-kinds.js`(대조군 포함) · `node scripts/e2e/run.js --suite noticesettings`(3폭).
 - Fable 완료 검증 1차 FAIL(2026-12-31): ① D76 과 반대(위) → 고침 ② 화면 숫자 미제출 → 아래 숫자. 비차단 중 고친 것: «중요» 표시도 없는 칸은 못 넘음(planq_promo 푸시 0) · 백필 다섯 갈래를 검사가 전부 잰다.
-- 숫자: check-notice-kinds 74/0 · noticesettings 3폭 87/0 · feature-tour 83/0 · work-hours-notify 32/0 · release 4/0 · attendance-arrival 80/0 · health 112(고친 1건은 external 9/9 재실행) · 가드 통과 · Fable 재판정 **PASS**. 화면 시험이 분당 600 요청을 넘으면 429 로 헛빨강이 난다 — 카나리가 거절 건수를 찍는다.
+- 숫자: check-notice-kinds 74/0 · noticesettings 3폭 90/0 · feature-tour 83/0 · work-hours-notify 32/0 · release 4/0 · attendance-arrival 80/0 · health 112(고친 1건은 external 9/9 재실행) · 가드 통과 · Fable 재판정 **PASS**. 화면 시험이 분당 600 요청을 넘으면 429 로 헛빨강이 난다 — 카나리가 거절 건수를 찍고 폭 사이·중간에 1분씩 쉰다(마지막 회차 거절 0).
 - 남은 것: 3단계(광고 동의)는 광고 계획이 설 때.

@@ -81,7 +81,8 @@ async function run() {
       const conv = await page.evaluate(async (ws) => { const t = (await (await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })).json()).data.token; return (await (await fetch(`/api/support-room?business_id=${ws}`, { headers: { Authorization: `Bearer ${t}` } })).json()).data.conversation_id; }, WS);
       await go(`/talk?conv=${conv}`, '[data-testid="chat-support-notify-toggle"]');
       const d2 = await drawn('[data-testid="chat-support-notify-toggle"]'); ok(T('안내방 [알림 끄기] 보임'), seenOk(d2), d2); await shot('room');
-      await click('[data-testid="chat-support-notify-toggle"]'); await b.sleep(1200);
+      const savedOff = page.waitForResponse((x) => /support-room\/notify/.test(x.url()), { timeout: 20000 });   // 글자는 저장보다 먼저 바뀐다 — 저장 답을 받고 DB 를 읽는다
+      await click('[data-testid="chat-support-notify-toggle"]'); ok(T('저장 응답 200'), (await savedOff).status() === 200); await b.sleep(300);
       const rows = await q("SELECT channel, enabled FROM notification_prefs WHERE user_id=? AND business_id=? AND event_kind='planq_support' ORDER BY channel", [owner.id, WS]);
       ok(T('누르면 PlanQ 팀 줄의 푸시·메일·앱 안 카드가 꺼짐'), rows.length === 3 && rows.every((r) => !r.enabled), rows);
       const lbl = await page.$eval('[data-testid="chat-support-notify-toggle"]', (e) => e.innerText.trim()); ok(T('단추가 «알림 켜기» 로'), /알림 켜기|Unmute/.test(lbl), lbl);
