@@ -1,3 +1,7 @@
+### ✅ Q mail 업무 추출 — 0건이던 메일이 «이미 뽑았어요» 로 막히던 것 (방 ef7410b2 · 2026-12-31 · [Opus] · Fable 안 씀 — 단일 기능 버그, 실제 호출로 갈림) — 2d6c66c5b · [검증 전] · 운영 반영: 다음 배포 때
+- 두 가지: AI 가 «바뀐 점» 안내 메일을 0건으로 봄(메일 전용 규칙 추가) + «봤다» 표시를 «뽑았다» 로 읽음(`hasExtractedFromLatest`). 규칙 rules/qmail.md 끝
+- 실제 메일 40건 전후 비교: 신고 메일 2통만 0→3, 38건 그대로 0. 확인용 메일 dev 20101(ws 6) — cleanup-check-data.js 가 메일은 안 치우니 1/7 뒤 손으로
+
 ### ✅ 업무 첨부를 떼면 Drive 원본까지 사라지던 것 · 사용 통계 멤버 표 겹침 (방 643d7a30 · 2026-12-31 · [Opus] 구현 · [Fable] 2번 완료 검증 PASS) — 6fb4baeb9 · bdb3a8173 · 운영 반영: 다음 배포 때
 - 원격 원본 삭제는 `filePurge.deleteRemoteIfUnused` 한 문. 규칙 rules/qfile.md · 검사 `--suite drivemirror` · 기기 칸 검사 `--suite usagemembers`
 - 운영 읽기(배포 전): 원본 447개 중 없는 것 3 — 워프로랩 file 2096(withMIN_IPC_메뉴비교.xlsx · 같은 이름 문서 99 남음) · file 1900(휴지통) · 기율법률 채팅 첨부 71(원본 30일 뒤 영구 삭제). 배포 전까지 업무 첨부와 원본을 나눠 쓰는 10건은 떼면 사라짐
