@@ -12,7 +12,7 @@ import { useVisibilityRefresh } from '../../../../hooks/useVisibilityRefresh';
 import { useMediaQuery } from '../../../../hooks/useMediaQuery';
 import { onSocket } from '../../../../services/socket';
 import { BP } from '../../../../theme/breakpoints';
-import { type Overview, type StageKey, STAGE_KEYS, getOverview, stopAll, kstLabel } from './autoApi';
+import { type Overview, type StageKey, STAGE_KEYS, getOverview, stopAll, kstLabel, cadenceMessage } from './autoApi';
 import { StatusChip, ConfirmSwitch, PlainSwitch } from './autoParts';
 import AutoSnsDetail from './AutoSnsDetail';
 import AutoStageDetail, { RunLine } from './AutoStageDetail';
@@ -63,12 +63,10 @@ export default function AutoOpsPanel({ onError }: { onError: (code: string | nul
       return <PlainSwitch on={sw.on} label={t('auto.plan.on') as string} testId="auto-card-plan-toggle" patchFor={(next) => ({ plan: { enabled: next } })} onDone={() => { void load(); }} />;
     }
     if (sw.kind === 'toggle' && sw.key === 'cadence') {
-      const names = s.sns.channels.filter((c) => c.connected && c.ready).map((c) => `${t(`social.provider.${c.provider}`)} ${t(`social.lang.${c.lang}`)}`);
-      const slots = s.sns.slots.map((x) => `${t(`auto.wd.${x.weekday}`)} ${x.time}`).join(' · ');
       return (
         <ConfirmSwitch on={sw.on} settingKey="cadence" label={t('auto.sns.rhythmOn') as string} testId="auto-card-cadence-toggle"
           title={t('auto.confirm.cadenceTitle') as string}
-          message={(names.length ? t('auto.confirm.cadenceMsg', { slots, accounts: names.join(', '), cap: s.sns.weekly_cap }) : t('auto.confirm.cadenceMsgNone', { slots, cap: s.sns.weekly_cap })) as string}
+          message={cadenceMessage(t, s.sns)}
           confirmText={t('auto.confirm.turnOn') as string} onDone={() => { void load(); }} onError={err} />
       );
     }

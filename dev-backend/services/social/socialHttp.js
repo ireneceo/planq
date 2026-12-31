@@ -12,7 +12,7 @@ class SocialApiError extends Error {
 }
 
 // upload_id = 유튜브 올리기 세션 주소의 열쇠(그 자체가 올리기 권한 — SNS_AUTOPILOT §2.4)
-const SECRET_KEYS = /(access_token|client_secret|fb_exchange_token|refresh_token|code|upload_id)=([^&\s"]+)/gi;
+const SECRET_KEYS = /(access_token|input_token|client_secret|fb_exchange_token|refresh_token|code|upload_id)=([^&\s"]+)/gi;
 /** 문구에서 비밀값을 지운다 — 주소·오류 본문 모두 이 함수를 거쳐 기록한다. */
 function scrub(s) { return String(s || '').replace(SECRET_KEYS, '$1=***').replace(/Bearer\s+[A-Za-z0-9._\-~+/=]+/g, 'Bearer ***').slice(0, 400); }
 

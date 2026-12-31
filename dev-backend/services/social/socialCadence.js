@@ -6,12 +6,13 @@
 //   ★ 놓친 자리(6시간 넘게 지난 첫 시도)는 몰아서 내보내지 않는다 — scheduled_at 을 비우고(원장 slot_missed) 다음 자리 후보로.
 //   ★ 같은 게시물 두 자리 0 — 자리 넣기는 조건부 UPDATE(scheduled_at IS NULL) 1행일 때만.
 //   주 상한 = KST 월~일, sending_at 으로 센다(하루 몫과 같은 기준) + 그 주에 이미 넣은 자리. 자리마다 계정(자리 = provider × lang) 하나에 1건.
-//   후보 고르기: 그 주 계획(content_plans)이 정한 것 먼저 → 영상 = 기능 목록 순 · 쇼츠·설명 번갈아(늘리기 4주는 쇼츠만 — D6) ·
-//     글 = 오래 승인된 것 먼저 · 글 자리에 낼 글이 없으면 영상으로 채움(D4 대체 — fallback 은 자리 종류와 게시물 종류로 화면이 다시 계산).
+//   ★ 영상은 자리에 넣지 않는다(2026-12-31 · D150 «기능 설명 영상은 유튜브에 두고 다른 채널에 자동으로 퍼뜨리지 않는다») — 설정에 남은 영상 자리는 slotsBetween 이 버린다.
+//   ★ 자리는 채널마다 slotsFor 한 함수 — 스레드 ko = 월·수·금 10:00(장면 글 8편 먼저 · socialScene) · 그 밖 = 설정의 글 자리.
+//   후보 고르기: 그 주 계획(content_plans)이 정한 것 먼저 → 오래 승인된 글 먼저. 낼 글이 없으면 비운다.
 //   보류(supply_hold)는 자리에 넣지 않고 발송기도 집지 않는다 — 사람이 풀면(또는 직접 승인) NULL.
 //   cronalive-exempt: 플랫폼 마케팅 도구 — business_id 없는 표(social_*·content_*)만 고른다.
 const { Op } = require('sequelize');
-const { SocialAccount, SocialPost, SocialPostLog, MarketingVideo, HelpArticle, ContentPlan } = require('../../models');
+const { SocialAccount, SocialPost, SocialPostLog, HelpArticle, ContentPlan } = require('../../models');
 const { BLOG_WHERE } = require('../publicContent');
 const contentSettings = require('../content/contentSettings');
 
@@ -23,13 +24,10 @@ const TEXT_KINDS = ['image', 'carousel', 'text'];
 const OPEN_STATUSES = ['draft', 'approved'];
 const SENT_STATUSES = ['sending', 'sent', 'failed'];
 
-/** 리듬을 타는 채널인가 — 자동 발송 채널 중 유튜브(하루 6편 · 리듬 밖) 빼고 */
-function isCadenceProvider(provider) {
-  const { AUTO_PROVIDERS } = require('./socialProviders');
-  return AUTO_PROVIDERS.includes(provider) && provider !== 'youtube';
-}
-/** 그 언어 자리가 받는 자리 종류 — 영상 계열은 ko 만(SNS_LANG_CAROUSEL 결정 1 = A) */
-const kindsForLang = (lang) => (lang === 'en' ? ['text'] : ['video', 'text']);
+/** 리듬을 타는 채널 — 자동 발송 채널 중 유튜브(하루 6편 · 리듬 밖) 빼고 */
+const CADENCE_PROVIDERS = require('./socialProviders').AUTO_PROVIDERS.filter((p) => p !== 'youtube');
+const isCadenceProvider = (provider) => CADENCE_PROVIDERS.includes(provider);
+const scene = () => require('./socialScene');
 
 const kstDay = (d) => new Date(d.getTime() + KST).toISOString().slice(0, 10);
 const kstWeekday = (d) => new Date(d.getTime() + KST).getUTCDay();
@@ -43,17 +41,27 @@ function weekStart(d) {
 }
 
 /**
- * [from, to) 사이 자리 — [{at, kind, extra}] 시각 순. 늘리기 덧자리는 리듬을 처음 켠 날 + 4주 전까지만(D3).
+ * 설정의 공용 글 자리 [from, to) — [{at, kind:'text', extra}] 시각 순. 영상 자리는 여기 한 곳에서 버린다. 늘리기 덧자리는 리듬을 처음 켠 날 + 4주 전까지만(D3).
  */
 function slotsBetween(s, from, to) {
-  const out = [];
   const rampEnd = contentSettings.rampUntil(s);
   const base = s.cadence.slots.map((x) => ({ ...x, extra: false }));
   const extra = s.cadence.ramp.enabled ? s.cadence.ramp.extra.map((x) => ({ ...x, extra: true })) : [];
+  return expand([...base, ...extra].filter((x) => x.kind === 'text'), rampEnd, from, to);
+}
+
+/** 채널 자리 — 스레드 ko 는 장면 글 자리(월·수·금) · 그 밖은 공용 글 자리. 자리를 묻는 곳은 전부 이 함수 */
+function slotsFor(provider, lang, s, from, to) {
+  if (scene().isSceneSlotAccount({ provider, lang })) return expand(scene().SCENE_SLOTS.map((x) => ({ ...x, kind: 'text', extra: false })), null, from, to);
+  return slotsBetween(s, from, to);
+}
+
+function expand(list, rampEnd, from, to) {
+  const out = [];
   for (let t = new Date(atKst(kstDay(from), '00:00')); t < to; t = new Date(t.getTime() + DAY)) {
     const day = kstDay(t);
     const wd = kstWeekday(t);
-    for (const sl of [...base, ...extra]) {
+    for (const sl of list) {
       if (sl.weekday !== wd) continue;
       if (sl.extra && !(rampEnd && day < rampEnd)) continue;
       const at = atKst(day, sl.time);
@@ -61,12 +69,6 @@ function slotsBetween(s, from, to) {
     }
   }
   return out.sort((a, b) => a.at - b.at);
-}
-
-/** 그 시각이 늘리기 기간 안인가(D6 — 처음 4주 영상 자리는 쇼츠만) */
-function inRamp(s, at) {
-  const end = contentSettings.rampUntil(s);
-  return !!(end && kstDay(at) < end);
 }
 
 /**
@@ -131,25 +133,6 @@ function ownershipWhere(account, singleOfSlot) {
   return singleOfSlot ? { [Op.or]: [{ account_id: account.id }, { account_id: null }] } : { account_id: account.id };
 }
 
-async function videoCandidates(account, slot, s, single) {
-  const statuses = (await filters.draftsAllowed()) ? OPEN_STATUSES : ['approved'];
-  const posts = await SocialPost.findAll({
-    where: { provider: account.provider, lang: account.lang || 'ko', kind: 'video', status: statuses, scheduled_at: null, supply_hold: null, marketing_video_id: { [Op.ne]: null }, [Op.and]: [ownershipWhere(account, single)] },
-    order: [['id', 'ASC']], limit: 300,
-  });
-  if (!posts.length) return [];
-  const { publishedWhere } = require('../video/marketingVideo');
-  const mvs = await MarketingVideo.findAll({ where: publishedWhere({ id: [...new Set(posts.map((p) => p.marketing_video_id))] }), attributes: ['id', 'feature_key', 'variant', 'video_project_id'] });
-  const byId = new Map(mvs.map((m) => [m.id, m]));
-  const FC = require('../video/featureCatalog');
-  const ramp = inRamp(s, slot.at);
-  const live = posts.filter((p) => byId.has(p.marketing_video_id)).map((p) => ({ post: p, mv: byId.get(p.marketing_video_id) }))
-    .filter((x) => !ramp || x.mv.variant === 'short');   // D6 — 처음 4주는 쇼츠만
-  const ok = new Set((await filters.eligible(live.map((x) => x.post))).map((p) => p.id));
-  const fi = (k) => { const i = FC.FEATURES.findIndex((f) => f.key === k); return i < 0 ? 999 : i; };
-  return live.filter((x) => ok.has(x.post.id)).sort((a, b) => fi(a.mv.feature_key) - fi(b.mv.feature_key) || a.post.id - b.post.id);
-}
-
 async function textCandidates(account, single) {
   const statuses = (await filters.draftsAllowed()) ? OPEN_STATUSES : ['approved'];
   const posts = await SocialPost.findAll({
@@ -164,17 +147,6 @@ async function textCandidates(account, single) {
   const live = posts.filter((p) => pub.has(p.article_id) || (intent.has(p.article_id) && p.status === 'draft'));
   const ok = new Set((await filters.eligible(live)).map((p) => p.id));
   return live.filter((p) => ok.has(p.id));
-}
-
-/** 마지막으로 자리에 넣었거나 나간 영상 게시물의 종류(번갈아 고르기) */
-async function lastVideoVariant(account) {
-  const last = await SocialPost.findOne({
-    where: { provider: account.provider, lang: account.lang || 'ko', kind: 'video', marketing_video_id: { [Op.ne]: null }, [Op.or]: [{ scheduled_at: { [Op.ne]: null } }, { sending_at: { [Op.ne]: null } }] },
-    order: [['scheduled_at', 'DESC'], ['sending_at', 'DESC']], attributes: ['marketing_video_id'],
-  });
-  if (!last) return null;
-  const mv = await MarketingVideo.findByPk(last.marketing_video_id, { attributes: ['variant'] });
-  return mv ? mv.variant : null;
 }
 
 /** 그 주 계획이 이 자리에 정해 둔 게시물 id 들(post_id · article_id → 그 글의 이 자리 게시물) */
@@ -196,32 +168,12 @@ async function plannedIds(account, slot) {
   return out;
 }
 
-/** 자리 하나의 후보 — {post, fallback} | null */
-async function pickFor(account, slot, s, single) {
-  const planned = await plannedIds(account, slot);
-  const preferPlanned = (list, idOf, artOf, projOf) => {
-    const hit = list.find((x) => planned.posts.includes(idOf(x)) || (artOf && planned.articles.includes(artOf(x))) || (projOf && planned.projects.includes(projOf(x))));
-    return hit || null;
-  };
-  if (slot.kind === 'video') {
-    const vids = await videoCandidates(account, slot, s, single);
-    if (!vids.length) return null;
-    const p = preferPlanned(vids, (x) => x.post.id, null, (x) => x.mv.video_project_id);
-    if (p) return { post: p.post, fallback: false };
-    const last = inRamp(s, slot.at) ? null : await lastVideoVariant(account);
-    const want = last === 'short' ? 'explainer' : last === 'explainer' ? 'short' : null;
-    const alt = want ? vids.find((x) => x.mv.variant === want) : null;
-    return { post: (alt || vids[0]).post, fallback: false };
-  }
+/** 자리 하나의 후보 — 계획이 정한 것 먼저, 없으면 오래 승인된 것 · 없으면 null(영상으로 채우지 않는다 — D150) */
+async function pickFor(account, slot, single) {
   const texts = await textCandidates(account, single);
-  if (texts.length) {
-    const p = preferPlanned(texts, (x) => x.id, (x) => x.article_id);
-    return { post: p || texts[0], fallback: false };
-  }
-  // D4 대체 — 글 자리에 낼 글이 없으면 영상(ko 만)
-  if ((account.lang || 'ko') !== 'ko') return null;
-  const vids = await videoCandidates(account, slot, s, single);
-  return vids.length ? { post: vids[0].post, fallback: true } : null;
+  if (!texts.length) return null;
+  const planned = await plannedIds(account, slot);
+  return texts.find((x) => planned.posts.includes(x.id) || planned.articles.includes(x.article_id)) || texts[0];
 }
 
 /** 리듬을 타는 계정들 — 자리(provider × lang)가 준비됨 ∧ active ∧ 토큰 있음. [{account, single}] */
@@ -242,22 +194,23 @@ async function cadenceAccounts() {
 /** 앞으로 14일 자리에 후보 넣기 — 넣은 수 · 빈 자리 수 */
 async function assignUpcoming(now, s) {
   const accounts = await cadenceAccounts();
-  const slots = slotsBetween(s, now, new Date(now.getTime() + LOOKAHEAD_DAYS * DAY));
   let assigned = 0; let empty = 0; let capped = 0;
   for (const { account, single } of accounts) {
     const lang = account.lang || 'ko';
+    // 장면 글이 남아 있는 동안 스레드 ko 자리는 장면 글만 — 관문에 막혀 비어도 다른 글로 채우지 않는다
+    if (scene().isSceneSlotAccount(account) && (await scene().state()).remaining) { assigned += await scene().assignHead(account, now, s); continue; }
+    const slots = slotsFor(account.provider, lang, s, now, new Date(now.getTime() + LOOKAHEAD_DAYS * DAY));
     const taken = await SocialPost.findAll({ where: { provider: account.provider, lang, scheduled_at: slots.map((x) => x.at), status: { [Op.ne]: 'canceled' } }, attributes: ['scheduled_at'] });
     const takenAt = new Set(taken.map((x) => new Date(x.scheduled_at).getTime()));
     for (const slot of slots) {
-      if (!kindsForLang(lang).includes(slot.kind)) continue;
       if (takenAt.has(slot.at.getTime())) continue;
       if ((await weekLoad(account.provider, lang, slot.at)) >= s.weekly_cap.per_account) { capped += 1; continue; }
-      const c = await pickFor(account, slot, s, single);
+      const c = await pickFor(account, slot, single);
       if (!c) { empty += 1; continue; }
-      const [n] = await SocialPost.update({ scheduled_at: slot.at }, { where: { id: c.post.id, scheduled_at: null, status: c.post.status, supply_hold: null } });
+      const [n] = await SocialPost.update({ scheduled_at: slot.at }, { where: { id: c.id, scheduled_at: null, status: c.status, supply_hold: null } });
       if (n === 1) {
         assigned += 1; takenAt.add(slot.at.getTime());
-        await logSlot(c.post.id, 'slot_assign', `${slot.kind}${c.fallback ? ' fallback' : ''} ${slot.at.toISOString()}`);
+        await logSlot(c.id, 'slot_assign', `${slot.kind} ${slot.at.toISOString()}`);
       }
     }
   }
@@ -269,25 +222,27 @@ const dueHooks = [];
 function onDue(fn) { dueHooks.push(fn); }
 
 /**
- * 한 바퀴(발송기 tick 앞에서) — 놓친 자리 비우기 → 시각이 된 자리 처리 → 앞으로 14일 자리 넣기.
+ * 한 바퀴(발송기 tick 앞에서) — 놓친 자리 비우기 → 장면 글·영상 자리 정리와 관문(socialScene.prepare) → 시각이 된 자리 처리 → 앞으로 14일 자리 넣기.
  * @returns {{skipped?:string, missed, due, assigned, empty, capped}}
  */
 async function tick(now = new Date()) {
   const s = await contentSettings.get();
   if (!s.cadence.enabled) return { skipped: 'cadence_off' };
   const missed = await releaseMissed(now);
+  const sceneRun = await scene().prepare(now, await cadenceAccounts());
   let due = 0;
   for (const fn of dueHooks) due += (await fn(now, s)) || 0;
   const r = await assignUpcoming(now, s);
-  return { missed, due, ...r };
+  return { missed, due, ...r, scene: sceneRun };
 }
 
 /** 사람이 승인하면 나갈 시각(F4-7) — 그 자리(provider·lang·종류)의 다음 빈 자리. 리듬 꺼짐 = null(지금처럼 바로) */
 async function nextFreeSlot(provider, lang, kind, now = new Date()) {
   const s = await contentSettings.get();
-  if (!s.cadence.enabled || !isCadenceProvider(provider)) return null;
-  const want = kind === 'video' ? 'video' : 'text';
-  const slots = slotsBetween(s, now, new Date(now.getTime() + 8 * 7 * DAY)).filter((x) => x.kind === want);
+  if (!s.cadence.enabled || !isCadenceProvider(provider) || kind === 'video') return null;
+  // 장면 글이 남은 스레드 ko 는 언제 비는지 모른다 — 지킬 수 없는 시각을 알려 주지 않는다
+  if (scene().isSceneSlotAccount({ provider, lang }) && (await scene().state()).remaining) return null;
+  const slots = slotsFor(provider, lang, s, now, new Date(now.getTime() + 8 * 7 * DAY));
   if (!slots.length) return null;
   const taken = await SocialPost.findAll({ where: { provider, lang, scheduled_at: slots.map((x) => x.at), status: { [Op.ne]: 'canceled' } }, attributes: ['scheduled_at'] });
   const takenAt = new Set(taken.map((x) => new Date(x.scheduled_at).getTime()));
@@ -325,6 +280,6 @@ async function unholdPost(id, userId) {
 }
 
 module.exports = {
-  tick, sendableWhere, plannedIds, weekUsed, weekLoad, weekStart, slotsBetween, inRamp, nextFreeSlot, skipPost, unholdPost, releaseMissed, assignUpcoming,
-  isCadenceProvider, kindsForLang, setCandidateFilter, onDue, cadenceAccounts, kstDay, MISSED_MS, LOOKAHEAD_DAYS, TEXT_KINDS, OPEN_STATUSES,
+  tick, sendableWhere, plannedIds, weekUsed, weekLoad, weekStart, slotsBetween, slotsFor, nextFreeSlot, skipPost, unholdPost, releaseMissed, assignUpcoming,
+  isCadenceProvider, CADENCE_PROVIDERS, setCandidateFilter, onDue, cadenceAccounts, kstDay, MISSED_MS, LOOKAHEAD_DAYS, TEXT_KINDS, OPEN_STATUSES,
 };

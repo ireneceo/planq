@@ -8,7 +8,7 @@
 //     ⓒ [N편 전부 유튜브에 올리기] → 확인 창 문구(채널 이름·편수·공개·하루 6편·마지막 날·자동 발행 문장) → [취소] · dry 는 게시물 0행
 //     ⓓ 상세 «채널 결과» 가 보인다 · 유튜브 실패(result_unknown) [다시 보내기] → «두 번 게시» 경고 창 → [취소] · 상태 그대로 failed
 //        + 올리기 전(approved) 유튜브 게시물에는 «공개 확인 기다림» 칩·안내가 없다(Fable 비차단 #2)
-//     ⓔ 페이스북 카드 «[순서대로 내보내기]» → 확인 창(계정 이름·건수) → [취소] · 게시물 상태 그대로
+//     ⓔ 페이스북 카드에 영상 [순서대로 내보내기] 가 없다(한국어 영상은 유튜브에만 — D150)
 //   ★ 확인 창은 전부 [취소] 한다 — 실제 올리기·내보내기는 누르지 않는다(진짜 구글·Meta 를 부를 길이 없다).
 //   픽스처는 전부 «[확인용]» — 임시 platform_admin · 계정 2 · 영상 요청 3 · 발행 영상 1 · 게시물 3 · 시험 파일. finally 에서 지운다.
 //   양성 대조: E2E_SA_CONTROL=1 이면 ⓐ 를 «유튜브 카드가 없어야 한다» 로 뒤집는다 → 3폭 FAIL 이어야 검사가 산 것이다.
@@ -276,22 +276,13 @@ async function run() {
         push(`ⓓ ${vp.name} 상세 «채널 결과» 보임 · result_unknown [다시 보내기] → «두 번 게시» 경고 → [취소] · 올리기 전엔 «공개 확인 기다림» 없음`,
           okD, JSON.stringify({ box: [box.ok, box.why], row: [row.ok, row.text.slice(0, 60)], retry: retryBtn.ok, warn: !!warn, cancelledD, status: after.status, pre }));
 
-        // ⓔ 순서대로 내보내기 확인 창
+        // ⓔ 한국어 영상은 유튜브에만(2026-12-31 D150) — 안 나간 발행 영상이 있어도 «순서대로 내보내기» 가 없다
         await b.goto(page, '/admin/social?tab=channels');
-        await page.waitForSelector('[data-testid="social-backfill-facebook"]', { timeout: 15000 }).catch(() => null);
-        const line = await seen(page, '[data-testid="social-backlog-facebook"]');
-        const nBacklog = Number(((line.text || '').match(/(\d+)편/) || [])[1] || 0);
-        const fbBefore2 = await M.SocialPost.count({ where: { provider: 'facebook', status: 'approved' } });
-        await clickSel(page, '[data-testid="social-backfill-facebook"]');
-        const bf = await dialogWith(page, /순서대로 내보내기/);
-        const bfText = bf ? bf.text : '';
-        const cancelledE = await cancelDialog(page, /순서대로 내보내기/);
-        const fbAfter2 = await M.SocialPost.count({ where: { provider: 'facebook', status: 'approved' } });
+        await page.waitForSelector('[data-testid="social-slot-facebook-ko"]', { timeout: 15000 }).catch(() => null);
+        const fbSlot = await seen(page, '[data-testid="social-slot-facebook-ko"]');
+        const back = await page.evaluate(() => document.querySelectorAll('[data-testid^="social-backfill-"], [data-testid^="social-backlog-"]').length);
         const fbStill = await M.SocialPost.findByPk(fbPost.id, { attributes: ['status'] });
-        const okE = line.ok && nBacklog >= 1 && !!bf && bfText.includes(`«${fbName}»`) && bfText.includes(`${nBacklog}건이 나갑니다`)
-          && cancelledE && fbAfter2 === fbBefore2 && fbStill.status === 'draft';
-        push(`ⓔ ${vp.name} 페이스북 «아직 안 나간 발행 영상 ${nBacklog}편» [순서대로 내보내기] → 확인 창(계정·건수) → [취소] · 승인 0`,
-          okE, JSON.stringify({ line: [line.ok, line.text.slice(0, 50)], dialog: !!bf, msg: bfText.slice(0, 160), cancelledE, approved: [fbBefore2, fbAfter2], fb: fbStill.status }));
+        push(`ⓔ ${vp.name} 페이스북 자리 보임 · 영상 [순서대로 내보내기] 없음 · 게시물 그대로`, fbSlot.ok && back === 0 && fbStill.status === 'draft', JSON.stringify({ slot: [fbSlot.ok, fbSlot.why], back, fb: fbStill.status }));
       }
     } finally { await browser.close().catch(() => null); }
   } catch (e) {

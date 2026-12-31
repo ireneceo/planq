@@ -72,7 +72,7 @@ export function PostErrorLine({ post }: { post: SocialPost }) {
 }
 
 interface FailProps {
-  post: SocialPost;
+  post: Pick<SocialPost, 'id' | 'provider' | 'status' | 'error_message'>;
   onChanged: (p: SocialPost) => void;
   onError: (code: string) => void;
 }

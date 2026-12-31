@@ -1,5 +1,6 @@
 // «자동 운영» 화면 API 모양 — 서버 dev-backend/services/content/autoOverview.js 한 벌 응답 (docs/SNS_MARKETING_STRATEGY.md §4 · F4).
-import { socialCall, jsonInit } from '../socialApi';
+import { socialCall, jsonInit, type SocialPost, type SocialStatus } from '../socialApi';
+import type { TFunction } from 'i18next';
 import { formatDayTime } from '../../../../utils/dateFormat';
 
 /** 주간 계획 한 주 — 서버 services/content/supplyPlan.weeksView 한 벌 */
@@ -27,10 +28,16 @@ export interface StageBase { who: 'board' | 'worker' | 'server'; status: string;
 export interface MachineKeyView { id: number; name: string; scopes: string[]; expires_at: string; last_used_at: string | null; created_at: string; days_left: number }
 export interface UpcomingPost {
   id: number; provider: string; lang: 'ko' | 'en'; kind: string; status: string; at: string; body: string; first_comment: string | null;
-  link_url: string | null; link_mode: string | null; slot_kind: SlotKind | null; fallback: boolean; by_board: boolean;
+  link_url: string | null; link_mode: string | null; by_board: boolean;
   quality: { verdict: string | null; checked_at: string | null } | null;
 }
 export interface HeldPost { id: number; provider: string; lang: 'ko' | 'en'; kind: string; status: string; reason: string; body: string; article_id: number | null }
+/** 스레드 장면 글 — 서버 services/social/socialScene.view 한 벌. 막혀 있으면 planned_at 은 비어 온다 */
+export interface SceneRow {
+  n: number; id: number | null; body: string; first_comment: string; status: SocialStatus; hold: string | null; planned_at: string | null; sent_at: string | null;
+  external_url: string | null; reply_state: SocialPost['reply_state']; reply_error: string | null; error_message: string | null;
+}
+export interface SceneView { total: number; sent: number; slots: { weekday: number; time: string }[]; next: { n: number; at: string | null } | null; blocked: { code: string; n?: number } | null; rows: SceneRow[] }
 export interface ChannelSlot { provider: string; lang: 'ko' | 'en'; connected: boolean; name: string | null; ready: boolean }
 export interface Coverage { key: string; name_ko: string; name_en: string; articles: number; explainer: boolean; short: boolean }
 export interface Overview {
@@ -46,7 +53,7 @@ export interface Overview {
     sns: StageBase & {
       enabled: boolean; week_sent: number; week_slots: number; next_slot: { at: string; kind: SlotKind } | null; ramp_until: string | null; daily_quota: number;
       channels: ChannelSlot[]; upcoming: UpcomingPost[]; held: HeldPost[]; empty: { at: string; kind: SlotKind; provider: string; lang: string }[];
-      auto_approve: boolean; weekly_cap: number; slots: Slot[]; ramp: { enabled: boolean; extra: Slot[] }; started_on: string | null;
+      auto_approve: boolean; weekly_cap: number; slots: Slot[]; ramp: { enabled: boolean; extra: Slot[] }; started_on: string | null; scene: SceneView;
     };
     report: StageBase;
   };
@@ -72,4 +79,12 @@ export function kstLabel(iso: string | null | undefined, lang: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
   return formatDayTime(d, { tz: 'Asia/Seoul', locale: lang === 'en' ? 'en-US' : 'ko-KR', weekday: true });
+}
+
+/** 리듬 켜기 확인 문구 — 카드와 상세가 같이 쓴다. 영상 자리는 말하지 않는다(한국어 영상은 유튜브에만) · 남은 장면 글이 있으면 같이 나간다고 적는다(외부 발송 확인 규칙) */
+export function cadenceMessage(t: TFunction<'admin'>, sns: Overview['stages']['sns']): string {
+  const slots = sns.slots.filter((x) => x.kind === 'text').map((x) => `${t(`auto.wd.${x.weekday}`)} ${x.time}`).join(' · ');
+  const accounts = sns.channels.filter((c) => c.connected && c.ready).map((c) => `${t(`social.provider.${c.provider}`)} ${t(`social.lang.${c.lang}`)}${c.name ? `(${c.name})` : ''}`).join(', ');
+  const base = accounts ? t('auto.confirm.cadenceMsg', { slots, accounts, cap: sns.weekly_cap }) : t('auto.confirm.cadenceMsgNone', { slots, cap: sns.weekly_cap });
+  return sns.scene.next ? `${base}\n\n${t('auto.confirm.cadenceScene', { n: sns.scene.rows.filter((r) => !['sent', 'canceled'].includes(r.status) && r.hold !== 'skipped_by_admin').length })}` : `${base}`;
 }

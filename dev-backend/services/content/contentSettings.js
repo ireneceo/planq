@@ -121,7 +121,7 @@ async function update(patch, { userId, confirm = false } = {}) {
     const all = [...next.cadence.slots, ...(next.cadence.ramp.enabled ? next.cadence.ramp.extra : [])];
     if (new Set(all.map((x) => `${x.weekday}|${x.time}`)).size !== all.length) throw new ContentSettingsError('duplicate_slot');
     if (slotsPerWeek(next.cadence.slots, next.cadence.ramp.enabled ? next.cadence.ramp.extra : []) > MAX_PER_WEEK) throw new ContentSettingsError('too_many_slots');
-    if (!next.cadence.slots.some((x) => x.kind === 'text') || !next.cadence.slots.some((x) => x.kind === 'video')) throw new ContentSettingsError('need_video_and_text');
+    if (!next.cadence.slots.some((x) => x.kind === 'text')) throw new ContentSettingsError('need_text');   // 영상 자리는 쓰지 않는다(D150 — 저장돼 있어도 socialCadence 가 버린다)
     if (p.cadence.enabled !== undefined) {
       next.cadence.enabled = p.cadence.enabled === true;
       if (next.cadence.enabled && !next.cadence.started_on) next.cadence.started_on = kstDate();   // 처음 켠 날 — 늘리기 4주의 시작

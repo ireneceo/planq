@@ -9,7 +9,7 @@ export type SocialStatus = 'draft' | 'approved' | 'scheduled' | 'sending' | 'sen
 export interface SocialChannel {
   provider: SocialProvider; mode: 'auto' | 'semi'; max_chars: number;
   /** 영상 전용 채널(유튜브) · 그 채널 하루 몫(없으면 계정당 설정값) · 아직 안 나간 발행 영상 게시물 수(§5 순서대로 내보내기) */
-  video_only?: boolean; daily_quota?: number | null; backlog?: number;
+  video_only?: boolean; daily_quota?: number | null;
   /** 이 채널이 받는 언어 자리(SNS_LANG_CAROUSEL §2.1 — 유튜브는 ['ko']) */
   langs?: SocialLang[];
 }
@@ -66,12 +66,6 @@ export const isResultUnknown = (p: Pick<SocialPost, 'status' | 'error_message'>)
 export const isRetryScheduled = (p: Pick<SocialPost, 'status' | 'error_message' | 'next_attempt_at'>) => p.status === 'approved' && !!p.next_attempt_at && /^retry:/.test(p.error_message || '');
 /** 자동 재시도 3번을 다 쓴 실패 */
 export const isRetryExhausted = (p: Pick<SocialPost, 'status' | 'error_message'>) => p.status === 'failed' && /^retry_exhausted/.test(p.error_message || '');
-/** 나중 연결 채널 내보내기 — POST /backfill?dry=1 */
-export interface BackfillPreview {
-  provider: SocialProvider; account: { id: number; display_name: string | null }; count: number;
-  daily_quota: number; last_date: string; ready: boolean; post_ids?: number[];
-  approved?: number; results?: { post_id: number; ok: boolean; reason: string | null }[];
-}
 /** «영상» 칸 — 공개 영상과 그 채널별 게시물 (GET /api/admin/social/videos) */
 export interface SocialVideoRow {
   id: number; title_ko: string; youtube_video_id: string; variant: 'explainer' | 'short' | null;

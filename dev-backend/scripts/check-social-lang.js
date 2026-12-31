@@ -580,8 +580,8 @@ async function item13() {
   const pv = await require('../services/video/marketingVideo').previewPublish([]);
   let yt = null; try { await require('../services/video/youtubeUpload').uploadProjects({ project_ids: [1] }, ADMIN_ID, { dry: true }); } catch (e) { yt = e.code; }
   let bf = null; try { await require('../services/social/socialBackfill').backfill('threads', ADMIN_ID, { dry: true, onlyMarketingVideoIds: [] }); } catch (e) { bf = e.code; }
-  ok(13, 'en 계정만 있으면 영상 길은 «연결 안 됨» — 발행 미리보기 connected 에 없음 · 유튜브 올리기 youtube_not_connected · 백필 not_connected',
-    !pv.connected.includes('threads') && !pv.connected.includes('youtube') && yt === 'youtube_not_connected' && bf === 'not_connected', { connected: pv.connected, yt, bf });
+  ok(13, 'en 계정만 있으면 영상 길은 «연결 안 됨» — 발행 미리보기 connected 에 없음 · 유튜브 올리기 youtube_not_connected · 백필 video_spread_off',
+    !pv.connected.includes('threads') && !pv.connected.includes('youtube') && yt === 'youtube_not_connected' && bf === 'video_spread_off', { connected: pv.connected, yt, bf });
   await M.SocialAccount.update({ status: 'revoked' }, { where: { id: made.accounts } });
 }
 
@@ -614,34 +614,17 @@ async function item17() {
   for (const [code, body, na] of cases) ok(17, `영상 글 검사 — ${code} 잡힘`, vi(body, na).includes(code), vi(body, na));
   ok(17, '영상 글 검사 — 좋은 글 0 · 훅 5개·카드·숫자 대조 같은 소재 검사는 안 함', vi(baseMeta.sns.linkedin).length === 0, vi(baseMeta.sns.linkedin));
 
-  // publishOne — copy_v 2 메타면 행에 link_mode·first_comment, 옛 메타면 NULL(대조)
+  // publishOne — 글 메타가 있어도 다른 채널 게시물을 만들지 않는다(2026-12-31 D150)
   await M.SocialAccount.update({ status: 'revoked' }, { where: { id: made.accounts } });
-  const thr = await slotAccount('threads', 'ko', 'tok-v');
-  await thr.update({ new_account_mode: true, reply_ok: null });
-  const mk = async (meta, label) => {
-    const p = await M.VideoProject.create({ title: `${TAG} ${label}`, mode: 'instruction', brief: `${TAG} 시험`, status: 'awaiting_link', variant: 'short', aspects: ['portrait'], youtube_meta: meta, created_by: ADMIN_ID });
-    const v = await M.VideoVersion.create({ project_id: p.id, version_no: 1, script: { title: TAG }, source: 'human', status: 'rendered', approved_by: ADMIN_ID, approved_at: new Date(), outputs: [{ aspect: 'portrait', file: 'videos/none.mp4', bytes: 1, seconds: 20 }] });
-    await p.update({ approved_version_id: v.id, current_version_id: v.id });
-    videoMade.projects.push(p.id); videoMade.versions.push(v.id);
-    return p;
-  };
-  const p2 = await mk({ ...baseMeta, copy_v: 2 }, '영상 글 판 2');
-  const yid2 = 'chkW' + crypto.randomBytes(4).toString('hex').slice(0, 7);
-  await MV.publishOne({ project_id: p2.id, youtube_video_id: yid2 }, ADMIN_ID);
+  await slotAccount('threads', 'ko', 'tok-v');
+  const p2 = await M.VideoProject.create({ title: `${TAG} 영상 글 판 2`, mode: 'instruction', brief: `${TAG} 시험`, status: 'awaiting_link', variant: 'short', aspects: ['portrait'], youtube_meta: { ...baseMeta, copy_v: 2 }, created_by: ADMIN_ID });
+  const v2 = await M.VideoVersion.create({ project_id: p2.id, version_no: 1, script: { title: TAG }, source: 'human', status: 'rendered', approved_by: ADMIN_ID, approved_at: new Date(), outputs: [{ aspect: 'portrait', file: 'videos/none.mp4', bytes: 1, seconds: 20 }] });
+  await p2.update({ approved_version_id: v2.id, current_version_id: v2.id });
+  videoMade.projects.push(p2.id); videoMade.versions.push(v2.id);
+  await MV.publishOne({ project_id: p2.id, youtube_video_id: 'chkW' + crypto.randomBytes(4).toString('hex').slice(0, 7) }, ADMIN_ID);
   const mv2 = await M.MarketingVideo.findOne({ where: { video_project_id: p2.id } });
-  const rows = await M.SocialPost.findAll({ where: { marketing_video_id: mv2.id } });
-  const by = Object.fromEntries(rows.map((x) => [x.provider, x]));
-  ok(17, 'publishOne(copy_v 2) — threads reply(첫 답글 = 유튜브) · instagram none · facebook body · 본문엔 링크 없음 · lang ko',
-    by.threads && by.threads.link_mode === 'reply' && String(by.threads.first_comment).includes(yid2) && by.instagram.link_mode === 'none' && !by.instagram.link_url
-    && by.facebook.link_mode === 'body' && rows.every((x) => !String(x.body).includes(yid2) && x.lang === 'ko') && by.threads.status === 'approved',
-    rows.map((x) => [x.provider, x.link_mode, x.status, !!x.first_comment]));
-  const p1 = await mk({ ...baseMeta }, '영상 옛 메타');
-  const yid1 = 'chkX' + crypto.randomBytes(4).toString('hex').slice(0, 7);
-  await MV.publishOne({ project_id: p1.id, youtube_video_id: yid1 }, ADMIN_ID);
-  const mv1 = await M.MarketingVideo.findOne({ where: { video_project_id: p1.id } });
-  const rows1 = await M.SocialPost.findAll({ where: { marketing_video_id: mv1.id } });
-  ok(17, 'publishOne(옛 메타 — 대조) — link_mode NULL · threads 본문에 유튜브 링크(종전)',
-    rows1.every((x) => x.link_mode == null) && String(rows1.find((x) => x.provider === 'threads').body).includes(yid1), rows1.map((x) => [x.provider, x.link_mode]));
+  const n2 = await M.SocialPost.count({ where: { marketing_video_id: mv2.id } });
+  ok(17, 'publishOne(계정 연결됨) — 영상은 공개 · 다른 채널 게시물 0', mv2.published === true && n2 === 0, { published: mv2.published, posts: n2 });
   await M.SocialAccount.update({ status: 'revoked' }, { where: { id: made.accounts } });
 }
 

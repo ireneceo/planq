@@ -54,3 +54,13 @@ paths:
   **민감** `socialSensitive.check`(11묶음 + `@` — 걸리면 보류, 넓히기는 바로·좁히기는 Fable) · **글 자동 공개** `services/content/supplyArticles`(insights 초안만 · 블록 text·heading·step · HTML·주소 0(게시물과 같은 `urlProblem` + planq.kr 도) · sources 필수 · 새 글 주 1편 · 공개는 자리 하루 전 서버가 · 공개 뒤 열쇠 수정 409). **글 칸 불변식은 `checkFields` 한 함수** — 만들기·고치기(합친 결과)·발행 의사·공개 재검사가 같이 쓴다(2026-12-19 Fable 완료 검증 FAIL: 고치기로 빈 본문·빈 제목이 들어가 공개될 수 있었다).
   **주간 계획** `services/content/supplyPlan`(§3.3 모양 `{slot_at, provider?, kind, ref:{post_id|article_id|video_project_id}}` · slot_at 은 그 주 실제 리듬 자리만 · ref 는 열쇠가 닿는 행만 · 사람·다른 열쇠 계획은 못 덮음) → 읽는 곳 `socialCadence.plannedIds` 하나 · 화면 «① 계획 > 주간 계획» 표 = `weeksView`. 지표 `supplyMetrics`(숫자·우리 채널/other·캠페인 정규식만).
   운영 `migrate-content-supply.js`(배포 슬롯). 회귀 `node dev-backend/scripts/check-social-cadence.js`(`--control`) · `check-content-supply.js`(`--control=stale|revoked|sensitive`) · `check-help-links.js` · e2e `--suite autoops`(`E2E_AO_CONTROL=1`) · health-check secrets «상황판 열쇠». 상황판 쪽 `scripts/content-supply/`(README · `supply.js due` 매시) · 열쇠 넣기 `scripts/set-content-key.sh`.
+
+## 스레드 장면 글 · 영상은 유튜브에만 (2026-12-31 · D150 2단계 · Fable 설계 `docs/marketing/scene/STAGE2_DESIGN.md`) — 위의 «영상 자리·글 자리 대체·백필·첫 4주 덧자리» 는 이 절로 바뀜
+- **한국어 영상은 유튜브에만.** 리듬에 영상 자리가 없고(설정에 남은 video 칸은 무시), `socialSender.nextCandidate` 가 유튜브 밖 영상을 집지 않으며, 백필은 409 `video_spread_off`, 영상 발행(`channelsForPublish`)은 다른 채널 게시물을 만들지 않는다.
+- **장면 글** = `services/social/socialScene` 한 곳. 원문은 `dev-backend/config/scenePosts.json`(글자 그대로 — 고치면 하니스 지문이 FAIL) · 행 `supply_ref 'scene:NN'`. 월·수·금 10:00, 맨 앞 하나만 자리를 갖는다. 앞 글이 실패·결과 모름·링크 답글 미완이면 줄이 선다.
+  승인 문은 `socialTransition.approveScene` 하나 — 사람 승인·시험 발송 409 `scene_auto`, 고치기 409 `scene_locked`. 민감 검사 예외는 «대행사 대표님들» 한 구절뿐(넓히기는 Fable).
+- **관문 둘(닫힌 쪽)** — 상담 신청 화면의 canonical 이 `/start-call/` + 시간 목록 API 성공, 그리고 답글 권한(`reply_ok` 또는 debug_token scopes). 하나라도 모르면 안 나간다.
+- **한국어 글 링크는 상담 신청**(`channels.linkUrlFor(…,'ko')` · utm_source 채널별 · 첫 답글은 주소 한 줄). 이미 만든 글은 화면 관문이 열린 뒤 `rewriteKoLinks` 가 바꾸고, 지문이 맞던 것만 품질 기록을 잇는다. 영어는 종전대로.
+- **자리를 비우는 문은 셋뿐** — 놓친 자리 · 한국어 영상 · 장면 글이 남은 동안의 스레드 다른 글. 남의 자리를 비우는 새 코드를 넣지 않는다.
+- 반응 숫자 `socialMetrics`(스레드만 · 6시간마다 · 받은 칸만 저장, 못 받으면 비워 둔다) → 금요일 보고 `scripts/content-supply/friday.js`.
+- 회귀 `cd dev-backend && node scripts/check-social-scene.js`(가짜 서버로 실제 발송 길 끝까지 · `--control` 11개). 중간에 끊지 않는다 — 끊기면 시험 행·설정이 남는다.

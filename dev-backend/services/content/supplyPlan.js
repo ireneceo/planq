@@ -59,7 +59,11 @@ async function save(keyId, b) {
   const raw = Array.isArray(b.items) ? b.items : [];
   if (raw.length > MAX_ITEMS) throw new SupplyError('too_many_items');
   const s = await contentSettings.get();
-  const slotTimes = new Set(cadence.slotsBetween(s, from, new Date(from.getTime() + 7 * DAY)).map((x) => `${x.at.getTime()}:${x.kind}`));
+  const to = new Date(from.getTime() + 7 * DAY);
+  const keysOf = (list) => list.map((x) => `${x.at.getTime()}:${x.kind}`);
+  const common = keysOf(cadence.slotsBetween(s, from, to));
+  const slotTimes = new Set(common);
+  const threadsTimes = new Set([...common, ...keysOf(cadence.slotsFor('threads', 'ko', s, from, to))]);   // 스레드 ko 는 자기 자리(월·수·금) · 스레드 en 은 공용 자리
   const items = [];
   for (const x of raw) {
     if (!x || typeof x !== 'object') throw new SupplyError('bad_item');
@@ -67,7 +71,7 @@ async function save(keyId, b) {
     if (!kind) throw new SupplyError('bad_kind');
     if (!ISO_RE.test(String(x.slot_at || ''))) throw new SupplyError('bad_slot_at');
     const at = new Date(x.slot_at);
-    if (Number.isNaN(at.getTime()) || !slotTimes.has(`${at.getTime()}:${kind}`)) throw new SupplyError('not_a_slot');
+    if (Number.isNaN(at.getTime()) || !(x.provider === 'threads' ? threadsTimes : slotTimes).has(`${at.getTime()}:${kind}`)) throw new SupplyError('not_a_slot');
     let provider = null;
     if (x.provider != null) {
       if (typeof x.provider !== 'string' || !cadence.isCadenceProvider(x.provider)) throw new SupplyError('bad_provider');

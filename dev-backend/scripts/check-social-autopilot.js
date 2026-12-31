@@ -290,7 +290,7 @@ async function item5(ctx) {
   const pubAudit = (await M.AuditLog.count({ where: { action: 'video.publish', target_id: ctx.p.id } })) - pubAudit0;
   const yp = await reload(post.id);
   const chans = mvs.length ? await M.SocialPost.count({ where: { marketing_video_id: mvs[0].id, provider: { [Op.ne]: 'youtube' } } }) : 0;
-  ok(5, 'processed+public → 발행 1번(동시 2번 불러도) · 요청 published · 채널 게시물 · 게시물에 marketing_video_id', proj.status === 'published' && mvs.length === 1 && pubAudit === 1 && yp.media.yt.publish_state === 'done' && yp.marketing_video_id === mvs[0].id && chans === 4, { project: proj.status, marketing_videos: mvs.length, publish_audits: pubAudit, publish_state: yp.media.yt.publish_state, marketing_video_id: yp.marketing_video_id, channel_posts: chans });
+  ok(5, 'processed+public → 발행 1번(동시 2번 불러도) · 요청 published · 다른 채널 게시물 0(D150) · 게시물에 marketing_video_id', proj.status === 'published' && mvs.length === 1 && pubAudit === 1 && yp.media.yt.publish_state === 'done' && yp.marketing_video_id === mvs[0].id && chans === 0, { project: proj.status, marketing_videos: mvs.length, publish_audits: pubAudit, publish_state: yp.media.yt.publish_state, marketing_video_id: yp.marketing_video_id, channel_posts: chans });
   // 발행 취소 뒤 followUp → 다시 발행 안 함
   await unpublish(ctx.p.id);
   const f = await YU.followUp({ seo: false });
@@ -334,6 +334,7 @@ async function item6() {
   await M.SocialPost.update({ status: 'failed', error_message: `${TAG} fixture`, sending_at: null }, { where: { video_project_id: s.id, provider: 'youtube' } });
 }
 
+// 2026-12-31 D150 — 기능 설명 영상은 유튜브에만: 발행이 채널 게시물을 만들지 않고 · 백필 문은 닫혔고 · 이미 승인된 영상 게시물도 안 나간다
 async function item7() {
   await revokeAll();
   const mvIds = [];
@@ -343,22 +344,19 @@ async function item7() {
     mvIds.push(r.marketing_video_id);
   }
   await track();
-  const drafts = await M.SocialPost.count({ where: { marketing_video_id: mvIds, provider: 'threads', status: 'draft' } });
-  ok(7, '연결 전 발행 3편 → threads draft 3', drafts === 3, { drafts });
+  const made7 = await M.SocialPost.count({ where: { marketing_video_id: mvIds, provider: { [Op.ne]: 'youtube' } } });
+  ok(7, '쇼츠 3편 발행 → 다른 채널 게시물 0', made7 === 0, { posts: made7 });
+  let code = null; try { await backfill.backfill('threads', ADMIN_ID, {}); } catch (e) { code = `${e.status}:${e.code}`; }
+  const backlog = await backfill.backlogCounts(['threads', 'facebook']);
+  ok(7, '백필 409 video_spread_off · 쌓인 수 0', code === '409:video_spread_off' && backlog.threads === 0 && backlog.facebook === 0, { code, backlog });
   const acc = await freshAccount('threads');
-  const scope = { onlyMarketingVideoIds: mvIds };
-  const dry = await backfill.backfill('threads', ADMIN_ID, { dry: true, ...scope });
-  const r1 = await backfill.backfill('threads', ADMIN_ID, scope);
-  const appr = await M.SocialPost.findAll({ where: { marketing_video_id: mvIds, provider: 'threads', status: 'approved' }, order: [['approved_at', 'ASC'], ['id', 'ASC']] });
-  const idOrder = appr.map((x) => x.id).join(',') === [...appr].sort((x, y) => x.id - y.id).map((x) => x.id).join(',');
-  ok(7, '연결 후 backfill → approved 3(id 순) · dry 가 계정 이름·건수·마지막 날', dry.count === 3 && dry.account.display_name === acc.display_name && !!dry.last_date && r1.approved === 3 && appr.length === 3 && idOrder, { dry: { count: dry.count, account: dry.account, daily_quota: dry.daily_quota, last_date: dry.last_date, ready: dry.ready }, approved: r1.approved, id_order: idOrder });
+  const vp = await M.SocialPost.create({ marketing_video_id: mvIds[0], provider: 'threads', account_id: acc.id, kind: 'video', angle: 1, body: `${TAG} 옛 영상 게시물`, status: 'approved', approved_by: ADMIN_ID, approved_at: new Date(Date.now() - 3600_000), created_by: ADMIN_ID, media: {} });
+  made.posts.push(vp.id);
+  const t1 = await textPost('threads', acc); const t2 = await textPost('threads', acc);
   await setReady({ threads: true }, 1);
-  const r = await tick();
-  const sent = await M.SocialPost.count({ where: { marketing_video_id: mvIds, provider: 'threads', status: ['sent', 'sending', 'failed'] } });
-  ok(7, '하루 몫 1 로 tick → 1건만', sent === 1, { claimed: r.claimed, sent_or_tried: sent, results: r.results });
-  const r2 = await backfill.backfill('threads', ADMIN_ID, scope);
-  const notDraft = await M.SocialPost.count({ where: { marketing_video_id: mvIds, provider: 'threads', status: { [Op.ne]: 'draft' } } });
-  ok(7, '두 번 눌러도 3', r2.approved === 0 && notDraft === 3, { second_approved: r2.approved, non_draft: notDraft });
+  await tick(); await tick();
+  const st = await Promise.all([vp.id, t1.id, t2.id].map(async (id) => (await reload(id)).status));
+  ok(7, '더 오래 승인된 영상 게시물이 있어도 글만 나감 · 하루 몫 1 → 글 1건만', st.join() === 'approved,sent,approved', st);
   await setReady({ threads: false }, 5);
   for (const pid of made.projects.slice(-3)) await unpublish(pid).catch(() => {});
 }

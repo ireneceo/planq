@@ -9,6 +9,7 @@ const M = require('../../models');
 const contentSettings = require('./contentSettings');
 const cadence = require('../social/socialCadence');
 const socialSettings = require('../social/socialSettings');
+const socialScene = require('../social/socialScene');
 const FC = require('../video/featureCatalog');
 
 const DAY = 86_400_000;
@@ -38,9 +39,8 @@ async function snsBlock(s, now) {
   const ss = await socialSettings.getSettings();
   const ws = cadence.weekStart(now);
   const we = new Date(ws.getTime() + 7 * DAY);
-  const weekSlots = cadence.slotsBetween(s, ws, we);
   let slotCount = 0;
-  for (const { account } of accounts) slotCount += weekSlots.filter((x) => cadence.kindsForLang(account.lang || 'ko').includes(x.kind)).length;
+  for (const { account } of accounts) slotCount += cadence.slotsFor(account.provider, account.lang || 'ko', s, ws, we).length;
   const providers = accounts.map((a) => a.account.provider);
   const weekSent = providers.length ? await M.SocialPost.count({ where: { provider: [...new Set(providers)], status: ['sending', 'sent', 'failed'], sending_at: { [Op.gte]: ws, [Op.lt]: we } } }) : 0;
 
@@ -62,29 +62,26 @@ async function snsBlock(s, now) {
     order: [['scheduled_at', 'ASC'], ['id', 'ASC']], limit: 30,
     attributes: ['id', 'provider', 'lang', 'kind', 'status', 'body', 'first_comment', 'link_url', 'link_mode', 'scheduled_at', 'article_id', 'marketing_video_id', 'quality', 'supply_key_id'],
   });
-  const slotKind = (at) => { const hit = cadence.slotsBetween(s, new Date(at.getTime() - 60_000), new Date(at.getTime() + 60_000))[0]; return hit ? hit.kind : null; };
   const upcoming = upcomingRows.map((p) => {
-    const sk = slotKind(new Date(p.scheduled_at));
-    const isVideo = p.kind === 'video';
     return {
       id: p.id, provider: p.provider, lang: p.lang || 'ko', kind: p.kind, status: p.status, at: p.scheduled_at,
       body: p.body, first_comment: p.first_comment, link_url: p.link_url, link_mode: p.link_mode,
-      slot_kind: sk, fallback: sk === 'text' && isVideo,   // D4 대체 — 글 자리에 영상
       by_board: !!p.supply_key_id, quality: p.quality ? { verdict: p.quality.verdict || null, checked_at: p.quality.checked_at || null } : null,
     };
   });
 
-  // 보류
-  const heldRows = await M.SocialPost.findAll({ where: { status: ['draft', 'approved'], supply_hold: { [Op.ne]: null } }, order: [['id', 'DESC']], limit: 30, attributes: ['id', 'provider', 'lang', 'kind', 'status', 'supply_hold', 'body', 'article_id', 'marketing_video_id'] });
+  // 보류(장면 글은 자기 칸에서 보인다)
+  const heldRows = await M.SocialPost.findAll({ where: { status: ['draft', 'approved'], supply_hold: { [Op.ne]: null }, [Op.and]: [socialScene.NOT_SCENE] }, order: [['id', 'DESC']], limit: 30, attributes: ['id', 'provider', 'lang', 'kind', 'status', 'supply_hold', 'body', 'article_id', 'marketing_video_id'] });
   const held = heldRows.map((p) => ({ id: p.id, provider: p.provider, lang: p.lang || 'ko', kind: p.kind, status: p.status, reason: p.supply_hold, body: p.body, article_id: p.article_id }));
 
   // 낼 것이 없는 자리(앞으로 14일 · 리듬 켜짐일 때만)
+  const sceneView = await socialScene.view(s, now, accounts);
   const empty = [];
   if (s.cadence.enabled) {
-    const slots = cadence.slotsBetween(s, now, new Date(now.getTime() + cadence.LOOKAHEAD_DAYS * DAY));
     for (const { account } of accounts) {
       const lang = account.lang || 'ko';
-      const mine = slots.filter((x) => cadence.kindsForLang(lang).includes(x.kind));
+      if (sceneView.next && socialScene.isSceneSlotAccount(account)) continue;   // 장면 글이 쓰는 자리 — 까닭은 장면 글 칸이 말한다
+      const mine = cadence.slotsFor(account.provider, lang, s, now, new Date(now.getTime() + cadence.LOOKAHEAD_DAYS * DAY));
       if (!mine.length) continue;
       const taken = await M.SocialPost.findAll({ where: { provider: account.provider, lang, scheduled_at: mine.map((x) => x.at), status: { [Op.ne]: 'canceled' } }, attributes: ['scheduled_at'] });
       const t = new Set(taken.map((x) => new Date(x.scheduled_at).getTime()));
@@ -95,7 +92,7 @@ async function snsBlock(s, now) {
       }
     }
   }
-  const nextSlot = cadence.slotsBetween(s, now, new Date(now.getTime() + 8 * DAY))[0] || null;
+  const nextSlot = accounts.flatMap(({ account: a }) => cadence.slotsFor(a.provider, a.lang || 'ko', s, now, new Date(now.getTime() + 8 * DAY))).sort((a, b) => a.at - b.at)[0] || null;
   const autoOff = await M.AuditLog.findAll({ where: { action: 'social.ready_auto_off', created_at: { [Op.gte]: new Date(now.getTime() - 7 * DAY) } }, attributes: ['new_value', 'old_value', 'created_at'], order: [['id', 'DESC']], limit: 20 });
   const offSlots = [];
   for (const a of autoOff) {
@@ -105,7 +102,7 @@ async function snsBlock(s, now) {
   }
   return {
     enabled: s.cadence.enabled, week_sent: weekSent, week_slots: slotCount, next_slot: nextSlot ? { at: nextSlot.at, kind: nextSlot.kind } : null,
-    ramp_until: contentSettings.rampUntil(s), daily_quota: ss.daily_quota, channels, upcoming, held, empty, auto_off: offSlots,
+    ramp_until: contentSettings.rampUntil(s), daily_quota: ss.daily_quota, channels, upcoming, held, empty, scene: sceneView, auto_off: offSlots,
   };
 }
 

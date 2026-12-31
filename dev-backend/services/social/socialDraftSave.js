@@ -13,7 +13,8 @@ const { hasEnArticle } = require('../seoArtifactsEn');
 const { blocksToParagraphs } = require('../seoArtifacts');
 const T = require('./socialTransition');
 
-const REPLY_TEXT = { ko: '자세한 내용은 여기에 정리했어요.', en: 'Full write-up here:' };
+// 첫 답글 앞 문장 — 영어만. 한국어는 상담 신청 주소 한 줄만(D150 — 없는 문장을 지어내지 않는다)
+const REPLY_TEXT = { en: 'Full write-up here:' };
 
 /** 자리(provider, lang)의 active 계정 — 없으면 null(새 계정 모드 켜짐 · 답글 권한 모름으로 본다) */
 async function slotAccount(provider, lang) {
@@ -55,7 +56,7 @@ function composePost(provider, body, { slug, lang, linkMode, tags }) {
   return {
     body: fitWithTags({ body, tags: articleTags(tags, provider, lang), max: room }),
     link_url: link,
-    first_comment: linkMode === 'reply' && link ? `${REPLY_TEXT[lang] || REPLY_TEXT.ko}\n${link}` : null,
+    first_comment: linkMode === 'reply' && link ? [REPLY_TEXT[lang], link].filter(Boolean).join('\n') : null,
   };
 }
 

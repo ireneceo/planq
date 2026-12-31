@@ -53,7 +53,8 @@ const AUTO_PROVIDERS = ['threads', 'instagram', 'facebook', 'linkedin', 'youtube
 
 const SCOPES = {
   // threads_manage_replies = 첫 답글 링크(reply_to_id · …/threads/retrieve-and-manage-replies/create-replies). 없으면 답글이 늘 403 → reply_ok 0
-  threads: ['threads_basic', 'threads_content_publish', 'threads_manage_replies'],
+  // threads_manage_insights = 내 글의 조회·좋아요·답글 수 읽기(socialMetrics · …/docs/threads/insights). ★ Meta 앱 Threads 사용 사례에 먼저 추가돼 있어야 한다(없으면 연결 화면이 막힌다)
+  threads: ['threads_basic', 'threads_content_publish', 'threads_manage_replies', 'threads_manage_insights'],
   // 기록용 — 인가 주소에 싣지 않는다(권한은 Meta «구성» 이 정한다 · §1.1). 화면 안내·주석이 읽는다.
   instagram: ['instagram_basic', 'instagram_content_publish', 'pages_show_list', 'pages_read_engagement', 'business_management'],
   // 페이지 글·사진·영상 게시 = pages_manage_posts + pages_read_engagement + pages_show_list(/me/accounts)

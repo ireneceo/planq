@@ -80,7 +80,9 @@ async function dbItems(base) {
   await o.reload();
   const mv = await M.MarketingVideo.findOne({ where: { video_project_id: o.id } });
   const blog = await M.HelpArticle.findOne({ where: { slug: `video-${KEY}` } });
-  ok(8, '보통 발행 그대로 — 행·블로그 글·SNS 게시물(설명 = LinkedIn·Facebook + 세로판 2)', first.state === 'done' && o.status === 'published' && mv && blog && (await posts(mv.id)) >= 2, { sns: await posts(mv.id) });
+  ok(8, '보통 발행 그대로 — 행·블로그 글 · 다른 채널 게시물 0(D150)', first.state === 'done' && o.status === 'published' && mv && blog && (await posts(mv.id)) === 0, { sns: await posts(mv.id) });
+  // 12-31 앞에 만들어진 영상 게시물 흉내 — 교체가 그것들을 어떻게 다루는지는 그대로 본다
+  for (const provider of ['linkedin', 'facebook']) await M.SocialPost.create({ marketing_video_id: mv.id, provider, lang: 'ko', kind: 'video', angle: 1, body: '[확인용] 옛 영상 게시물', status: 'approved', approved_at: new Date(), created_by: ADMIN, media: { video_project_id: o.id } });
   const n0 = await M.VideoProject.count({ where: { feature_key: KEY } });
   const dry = await plan('explainer', r1, { dry: true });
   ok(1, 'dry → 된다고 답하고 쓰기 0', dry.rows[0].ok && dry.rows[0].replaces === o.id && (await M.VideoProject.count({ where: { feature_key: KEY } })) === n0);

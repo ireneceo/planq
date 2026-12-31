@@ -1,12 +1,12 @@
 // 상황판이 읽는 지표 — 숫자와 정해진 값만 (docs/SNS_MARKETING_STRATEGY.md F2-7 · F3-7).
 //   방문 = landing_ad_visits(출처 source · 캠페인) · 가입 = users.signup_source. 리퍼러 host·utm 원문·댓글 본문은 주지 않는다.
 //   출처는 우리 채널 목록(threads·instagram·facebook·linkedin·youtube) 중 하나로 접고, 그 밖은 'other'.
-//   캠페인은 ^(video|insight)_[a-z0-9-]+$ 만 그대로, 그 밖은 'other'. 주 = KST 월~일.
+//   캠페인은 ^(video|insight|scene)_[a-z0-9-]+$ 만 그대로, 그 밖은 'other'. 주 = KST 월~일.
 const { Op } = require('sequelize');
 const M = require('../../models');
 
 const CHANNELS = ['threads', 'instagram', 'facebook', 'linkedin', 'youtube'];
-const CAMPAIGN_RE = /^(video|insight)_[a-z0-9-]{1,80}$/;
+const CAMPAIGN_RE = /^(video|insight|scene)_[a-z0-9-]{1,80}$/;
 const MATCH = [
   ['threads', /threads/], ['instagram', /instagram|^ig$|l\.instagram/], ['facebook', /facebook|^fb$|fb\.com|l\.facebook/],
   ['linkedin', /linkedin|lnkd/], ['youtube', /youtube|youtu\.be/],

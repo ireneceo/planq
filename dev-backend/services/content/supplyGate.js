@@ -86,6 +86,7 @@ async function eligible(posts) {
 async function due(now, s) {
   const cadence = require('../social/socialCadence');
   const T = require('../social/socialTransition');
+  const scene = require('../social/socialScene');
   let n = 0;
   // 글 자동 공개(슬롯 하루 전) — 먼저(공개돼야 글 게시물이 승인된다)
   n += await require('./supplyArticles').publishDue(now, s).catch((e) => { console.warn('[supply] publishDue', e.message); return 0; });
@@ -94,7 +95,7 @@ async function due(now, s) {
     order: [['scheduled_at', 'ASC']], limit: 50,
   });
   for (const p of rows) {
-    if (!cadence.isCadenceProvider(p.provider)) continue;
+    if (!cadence.isCadenceProvider(p.provider) || scene.isScene(p)) continue;   // 장면 글은 자기 문(socialScene.due → approveScene)
     if (p.status === 'draft') { await T.approveBySupply(p.id, { now }); n += 1; continue; }
     if (p.kind === 'video') {
       // 승인된 영상 게시물(사람의 발행 의사로 승인) — 자리 시각에는 지문·열쇠만 다시 본다(F3-1 «다시 계산해 다르면 안 나감»).
@@ -118,6 +119,7 @@ function install() {
   const cadence = require('../social/socialCadence');
   cadence.setCandidateFilter(eligible, { draftsAllowed: async () => (await contentSettings.get()).auto_approve.enabled });
   cadence.onDue(due);
+  cadence.onDue(require('../social/socialScene').due);
 }
 
 module.exports = { verdict, eligible, due, install, qualityMatches };

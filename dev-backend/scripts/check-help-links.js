@@ -175,22 +175,16 @@ async function item5to7() {
   await sequelize.transaction(async (t) => { const row = await VT.lockProject(pExp.id, t); await MV.unpublishInTx(row.id, ADMIN_ID, t); await VT.move(row, 'awaiting_link', { userId: ADMIN_ID, reason: 'unpublish', patch: { youtube_url: null, youtube_video_id: null } }, t); });
   const e = await publish(pExpNo);
 
-  const guideOk = (post) => {
-    const u = post.link_url;
-    return u && !checkUrl(u, key, post.provider, 'social') && !T.videoBodyProblem(post, null);
-  };
-  const shortsA = a.posts.filter((x) => x.provider !== 'instagram');
-  ok(5, `쇼츠(옛 메타) — 링크 칸·본문 링크 = 도움말+utm ${shortsA.length}채널 · 인스타그램 링크 없음`, shortsA.length === 3 && shortsA.every((x) => guideOk(x) && x.body.includes(x.link_url)) && a.posts.find((x) => x.provider === 'instagram').link_url === null,
-    a.posts.map((x) => `${x.provider}:${x.link_url ? new URL(x.link_url).searchParams.get('utm_source') : '-'}`).join(' '));
-  const v2 = b.posts.filter((x) => x.link_mode && x.link_mode !== 'none');
-  ok(5, `쇼츠(판 2 메타) — link_mode body/reply 의 링크 = 도움말 · 첫 답글 글 = «${MV.VIDEO_GUIDE_REPLY_TEXT}»`, v2.length >= 1 && v2.every((x) => guideOk(x) && (x.link_mode !== 'reply' || x.first_comment === `${MV.VIDEO_GUIDE_REPLY_TEXT}\n${x.link_url}`)),
-    b.posts.map((x) => `${x.provider}:${x.link_mode}`).join(' '));
-  ok(5, '기능 없는 영상 — 종전대로 유튜브 주소(도움말 0)', c.posts.filter((x) => x.link_url).every((x) => /youtube\.com\/shorts\//.test(x.link_url)) && c.posts.filter((x) => x.link_url).length === 3);
-
-  const dProv = d.posts.map((x) => `${x.provider}:${x.media.aspect}`).sort();
-  ok(7, 'D6 설명 영상 + 세로 파일 있음 → linkedin·facebook(가로) + threads·instagram(세로)', JSON.stringify(dProv) === JSON.stringify(['facebook:landscape', 'instagram:portrait', 'linkedin:landscape', 'threads:portrait']), dProv);
-  const eProv = e.posts.map((x) => `${x.provider}:${x.media.aspect}`).sort();
-  ok(7, 'D6 설명 영상 + 세로 파일 없음 → linkedin·facebook 만', JSON.stringify(eProv) === JSON.stringify(['facebook:landscape', 'linkedin:landscape']), eProv);
+  ok(7, '발행 5편(쇼츠 3 · 설명 2) → 다른 채널 게시물 0(D150)', [a, b, c, d, e].every((x) => x.posts.length === 0), [a, b, c, d, e].map((x) => x.posts.length));
+  // 글을 짓는 함수의 링크 규칙(이미 있는 영상 게시물이 쓴 것) — 도움말 · 기능 없으면 유튜브
+  const meta = pV2.youtube_meta;
+  const mk = (prov, linkMode, featureKey) => ({ provider: prov, ...MV.snsBody(prov, meta, 'chkH0000001', 'short', { linkMode, featureKey }) });
+  const guideOk = (post) => post.link_url && !checkUrl(post.link_url, key, post.provider, 'social') && !T.videoBodyProblem(post, null);
+  const old = SNS.filter((x) => x !== 'instagram').map((x) => mk(x, undefined, key));
+  ok(5, '쇼츠(옛 메타) — 링크 칸·본문 링크 = 도움말+utm 3채널 · 인스타그램 링크 없음', old.length === 3 && old.every((x) => guideOk(x) && x.body.includes(x.link_url)) && mk('instagram', undefined, key).link_url === null);
+  const rep = mk('threads', 'reply', key);
+  ok(5, `쇼츠(판 2) — 첫 답글 = «${MV.VIDEO_GUIDE_REPLY_TEXT}» + 도움말`, guideOk(rep) && rep.first_comment === `${MV.VIDEO_GUIDE_REPLY_TEXT}\n${rep.link_url}`);
+  ok(5, '기능 없는 영상 — 종전대로 유튜브 주소(도움말 0)', SNS.filter((x) => x !== 'instagram').every((x) => /youtube\.com\/shorts\//.test(mk(x, undefined, null).link_url)));
 
   const mine = new Set(made.posts);
   const after = await fingerprints(mine);

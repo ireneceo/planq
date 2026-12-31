@@ -85,7 +85,8 @@ export function PreviewBlock({ post }: { post: SocialPost }) {
 }
 
 /** 결과 줄 — 나간 카드 장수 · 첫 답글 상태 */
-export function ResultLine({ post, onChanged, onError }: LinkProps) {
+interface ResultProps extends Omit<LinkProps, 'post'> { post: Pick<SocialPost, 'id' | 'provider' | 'status' | 'kind' | 'media' | 'sent_media_count' | 'reply_state' | 'reply_error' | 'first_comment' | 'link_url'> }
+export function ResultLine({ post, onChanged, onError }: ResultProps) {
   const { t } = useTranslation('admin');
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(false);

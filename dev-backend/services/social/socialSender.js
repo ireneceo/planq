@@ -27,6 +27,7 @@ const { checkAutoOff } = require('./socialAutoOff');
 const { buildCardMedia, publishWithFallback } = require('./socialCarousel');
 const socialReply = require('./socialReply');
 const cadence = require('./socialCadence');
+const scene = require('./socialScene');
 // 상황판 공급분의 관문(후보 거르기·자리 시각 고리) — 리듬이 쓰기 전에 한 번 설치(SNS_MARKETING_STRATEGY F3·D5)
 require('../content/supplyGate').install();
 
@@ -78,6 +79,10 @@ async function nextCandidate(account, quota, singleOfProvider, t, now = new Date
         { supply_hold: null },
         // 발송 조건 한 곳 — 리듬 켜진 자리는 자리 시각이 된 것만(6시간 넘게 놓친 첫 시도는 안 보낸다) · 꺼지면 {}
         cadence.sendableWhere(account, now, cs),
+        // 영상은 유튜브에만 자동으로(D150) — 리듬·재시도와 무관하게 여기서 막는다. 사람이 누르는 시험 보내기만 남는다
+        account.provider === 'youtube' ? {} : { kind: { [Op.ne]: 'video' } },
+        // 스레드 장면 글 — 순서·관문이 맞는 그 1건만(리듬이 꺼져도 막힌다)
+        await scene.sendWhere(account, now, cs, t),
       ],
     },
     order: cadenceOn ? [['scheduled_at', 'ASC'], ['id', 'ASC']] : [['approved_at', 'ASC'], ['id', 'ASC']], transaction: t,
@@ -153,6 +158,8 @@ async function recheck(post, account) {
     if (!(await media.fileFor(post, { type: 'video' }))) return { release: FILE_MISSING };
     return { ok: true, title: mv.title_ko };
   }
+  // 장면 글 — 원문 글이 없다. 파일과 글자까지 같을 때만 나간다
+  if (scene.isScene(post)) return scene.matchesFile(post) ? { ok: true, title: post.supply_ref } : { fail: 'scene_changed' };
   const art = post.article_id ? await HelpArticle.findOne({ where: { ...BLOG_WHERE, id: post.article_id }, attributes: ['id', 'title_ko'] }) : null;
   if (!art) return { fail: 'article_unpublished' };
   return { ok: true, title: art.title_ko };
@@ -259,7 +266,9 @@ async function tick(opts = {}) {
     const follow = await require('../video/youtubeUpload').followUp(opts.followUp || {}).catch((e) => ({ error: scrub(e.message) }));
     // 남은 첫 답글(SNS_LANG_CAROUSEL §3.5) — 본문과 따로, 실패해도 자동 꺼짐·하루 몫에 안 센다
     const replies = await socialReply.followUp(new Date(), opts).catch((e) => ({ error: scrub(e.message) }));
-    return { stale, rhythm, claimed: claimed.length, why: why || null, results, follow, replies };
+    // 스레드 글 반응 숫자(6시간마다) — 발송과 무관, 실패해도 아무것도 바꾸지 않는다
+    const metrics = await require('./socialMetrics').collectIfDue().catch((e) => ({ error: scrub(e.message) }));
+    return { stale, rhythm, metrics, claimed: claimed.length, why: why || null, results, follow, replies };
   } finally { running = false; }
 }
 
@@ -273,6 +282,7 @@ async function testSend(accountId, postId, userId, opts = {}) {
   if (!account || account.status !== 'active') return { ok: false, reason: 'account_inactive' };
   const post = await SocialPost.findByPk(postId);
   if (!post) return { ok: false, reason: 'post_not_found' };
+  if (scene.isScene(post)) return { ok: false, reason: 'scene_auto' };   // 순서·관문을 건너뛰는 길을 두지 않는다
   if (post.provider !== account.provider) return { ok: false, reason: 'provider_mismatch' };
   if ((post.lang || 'ko') !== (account.lang || 'ko')) return { ok: false, reason: 'lang_mismatch' };
   if (post.status !== 'approved') return { ok: false, reason: `not_approved_${post.status}` };

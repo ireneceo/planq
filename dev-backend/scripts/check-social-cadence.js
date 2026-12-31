@@ -1,7 +1,9 @@
 // SNS 리듬 회귀 하니스 (docs/SNS_MARKETING_STRATEGY.md S2 · Fable 판정 F5 증명 항목).
 //   흉내 시각으로 cadence.tick(now) → socialSender.claimRound({now}) → markSent 를 30분 간격으로 돌린다(공급자를 부르지 않는다 — 점유까지만 재고 결과는 직접 적는다).
 //   ★ 진짜 Meta·구글·LinkedIn 을 부르지 않는다(어댑터·토큰 갱신을 타지 않음). 시험 계정·게시물·영상은 «[확인용]» — 끝나면 지운다.
-//   ★ dev 에 threads ko 승인 게시물이 0 인 것을 전제로 한다(있으면 시작에서 멈춘다 — 남의 행에 자리를 넣지 않게).
+//   ★ 공용 글 자리 규칙은 facebook ko 로 잰다 — 스레드 ko 는 장면 글 자리라 check-social-scene.js 가 따로. 신청 화면 관문은 닿지 않는 주소로 막는다(진짜 planq.kr 을 부르지 않게).
+//   ★ 2026-12-31 D150 — 영상 자리는 없다(설정에 남은 화요일 영상 자리는 버린다). 영상 게시물은 섞어 두고 0건인지 본다.
+//   ★ dev 에 facebook ko 승인 게시물이 0 인 것을 전제로 한다(있으면 시작에서 멈춘다 — 남의 행에 자리를 넣지 않게).
 //
 //   사용: cd dev-backend && node scripts/check-social-cadence.js [--control]
 //     --control = 양성 대조: 발송 조건(sendableWhere)을 {} 로 바꿔(리듬 무시) 항목 2 «자리 밖 발송 0» 이 FAIL 하는지 본다 → 그 항목이 FAIL 이면 대조 성공 exit 0.
@@ -22,6 +24,8 @@ const { contentHash } = require('../services/social/socialQuality');
 const machineKeys = require('../services/content/machineKeys');
 const supplyPlan = require('../services/content/supplyPlan');
 
+const PROV = 'facebook';
+require('../services/social/socialScene').setSiteForTest('http://127.0.0.1:9');
 const CONTROL = process.argv.includes('--control');
 //   --control=plan = 양성 대조: 리듬이 계획을 못 읽게(ContentPlan.findOne → null) 해 항목 23 이 FAIL 하는지 본다
 const CONTROL_PLAN = process.argv.includes('--control=plan');
@@ -60,7 +64,7 @@ async function setSupply(patch) {
 async function setReady(on) {
   const ps = await M.PlatformSetting.findOne({ order: [['id', 'ASC']] });
   const cur = ps.social_ready && typeof ps.social_ready === 'object' ? ps.social_ready : {};
-  await ps.update({ social_ready: { ...cur, threads: { ...(cur.threads && typeof cur.threads === 'object' ? cur.threads : {}), ko: on } }, social_daily_quota: 5 });
+  await ps.update({ social_ready: { ...cur, [PROV]: { ...(cur[PROV] && typeof cur[PROV] === 'object' ? cur[PROV] : {}), ko: on } }, social_daily_quota: 5 });
 }
 
 async function wipePosts() {
@@ -72,7 +76,7 @@ async function wipePosts() {
 async function textPost({ status = 'approved', hold = null, approvedAt = null } = {}) {
   angle += 1;
   const p = await M.SocialPost.create({
-    article_id: ART, provider: 'threads', lang: 'ko', kind: 'text', angle, body: `${TAG} 리듬 글 ${angle}`, status,
+    article_id: ART, provider: PROV, lang: 'ko', kind: 'text', angle, body: `${TAG} 리듬 글 ${angle}`, status,
     approved_by: status === 'approved' ? ADMIN_ID : null, approved_at: status === 'approved' ? (approvedAt || new Date(Date.now() - 3600_000 + angle)) : null,
     created_by: ADMIN_ID, supply_hold: hold,
   });
@@ -82,7 +86,7 @@ async function textPost({ status = 'approved', hold = null, approvedAt = null } 
 async function videoPost(mv) {
   angle += 1;
   const p = await M.SocialPost.create({
-    marketing_video_id: mv.id, provider: 'threads', lang: 'ko', kind: 'video', angle, body: `${TAG} 리듬 영상 ${angle}`, status: 'approved',
+    marketing_video_id: mv.id, provider: PROV, lang: 'ko', kind: 'video', angle, body: `${TAG} 리듬 영상 ${angle}`, status: 'approved',
     approved_by: ADMIN_ID, approved_at: new Date(Date.now() - 3600_000 + angle), created_by: ADMIN_ID, media: {},
   });
   made.posts.push(p.id);
@@ -107,8 +111,8 @@ async function simulate(from, to, { onTick } = {}) {
 }
 
 async function main() {
-  const [[busy]] = await sequelize.query("SELECT COUNT(*) n FROM social_posts WHERE provider='threads' AND lang='ko' AND status IN ('approved','sending')");
-  if (Number(busy.n)) throw new Error(`dev 에 threads ko 승인 게시물 ${busy.n}건 — 남의 행에 자리를 넣지 않으려고 멈춘다`);
+  const [[busy]] = await sequelize.query("SELECT COUNT(*) n FROM social_posts WHERE provider='facebook' AND lang='ko' AND status IN ('approved','sending')");
+  if (Number(busy.n)) throw new Error(`dev 에 facebook ko 승인 게시물 ${busy.n}건 — 남의 행에 자리를 넣지 않으려고 멈춘다`);
   const [[accN]] = await sequelize.query("SELECT COUNT(*) n FROM social_accounts WHERE status='active' AND provider <> 'youtube'");
   if (Number(accN.n)) throw new Error(`dev 에 active SNS 계정 ${accN.n}개 — 시험이 그 계정 자리를 건드리지 않게 멈춘다`);
   const art = await M.HelpArticle.findOne({ where: BLOG_WHERE, attributes: ['id'], order: [['id', 'ASC']] });
@@ -118,7 +122,7 @@ async function main() {
   orig = { social_ready: ps.social_ready, social_daily_quota: ps.social_daily_quota, content_supply: ps.content_supply };
 
   ACC = await M.SocialAccount.create({
-    provider: 'threads', lang: 'ko', external_id: `${TAG}threads-${crypto.randomBytes(4).toString('hex')}`, display_name: `${TAG} 리듬`,
+    provider: PROV, lang: 'ko', external_id: `${TAG}${PROV}-${crypto.randomBytes(4).toString('hex')}`, display_name: `${TAG} 리듬`,
     access_token_enc: encrypt('tok-cadence'), status: 'active', connected_by: ADMIN_ID, connected_at: new Date(),
   });
   made.accounts.push(ACC.id);
@@ -154,55 +158,53 @@ async function main() {
   const s2 = await simulate(MON, at(MON, 14, 0));
   const slots2 = cadence.slotsBetween(await CS.get(), MON, at(MON, 14, 0)).map((x) => x.at.getTime());
   const outside = s2.filter((x) => !slots2.includes(x.at));
-  ok(2, '2주 승인 30건 → 보낸 수 = 자리 수(4) · 자리 밖 발송 0', s2.length === slots2.length && outside.length === 0, { sent: s2.length, slots: slots2.length, outside: outside.length });
+  ok(2, '2주 승인 30건 → 보낸 수 = 자리 수(2) · 자리 밖 발송 0', slots2.length === 2 && s2.length === slots2.length && outside.length === 0, { sent: s2.length, slots: slots2.length, outside: outside.length });
   const perSlot = new Map(); for (const x of s2) perSlot.set(x.at, (perSlot.get(x.at) || 0) + 1);
   ok(3, '한 자리 1건(같은 자리 두 번 0)', [...perSlot.values()].every((n) => n === 1), [...perSlot.values()]);
   const kinds = s2.map((x) => `${new Date(x.at + 9 * 3600_000).getUTCDay()}:${x.kind}`);
-  ok(4, '화 = 영상 · 목 = 글', s2.every((x) => { const wd = new Date(x.at + 9 * 3600_000).getUTCDay(); return (wd === 2 && x.kind === 'video') || (wd === 4 && x.kind === 'text'); }), kinds);
-  const vids = s2.filter((x) => x.kind === 'video').map((x) => made.videos.find((v) => v.id === x.mv).variant);
-  ok(5, '영상 자리 쇼츠·설명 번갈아', vids.length === 2 && vids[0] !== vids[1], vids);
+  ok(4, '전부 목요일 글', s2.every((x) => new Date(x.at + 9 * 3600_000).getUTCDay() === 4 && x.kind === 'text'), kinds);
+  const vslot = await M.SocialPost.count({ where: { id: made.posts, kind: 'video', [Op.or]: [{ scheduled_at: { [Op.ne]: null } }, { status: { [Op.ne]: 'approved' } }] } });
+  ok(5, '승인된 영상 10건 — 자리 0 · 발송 0', vslot === 0 && s2.every((x) => x.kind === 'text'), { touched: vslot });
   const [dbl] = await sequelize.query(`SELECT post_id, COUNT(*) n FROM social_post_logs WHERE action='slot_assign' AND post_id IN (${made.posts.join(',')}) GROUP BY post_id HAVING n > 1`);
   ok(6, '같은 게시물 두 자리 0(자리 넣기 원장)', dbl.length === 0, { doubled: dbl.length });
   const sentIds = new Set(s2.map((x) => x.id));
   ok(7, '같은 게시물 두 번 발송 0', sentIds.size === s2.length, { sent: s2.length, unique: sentIds.size });
   const week = (mon) => s2.filter((x) => x.at >= mon.getTime() && x.at < mon.getTime() + 7 * DAY).length;
-  ok(8, '주당 2건(주 상한 3 이하)', week(MON) === 2 && week(at(MON, 7, 0)) === 2, { w1: week(MON), w2: week(at(MON, 7, 0)) });
+  ok(8, '주당 1건', week(MON) === 1 && week(at(MON, 7, 0)) === 1, { w1: week(MON), w2: week(at(MON, 7, 0)) });
   await wipePosts();
 
-  // ── 9. 늘리기(처음 4주) — 주 3회 · 토 영상 · 영상은 쇼츠만(D3·D6) ─────────
-  await setSupply({ cadence: { enabled: true, started_on: dayStr(MON) } });
+  // ── 9. 늘리기(처음 4주) — 덧자리는 글만(저장된 영상 덧자리는 버린다) ─────────
+  await setSupply({ cadence: { enabled: true, started_on: dayStr(MON), ramp: { enabled: true, extra: [{ weekday: 6, time: '10:00', kind: 'text' }] } } });
   for (let i = 0; i < 6; i++) await textPost();
-  for (let i = 0; i < 8; i++) await videoPost(made.videos[i % 4]);
+  await videoPost(made.videos[0]);
   const s9 = await simulate(MON, at(MON, 7, 0));
-  const v9 = s9.filter((x) => x.kind === 'video').map((x) => made.videos.find((v) => v.id === x.mv).variant);
-  ok(9, '늘리기 주 — 3건 · 토 10:00 영상 · 영상 전부 쇼츠', s9.length === 3 && s9.some((x) => x.at === at(MON, 5, 10).getTime() && x.kind === 'video') && v9.every((v) => v === 'short'), { sent: s9.length, variants: v9 });
+  ok(9, '늘리기 주 — 목·토 글 2건 · 영상 0', s9.length === 2 && s9.some((x) => x.at === at(MON, 5, 10).getTime()) && s9.every((x) => x.kind === 'text'), { sent: s9.length });
   // 4주 뒤엔 덧자리 없음
   const after = cadence.slotsBetween(await CS.get(), at(MON, 28, 0), at(MON, 35, 0));
-  ok(10, '4주 지나면 주 2자리(덧자리 끝)', after.length === 2, after.map((x) => x.at.toISOString()));
+  ok(10, '4주 지나면 주 1자리(덧자리 끝)', after.length === 1, after.map((x) => x.at.toISOString()));
   await wipePosts();
 
   // ── 11. 6시간 넘게 멈춘 뒤 — 몰아 보내기 0 · 자리 비움 원장 ─────────
   await setSupply({ cadence: { enabled: true, started_on: dayStr(MON), ramp: { enabled: false, extra: [] } } });
   for (let i = 0; i < 3; i++) await textPost();
-  for (let i = 0; i < 3; i++) await videoPost(made.videos[i % 4]);
   await cadence.tick(at(MON, 0, 0));                               // 월 00:00 자리 넣기
-  const late = at(MON, 1, 17);                                      // 화 10:00 자리 + 7시간(서버가 멈췄다가 돌아옴)
+  const late = at(MON, 3, 17);                                      // 목 10:00 자리 + 7시간(서버가 멈췄다가 돌아옴)
   await cadence.tick(late);
   const c11 = await sender.claimRound({ now: late });
   const [[miss]] = await sequelize.query(`SELECT COUNT(*) n FROM social_post_logs WHERE action='slot_missed' AND post_id IN (${made.posts.join(',')})`);
   ok(11, '7시간 늦게 돌아옴 → 그 자리 발송 0 · slot_missed 1', c11.claimed.length === 0 && Number(miss.n) === 1, { claimed: c11.claimed.length, missed: Number(miss.n) });
   // 5시간 늦음(6시간 안) → 보낸다
   await wipePosts();
-  for (let i = 0; i < 2; i++) await videoPost(made.videos[i % 4]);
+  for (let i = 0; i < 2; i++) await textPost();
   await cadence.tick(at(MON, 7, 0));
-  const ok5 = at(MON, 8, 15);                                        // 다음 주 화 10:00 + 5시간
+  const ok5 = at(MON, 10, 15);                                       // 다음 주 목 10:00 + 5시간
   await cadence.tick(ok5);
   const c11b = await sender.claimRound({ now: ok5 });
   ok(12, '5시간 늦음(6시간 안) → 1건 보냄', c11b.claimed.length === 1, { claimed: c11b.claimed.length });
   for (const x of c11b.claimed) await T.markSent(x.post.id, { external_post_id: 'chk', external_url: null });
   // 재시도 예약(attempt_count > 0)은 6시간 넘어도 그대로
   await wipePosts();
-  const rp = await videoPost(made.videos[0]);
+  const rp = await textPost();
   await M.SocialPost.update({ scheduled_at: at(MON, 1, 10), attempt_count: 1, next_attempt_at: at(MON, 1, 11) }, { where: { id: rp.id } });
   const c13 = await sender.claimRound({ now: at(MON, 1, 20) });
   ok(13, '재시도 예약은 6시간 지나도 집는다(재시도 규칙 그대로)', c13.claimed.length === 1 && c13.claimed[0].post.id === rp.id, { claimed: c13.claimed.map((x) => x.post.id) });
@@ -210,9 +212,8 @@ async function main() {
   await wipePosts();
 
   // ── 14. 계정당 주 상한 1 → 2자리여도 1건 ─────────
-  await setSupply({ cadence: { enabled: true, started_on: dayStr(MON), ramp: { enabled: false, extra: [] } }, weekly_cap: { per_account: 1 } });
+  await setSupply({ cadence: { enabled: true, started_on: dayStr(MON), slots: [{ weekday: 2, time: '10:00', kind: 'text' }, { weekday: 4, time: '10:00', kind: 'text' }], ramp: { enabled: false, extra: [] } }, weekly_cap: { per_account: 1 } });
   for (let i = 0; i < 4; i++) await textPost();
-  for (let i = 0; i < 4; i++) await videoPost(made.videos[i % 4]);
   const s14 = await simulate(MON, at(MON, 7, 0));
   ok(14, '주 상한 1 → 그 주 1건(넘침 0)', s14.length === 1, { sent: s14.length });
   await wipePosts();
@@ -220,7 +221,7 @@ async function main() {
   // ── 15. 사람 승인 → 다음 빈 자리 ─────────
   await setSupply({ cadence: { enabled: true, started_on: dayStr(MON), ramp: { enabled: false, extra: [] } } });
   const d15 = await textPost({ status: 'draft' });
-  const want = await cadence.nextFreeSlot('threads', 'ko', 'text', at(MON, 0, 9));
+  const want = await cadence.nextFreeSlot(PROV, 'ko', 'text', at(MON, 0, 9));
   await T.approve(d15.id, ADMIN_ID);
   await cadence.tick(at(MON, 0, 9));
   const g15 = await M.SocialPost.findByPk(d15.id);
@@ -256,7 +257,7 @@ async function main() {
   const stop = await CS.stopAll(ADMIN_ID);
   const s19 = await simulate(at(MON, 1, 9), at(MON, 4, 12));     // 화·목 자리 시각을 지나도
   const csAfter = await CS.get();
-  ok(19, '[모두 멈추기] → 화·목 자리 지나도 발송 0 · 리듬 꺼짐 · threads 준비됨 꺼짐', Number(asg.n) > 0 && s19.length === 0 && !csAfter.cadence.enabled && stop.stopped.sns_slots.includes('threads:ko'),
+  ok(19, '[모두 멈추기] → 화·목 자리 지나도 발송 0 · 리듬 꺼짐 · 그 채널 준비됨 꺼짐', Number(asg.n) > 0 && s19.length === 0 && !csAfter.cadence.enabled && stop.stopped.sns_slots.includes(`${PROV}:ko`),
     { assignedBefore: Number(asg.n), sent: s19.length, stopped: stop.stopped });
   const [[aud]] = await sequelize.query("SELECT COUNT(*) n FROM audit_logs WHERE action='content.stop_all' AND created_at >= NOW() - INTERVAL 5 MINUTE");
   ok(20, '[모두 멈추기] 감사 1행', Number(aud.n) >= 1, { audit: Number(aud.n) });
@@ -275,7 +276,7 @@ async function main() {
   await M.SocialPost.update({ scheduled_at: null }, { where: { id: made.posts } });
   const chosen = t23[2];
   await M.SocialPost.update({ supply_key_id: KEY.id }, { where: { id: chosen.id } });   // 열쇠가 닿는 게시물(자기 글 게시물)
-  const plan23 = await supplyPlan.save(KEY.id, { week_start: dayStr(MON), items: [{ slot_at: THU.toISOString(), provider: 'threads', kind: 'text', ref: { post_id: chosen.id }, hook_type: 'scene' }] });
+  const plan23 = await supplyPlan.save(KEY.id, { week_start: dayStr(MON), items: [{ slot_at: THU.toISOString(), provider: PROV, kind: 'text', ref: { post_id: chosen.id }, hook_type: 'scene' }] });
   made.plans.push(plan23.row.id);
   await cadence.assignUpcoming(at(MON, 0, 0), s23);
   const got = await M.SocialPost.findOne({ where: { id: t23.map((p) => p.id), scheduled_at: THU }, attributes: ['id'] });
@@ -295,8 +296,9 @@ async function main() {
   const e1 = await err(() => CS.update({ cadence: { slots: [{ weekday: 1, time: '10:00', kind: 'video' }, { weekday: 2, time: '10:00', kind: 'text' }, { weekday: 3, time: '10:00', kind: 'text' }], ramp: { enabled: true } } }, { userId: ADMIN_ID }));
   const e2 = await err(() => CS.update({ cadence: { slots: [{ weekday: 2, time: '10:00', kind: 'video' }, { weekday: 2, time: '10:00', kind: 'text' }] } }, { userId: ADMIN_ID }));
   const e3 = await err(() => CS.update({ cadence: { enabled: true } }, { userId: ADMIN_ID }));
+  const e5 = await err(() => CS.update({ cadence: { slots: [{ weekday: 2, time: '10:00', kind: 'video' }] } }, { userId: ADMIN_ID }));
   const e4 = await err(() => CS.update({ weekly_cap: { per_account: 4 } }, { userId: ADMIN_ID }));
-  ok(22, '설정 거절 — 주 4자리·같은 자리·확인 없이 켜기·상한 4', e1 === 'too_many_slots' && e2 === 'duplicate_slot' && e3 === 'confirm_required' && e4 === 'weekly_cap_range', { e1, e2, e3, e4 });
+  ok(22, '설정 거절 — 주 4자리·같은 자리·확인 없이 켜기·상한 4·글 자리 없음', e1 === 'too_many_slots' && e2 === 'duplicate_slot' && e3 === 'confirm_required' && e4 === 'weekly_cap_range' && e5 === 'need_text', { e1, e2, e3, e4, e5 });
 }
 
 (async () => {

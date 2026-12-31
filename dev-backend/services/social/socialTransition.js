@@ -16,6 +16,9 @@ const { SocialPost, SocialPostLog } = require('../../models');
 const { writeAudit } = require('../auditService');
 const { channelOf, isSemi } = require('./channels');
 
+/** 스레드 장면 글(socialScene) 행인가 — 문은 approveScene 하나 */
+const isScene = (p) => require('./socialScene').isScene(p);
+
 class TransitionError extends Error {
   constructor(code, status = 409) { super(code); this.code = code; this.status = status; }
 }
@@ -54,6 +57,7 @@ function linkModeAllowed(provider, mode) {
 async function editContent(id, patch, userId, { link = null } = {}) {
   return sequelize.transaction(async (t) => {
     const post = await lockPost(id, t);
+    if (isScene(post)) throw new TransitionError('scene_locked');   // 장면 글 = Irene 최종본 — 원문 파일에서만 바꾼다
     if (!EDITABLE.has(post.status)) throw new TransitionError(`not_editable_${post.status}`);
     const next = {};
     if (typeof patch.body === 'string') next.body = patch.body.slice(0, Math.max(channelOf(post.provider)?.maxChars || 5000, 1) * 2);
@@ -106,6 +110,7 @@ async function withApprovedYoutube(post, youtubeId, t) {
 async function approve(id, userId) {
   return sequelize.transaction(async (t) => {
     const post = await lockPost(id, t);
+    if (isScene(post)) throw new TransitionError('scene_auto');   // 순서·관문이 있는 줄이라 손으로 앞당기지 않는다
     if (post.status !== 'draft') throw new TransitionError(`not_draft_${post.status}`);
     if (!String(post.body || '').trim()) throw new TransitionError('empty_body', 400);
     // 사람이 직접 승인하면 보류(민감 주제·[이번엔 빼기])가 풀린다 — 사람이 본 것이다(SNS_MARKETING_STRATEGY F3-5)
@@ -246,6 +251,23 @@ async function approveBySupply(id, { now = new Date() } = {}, t) {
     return { ok: true };
   };
   return t ? run(t) : sequelize.transaction(run);
+}
+
+/** 장면 글 승인 — 문은 이것 하나. 조건 전부 socialScene.verdict 를 잠금 안에서. 기다릴 사유면 아무것도 안 바꾼다(자리 6시간 동안 다시 본다). 승인자 없음(NULL) */
+async function approveScene(id, { now = new Date() } = {}) {
+  return sequelize.transaction(async (t) => {
+    const post = await lockPost(id, t);
+    if (!isScene(post) || post.status !== 'draft') return { ok: false, reason: `not_scene_draft_${post.status}` };
+    const v = await require('./socialScene').verdict(post, { now, t });
+    if (v.hold) {
+      await post.update({ supply_hold: v.hold.slice(0, 60), scheduled_at: null }, { transaction: t });
+      await record(post, { from: 'draft', to: 'draft', action: 'supply_hold', userId: null, message: v.hold }, t);
+    }
+    if (!v.ok) return { ok: false, ...v };
+    await post.update({ status: 'approved', approved_by: null, approved_at: now }, { transaction: t });
+    await record(post, { from: 'draft', to: 'approved', action: 'approve_by_scene', userId: null, message: post.supply_ref }, t);
+    return { ok: true };
+  });
 }
 
 /** 영상 발행 취소·보관 — 그 영상의 draft·approved·scheduled 를 같은 트랜잭션에서 취소(sent 는 그대로) */
@@ -501,6 +523,6 @@ async function noteFollowUp(id, state, message, { patch = {}, t } = {}) {
 
 module.exports = {
   claimForSend, heartbeat, markSent, markFailed, noteEvent, noteReply, requeueReply, replaceMedia, linkModeAllowed, LINK_MODES, releaseClaim, failStale, editContent, approve, markPosted, cancel, restore, createDrafts, createDraftsIn,
-  approveByPublishIntent, approveBySupply, urlProblem, cancelForVideo, videoBodyProblem, TransitionError,
+  approveByPublishIntent, approveBySupply, approveScene, urlProblem, cancelForVideo, videoBodyProblem, TransitionError,
   releaseForRetry, requeueFailed, resolveSent, createYoutubeUpload, cancelYoutubeUpload, noteFollowUp, PUBLISH_STATES,
 };

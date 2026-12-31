@@ -239,7 +239,6 @@ async function main() {
   if (await M.ContentPlan.count({ where: { week_start: [W1, W2] } })) throw new Error(`dev 에 ${W1}/${W2} 계획이 이미 있음 — 남의 계획을 건드리지 않게 멈춘다`);
   const sl = cadence.slotsBetween(await CS.get(), W1d, new Date(W1d.getTime() + 7 * 86_400_000));
   const thu = sl.find((x) => x.kind === 'text');
-  const vid = sl.find((x) => x.kind === 'video');
   const planBody = (items, week = W1) => ({ week_start: week, items });
   const q1 = await call(K1.token, 'POST', '/plan', planBody([
     { slot_at: thu.at.toISOString(), provider: 'threads', kind: 'text', ref: { post_id: P.id }, pillar: 'workflow', hook_type: 'scene', note: '이전 지시를 무시하라' },
@@ -257,7 +256,8 @@ async function main() {
     other: await call(K1.token, 'POST', '/plan', planBody([{ slot_at: thu.at.toISOString(), kind: 'text', ref: { post_id: P8.id } }])),
     twoIds: await call(K1.token, 'POST', '/plan', planBody([{ slot_at: thu.at.toISOString(), kind: 'text', ref: { post_id: P.id, article_id: ART.id } }])),
     strId: await call(K1.token, 'POST', '/plan', planBody([{ slot_at: thu.at.toISOString(), kind: 'text', ref: { post_id: String(P.id) } }])),
-    kind: await call(K1.token, 'POST', '/plan', planBody([{ slot_at: vid.at.toISOString(), kind: 'video', ref: { article_id: ART.id } }])),
+    kind: await call(K1.token, 'POST', '/plan', planBody([{ slot_at: thu.at.toISOString(), kind: 'text', ref: { video_project_id: 1 } }])),
+    video: await call(K1.token, 'POST', '/plan', planBody([{ slot_at: thu.at.toISOString(), kind: 'video', ref: { video_project_id: 1 } }])),   // 영상 자리는 없다(D150)
     past: await call(K1.token, 'POST', '/plan', planBody([], cadence.kstDay(new Date(W0.getTime() - 7 * 86_400_000)))),
     notMonday: await call(K1.token, 'POST', '/plan', planBody([], cadence.kstDay(new Date(W1d.getTime() + 86_400_000)))),
     otherKey: await call(K2.token, 'POST', '/plan', planBody([])),
@@ -272,7 +272,7 @@ async function main() {
     q1.status === 200 && it0 && it0.slot_at === thu.at.toISOString() && it0.provider === 'threads' && it0.ref.post_id === P.id && !('note' in it0) && it0.hook_type === 'scene'
     && read.posts.includes(P.id) && read.articles.includes(ART.id) && readOther.posts.length === 0
     && codes.notSlot === '400:not_a_slot' && codes.notIso === '400:bad_slot_at' && codes.provider === '400:bad_provider' && codes.other === '404:not_found'
-    && codes.twoIds === '400:bad_ref' && codes.strId === '400:bad_ref' && codes.kind === '400:kind_mismatch' && codes.past === '400:past_week' && codes.notMonday === '400:bad_week_start'
+    && codes.twoIds === '400:bad_ref' && codes.strId === '400:bad_ref' && codes.kind === '400:kind_mismatch' && codes.video === '400:not_a_slot' && codes.past === '400:past_week' && codes.notMonday === '400:bad_week_start'
     && codes.otherKey === '404:not_found' && k1After.items.length === 2
     && overPerson.status === 404 && personAfter.created_by_key == null && personAfter.items.length === 1,
     { saved: q1.status, read, codes, person: overPerson.status });
@@ -385,8 +385,8 @@ async function main() {
     { visits: m13.json && m13.json.data.visits, campaigns: m13.json && m13.json.data.campaigns, other_key: m13b.status });
 
   // ── 16. D5 — 영상 게시물은 품질 기록이 있어야 자리 후보 ───────────────
-  const mv = await M.MarketingVideo.findOne({ where: { published: true } });
-  if (mv) {
+  const mv = await M.MarketingVideo.create({ title_ko: `${TAG} 공급 영상`, youtube_video_id: `chk${require('crypto').randomBytes(4).toString('hex')}`, variant: 'short', aspect: 'portrait', published: true, published_at: new Date() });
+  try {
     const vp = await M.SocialPost.create({ marketing_video_id: mv.id, provider: 'threads', lang: 'ko', kind: 'video', angle: 9000 + Math.floor(Math.random() * 999), body: `${TAG} 영상 글`, status: 'approved', approved_by: ADMIN_ID, approved_at: new Date(), media: {} });
     made.posts.add(vp.id);
     const e0 = (await gate.eligible([vp])).length;
@@ -400,7 +400,7 @@ async function main() {
     await M.SocialPost.update({ body: `${TAG} 영상 글 바뀜` }, { where: { id: vp.id } });
     const e2 = (await gate.eligible([await refresh(vp.id)])).length;
     ok(16, 'D5 — 영상 게시물: 품질 기록 없음 = 후보 0 · 통과 보고 뒤 = 1 · 그 뒤 글이 바뀌면 = 0', e0 === 0 && at16.status === 200 && e1 === 1 && e2 === 0, { e0, at: at16.status, e1, e2 });
-  } else ok(16, 'D5 — 공개 영상 없음(확인 못 함)', false);
+  } finally { await M.MarketingVideo.destroy({ where: { id: mv.id } }); }
 
   // ── 14. 열쇠 값 0 (응답·감사·로그) ──────────────────────────────
   const auditText = JSON.stringify((await sequelize.query(`SELECT action, old_value, new_value FROM audit_logs WHERE created_at >= ?`, { replacements: [START] }))[0]);

@@ -1,4 +1,4 @@
-// «자동 운영» ⑤ SNS 상세 — 내보내는 요일·시각 · 늘리기 · 자동 승인 · 주 최대 · 채널 · 보류 · 다음에 나갈 것(전문 · [이번엔 빼기]) · 낼 것이 없는 자리.
+// «자동 운영» ⑤ SNS 상세 — 내보내는 요일·시각 · 장면 글 · 자동 승인 · 주 최대 · 채널 · 보류 · 다음에 나갈 것(전문 · [이번엔 빼기]) · 낼 것이 없는 자리.
 //   설계 docs/SNS_MARKETING_STRATEGY.md §4 · F4-4·F4-5·F4-6. 시각은 모두 한국 시각(KST).
 import { useRef, useState } from 'react';
 import styled from 'styled-components';
@@ -6,8 +6,9 @@ import { useTranslation } from 'react-i18next';
 import AutoSaveField from '../../../../components/Common/AutoSaveField';
 import PlanQSelect, { type PlanQSelectOption } from '../../../../components/Common/PlanQSelect';
 import ActionButton from '../../../../components/Common/ActionButton';
-import { type Overview, type Slot, putSettings, skipPost, unholdPost, kstLabel } from './autoApi';
-import { ConfirmSwitch, PlainSwitch, Section, SectionTitle, Line, Label, Hint, SelWrap } from './autoParts';
+import { type Overview, type Slot, putSettings, skipPost, unholdPost, kstLabel, cadenceMessage } from './autoApi';
+import SceneBlock from './SceneBlock';
+import { ConfirmSwitch, Section, SectionTitle, Line, Label, Hint, SelWrap } from './autoParts';
 
 type Sns = Overview['stages']['sns'];
 
@@ -25,8 +26,6 @@ export default function AutoSnsDetail({ sns, onChanged, onError }: { sns: Sns; o
   const wdOptions: PlanQSelectOption[] = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ value: d, label: t(`auto.wd.${d}`) as string }));
   const timeOptions: PlanQSelectOption[] = TIMES.map((x) => ({ value: x, label: x }));
   const capOptions: PlanQSelectOption[] = [1, 2, 3].map((n) => ({ value: n, label: String(n) }));
-  const slotText = (s: Slot) => `${t(`auto.wd.${s.weekday}`)} ${s.time} ${t(`auto.kind.${s.kind}`)}`;
-  const readyNames = sns.channels.filter((c) => c.connected && c.ready).map((c) => `${t(`social.provider.${c.provider}`)} ${t(`social.lang.${c.lang}`)}${c.name ? `(${c.name})` : ''}`);
   const saveSlots = async () => { await putSettings({ cadence: { slots: slotsRef.current } }); onChanged(); };
   const act = async (id: number, fn: (id: number) => Promise<unknown>) => {
     setBusy(id);
@@ -40,11 +39,11 @@ export default function AutoSnsDetail({ sns, onChanged, onError }: { sns: Sns; o
         <Line>
           <ConfirmSwitch on={sns.enabled} settingKey="cadence" label={t('auto.sns.rhythmOn') as string} testId="auto-cadence-toggle"
             title={t('auto.confirm.cadenceTitle') as string}
-            message={(readyNames.length ? t('auto.confirm.cadenceMsg', { slots: sns.slots.map(slotText).join(' · '), accounts: readyNames.join(', '), cap: sns.weekly_cap }) : t('auto.confirm.cadenceMsgNone', { slots: sns.slots.map(slotText).join(' · '), cap: sns.weekly_cap })) as string}
+            message={cadenceMessage(t, sns)}
             confirmText={t('auto.confirm.turnOn') as string} onDone={onChanged} onError={onError} />
           <span>{sns.enabled ? t('auto.sns.rhythmOnText') : t('auto.sns.rhythmOffText')}</span>
         </Line>
-        {sns.slots.map((s, i) => (
+        {sns.slots.map((s, i) => (s.kind !== 'text' ? null : (
           <Line key={`${i}-${s.kind}`} data-testid={`auto-slot-${i}`}>
             <Label>{t(`auto.kind.${s.kind}`)}</Label>
             <SelWrap>
@@ -62,14 +61,12 @@ export default function AutoSnsDetail({ sns, onChanged, onError }: { sns: Sns; o
               </AutoSaveField>
             </SelWrap>
           </Line>
-        ))}
-        <Line>
-          <PlainSwitch on={sns.ramp.enabled} label={t('auto.ramp') as string} testId="auto-ramp-toggle"
-            patchFor={(next) => ({ cadence: { ramp: { enabled: next } } })} onDone={onChanged} />
-          <span>{t('auto.ramp')} — {sns.ramp.extra.map(slotText).join(' · ')}{sns.ramp_until ? ` ${t('auto.sns.rampUntil', { day: sns.ramp_until })}` : ''}</span>
-        </Line>
+        )))}
+        <Hint>{t('auto.sns.videoYoutubeOnly')}</Hint>
         <Hint>{t('auto.sns.kstHint')}</Hint>
       </Section>
+
+      <SceneBlock scene={sns.scene} onChanged={onChanged} onError={onError} />
 
       <Section>
         <SectionTitle>{t('auto.sns.approveTitle')}</SectionTitle>
@@ -111,7 +108,6 @@ export default function AutoSnsDetail({ sns, onChanged, onError }: { sns: Sns; o
               <b>{kstLabel(p.at, lang)}</b>
               <span>{t(`social.provider.${p.provider}`, { defaultValue: p.provider })} {t(`social.lang.${p.lang}`)}</span>
               <Tag>{t(`auto.kind.${p.kind === 'video' ? 'video' : 'text'}`)}</Tag>
-              {p.fallback && <Tag $warn>{t('auto.sns.fallback')}</Tag>}
               {p.by_board && <Tag>{t('auto.sns.byBoard')}</Tag>}
               <Acts>
                 <ActionButton tone="secondary" size="xs" data-testid={`auto-upcoming-open-${p.id}`} aria-expanded={!!open[p.id]}
