@@ -1889,7 +1889,7 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
               {/* 5) 공개 범위 — N+65 VisibilityField 공통 컴포넌트 (등록·상세 동일 UI) */}
               <Field>
                 <Label>{t('modal.readPolicy', { defaultValue: '공개' }) as string}</Label>
-                <VisibilityField
+                <VisibilityField collapsible
                   labels={{ L4: { hint: t('modal.vClientHint') as string } }}
                   value={{
                     vlevel: draft.vlevel,
@@ -1953,7 +1953,7 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
                   사이클 P5 후속 (2026-05-14) — 상세 우측 패널과 동일 UI/UX 통일. */}
               <Field>
                 <Label>{t('modal.attach', '자료 첨부')} <OptionalMark>{t('modal.optional')}</OptionalMark></Label>
-                <AttachmentField
+                <AttachmentField collapsible
                   businessId={businessId}
                   uploads={uploadFiles}
                   onUploadsChange={setUploadFiles}

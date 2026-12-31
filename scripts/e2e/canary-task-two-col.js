@@ -112,7 +112,17 @@ async function run() {
       await b.sleep(1200);
       const m = await page.evaluate(measureGrid, '[data-testid="task-create-form"] [data-testid="task-create-grid"]');
       const tall = await page.evaluate(() => [...document.querySelectorAll('[data-testid="task-create-grid"] [data-field="dates"] button,[data-testid="task-create-grid"] [data-field="est"] input')].map((e) => Math.round(e.getBoundingClientRect().height)));
-      push(`등록 폼 ${vn} ${w}`, good(m) && m.length === 2 && tall.length === 2 && tall.every((x) => x === 36), m || '미측정 — 폼 없음'); await shot(`form-${w}`);
+      // 드문 칸을 하나씩 꺼내며 매번 잰다 — 다 꺼내면 격자 둘(칸 · 공개·보안)
+      const bad = []; let all = null; let n = 0;
+      for (const k of ['collaborators', 'reviewers', 'watchers', 'reminder', 'security', 'recur']) {
+        const on = await page.evaluate((x) => { const e = document.querySelector(`[data-testid="task-create-form"] [data-testid="task-detail-chip-${x}"] button[aria-pressed="false"]`); e?.click(); return !!e; }, k);
+        if (!on) continue;
+        n++; await b.sleep(250); await page.evaluate(() => document.activeElement?.blur?.()); await b.sleep(100);
+        all = await page.evaluate(measureGrid, '[data-testid="task-create-form"] [data-testid="task-create-grid"]');
+        if (!good(all)) bad.push({ k, all });
+      }
+      push(`등록 폼 ${vn} ${w} 드문 칸 ${n}개 차례로`, n >= 4 && !bad.length && !!all && all.length === 2, bad[0] || all || '미측정');
+      push(`등록 폼 ${vn} ${w}`, good(m) && m.length === 1 && tall.length === 2 && tall.every((x) => x === 36), m || '미측정 — 폼 없음'); await shot(`form-${w}`);
       if (vn === 'PC' && m) {
         const s = await page.addStyleTag({ content: '[data-testid="task-create-grid"]{display:flex !important;flex-wrap:wrap}[data-testid="task-create-grid"]>*{flex:1 1 140px}' });
         await b.sleep(150); const y = await page.evaluate(measureGrid, '[data-testid="task-create-grid"]'); await s.evaluate((e) => e.remove());

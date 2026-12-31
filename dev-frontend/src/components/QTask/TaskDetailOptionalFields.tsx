@@ -63,12 +63,14 @@ function usePinnedFields(): { pinned: OptKey[]; setPinned: (next: OptKey[]) => v
   return { pinned, setPinned };
 }
 
-type Session = { taskId: number | null | undefined; shown: Set<OptKey>; folded: Set<OptKey> };
+/** 업무 상세 = 업무 번호 · 업무 추가 폼 = 여는 번호(`create:…`). 바뀌면 꺼냄·접음을 비운다. */
+type SessionKey = number | string | null | undefined;
+type Session = { taskId: SessionKey; shown: Set<OptKey>; folded: Set<OptKey> };
 
-export function useOptionalFields(taskId: number | null | undefined) {
+export function useOptionalFields(taskId: SessionKey) {
   const ref = useRef<Session>({ taskId, shown: new Set(), folded: new Set() });
   if (ref.current.taskId !== taskId) ref.current = { taskId, shown: new Set(), folded: new Set() };   // 다른 업무로 바꾸면 비운다
-  const [justRevealed, setJustRevealed] = useState<{ taskId: number | null | undefined; key: OptKey | null } | null>(null);
+  const [justRevealed, setJustRevealed] = useState<{ taskId: SessionKey; key: OptKey | null } | null>(null);
   const { pinned, setPinned } = usePinnedFields();
 
   /** force = 접었어도 펴야 하는 칸(확인 중 컨펌자 추가 경고가 떠 있을 때) */
@@ -82,7 +84,7 @@ export function useOptionalFields(taskId: number | null | undefined) {
   };
   /** focus = 마우스 기기 — 꺼낸 칸의 고르기에 커서를 넣어 메뉴를 연다(openMenuOnFocus).
    *  터치는 커서를 넣지 않는다(키보드가 올라와 폼을 덮는다). */
-  const toggle = useCallback((key: OptKey, isOn: boolean, focus: boolean) => {
+  const toggle = useCallback((key: OptKey, isOn: boolean, focus: boolean, scope?: Element | null) => {
     const s = ref.current;
     if (isOn) {
       // 나가며 저장하는 입력(내가 쓴 시간 등)이 있을 수 있다 — 커서를 먼저 빼고 다음 틀에서 접는다
@@ -94,11 +96,13 @@ export function useOptionalFields(taskId: number | null | undefined) {
     s.folded.delete(key); s.shown.add(key);
     setJustRevealed({ taskId: s.taskId, key });
     window.requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLElement>(`[data-opt-key="${key}"]`);
+      const el = (scope || document).querySelector<HTMLElement>(`[data-opt-key="${key}"]`);   // 상세 위에 추가 폼이 뜨면 같은 칸이 둘이다
       el?.scrollIntoView({ block: 'nearest' });
       if (focus && FOCUS_KEYS.includes(key)) window.setTimeout(() => { el?.querySelector<HTMLInputElement>('input:not([disabled])')?.focus(); }, 0);
     });
   }, []);
+  /** 저장이 거절됐을 때 — 접어 둔 칸 안에 까닭이 있을 수 있어 값 있는 칸을 다시 편다 */
+  const unfoldAll = useCallback(() => { ref.current.folded.clear(); setJustRevealed({ taskId: ref.current.taskId, key: null }); }, []);
   /** 고정을 풀어도 지금 보이는 칸은 이 업무에서 그대로 둔다 */
   const togglePin = (key: OptKey, isOn: boolean) => {
     if (isOn) ref.current.shown.add(key);
@@ -106,7 +110,7 @@ export function useOptionalFields(taskId: number | null | undefined) {
   };
   /** 방금 꺼낸 칸인가 — 그 칸의 고르기 메뉴를 바로 여는 데 쓴다(마우스 기기만) */
   const autoOpenFor = (key: OptKey): boolean => !!justRevealed && justRevealed.taskId === taskId && justRevealed.key === key;
-  return { shownMap, toggle, togglePin, pinned, autoOpenFor };
+  return { shownMap, toggle, togglePin, pinned, autoOpenFor, unfoldAll };
 }
 
 /** 드문 속성 이름 나열 — 누르면 칸이 들어가고 다시 누르면 빠진다. 핀은 켜진 칩·고정된 칩에만(마우스·터치 같은 동작). */
@@ -127,7 +131,7 @@ export function OptionalFieldChips({ fields, has, canEdit, shown, finePointer }:
         return (
           <Pill key={k} $on={on} data-testid={`task-detail-chip-${k}`}>
             <ChipBtn type="button" $on={on} aria-pressed={on} title={t(`detail.meta.add.${k}`) as string}
-              onClick={() => fields.toggle(k, on, finePointer)}>
+              onClick={(e) => fields.toggle(k, on, finePointer, e.currentTarget.closest('[data-opt-scope]'))}>
               {name}
               {!on && !!v && (typeof v === 'number' ? <Count>{v}</Count> : <Dot />)}
             </ChipBtn>

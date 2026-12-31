@@ -2807,7 +2807,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   onBlur={(html) => flushDebounced('description', html)}
                   placeholder={t('detail.descPlaceholder', '업무 설명 — 이미지 붙여넣기·드래그 지원') as string}
                   uploadUrl={`/api/files/${bizId}`}
-                  minHeight={120}
+                  minHeight={canEditDescription ? 72 : 44}   /* 낮게 시작 — 쓰면 늘어난다 */
                   readOnly={!canEditDescription}
                 />
                 </FocusBlock>
@@ -3114,7 +3114,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                 onBlur={(html) => { bodyDraftRef.current = html; flushDebounced('body', html); }}
                 placeholder={t('detail.bodyPlaceholder', '업무 결과물을 작성하세요.  / 입력 시 블록 추가')}
                 uploadUrl={`/api/tasks/${detailTask.id}/attachments?context=description`}
-                minHeight={260}
+                minHeight={bodyEditable ? 120 : 44}
                 readOnly={!bodyEditable} />
               </FocusBlock>
               </div>

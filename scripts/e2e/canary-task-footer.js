@@ -192,6 +192,9 @@ async function run() {
         await b.sleep(3500);
         await clickTid(p, 'task-add-btn');
         await b.sleep(1500);
+        // «내 업무» 의 컨펌자는 칩으로 꺼낸다(2026-12-31) · «요청하기» 는 내가 컨펌자라 저절로 보인다
+        await p.evaluate(() => document.querySelector('[data-testid="task-create-form"] [data-testid="task-detail-chip-reviewers"] button[aria-pressed="false"]')?.click());
+        await b.sleep(500);
         const r1 = await seen(p, '[data-testid="task-add-reviewers"]');
         await clickTid(p, 'task-add-mode-request');
         await b.sleep(600);

@@ -221,11 +221,19 @@ const InvoiceAttachmentsField: React.FC<Props> = ({
 
   return (
     <Wrap data-testid="invoice-attachments">
-      <Label>{tt('attach.titleOptional')}</Label>
+      {/* 빈 첨부가 카드 한 장(140px)을 차지해 청구 항목이 첫 화면 밖으로 밀렸다 — 단추를 이름 줄로 올리고 «없습니다» 줄은 뺀다(2026-12-31) */}
+      <HeadRow>
+        <Label>{tt('attach.titleOptional')}</Label>
+        {canEdit && !picking && (
+          <ActionButton tone="secondary" size="xs" onClick={() => setPicking(true)} disabled={count >= MAX} data-testid="invoice-attach-add">
+            {tt('attach.add')}
+          </ActionButton>
+        )}
+      </HeadRow>
       {canEdit && <Hint>{tt('attach.hint')}</Hint>}
       {loading ? <Hint>{tt('attach.loading')}</Hint>
         : loadErr ? <Hint role="alert">{tt('attach.error.load')} <RetryBtn type="button" onClick={() => void load()}>{tt('attach.retry')}</RetryBtn></Hint>
-          : count === 0 ? <Empty>{tt('attach.empty')}</Empty>
+          : count === 0 ? (canEdit ? null : <Empty>{tt('attach.empty')}</Empty>)
             : <AttachmentList items={items} businessId={businessId} layout="rows" onRemove={canEdit ? remove : undefined} testId="invoice-attachments-list" />}
       {canEdit && (picking ? (
         <>
@@ -243,13 +251,7 @@ const InvoiceAttachmentsField: React.FC<Props> = ({
           />
           <Row><ActionButton tone="secondary" size="xs" onClick={() => setPicking(false)}>{tt('attach.close')}</ActionButton></Row>
         </>
-      ) : (
-        <Row>
-          <ActionButton tone="secondary" size="xs" onClick={() => setPicking(true)} disabled={count >= MAX} data-testid="invoice-attach-add">
-            {tt('attach.add')}
-          </ActionButton>
-        </Row>
-      ))}
+      ) : null)}
       {busy && <Hint>{tt('attach.working')}</Hint>}
       {msg && <Hint role="status" $warn>{msg}</Hint>}
     </Wrap>
@@ -261,6 +263,7 @@ export default InvoiceAttachmentsField;
 const Wrap = styled.div` display: flex; flex-direction: column; gap: 8px; min-width: 0; `;
 const Label = styled.div` font-size: 0.8125rem; font-weight: 600; color: #334155; `;
 const Row = styled.div` display: flex; gap: 6px; flex-wrap: wrap; `;
+const HeadRow = styled.div` display: flex; align-items: center; justify-content: space-between; gap: 8px; `;
 const Empty = styled.div` font-size: 0.8125rem; color: #94A3B8; `;
 const Hint = styled.div<{ $warn?: boolean }>` font-size: 0.75rem; color: ${(p) => (p.$warn ? '#B45309' : '#64748B')}; `;
 const RetryBtn = styled.button` border: none; background: none; color: #0F766E; text-decoration: underline; cursor: pointer; font-size: inherit; padding: 0; `;

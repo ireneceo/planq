@@ -10,6 +10,7 @@ import styled from 'styled-components';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import PlanQSelect from '../Common/PlanQSelect';
+import FoldLine, { FoldPlain, FoldStrong } from '../Common/FoldLine';
 import SingleDateField from '../Common/SingleDateField';
 import { INTERACTION_KINDS, type InteractionKind } from '../../services/sale';
 
@@ -47,12 +48,21 @@ export function emptyInteraction(): InteractionValue {
 }
 
 /** 본문(body)은 **초안으로 남아야** 하므로 이 컴포넌트가 들고 있지 않는다 —
- *  부르는 쪽이 `useDraftText` 로 관리하고 `bodySlot` 으로 넣는다. */
-export default function InteractionFields({ value, onChange, idPrefix, bodySlot }: {
+ *  부르는 쪽이 `useDraftText` 로 관리하고 `bodySlot` 으로 넣는다.
+ *
+ *  ★ 2026-12-31 — 적는 일의 주인공은 메모다. 언제·방향·길이는 대개 «지금 막 끝난 전화» 라 기본값 그대로다 →
+ *    종류 옆 한 줄(FoldLine)로 접고 누르면 펼친다. 메모 앞이 720px(폰 864)이라 첫 화면에 메모 칸이 없었다. */
+export default function InteractionFields({ value, onChange, idPrefix, bodySlot, forceOpen = false, panelExtra, summaryExtra }: {
   value: InteractionValue;
   onChange: (patch: Partial<InteractionValue>) => void;
   idPrefix: string;
   bodySlot: React.ReactNode;
+  /** 서버가 시각을 거절했다 — 접힌 채 이유만 말하지 않게 펼친다 */
+  forceOpen?: boolean;
+  /** 같이 접을 칸(문의 추가의 «유입») */
+  panelExtra?: React.ReactNode;
+  /** 그 칸의 값 — 접힌 줄에 보인다 */
+  summaryExtra?: string;
 }) {
   const { t } = useTranslation('qsale');
   const kindOptions = useMemo(
@@ -62,36 +72,51 @@ export default function InteractionFields({ value, onChange, idPrefix, bodySlot 
     { value: 'inbound', label: t('record.direction.inbound') as string },
     { value: 'outbound', label: t('record.direction.outbound') as string },
   ]), [t]);
+  const when = `${value.date === localTodayStr() ? t('record.today') : value.date.replace(/-/g, '.')} ${value.time}`.trim();
+  const rest = [
+    value.direction ? `${t('record.direction.label')} ${t(`record.direction.${value.direction}`)}` : '',
+    value.minutes ? t('record.minutesShort', { n: value.minutes }) : '',
+    summaryExtra || '',
+  ].filter(Boolean).join(' · ');
 
   return (
     <>
-      <TwoCol>
-        <Field>
-          <FieldLabel>{t('record.kind.label') as string}</FieldLabel>
-          <PlanQSelect size="md" isSearchable={false} options={kindOptions}
-            aria-label={t('record.kind.label') as string}
-            value={kindOptions.find((o) => o.value === value.kind)}
-            onChange={(opt: unknown) => onChange({ kind: (((opt as { value?: string } | null)?.value) || 'call') as InteractionKind })} />
-        </Field>
-        <Field>
-          <FieldLabel>{t('record.direction.label') as string}</FieldLabel>
-          <PlanQSelect size="md" isSearchable={false} options={dirOptions}
-            aria-label={t('record.direction.label') as string}
-            value={dirOptions.find((o) => o.value === value.direction)}
-            onChange={(opt: unknown) => onChange({ direction: (((opt as { value?: string } | null)?.value) || '') as InteractionValue['direction'] })} />
-        </Field>
-      </TwoCol>
-      <TwoCol>
-        <Field>
-          <FieldLabel>{t('record.occurredAt') as string}</FieldLabel>
-          <SingleDateField value={value.date} onChange={(d: string) => onChange({ date: d })} size="md" />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={`${idPrefix}-time`}>{t('record.occurredAt') as string}</FieldLabel>
-          <TextInput id={`${idPrefix}-time`} value={value.time}
-            onChange={(e) => onChange({ time: e.target.value })} placeholder="14:20" />
-        </Field>
-      </TwoCol>
+      <FoldLine testId={`${idPrefix}-when`} forced={forceOpen || !occurredIso(value.date, value.time)}
+        openLabel={t('record.details') as string} hoverTitle={[when, rest].filter(Boolean).join(' · ')}
+        lead={(
+          <KindSlot>
+            <PlanQSelect size="md" isSearchable={false} options={kindOptions}
+              aria-label={t('record.kind.label') as string}
+              value={kindOptions.find((o) => o.value === value.kind)}
+              onChange={(opt: unknown) => onChange({ kind: (((opt as { value?: string } | null)?.value) || 'call') as InteractionKind })} />
+          </KindSlot>
+        )}
+        summary={<><FoldStrong>{when}</FoldStrong>{rest && <FoldPlain>{rest}</FoldPlain>}</>}>
+        <TwoCol>
+          <Field>
+            <FieldLabel>{t('record.date') as string}</FieldLabel>
+            <SingleDateField value={value.date} onChange={(d: string) => onChange({ date: d })} size="md" width="100%" />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${idPrefix}-time`}>{t('record.time') as string}</FieldLabel>
+            <TextInput id={`${idPrefix}-time`} value={value.time}
+              onChange={(e) => onChange({ time: e.target.value })} placeholder="14:20" />
+          </Field>
+          <Field>
+            <FieldLabel>{t('record.direction.label') as string}</FieldLabel>
+            <PlanQSelect size="md" isSearchable={false} options={dirOptions}
+              aria-label={t('record.direction.label') as string}
+              value={dirOptions.find((o) => o.value === value.direction)}
+              onChange={(opt: unknown) => onChange({ direction: (((opt as { value?: string } | null)?.value) || '') as InteractionValue['direction'] })} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${idPrefix}-min`}>{t('record.duration') as string}</FieldLabel>
+            <TextInput id={`${idPrefix}-min`} value={value.minutes} inputMode="numeric"
+              onChange={(e) => onChange({ minutes: e.target.value.replace(/\D/g, '') })} />
+          </Field>
+          {panelExtra}
+        </TwoCol>
+      </FoldLine>
       <Field>
         <FieldLabel htmlFor={`${idPrefix}-title`}>{t('record.title') as string}</FieldLabel>
         <TextInput id={`${idPrefix}-title`} value={value.title}
@@ -101,18 +126,14 @@ export default function InteractionFields({ value, onChange, idPrefix, bodySlot 
         <FieldLabel htmlFor={`${idPrefix}-body`}>{t('record.body') as string}</FieldLabel>
         {bodySlot}
       </Field>
-      <Field>
-        <FieldLabel htmlFor={`${idPrefix}-min`}>{t('record.duration') as string}</FieldLabel>
-        <TextInput id={`${idPrefix}-min`} value={value.minutes} inputMode="numeric"
-          onChange={(e) => onChange({ minutes: e.target.value.replace(/\D/g, '') })} />
-      </Field>
     </>
   );
 }
 
 const Field = styled.div`display: flex; flex-direction: column; gap: 6px;`;
 const FieldLabel = styled.label`font-size: 0.75rem; font-weight: 600; color: #475569;`;
-const TwoCol = styled.div`display: grid; grid-template-columns: 1fr 1fr; gap: 10px; @media (max-width: 640px) { grid-template-columns: 1fr; }`;
+const TwoCol = styled.div`display: grid; grid-template-columns: 1fr 1fr; gap: 10px; & > * { min-width: 0; }`;
+const KindSlot = styled.div`flex: 0 0 116px;`;
 const TextInput = styled.input`
   height: 40px; padding: 0 10px; border: 1px solid #E2E8F0; border-radius: 8px;
   font-size: 0.8125rem; color: #0F172A; width: 100%; font-family: inherit;

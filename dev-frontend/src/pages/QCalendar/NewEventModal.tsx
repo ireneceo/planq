@@ -570,6 +570,10 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
                   </TimeWrap>
                 </TimePair>
               )}
+              <CheckboxLabel>
+                <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
+                <span>{t('form.allDay')}</span>
+              </CheckboxLabel>
             </DateRow>
             {rangeError && (
               <RangeError role="alert" data-testid="event-range-error">
@@ -592,13 +596,6 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
               }}
             />
           </Field>
-
-          <Row>
-            <CheckboxLabel>
-              <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
-              <span>{t('form.allDay')}</span>
-            </CheckboxLabel>
-          </Row>
 
           <Field>
             <Label>{t('form.description')}</Label>
@@ -689,7 +686,7 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
           {/* N+66 — 공유 범위 통합 (KnowledgePage 와 동일 VisibilityField). 옛 personal/business 2 select 폐지. */}
           <Field>
             <Label>{t('form.visibility')}</Label>
-            <VisibilityField
+            <VisibilityField collapsible
               value={vis}
               onChange={(v) => {
                 visTouchedRef.current = true;
@@ -780,7 +777,6 @@ const TimeWrap = styled.div` width: 112px; `;
 const Dash = styled.span` color: #94A3B8; font-size: 0.8125rem; `;
 
 const Grid2 = styled.div` display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; `;
-const Row = styled.div` display: flex; gap: 16px; `;
 const Textarea = styled.textarea`
   padding: 9px 11px; border: 1px solid #CBD5E1; border-radius: 8px;
   font-size: 0.8125rem; color: #0F172A; outline: none; resize: vertical;

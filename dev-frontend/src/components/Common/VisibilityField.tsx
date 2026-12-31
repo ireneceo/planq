@@ -13,6 +13,7 @@ import React from 'react';
 import { CONNECT_PROMPT } from './connectPrompts';
 import styled, { css } from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import FoldLine, { FoldPlain, FoldStrong } from './FoldLine';
 import PlanQSelect, { type PlanQSelectOption } from './PlanQSelect';
 
 export type VLevel = 'L1' | 'L2' | 'L3' | 'L4';
@@ -41,6 +42,8 @@ export interface VisibilityFieldProps {
   disabled?: boolean;
   /** «특정 프로젝트» 를 골랐는데 고를 프로젝트가 없을 때 빈 셀렉트 대신 보일 안내 — 예: 업무가 아직 프로젝트에 연결 안 됨(2026-12-01) */
   projectEmptyNote?: string;
+  /** 접기 — 고른 범위를 한 줄로 보이고 누르면 카드가 펼쳐진다(등록 폼용, 2026-12-31). 대상을 안 고른 범위면 저절로 펼친다. */
+  collapsible?: boolean;
 }
 
 // value 직렬화 헬퍼 — backend payload 변환 (각 자산 라우트에 그대로 spread)
@@ -94,7 +97,7 @@ function applyVariant(prev: VisibilityValue, variant: VVariant): VisibilityValue
 const VARIANT_ORDER: VVariant[] = ['L3', 'L2_project', 'L2_members', 'L4', 'L1'];
 
 const VisibilityField: React.FC<VisibilityFieldProps> = ({
-  value, onChange, projects, clients, members, hide = {}, labels = {}, disabled = false, projectEmptyNote,
+  value, onChange, projects, clients, members, hide = {}, labels = {}, disabled = false, projectEmptyNote, collapsible = false,
 }) => {
   const { t } = useTranslation('common');
   const { t: tc } = useTranslation('common');   // 연결 문구 정본
@@ -108,7 +111,7 @@ const VisibilityField: React.FC<VisibilityFieldProps> = ({
       case 'L1': return { title: t('visibility.private', { defaultValue: '나만 보기' }) as string, hint: t('visibility.privateHint', { defaultValue: '본인만 볼 수 있어요. 대표·관리자도 볼 수 없어요 (개인 보관함)' }) as string };
     }
   };
-  return (
+  const body = (
     <Wrap>
       <Grid>
         {visibleVariants.map(variant => {
@@ -202,6 +205,22 @@ const VisibilityField: React.FC<VisibilityFieldProps> = ({
         </SubField>
       )}
     </Wrap>
+  );
+  if (!collapsible) return body;
+  const targets = value.variant === 'L2_project' ? projects.filter((p) => p.id === value.project_id).map((p) => p.name)
+    : value.variant === 'L2_members' ? value.target_member_ids.map((id) => members.find((m) => m.user_id === id)?.name || `#${id}`)
+      : value.variant === 'L4' ? value.client_ids.map((id) => { const c = clients.find((x) => x.id === id); return c?.display_name || c?.biz_name || c?.company_name || `#${id}`; })
+        : [];
+  const forced = (value.variant === 'L2_project' && !value.project_id)
+    || (value.variant === 'L2_members' && !value.target_member_ids.length)
+    || (value.variant === 'L4' && !value.client_ids.length);
+  const picked = labels[value.variant]?.title || defaultLabel(value.variant).title;
+  return (
+    <FoldLine testId="visibility-fold" forced={forced} openLabel={picked}
+      hoverTitle={targets.join(', ') || undefined}
+      summary={<><FoldStrong>{picked}</FoldStrong>{targets.length > 0 && <FoldPlain>{targets.join(', ')}</FoldPlain>}</>}>
+      {body}
+    </FoldLine>
   );
 };
 

@@ -217,6 +217,11 @@
       "outbound": "건"
     },
     "occurredAt": "접점 시각",
+    "date": "날짜",
+    "time": "시각",
+    "today": "오늘",
+    "minutesShort": "{{n}}분",
+    "details": "날짜 · 방향 · 길이",
     "duration": "길이(분)",
     "title": "제목",
     "body": "메모",

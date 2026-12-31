@@ -79,12 +79,16 @@ async function clickTestId(page, id) {
   return true;
 }
 
+// 드문 칸(추가 담당자·컨펌자·참조·마감 알림·공개·보안·반복)은 칩으로 접혀 있다(2026-12-31) — 다 꺼낸 뒤 칸을 센다.
+//   칩이 하나도 없으면 옛 폼이거나 고장이므로 chips 로 돌려준다.
+const REVEAL = `(() => { let n = 0; for (const x of document.querySelectorAll('[data-testid="task-create-form"] [data-testid^="task-detail-chip-"] button[aria-pressed]:not([data-testid])')) { n++; if (x.getAttribute('aria-pressed') === 'false') x.click(); } return n; })()`;
+
 async function openForm(page, openerTestId) {
   const clicked = await clickTestId(page, openerTestId);
   if (!clicked) return { error: `여는 버튼 [${openerTestId}] 이 화면에 없다` };
   for (let i = 0; i < 12; i++) {
     const seen = await page.evaluate(FIELDS);
-    if (seen) return seen;
+    if (seen) { const chips = await page.evaluate(REVEAL); await sleep(500); return { ...(await page.evaluate(FIELDS)), chips, folded: seen.fields }; }
     await sleep(400);
   }
   const landed = await page.evaluate(() => window.__pqClicks).catch(() => null);
@@ -118,6 +122,9 @@ async function run() {
     const drawer = await openForm(page, 'task-add-btn');
     push('① Q Task 드로어 업무 추가가 열린다', !drawer.error && drawer.fields.length > 0,
       drawer.error || `필드 ${drawer.fields.join(',')} · ${drawer.rect && drawer.rect.join('×')}`);
+    push('①-2 드문 칸은 접혀 있고 칩으로 꺼낸다 (접힘에 없고 · 꺼내면 있음)',
+      !drawer.error && drawer.chips === 6 && ['collaborators', 'reviewers', 'watchers', 'recur', 'settings'].every((f) => !drawer.folded.includes(f) && drawer.fields.includes(f)),
+      `칩 ${drawer.chips} · 접힘 [${drawer.folded}] · 꺼냄 [${drawer.fields}]`);
     await closeForm(page);
 
     // ── ② Q Task 표 아래 인라인 ─────────────────────────────────────

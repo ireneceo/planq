@@ -217,6 +217,11 @@
       "outbound": "Outbound"
     },
     "occurredAt": "When",
+    "date": "Date",
+    "time": "Time",
+    "today": "Today",
+    "minutesShort": "{{n}} min",
+    "details": "Date · direction · length",
     "duration": "Duration (min)",
     "title": "Title",
     "body": "Notes",

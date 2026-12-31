@@ -27,6 +27,7 @@ export default function AddInquiryModal({ open, businessId, onClose, onDone }: {
   const [rec, setRec] = useState<InteractionValue>(() => emptyInteraction());
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [timeRejected, setTimeRejected] = useState(false);   // 서버가 시각을 거절 — 접힌 칸을 펼친다
   // 고객은 만들어졌는데 첫 기록만 실패했을 때 — 다시 누르면 고객을 또 만들지 않고 그 고객에 기록만 다시 넣는다
   const [savedClientId, setSavedClientId] = useState<number | null>(null);
 
@@ -38,7 +39,7 @@ export default function AddInquiryModal({ open, businessId, onClose, onDone }: {
 
   useEffect(() => {
     // ★ 초안(붙여넣은 글·메모)은 **여기서 비우지 않는다** — 열 때마다 지우면 초안이 아니다.
-    if (open) { setName(''); setCompany(''); setPhone(''); setEmail(''); setSource('manual'); setRec(emptyInteraction()); setErr(null); setSavedClientId(null); }
+    if (open) { setName(''); setCompany(''); setPhone(''); setEmail(''); setSource('manual'); setRec(emptyInteraction()); setErr(null); setTimeRejected(false); setSavedClientId(null); }
   }, [open]);
 
   const submit = async () => {
@@ -84,6 +85,7 @@ export default function AddInquiryModal({ open, businessId, onClose, onDone }: {
       //   여태 이 값을 안 읽고 초안까지 지워 쓴 내용이 사라졌다 → 초안을 남기고 창을 연 채 이유를 말한다.
       if (out.interaction_error) {
         setSavedClientId(out.client.id);
+        setTimeRejected(out.interaction_error === 'occurred_in_future');
         setErr(t(out.interaction_error === 'occurred_in_future' ? 'record.futureNotAllowed' : 'inquiry.recordFailedClientSaved',
           { defaultValue: '고객은 저장했지만 상담 내용은 저장하지 못했어요. 내용을 확인하고 다시 저장해 주세요.' }) as string);
         return;
@@ -93,6 +95,7 @@ export default function AddInquiryModal({ open, businessId, onClose, onDone }: {
       onDone(out.client.id);
     } catch (e) {
       const msg = (e as Error).message;
+      setTimeRejected(msg === 'occurred_in_future');
       setErr(msg === 'invalid_email' ? (t('inquiry.invalidEmail') as string)
         : msg === 'prospects_quota_exceeded' ? (t('quota.header') as string)
           : (t('error.saveFailed') as string));
@@ -102,7 +105,7 @@ export default function AddInquiryModal({ open, businessId, onClose, onDone }: {
   };
 
   return (
-    <StandardModal open={open} onClose={onClose} title={t('action.addRecord') as string} size="sm"
+    <StandardModal open={open} onClose={onClose} title={t('action.addRecord') as string} size="md"
       footer={(
         <>
           <ActionButton tone="secondary" size="md" onClick={onClose}>{t('inquiry.cancel') as string}</ActionButton>
@@ -111,41 +114,47 @@ export default function AddInquiryModal({ open, businessId, onClose, onDone }: {
           </ActionButton>
         </>
       )}>
-      <Field>
-        <FieldLabel htmlFor="sale-inq-name">{t('inquiry.nameLabel') as string}</FieldLabel>
-        <TextInput id="sale-inq-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="sale-inq-company">{t('inquiry.companyLabel') as string}</FieldLabel>
-        <TextInput id="sale-inq-company" value={company} onChange={(e) => setCompany(e.target.value)} />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="sale-inq-phone">{t('inquiry.phoneLabel') as string}</FieldLabel>
-        <PhoneInput id="sale-inq-phone" value={phone} onChange={setPhone} />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="sale-inq-email">{t('inquiry.emailLabel') as string}</FieldLabel>
-        <EmailInput id="sale-inq-email" value={email} onChange={setEmail} />
-      </Field>
-      <Field>
-        <FieldLabel>{t('inquiry.sourceLabel') as string}</FieldLabel>
-        <PlanQSelect size="md" isSearchable={false}
-          aria-label={t('inquiry.sourceLabel') as string}
-          options={sourceOptions}
-          value={sourceOptions.find((o) => o.value === source)}
-          onChange={(opt: unknown) => {
-            const v = (opt as { value?: string } | null)?.value;
-            if (v) setSource(v as SaleSource);
-          }} />
-      </Field>
+      <Contact>
+        <Field>
+          <FieldLabel htmlFor="sale-inq-name">{t('inquiry.nameLabel') as string}</FieldLabel>
+          <TextInput id="sale-inq-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="sale-inq-company">{t('inquiry.companyLabel') as string}</FieldLabel>
+          <TextInput id="sale-inq-company" value={company} onChange={(e) => setCompany(e.target.value)} />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="sale-inq-phone">{t('inquiry.phoneLabel') as string}</FieldLabel>
+          <PhoneInput id="sale-inq-phone" value={phone} onChange={setPhone} />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="sale-inq-email">{t('inquiry.emailLabel') as string}</FieldLabel>
+          <EmailInput id="sale-inq-email" value={email} onChange={setEmail} />
+        </Field>
+      </Contact>
       {/* ★ 응대 내역 칸은 **공용 한 벌**(InteractionFields) — `RecordModal` 과 같은 것을 쓴다.
           2026-09-13 이전엔 여기만 종류·내용 둘뿐이라, 어디서 적느냐에 따라 남는 정보가 달랐다. */}
       <InteractionFields
         idPrefix="sale-inq"
+        forceOpen={timeRejected}
+        summaryExtra={`${t('inquiry.sourceLabel')} ${t(`source.${source}`)}`}
+        panelExtra={(
+          <Field>
+            <FieldLabel>{t('inquiry.sourceLabel') as string}</FieldLabel>
+            <PlanQSelect size="md" isSearchable={false}
+              aria-label={t('inquiry.sourceLabel') as string}
+              options={sourceOptions}
+              value={sourceOptions.find((o) => o.value === source)}
+              onChange={(opt: unknown) => {
+                const v = (opt as { value?: string } | null)?.value;
+                if (v) setSource(v as SaleSource);
+              }} />
+          </Field>
+        )}
         value={rec}
-        onChange={(patch) => setRec((v) => ({ ...v, ...patch }))}
+        onChange={(patch) => { if (patch.date !== undefined || patch.time !== undefined) setTimeRejected(false); setRec((v) => ({ ...v, ...patch })); }}
         bodySlot={(
-          <TextArea id="sale-inq-body" rows={3} data-draft-kind="sale-inquiry-add"
+          <TextArea id="sale-inq-body" rows={6} data-draft-kind="sale-inquiry-add"
             placeholder={t('inquiry.notePlaceholder') as string}
             value={note.text} onChange={(e) => note.setText(e.target.value)} />
         )}
@@ -157,6 +166,7 @@ export default function AddInquiryModal({ open, businessId, onClose, onDone }: {
 
 
 const Field = styled.div`display: flex; flex-direction: column; gap: 6px;`;
+const Contact = styled.div`display: grid; grid-template-columns: 1fr 1fr; gap: 10px; & > * { min-width: 0; } input { width: 100%; box-sizing: border-box; }`;
 const FieldLabel = styled.label`font-size: 0.75rem; font-weight: 600; color: #475569;`;
 const TextInput = styled.input`
   height: 40px; padding: 0 10px; border: 1px solid #E2E8F0; border-radius: 8px;

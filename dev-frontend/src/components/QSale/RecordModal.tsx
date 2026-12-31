@@ -22,6 +22,7 @@ export default function RecordModal({ open, businessId, clientId, onClose, onSav
   const [minutes, setMinutes] = useState('');
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [timeRejected, setTimeRejected] = useState(false);   // 서버가 시각을 거절 — 접힌 칸을 펼친다
   // 통화·미팅 메모는 길다 — 모달을 닫아도 남는다(제출 성공에만 비운다). docs/DRAFT_PERSISTENCE_DESIGN.md
   const draftKey = useDraftKey('sale-interaction-body', clientId, businessId);
   const bodyDraft = useDraftText(draftKey);
@@ -29,7 +30,7 @@ export default function RecordModal({ open, businessId, clientId, onClose, onSav
 
   useEffect(() => {
     if (!open) return;
-    setKind('call'); setDirection(''); setTitle(''); setMinutes(''); setErr(null);
+    setKind('call'); setDirection(''); setTitle(''); setMinutes(''); setErr(null); setTimeRejected(false);
     setDate(localTodayStr());
     setTime(new Date().toTimeString().slice(0, 5));
   }, [open]);
@@ -52,6 +53,7 @@ export default function RecordModal({ open, businessId, clientId, onClose, onSav
       onSaved();
     } catch (e) {
       const m = (e as Error).message;
+      setTimeRejected(m === 'occurred_in_future');
       setErr(m === 'occurred_in_future' ? (t('record.futureNotAllowed') as string)
         : m === 'content_required' ? (t('record.contentRequired') as string)
           : (t('error.saveFailed') as string));
@@ -71,8 +73,10 @@ export default function RecordModal({ open, businessId, clientId, onClose, onSav
       {/* 입력칸은 **공용 한 벌**이다 — 문의 추가 모달도 같은 것을 쓴다(2026-09-13) */}
       <InteractionFields
         idPrefix="sale-rec"
+        forceOpen={timeRejected}
         value={{ kind, direction, date, time, title, minutes }}
         onChange={(patch) => {
+          if (patch.date !== undefined || patch.time !== undefined) setTimeRejected(false);
           if (patch.kind !== undefined) setKind(patch.kind);
           if (patch.direction !== undefined) setDirection(patch.direction);
           if (patch.date !== undefined) setDate(patch.date);
@@ -82,7 +86,7 @@ export default function RecordModal({ open, businessId, clientId, onClose, onSav
         }}
         bodySlot={(
           <>
-            <TextArea id="sale-rec-body" rows={5} {...bodyDraft.bind} />
+            <TextArea id="sale-rec-body" rows={8} {...bodyDraft.bind} />
             {bodyDraft.restored && <HintText>{t('record.draftRestored') as string}</HintText>}
           </>
         )}

@@ -43,9 +43,10 @@ import type { OutputKindLite } from './outputKindLabel';
 import { useTaskTagDict } from './useTaskTagDict';
 import type { TaskTagLite } from './TagChips';
 import { isEnterAction } from '../../utils/imeKey';
-import VisibilityChip from '../Common/VisibilityChip';
-import VisibilityChangeModal from '../Common/VisibilityChangeModal';
-import { useSecurityLevelLabel } from '../Common/SecurityLevelBadge';
+import TaskCreateSettingsRow from './TaskCreateSettingsRow';
+import { AddOptRow, AddOptField, AddOptLabel } from './taskCreateFormStyles';
+import { useOptionalFields, OptionalFieldChips, type OptKey, type OptValues } from './TaskDetailOptionalFields';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { SegmentedToggle, SegmentedBtn } from '../Common/segmentedToggle';
 import { useDraftKey, useDraftText } from '../../hooks/useDraftText';
 import DraftRestoredNote, { combineDrafts } from '../Common/DraftRestoredNote';
@@ -165,9 +166,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
   // 공개 범위·보안등급(2026-10-12) — 문서와 같은 컴포넌트(VisibilityChip·VisibilityChangeModal·보안 선택).
   //   만들 때부터 정해 두면 처음부터 그 범위로만 보인다. 멤버에게만 보인다(서버도 고객 값은 무시한다).
   const [vis, setVis] = useState<{ vlevel: 'L1' | 'L2' | 'L3' | 'L4'; target_member_ids: number[] }>({ vlevel: 'L3', target_member_ids: [] });
-  const [visOpen, setVisOpen] = useState(false);
   const [securityLevel, setSecurityLevel] = useState<'general' | 'internal' | 'confidential'>('general');
-  const secLabel = useSecurityLevelLabel();
   const myWsRoleForForm = (user?.workspaces || []).find((w) => w.business_id === Number(bizId))?.role
     || (user?.business_id === Number(bizId) ? user?.business_role : null);
   const isClientHere = useIsClientHere(Number(bizId));   // 고객에게는 Cue 예측이 없다(D124)
@@ -191,6 +190,9 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
   const [existingPostIds, setExistingPostIds] = useState<number[]>([]);
   const [showAttach, setShowAttach] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [made, setMade] = useState(0);   // 이 폼으로 만든 수 — 드문 칸의 꺼냄·접음을 다음 건에 남기지 않는다
+  const optFields = useOptionalFields(`create:${initialNonce}:${made}`);
+  const finePointer = useMediaQuery('(hover: hover) and (pointer: fine)');
   const [submitErr, setSubmitErr] = useState<string | null>(null); const [partial, setPartial] = useState<string | null>(null);
   const noteRef = useRef<HTMLDivElement>(null);   // 폼이 길어 [추가] 를 누른 자리에선 안 보인다 — 뜨면 보이게 굴린다
   useEffect(() => { if (submitErr || partial) noteRef.current?.scrollIntoView({ block: 'nearest' }); }, [submitErr, partial]);
@@ -428,12 +430,13 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
           ...(canPickSecurity ? { vlevel: vis.vlevel, target_member_ids: vis.target_member_ids, security_level: securityLevel } : {}),
         }),
       })).json();
-      if (!r?.success) { setSubmitErr(t('add.failCreate', '업무를 만들지 못했어요. 잠시 후 다시 시도해 주세요.') as string); return; }
+      if (!r?.success) { optFields.unfoldAll(); setSubmitErr(t('add.failCreate', '업무를 만들지 못했어요. 잠시 후 다시 시도해 주세요.') as string); return; }
       const newTaskId = r.data.id;
       const failed = await applyTaskCreateFollowups(newTaskId, { uploads, existingFileIds, existingPostIds, reviewerIds, collaboratorIds, watcherIds, tagIds });
       // 제출이 끝난 뒤에만 초안을 비운다 — 실패를 삼키고 비우면 저장 실패가 곧 글 삭제다.
       titleDraft.clear();
       descDraft.clear();
+      setMade((n) => n + 1);
       onCreated?.(r.data as TaskCreatedTask);
       // 일부를 못 붙였으면 닫지 않고 말한다 — 업무는 이미 있으니 [추가] 는 막고 무엇을 상세에서 다시 붙일지 알린다(UX 점검 A7)
       if (failed.length) { setPartial(failed.map((k) => t(`add.part.${k}`, k) as string).join(', ')); return; }
@@ -459,8 +462,17 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
     else if (assigneeId == null) setAssigneeId(assigneeFixedToMe ? myId : null);
   };
 
-  // 태그 = 마지막 칸. 앞(프로젝트·담당자 / 추가 담당자·컨펌자 / 참조·중요도 / 기간 …)이 홀수면 반 칸으로 짝을 채우고, 짝수면 한 줄 전체
-  const tagsFull = (1 + (canPickSecurity ? 1 : 0) + (capacityMine ? 1 : 0) + (workstreams ? 1 : 0)) % 2 === 0;
+  // 드문 칸 — 보임 규칙·칩·핀은 업무 상세와 한 벌(TaskDetailOptionalFields). 새로 열거나 하나 만들 때마다 꺼냄·접음을 비운다.
+  const optHas: OptValues = {
+    collaborators: collaboratorIds.length, reviewers: reviewerIds.length + (autoMeReviewer ? 1 : 0), watchers: watcherIds.length,
+    reminder: reminderMinutes != null, milestone: false, recur: !!recurrence, security: vis.vlevel !== 'L3' || securityLevel !== 'general',
+  };
+  const optCan = { collaborators: true, reviewers: true, watchers: true, reminder: canPickSecurity, milestone: false, security: canPickSecurity, recur: true };
+  const shown = optFields.shownMap(optHas, optCan, null);
+  const autoOpen = (k: OptKey) => finePointer && optFields.autoOpenFor(k);
+  // 태그 = 마지막 칸. 앞(프로젝트·담당자 / 꺼낸 사람 칸 / 중요도·기간 …)이 홀수면 반 칸으로 짝을 채우고, 짝수면 한 줄 전체
+  const tagsFull = [shown.collaborators, shown.reviewers, shown.watchers, canPickSecurity && shown.reminder, capacityMine, !!workstreams]
+    .filter(Boolean).length % 2 === 0;
 
   // 불러온 초안 안내 한 줄(제목·설명 묶음) — 조용히 채워지면 «이게 왜 있지» 가 된다.
   const draftNote = combineDrafts(titleDraft, descDraft);
@@ -536,15 +548,19 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
         </AddOptField>
         {/* 2026-12-06 Irene «함께 일하는 사람은 담당자 다음에 바로 … 모바일에서 추가 담당자랑 컨펌자 2열로» —
             순서 담당자 → 함께 → 컨펌자 → 참조(업무 상세와 같다). 칸은 어느 폭이든 2열(2026-12-29). */}
-          <AddOptField data-field="collaborators" data-testid="task-add-collaborators">
+          {shown.collaborators && (
+          <AddOptField data-opt-key="collaborators" data-field="collaborators" data-testid="task-add-collaborators">
             <AddOptLabel>{t('collab.createLabel', '추가 담당자')}</AddOptLabel>
             <TaskWatcherSelect businessId={bizId ? Number(bizId) : null} myId={myId} value={collaboratorIds}
               placeholder={t('collab.placeholder', '선택 — 이 일을 같이 하는 사람') as string}
-              excludeIds={[assigneeId, ...reviewerIds, ...watcherIds, ...(autoMeReviewer ? [myId] : [])]} onChange={setCollabIds} />
+              excludeIds={[assigneeId, ...reviewerIds, ...watcherIds, ...(autoMeReviewer ? [myId] : [])]} onChange={setCollabIds} autoOpen={autoOpen('collaborators')} />
           </AddOptField>
-          <AddOptField data-field="reviewers" data-testid="task-add-reviewers">
+        )}
+          {shown.reviewers && (
+          <AddOptField data-opt-key="reviewers" data-field="reviewers" data-testid="task-add-reviewers">
             <AddOptLabel>{t('add.reviewers', '컨펌자')}</AddOptLabel>
             <PlanQSelect<true> size="sm" isMulti isClearable={reviewerIds.length > 0} isSearchable
+              {...(autoOpen('reviewers') ? { openMenuOnFocus: true } : {})}
               placeholder={t('add.reviewersPh', '선택 — 끝내기 전에 확인할 사람') as string}
               value={[
                 ...(autoMeReviewer ? [{
@@ -566,11 +582,14 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
                   .map((e) => ({ value: String(e.user_id), label: e.name, icon: <PartnerKindBadge kind={e.kind} size="xs" /> })),
               ]} />
           </AddOptField>
-        <AddOptField data-field="watchers" data-testid="task-add-watchers">
+        )}
+        {shown.watchers && (
+          <AddOptField data-opt-key="watchers" data-field="watchers" data-testid="task-add-watchers">
           <AddOptLabel>{t('watchers.label', '참조')}</AddOptLabel>
           <TaskWatcherSelect businessId={bizId ? Number(bizId) : null} myId={myId} value={watcherIds}
-            excludeIds={[assigneeId, myId, ...reviewerIds, ...collaboratorIds]} onChange={setWatcherIds} />
+            excludeIds={[assigneeId, myId, ...reviewerIds, ...collaboratorIds]} onChange={setWatcherIds} autoOpen={autoOpen('watchers')} />
         </AddOptField>
+        )}
         <TaskImportanceField value={priorityLevel} onChange={(v) => setPriorityLevel(v, assignedToOther)}
           showUrgentHint={assignedToOther} Field={AddOptField} Label={AddOptLabel} />
         <AddOptField data-field="dates">
@@ -586,10 +605,10 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
               onClose={() => setDatePickerOpen(false)} />
           )}
         </AddOptField>
-        {canPickSecurity && (
-          <AddOptField data-field="reminder" data-testid="task-add-reminder">
+        {canPickSecurity && shown.reminder && (
+          <AddOptField data-opt-key="reminder" data-field="reminder" data-testid="task-add-reminder">
             <AddOptLabel>{t('reminder.label', '마감 알림')}</AddOptLabel>
-            <TaskReminderField dueDate={dueDate || (isRequest ? null : createDefaults?.due_date) || null} value={reminderMinutes} canEdit boxed onChange={setReminderMinutes} />
+            <TaskReminderField dueDate={dueDate || (isRequest ? null : createDefaults?.due_date) || null} value={reminderMinutes} canEdit boxed onChange={setReminderMinutes} autoOpen={autoOpen('reminder')} />
           </AddOptField>
         )}
         {/* 요청에서는 예측시간·AI 추천을 숨긴다 — estimated_hours 는 담당자만(PERMISSION_MATRIX §5.7).
@@ -638,35 +657,18 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
       </AddOptRow>
       {/* 반복 — 공용 RecurrencePicker(Q Calendar 와 같은 것). 마감일이 anchor 다.
           남에게 요청하는 업무에도 낸다 — 반복 주기는 의뢰 명세(작성자 영역)다. 예측시간만 담당자 몫(§5.7). */}
-      <RecurRow data-field="recur">
+      {shown.recur && (<RecurRow data-opt-key="recur" data-field="recur">
         <RecurrencePicker value={recurrence} onChange={setRecurrence}
           anchorDate={dueDate || createDefaults?.due_date || null} />
-      </RecurRow>
-      {/* 공개 범위·보안등급 — 업무 상세와 같은 자리(반복 아래 «설정» 줄, 2026-10-12). 매일 고르는 칸들 사이에 두면
-          폼이 길고 어수선해진다(Irene «공개범위랑 보안등급이 위에 붙어야 할까? 하단에 있는 게 맞지 않을까»). */}
-      {canPickSecurity && (
-      <AddOptRow data-field="settings" data-testid="task-create-grid">
-        {canPickSecurity && (
-          <AddOptField data-field="visibility">
-            <AddOptLabel>{t('visibility.label', '공개 범위')}</AddOptLabel>
-            <AddVisChip data-testid="task-add-visibility" level={vis.vlevel} onClick={() => setVisOpen(true)} />
-          </AddOptField>
-        )}
-        {canPickSecurity && (
-          <AddOptField data-field="security">
-            <AddOptLabel>{t('securityLevel.label', { ns: 'common', defaultValue: '보안등급' }) as string}</AddOptLabel>
-            <PlanQSelect size="sm"
-              value={{ value: securityLevel, label: secLabel(securityLevel) }}
-              onChange={(v) => {
-                const lv = (((v as { value?: string })?.value) || 'general') as 'general' | 'internal' | 'confidential';
-                setSecurityLevel(lv);
-                if (lv !== 'general' && vis.vlevel === 'L4') setVis((p) => ({ ...p, vlevel: 'L3' }));   // 외부 공유는 일반만(서버와 같은 규칙)
-              }}
-              options={(['general', 'internal', 'confidential'] as const).map((lv) => ({ value: lv, label: secLabel(lv) }))} />
-          </AddOptField>
-        )}
-      </AddOptRow>
+      </RecurRow>)}
+      {/* 공개 범위·보안등급 — 업무 상세와 같은 자리(반복 아래 «설정» 줄, 2026-10-12) */}
+      {canPickSecurity && shown.security && (
+        <TaskCreateSettingsRow vis={vis} setVis={setVis} securityLevel={securityLevel} setSecurityLevel={setSecurityLevel}
+          projectId={projectId} projectName={(projects || []).find((p) => p.id === projectId)?.name} members={members || []} />
       )}
+      {/* 드문 칸 — 업무 상세와 같은 이름 칩(D78). 빈 칸 14개가 늘 펼쳐져 설명 칸이 546px 아래에 있었다(2026-12-31 «필요할 때 열면 되는데 다 입력란이 되어 있어서»).
+          값이 있으면(요청의 자동 컨펌자·카드에서 넘어온 값) 저절로 보이고, 핀은 상세와 같은 곳에 저장된다. */}
+      <OptionalFieldChips fields={optFields} has={optHas} canEdit={optCan} shown={shown} finePointer={finePointer} />
       <DescEditorWrap data-field="desc">
         <RichEditor
           value={description}
@@ -699,26 +701,6 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
           />
         </AttachInlineBox>
       )}
-      {canPickSecurity && (
-        <VisibilityChangeModal
-          open={visOpen}
-          current={vis.vlevel}
-          currentProjectId={projectId ?? null}
-          currentTargetMemberIds={vis.target_member_ids}
-          canChooseL2
-          // «특정 프로젝트» 는 이 업무가 들어갈 프로젝트다 — 프로젝트를 고른 뒤에만 고를 수 있다
-          projects={projectId ? [{ id: projectId, name: (projects || []).find((p) => p.id === projectId)?.name || '-' }] : []}
-          members={(members || []).map((m) => ({ user_id: m.user_id, name: m.name, role: 'member' }))}
-          clients={[]}
-          // 외부 공유(L4)는 업무를 만든 뒤 상세의 공유 창에서 — 만들기 전에는 링크가 없다
-          hide={{ L4: true }}
-          projectEmptyNote={t('visibility.projectEmptyCreate', '위 «프로젝트» 칸에서 먼저 프로젝트를 고르세요. 프로젝트 없이 좁히려면 «특정 멤버» 를 고르세요.') as string}
-          onConfirm={({ level, targetMemberIds }) => {
-            setVis({ vlevel: level, target_member_ids: level === 'L2' ? (targetMemberIds || []) : [] });
-          }}
-          onClose={() => setVisOpen(false)}
-        />
-      )}
     </>
   );
 
@@ -726,7 +708,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
     return (
       <>
         {/* data-task-add-form — 바깥클릭 핸들러가 폼 내부 클릭을 외부로 읽지 않게 하는 마커 */}
-        <InlineAddBox data-task-add-form data-testid="task-create-form">
+        <InlineAddBox data-task-add-form data-testid="task-create-form" data-opt-scope>
           {fields}{(submitErr || partial) && <SubmitNote ref={noteRef} role="alert" data-testid="task-create-error">{partial ? t('add.partialDone', { defaultValue: '업무는 만들었지만 {{what}} 은(는) 붙이지 못했어요. 업무 상세에서 다시 붙여 주세요.', what: partial }) : submitErr}</SubmitNote>}
           <AddBtnRow>
             <AddCancelBtn type="button" onClick={onClose}>{t('add.cancel', '취소')}</AddCancelBtn>
@@ -751,7 +733,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
         submitDisabled={invalid || !!partial}
         submitTestId="task-create-submit"
       >
-        <PanelAddForm data-testid="task-create-form">{fields}{(submitErr || partial) && <SubmitNote ref={noteRef} role="alert" data-testid="task-create-error">{partial ? t('add.partialDone', { defaultValue: '업무는 만들었지만 {{what}} 은(는) 붙이지 못했어요. 업무 상세에서 다시 붙여 주세요.', what: partial }) : submitErr}</SubmitNote>}</PanelAddForm>
+        <PanelAddForm data-testid="task-create-form" data-opt-scope>{fields}{(submitErr || partial) && <SubmitNote ref={noteRef} role="alert" data-testid="task-create-error">{partial ? t('add.partialDone', { defaultValue: '업무는 만들었지만 {{what}} 은(는) 붙이지 못했어요. 업무 상세에서 다시 붙여 주세요.', what: partial }) : submitErr}</SubmitNote>}</PanelAddForm>
       </CreateDrawer>
     </>
   );
@@ -769,15 +751,11 @@ const TitleHint = styled.div`display:flex;align-items:center;gap:6px;margin-top:
 const TitleHintMark = styled.svg`width:14px;height:14px;flex-shrink:0;color:#F43F5E;`;
 const ModeRow = styled.div`display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;`;
 const TemplateBtn = styled.button`height:32px;padding:0 12px;background:#F0FDFA;color:#0F766E;border:1px solid #14B8A6;border-radius:8px;font-size:0.75rem;font-weight:600;font-family:inherit;white-space:nowrap;cursor:pointer;transition:background 0.15s,color 0.15s;&:hover{background:#14B8A6;color:#FFF;}`;
-const AddOptRow = styled.div`display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start;`;
 const DescEditorWrap = styled.div`background:#FFF;border:1px solid #E2E8F0;border-radius:8px;padding:0;overflow:hidden;&:focus-within{border-color:#14B8A6;}`;
 const AttachToggleRow = styled.div`display:flex;`;
 const AttachToggleBtn = styled.button`display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:6px;font-size:0.75rem;font-weight:600;color:#475569;cursor:pointer;font-family:inherit;&:hover{background:#F1F5F9;border-color:#CBD5E1;}`;
 const AttachCount = styled.span`display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;background:#14B8A6;color:#FFF;border-radius:8px;font-size:0.625rem;font-weight:700;`;
 const AttachInlineBox = styled.div`background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:14px;`;
-const AddOptField = styled.div<{ $full?: boolean }>`${(p) => (p.$full ? 'grid-column:1 / -1;' : '')}min-width:0;display:flex;flex-direction:column;gap:3px;`;
-const AddVisChip = styled(VisibilityChip)`align-self:flex-start;margin:4px 0;`;
-const AddOptLabel = styled.label`font-size:0.6875rem;color:#64748B;font-weight:600;`;
 const AddEstWrap = styled.div`display:flex;gap:6px;align-items:stretch;`;
 const AddEstNumberInput = styled.input`flex:1 1 48px;width:48px;min-width:48px;box-sizing:border-box;height:36px;padding:0 12px;font-size:0.8125rem;color:#0F172A;border:1px solid #E2E8F0;border-radius:8px;background:#FFF;font-family:inherit;&:focus{outline:none;border-color:#14B8A6;}`;
 const AddEstAiBtn = styled.button`flex:0 0 auto;height:36px;padding:0 10px;font-size:0.75rem;font-weight:600;color:#0D9488;background:#F0FDFA;border:1px solid #99F6E4;border-radius:8px;cursor:pointer;font-family:inherit;letter-spacing:0.2px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;&:hover:not(:disabled){background:#CCFBF1;border-color:#14B8A6;}&:disabled{opacity:0.5;cursor:not-allowed;}`;
