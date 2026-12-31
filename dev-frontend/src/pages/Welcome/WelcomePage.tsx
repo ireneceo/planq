@@ -8,7 +8,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import NotionMove from '../../components/Landing/NotionMove';
 import { startNextOf } from '../../utils/welcomeGate';
-import { FIRST_PATH } from '../../utils/firstGate';
+import { PICK_PATH } from '../../utils/firstGate';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
@@ -247,7 +247,7 @@ const WelcomePage: React.FC = () => {
       if (!r.ok || !j?.success) throw new Error(j?.message || 'create');
       clearReferralCode();
       if (user) landOnWorkspace(user.id, j.data?.id);
-      window.location.assign(startNext || FIRST_PATH);   // 만들면 바로 첫날 3단계 — 시작 설문은 저절로 열지 않는다(카드는 남는다)
+      window.location.assign(startNext || PICK_PATH);   // 만들면 쓸 기능 고르기 → 첫날 3단계 — 시작 설문은 저절로 열지 않는다(카드는 남는다)
     } catch {
       setCreateErr(t('create.failed') as string);
       setCreating(false);

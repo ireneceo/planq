@@ -67,7 +67,7 @@ import ModuleGate from './components/Common/ModuleGate';
 import SharePreviewSheet from './components/Common/SharePreviewSheet';
 import { needsWelcome } from './utils/welcomeGate';
 import { needsSetup, SETUP_PATH } from './utils/setupGate';
-import { needsFirst, FIRST_PATH } from './utils/firstGate';
+import { needsFirst, needsPick, FIRST_PATH, PICK_PATH } from './utils/firstGate';
 import LeaveGate from './components/Tab/LeaveGate';
 
 // Route-based code splitting — 페이지별 별도 chunk 로 첫 로드 번들 축소.
@@ -116,6 +116,7 @@ const LegacyClientsRedirect = lazyRetry(() => import('./components/Clients/Legac
 const InvitePage = lazyRetry(() => import('./pages/Invite/InvitePage'));
 const WelcomePage = lazyRetry(() => import('./pages/Welcome/WelcomePage'));
 const SetupDraftPage = lazyRetry(() => import('./pages/Welcome/SetupDraftPage'));
+const FirstMenusPage = lazyRetry(() => import('./pages/Welcome/FirstMenusPage'));
 const FirstRequestPage = lazyRetry(() => import('./pages/Welcome/FirstRequestPage'));
 const ReferralLanding = lazyRetry(() => import('./pages/Referral/ReferralLanding'));
 const AgentConsentPage = lazyRetry(() => import('./pages/Connect/AgentConsentPage'));
@@ -324,7 +325,7 @@ function ShellApp() {
   // /w/ (공개 회사 페이지)도 같다 — 방문자가 보는 것은 그 회사지 PlanQ 안내가 아니다(Fable U1 · 문의를 PlanQ 로 보내지 않게)
   const isGuestSurface = _loc.pathname.startsWith('/g/') || /^\/(en\/)?w\//.test(_loc.pathname);
   // «시작하기»(/welcome) 는 워크스페이스가 없을 수 있는 착지 — 업무·도구 크롬(FAB·Dock)을 띄우지 않는다
-  const hideAppChrome = isPopout || isPublicSurface || _loc.pathname === '/welcome' || _loc.pathname === SETUP_PATH || _loc.pathname === FIRST_PATH;
+  const hideAppChrome = isPopout || isPublicSurface || _loc.pathname === '/welcome' || _loc.pathname === SETUP_PATH || _loc.pathname === FIRST_PATH || _loc.pathname === PICK_PATH;
   // 앱 로그인 마무리 프롬프트 — 이미 로그인돼 있으면 띄우지 않는다.
   const { isAuthenticated: isAuthenticatedForPair } = useAuth();
   // 공개 표면의 Q helper 는 tabStore(useChromeNav) 가 아니라 RR navigate 로 이동해야 한다.
@@ -889,6 +890,7 @@ function ShellApp() {
         {/* «시작하기» — 워크스페이스 0개 계정의 착지 · 새 워크스페이스 만들기 한 곳 (docs/SIGNUP_START_JOIN_DESIGN.md) */}
         <Route path="/welcome" element={<ProtectedRoute><WelcomePage /></ProtectedRoute>} />
         <Route path="/setup" element={<ProtectedRoute><SetupDraftPage /></ProtectedRoute>} />
+        <Route path="/first/menus" element={<ProtectedRoute><FirstMenusPage /></ProtectedRoute>} />
         <Route path="/first" element={<ProtectedRoute><FirstRequestPage /></ProtectedRoute>} />
         {/* #439 AI 앱(ChatGPT·Claude) 연결 동의 — 앱 틀 밖 단독 화면. 로그인 안 했으면 로그인 후 돌아온다 */}
         <Route path="/connect/agent" element={<ProtectedRoute><AgentConsentPage /></ProtectedRoute>} />
@@ -1092,6 +1094,7 @@ function ModeGate() {
     const launch = isAuthenticated ? desktopLaunchPath(user) : null;
     const onAppPath = isAppInitialPath() || !!launch;
     // 첫날 3단계 — 새로 만든 워크스페이스의 대표(utils/firstGate 한 곳 · docs/FIRST_DAY_DESIGN.md §3)
+    if (isAuthenticated && onAppPath && needsPick(user, window.location.pathname)) { window.location.replace(PICK_PATH); return; }
     if (isAuthenticated && onAppPath && needsFirst(user, window.location.pathname)) { window.location.replace(FIRST_PATH); return; }
     if (isAuthenticated && onAppPath && needsSetup(user)) { window.location.replace(SETUP_PATH); return; }
     let ts = false;

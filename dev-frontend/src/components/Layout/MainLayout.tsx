@@ -1,6 +1,7 @@
 import { onSocket } from '../../services/socket';
 import React, { Suspense, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { BetaChip } from '../Common/BetaChip';   // #449 베타 메뉴 표시(navMenus maturity 한 곳)
+import HiddenNavRow from './HiddenNavRow';
 import { visibleNavMenus, permKeyForPath } from '../../config/navMenus';
 import QuickNav, { QuickNavStarButton } from './QuickNav';   // 사이드바 «빠른 이동» 즐겨찾기 (2026-12-19)   // 0-E — «보이는가» 의 정본
 import MenuHiddenPage from '../Common/MenuHiddenPage';
@@ -1621,7 +1622,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
 
               {hasBiz('owner', 'member', 'client') && (
                 <NavSection>
-                  
                   <EditableNavSection section="features" prefs={user?.nav_prefs} editable={hasBiz('owner', 'member')} isCollapsed={isCollapsed} onSave={saveNavPrefs}
                     renderTitle={(action) => action
                       ? <NavTitleRow><NavTitle $isCollapsed={isCollapsed}>{t('nav.sectionFeatures')}</NavTitle>{action}</NavTitleRow>
@@ -1759,7 +1759,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
               {/* ─── 개인 (Personal) — 사이클 N+9 — VISIBILITY_VOCABULARY §5 ─── */}
               {hasBiz('owner', 'member') && (
                 <NavSection>
-                  
                   <EditableNavSection section="personal" prefs={user?.nav_prefs} editable={hasBiz('owner', 'member')} isCollapsed={isCollapsed} onSave={saveNavPrefs}
                     renderTitle={(action) => action
                       ? <NavTitleRow><NavTitle $isCollapsed={isCollapsed}>{t('nav.sectionPersonal', '개인')}</NavTitle>{action}</NavTitleRow>
@@ -2179,6 +2178,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
         <SidebarFooter $isCollapsed={isCollapsed}>
           {!isCollapsed && (
             <>
+              {!isAdminMode && !adminScope && <HiddenNavRow visible={wsMenus} />}
               {/* 폰에서는 이 블록이 메뉴 안(스크롤 영역 끝)으로 옮겨간다 — 아래 statusBlock 참조 */}
               {!isMobileNav && (
                 <>

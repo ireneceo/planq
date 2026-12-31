@@ -3,7 +3,7 @@
 import { apiFetch } from '../contexts/AuthContext';
 import { nativePlatform } from './native';
 
-export type OnboardingScreen = 'welcome' | 'setup' | 'first' | 'dashboard' | 'tasks' | 'invited';
+export type OnboardingScreen = 'welcome' | 'setup' | 'menus' | 'first' | 'dashboard' | 'tasks' | 'invited';
 
 export function recordOnboarding(kind: string, meta?: Record<string, unknown>, businessId?: number | null): void {
   void apiFetch('/api/onboarding-events', {

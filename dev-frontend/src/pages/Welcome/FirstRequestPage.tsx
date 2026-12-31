@@ -16,7 +16,7 @@ import { listMembersShared } from '../../services/workspace';
 import { recordOnboarding } from '../../services/onboardingEvents';
 import { draftFromPaste, registerPaste, type PasteDraft } from '../../services/taskPaste';
 import { isEnterAction } from '../../utils/imeKey';
-import { holdFirst } from '../../utils/firstGate';
+import { holdFirst, needsPick, PICK_PATH } from '../../utils/firstGate';
 import {
   Page, TopBar, Brand, TopBtn, StepText, Main, Title, Sub, Card, CardTitle, FieldLabel, TextInput, TextArea, Row, Actions,
   PrimaryBtn, SecondaryBtn, ErrText, OkText, Hint,
@@ -60,7 +60,9 @@ const FirstRequestPage: React.FC = () => {
       setToday(j.data.today); setReady(true);
     } catch { setLoadErr(true); }
   }, [bizId]);
-  useEffect(() => { void load(); }, [load]);
+  // 쓸 기능 고르기가 먼저다 — 옛 주소로 바로 열어도 그리로
+  const pickFirst = needsPick(user);
+  useEffect(() => { if (pickFirst) window.location.replace(PICK_PATH); else void load(); }, [load, pickFirst]);
   useEffect(() => {
     if (!bizId) return;
     listMembersShared(bizId).then((rows) => setPeople(rows

@@ -15,6 +15,8 @@ paths:
   - "dev-frontend/src/components/QTask/{DelegateByEmail,DelegateRow,ReceivedSource,PasteRequests,ClientLinkLine,TaskFirstDay}.tsx"
   - "dev-frontend/src/components/Dashboard/FirstDayCards.tsx"
   - "dev-backend/services/{navPrefs,guestClientLink}.js"
+  - "dev-frontend/src/config/firstMenuPick.ts"
+  - "dev-frontend/src/components/Layout/{HiddenNavRow,EditableNavSection}.tsx"
 ---
 
 # 첫날 — 가입 직후·막힘·기록 (2026-12-29 · D147)
@@ -43,7 +45,14 @@ paths:
 ## 앱 안 첫날 화면 (D · 2026-12-31)
 - **보일 사람은 한 곳에서 정한다** — `utils/firstGate.inFirstDayWorkspace`(`first_request` 있음 ∧ 직원). 이미 쓰는 워크스페이스(NULL)에는 카드·줄인 메뉴·막힘 한 줄·고객 링크 단추가 하나도 없다. Cue 업무 추가 창의 «붙여 넣기» 탭만 모두에게 있다.
 - **붙여 넣기는 `PasteRequests` 한 벌** — 폰 대시보드 카드와 Cue 업무 추가 창이 같이 쓴다. 기록 `paste_open`·`paste_done{count,ms}`(ms = 붙여 넣은 때 → 등록).
-- **줄인 메뉴** 는 `nav_prefs.starter`(서버 `navPrefs.seedStarterNav` — 만들기·초대 수락·재합류·참여 승인 네 곳). 이미 고른 메뉴는 덮지 않는다. 숨김은 권한이 아니다 — 주소·검색·알림으로는 열린다. «전체 메뉴 보기» = `nav_prefs` null.
+- **줄인 메뉴** 는 `nav_prefs.starter`(서버 `navPrefs.seedStarterNav` — 만들기·초대 수락·재합류·참여 승인 네 곳). 이미 고른 메뉴는 덮지 않는다. 숨김은 권한이 아니다 — 주소·검색·알림으로는 열린다. 되돌리는 문은 «가린 메뉴 N개 · 다시 켜기» 줄(아래).
 - **«맡은 일»** 은 합류한 직원(대표 아님)에게 안 끝난 맡은 일이 있는 동안 적응 단계 위. 주간 묶음이 아니라 전부 센다(다음 달 마감도 맡은 일이다).
 - **고객에게 링크 보내기** = 새 링크 종류가 아니라 그 고객의 대화방 링크(`services/guestClientLink`). 다른 고객이 한 명이라도 있는 방·읽기 전용 링크 방·닫힌 프로젝트 방은 쓰지 않고, 없으면 하나 만든다. PlanQ 가 보내지 않는다(복사만). 문장은 Irene 확정 원본.
 - 회귀 `--suite firstdayd`(대조군 `FDD_CONTROL=1` · 옛 워크스페이스 0건 포함).
+
+## 쓸 기능 고르기 `/first/menus` (2026-12-31 · D161)
+- 순서 만들기 → 고르기 → `/first`. 판정은 `firstGate.needsPick` 한 곳. 표시 `nav_prefs.pick` 은 **서버 `createWorkspace` 만** 심는다 — 화면이 보내도 `normalizeNavPrefs` 가 버린다. 이미 가입한 곳에 채워 넣지 않는다.
+- «하는 일 → 켜 둘 메뉴» 표는 `config/firstMenuPick` 한 곳(까닭은 설계 §6-2). 새 메뉴를 만들면 여기에도 자리를 정한다 — 안 정하면 «그 밖» 에 켜진 채 붙는다.
+- 줄 «가린 메뉴 N개 · 다시 켜기» 는 첫날 흐름이 있는 워크스페이스 직원에게만. 말풍선은 뜬 순간 `tip` 을 지운다(닫을 때가 아니다).
+- 두 칸이 같이 편집된다 — 저장은 `useNavPrefsSave` 에 **지금 값을 받는 함수**로 넘긴다. 값을 미리 만들어 넘기면 한 칸이 다른 칸을 덮는다.
+- 새 워크스페이스를 만드는 브라우저 시험은 대표의 `nav_prefs` 를 비우고 시작한다(안 그러면 고르기가 가로챈다). 회귀 `--suite firstmenus`(대조군 `FM_CONTROL=1`).

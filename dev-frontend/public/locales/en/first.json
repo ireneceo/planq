@@ -41,5 +41,52 @@
     "task": "See the task",
     "assigned": "Handed off to {{email}}.",
     "waiting": "We invited {{email}}. Once they accept, they'll see this task right away."
+  },
+  "menus": {
+    "s1": {
+      "title": "What does your team do? (Pick as many as you like)",
+      "note": "We'll show only the menus that fit. The rest are just hidden — turn them back on anytime.",
+      "a": "We do work for clients",
+      "aSub": "Agency, studio, freelance",
+      "b": "We manage our own team projects",
+      "c": "We want quotes, contracts and invoices in one place",
+      "all": "Not sure — start with everything on",
+      "next": "Next",
+      "needOne": "Pick at least one, or use the button below if you're not sure."
+    },
+    "s2": {
+      "title": "These menus show at first. Turn any on or off.",
+      "back": "Back",
+      "locked": "Always on",
+      "lockedWhy": "Core to PlanQ — can't be turned off",
+      "hidden": "Hidden from the menu",
+      "start": "Start with these",
+      "skip": "Skip — turn everything on"
+    },
+    "saveFailed": "Couldn't save. Please try again.",
+    "g": {
+      "work": "Work",
+      "money": "Quotes, contracts, billing",
+      "more": "More",
+      "me": "Just for me"
+    },
+    "m": {
+      "talk": "Receive client requests",
+      "task": "To-dos & owners",
+      "sale": "Clients & inquiries",
+      "project": "Group work by project",
+      "calendar": "Schedule & meetings",
+      "files": "Keep files together",
+      "docs": "Quotes, contracts & e-sign",
+      "bill": "Invoices & payments",
+      "received-signatures": "Documents to sign & requests sent",
+      "mail": "Email",
+      "note": "Meeting notes & summaries",
+      "info": "Team reference info",
+      "attendance": "Attendance & leave",
+      "personal-vault": "Personal vault",
+      "payroll": "Payslips & contract",
+      "my-feedback": "Ask PlanQ"
+    }
   }
 }

@@ -90,6 +90,7 @@ async function run() {
   }
   // 새 워크스페이스 대표는 첫 화면이 /first(첫날 3단계, 2026-12-30)·/setup이다 — 여기는 설정 화면을 재므로 «나중에» 를 누른 상태로 둔다
   await sql("UPDATE businesses SET setup_prompt='skipped', first_request='skipped' WHERE id IN (?, ?)", [bizId || 0, keepId || 0]);
+  await sql('UPDATE business_members SET nav_prefs=NULL WHERE business_id IN (?, ?)', [bizId || 0, keepId || 0]);   // 쓸 기능 고르기(/first/menus)도 끝낸 상태
   ok('준비: 워크스페이스 2개', !!bizId && !!keepId, JSON.stringify(made.body).slice(0, 160));
 
   for (const vp of VIEWPORTS) {
@@ -145,9 +146,13 @@ async function run() {
       await marker(B.page); await marker(C.page);
 
       // ④ 지운다
+      let stillMarked = false; let by404 = false;
+      C.page.on('response', (x) => { if (x.status() === 404 && x.url().includes('/api/')) by404 = true; });
       await Promise.all([
         O.page.waitForNavigation({ timeout: 20000 }).catch(() => null),
         O.page.click('[data-testid="ws-delete-submit"]'),
+        // 소켓이 막힌 창은 지운 «직후» 에 본다. 그새 화면이 스스로 보낸 요청이 404 를 받아 다시 떴으면 안전망이 일한 것이지 신호를 받은 것이 아니다(2026-12-31 헛빨강)
+        (async () => { for (let i = 0; i < 80; i += 1) { const [r] = await sql('SELECT deleted_at FROM businesses WHERE id=?', [bizId]); if (r?.deleted_at) break; await sleep(100); } await sleep(300); stillMarked = await C.page.evaluate(() => !!window.__wsdelMark).catch(() => false); })(),
       ]);
       const [row] = await sql('SELECT deleted_at, deletion_reason FROM businesses WHERE id=?', [bizId]);
       ok(`[${tag}] ④ DB 삭제 표시(owner_request)`, row.deleted_at && row.deletion_reason === 'owner_request');
@@ -159,8 +164,7 @@ async function run() {
       // ⑤ 소켓 경로
       ok(`[${tag}] ⑤ 열린 멤버 창(소켓) 다시 부팅`, await markerGone(B.page));
       // ⑥ 안전망 — 소켓 없는 창은 다음 요청에서
-      const stillMarked = await C.page.evaluate(() => !!window.__wsdelMark).catch(() => false);
-      ok(`[${tag}] ⑥ 소켓 막힌 창은 신호를 못 받았다(대조)`, stillMarked);
+      ok(`[${tag}] ⑥ 소켓 막힌 창은 신호를 못 받았다(대조)`, stillMarked || by404, `표식 ${stillMarked} · 404 먼저 ${by404}`);
       await C.page.evaluate(() => { window.history.pushState({}, '', '/business/settings/brand'); window.dispatchEvent(new PopStateEvent('popstate')); });
       ok(`[${tag}] ⑥ 다음 요청 404 로 다시 부팅`, await markerGone(C.page));
 

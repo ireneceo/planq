@@ -50,6 +50,7 @@ async function run() {
     const mkBiz = async (u, n) => {
       const l = await (await fetch(`${API}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: u.email, password: PASSWORD }) })).json();
       const r = await (await fetch(`${API}/api/businesses`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${l.data.token}` }, body: JSON.stringify({ brand_name: `[확인용] 첫날 ${n}`, industry: 'design', default_language: 'ko', timezone: 'Asia/Seoul' }) })).json();
+      await M.BusinessMember.update({ nav_prefs: null }, { where: { business_id: r.data.id, user_id: u.id } });   // 쓸 기능 고르기는 끝낸 상태 — 그 화면은 --suite firstmenus
       if (CONTROL) await M.Business.update({ first_request: null }, { where: { id: r.data.id } });
       return r.data.id;
     };

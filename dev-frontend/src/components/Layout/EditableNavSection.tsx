@@ -39,8 +39,12 @@ interface Props {
   /** 칸 제목. 편집 버튼(또는 완료 버튼)을 받아 제목 줄 안에 둔다 */
   renderTitle: (action: React.ReactNode) => React.ReactNode;
   renderMore: (p: MoreRowProps) => React.ReactNode;
-  onSave: (next: NavPrefs | null) => Promise<void>;
+  /** 지금 값을 받아 바꾼 값을 돌려주는 함수를 넘긴다 — 두 칸이 같이 저장돼도 서로 덮지 않게(useNavPrefsSave) */
+  onSave: (change: (cur: NavPrefs | null) => NavPrefs | null) => Promise<void>;
 }
+
+/** «가린 메뉴 N개 · 다시 켜기»(HiddenNavRow) 가 보내면 두 칸이 같이 편집으로 열린다 */
+export const NAV_EDIT_OPEN = 'planq:nav-edit-open';
 
 const LS_MORE = (s: string) => `planq.nav.more.${s}`;
 
@@ -61,10 +65,8 @@ export default function EditableNavSection({ section, items, prefs, editable, is
   const [dragKey, setDragKey] = useState<string | null>(null);
 
   // 편집 중 바뀐 값 — 0.4초 모아 한 번 저장. 완료·닫기 때 남은 것을 바로 보낸다.
-  const pendingRef = useRef<NavPrefs | null | undefined>(undefined);
+  const pendingRef = useRef<((cur: NavPrefs | null) => NavPrefs | null) | undefined>(undefined);
   const timerRef = useRef<number | null>(null);
-  const prefsRef = useRef(prefs);
-  prefsRef.current = prefs;
 
   // onSave 는 부모가 렌더마다 새로 만든다 — ref 로 읽어 flush 를 고정한다(안 그러면 정리 함수가 렌더마다 돌아 0.4초 묶음이 깨진다)
   const onSaveRef = useRef(onSave);
@@ -83,7 +85,7 @@ export default function EditableNavSection({ section, items, prefs, editable, is
   const apply = (all: string[], hidden: string[]) => {
     draftRef.current = { all, hidden };
     setDraft({ all, hidden });
-    pendingRef.current = withSection(prefsRef.current, section, defaultKeys, { order: all, hidden });
+    pendingRef.current = (cur) => withSection(cur, section, defaultKeys, { order: all, hidden });
     if (timerRef.current) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => { void flush(); }, 400);
   };
@@ -93,6 +95,14 @@ export default function EditableNavSection({ section, items, prefs, editable, is
   draftRef.current = draft;
 
   const startEdit = () => { setDraft({ all: saved.all, hidden: saved.hidden }); setSaveFailed(false); setEditing(true); };
+  // 신호를 받는 순간의 값으로 연다 — 이미 고치는 중이면 그대로 둔다
+  const openRef = useRef(() => {});
+  openRef.current = () => {
+    if (!editable || isCollapsed || !visible.length) return;
+    if (!editing) startEdit();
+    if (section === 'features') window.setTimeout(() => document.querySelector('[data-testid=nav-edit-done-features]')?.scrollIntoView({ block: 'start' }), 60);   // «완료» 단추부터 보이게
+  };
+  useEffect(() => { const h = () => openRef.current(); window.addEventListener(NAV_EDIT_OPEN, h); return () => window.removeEventListener(NAV_EDIT_OPEN, h); }, []);
   const finishEdit = useCallback(() => { setEditing(false); setDraft(null); void flush(); }, [flush]);
   useEscapeStack(editing, finishEdit);
   // 아이콘만 보이는 좁은 사이드바로 접으면 편집을 끝낸다(편집 버튼이 그릴 자리가 없다)
@@ -206,13 +216,6 @@ export default function EditableNavSection({ section, items, prefs, editable, is
           {renderMore({ expanded: open, hiddenCount: hiddenItems.length, badge: open ? 0 : hiddenBadge, onClick: toggleMore })}
         </>
       )}
-      {/* 처음이라 줄여 둔 메뉴 — 마지막 칸 아래 한 줄, 한 번 누르면 기본 메뉴로(docs/FIRST_DAY_DESIGN.md §6) */}
-      {section === 'personal' && canEdit && prefs?.starter && (
-        <Starter data-testid="nav-starter">
-          {t('nav.starterNote')}<button type="button" onClick={() => { setSaveFailed(false); onSave(null).catch(() => setSaveFailed(true)); }} data-testid="nav-starter-all">{t('nav.starterAll')}</button>
-          {saveFailed && <SaveFailed role="status">{t('nav.editSaveFailed')}</SaveFailed>}
-        </Starter>
-      )}
     </>
   );
 }
@@ -283,12 +286,6 @@ const FooterLink = styled.button`
   ${ctrlBase}
   height: 32px; padding: 0 6px; margin-left: -6px; font-size: 0.75rem; font-weight: 500;
   ${mediaTablet} { height: 36px; }
-`;
-
-const Starter = styled.div`
-  padding: 8px 16px 4px; font-size: 0.75rem; line-height: 1.5; color: rgba(204, 251, 241, 0.8); white-space: normal;
-  button { display: block; background: none; border: none; padding: 6px 0; min-height: 32px; font: inherit; font-weight: 700; color: #5EEAD4; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-  button:focus-visible { outline: 2px solid #5EEAD4; outline-offset: 2px; }
 `;
 
 const SaveFailed = styled.span`

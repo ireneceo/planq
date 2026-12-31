@@ -1,6 +1,6 @@
 // canary-firstday-d — 첫날 앱 안 화면 (docs/FIRST_DAY_DESIGN.md §4~§7·§9 D · 2026-12-31)
 //   ① 붙여 넣기 카드: 폰 대시보드 맨 위 · 부탁 둘 = 할 일 둘 · 고객·원문 저장 · 태블릿·PC 에는 없다(Cue 업무 추가 창의 탭으로)
-//   ② 줄인 메뉴: 안내 줄이 보이고 숨긴 메뉴(/bills)가 주소로는 열린다 · «전체 메뉴 보기» 한 번에 되돌아온다(다시 열어도)
+//   ② 줄인 메뉴: «가린 메뉴 N개 · 다시 켜기» 줄이 있다(누른 뒤는 --suite firstmenus)
 //   ③ 합류한 직원: «맡은 일» 이 «팀 적응 단계» 보다 위
 //   ④ «여기서 막히셨나요?» — 대시보드·업무·초대로 들어온 업무
 //   ⑤ 고객 링크: 확정 문장 + 주소 · 그 주소가 그 고객 방만 연다 · 동시에 두 번 = 방 하나 · 고객 403 · 남의 고객 404 · 다른 고객이 있는 방은 안 쓴다
@@ -13,6 +13,7 @@ require('/opt/planq/dev-backend/node_modules/dotenv').config({ path: '/opt/planq
 const { sequelize } = require('/opt/planq/dev-backend/config/database');
 const M = require('/opt/planq/dev-backend/models');
 const { purgeFixture } = require('./lib/purge-fixture');
+const { starterNavPrefs } = require('/opt/planq/dev-backend/services/navPrefs');
 
 const PASSWORD = 'FirstDay2026!';
 const API = 'http://127.0.0.1:3003';
@@ -61,6 +62,7 @@ async function run() {
     const mkBiz = async (tok, n, first = 'done', lang = 'ko') => {
       const id = (await call(tok, 'POST', '/api/businesses', { brand_name: `[확인용] FDD ${n}`, industry: 'design', plan_code: 'pro', default_language: lang, timezone: 'Asia/Seoul' })).body.data.id;
       await M.Business.update({ first_request: CONTROL ? null : first, setup_prompt: null }, { where: { id } });
+      await M.BusinessMember.update({ nav_prefs: starterNavPrefs() }, { where: { business_id: id, role: 'owner' } });   // 고르기 화면은 이미 지난 상태
       return id;
     };
     const mkClient = (biz, name, user) => M.Client.create({ business_id: biz, display_name: name, company_name: name, status: 'active', user_id: user?.id || null });
@@ -83,18 +85,8 @@ async function run() {
       const page = await open(vp, owner, lang);
       await go(page, '/dashboard');
 
-      // ②
-      await wait(page, T('nav-starter'), 20000);   // 접힌 메뉴는 화면 밖에 있을 뿐 자리는 있다 — 좁은 폭은 늘 연다
-      if (vp.width <= 1024) { await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.getClientRects().length && /펼치기|expand sidebar/i.test(x.getAttribute('aria-label') || ''))?.click()); await b.sleep(900); }
-      const links = () => page.evaluate(() => [...document.querySelectorAll('nav a[href], aside a[href]')].filter((a) => a.getClientRects().length).map((a) => a.getAttribute('href')));
-      const n0 = (await links()).length; const see = await seen(page, T('nav-starter-all'));
-      await shot(page, `${vp.width}-nav`);
-      let n1 = 0;
-      if (see) { await click(page, T('nav-starter-all')); await b.sleep(1500); n1 = (await links()).length; }
-      const gone = !(await page.$(T('nav-starter')));
-      const read = () => sequelize.query('SELECT nav_prefs FROM business_members WHERE business_id=? AND user_id=?', { replacements: [biz, owner.id] }).then((x) => x[0]);
-      let row = await read(); for (let k = 0; k < 30 && row[0].nav_prefs !== null; k += 1) { await b.sleep(300); row = await read(); }
-      push(`${key} · ② 줄인 메뉴 안내 → 한 번에 전체 메뉴`, see && gone && n1 > n0 && row[0].nav_prefs === null, `메뉴 ${n0} → ${n1} · 저장 ${JSON.stringify(row[0].nav_prefs)}`);
+      // ② — 고르기를 끝낸 상태로 둔다(고르기·말풍선·되돌리기는 --suite firstmenus). 여기는 줄인 메뉴에 «다시 켜기» 줄이 있는지만
+      push(`${key} · ② 가린 메뉴 줄이 있다`, await wait(page, T('nav-hidden-row'), 20000), '');
 
       // ① · ④ 대시보드
       await go(page, '/dashboard');
@@ -209,7 +201,7 @@ async function run() {
     const obm = await M.BusinessMember.findOne({ where: { business_id: ob, user_id: om.id } }); await seedStarterNav(obm); await obm.reload();
     for (const [who, u] of [['대표', old], ['직원', om]]) {
       const page = await open(VPS[0].vp, u); await go(page, '/dashboard'); await b.sleep(2500);
-      const ids = ['dashboard-paste', 'dashboard-handed', 'stuck-open', 'nav-starter', 'client-link-open']; const hit = [];
+      const ids = ['dashboard-paste', 'dashboard-handed', 'stuck-open', 'nav-hidden-row', 'client-link-open']; const hit = [];
       for (const x of ids) if (await page.$(T(x))) hit.push(x);
       await go(page, `/tasks?task=${task.id}&from=invite`); const detail = await wait(page, T('task-detail-grid'), 15000); await b.sleep(1500);
       for (const x of ids) if (await page.$(T(x))) hit.push(`업무:${x}`);

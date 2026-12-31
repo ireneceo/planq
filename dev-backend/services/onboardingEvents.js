@@ -4,11 +4,15 @@
 const SURFACES = ['web', 'ios', 'android'];
 const oneOf = (list) => (v) => (list.includes(v) ? v : undefined);
 const intIn = (min, max) => (v) => (Number.isInteger(v) && v >= min && v <= max ? v : undefined);
-const SCREENS = ['welcome', 'setup', 'first', 'dashboard', 'tasks', 'invited'];
+const bool = (v) => (typeof v === 'boolean' ? v : undefined);
+const SCREENS = ['welcome', 'setup', 'menus', 'first', 'dashboard', 'tasks', 'invited'];
 
 const KINDS = {
-  welcome_view: { invites: intIn(0, 99), verified: (v) => (typeof v === 'boolean' ? v : undefined) },
+  welcome_view: { invites: intIn(0, 99), verified: bool },
   welcome_choice: { choice: oneOf(['create', 'invite', 'join']), step: oneOf(['start', 'submit']) },
+  // 쓸 기능 고르기(/first/menus) — a 고객 일 · b 팀 프로젝트 · c 견적·계약·청구
+  pick_view: { n: intIn(1, 2) },
+  pick_done: { choice: oneOf(['start', 'all', 'skip']), a: bool, b: bool, c: bool, hidden: intIn(0, 20) },
   first_view: { n: intIn(1, 4) },
   first_skip: { n: intIn(1, 4) },
   first_done: {},

@@ -296,8 +296,9 @@
       "earlier": "Earlier"
     },
     "mySecurity": "Security",
-    "starterNote": "We kept the menu short to start",
-    "starterAll": "Show the full menu"
+    "hiddenRow_one": "{{count}} hidden menu · Turn back on",
+    "hiddenRow": "{{count}} hidden menus · Turn back on",
+    "hiddenTip": "You can turn hidden menus back on here anytime."
   },
   "user": {
     "profile": "My Profile",

@@ -53,6 +53,7 @@ async function run() {
 
   // 새 워크스페이스 대표는 첫 화면이 /first(첫날 3단계, 2026-12-30)·/setup이다 — 여기는 요금제 화면을 재므로 «나중에» 를 누른 상태로 둔다
   await sequelize.query("UPDATE businesses SET setup_prompt = 'skipped', first_request = 'skipped' WHERE id = ?", { replacements: [bizId] });
+  await sequelize.query('UPDATE business_members SET nav_prefs = NULL WHERE business_id = ?', { replacements: [bizId] });   // 쓸 기능 고르기(/first/menus)도 끝낸 상태
 
   const { browser, page } = await launch();
   try {

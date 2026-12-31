@@ -296,8 +296,9 @@
       "earlier": "이전"
     },
     "mySecurity": "보안",
-    "starterNote": "처음이라 메뉴를 줄여 두었습니다",
-    "starterAll": "전체 메뉴 보기"
+    "hiddenRow_one": "가린 메뉴 {{count}}개 · 다시 켜기",
+    "hiddenRow": "가린 메뉴 {{count}}개 · 다시 켜기",
+    "hiddenTip": "가려 둔 메뉴는 여기서 언제든 다시 켤 수 있어요."
   },
   "user": {
     "profile": "내 프로필",

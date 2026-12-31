@@ -48,6 +48,7 @@ async function run() {
     const token = (await (await fetch(`${API}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: owner.email, password: PASSWORD }) })).json()).data.token;
     const biz = (await (await fetch(`${API}/api/businesses`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ brand_name: `[확인용] 맡기기 ${stamp}`, industry: 'design', plan_code: 'pro', default_language: 'ko', timezone: 'Asia/Seoul' }) })).json()).data.id;
     await M.Business.update({ first_request: 'done' }, { where: { id: biz } });
+    await M.BusinessMember.update({ nav_prefs: null }, { where: { business_id: biz } });   // 쓸 기능 고르기(/first/menus)도 끝낸 상태
     await M.BusinessMember.create({ business_id: biz, user_id: mem.id, role: 'member', joined_at: new Date(Date.now() - 5 * 864e5) });
     ({ browser } = await b.launch({}));
     const open = async (vp, user) => {

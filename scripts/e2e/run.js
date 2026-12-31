@@ -272,6 +272,8 @@ const SUITES = {
   // 가입 직후(/welcome)·막힘 한 줄 (2026-12-29 docs/FIRST_DAY_DESIGN.md) (FD_CONTROL=1 대조군)
   firstday: () => require('./canary-firstday'),
   // 첫날 3단계(/first) — 고객사 → 붙여 넣기 → 담당·마감 (2026-12-30) (FR_CONTROL=1 대조군 · 진짜 AI 3회)
+  // 쓸 기능 고르기 — 새 워크스페이스 대표만 · 미리 체크 · 말풍선 1회 · 다시 켜기 (2026-12-31)
+  firstmenus: () => require('./canary-firstmenus'),
   firstrequest: () => require('./canary-firstrequest'),
   // 맡기기 = 초대 — 완료 화면·업무 상세에서 이메일로 맡기기 → 초대 화면 → 합류 착지 (2026-12-30) (HO_CONTROL=1 대조군)
   handoff: () => require('./canary-handoff'),

@@ -1,3 +1,10 @@
+### ✅ 첫 가입 «쓸 기능 고르기» `/first/menus` (방 3b67d249 · 2026-12-31 · D161 · [Opus] 구현 · [Fable] 설계 READY·완료 PASS) · 운영 반영: 다음 배포 때
+- 새로 만든 워크스페이스 대표만: 만들기 → 고르기 2장 → 첫날 3단계. 설계·메뉴 표 `docs/FIRST_DAY_DESIGN.md` §6-2 · 규칙 rules/first-day.md · DB 칸 추가 0
+- 사이드바 «처음이라 메뉴를 줄여 두었습니다 · 전체 메뉴 보기» → «가린 메뉴 N개 · 다시 켜기»(두 칸 편집 같이 열림) · 말풍선 1회
+- 검증: 빌드 · 가드 · health 112/112 · firstmenus(대조군 빨강 3)·firstday·firstrequest·firstdayd·handoff·menuhide·wsdevice·tenant·toggles·billingcountry·receiptcountry·wsdelete 실패 0
+- wsdelete ⑥ 헛빨강 고침 — 소켓 막힌 창이 스스로 404 를 받아 다시 뜬 것을 «신호 받음» 으로 읽던 것
+- `planq-copy-strategy.md` 는 이 서버에 없어 못 읽음 — 문구는 저장소 규칙(marketing/scene/README 금지 낱말)과 Irene 원문을 따름
+
 ### ✅ 완료 답장 — fb#484 · fb#485 (방 7bdc5075 · 2026-12-31 18:51Z · [Opus] · 코드 변경 0 · Fable 안 씀)
 - 운영 v1.70.43(38c16a374) 반영 확인 뒤 답장, 둘 다 완료로 닫음. 글 `docs/feedback/fb484-replies-*.json` · `fb485-replies-*.json`(Irene 확정 글 그대로). 다시 보내지 않는다
 - fb#484 실기기 갤럭시는 확인 못 함 — 답장에 «남아 있으면 이어서 남겨 달라» 고 적음. 뒷일(앱을 안 연 채 PC 에서 읽은 것)은 대기 일 myaxbxfz

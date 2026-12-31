@@ -128,7 +128,7 @@ async function run() {
     await page.click('[data-testid=welcome-create-submit]');
     await page.waitForFunction(() => !location.pathname.startsWith('/welcome'), { timeout: 20000 }).catch(() => null);
     const own = await M.Business.findOne({ where: { owner_id: maker.id } });
-    push('⑥ 접힌 그대로 만들기 → 바로 첫날 3단계', !!own && own.plan === 'basic' && (await page.evaluate(() => location.pathname)) === '/first', own ? `${own.plan} ${await page.evaluate(() => location.pathname)}` : '안 생김');
+    push('⑥ 접힌 그대로 만들기 → 바로 쓸 기능 고르기', !!own && own.plan === 'basic' && (await page.evaluate(() => location.pathname)) === '/first/menus', own ? `${own.plan} ${await page.evaluate(() => location.pathname)}` : '안 생김');
     const ev = await M.OnboardingEvent.findAll({ where: { user_id: maker.id }, raw: true });
     const has = (k, f = () => true) => ev.some((e) => e.kind === k && f(typeof e.meta === 'string' ? JSON.parse(e.meta) : e.meta || {}));
     push('⑥ 기록이 남는다', has('welcome_view') && has('stuck_sent') && has('welcome_choice', (m) => m.step === 'start') && has('welcome_choice', (m) => m.step === 'submit'), ev.map((e) => e.kind).join());
