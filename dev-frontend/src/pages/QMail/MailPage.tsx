@@ -2966,7 +2966,7 @@ const MailPage: React.FC = () => {
                 backLabel={t('sidebar.expand', { defaultValue: '목록 열기' }) as string}
               >
                 <ComposeTitle>{t('compose.new', { defaultValue: '새 메일' }) as string}</ComposeTitle>
-                <CloseBtn type="button" data-testid="mail-compose-close" onClick={() => closeCompose('user')} aria-label={t('common.close', { defaultValue: '닫기' }) as string}>✕</CloseBtn>
+                <CloseBtn type="button" data-testid="mail-compose-close" onClick={() => closeCompose('user')} aria-label={t('close', { ns: 'common' }) as string}>✕</CloseBtn>
               </PanelHeader>
               <ComposeBody>
                 {!fwdFromMsgId && <ComposeDraftNotes draft={draft} restored={restoredDraft} onDiscard={() => { void discardRestoredDraft(); }} onShowList={openDraftsTab} />}

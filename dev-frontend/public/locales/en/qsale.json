@@ -329,6 +329,7 @@
     "guestAccountRequested": "Account requested",
     "empty": "Nothing here yet",
     "more": "Load more",
+    "loading": "Loading…",
     "loadFailed": "Couldn't load the timeline",
     "noteOn": {
       "chat": "Note on chat",
