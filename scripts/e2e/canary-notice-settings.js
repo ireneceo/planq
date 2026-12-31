@@ -43,6 +43,7 @@ async function run() {
     await reset(); await q('UPDATE users SET whats_new_seen_at=NULL WHERE id=?', [owner.id]);
     await q("DELETE FROM user_dismissals WHERE user_id=? AND dkey='trial_band'", [owner.id]);
     for (const vp of WIDTHS) {
+      if (vp !== WIDTHS[0]) await b.sleep(61e3);   // 한 폭이 분당 600 한도(429)를 넘길 만큼 화면을 연다 — 폭 사이와 폭 중간(④ 앞)에 창이 새로 열리길 기다린다
       const page = await browser.newPage(); await page.setViewport(vp);
       await page.evaluateOnNewDocument(mockFetch);
       let limited = 0; page.on('response', (r) => { if (r.status() >= 429 && /\/api\//.test(r.url())) { limited += 1; console.log(`  · ${vp.n} ${r.status()} ${r.url().replace(b.BASE, '').slice(0, 90)}`); } });
@@ -92,6 +93,7 @@ async function run() {
       const d3 = await drawn('[data-testid="team-announce-important"]'); ok(T('대표에게 «중요 공지로 보내기» 보임'), seenOk(d3), d3); await shot('announce');
 
       // ④ 체험 띠
+      await b.sleep(61e3);
       const band = async (days) => { await page.evaluate((x) => sessionStorage.setItem('__mock', JSON.stringify({ trialDays: x })), days); await go('/dashboard', '[data-testid^="trial-banner"]'); return page.evaluate(() => ({ full: !!document.querySelector('[data-testid="trial-banner"]'), folded: !!document.querySelector('[data-testid="trial-banner-folded"]'), btn: !!document.querySelector('[data-testid="trial-banner-fold"]') })); };
       const t1 = await band(10); ok(T('10일 남음 — 펼쳐져 있고 [접기]'), t1.full && t1.btn && !t1.folded, t1); await shot('trial');
       ok(T('[접기] 눌림'), seenOk(await drawn('[data-testid="trial-banner-fold"]'))); await click('[data-testid="trial-banner-fold"]'); await b.sleep(800);
