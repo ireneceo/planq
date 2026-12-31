@@ -1,7 +1,7 @@
 # 드라이브 «원본 연결» — 골라 붙이기를 사본 대신 원본으로 (2026-12-30 · 방 77f9ba43 · 설계만)
 
 > Irene 2026-12-29 20:07 «구글 드라이브는 우리 걸로 옮기면 안되고 공존해야 하는 서비스잖아»
-> 상태: **설계 — 코드는 바꾸지 않았다.** 개발은 Irene 승인 뒤. Fable 설계 판정 DESIGN-FIX → 차단 7건 반영(§7) = 개발 가능.
+> 상태: **설계 끝 — 이 방에서는 코드를 바꾸지 않았다.** **개발 승인(Irene 2026-12-31 위임 · Fable 판단 같음 · D159)** — 먼저 고르기 토큰 좁히기, 그다음 1단계. Fable 설계 판정 DESIGN-FIX → 차단 7건 반영(§7) = 개발 가능.
 > 그림: `docs/mockups/drive-link/pc.png` · `phone.png`
 
 ## 1. 한 장 요약
@@ -70,13 +70,17 @@ PlanQ 에서 연결을 지워도 드라이브 원본은 지워지지 않는다.
 | keepDesc | 지금 내용을 PlanQ 에 따로 남깁니다. 원본을 고쳐도 바뀌지 않습니다. | Saves the current content in PlanQ. Later edits to the original won't change it. |
 | who | 누가 볼 수 있나요? | Who can see it? |
 | whoPlanq | {{place}} 팀원 {{n}}명 — PlanQ 안에서 내용을 볼 수 있습니다. | {{n}} teammates in {{place}} — can view the content inside PlanQ. |
+| readNote (팀원 보기일 때) | 볼 때 PlanQ 가 내용을 읽어 잠시 보관합니다. 프로젝트·공용 자리에서는 Cue 가 찾을 수 있게 본문 글도 남깁니다. | PlanQ reads the content when someone opens it and keeps it briefly. In project and shared places, its text is also kept so Cue can find it. |
+| nameOnly (자기 구글 파일을 팀 자리에) | 팀원에게 파일 이름과 구글 주소가 보입니다. 내용은 구글에서 권한이 있는 사람만 볼 수 있습니다. | Teammates see the file name and its Google link. Only people with access in Google can view the content. |
 | whoGoogle | 구글에서 권한이 있는 사람만 — 다른 사람에게는 이름과 날짜만 보입니다. | Only people who already have access in Google — others see just the name and date. |
 | noShareChange | PlanQ 는 구글 드라이브의 공유 설정을 바꾸지 않습니다. | PlanQ never changes sharing settings in Google Drive. |
 | shareState | 구글 공유 상태: {{state}} (링크 있는 누구나 / 주인 외 {{n}}명 / 주인만 / 확인 못 함) | Google sharing: {{state}} (Anyone with the link / Owner + {{n}} / Owner only / Couldn't check) |
 | clientNote | 고객에게는 이름과 날짜만 보입니다. 내용을 보여 주려면 «지금 내용 보관» 을 고르세요. | Clients see only the name and date. To show them the content, choose "Keep a copy of the current version". |
 | keepOnly | 이 자리는 지금 내용을 보관합니다 — 보낸(넣은) 그대로 남아야 하기 때문입니다. | Files here are saved as they are now, so what you sent stays unchanged. |
-| otherAccount | 회사 Drive 와 다른 구글 계정입니다. 원본 연결은 쓸 수 없어 지금 내용을 «내 파일» 에 보관합니다. | This is a different Google account from the company Drive. Linking isn't available, so a copy is saved to My files. |
+| otherAccount | 회사 Drive 와 다른 구글 계정입니다. 팀 자리에는 이름과 구글 주소만 붙습니다. | This is a different Google account from the company Drive. Only the name and Google link will be attached here. |
 | personalOnly | 내 Drive 의 파일은 나만 볼 수 있습니다. | Files from my Drive are visible only to me. |
+
+«저장하지 않습니다» 라는 말은 팀원 보기에 쓰지 않는다. «PlanQ 저장공간을 쓰지 않습니다» 는 요금 한도 뜻으로만 쓴다. 보안 안내에도 readNote 와 같은 말을 적는다.
 
 ### 3-3 자리별 표
 «연결 허가» = 이 표의 «내용을 볼 수 있는 사람». 고객·게스트·공유 링크는 어느 줄에서도 내용을 못 본다.
@@ -92,7 +96,7 @@ PlanQ 에서 연결을 지워도 드라이브 원본은 지워지지 않는다.
 | 메일 첨부 · 청구서(첨부·AI 초안) · 서명 문서 · 급여 · Q info 넣기 · Cue 에 넣는 자리(도움·문서 AI) · Q Note 회의 자료 | 없음 | 늘 보관 | — (`keepOnly` 한 줄) | 지금과 같음 |
 | 자리 값을 안 넘긴 화면 | 없음 | 늘 보관 | — | — |
 
-- 「누가 볼 수 있나」의 기본((가)/(나))은 **결정 1**.
+- 「누가 볼 수 있나」의 기본((가)/(나))은 **(가) 팀원이 PlanQ 안에서 보기**(결정 1).
 - 프로젝트 없는 대화방·일정의 연결 행은 «특정 멤버»(L2 + 명단, `target_member_ids`)로 만든다. 그 등급은 `fileIndex.indexability` 가 이미 색인하지 않는다.
 - 설정을 바꿀 수 있는 사람은 붙인 사람과 대표·관리자다. 바꿀 때 같은 창을 다시 보인다.
 
@@ -120,9 +124,11 @@ PlanQ 에서 연결을 지워도 드라이브 원본은 지워지지 않는다.
 - 구글은 «지워짐» 과 «권한 없음» 에 똑같이 404 를 준다(§2 실측 · 구글 설명). 그래서 둘을 한 문구로 말하고 «지워졌다» 고 단정하지 않는다.
 
 ### 3-6 개인 Drive·다른 계정 (질문 ③)
-- 개인 Drive(`ExternalConnection`)의 연결은 «내 파일» 자리에 나만(L1)이고, 프로젝트·팀 자리에는 못 붙인다. 지금 규칙 그대로다. 팀 자리에 붙이게 할지는 **결정 2**.
+- 개인 Drive 파일은 «내 파일» 에서는 나만 본다. **팀 자리에는 이름·날짜·구글 주소만 붙는다**(늘 «구글에서 권한 있는 사람만» · 결정 2). 팀 자리의 그 행은 바이트·미리보기·썸네일·글·색인이 0 이고, 붙인 본인도 [Google 에서 열기] 로 본다. 고객에게는 주소도 안 보인다.
+- 개인 토큰은 그 사람 본인의 요청 안에서만 쓴다. 이름·날짜 갱신도 본인이 열 때만 — 변경 알림·하루 훑기로 개인 토큰을 돌리지 않는다.
 - 개인 토큰으로 읽은 내용은 붙인 본인에게만 나간다. 등급·설정이 무엇이든 허가 함수가 `viewer.id === uploader_id` 를 본다. 색인·Cue 워크스페이스 답에는 넣지 않는다.
-- «새 창에서 고르기» 로 다른 계정이 고르면 토큰이 남지 않아 원본 연결을 못 한다. 지금처럼 «내 파일» 에 보관하고 `otherAccount` 문구를 보인다.
+- «새 창에서 고르기» 로 다른 계정이 고르면 토큰이 남지 않는다. 팀 자리에는 같은 규칙으로 이름·주소만 붙이고, 내용이 필요하면 «지금 내용 보관»(지금처럼 «내 파일» 에만).
+- **회사 Drive 전체를 고르기 창으로 여는 것은 그 계정을 연결한 사람·대표·관리자만.** 일반 팀원은 서버가 내주는 목록(본인이 PlanQ 에서 볼 수 있는 파일)에서 고르거나 자기 구글 파일을 이름·주소로 붙인다.
 
 ### 3-7 Cue·검색 (질문 ⑤)
 - 색인하는 것: (가) + 회사 연결 + 프로젝트·워크스페이스 범위 자리 + 상태 ok. 그 밖은 이름·날짜만 검색되고 내용은 읽지 않는다.
@@ -138,13 +144,14 @@ PlanQ 에서 연결을 지워도 드라이브 원본은 지워지지 않는다.
 | 회사 연결 변경 알림 | 같은 Drive id 의 연결 행 전부에 이름·날짜·상태를 반영하고 다시 색인을 예약한다. |
 | 하루 한 번(3단계) | 24시간 넘게 확인 안 한 연결을 한도 안에서 훑는다. |
 - 캐시 키 = 계정 구분(`ws` / `u<사용자>`) + Drive id + 고친 때 + 모양(원본 / PDF). 크기 비교는 쓰지 않는다. 고친 때가 바뀌거나 상태가 ok 가 아니면 옛 캐시를 지운다.
+- 연결 파일 캐시는 **미사용 1일** 뒤 지운다(일반 14일과 따로). (나)로 바꿈 · 상태가 ok 아님 · 연결 지움 · 회사 Drive 끊김·계정 바꿈 · 워크스페이스 삭제 때 캐시와 색인(kb_documents)을 **같이 바로** 지운다.
 - 글 캐시(`fileText`) 키와 색인 문서(`custom_values.link_rev`)에도 고친 때를 넣는다.
 
 ### 3-9 공유 링크·게스트·전체 내려받기·메일
 | 길 | 연결 파일 |
 |---|---|
 | 파일·폴더 공유 링크, 업무 공개 공유 | 들어가지 않는다. 단건 버튼은 꺼짐 + «연결 파일은 구글 드라이브에서 공유합니다». 폴더는 «연결 파일 n개는 빠집니다». |
-| 게스트·고객 화면 | 이름·날짜·[Google 에서 열기] 만. 바이트·미리보기·썸네일 없음. |
+| 게스트·고객 화면 | 이름·날짜만. 주소·버튼·바이트·미리보기·썸네일 없음(«링크 있는 누구나» 문서면 버튼 하나로 최신 내용이 열려 결정 3 과 어긋난다). |
 | 전체 내려받기(zip) · 워크스페이스 내보내기 | 건너뛴다(zip 이 실패하지 않게). 누르기 전에 «연결 파일 n개는 빠집니다» 를 보이고, 내보내기에는 이름·주소 목록만 넣는다. |
 | 메일 첨부·전달, 청구서, 서명, Q info | 서버가 거절한다. «연결 파일은 넣을 수 없습니다. [지금 내용 보관으로 바꾸기]» |
 | 메시지 전달 · 업무 복제 · AI 가 붙이기 | 연결 행은 건너뛰고 «연결 파일 n개는 따라가지 않았습니다» 를 보인다. |
@@ -170,10 +177,10 @@ PlanQ 에서 연결을 지워도 드라이브 원본은 지워지지 않는다.
 ### 4-2 손댈 곳
 | 곳 | 할 일 |
 |---|---|
-| `services/fileOrigin.js` | `isDriveLink` · `ownsDriveBytes`(= 'gdrive' 만) · `readsFromDrive` 세 술어. `guard-invariants` 에 «새 `storage_provider === 'gdrive'` 직접 비교» 래칫을 넣는다. |
+| `services/fileOrigin.js` | `isDriveLink` · `readsFromDrive` 두 술어. «우리가 지워도 되는 원격 원본인가» 는 이미 있는 `fileRefs.remoteKey` 를 그대로 쓴다(6fb4baeb9 `deleteRemoteIfUnused` — `gdrive_link` 는 거기서 null 이라 안 지운다). `guard-invariants` 에 «새 `storage_provider === 'gdrive'` 직접 비교» 래칫을 넣는다. |
 | 새 `services/driveLink.js` | `attach()`(연결 행을 만드는 유일한 길) · `authorize(row, viewer, place)` → 허가 객체 · `refresh(row)` · `onDriveChange()` · `rejectLinks(fileIds, purpose)` · `toCopy()` |
 | `attachmentStorage.readAttachmentBody` | `gdrive_link` 분기: 허가 객체가 없으면 `{ok:false, 409, 'drive_link_not_served'}` 를 돌려주고, 맨 끝 `external_url` 302 는 타지 않는다. 토큰은 `link_account` 로 고른다. |
-| `filePurge.js` · `routes/task_attachments.js`(삭제) | `ownsDriveBytes` 로 바꾼다. 연결 첨부는 else(쿼터 반환)를 타지 않는다. |
+| `routes/task_attachments.js`(삭제) | 삭제 판정은 6fb4baeb9 로 이미 됨. 연결 첨부는 원격 삭제도 쿼터 반환도 안 타는 **세 번째 갈래**만 더한다(안 넣으면 자체 저장 갈래로 떨어져 저장공간 숫자를 깎는다). |
 | `services/gdrive.js deleteFile` | 그물: 그 id 를 가리키는 `gdrive_link` 행이 있거나 «우리가 가진 것» 증거(`'gdrive'` 행·미러 id)가 없으면 지우지 않고 기록한다. |
 | `gdriveApply.applyChange` | `findLocal` 앞에서 연결 행을 `driveLink.onDriveChange` 로 넘긴다(모든 연결 행, 상태만 바꿈). |
 | `driveCache`·`fileText`·`fileIndex` | 3-8 의 키, `indexability` 의 연결 규칙, `already` 지름길에 고친 때 비교. |
@@ -208,21 +215,23 @@ PlanQ 에서 연결을 지워도 드라이브 원본은 지워지지 않는다.
 | 12 | 연결 붙이기 전후로 구글 권한 목록이 같고 발송 기록이 0이다 | — |
 | 13 | 마이그레이션 전후로 기존 사본 행(`storage_provider`·바이트·해시)의 diff 가 0이고 두 번 돌려도 같다 | — |
 | 14 | 폰·태블릿·PC 에서 붙이는 창의 두 고르기가 실제로 보이고 눌린다(`elementFromPoint` + 스크린샷) | — |
+| 15 | 팀 자리의 개인 연결: 본인 포함 누구에게도 내용 0 · 고객 응답에 구글 주소 없음 | (가) 회사 연결은 팀원에게 열린다. |
+| 16 | 일반 팀원의 회사 Drive 고르기 토큰 요청 403 | 연결한 사람·대표·관리자는 200. |
 
-## 5. Irene 이 정할 것 3개
-**결정 1 — 팀 자리에서 「누가 볼 수 있나」의 기본값을 무엇으로 할까요?**
+## 5. 정한 것 3개
+**결정 1 — ✅ 정함(2026-12-31 · Irene 위임 · Fable «같음»): 팀원이 PlanQ 안에서 보기가 기본.** 까닭: 지금 사본은 원본 전체를 기한 없이 보관한다 — 연결은 볼 때만 읽고 잠깐 두므로 덜 받는 쪽이다. 조건: 고르는 사람 제한(§3-6) · 잠깐 보관을 말로 밝힘(§3-2) · 캐시 1일과 함께 걷기(§3-8).
 | 선택 | 결과 |
 |---|---|
 | (가) 이 자리 팀원이 PlanQ 안에서 보기 **← 권고** | 지금 사본과 똑같이 팀원이 바로 본다. 구글 공유는 안 바뀐다. 붙이는 창에 «프로젝트 ○○ 팀원 6명» 이 늘 보인다. |
 | (나) 구글에서 권한 있는 사람만 | 가장 조심스럽다. 대신 팀원 대부분이 «이름만 보이고 안 열린다» 를 겪는다(2026-09-03 공유 링크가 죽었을 때와 같은 불만). |
 권고 까닭: 회사 Drive 로 읽히는 파일은 이미 회사 자료이고, 누가 보는지는 창에 적혀 있어 «몰래» 가 아니다.
 
-**결정 2 — 팀원이 자기 구글 계정의 파일을 팀 자리에 붙일 수 있게 할까요?** (9월 «개인 구글드라이브는 개인 것만» 과 닿는다. 이 결정은 `docs/DECISIONS.md` 에 없고 메모리 `project_gdrive_policy` 에만 있다.)
+**결정 2 — ✅ 정함(2026-12-31 · Irene 위임 · Fable «같음»): 팀원 자기 구글 파일은 팀 자리에 이름·주소만.** 까닭: PlanQ 가 내용을 읽지 않으면 회사로 나가는 것은 이름과 주소뿐이고, 여는 권한은 구글이 쥔다. 조건: 내용 0 · 개인 토큰은 본인 요청에서만 · 창에 «이름과 주소가 보인다» 를 적음(§3-6).
 | 선택 | 결과 |
 |---|---|
 | 지금 그대로 — 나만 보기 | 9월 결정 그대로다. 팀원은 자기 문서를 팀 자리에 연결로 못 붙이고, 구글 주소를 글로 붙여야 한다. |
 | «구글에서 권한 있는 사람만» 방식으로만 허용 **← 권고** | 팀 자리에는 이름·날짜·[Google 에서 열기] 만 보인다. PlanQ 는 내용을 읽지도 보여 주지도 색인하지도 않아 회사로 새는 것은 파일 이름뿐이다. 계정이 여럿인 팀에서 «공존» 이 실제로 쓰인다. |
-권고대로면 9월 결정 문장을 «개인 Drive 의 내용은 본인만 — 팀 자리에는 이름과 구글 주소만» 으로 고쳐 적는다. 개발은 3단계 뒤에 붙인다.
+9월 7일 «개인 구글드라이브는 개인 것만» 을 이렇게 고친다(D159). 개발은 2단계에 같이 한다(팀원의 고르기 길이 줄어드는 자리를 메움).
 
 **결정 3 — ✅ 정함(Irene 2026-12-30): 고객에게는 이름과 날짜만.** 내용을 보여 줄 때는 «지금 내용 보관». 고객 칸은 만들지 않는다.
 | 선택 | 결과 |
@@ -231,13 +240,13 @@ PlanQ 에서 연결을 지워도 드라이브 원본은 지워지지 않는다.
 | 고객 칸(기본 꺼짐)을 둔다 | 고객이 늘 최신 내용을 본다. 대신 «고친 내용이 고객에게 바로 보인다» 를 붙이는 사람이 매번 기억해야 하고, 고객·게스트 화면을 여는 검증이 늘어난다. |
 
 ## 6. 확인 못 한 것
-- **회사 Drive 고르기 창**: `GET /api/drive/picker-token` 은 워크스페이스 멤버 누구에게나 회사 연결 계정의 토큰을 준다(코드 확인). 그 창에서 팀원이 대표 계정의 드라이브 전체를 훑을 수 있는지는 실제로 열어 보지 않았다. 지금 사본에도 있는 길이지만, 연결이 기본이 되면 더 자주 쓰이니 개발 1단계 전에 실측할 것.
+- **회사 Drive 고르기 토큰 — 실측함(2026-12-31, dev ws 6)**: 일반 팀원이 `GET /api/drive/picker-token` 으로 받은 토큰으로 구글을 직접 부르면 PlanQ 파일 632개·폴더 81개가 보이고 그중 631개는 삭제 권한까지 있다(고객은 403). 지금 사본에도 있는 구멍이라 1단계보다 먼저 따로 막는다. **확인 못 함**: 고르기 창에서 대표 드라이브의 다른 파일 이름까지 훑을 수 있는지(구글 로그인이 있는 실제 브라우저가 있어야 한다).
 - «보기만» 받은 파일과 공유 드라이브 파일에서 공유 상태가 읽히는지(§2 에 이미 적힌 것). 안 읽히면 «확인 못 함» 한 줄로 떨어진다.
 - 사람이 고른 파일의 변경 알림이 오는지. 그래서 «열 때 확인» 을 기준으로 삼았고 알림은 빠르게 하는 용도로만 썼다.
 - 큰 구글 문서의 PDF 변환 한도(구글 설명상 10MB 안팎). 실측은 5.5MB 한 건뿐이다. 넘으면 «미리보기를 만들 수 없습니다 — Google 에서 열기» 가 필요하다.
 - `target_member_ids`(L2 + 명단)를 가져오기 길에서 쓰는 코드는 읽지 않았다(판정 쪽 `access_scope` 만 봄).
 - `'gdrive'` 분기 전수는 하지 않았다(grep 118줄). 삭제·읽기·쿼터·색인·변경 반영·복사 길만 따라갔다. 게스트 라우트·`bulk-download`·`exportJobWorker`·`messageForward`·`imageViewer`·`gdriveMirror`·`storageUsage`·`cue_context` 는 해당 줄만 봤다. 1단계에서 래칫을 넣을 때 전수 목록이 나온다.
-- 범위 밖이지만 본 것: `routes/task_attachments.js:444` 는 지금도 `'gdrive'` 저장 파일을 «기존 파일 연결» 로 업무에 붙였다가 그 첨부만 지우면 Drive 파일을 지울 수 있어 보인다(`taskAttachmentLink` 가 `external_id` 를 베끼고, 삭제 쪽에 산 참조 확인이 없다). 실행해 보지는 않았다. `ownsDriveBytes` 로 모을 때 같이 봐야 한다.
+- 설계 때 본 «업무 첨부를 떼면 Drive 원본까지 지워짐» 은 6fb4baeb9 로 고쳐졌다.
 
 ## 7. Fable 설계 판정 (2026-12-30 · DESIGN-FIX → 위에 반영)
 ### 차단 — 초안에서 바꿀 것
