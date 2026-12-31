@@ -110,6 +110,18 @@ const notes = (id, userId) => M.Notification.count({ where: { user_id: userId, l
     check('대조군: 잠금을 빼면 둘 다 나간다', loose.every((r) => r.ok) && await hist(t4b.id, 'review_submit') === 2, `이력 ${await hist(t4b.id, 'review_submit')}`);
   }
 
+  {
+    // 서로 다른 업무 24건을 한꺼번에 — 잠금이 DB 연결 풀(20)을 다 쥐면 서버 전체가 60초 멈춘다(Fable 완료 검증 차단 1 회귀)
+    const many = await Promise.all(Array.from({ length: 24 }, () => task(m1.id)));
+    const keys = [await key(m1), await key(m1), await key(m1)];
+    const from = Date.now(); let sideMs = 0;
+    const all = many.map((t, n) => press(keys[n % 3].token, t.id, 'complete'));
+    await sleep(100);
+    const sideFrom = Date.now(); const side = await api(owner.tok, 'GET', `/api/tasks/my-week?business_id=${WS}`); sideMs = Date.now() - sideFrom;
+    const got = (await Promise.all(all)).map((r) => r.s); const ms = Date.now() - from;
+    check('서로 다른 업무 24건 동시 → 전부 200 · 20초 안 · 그동안 다른 요청도 됨', got.every((s) => s === 200) && ms < 20000 && side.s === 200 && sideMs < 10000, `${got.filter((s) => s === 200).length}/24 ${ms}ms · 옆 요청 ${side.s} ${sideMs}ms`);
+  }
+
   // 6 단추를 주지 않는 업무 — 요약 action null + 문도 거절. 한도(분 10회)에 걸리지 않게 열쇠를 나눈다
   const cases = [
     ['보안 업무', {}, [], { security_level: 'confidential' }], ['고객 컨펌자', {}, [{ id: m2.id, client: true }]], ['밖의 컨펌자(표시 없음)', {}, [{ id: outsider }]],

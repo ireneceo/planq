@@ -39,12 +39,32 @@ async function actionsFor(rows, { userId, businessId }) {
   return out;
 }
 
-/** 업무 하나를 잡고 fn 을 돌린다 — GET_LOCK 은 연결에 묶이므로 트랜잭션 하나로 같은 연결을 쥔다(일은 다른 연결로 확정). */
+// ★ 잠금은 연결 하나를 쥔 채 일은 다른 연결로 한다 — 서로 다른 업무 20건이 같은 순간에 눌리면 잠금만으로 풀(20)이 차서
+//   서버 전체가 60초 DB 를 못 썼다(2026-12-31 Fable 완료 검증 실측). 그래서 이 프로세스에서 동시에 쥐는 잠금을 3개로 묶는다.
+//   차례를 기다리는 동안에는 연결을 쥐지 않는다. 줄이 너무 길면 바로 돌려보낸다(위젯은 «처리하지 못했어요» 로 말한다).
+const MAX_HOLDERS = 3;
+const MAX_QUEUE = 60;
+let holders = 0;
+const queue = [];
+async function takeTurn() {
+  if (holders < MAX_HOLDERS) { holders += 1; return true; }
+  if (queue.length >= MAX_QUEUE) return false;
+  await new Promise((resolve) => { queue.push(resolve); });   // 자리를 넘겨받는다(holders 수는 그대로)
+  return true;
+}
+function endTurn() { const next = queue.shift(); if (next) next(); else holders -= 1; }
+
 async function withTaskLock(taskId, fn) {
+  if (!(await takeTurn())) return { ok: false, http: 503, code: 'busy' };
+  try { return await lockAndRun(taskId, fn); } finally { endTurn(); }
+}
+
+/** 업무 하나를 잡고 fn 을 돌린다 — GET_LOCK 은 연결에 묶이므로 트랜잭션 하나로 같은 연결을 쥔다(일은 다른 연결로 확정). 이미 누가 잡았으면 기다리지 않고 409. */
+async function lockAndRun(taskId, fn) {
   const name = `planq_widget_check_${taskId}`;
   const holder = await sequelize.transaction();
   try {
-    const [[g]] = await sequelize.query('SELECT GET_LOCK(?, 5) AS g', { replacements: [name], transaction: holder });
+    const [[g]] = await sequelize.query('SELECT GET_LOCK(?, 0) AS g', { replacements: [name], transaction: holder });
     if (!g || Number(g.g) !== 1) return { ok: false, http: 409, code: 'stale' };
     try { return await fn(); } finally {
       await sequelize.query('SELECT RELEASE_LOCK(?)', { replacements: [name], transaction: holder }).catch(() => {});
@@ -58,7 +78,7 @@ async function withTaskLock(taskId, fn) {
  */
 async function check({ taskId, expect, userId, businessId, req }) {
   const notFound = { ok: false, http: 404, code: 'task_not_found' };
-  if (!/^[1-9]\d{0,17}$/.test(String(taskId))) return notFound;
+  if (!/^[1-9]\d{0,9}$/.test(String(taskId))) return notFound;
   if (expect !== 'complete' && expect !== 'submit') return { ok: false, http: 400, code: 'invalid_expect' };
   const find = () => Task.findOne({
     where: { id: String(taskId), business_id: businessId },
