@@ -704,6 +704,7 @@
 - 🔧 [Opus] Cue 에이전트(방 cf85627e) — 6-1~6-4·6-6 Fable PASS · main 합침(9ca182542) · 개발서버는 워프로랩(3)만 켜짐(서버 실행은 우리 키가 들어온 뒤) · 설정 › Cue 에이전트에 «PC 프로그램» 칸 추가(자체 검증) · 맥 설치본(개발용 arm64·x64) 서명·공증 됨, 상황판 📥
 ### 나중에 — Cue 에이전트 비용 실측·맥 시험 · Irene 이 API 키 카드(todomy4swhgh)와 맥 시험 카드를 끝내면 · 그때 할 일
 - 키가 들어오면: `docs/cue-agent/STAGE6_DESIGN.md` §4-6 대로 `cost-run.js` 작은 표본 → 200건(상한 $40) → 요금 숫자 확정 → 개발 .env `CUE_AGENT_SERVER_RUN=1` → Fable 검증 → 운영 켜기는 Irene 확인(`docs/cue-agent/LAUNCH_CHECKLIST.md`)
+- 12-31 점검: 키 아직 없음. 실측 전에 worktree cue-agent 를 main 으로 맞춘다(12-27 판 · zod 4 변경 e2a9c45e0 이 빠짐) — 카드의 «이어서 할 일» 에도 넣음
 - 맥 시험 뒤: 개발 DB 에서 연결·완료·중지·본인 키 사용 기록 확인 → 확인표 11번 고침
 
 - ✅ [Opus] 업무 상세 «예측» 줄 겹침 (방 2d064b26 · 2026-12-26) · 커밋 e42a7a9df · [검증 전] TaskDetailDrawer.tsx 예측·실제 칸을 한 줄 전체로 · 운영 반영: 다음 배포 때
@@ -2421,7 +2422,7 @@
 ### ✅ 광고 성과측정 A 단계 + 광고 랜딩 3개 (방 d805b9d6 · 2026-12-14 · [Opus] 구현 · [Fable] 랜딩 UX DESIGN-FIX → 완료 검증 FAIL → PASS)
 - 표 6개 + 설정 칸(migrate-ad-measurement.js · 배포 슬롯) · 접점 기록(가입 첫/마지막 광고 · 문의·진단 · 광고 방문) · 계산 adPerformanceStats·activationStats · 관리자 API·화면(랜딩 방문 화면 아래 «광고 성과»·«광고 측정 관리») · 랜딩 /for/client-requests·project-management·quotes-invoices (noindex).
 - 남은 일(나중): B1 OpenAI 픽셀 = Pixel ID 받고 + 처리방침 공지 7일 뒤 · nginx X-Robots-Tag(/for/) 서버 설정 · 비차단 ⑥~⑩(FABLE_GATE_QUEUE).
-- Irene 할 일(카드 todomxmyc6dk): ChatGPT Ads Manager 계정 + Pixel ID.
+- Irene 할 일(카드 todomxmyc6dk): ChatGPT Ads Manager 계정 + Pixel ID. (12-31 점검: 상황판에 열린 카드 없음 · 됐는지는 확인 못 함)
 
 ### ⏸ 답 기다림 (이전): 광고 성과측정 — 권고대로 A 단계(바탕) 구현을 시작할지 (방 d805b9d6 · 2026-12-14 · [Opus] 정찰·초안 · [Fable] 설계 DESIGN-FIX → 차단 9 반영)
 - Irene «광고 트라이 — ChatGPT·Meta 먼저, Google 마지막 · 성과측정 분리 · 최고 대행사 기준». OpenAI 문혜림 메일(계정·랜딩/소재·픽셀).
@@ -2521,7 +2522,7 @@
 - Irene 선택 = 이의 신청 → CASE-EA6A65AD(claude.ai/directory/manage/planq · «This isn't a violation» · planq.kr 자사 도메인 근거). **목록을 고치면 이의가 무효 — 손대지 않는다.**
 - 그때 할 일: 답이 오면 — 통과면 이 절 완료 / 거절이면 이름·슬러그 대안(예: `planq-work`)을 Irene 에게 묻기. Irene 할 일 카드 «Claude 디렉터리 이의 신청 답 확인»(12-23 뒤).
 ### 나중에 — 다음 운영 배포 뒤 Claude 디렉터리 다시 제출 (이전 — 12-20 제출함)
-- Irene 할 일 카드 todomxmt7sdw(같은 카드 고쳐 올림) · 넣을 값 docs/CLAUDE_DIRECTORY_SUBMISSION.md 3절 · 그때 할 일: 결과 받아 반려 사유 고치기.
+- ✔ (12-20 제출함 — 위 이의 신청 절로 이어짐 · 카드 없음) Irene 할 일 카드 todomxmt7sdw(같은 카드 고쳐 올림) · 넣을 값 docs/CLAUDE_DIRECTORY_SUBMISSION.md 3절 · 그때 할 일: 결과 받아 반려 사유 고치기.
 
 ### 🕓 Claude 마켓플레이스(디렉터리) 등록 준비 (방 72758eb8 · 2026-12-14 · [Opus] · Fable 안 씀 — 도구 표시 정보·안내 문구만)
 - Irene «클로드에서 마켓플레이스가 생겼어. 우리 플랜큐 올릴 수 있는지 검토하고 진행». 결론: 올릴 수 있다 — 마켓플레이스 = Claude 디렉터리, MCP 커넥터로 제출(claude.ai/directory/manage).
@@ -5029,7 +5030,7 @@
 - 1-C 밤 검사: 순찰 10-22 «FATAL Connection closed»(exit=2, 결과 없음 — 10-20 도 같음) · 마지막 정상 순찰 10-21 실패 5(/me/work-settings «브라우저 기준(UTC)» user_timezone_update_failed ×5환경 — 10-19 부터 반복 · 알림 «설문 새 응답» → 지운 health 문서 찾을 수 없음 · /records/194 견적서 찾을 수 없음). 전체 검사 10-22: 151 중 실패 16 · 죽음 2 · 시간초과 1(crosscut 누출 · mailrt · signflow · taskfooter · headerrow · sharereceive · tablestyle 등). 다음 순찰은 02:00 MYT(cron 이동 첫 회).
 
 ### Irene 할 일
-- 배포 뒤 운영 공지 띠에 처리방침 개정 안내 넣기 — 상황판에 올림.
+- ✔ (끝남 — 12-31 점검: 그 개정의 시행일 11-03 이 지나 이제 필요 없음 · 상황판에 열린 카드 없음) 배포 뒤 운영 공지 띠에 처리방침 개정 안내 넣기
 
 ### (이전) 답 기다림: 개인정보처리방침 개정 — 무엇: §3 서버 호스팅(IONOS 독일) 국외이전 추가 + §7 «침입 탐지·정기 점검·직원 교육» 을 확인된 장치로 교체 · 왜: 적지 않은 국외 이전이 법적 위험, 보안 페이지는 그 전까지 서버 위치를 쓰지 않음 · 답이 오면: (가) 처리방침 개정·버전 올림·/security 에 위치 표기 / (나) 그대로.
 ### (이전) 나중에 — Fable 대기(완료 검증, 상황판 fwmvkjzg19) + 빌드·화면 실측 — 해결: 메모리 여유 생기면 npm run build(EXIT 0·error TS 0) → node tmp/test-trust-ui.js 를 dev-backend 로 옮겨 3폭 실측 → Fable 완료 검증(백업 = 대량 반출·공개 라우트 변경).
@@ -5040,7 +5041,7 @@
 ### 나중에 — 배포 전 운영 확인 (설계 ⑥) · 다음 /배포 때 · 운영 kb_documents scope='client' 목록(계정 고객 연결 건수)을 Irene 에게 보이고 «이 제목들이 고객 홈에 보이게 된다» 확인, 내부 메모성이면 보안등급 internal
 
 ### Irene 할 일
-- 아이패드 실기기로 메뉴·탭 한 번에 눌리는지 보기 — 상황판에 올림
+- 아이패드 실기기로 메뉴·탭 한 번에 눌리는지 보기 — (12-31 점검: 상황판에 열린 카드 없음 · 됐는지는 확인 못 함)
 
 ### Irene 할 일
 - ✅ 운영 nginx HTTP/2 켜기 — Irene 실행(2026-10-22) · 확인 `curl -sI --http2 https://planq.kr/` → HTTP/2 200, 자산도 h2. 운영 /login 캐시 없음·느린 4G 흉내 실측: 폼 4.45s·4.03s(첫 그림 4.36s·3.91s, 요청 86개). 켜기 전 운영 수치는 안 재서 비교값 없음. 오늘 앱 쪽 수정(불러오는 화면·폰트 비차단)은 다음 배포 때 운영에 실림.
@@ -5054,7 +5055,7 @@
 - 구현 0 — Irene 가 Fable 을 지정했고 Fable 429.
 
 ### Irene 할 일
-- 기율법률 메일 규칙에 «scourt.go.kr → 항상 답변 필요» 넣기(법원 송달 주소가 법원마다 달라 도메인 규칙).
+- 기율법률 메일 규칙에 «scourt.go.kr → 항상 답변 필요» 넣기(법원 송달 주소가 법원마다 달라 도메인 규칙). — (12-31 점검: 상황판에 열린 카드 없음 · 됐는지는 확인 못 함)
 
 ### 나중에 (이전·끝남) — Fable 대기: 고객에게 가는 메일 제목 접두어 (방 a6d11ff9 · 2026-10-21 · [Opus]) · 한도가 풀리면(상황판 fid fwmvhwv6v8, 20:29 KL 뒤 깨움) · 그때 docs/MAIL_SUBJECT_PREFIX_REVIEW.md 로 Fable 설계 판정 → 판정대로 services/emailService.js subjectPrefix(고객행/내부행) + 표시 이름 사슬 한 벌 + 검증
 - 원문: «워크스페이스 이메일 발신자로 가는 메일에는 제목부터 굳이 [PlanQ] 이런거 넣지 말자. 고객사들에게 안좋은 것 같아. … 이건 fable 이 검토해.»
