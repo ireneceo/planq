@@ -266,8 +266,21 @@ build_protect_list() {   # $1 = 저장소 안 하위 폴더(dev-backend|q-note) 
   local SUB="$1" OUTF
   OUTF=$(mktemp /tmp/planq-deploy-protect.XXXXXX)
   {
+    # data/ 는 운영이 만든 자료(q-note SQLite·업로드)라 통째로 보호하되, **커밋된 것은 보낸다** — rsync 는 먼저 맞은 줄이 이긴다.
+    #   2026-12-31: dev-backend/data/mind-weather(말 목록)가 '/data/' 에 걸려 배포가 멈췄다. 이름을 적지 않고 커밋에서 읽는다.
+    #   커밋된 것이 없으면(q-note) 예전 그대로 폴더째 보호한다.
+    local KEEP
+    KEEP=$(git -C "$REPO" ls-tree "${DEPLOY_COMMIT:-HEAD}" -- "$SUB/data/")
+    if [ -n "$KEEP" ]; then
+      printf '%s\n' "$KEEP" | while IFS=$'\t' read -r META P; do
+        case "$META" in *' tree '*) printf '+ /%s/***\n' "${P#"$SUB"/}" ;; *) printf '+ /%s\n' "${P#"$SUB"/}" ;; esac
+      done
+      printf '%s\n' '/data/*'
+    else
+      printf '%s\n' '/data/'
+    fi
     printf '%s\n' '.env' '.env.*' 'node_modules' 'uploads' '*.log' '.server.pid' '/.last-deployed-commit' '/.last-announced-commit' '/.wiki-seed-applied.json' \
-      '/secrets/' '/backups/' '/.claude/' 'test-*.js' 'venv' '/data/' '*.db' '__pycache__' '*.pyc' \
+      '/secrets/' '/backups/' '/.claude/' 'test-*.js' 'venv' '*.db' '__pycache__' '*.pyc' \
       '/scripts/out/'
     (cd "$REPO" && git ls-files --others --ignored --exclude-standard --directory -- "$SUB" 2>/dev/null \
       | sed "s#^$SUB/#/#") || true
@@ -329,6 +342,15 @@ preflight_check() {
   else
     warn "운영 nginx 가 미리보기 봇을 백엔드로 안 넘김 — 파일·폴더·업무 공유 링크가 카톡·SNS 에서 기본 문구로 보인다. 운영에서 sudo bash /opt/planq/scripts/apply-nginx-share-bot.sh /etc/nginx/sites-enabled/planq.kr 3004 (Irene)"
   fi
+
+  # 2d) 보호 목록이 커밋된 파일을 빼는지 — 빌드·백업 전에 먼저 본다(2026-12-31: 10분 뒤 전송 단계에서야 걸렸다).
+  #   q-note 는 전송 순서가 백엔드 뒤라, 거기서 처음 걸리면 운영이 반만 바뀐다. 전송 직전 검사도 그대로 둔다.
+  local PF
+  PF=$(build_protect_list dev-backend); assert_protect_keeps_tracked dev-backend "$DEV_BE" "$PF"; rm -f "$PF"
+  if [ "$SKIP_QNOTE" != true ] && [ -d "$DEV_QNOTE" ]; then
+    PF=$(build_protect_list q-note); assert_protect_keeps_tracked q-note "$DEV_QNOTE" "$PF"; rm -f "$PF"
+  fi
+  success "보호 목록 OK — 커밋된 파일이 모두 전송 대상"
 
   # 3) 운영서버 SSH 도달
   if ssh $SSH_OPTS -o BatchMode=yes "$PROD_HOST" 'echo ok' > /dev/null 2>&1; then
