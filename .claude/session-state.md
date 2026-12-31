@@ -1,3 +1,7 @@
+### 폰 아이콘 숫자 — 앱이 꺼져 있어도 맞추기 (fb#484 뒷일 · 방 a984718c · 2026-12-31 · [Opus] 조사 · [Fable] 설계 READY-WITH-FIXES) — 단계 1/3 끝, 코드 변경 0
+- 정본 docs/BADGE_SYNC_PUSH_DESIGN.md · 찾은 것: 푸시에 싣는 숫자가 앱 안 식과 다름(채팅 두 번·다른 워크스페이스 채팅 빠짐)
+- 다음 할 일: 2단계 서버·아이폰 = 대기 일 myaxbxfz(DB 칸 2개·외부 발송 → /fable-검증) → 3단계 안드로이드(다음 앱 빌드). 고객 답장은 배포 뒤 따로
+
 ### ✅ 청구서 발행일 — 한국 새벽 발송분이 하루 이르던 것 (방 908ec419 · 2026-12-31 · [Opus] 구현 · [Fable] 설계 READY-WITH-FIXES, 완료 재검증 불필요 판정) — 운영 반영: 다음 배포 때
 - 저장 한 곳 services/invoiceIssuedAt(워크스페이스 날짜 12:00Z) · 통계 «오늘» services/statsPeriod · 검사 scripts/checks/issued-day.js 65/65 · 규칙 rules/qbill.md · 설계 docs/INVOICE_DATE_EDIT_DESIGN.md 끝 절
 - 운영 옛 새벽분 2건(id 2·3)은 일부러 안 고침(완납·세금계산서 발행, 달 안 바뀜). 배포 뒤 그 두 값이 그대로인지 읽기로만 확인. 확인용 청구서 dev 35914(ws 6) — cleanup-check-data.js 가 청구서는 안 치우니 1/7 뒤 손으로
