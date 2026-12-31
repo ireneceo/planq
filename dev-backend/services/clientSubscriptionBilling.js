@@ -11,6 +11,7 @@ const { sequelize } = require('../config/database');
 
 // invoice_number 는 services/invoiceNumber.js 한 곳에서 뽑는다(워크스페이스×연도 카운터 — FIX_0AB B-②).
 const { withInvoiceNumber } = require('./invoiceNumber');
+const { issuedAtFor } = require('./invoiceIssuedAt');
 const { singleLineInvoice, percentToFraction } = require('./taxCalc');
 const { appUrl } = require('../utils/appUrl');
 
@@ -180,6 +181,7 @@ async function billOneSubscription(sub, today = new Date()) {
         ? 'pending' : 'none',
     status: isAuto ? 'sent' : 'draft',
     sent_at: isAuto ? new Date() : null,
+    issued_at: isAuto ? issuedAtFor(new Date(), business.timezone) : null,   // 발행일 = 워크스페이스 날짜
   });
   // unique 충돌 분기 (재시도 대상은 '번호' 뿐 — 멱등키 충돌은 재시도하면 안 된다):
   //   - idempotency_key 충돌 → 다른 실행이 이 회차를 이미 발행 → 조용히 종료

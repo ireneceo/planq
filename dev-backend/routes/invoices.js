@@ -1492,7 +1492,7 @@ router.post('/:businessId/:id/send', authenticateToken, checkBusinessAccess, req
     if (send_email && !(await require('../services/invoiceCc').confirmOr409(req, res, invoice))) { await t.rollback(); return; }
     const crypto = require('crypto');
     const prevStatus = invoice.status;
-    const updates = { status: 'sent', issued_at: new Date(), sent_at: new Date() };
+    const updates = { status: 'sent', issued_at: await require('../services/invoiceIssuedAt').issuedAtForBusiness(invoice.business_id, new Date(), { transaction: t }), sent_at: new Date() };
     if (!invoice.share_token) updates.share_token = crypto.randomBytes(32).toString('hex');
     // N+43: share_token 만료 — 청구서는 due_date 와 무관하게 default 무제한 (사용자가 받은 결제 링크가
     // 만료되어 결제 못 하면 사고). 사용자가 명시적 expires_in_days 줬을 때만 적용.
@@ -2463,7 +2463,7 @@ router.patch('/:businessId/:id/status', authenticateToken, checkBusinessAccess, 
     const updates = { status };
     if (status === 'sent' && !invoice.sent_at) {
       updates.sent_at = new Date();
-      updates.issued_at = new Date();
+      updates.issued_at = await require('../services/invoiceIssuedAt').issuedAtForBusiness(invoice.business_id);
     }
     if (status === 'canceled') updates.paid_at = null;
 

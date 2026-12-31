@@ -13,6 +13,7 @@ const {
 // 이 사용자가 접근 가능한 메일 계정 (회사 공용 + 본인 개인) — services/mailIdentity 한 벌을 쓴다.
 //   (2026-10-04 AI 에이전트 M3-a: 여기에 같은 본문의 **복사본**이 있었다. 두 벌이면 한쪽만 고쳐진다.)
 const { accessibleAccountIds } = require('./mailIdentity');
+const { invoiceEventAt } = require('./invoiceIssuedAt');
 
 const CHANNELS = ['chat', 'email', 'task', 'invoice'];
 // Q sale 채널 (docs/Q_SALE_DESIGN.md §4.1·§6) — **명시로 요청할 때만** 싣는다.
@@ -163,11 +164,11 @@ async function getClientTimeline(businessId, clientId, { userId, limit = 40, bef
     if (beforeDate) where.createdAt = { [Op.lt]: beforeDate };
     const invs = await Invoice.findAll({
       where, order: [['createdAt', 'DESC']], limit: perSource,
-      attributes: ['id', 'invoice_number', 'title', 'status', 'grand_total', 'currency', 'issued_at', 'createdAt'],
+      attributes: ['id', 'invoice_number', 'title', 'status', 'grand_total', 'currency', 'issued_at', 'sent_at', 'createdAt'],
     });
     for (const iv of invs) {
       items.push({
-        type: 'invoice', id: iv.id, at: iv.issued_at || iv.createdAt,
+        type: 'invoice', id: iv.id, at: invoiceEventAt(iv),
         title: iv.title || iv.invoice_number,
         meta: { invoice_number: iv.invoice_number, status: iv.status, grand_total: Number(iv.grand_total), currency: iv.currency },
       });

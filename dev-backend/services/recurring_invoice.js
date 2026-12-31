@@ -18,6 +18,7 @@ const { sequelize } = require('../config/database');
 const { recurringMetaForProject } = require('./invoiceRecurring');
 const { defaultReceiptTypeFor } = require('./receiptsDue');
 const { withInvoiceNumber } = require('./invoiceNumber');
+const { issuedAtFor } = require('./invoiceIssuedAt');
 const { singleLineInvoice, workspaceTaxDefaults } = require('./taxCalc');
 const { appUrl } = require('../utils/appUrl');
 
@@ -137,6 +138,7 @@ async function billOneProject(project, today = new Date()) {
     // mode=auto 면 즉시 sent, draft_review 면 draft
     status: isAuto ? 'sent' : 'draft',
     sent_at: isAuto ? new Date() : null,
+    issued_at: isAuto ? issuedAtFor(new Date(), business.timezone) : null,   // 발행일 = 워크스페이스 날짜
   });
 
   // 위 findOne 은 경합을 못 막는다(둘 다 "없음"을 볼 수 있음). 실제 방어는 DB UNIQUE.

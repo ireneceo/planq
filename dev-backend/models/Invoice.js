@@ -245,11 +245,14 @@ Invoice.init({
 //   바꾸는 경로는 없다(확인함). 생기면 `individualHooks: true` 를 주거나 여기에 bulk 훅을 더할 것.
 const ISSUED_STATES = ['sent', 'partially_paid', 'paid', 'overdue'];
 
-Invoice.addHook('beforeSave', (invoice) => {
+// ★ 저장값은 그 시각의 워크스페이스 날짜 + UTC 정오(services/invoiceIssuedAt 한 곳). 이미 있는 값은 건드리지 않는다.
+Invoice.addHook('beforeSave', async (invoice, options) => {
   if (!ISSUED_STATES.includes(invoice.status)) return;
   if (invoice.issued_at) return;
-  invoice.issued_at = invoice.sent_at
-    || invoice.get('created_at') || invoice.createdAt || new Date();
+  const at = invoice.sent_at || invoice.get('created_at') || invoice.createdAt || new Date();
+  const { issuedAtFor, issuedAtForBusiness } = require('../services/invoiceIssuedAt');
+  invoice.issued_at = await issuedAtForBusiness(invoice.business_id, at, { transaction: options && options.transaction })
+    .catch(() => issuedAtFor(at, null));
 });
 
 module.exports = Invoice;

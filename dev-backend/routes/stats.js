@@ -31,41 +31,9 @@ const { getMemberNameMap } = require('../services/displayName');
 const { requireMenu } = require('../middleware/menu_permission');
 const { buildEntryFunnel } = require('../services/entryFunnel');
 
-// 기간 파싱 — ?from=YYYY-MM-DD&to=YYYY-MM-DD or ?range=30d|90d|month|prev-month|quarter
-function parsePeriod(q) {
-  const today = new Date();
-  const toIso = (d) => d.toISOString().slice(0, 10);
-
-  if (q.from && q.to) {
-    return { from: q.from, to: q.to, label: `${q.from}~${q.to}` };
-  }
-
-  const range = String(q.range || '30d');
-  const t = new Date(today);
-  switch (range) {
-    case '7d':  t.setDate(t.getDate() - 7); return { from: toIso(t), to: toIso(today), label: 'Last 7 days' };
-    case '30d': t.setDate(t.getDate() - 30); return { from: toIso(t), to: toIso(today), label: 'Last 30 days' };
-    case '90d': t.setDate(t.getDate() - 90); return { from: toIso(t), to: toIso(today), label: 'Last 90 days' };
-    case 'month': {
-      const m = new Date(today.getFullYear(), today.getMonth(), 1);
-      return { from: toIso(m), to: toIso(today), label: 'This month' };
-    }
-    case 'prev-month': {
-      const m = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-      const e = new Date(today.getFullYear(), today.getMonth(), 0);
-      return { from: toIso(m), to: toIso(e), label: 'Last month' };
-    }
-    case 'quarter': {
-      const q0 = Math.floor(today.getMonth() / 3) * 3;
-      const m = new Date(today.getFullYear(), q0, 1);
-      return { from: toIso(m), to: toIso(today), label: 'This quarter' };
-    }
-    default: {
-      t.setDate(t.getDate() - 30);
-      return { from: toIso(t), to: toIso(today), label: 'Last 30 days' };
-    }
-  }
-}
+// 기간 파싱 — services/statsPeriod 한 곳. «오늘» 은 워크스페이스 날짜.
+const { parsePeriod, statsToday } = require('../services/statsPeriod');
+const periodOf = async (req) => parsePeriod(req.query, await statsToday(req.businessId));
 
 // 탭 응답 — 인사이트 문구를 요청자 언어로 해석해서 내려준다.
 //   ★ successResponse 를 직접 부르지 말 것. 한 라우트라도 빼먹으면 그 탭만 한국어가 된다.
@@ -182,7 +150,7 @@ async function loadTasksTab(req, period) {
 
 router.get('/:businessId/tasks', authenticateToken, checkBusinessAccess, requireMenu('insights', 'read'), async (req, res, next) => {
   try {
-    const result = await loadTasksTab(req, parsePeriod(req.query));
+    const result = await loadTasksTab(req, await periodOf(req));
     return sendTab(req, res, result);
   } catch (err) { next(err); }
 });
@@ -197,7 +165,7 @@ function parseSegment(q) {
 // GET /api/stats/:businessId/overview
 router.get('/:businessId/overview', authenticateToken, checkBusinessAccess, requireMenu('insights', 'read'), async (req, res, next) => {
   try {
-    const period = parsePeriod(req.query);
+    const period = await periodOf(req);
     const data = await stats.buildOverviewTab(req.businessId, period, parseSegment(req.query));
     return sendTab(req, res, data);
   } catch (err) { next(err); }
@@ -206,7 +174,7 @@ router.get('/:businessId/overview', authenticateToken, checkBusinessAccess, requ
 // GET /api/stats/:businessId/profit
 router.get('/:businessId/profit', authenticateToken, checkBusinessAccess, requireMenu('insights', 'read'), async (req, res, next) => {
   try {
-    const period = parsePeriod(req.query);
+    const period = await periodOf(req);
     const data = await stats.buildProfitTab(req.businessId, period, parseSegment(req.query));
     return sendTab(req, res, data);
   } catch (err) { next(err); }
@@ -215,7 +183,7 @@ router.get('/:businessId/profit', authenticateToken, checkBusinessAccess, requir
 // GET /api/stats/:businessId/team
 router.get('/:businessId/team', authenticateToken, checkBusinessAccess, requireMenu('insights', 'read'), async (req, res, next) => {
   try {
-    const period = parsePeriod(req.query);
+    const period = await periodOf(req);
     const data = await stats.buildTeamTab(req.businessId, period, parseSegment(req.query));
     return sendTab(req, res, data);
   } catch (err) { next(err); }
@@ -224,7 +192,7 @@ router.get('/:businessId/team', authenticateToken, checkBusinessAccess, requireM
 // GET /api/stats/:businessId/finance
 router.get('/:businessId/finance', authenticateToken, checkBusinessAccess, requireMenu('insights', 'read'), async (req, res, next) => {
   try {
-    const period = parsePeriod(req.query);
+    const period = await periodOf(req);
     const data = await financeTab(req, period);
     return sendTab(req, res, data);
   } catch (err) { next(err); }
@@ -234,7 +202,7 @@ router.get('/:businessId/finance', authenticateToken, checkBusinessAccess, requi
 //   인사이트 메뉴 권한 — 2026-09-27 부터 통계 라우트 전부가 같은 권한을 본다(그 전엔 이 탭만 봤다).
 router.get('/:businessId/entry', authenticateToken, checkBusinessAccess, requireMenu('insights', 'read'), async (req, res, next) => {
   try {
-    const period = parsePeriod(req.query);
+    const period = await periodOf(req);
     const data = await buildEntryFunnel(req.businessId, period);
     return sendTab(req, res, data);
   } catch (err) { next(err); }
@@ -308,7 +276,8 @@ router.get('/:businessId/reports/:id/pdf', authenticateToken, checkBusinessAcces
 //   화면은 대표·관리자에게만 부른다(멤버 홈에 회사 매출을 올리지 않는다 — Fable 2026-12-15). 서버 권한은 통계와 같은 선.
 router.get('/:businessId/dashboard-kpis', authenticateToken, checkBusinessAccess, requireMenu('insights', 'read'), async (req, res, next) => {
   try {
-    const data = await stats.buildDashboardKpis(req.businessId, parsePeriod({ range: 'month' }), parsePeriod({ range: 'prev-month' }));
+    const today = await statsToday(req.businessId);
+    const data = await stats.buildDashboardKpis(req.businessId, parsePeriod({ range: 'month' }, today), parsePeriod({ range: 'prev-month' }, today));
     return successResponse(res, data);
   } catch (err) { next(err); }
 });
@@ -322,7 +291,7 @@ const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const { perUserLimiter } = require('../middleware/costGuard');
 const statsPdfLimit = perUserLimiter('stats-pdf', { windowMs: 60 * 1000, max: 10, message: 'too_many_pdf' });
 // 기간 검사 — from/to 는 날짜 형식 · from ≤ to · 최대 400일. 그 값이 PDF 머리에 찍히므로 아무 문자열이나 통과시키지 않는다.
-function pdfPeriod(q) {
+function pdfPeriod(q, today) {
   if (q.from || q.to) {
     if (!YMD_RE.test(String(q.from || '')) || !YMD_RE.test(String(q.to || ''))) return null;
     const a = new Date(q.from + 'T00:00:00Z'); const b = new Date(q.to + 'T00:00:00Z');
@@ -330,17 +299,17 @@ function pdfPeriod(q) {
     // 없는 날짜(2026-02-31)는 Date 가 다음 달로 넘겨 버린다 — 되돌려 같은지로 거른다(Fable 비차단 1)
     if (a.toISOString().slice(0, 10) !== q.from || b.toISOString().slice(0, 10) !== q.to) return null;
     if ((b - a) / 86400000 > 400) return null;
-    return parsePeriod({ from: q.from, to: q.to });
+    return parsePeriod({ from: q.from, to: q.to }, today);
   }
   const r = String(q.range || '30d');
   if (!['7d', '30d', '90d', 'month', 'prev-month', 'quarter'].includes(r)) return null;
-  return parsePeriod({ range: r });
+  return parsePeriod({ range: r }, today);
 }
 router.get('/:businessId/:tab/pdf', authenticateToken, checkBusinessAccess, requireMenu('insights', 'read'), statsPdfLimit, async (req, res, next) => {
   try {
     const tab = String(req.params.tab);
     if (!PDF_TABS.includes(tab)) return errorResponse(res, 'invalid_tab', 400);
-    const period = pdfPeriod(req.query);
+    const period = pdfPeriod(req.query, await statsToday(req.businessId));
     if (!period) return errorResponse(res, 'invalid_period', 400);
     const segment = parseSegment(req.query);
     const lang = (req.user?.language === 'en') ? 'en' : 'ko';

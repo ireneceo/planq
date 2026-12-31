@@ -15,7 +15,7 @@ const { requireMenu } = require('../middleware/menu_permission');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { Invoice, InvoiceInstallment, InvoicePayment, Business } = require('../models');
 const { sequelize } = require('../config/database');
-const { todayInTz } = require('../utils/datetime');
+const { dayInTz, issuedAtOfDay } = require('../services/invoiceIssuedAt');
 const { openStatusOf } = require('../services/invoiceOverdue');
 const { recordInvoiceStatusChange, updateInvoiceChatCards } = require('../services/invoicePayments');
 // 재무 변경 판정은 routes/invoices.js 한 벌을 쓴다(같은 선 · 판정을 다시 쓰지 않는다)
@@ -105,17 +105,19 @@ router.patch('/:businessId/:id/dates', authenticateToken, checkBusinessAccess, r
         return res.status(409).json({ success: false, code: 'issued_at_locked', locked_reason: 'receipt_issued', message: 'issued_at_locked' });
       }
       const biz = await Business.findByPk(businessId, { attributes: ['timezone'], transaction: t });
-      const today = todayInTz((biz && biz.timezone) || 'Asia/Seoul');
+      const tz = (biz && biz.timezone) || null;
+      const today = dayInTz(new Date(), tz);
       if (wantIssued > today) { await t.rollback(); return errorResponse(res, 'issued_at_future', 400); }
-      // 결제가 발행보다 앞서는 기록을 막는다 — 첫 결제일(원장, UTC 날짜)보다 뒤로 못 간다
+      // 결제가 발행보다 앞서는 기록을 막는다 — 첫 결제일(원장, 발행일과 같은 워크스페이스 날짜)보다 뒤로 못 간다
       const firstPay = await InvoicePayment.min('paid_at', { where: { invoice_id: invoice.id }, transaction: t });
-      if (firstPay && wantIssued > dateOf(new Date(firstPay))) {
+      const firstPaidOn = firstPay ? dayInTz(new Date(firstPay), tz) : null;
+      if (firstPaidOn && wantIssued > firstPaidOn) {
         await t.rollback();
-        return res.status(400).json({ success: false, code: 'issued_after_payment', first_paid_on: dateOf(new Date(firstPay)), message: 'issued_after_payment' });
+        return res.status(400).json({ success: false, code: 'issued_after_payment', first_paid_on: firstPaidOn, message: 'issued_after_payment' });
       }
       oldV.issued_at = invoice.issued_at ? new Date(invoice.issued_at).toISOString() : null;
       // UTC 정오 고정 — 읽는 곳(목록·PDF·통계·tax-data)이 모두 UTC 날짜로 자른다(Fable 판단 ①)
-      invUpdates.issued_at = new Date(`${wantIssued}T12:00:00Z`);
+      invUpdates.issued_at = issuedAtOfDay(wantIssued);
       newV.issued_at = invUpdates.issued_at.toISOString();
     }
 

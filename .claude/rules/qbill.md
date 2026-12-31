@@ -114,6 +114,8 @@ paths:
 - 서버가 주는 시각(`paid_at`·증빙 `issued_at`·`due_at`)을 화면에서 `split('T')[0]` 로 자르지 않는다 — 한국 00~09시 입금이 하루 이르게 나온다. 화면은 `utils/receiptDay`(`kstDay`·`kstToday`·`kstDaysUntil`), 서버는 `dateStrInTz(…, 'Asia/Seoul')`(홈택스 파일·회계용 엑셀과 같은 기준).
 - 발행기한(`receiptsDue.taxInvoiceDueDate`)도 한국 날짜로 달을 가르고 그날 23:59:59 한국 시각에 끝난다. 11월 1일 새벽 입금이 10월 결제가 되면 기한이 한 달 어긋난다.
 - 날짜만 있는 칸(`due_date`·`written_at`)은 그대로 쓴다. **청구서 발행일(`invoices.issued_at`)은 예외** — 목록·PDF·통계가 모두 UTC 날짜로 읽는 계약이다(`docs/INVOICE_DATE_EDIT_DESIGN.md` 판단 1). 한 화면만 바꾸지 않는다.
+  저장은 **워크스페이스 날짜의 UTC 정오** 다(2026-12-31) — 만드는 곳은 `services/invoiceIssuedAt` 하나. `issued_at: new Date()` 를 쓰지 않는다(한국 새벽 발송분이 하루 이르게 나온다). 실제 보낸 시각은 `sent_at`, 시간순 나열은 `invoiceEventAt`. 이미 있는 값은 고쳐 쓰지 않는다. 검산 `node dev-backend/scripts/checks/issued-day.js`.
+- 통계의 «오늘» 은 `services/statsPeriod.statsToday`(워크스페이스 날짜와 UTC 날짜 중 늦은 것). 기간 경계 자체는 아직 UTC 하루다.
 - 검산 `node dev-backend/scripts/checks/receipt-day-kst.js`.
 
 ## 한국 증빙은 «회사 나라 + 고객 나라» 로 가른다 (2026-12-30 박제 — `docs/TAX_COUNTRY_DESIGN.md` · D149)

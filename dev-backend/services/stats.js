@@ -516,7 +516,7 @@ async function buildDashboardKpis(businessId, period, prevPeriod) {
     computeHeadline(businessId, period, home),
     computeHeadline(businessId, prevPeriod, home),
     computeReceivable(businessId, home),
-    monthlyRevenueSeries(businessId, home, 6),
+    monthlyRevenueSeries(businessId, home, 6, new Date(`${period.to}T12:00:00Z`)),   // 같은 «오늘» — 어긋나면 trend[5] ≠ revenue
   ]);
   return {
     period: { from: period.from, to: period.to },
@@ -586,8 +586,9 @@ async function buildOverviewTab(businessId, period) {
   const utilization = availableHours > 0 ? (actualHours / availableHours) * 100 : null;
 
   // 12개월 매출/이익 추이 — 월별 (대시보드 그래프와 같은 함수)
-  const series = await monthlyRevenueSeries(businessId, home, 12);
-  const trendCosts = await ledger.monthlyCosts(businessId, { months: ledger.monthsBack(new Date().toISOString().slice(0, 10), 12), home });
+  const today = await require('./statsPeriod').statsToday(businessId);
+  const series = await monthlyRevenueSeries(businessId, home, 12, new Date(`${today}T12:00:00Z`));
+  const trendCosts = await ledger.monthlyCosts(businessId, { months: ledger.monthsBack(today, 12), home });
   const trend = series.map((m) => ({ month: m.month, revenue: m.revenue, profit: m.revenue - (trendCosts[m.month] || 0) }));
 
   const insights = [];
