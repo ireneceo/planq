@@ -562,6 +562,18 @@ async function accountState() {
     return u || null;
   } catch { return null; }
 }
+// ★ 스위트가 도중에 **강제 종료**되면(메모리 양보·시간초과) 위 되돌리기가 안 돈다. 그러면 다음 스위트가 옮겨진 값(73, 빈 워크스페이스)을
+//   «원래 값» 으로 믿고 되돌리기도 그 값으로 해서, 밤새 남은 검사가 빈 화면을 재며 빨개졌다(2026-12-30 — detailopen 이 끊긴 뒤 실패 다수).
+//   → 스위트를 띄우기 **전에** 기본 검사 계정은 늘 제 워크스페이스에서 시작하게 맞춘다. 실패로 세지는 않는다(지금 스위트 탓이 아니다) — 줄로 남긴다.
+const HOME_ACCOUNT = 'health-check@planq.kr', HOME_BIZ = 5;
+async function startFromHome(key) {
+  const st = await accountState();
+  if (!st || (process.env.E2E_EMAIL || HOME_ACCOUNT) !== HOME_ACCOUNT || st.active_business_id === HOME_BIZ) return st;
+  const { sequelize } = require('/opt/planq/dev-backend/config/database');
+  await sequelize.query('UPDATE users SET active_business_id = ? WHERE id = ?', { replacements: [HOME_BIZ, st.id] });
+  console.log(`[state] ${key} 시작 전 — 검사 계정 워크스페이스가 ${st.active_business_id} 로 남아 있어 ${HOME_BIZ} 로 되돌림(앞 검사가 도중에 끊긴 흔적)`);
+  return { ...st, active_business_id: HOME_BIZ };
+}
 async function restoreAccountState(key, before) {
   if (!before) return 0;
   const after = await accountState();
@@ -594,7 +606,7 @@ async function main() {
     if (!load) { console.log(`⚠️ 알 수 없는 스위트: ${key} (가능: ${Object.keys(SUITES).join(', ')})`); continue; }
     waitDeployIdle(key);
     if (!NAMED_BY_USER) process.env.PLANQ_AI_TEST = key;   // 이 스위트가 쓴 AI 비용에 이름이 남는다(lib/gate-header)
-    const before = await accountState();
+    const before = await startFromHome(key);
     const suite = load();
     const results = await suite.run();
     totalFail += printSuite(suite.name || key, results);
