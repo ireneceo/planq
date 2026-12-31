@@ -1,0 +1,19 @@
+{
+  "//": "날씨 13개 — 번호는 바꾸거나 다시 쓰지 않는다. box 는 화면·API 에 내보내지 않는다. 설계 docs/MIND_WEATHER_DESIGN.md",
+  "version": 1,
+  "weathers": [
+    {"id": "weather.sunshine", "box": "high_pleasant", "bg": "#FEF3C7", "fg": "#92400E"},
+    {"id": "weather.rainbow", "box": "high_pleasant", "bg": "#FFE4E6", "fg": "#BE123C"},
+    {"id": "weather.bluesky", "box": "high_pleasant", "bg": "#E0F2FE", "fg": "#075985"},
+    {"id": "weather.breeze", "box": "low_pleasant", "bg": "#CCFBF1", "fg": "#0F766E"},
+    {"id": "weather.sunset", "box": "low_pleasant", "bg": "#FFEDD5", "fg": "#9A3412"},
+    {"id": "weather.snow", "box": "low_pleasant", "bg": "#F0F6F9", "fg": "#4A6676"},
+    {"id": "weather.thunder", "box": "high_unpleasant", "bg": "#DBCDD0", "fg": "#6B3A46"},
+    {"id": "weather.shower", "box": "high_unpleasant", "bg": "#C6D0D7", "fg": "#354854"},
+    {"id": "weather.gust", "box": "high_unpleasant", "bg": "#E1DACB", "fg": "#5C4C30"},
+    {"id": "weather.drizzle", "box": "low_unpleasant", "bg": "#D7E1E6", "fg": "#3F5866"},
+    {"id": "weather.fog", "box": "low_unpleasant", "bg": "#DFE2E5", "fg": "#55606B"},
+    {"id": "weather.coldwind", "box": "low_unpleasant", "bg": "#CDDBD9", "fg": "#37544F"},
+    {"id": "weather.cloud", "box": "middle", "bg": "#EBEFF3", "fg": "#526070"}
+  ]
+}

@@ -1,0 +1,5554 @@
+word,valence,arousal
+"abattoir",2.864,4.2
+"abbey",5.781,3.125
+"abbreviate",5.25,3.273
+"abdicate",3.767,4.194
+"abdication",3.88,3.846
+"abdomen",5.486,4.714
+"abdominal",5.212,3.875
+"abduct",2.177,4.677
+"abducted",1.969,5.344
+"abduction",1.618,5.324
+"aberration",3.269,4.852
+"abide",5.375,3.875
+"ability",6.912,5.471
+"able",7.114,4.853
+"abode",5.71,3.897
+"abortion",2.588,3.914
+"abroad",6.743,6.548
+"abrupt",3.636,4.794
+"absorb",5.438,4.484
+"abstract",5.294,4.743
+"absurd",3.563,5.452
+"absurdly",3.394,4.515
+"abundance",6.576,4.714
+"abundant",7.0,5.235
+"abuse",1.563,4.879
+"abuser",1.5,5.059
+"abyss",3.242,6.226
+"academic",7.313,5.733
+"accelerate",6.382,6.794
+"accent",5.629,5.529
+"accept",6.688,5.182
+"acceptance",7.5,4.743
+"access",6.353,4.121
+"accident",2.765,5.4
+"accidental",3.941,4.382
+"accordion",5.727,4.0
+"accountant",4.433,2.9
+"accuse",2.742,5.742
+"accused",2.546,4.765
+"ace",7.333,5.735
+"ache",2.75,5.167
+"aches",2.871,4.063
+"achieve",7.75,6.424
+"achieved",7.886,6.143
+"achievement",7.938,6.333
+"acorn",5.742,4.364
+"acquire",6.257,4.419
+"acrobat",6.031,5.182
+"activate",6.471,5.242
+"active",7.0,6.531
+"activity",6.629,6.086
+"actor",6.281,5.515
+"actress",5.939,5.719
+"actual",5.559,4.121
+"actually",5.543,4.294
+"acute",4.941,4.235
+"adage",5.222,3.118
+"adapt",6.086,4.188
+"add",5.647,4.0
+"addict",2.171,4.857
+"addicted",2.424,6.094
+"addition",5.457,3.4
+"address",5.382,3.206
+"address (postal)",5.0,3.546
+"address (speak to)",5.559,4.0
+"adequate",5.333,3.778
+"adjective",5.394,3.636
+"adjust",5.727,4.364
+"admiral",5.882,5.029
+"admire",7.625,6.294
+"admired",7.882,6.6
+"adopt",6.094,4.387
+"adorable",7.781,6.936
+"adore",8.226,6.516
+"adult",5.882,5.059
+"adultery",1.882,5.912
+"adults",5.543,4.559
+"advanced",6.606,5.382
+"advantage",7.303,6.531
+"adventure",7.971,7.853
+"adverb",5.094,2.938
+"adverse",3.091,4.371
+"adversity",3.774,4.8
+"advice",6.229,4.088
+"advise",6.441,4.182
+"advisor",6.029,3.364
+"advisors",6.0,3.606
+"aeroplane",5.941,4.914
+"afar",4.294,3.781
+"affair",2.438,5.969
+"affect",4.941,4.5
+"affection",8.177,6.824
+"affectionate",8.0,7.206
+"afford",5.879,4.853
+"affordable",6.8,4.774
+"afraid",2.206,5.514
+"after",5.143,4.382
+"afterlife",5.212,5.0
+"age",4.939,3.514
+"aged",3.879,2.857
+"agent",5.109,4.54
+"aggression",2.281,6.182
+"aggressive",2.094,6.455
+"agile",6.941,6.333
+"agility",6.778,5.939
+"agony",1.546,5.515
+"agree",7.382,5.382
+"agreement",7.714,5.531
+"aid",6.909,5.219
+"aim",6.606,4.794
+"aim (objective)",6.382,4.909
+"aim (target)",5.6,5.2
+"air",6.719,4.813
+"airplane",5.794,5.265
+"airport",5.387,5.767
+"aisle",5.226,3.613
+"albatross",5.127,4.148
+"album",5.767,4.031
+"alcohol",5.219,5.758
+"alcoholic",2.0,4.686
+"alert",5.719,6.625
+"algebra",3.839,2.323
+"alien",4.686,5.091
+"alimony",3.75,3.542
+"alive",8.0,6.758
+"all",5.469,3.625
+"allergy",2.912,3.629
+"alley",4.088,4.125
+"alligator",4.364,5.656
+"allow",6.206,4.088
+"allowed",6.571,4.706
+"allure",6.0,5.833
+"aloft",5.267,4.069
+"alone",2.714,3.824
+"aloof",4.2,4.4
+"aloud",5.314,5.457
+"altar",4.719,3.758
+"alter",5.242,4.727
+"altitude",5.152,5.061
+"amateur",4.147,3.824
+"amaze",7.5,6.529
+"amazing",8.406,7.147
+"ambassador",6.125,4.781
+"amber",5.733,4.933
+"ambition",7.686,6.879
+"ambulance",4.722,5.412
+"ammunition",2.849,5.818
+"amount",5.618,3.647
+"amphibian",5.412,4.086
+"amplifier",5.871,5.9
+"amplify",5.758,5.97
+"amputate",2.294,4.714
+"amuse",7.412,6.059
+"amusement",7.629,6.486
+"amusing",7.818,6.088
+"analogue",4.971,3.394
+"analyst",5.121,3.5
+"anchor",5.171,3.629
+"ancient",5.613,3.788
+"anecdote",6.088,5.206
+"angel",8.118,5.97
+"anger",2.529,5.636
+"angle",5.063,3.824
+"angry",2.394,5.906
+"anguish",2.457,4.771
+"animal",6.206,5.323
+"animals",6.939,5.807
+"animosity",2.613,6.484
+"ankle",5.152,3.807
+"annoy",2.647,4.618
+"annoyance",2.471,4.457
+"annoying",2.697,4.235
+"answer",6.057,4.4
+"ant",4.647,3.029
+"anteater",5.219,4.032
+"antelope",5.714,4.086
+"anthem",6.364,5.303
+"anthropology",5.419,4.063
+"anticipation",6.382,7.303
+"anus",4.156,4.03
+"anxiety",2.257,5.265
+"anxious",2.657,5.686
+"apathy",4.759,4.793
+"ape",5.121,4.677
+"apex",5.846,4.276
+"apologize",5.97,5.0
+"apology",6.088,4.5
+"appalling",2.059,5.364
+"appear",5.656,4.406
+"appearance",5.406,5.406
+"appeared",5.677,5.065
+"applause",7.8,6.686
+"apple",6.147,4.677
+"Apple (brand)",5.971,4.849
+"apple (fruit)",6.121,4.636
+"appliance",5.257,3.364
+"applied",5.839,3.758
+"apply",5.771,3.971
+"appoint",5.618,3.818
+"appointment",4.97,3.515
+"appreciate",7.813,5.75
+"approval",7.441,5.714
+"approve",6.939,5.061
+"apricot",5.939,4.188
+"apron",5.226,3.724
+"aptitude",5.939,4.5
+"arch",5.5,4.25
+"archaeology",5.353,3.529
+"archer",4.97,4.273
+"archery",5.758,4.677
+"architect",5.771,4.242
+"archive",5.4,3.571
+"argue",2.771,5.257
+"argument",2.394,6.313
+"arise",6.0,5.286
+"aristocracy",4.212,4.719
+"aristocratic",4.3,4.133
+"arm",5.471,3.735
+"arm (limb)",5.583,3.5
+"arm (weapon)",2.758,5.727
+"armadillo",5.424,4.029
+"armed",3.029,6.254
+"armour",5.546,4.5
+"armoury",4.375,4.719
+"arms",5.546,4.364
+"arms (limbs)",6.086,3.857
+"arms (weapons)",2.059,5.706
+"army",3.91,5.712
+"aroma",6.576,5.531
+"arouse",7.156,7.688
+"aroused",7.265,7.943
+"array",5.75,4.0
+"arrest",2.457,4.206
+"arrested",2.143,5.344
+"arrive",6.182,4.971
+"arrogant",2.156,4.5
+"arrow",4.514,4.4
+"arrows",4.788,4.382
+"arse",3.971,5.094
+"arsehole",2.147,4.5
+"arson",2.059,5.206
+"art",7.03,6.394
+"artist",6.912,5.235
+"arts",6.429,5.206
+"ascend",6.529,5.677
+"ascent",5.686,5.343
+"ashamed",1.844,4.182
+"ashes",3.657,3.912
+"aspect",5.531,3.857
+"aspirin",5.029,3.849
+"ass",4.571,5.333
+"ass (donkey)",4.743,3.912
+"ass (insult)",2.063,4.697
+"assassin",2.206,6.588
+"assassinate",2.0,6.088
+"assault",2.03,5.188
+"asshole",2.486,4.941
+"assist",6.647,4.758
+"assistant",5.727,3.853
+"assuring",7.469,4.645
+"asteroid",4.559,6.0
+"asthma",2.471,3.667
+"astonish",5.909,6.394
+"astonished",5.8,6.429
+"astronaut",6.667,5.515
+"astronomer",6.303,5.156
+"astronomy",5.857,5.118
+"athletic",7.029,5.656
+"athletics",5.912,4.118
+"atmosphere",6.25,5.938
+"atom",5.6,4.171
+"atomic",3.618,5.844
+"atoms",5.677,4.818
+"atrocious",1.849,5.594
+"atrocity",1.515,4.971
+"attack",1.941,5.353
+"attacker",2.114,5.114
+"attempt",5.829,3.727
+"attendant",5.029,3.771
+"attention",6.114,5.882
+"attic",4.75,3.969
+"attitude",4.333,5.303
+"attract",7.265,7.057
+"attraction",7.677,7.206
+"attractive",7.875,7.471
+"attribute",5.886,4.5
+"auction",5.306,3.559
+"auctioneer",4.839,3.516
+"audience",5.781,4.727
+"auditorium",5.313,4.382
+"aunt",6.206,4.286
+"authentic",7.156,5.061
+"author",6.0,4.735
+"autopsy",3.529,5.235
+"autumn",6.057,4.971
+"avalanche",2.781,6.625
+"avenge",3.758,6.656
+"avenue",5.323,3.774
+"award",7.941,6.294
+"awarded",7.29,5.967
+"aware",6.143,5.529
+"away",4.152,3.594
+"awe",7.343,6.657
+"awesome",8.29,6.688
+"awful",2.118,3.0
+"awkward",3.118,5.0
+"axe",3.515,5.152
+"axle",5.0,3.429
+"baboon",5.114,3.971
+"baby",6.594,4.29
+"background",5.265,3.625
+"bacon",6.088,6.242
+"bacteria",3.471,4.059
+"bad",1.853,5.059
+"badge",5.294,3.03
+"badger",4.971,3.849
+"bag",5.219,3.727
+"baggage",3.807,4.097
+"bail",3.657,3.613
+"bait",4.167,4.867
+"bake",6.857,5.559
+"baker",6.229,4.543
+"bald",3.515,2.697
+"ball",5.667,4.433
+"ball (dance)",6.647,5.657
+"ball (sphere)",5.324,4.152
+"balloon",6.212,4.849
+"ballroom",6.618,4.735
+"bamboo",5.829,3.424
+"ban",2.548,3.818
+"banal",3.095,2.818
+"banana",5.886,5.03
+"band",6.031,5.094
+"band (music)",6.546,6.286
+"band (ribbon)",5.412,3.353
+"bandage",4.171,4.2
+"bandit",3.121,5.818
+"bandits",2.824,5.182
+"bang",4.206,6.364
+"banjo",5.606,4.636
+"bank",4.943,3.771
+"bank (money)",5.688,4.677
+"bank (rely)",4.647,3.546
+"bank (river)",5.441,3.353
+"banker",3.735,3.294
+"bankrupt",1.788,4.156
+"banks",4.206,3.0
+"banks (money)",4.206,4.576
+"banks (river)",5.636,3.469
+"banner",5.406,4.323
+"bar",5.618,5.147
+"bar (legal)",4.871,3.818
+"bar (metal)",4.364,2.939
+"bar (musical)",6.0,5.235
+"bar (pub)",6.029,5.758
+"bare",5.094,5.194
+"barely",3.971,3.0
+"barge",4.344,4.156
+"barge (boat)",5.343,3.629
+"barge (push)",2.97,5.061
+"bark",4.657,4.886
+"bark (dog)",4.4,4.912
+"bark (tree)",5.364,3.606
+"barley",5.0,2.636
+"barn",5.486,3.324
+"barnacle",4.968,3.75
+"baroque",5.04,4.539
+"barrage",3.677,4.138
+"barrel",4.939,3.333
+"barrier",3.364,3.882
+"basement",4.177,3.75
+"basket",5.177,3.257
+"basketball",5.677,4.5
+"bass",5.514,3.969
+"bass (fish)",5.242,3.485
+"bass (guitar)",6.4,5.353
+"bassoon",5.444,4.138
+"bastard",2.455,6.031
+"bastards",2.194,5.031
+"bat",5.313,4.939
+"bat (animal)",5.471,3.857
+"bat (club)",4.727,4.0
+"bath",6.548,4.807
+"bathroom",5.677,3.546
+"battered",2.281,5.031
+"battery",5.457,3.818
+"battle",2.333,5.576
+"bayonet",3.387,4.581
+"bazooka",3.414,5.548
+"beach",6.839,6.167
+"bead",5.394,3.758
+"beagle",5.613,3.875
+"beak",4.857,3.029
+"beaker",4.938,3.182
+"bean",5.206,3.529
+"bear",4.831,5.394
+"beard",5.47,4.5
+"beast",3.105,6.209
+"beat",3.939,4.97
+"beat (hit)",3.303,4.824
+"beat (mix)",5.529,4.546
+"beat (rhythm)",6.229,6.6
+"beaten",2.212,4.758
+"beautician",4.967,4.182
+"beautiful",8.441,7.029
+"beauty",7.344,6.781
+"beaver",5.781,4.697
+"become",6.2,5.323
+"bed",7.029,5.242
+"bee",4.788,4.727
+"beef",5.118,4.849
+"beehive",4.971,5.265
+"beer",5.543,5.177
+"beet",5.226,3.167
+"beetle",4.364,3.265
+"befall",3.968,3.758
+"beg",2.943,4.2
+"beggar",2.7,3.031
+"begin",6.257,4.941
+"beginning",7.324,5.469
+"behalf",5.177,3.629
+"behave",5.719,3.7
+"behaviour",5.147,4.886
+"behind",4.212,4.303
+"beige",4.606,2.594
+"belfry",5.111,3.867
+"belief",6.697,5.333
+"believe",6.625,5.667
+"bell",5.606,4.0
+"belly",4.438,4.594
+"belong",6.813,5.188
+"belt",4.742,4.516
+"bench",5.257,2.677
+"bend",4.829,4.088
+"beneficial",7.971,5.971
+"benefit",7.457,5.286
+"bereavement",1.879,3.455
+"berry",5.971,4.853
+"best",8.147,6.0
+"betray",1.742,5.206
+"betrayal",1.629,5.333
+"beverage",5.765,4.912
+"beware",2.485,5.546
+"bicycle",5.882,4.941
+"bid",5.429,4.286
+"bigot",1.677,4.419
+"bike",5.969,4.829
+"billion",6.353,6.265
+"binder",5.061,3.212
+"biology",5.471,5.182
+"bird",6.281,4.862
+"birth",7.265,5.471
+"birthday",7.438,6.242
+"biscuit",6.343,4.943
+"bishop",5.2,3.065
+"bison",5.571,3.63
+"bit",4.853,3.265
+"bit (bite)",4.177,4.0
+"bit (horse bridal)",5.241,2.828
+"bit (small amount)",4.686,2.824
+"bitch",1.743,6.727
+"bitchy",2.147,5.813
+"bitter",2.471,4.794
+"bizarre",4.758,6.156
+"black",4.088,3.657
+"blackmail",2.324,5.091
+"blacksmith",5.265,3.706
+"blade",3.412,5.625
+"blame",2.743,4.343
+"bland",3.094,2.333
+"blank",4.457,3.229
+"blasphemy",2.758,5.152
+"blaze",3.686,6.857
+"blazes",3.333,6.467
+"bleak",2.588,2.882
+"blend",5.219,4.121
+"blender",5.2,4.258
+"bless",6.813,4.065
+"blessed",8.118,5.455
+"blessing",8.114,5.057
+"blessings",7.781,4.727
+"blimp",5.1,3.9
+"blind",3.029,4.147
+"bliss",8.091,6.455
+"blister",2.941,3.235
+"block",4.235,3.303
+"bloke",5.353,4.771
+"blond",5.424,5.061
+"blonde",5.882,5.242
+"blood",4.758,5.406
+"bloody",2.857,5.4
+"bloom",7.323,6.156
+"blossom",7.5,5.943
+"blouse",5.531,4.094
+"blow",4.912,4.706
+"blow (hit)",2.697,5.438
+"blow (wind)",4.629,4.543
+"blubber",3.618,3.667
+"blubber (cry)",2.636,3.853
+"blubber (fat)",3.324,3.265
+"blue",5.206,4.912
+"blueberry",6.118,5.0
+"bluff",4.471,4.303
+"blunder",3.412,4.406
+"blunt",4.029,4.147
+"board",5.03,3.353
+"board (enter)",5.344,4.121
+"board (executive)",4.909,3.303
+"board (wooden)",4.857,2.857
+"boarded",4.765,3.088
+"boast",3.226,4.667
+"boastful",3.171,4.061
+"boat",5.776,4.642
+"body",5.879,5.212
+"boil",4.424,4.647
+"boiler",5.03,3.424
+"bold",6.152,5.594
+"bollocks",3.235,5.0
+"bomb",1.576,6.697
+"bomber",2.067,5.452
+"bond",6.4,5.229
+"bondage",4.212,5.909
+"bonds",5.118,4.394
+"bonds (money)",5.563,4.273
+"bonds (restraints)",3.086,5.743
+"bone",5.433,3.875
+"bones",5.686,4.647
+"bongo",5.971,5.147
+"bonnet",4.939,3.129
+"bonus",7.559,5.543
+"book",6.788,5.156
+"book (read)",6.781,4.781
+"book (reserve)",5.8,3.714
+"bookcase",6.061,4.094
+"boom",4.485,6.265
+"boost",7.059,5.588
+"boot",5.125,4.484
+"boot (car)",4.939,3.118
+"boot (evict)",2.971,4.294
+"boot (shoe)",5.088,3.618
+"bored",2.943,2.469
+"boredom",2.429,2.457
+"boring",2.486,2.2
+"born",6.71,5.161
+"borrow",4.273,3.061
+"bosom",5.714,5.559
+"boss",3.829,3.909
+"botanist",5.429,3.654
+"botany",5.25,3.345
+"bother",3.486,3.543
+"bottle",5.355,4.0
+"bottom",4.25,4.156
+"bought",5.758,4.824
+"boulder",4.771,3.152
+"bounce",6.273,5.697
+"bouncy",6.471,6.314
+"bound",3.971,4.647
+"bouquet",6.714,5.588
+"bout",4.226,3.667
+"bow",5.333,4.125
+"bow (bend)",4.788,3.353
+"bow (ribbon)",6.182,4.257
+"bow (ship)",5.233,3.438
+"bow (weapon)",4.314,4.971
+"bowel",3.879,3.0
+"bowl",5.212,3.0
+"box",4.844,3.258
+"box (container)",5.147,2.618
+"box (sport)",4.235,4.212
+"boxer",4.636,5.594
+"boxer (dog)",4.588,4.147
+"boxer (fighter)",3.971,5.229
+"boxing",4.559,4.606
+"boy",5.6,4.294
+"boycott",3.485,5.677
+"bra",6.029,6.088
+"bracelet",6.029,5.147
+"bracket",5.065,2.938
+"brain",7.091,5.936
+"brainy",7.438,5.968
+"brake",4.857,4.086
+"brand",4.515,4.219
+"brass",5.226,3.968
+"brasserie",5.788,4.667
+"brassiere",5.742,5.412
+"brave",7.879,6.529
+"bravery",7.636,7.063
+"brazen",4.133,4.448
+"breach",3.611,4.697
+"bread",5.742,4.258
+"break",3.807,4.909
+"break (destroy)",2.394,5.912
+"break (luck)",7.147,6.032
+"break (rest)",6.788,4.588
+"breakfast",5.857,5.029
+"breast",6.353,6.294
+"breasts",6.371,5.941
+"breeze",6.412,5.088
+"brew",5.294,4.303
+"brewer",5.063,3.906
+"bribe",3.371,5.143
+"bridal",6.807,5.364
+"bridal (horse)",5.029,3.546
+"bridal (marriage)",7.294,5.667
+"bride",6.941,6.0
+"bridegroom",6.613,5.0
+"bridesmaid",7.029,4.571
+"bridesmaids",6.514,5.294
+"bridge",5.333,3.636
+"bridge (card game)",5.029,2.765
+"bridge (structure)",6.235,3.529
+"brief",5.032,3.235
+"bright",7.571,6.324
+"bright (light)",6.6,5.455
+"bright (smart)",7.886,6.771
+"brilliant",8.371,7.394
+"brilliant (great)",8.546,7.212
+"brilliant (intelligent)",8.171,7.235
+"brilliant (luminous)",8.118,6.829
+"brink",3.967,4.807
+"brisk",5.485,5.344
+"broccoli",5.969,4.219
+"broken",2.677,4.324
+"bronze",6.0,4.5
+"broom",5.03,3.091
+"brother",6.636,4.441
+"brow",5.2,3.697
+"brown",4.636,2.719
+"brunch",5.939,5.0
+"brunette",6.0,5.529
+"brush",5.452,4.129
+"brushed",5.467,4.161
+"brutal",1.824,5.543
+"brute",3.0,4.735
+"bubble",6.559,4.912
+"bubbly",6.909,5.514
+"buffalo",5.457,4.118
+"bugle",4.818,2.92
+"build",6.086,4.714
+"builder",5.529,3.813
+"building",5.147,2.969
+"bulb",5.375,3.219
+"bulb (light)",6.114,3.765
+"bulb (plant)",6.182,2.788
+"bulge",4.0,4.333
+"bulk",4.941,4.235
+"bull",4.265,4.8
+"bulldozer",4.177,4.147
+"bullet",2.706,5.647
+"bullish",3.0,4.115
+"bully",1.618,4.514
+"bundle",5.486,3.943
+"bungalow",5.121,3.091
+"bunk",4.714,3.6
+"bunk (bed)",5.235,3.543
+"bunk (truant)",3.393,4.767
+"bunny",6.941,4.758
+"buoy",5.152,3.767
+"burden",2.324,4.206
+"burger",6.156,5.212
+"burglar",2.469,5.438
+"burglary",2.182,5.781
+"burgle",2.303,5.118
+"burial",2.314,4.091
+"burn",3.0,4.818
+"burner",4.265,4.441
+"burnt",2.688,5.194
+"burst",4.147,5.938
+"bury",3.171,3.882
+"bus",5.303,3.177
+"business",5.765,3.969
+"businessman",4.939,3.382
+"bust",5.4,5.441
+"bust (break)",3.419,4.516
+"bust (breasts)",6.114,6.2
+"bust (sculpture)",5.594,4.484
+"busy",4.647,4.382
+"busybody",3.344,4.452
+"butcher",4.229,4.143
+"butler",4.735,3.781
+"butt",4.607,5.467
+"butter",5.484,4.323
+"butterfly",7.091,5.774
+"button",5.235,3.677
+"buy",6.265,5.706
+"buzzard",5.31,4.414
+"cabin",5.364,4.177
+"cabinet",4.971,3.147
+"cabinet (closet)",5.061,3.194
+"cabinet (council)",4.469,3.267
+"cacti",4.794,4.371
+"cactus",4.971,4.457
+"cafe",6.094,4.515
+"cake",7.147,5.941
+"cakes",7.375,6.333
+"calcium",5.727,4.086
+"calculus",4.406,2.879
+"calendar",5.265,3.516
+"calf",5.886,3.886
+"calf (cow)",6.094,3.515
+"calf (muscle)",5.618,3.765
+"call",5.286,4.794
+"call (shout)",4.875,5.235
+"call (telephone)",5.441,4.588
+"call (visit)",6.177,4.546
+"calm",7.343,3.743
+"camel",5.516,4.469
+"camera",6.177,4.677
+"camouflage",5.333,4.657
+"camp",5.313,4.294
+"camp (effeminate)",4.613,4.094
+"camp (tents)",5.807,3.581
+"camper",5.441,3.818
+"campus",5.882,4.121
+"canal",5.091,2.857
+"cancer",1.219,4.281
+"candidate",5.533,4.452
+"candle",6.333,4.903
+"candy",7.029,5.714
+"candyfloss",6.735,4.969
+"cane",4.235,4.031
+"cane (beat)",2.688,4.576
+"cane (stick)",3.529,4.677
+"cane (sugar)",5.941,4.177
+"cannon",3.875,5.5
+"canoe",5.6,3.886
+"canyon",5.294,4.625
+"cap",4.941,3.286
+"cap (hat)",5.286,3.686
+"cap (limit)",4.091,3.273
+"capable",7.029,5.057
+"capacity",5.059,4.143
+"cape",5.294,4.364
+"captivate",6.879,6.97
+"captivating",7.813,7.484
+"captive",2.733,4.968
+"capture",3.114,5.485
+"car",6.029,4.914
+"caravan",5.406,3.455
+"carbohydrate",5.441,4.382
+"carbon",4.971,3.853
+"carcass",2.6,4.303
+"card",5.516,3.645
+"care",7.719,5.294
+"career",6.765,5.4
+"careful",6.147,4.152
+"caress",7.063,6.563
+"carnival",7.294,6.6
+"carol",6.242,3.697
+"carp",4.655,2.607
+"carpenter",5.515,3.333
+"carpet",5.086,3.529
+"carriage",5.677,4.182
+"carrot",5.486,3.618
+"carry",5.514,3.563
+"carve",4.529,4.059
+"case",5.06,3.179
+"case (container)",5.061,2.727
+"case (instance)",4.727,3.5
+"case (legal)",3.765,3.735
+"cash",6.75,5.971
+"cashier",5.156,3.242
+"casino",4.429,5.441
+"cast",4.971,4.121
+"cast (actors)",5.794,5.412
+"cast (plaster bandage)",3.543,3.514
+"cast (throw)",4.667,4.182
+"castle",6.065,5.875
+"casual",5.441,3.686
+"casualty",2.686,4.152
+"cat",5.939,3.97
+"catapult",4.606,5.581
+"catastrophe",1.543,6.088
+"catch",5.531,5.375
+"catch (a ball)",6.139,5.257
+"catch (drawback)",2.807,4.156
+"catch (restraint)",4.061,4.941
+"catch (romantic)",7.429,6.412
+"caterpillar",5.75,3.563
+"cathedral",5.8,4.029
+"cattle",5.265,3.242
+"caught",3.429,5.0
+"cauliflower",5.667,3.088
+"caution",4.229,5.4
+"cautious",4.636,4.152
+"cave",4.714,4.235
+"caviar",5.452,3.515
+"cavity",3.143,3.059
+"cease",3.647,4.125
+"ceiling",4.971,2.849
+"celebrate",8.182,7.313
+"celebration",8.314,7.4
+"celebrity",5.147,5.441
+"celery",4.909,3.182
+"cell",4.5,3.971
+"cell (biological)",5.771,3.6
+"cell (jail)",2.353,3.438
+"cellar",4.177,3.303
+"cello",5.8,3.688
+"cells",5.0,4.452
+"cement",4.771,2.882
+"cemetery",2.543,3.914
+"cervix",5.394,4.5
+"chain",4.029,4.629
+"chair",5.382,3.265
+"chair (head)",5.656,3.943
+"chair (seat)",5.294,2.629
+"chalice",5.548,5.0
+"chalk",5.067,3.613
+"chameleon",5.613,5.406
+"champion",8.03,7.235
+"chance",6.486,5.824
+"chandelier",5.656,5.031
+"change",5.333,4.912
+"change (coins)",5.5,4.606
+"change (transform)",6.514,5.829
+"chaos",2.344,6.441
+"chaotic",2.765,7.177
+"chapel",5.485,3.879
+"charge",4.714,4.4
+"charge (card)",4.355,3.531
+"charge (dependent)",4.938,3.5
+"charge (electric)",5.743,5.909
+"charge (price)",4.118,3.743
+"charge (rush)",4.29,5.936
+"charity",7.457,4.314
+"charlatan",2.75,4.714
+"charm",7.485,5.758
+"charm (lucky)",7.588,6.412
+"charm (social allure)",7.571,6.206
+"charming",7.594,6.941
+"chasm",4.036,5.72
+"chauffeur",5.765,4.118
+"cheap",5.303,5.0
+"check",5.088,3.546
+"cheek",5.063,4.563
+"cheer",7.857,7.059
+"cheer (happiness)",8.543,7.543
+"cheer (support)",8.152,7.424
+"cheerful",8.0,6.171
+"cheers",7.324,5.697
+"cheese",6.033,5.258
+"cheetah",6.0,5.625
+"chef",5.912,4.677
+"chemist",5.829,3.571
+"chemistry",6.094,5.194
+"chemistry (rapport)",6.606,5.688
+"chemistry (science)",5.571,4.794
+"cheque",6.03,4.75
+"cherry",6.152,5.486
+"chess",5.353,3.758
+"chest",5.29,5.677
+"chest (cabinet)",5.206,3.086
+"chest (torso)",5.765,5.529
+"chestnut",5.412,3.529
+"chew",5.333,3.906
+"chewy",4.438,4.469
+"chief",5.971,4.829
+"chihuahua",5.031,3.969
+"child",6.194,4.226
+"children",6.3,4.968
+"chime",5.829,4.788
+"chimpanzee",5.938,5.871
+"chin",5.063,3.182
+"chip",5.824,4.094
+"chipmunk",6.333,4.059
+"chips",6.194,5.0
+"chisel",4.969,3.563
+"chocolate",7.829,7.0
+"choir",6.588,4.636
+"choke",2.424,6.0
+"choked",2.152,5.471
+"choose",6.382,4.882
+"choral",5.69,4.138
+"chord",6.03,4.906
+"chose",6.03,4.576
+"Christmas",7.914,7.516
+"chubby",3.257,4.029
+"chunk",4.686,3.914
+"church",4.485,3.129
+"chute",5.394,4.781
+"cigar",4.032,5.031
+"cigarette",3.0,4.969
+"cinema",6.629,5.571
+"circle",5.767,4.2
+"circuit",4.941,3.529
+"circular",5.412,3.727
+"circulate",5.4,3.941
+"circulation",5.833,4.629
+"circumstances",4.485,4.5
+"circus",6.029,6.273
+"citation",5.114,3.455
+"cite",5.031,3.258
+"city",5.844,6.161
+"civilian",5.235,4.0
+"civilization",6.177,5.0
+"civilized",7.061,4.121
+"clam",5.353,3.143
+"clan",5.364,4.5
+"clarinet",5.743,4.143
+"class",5.091,4.121
+"class (school)",5.229,3.559
+"class (status)",4.097,3.677
+"classical",6.114,4.971
+"classify",5.4,3.688
+"clause",4.6,2.971
+"claw",4.125,4.75
+"claws",3.727,6.031
+"claymore",4.048,4.476
+"clean",7.088,5.147
+"cleaner",5.091,4.0
+"cleaner (maid)",4.853,3.471
+"cleaner (more clean)",7.029,4.829
+"clear",6.212,4.667
+"clergy",4.727,2.844
+"clever",7.629,5.765
+"click",5.03,4.059
+"client",5.069,4.063
+"cliff",4.171,4.8
+"climate",5.313,4.969
+"climax",7.273,7.455
+"climb",5.765,4.714
+"climber",5.765,4.618
+"cling",3.774,4.242
+"clingy",2.743,4.125
+"cloak",5.361,4.182
+"clock",5.438,4.031
+"clone",4.125,5.129
+"close",4.71,4.133
+"close (near)",6.273,4.531
+"close (stairwell)",4.879,3.394
+"closure",6.0,4.242
+"cloth",5.469,3.647
+"clothes",5.882,5.206
+"clothing",6.059,4.939
+"cloud",5.531,3.871
+"cloud (sky)",6.059,4.853
+"cloud (spoil)",3.156,3.0
+"cloudy",4.029,3.912
+"clove",5.152,3.813
+"clover",6.353,4.206
+"clown",4.333,4.4
+"club",6.114,5.794
+"club (card suit)",5.515,3.424
+"club (disco)",6.529,5.824
+"club (hit)",3.212,4.719
+"club (organisation)",6.114,4.8
+"club (tool)",3.735,3.765
+"clue",6.094,5.313
+"clueless",3.324,3.364
+"clumsy",3.629,4.265
+"cluster",5.059,4.344
+"clutch",4.571,4.4
+"clutch (bag)",5.457,3.939
+"clutch (car)",4.882,3.588
+"clutch (grab)",4.257,5.343
+"clutter",3.061,3.515
+"coach",5.6,3.941
+"coach (bus)",5.286,3.03
+"coach (trainer)",6.0,4.906
+"coarse",3.912,3.625
+"coast",6.212,5.215
+"coast (beach)",7.281,5.576
+"coast (glide)",5.697,4.424
+"coaster",5.273,3.242
+"coat",5.75,3.844
+"coat (cover)",5.212,3.735
+"coat (jacket)",5.735,3.563
+"cobble",4.857,3.212
+"cock",5.046,6.585
+"cock (bird)",5.343,3.618
+"cock (dick)",5.059,6.059
+"cock (tilt)",4.543,4.206
+"cockerel",4.933,4.097
+"cockney",4.968,4.0
+"cockroach",2.313,5.156
+"cocktail",6.647,7.156
+"cod",4.941,2.879
+"code",5.0,3.909
+"coerce",3.214,5.233
+"coffee",5.882,5.486
+"coffin",2.029,4.061
+"coin",5.97,4.394
+"coke",5.206,4.121
+"coke (coal)",4.844,3.433
+"coke (cocaine)",2.941,4.588
+"coke (cola)",5.324,5.114
+"cola",5.429,4.406
+"cold",3.257,4.086
+"cold (illness)",2.371,2.714
+"cold (temperature)",3.333,4.818
+"collage",5.765,4.0
+"collar",4.967,3.548
+"collate",5.219,3.546
+"collect",5.606,4.273
+"college",5.943,4.912
+"colonel",5.235,3.912
+"colony",5.0,4.091
+"colour",6.697,6.324
+"column",5.294,3.242
+"comb",5.25,3.25
+"combat",3.382,5.286
+"combatant",3.857,5.107
+"combustion",4.6,5.971
+"comedian",7.091,6.294
+"comedy",7.406,7.065
+"comet",6.235,6.457
+"comfort",7.485,4.258
+"comfortable",7.571,4.514
+"comma",5.1,3.355
+"command",4.188,5.613
+"commander",5.171,5.088
+"commanding",5.324,6.156
+"comment",5.219,3.743
+"committee",5.471,3.75
+"common",4.313,3.0
+"communication",7.4,5.2
+"compare",5.594,3.688
+"comparison",4.97,4.382
+"compass",5.559,3.647
+"compete",6.061,5.6
+"competence",6.75,5.387
+"competent",6.719,5.0
+"competition",5.857,6.273
+"complement",7.364,6.394
+"complete",7.343,5.857
+"complex",4.273,4.879
+"complex (behaviour)",4.265,5.206
+"complex (buildings)",5.029,3.514
+"complex (difficult)",3.813,5.394
+"complicated",3.324,5.242
+"compliment",8.057,6.571
+"compose",6.394,4.546
+"composer",6.294,4.5
+"compute",5.686,3.914
+"computer",5.844,4.515
+"comrade",5.735,4.781
+"conceal",4.063,4.833
+"concealed",3.788,4.531
+"concentrate",6.294,4.364
+"concept",5.686,4.735
+"conceptual",5.452,4.8
+"concert",7.2,6.939
+"conclude",5.424,3.849
+"conclusion",5.257,4.571
+"concoct",4.621,4.774
+"concoction",5.344,5.719
+"concrete",5.294,3.094
+"condemn",3.061,4.452
+"condescend",2.71,4.065
+"condescending",1.97,4.531
+"conductor",5.457,4.286
+"confer",5.733,3.645
+"conference",4.912,3.355
+"confess",4.912,5.265
+"confetti",6.938,5.75
+"confide",6.636,5.029
+"confidence",7.765,6.849
+"confident",7.813,7.0
+"confirm",6.143,4.429
+"confirmation",6.114,3.912
+"conform",3.529,3.647
+"conformity",3.618,3.686
+"confuse",3.636,3.813
+"confused",3.438,4.323
+"confusion",3.235,4.686
+"connect",6.514,4.265
+"connection",6.563,5.667
+"connoisseur",6.833,5.828
+"conquer",4.912,6.706
+"conqueror",4.944,6.286
+"conquest",5.303,6.212
+"consent",6.471,4.588
+"console",5.857,4.912
+"consonant",5.152,3.531
+"construction",5.438,3.909
+"consult",5.455,3.353
+"contain",4.818,3.581
+"container",5.152,3.485
+"contempt",3.286,4.714
+"contend",4.824,4.182
+"contender",6.143,5.323
+"content",5.939,3.968
+"content (contents)",5.486,3.8
+"content (happy)",8.156,6.548
+"contents",5.343,3.5
+"context",5.543,4.061
+"continent",5.543,3.424
+"continental",5.813,4.067
+"contract",4.853,3.971
+"contract (agreement)",5.029,3.455
+"contract (catch)",3.688,4.333
+"contribute",7.029,4.941
+"contribution",6.824,5.2
+"convene",5.276,3.967
+"convener",5.286,3.3
+"convent",4.273,3.226
+"convention",4.667,3.364
+"convert",4.606,4.242
+"convict",2.143,5.455
+"conviction",3.829,5.143
+"convoy",4.853,3.588
+"cook",6.406,5.094
+"cooker",5.286,4.229
+"cool",6.485,5.235
+"cool (popular)",6.719,5.727
+"cool (temperature)",4.412,3.353
+"cooperate",6.806,4.382
+"copy",4.333,3.394
+"coral",6.118,4.727
+"cord",4.971,3.206
+"core",5.182,4.719
+"cork",5.194,4.094
+"corn",5.4,3.412
+"corn (foot)",2.727,3.065
+"corn (maize)",5.629,3.086
+"corner",4.765,3.529
+"corner (edge)",4.353,3.441
+"corner (surround)",4.182,4.121
+"cornered",2.543,4.829
+"cornflour",5.094,2.313
+"corporation",4.143,3.212
+"corpse",2.516,4.968
+"corridor",5.029,3.529
+"corrupt",2.147,4.212
+"cortex",5.452,4.129
+"cost",3.645,5.031
+"costly",2.971,4.412
+"costume",5.788,5.909
+"cosy",7.794,5.406
+"cottage",6.061,3.971
+"cotton",5.941,3.559
+"couch",5.788,3.667
+"couch (express)",5.074,3.63
+"couch (sofa)",5.886,4.091
+"cough",3.686,4.059
+"councillor",4.486,3.647
+"counsellor",5.344,3.813
+"count",5.265,2.886
+"count (numbers)",4.941,3.029
+"count (title)",5.0,3.242
+"counter",5.057,3.059
+"counter (keeping account)",5.056,3.086
+"counter (oppose)",3.656,4.515
+"counter (worktop)",5.394,3.5
+"country",5.829,4.371
+"county",5.242,3.212
+"coup",4.615,3.667
+"couple",7.0,5.364
+"couple (a few)",5.229,4.059
+"couple (romantic pair)",7.515,6.382
+"courage",8.143,7.206
+"courageous",8.091,6.588
+"course",5.057,3.629
+"course (class)",5.469,4.194
+"course (path)",5.943,4.294
+"court",4.188,4.903
+"court (law)",4.088,3.97
+"court (sport)",5.469,3.788
+"court (woo)",6.484,6.1
+"courtship",6.686,5.257
+"courtyard",5.559,3.758
+"cover",5.267,4.226
+"covert",4.455,4.625
+"cow",5.177,3.147
+"coward",2.515,3.807
+"cowardice",2.257,4.059
+"cowardly",2.455,4.406
+"cowboy",5.471,4.853
+"cowboy (reckless)",4.065,5.667
+"cowboy (wild west)",5.743,5.364
+"crab",5.029,4.057
+"crab (cranky person)",2.412,3.412
+"crab (shellfish)",5.125,3.242
+"cradle",6.314,4.143
+"craft",5.97,4.735
+"craft (skill)",6.765,4.794
+"craft (vessel)",5.294,3.515
+"crag",4.773,4.182
+"cranium",5.533,4.774
+"crank",3.944,4.059
+"crank (grouch)",2.69,4.345
+"crank (winch)",4.344,3.71
+"crap",2.559,4.147
+"crash",2.387,5.152
+"crater",4.0,4.257
+"crawl",4.618,3.969
+"crayon",5.727,4.265
+"crazy",3.059,6.206
+"cream",5.941,4.515
+"create",7.273,5.529
+"creator",6.629,5.514
+"creature",5.281,5.133
+"credit",5.941,4.029
+"credit (money)",6.6,5.441
+"credit (praise)",7.677,5.371
+"creek",5.094,3.906
+"creep",2.118,5.118
+"crest",5.235,4.061
+"crevice",4.29,4.452
+"cricket",5.059,3.0
+"cricket (insect)",4.571,2.971
+"cricket (sport)",5.242,2.794
+"crime",1.941,5.4
+"criminal",2.029,5.353
+"crisis",1.8,6.147
+"crisp",5.853,5.086
+"crisp (chip)",5.636,4.406
+"crisp (sharp)",5.882,5.914
+"critic",2.912,4.313
+"criticism",2.758,5.0
+"criticize",2.677,4.882
+"crocodile",4.028,5.441
+"crook",2.5,4.849
+"crook (criminal)",1.912,5.529
+"crook (stick)",4.714,2.879
+"crop",5.156,3.606
+"crops",6.063,3.625
+"cross",4.294,3.618
+"cross (an object)",4.576,3.25
+"cross (annoyed)",2.794,4.686
+"cross (offend)",2.824,4.879
+"cross (pass)",4.853,3.424
+"crossbow",4.273,4.5
+"crossed",4.147,3.636
+"crow",4.613,3.469
+"crowd",4.758,5.206
+"crown",6.121,5.333
+"crucifix",3.875,4.818
+"crucify",2.094,5.394
+"crude",3.364,5.303
+"cruel",1.743,4.029
+"cruise",6.387,5.063
+"crumb",4.714,3.303
+"crumble",3.714,4.323
+"crunch",4.939,4.875
+"crunchy",5.543,4.677
+"crush",4.706,6.094
+"crushed",2.455,5.125
+"crust",4.906,3.059
+"crutch",3.629,3.412
+"cry",2.735,4.794
+"cry (shout)",3.143,5.618
+"cry (weep)",2.686,4.912
+"crying",2.177,4.912
+"crystal",6.943,6.371
+"cube",4.879,2.406
+"cuddle",8.029,6.629
+"cues",5.088,3.794
+"cues (prompts)",4.969,4.515
+"cues (snooker)",5.177,2.849
+"cuisine",6.486,5.294
+"cultural",6.152,5.364
+"culture",6.882,5.824
+"cunning",4.853,6.0
+"cunt",2.029,5.636
+"cup",5.177,3.886
+"curb",4.677,3.177
+"cure",8.0,6.419
+"curious",6.781,6.452
+"currant",5.257,3.771
+"currency",5.353,4.853
+"current",5.219,4.645
+"curry",5.849,5.088
+"curse",2.143,5.667
+"curtain",5.188,3.323
+"cushion",6.091,3.677
+"custom",5.6,4.114
+"cut",2.813,4.219
+"cut (clip)",4.677,3.788
+"cut (of meat)",5.4,4.061
+"cut (share)",5.412,3.6
+"cut (wound)",2.813,5.406
+"cute",7.171,5.343
+"cycle",5.8,4.452
+"cyclone",3.424,5.647
+"cymbals",5.467,5.345
+"cynical",2.735,4.206
+"Dad",6.849,4.912
+"daffodil",7.0,5.529
+"dagger",2.743,5.471
+"daisy",6.429,4.394
+"damage",2.147,4.618
+"damaged",2.314,4.371
+"Dame",5.594,4.194
+"damp",3.457,3.343
+"damsel",4.546,4.794
+"dance",6.879,6.424
+"dancer",6.882,6.5
+"dancing",7.333,7.229
+"dandruff",2.903,2.5
+"danger",2.029,7.147
+"dangerous",2.677,7.353
+"dangle",4.485,4.485
+"dapper",6.839,5.533
+"dare",4.606,6.242
+"dark",3.714,4.294
+"darkness",2.647,5.333
+"darling",7.514,5.818
+"data",4.824,2.882
+"date",6.824,5.559
+"date (calendar)",5.031,3.394
+"date (fruit)",5.657,3.657
+"date (romantic)",7.742,7.156
+"daughter",6.371,4.143
+"dawn",6.719,5.9
+"daybreak",6.938,6.25
+"daylight",7.686,5.849
+"daze",4.515,3.743
+"dazzle",7.313,6.281
+"dead",1.629,4.571
+"deaf",3.5,3.344
+"deal",6.0,4.424
+"deal (bargain)",6.324,4.794
+"deal (playing cards)",5.677,4.735
+"deal (with)",5.029,4.152
+"dear",6.125,4.829
+"death",1.857,5.212
+"debacle",2.96,5.32
+"debt",1.971,3.343
+"debtor",2.875,3.133
+"decadent",5.903,6.967
+"decay",2.677,3.857
+"deceit",2.457,4.559
+"deceive",2.161,4.546
+"decent",6.875,5.094
+"deception",1.943,5.03
+"deck",5.229,3.286
+"deck (cards)",5.29,4.0
+"deck (ship)",5.206,3.971
+"declare",5.829,5.375
+"decompose",2.697,3.576
+"decorate",6.576,4.882
+"decoration",6.258,5.031
+"decorator",5.824,3.818
+"decree",4.647,3.387
+"deduct",4.029,3.471
+"deduction",5.343,4.706
+"deed",5.364,4.0
+"deep",5.8,5.765
+"deer",5.839,4.344
+"defame",3.355,3.581
+"defeat",2.529,3.871
+"defiant",4.636,5.121
+"define",5.152,3.688
+"definition",5.412,3.2
+"deformed",2.303,4.667
+"defy",3.939,5.677
+"dejected",2.375,3.469
+"delay",3.029,3.206
+"delicious",7.879,7.394
+"delight",8.059,7.091
+"delighted",8.057,6.382
+"delightful",7.882,7.371
+"delirium",3.455,5.382
+"delude",3.344,3.71
+"deluded",2.571,3.971
+"deluge",4.074,4.077
+"democracy",6.645,4.849
+"democratic",6.229,4.242
+"demolish",2.889,6.147
+"demon",1.906,6.061
+"dense",4.242,3.559
+"dentist",4.5,4.657
+"depress",2.125,3.242
+"depressed",1.559,3.029
+"depression",1.727,3.794
+"derelict",3.273,4.313
+"descend",4.152,3.879
+"descent",4.061,4.546
+"describe",5.303,4.177
+"description",5.6,4.086
+"desert",4.9,4.968
+"deserve",6.657,5.303
+"deserving",7.571,5.219
+"design",6.273,4.394
+"designer",5.844,4.9
+"desirable",7.606,6.909
+"desire",6.938,7.424
+"desk",4.936,3.129
+"desks",5.167,3.161
+"desolate",2.914,3.941
+"despair",2.03,4.588
+"desperate",2.029,5.152
+"desperation",2.029,4.235
+"despise",1.75,5.677
+"dessert",7.2,6.0
+"destination",6.091,5.0
+"destiny",6.571,6.143
+"destroy",1.914,6.031
+"destroyer",2.286,4.529
+"destruction",2.0,5.353
+"detach",3.484,3.375
+"detached",3.375,3.114
+"detail",6.114,4.697
+"detailed",6.125,4.727
+"determination",8.029,7.235
+"determine",6.286,5.177
+"determined",7.478,7.015
+"detest",2.3,5.097
+"detonate",2.515,5.818
+"detonation",3.125,6.121
+"develop",6.794,5.206
+"development",6.727,5.161
+"deviant",2.794,5.147
+"deviation",4.441,4.576
+"device",5.371,3.824
+"devil",2.25,5.906
+"devise",4.677,4.559
+"devote",7.088,5.853
+"devoted",7.182,5.182
+"devotion",7.743,5.914
+"diabetes",2.333,4.625
+"diamond",7.188,6.031
+"diamonds",7.171,7.177
+"dice",4.968,4.567
+"dictionary",6.0,3.121
+"die",2.114,4.576
+"died",1.758,5.094
+"diffusion",5.471,3.529
+"digest",5.143,3.242
+"digestion",5.939,3.25
+"digit",5.029,3.294
+"digit (finger)",5.0,3.771
+"digit (number)",5.177,3.212
+"digital",6.143,4.382
+"digits",4.943,3.424
+"digits (fingers)",5.229,4.059
+"digits (numbers)",4.971,3.829
+"dignified",7.758,4.667
+"dignity",7.588,5.114
+"dildo",5.333,6.0
+"dim",3.727,2.941
+"dinner",6.714,5.606
+"dinosaur",5.4,5.771
+"diploma",7.152,6.125
+"diplomat",5.71,3.742
+"dire",2.281,3.71
+"direct",6.0,5.088
+"direction",5.849,4.758
+"dirt",2.971,3.147
+"dirty",2.971,4.824
+"disappoint",2.457,4.0
+"disappointed",2.441,3.818
+"disaster",1.333,5.794
+"disband",3.875,3.469
+"disciple",5.2,3.714
+"discipline",4.719,4.563
+"disclose",4.5,4.219
+"disclosure",4.939,3.714
+"disco",6.375,6.303
+"discomfort",2.697,5.281
+"disconnect",3.5,3.25
+"discourage",3.118,3.235
+"discover",7.0,6.188
+"discovery",7.429,6.912
+"discrete",5.147,4.125
+"discretion",5.182,3.818
+"disdain",2.867,4.4
+"disease",1.765,4.059
+"diseased",1.667,3.882
+"disfigured",2.588,4.412
+"disgust",2.371,4.514
+"disgusted",2.029,4.576
+"disgusting",1.829,4.0
+"dish",5.194,3.5
+"disloyal",2.029,4.543
+"dismiss",3.212,3.576
+"disparity",3.125,3.433
+"displeased",2.371,4.286
+"dispose",3.353,3.265
+"disposition",4.548,4.031
+"dissent",3.1,4.355
+"dissident",3.852,4.679
+"distant",3.97,3.5
+"distinction",6.647,5.147
+"distinguish",5.606,4.594
+"distract",3.735,4.143
+"distraction",3.912,4.588
+"distress",2.286,5.457
+"distressed",2.647,4.294
+"disturb",2.849,5.265
+"disturbed",2.091,4.353
+"ditch",3.424,3.469
+"dive",5.6,5.314
+"diver",5.125,4.438
+"diverse",7.229,5.088
+"divert",4.344,4.394
+"divination",5.556,3.833
+"divine",7.469,6.125
+"divorce",2.581,5.094
+"dizzy",3.516,4.839
+"docile",5.065,2.533
+"dock",4.971,3.514
+"dock (deduct)",3.424,3.903
+"dock (ship)",5.382,3.719
+"doctor",6.118,5.088
+"doctrine",4.871,4.968
+"document",5.0,3.25
+"dodgy",2.788,4.257
+"dog",7.067,6.147
+"dogma",3.357,5.192
+"dole",3.107,3.333
+"doll",5.765,3.515
+"dollar",5.743,5.706
+"dolls",5.559,3.882
+"dolphin",6.531,5.406
+"dome",5.188,3.406
+"dominate",3.941,6.914
+"donkey",5.182,3.706
+"doom",1.636,5.688
+"doomed",1.645,4.906
+"door",5.333,2.818
+"doorman",4.943,3.429
+"dope",4.226,3.903
+"dope (drugs)",2.677,5.5
+"dope (idiot)",2.543,3.353
+"dopey",3.576,3.125
+"dose",4.576,3.171
+"doubt",2.971,4.273
+"dough",5.588,4.121
+"dough (baking)",6.206,4.706
+"dough (money)",6.314,5.485
+"dove",6.273,4.059
+"dove (bird)",6.686,4.529
+"dove (dive)",4.939,4.438
+"down",3.941,3.303
+"down (direction)",4.147,3.188
+"down (fur)",4.844,3.0
+"down (sad)",2.75,3.188
+"drab",3.364,2.364
+"draft",5.091,3.727
+"draft (breeze)",4.788,3.515
+"draft (first version)",5.382,3.177
+"drag",3.714,3.794
+"dragon",4.938,6.781
+"drama",4.471,5.647
+"draught",3.483,4.103
+"draw",6.029,4.697
+"draw (artistic)",6.143,5.152
+"draw (attract)",6.824,6.206
+"draw (choose)",5.486,4.514
+"draw (tie)",4.909,3.313
+"drawers",5.147,2.912
+"drawing",6.029,4.771
+"dread",2.065,5.548
+"dream",7.406,6.303
+"dreams",6.849,6.667
+"dreary",2.657,2.656
+"dress",6.371,5.629
+"dress (formal)",6.645,5.688
+"dress (put on clothes)",6.212,5.265
+"dress (skirt)",6.0,5.788
+"dressed",6.273,4.364
+"dresser",5.5,4.286
+"drift",4.471,3.515
+"drifter",4.088,3.853
+"drifting",4.5,4.219
+"drill",4.273,4.441
+"drill (practice)",4.485,4.324
+"drill (tool)",4.943,3.629
+"drive",5.774,4.813
+"drive (car)",5.886,5.529
+"drive (motivation)",7.6,6.375
+"drop",3.8,3.606
+"drop (fall)",3.438,4.469
+"drop (rain)",5.086,3.765
+"dropped",3.486,3.8
+"drought",2.353,3.688
+"drown",1.853,4.647
+"drug",4.206,5.886
+"drugged",2.235,4.471
+"drum",5.469,5.419
+"drummer",5.857,5.457
+"drums",6.061,6.172
+"drunk",4.8,5.794
+"dubious",3.29,4.167
+"duck",5.686,4.4
+"duck (bird)",5.788,3.121
+"duck (cricket)",4.815,2.793
+"duck (crouch)",4.514,3.941
+"duet",5.735,4.667
+"duke",5.588,3.546
+"dull",2.694,2.057
+"dumb",2.813,3.546
+"dummy",3.853,3.206
+"dummy (idiot)",2.143,3.229
+"dummy (mannequin)",4.697,3.265
+"dummy (nipple)",5.364,4.0
+"dump",2.941,3.618
+"dune",5.097,4.375
+"dung",3.469,2.818
+"dungeon",2.441,5.206
+"durable",7.0,4.647
+"dusk",5.667,4.471
+"dust",3.771,2.714
+"dustbin",4.125,2.094
+"duster",4.857,2.719
+"dustpan",4.5,2.281
+"dusty",3.424,3.667
+"duty",5.029,3.824
+"duvet",6.516,5.258
+"dwarf",4.452,4.484
+"dwell",4.065,3.484
+"dye",5.25,3.594
+"dying",1.909,5.853
+"dynamite",3.788,7.594
+"dynasty",4.967,5.188
+"eager",6.824,6.656
+"eagle",5.971,5.912
+"ear",5.353,3.471
+"earn",7.177,5.914
+"earphones",5.765,3.97
+"earth",6.229,4.765
+"earthquake",2.171,6.118
+"ease",6.914,4.314
+"easy",6.8,4.914
+"easygoing",7.576,4.563
+"eat",6.529,5.886
+"eatery",5.818,4.273
+"eccentric",6.125,6.5
+"economic",4.581,3.515
+"economy",3.939,4.455
+"ecstasy",7.152,6.971
+"ecstatic",8.412,7.697
+"edge",4.914,5.412
+"edifice",4.941,3.9
+"edit",4.971,3.706
+"edition",5.229,3.943
+"editor",5.129,4.031
+"educate",7.441,5.2
+"education",7.353,5.182
+"eel",4.765,3.559
+"eerie",2.971,5.559
+"efficient",7.794,5.088
+"effort",5.879,5.121
+"egg",5.457,3.371
+"ego",3.031,4.313
+"elaborate",5.914,4.788
+"elated",7.938,6.5
+"elation",7.939,6.515
+"elbow",5.065,3.677
+"elder",5.645,3.724
+"eldest",6.094,4.387
+"electric",6.088,6.5
+"electrician",5.0,3.313
+"electricity",6.086,5.849
+"electronic",6.029,4.939
+"elegant",7.788,6.212
+"elephant",5.938,4.864
+"elevator",5.571,4.0
+"elf",6.091,4.647
+"elite",6.457,5.941
+"elitist",3.588,5.031
+"elk",5.333,3.867
+"elm",5.794,3.882
+"elude",4.375,4.323
+"emancipation",5.035,5.655
+"embarrass",2.353,4.559
+"embarrassment",2.258,4.849
+"embezzle",2.548,4.967
+"embrace",7.943,6.636
+"emerald",6.273,5.767
+"emergency",1.969,6.576
+"emotion",6.152,5.969
+"emotional",4.788,6.364
+"empathy",7.265,5.382
+"emphasis",6.177,5.849
+"emphasize",6.333,5.882
+"empire",5.343,5.943
+"employ",5.912,4.485
+"employee",5.971,3.647
+"employer",4.677,3.677
+"employment",7.143,4.853
+"emporium",5.969,4.531
+"empty",2.969,3.097
+"enact",5.161,3.771
+"encore",6.625,5.719
+"encyclopedia",6.118,4.242
+"end",3.212,4.438
+"ending",3.382,3.647
+"endless",4.727,4.063
+"endure",4.6,4.059
+"engage",6.314,5.788
+"engaged",6.588,5.909
+"engagement",7.094,6.387
+"engaging",7.235,6.412
+"engine",5.882,4.294
+"engineer",6.091,3.844
+"enhance",7.0,5.971
+"enjoy",7.5,6.219
+"enjoyment",8.177,7.471
+"enquire",5.486,4.714
+"enquiry",5.25,3.879
+"enraged",2.171,6.686
+"ensure",6.114,3.765
+"entail",4.906,4.125
+"enter",5.857,4.794
+"enterprise",6.083,4.559
+"enthral",6.071,6.63
+"enthusiasm",8.0,6.912
+"enthusiastic",8.314,7.882
+"entitle",5.387,4.364
+"entrepreneur",6.672,5.53
+"entry",6.212,4.594
+"envelope",5.152,2.941
+"epidemic",1.853,6.294
+"episode",5.294,4.515
+"episodic",4.484,4.552
+"equal",6.219,4.364
+"equality",8.242,6.406
+"equipment",5.314,3.853
+"erase",4.065,3.469
+"erode",3.371,3.6
+"eroded",2.971,4.125
+"erotic",7.182,7.879
+"errand",5.097,3.29
+"error",2.71,4.5
+"eruption",3.257,7.2
+"escape",5.677,5.844
+"escaped",5.576,5.813
+"escapee",3.824,6.177
+"escort",5.059,4.543
+"essence",6.091,5.667
+"estate",5.147,4.029
+"estimate",4.941,2.97
+"ethnic",5.031,4.807
+"euphoria",8.313,7.818
+"evaluate",5.2,4.429
+"evangelist",4.138,4.25
+"even",5.853,3.429
+"even (odd)",5.882,3.265
+"even (still)",5.063,3.486
+"evening",6.029,4.914
+"event",6.279,5.5
+"ever",5.25,4.546
+"every",5.971,4.182
+"everything",6.714,5.735
+"evidence",6.061,4.515
+"evil",1.514,5.559
+"evoke",5.774,5.548
+"exact",5.971,3.882
+"exam",3.206,4.853
+"examination",3.471,5.618
+"excel",6.909,5.909
+"excellence",8.457,6.657
+"excellent",8.563,6.625
+"excited",8.143,7.882
+"excitement",8.294,7.697
+"exciting",8.0,7.606
+"exclaim",6.0,6.774
+"exclude",2.576,3.688
+"exclusion",2.571,4.029
+"excrement",2.667,4.061
+"excuse",3.636,4.25
+"execute",2.088,5.455
+"execute (accomplish)",7.086,5.571
+"execute (kill)",1.485,5.606
+"execution",2.057,5.514
+"executioner",1.943,6.091
+"exercise",6.706,6.265
+"exert",4.771,5.618
+"exertion",4.625,6.0
+"exhaust",3.697,4.125
+"exhausted",2.714,3.4
+"exhaustion",2.441,3.647
+"exhibit",5.879,4.706
+"exist",6.314,5.063
+"existence",7.057,5.912
+"expand",6.125,4.906
+"expanse",6.065,4.455
+"expedition",6.571,6.571
+"expel",3.485,4.647
+"expensive",3.457,6.059
+"experiment",5.647,5.625
+"expert",7.531,6.226
+"explain",6.171,4.294
+"exploration",6.941,7.0
+"explore",7.286,7.424
+"explorer",6.606,6.212
+"export",5.242,4.0
+"express",6.171,5.457
+"expression",6.313,5.406
+"exquisite",7.941,5.971
+"exterminate",2.382,5.774
+"extravagant",6.324,6.441
+"extreme",4.594,6.781
+"eye",5.629,3.886
+"eyebrows",5.353,3.546
+"eyelashes",6.364,5.063
+"eyes",6.294,5.441
+"fabric",5.6,3.886
+"fabricate",4.424,4.636
+"fabrication",3.969,4.382
+"fabulous",8.029,6.636
+"face",5.677,5.125
+"Facebook",4.857,4.971
+"facility",5.629,3.657
+"fact",6.576,4.576
+"faction",4.893,4.379
+"factory",4.412,3.206
+"fade",3.879,3.364
+"faded",3.788,3.75
+"faeces",2.429,3.029
+"fail",2.094,4.581
+"failure",1.722,3.971
+"faint",3.191,4.159
+"faint (colllapse)",2.941,4.882
+"faint (weak)",3.0,3.765
+"fair",7.118,4.406
+"fair (exhibition)",6.086,5.324
+"fair (honest)",7.735,4.606
+"fair (light)",6.0,4.2
+"fair (weather)",6.324,4.324
+"fairy",6.712,5.561
+"faith",6.636,4.406
+"faithful",7.8,5.543
+"fake",2.094,3.375
+"falcon",5.588,4.515
+"fall",3.177,4.118
+"fall (drop)",3.667,3.765
+"fall (season)",6.063,4.125
+"fallacy",3.571,4.333
+"FALSE",2.941,4.636
+"falter",3.387,4.467
+"fame",6.0,5.844
+"family",7.375,4.839
+"famous",5.879,6.303
+"fanciful",6.125,5.516
+"fans",6.206,5.086
+"fans (air)",5.515,3.727
+"fans (sports)",5.4,4.697
+"fantastic",8.257,7.03
+"fantasy",7.143,7.324
+"fare",4.559,3.912
+"fare (charge)",3.75,3.25
+"fare (food)",5.807,4.423
+"farewell",3.909,3.647
+"farm",5.968,3.875
+"farmer",5.6,3.161
+"fart",3.528,4.0
+"fascinating",7.844,6.938
+"fashion",6.677,6.324
+"fast",6.8,6.4
+"fast (quick)",6.273,6.091
+"fast (starve)",3.121,3.571
+"fat",2.5,4.029
+"fatal",1.353,5.629
+"fate",5.324,5.5
+"father",6.657,4.667
+"father (dad)",6.909,4.515
+"father (priest)",4.743,2.882
+"fatigue",2.656,2.781
+"fault",2.853,3.588
+"favour",6.849,4.688
+"fear",2.559,5.171
+"fearful",2.364,6.323
+"feat",5.714,4.267
+"feature",5.686,4.057
+"feeble",2.8,3.4
+"feet",4.803,3.206
+"feet (body)",5.182,3.469
+"feet (length)",5.177,3.471
+"feline",6.375,5.286
+"fence",4.719,3.742
+"ferret",4.969,4.469
+"ferry",5.424,4.212
+"festival",7.429,7.206
+"festive",7.514,6.906
+"feudal",2.857,4.8
+"feudalism",3.28,4.333
+"fever",2.576,5.344
+"few",4.5,2.714
+"fiber",5.613,3.387
+"fibre",5.152,3.529
+"fiction",5.697,4.647
+"fictitious",4.367,5.0
+"fiddle",5.314,5.088
+"fiddle (adjust)",4.781,4.656
+"fiddle (violin)",5.794,4.818
+"fiddler",5.206,5.177
+"field",5.375,3.697
+"fierce",4.229,6.091
+"fight",2.781,6.625
+"fighter",4.206,6.212
+"fighting",2.657,5.6
+"figment",5.065,4.065
+"figure",5.441,4.455
+"figure (body shape)",5.606,5.677
+"figure (graph)",4.714,2.677
+"figure (number)",4.807,3.226
+"figure (reckon)",5.091,3.455
+"file",5.212,3.031
+"file (record)",4.794,3.063
+"file (tool)",5.0,2.871
+"fill",5.857,3.8
+"filling",5.469,3.875
+"film",6.471,6.061
+"filter",4.97,3.061
+"filth",2.471,5.353
+"filthy",2.714,5.088
+"finance",4.636,4.059
+"financial",5.114,4.118
+"finger",5.2,4.939
+"fingers",5.206,3.914
+"finish",6.657,6.086
+"fire",3.849,7.548
+"fire (employment)",2.257,5.714
+"fire (flames)",4.029,6.571
+"fire (gun)",3.063,5.353
+"fireman",6.765,5.844
+"fireplace",6.4,4.353
+"fireworks",7.273,7.313
+"firm",5.455,4.606
+"first",6.829,5.515
+"fish",5.375,3.727
+"fisherman",5.543,3.471
+"fist",3.394,5.333
+"fit",7.177,5.943
+"fit (convulsion)",2.485,4.758
+"fit (healthy)",8.235,6.97
+"fit (suitable)",6.125,4.625
+"fizzy",5.242,5.767
+"flab",3.114,3.0
+"flabby",2.813,3.344
+"flap",4.629,3.581
+"flask",5.345,4.103
+"flatulence",3.094,3.733
+"flatulent",3.156,3.581
+"flea",3.469,2.656
+"flee",3.333,4.969
+"fleet",4.714,3.824
+"flesh",4.818,5.818
+"flick",4.697,4.758
+"flick (movement)",5.0,6.0
+"flick (movie)",6.5,5.121
+"flicker",5.265,4.765
+"flight",5.943,5.886
+"flint",4.936,3.345
+"flirt",6.853,7.571
+"flirty",6.657,7.2
+"float",6.125,4.0
+"flood",2.829,5.457
+"florist",6.515,4.5
+"flour",5.194,3.156
+"flourish",7.543,6.5
+"flow",5.75,4.057
+"flower",7.688,5.273
+"fluent",7.147,5.794
+"fluid",5.177,4.5
+"flute",5.871,4.636
+"flutter",6.088,5.563
+"fly",5.406,5.406
+"fly (insect)",4.091,2.971
+"fly (through air)",6.677,6.594
+"foam",5.333,4.839
+"fodder",4.571,3.536
+"foggy",4.094,3.813
+"foible",4.467,5.067
+"foil",4.727,3.471
+"foil (metal)",5.03,3.371
+"foil (prevent)",3.794,4.424
+"fold",4.875,3.323
+"folder",5.229,2.939
+"folk",5.794,4.0
+"follow",4.879,3.906
+"folly",4.357,4.138
+"fond",6.8,5.114
+"food",7.606,6.735
+"fool",3.0,4.594
+"foolish",2.636,5.0
+"foot",5.03,3.758
+"foot (body)",5.324,2.765
+"foot (length)",4.939,3.486
+"football",4.833,3.807
+"forage",5.5,4.655
+"force",3.912,5.457
+"forceful",2.886,5.912
+"ford",5.031,3.281
+"forehead",5.257,3.382
+"foreign",5.424,5.091
+"foreigner",5.188,4.697
+"forest",6.452,5.188
+"forge",4.969,4.781
+"forget",3.529,3.429
+"forgetful",3.559,3.229
+"fork",5.212,3.53
+"fork (cutlery)",5.441,3.177
+"fork (road)",4.875,3.909
+"form",5.177,3.529
+"formation",5.625,4.2
+"former",4.438,3.125
+"fort",5.714,5.029
+"fortress",5.394,5.281
+"fortuitous",6.783,5.583
+"fortunate",7.765,5.0
+"fortune",7.657,6.714
+"forty",4.788,3.677
+"forum",5.303,3.059
+"fought",3.206,5.514
+"foul",2.758,4.094
+"foul (disgusting)",1.571,3.771
+"foul (penalty)",2.774,3.625
+"fountain",6.2,5.177
+"fowl",4.088,3.75
+"fox",5.029,3.968
+"foxes",5.375,5.0
+"foxy",6.406,6.516
+"fragrance",6.794,5.571
+"fragrant",7.061,5.576
+"frail",2.706,3.061
+"frame",5.118,3.5
+"franchise",5.147,3.941
+"frank",5.152,3.516
+"frantic",3.529,5.771
+"fraud",2.257,5.152
+"freak",3.03,5.933
+"freaky",3.656,5.879
+"freckle",5.618,4.618
+"free",8.029,6.886
+"freed",7.818,6.156
+"freedom",8.559,7.2
+"freeze",3.818,3.939
+"fresh",6.909,6.235
+"friction",3.829,5.143
+"fridge",5.629,3.771
+"friend",8.242,6.788
+"friendly",8.088,6.677
+"friendship",8.486,7.088
+"fright",2.938,6.563
+"frightened",2.281,6.226
+"frightening",2.419,6.033
+"frigid",2.75,3.625
+"frock",5.394,5.032
+"frog",5.719,4.129
+"froth",4.941,5.032
+"frown",2.971,3.971
+"frozen",3.914,4.457
+"frugal",4.357,3.731
+"frustrate",2.441,5.686
+"frustrated",2.576,4.559
+"frustration",2.4,5.114
+"fuck",3.219,7.188
+"fuck (exclamation)",3.735,7.088
+"fuck (sex)",6.971,8.059
+"fucker",3.03,6.281
+"fucks",4.469,7.0
+"fuel",5.514,4.057
+"full",6.206,4.485
+"fun",8.441,7.091
+"function",5.765,3.667
+"fund",6.257,4.912
+"funeral",2.206,3.794
+"fungal",2.943,2.971
+"fungus",3.382,2.697
+"funky",6.6,6.441
+"funny",8.057,7.371
+"fur",5.344,4.121
+"furious",1.794,6.429
+"furniture",5.5,3.314
+"furry",5.807,5.118
+"fury",2.429,5.794
+"fuse",5.0,4.556
+"fusion",5.813,5.818
+"fuss",3.265,4.265
+"futile",2.765,4.324
+"future",6.606,6.594
+"gadget",6.455,5.758
+"gag",2.912,5.273
+"gag (choker)",3.143,4.257
+"gag (joke)",6.441,5.333
+"gaiety",7.115,5.115
+"gain",6.531,4.788
+"gala",5.735,4.057
+"galaxy",6.774,6.281
+"gale",4.147,4.667
+"gallant",6.633,5.414
+"galleon",5.44,3.667
+"gallery",6.091,3.844
+"galley",5.074,3.577
+"game",5.559,5.636
+"game (animal)",5.235,4.364
+"game (sport)",6.0,4.563
+"garbage",2.941,2.853
+"garden",6.818,5.727
+"gardener",5.571,3.514
+"gardens",6.4,4.788
+"garlic",5.625,4.563
+"garment",5.75,4.032
+"garter",5.281,5.172
+"gash",3.118,5.212
+"gasp",4.029,6.171
+"gastric",4.156,3.258
+"gate",5.029,3.457
+"gather",5.818,3.912
+"gaunt",3.433,4.03
+"gay",5.771,4.429
+"gay (homosexual)",5.343,4.771
+"gay (joyous)",8.156,6.364
+"gaze",6.118,4.882
+"gazelle",5.853,5.531
+"gear",5.219,4.177
+"gem",7.118,5.629
+"gender",5.118,4.667
+"general",5.057,3.286
+"general (common)",5.061,3.265
+"general (military)",4.765,4.943
+"generation",5.515,4.813
+"generous",7.571,6.143
+"genes",6.156,4.125
+"genius",8.03,7.406
+"genocide",1.125,6.219
+"gentle",7.212,5.147
+"gentleman",6.875,5.375
+"geologist",5.515,2.758
+"geology",5.059,3.0
+"gerbil",5.406,3.781
+"germinate",5.656,3.576
+"germs",2.5,4.273
+"gesture",5.879,5.094
+"ghastly",2.294,4.412
+"ghetto",2.853,4.829
+"ghost",3.853,5.364
+"ghoul",3.588,4.727
+"giant",5.2,5.531
+"gift",7.594,6.129
+"giggle",7.343,6.943
+"gin",5.457,5.714
+"gingerbread",7.03,5.061
+"giraffe",5.758,4.829
+"girdle",4.438,3.742
+"girl",6.5,5.394
+"girls",6.324,5.971
+"girly",5.8,4.941
+"gist",5.667,3.559
+"give",7.063,4.625
+"glacial",5.194,5.548
+"glacier",5.286,5.059
+"glad",7.939,5.813
+"glamorous",6.469,6.788
+"glamour",6.152,5.807
+"glance",5.733,4.6
+"glanced",5.059,4.265
+"glass",5.303,4.818
+"glasses",5.588,3.824
+"glasses (drinks)",5.647,4.714
+"glasses (eye)",5.5,3.333
+"glee",7.618,6.242
+"glimpse",5.606,4.382
+"glitter",6.629,5.857
+"gloat",2.323,3.613
+"global",6.286,5.576
+"globe",6.438,4.706
+"gloom",2.818,2.882
+"gloomy",2.688,2.936
+"glorious",8.371,7.057
+"glory",7.606,6.5
+"glove",5.333,4.065
+"gloves",5.529,3.235
+"glow",7.4,6.059
+"glowing",6.971,6.424
+"glue",5.257,3.147
+"goal",6.857,5.594
+"goat",5.344,3.807
+"goblet",5.03,4.657
+"goblin",3.114,4.2
+"god",5.485,4.563
+"goddess",7.8,6.229
+"gods",6.118,5.152
+"goggles",5.344,3.788
+"gold",7.429,6.471
+"golden",7.441,5.8
+"goldfish",5.719,3.438
+"golf",5.059,3.849
+"golfer",5.229,3.471
+"good",8.152,5.853
+"goodbye",3.2,3.829
+"goodness",8.281,6.344
+"goofy",5.5,4.912
+"goose",5.4,3.686
+"gore",2.719,6.161
+"gorge",4.5,4.788
+"gorge (canyon)",5.118,5.406
+"gorge (overeat)",2.879,4.667
+"gorgeous",8.086,7.371
+"gorilla",5.515,4.29
+"gossip",3.588,5.571
+"gothic",4.265,4.719
+"govern",4.939,4.394
+"government",3.438,3.849
+"grab",3.667,5.387
+"grace",7.324,4.686
+"graceful",7.714,5.057
+"grade",6.091,4.625
+"grade (mark)",5.177,4.147
+"grade (slope)",4.912,3.257
+"gradual",5.273,3.333
+"graduate",7.743,6.177
+"graduation",7.771,6.394
+"grain",5.294,3.324
+"grain (sand)",5.294,3.486
+"grain (wheat)",5.849,2.394
+"grammar",5.343,3.114
+"grampa",6.971,4.0
+"grandfather",6.844,4.177
+"grandma",7.382,3.794
+"grandmother",7.25,4.229
+"grandpa",6.742,4.031
+"granite",5.063,3.061
+"granny",7.029,3.5
+"grape",5.933,4.5
+"grapes",6.0,4.441
+"graph",4.969,2.853
+"graphic",4.771,4.829
+"grasp",5.088,5.235
+"grass",6.0,3.813
+"grasshopper",5.182,3.886
+"grateful",7.182,5.059
+"gratitude",7.853,5.429
+"grave",2.424,4.688
+"grave (cemetary)",2.667,3.706
+"grave (serious)",2.629,4.559
+"gravel",4.656,3.194
+"gravity",5.906,5.032
+"grease",3.588,3.0
+"great",8.229,6.212
+"greed",2.343,4.485
+"greedy",2.563,4.5
+"green",6.065,5.156
+"green (colour)",5.886,4.588
+"green (environmental)",7.114,4.394
+"green (naive)",3.968,3.839
+"greet",6.882,5.265
+"grenade",2.412,5.343
+"grey",3.971,2.303
+"griddle",5.103,3.5
+"grief",1.941,4.875
+"grieve",2.2,4.059
+"grim",2.286,3.8
+"grime",2.485,3.194
+"grin",7.147,5.829
+"grind",4.121,4.771
+"gripe",3.5,3.966
+"groom",6.294,4.719
+"groom (bride)",7.0,5.583
+"groom (look after)",7.0,5.0
+"gross",2.706,3.706
+"grotesque",1.818,5.313
+"ground",5.419,3.061
+"grow",6.938,5.484
+"growl",3.206,5.371
+"guard",5.0,5.273
+"guest",5.758,4.938
+"guide",6.235,4.182
+"guided",6.412,4.088
+"guilt",2.294,4.625
+"guilty",2.294,5.563
+"guitar",6.548,5.548
+"gullet",4.269,3.654
+"gullible",3.188,3.849
+"gun",2.8,5.571
+"gym",5.433,5.212
+"gymnast",5.714,5.471
+"gymnastics",6.229,5.406
+"habit",4.712,3.438
+"habit (nun)",4.667,3.281
+"habit (smoking)",2.061,3.697
+"habituate",5.067,3.483
+"hackney",4.897,3.75
+"hair",5.688,4.938
+"hairdryer",5.235,3.206
+"half",4.657,3.629
+"hall",5.103,2.867
+"hallucination",3.706,5.059
+"hallway",5.118,2.4
+"ham",5.257,3.636
+"hamlet",5.242,4.097
+"hammer",4.629,4.829
+"hammered",3.938,5.546
+"hammered (drunk)",3.765,5.829
+"hammered (nail)",4.412,4.457
+"hammock",5.758,4.152
+"hamster",5.912,3.5
+"hand",5.829,3.794
+"handbag",5.727,4.485
+"handful",5.147,4.353
+"handicapped",3.057,3.882
+"handkerchief",5.094,3.031
+"handle",5.303,3.412
+"handler",4.765,3.546
+"hands",6.032,5.258
+"handsome",7.657,6.914
+"handy",6.849,4.697
+"hang",3.939,4.212
+"hanged",1.8,5.152
+"hankering",4.516,4.267
+"hanky",4.758,3.177
+"haphazard",2.931,4.586
+"happily",8.235,6.771
+"happiness",8.571,6.97
+"happy",8.242,6.938
+"harbour",5.5,3.118
+"hard",3.727,5.0
+"hard (not easy)",3.229,4.257
+"hard (not soft)",4.294,5.121
+"hardship",2.061,4.303
+"harm",1.794,4.813
+"harmful",2.257,4.765
+"harmonica",6.059,4.088
+"harmony",7.849,5.406
+"harness",5.031,5.313
+"harp",6.182,4.716
+"harp (instrument)",6.114,4.061
+"harp (pick on)",4.606,4.849
+"harpsichord",5.818,5.391
+"harsh",2.543,4.857
+"harvest",6.531,4.933
+"hat",5.455,3.156
+"hatch",5.118,3.882
+"hate",1.618,5.147
+"hatred",1.781,5.727
+"have",6.059,4.438
+"haven",7.771,4.941
+"hawk",5.344,5.576
+"hawk (bird)",5.235,5.5
+"hawk (sell)",4.7,4.031
+"hay",5.273,2.758
+"hazard",2.5,5.206
+"haze",4.265,4.147
+"head",5.971,4.343
+"head (body)",5.912,4.824
+"head (leader)",6.657,5.235
+"head (semen)",5.129,5.788
+"headache",2.571,3.257
+"headlights",5.406,3.424
+"headphones",6.118,5.0
+"headquarters",5.486,4.844
+"heal",7.647,4.088
+"health",7.394,5.406
+"healthy",8.088,5.743
+"hear",6.088,4.375
+"heard",5.438,4.1
+"hearing",6.485,4.636
+"hearing (court)",3.486,3.571
+"hearing (ear)",6.382,4.606
+"heart",7.581,6.258
+"hearth",5.967,4.035
+"heater",6.152,4.424
+"heaven",7.457,6.219
+"heavy",3.758,4.844
+"hedgehog",5.968,4.667
+"heel",5.143,3.514
+"heir",5.886,5.286
+"helicopter",5.546,5.303
+"hell",1.343,5.6
+"help",5.727,4.563
+"helpful",7.849,5.303
+"helpless",2.273,4.147
+"hen",5.559,3.455
+"hen (chicken)",5.629,3.588
+"hen (woman)",5.438,4.546
+"henchman",3.594,5.333
+"herb",5.6,3.882
+"herbal",5.906,4.152
+"herd",4.97,3.97
+"heredity",5.219,4.367
+"hernia",2.618,4.621
+"hero",8.286,7.171
+"heroin",2.677,5.118
+"heroine",6.088,6.212
+"heroism",7.788,6.849
+"herring",5.086,3.147
+"hesitant",3.546,3.839
+"hesitate",3.657,3.412
+"hesitation",3.294,4.25
+"hidden",4.156,4.029
+"hide",4.313,4.063
+"hideaway",4.618,4.714
+"hierarchy",3.735,5.118
+"high",6.515,5.879
+"highway",4.939,3.824
+"hilarious",8.086,7.229
+"hill",5.438,4.129
+"hinder",3.563,3.697
+"hint",5.794,4.4
+"hippie",5.167,4.967
+"hippo",5.257,4.242
+"hippopotamus",5.677,4.882
+"historical",5.514,3.714
+"history",5.818,3.849
+"hit",2.882,5.371
+"hit (beat on)",2.824,4.879
+"hit (music)",6.813,5.657
+"hobble",3.636,3.424
+"hockey",5.742,4.548
+"hog",4.412,3.057
+"hold",5.594,4.344
+"hold (grasp)",5.294,4.765
+"hold (store)",5.714,3.086
+"holiday",7.742,6.909
+"holidays",7.938,7.303
+"hollow",3.727,3.303
+"holy",5.212,4.844
+"home",7.333,5.129
+"homicide",1.529,5.8
+"honest",7.735,5.559
+"honesty",8.324,5.719
+"honey",6.455,5.206
+"honeycomb",6.657,5.4
+"honeymoon",7.781,6.424
+"honour",7.853,6.471
+"hood",4.971,3.281
+"hooded",3.912,3.97
+"hoof",5.121,3.313
+"hook",4.371,3.771
+"hooker",2.485,5.788
+"hooker (prostitute)",2.606,5.438
+"hooker (rugby)",5.033,3.533
+"hooves",4.97,3.686
+"hope",8.0,6.849
+"hopeful",7.529,6.143
+"horn",4.857,4.879
+"horrible",1.688,4.742
+"horrid",1.943,4.057
+"horror",2.625,6.212
+"horse",6.065,4.871
+"hospital",3.829,4.743
+"host",6.125,4.424
+"hostage",1.8,5.714
+"hostess",5.882,5.086
+"hostile",2.273,5.677
+"hotel",5.909,5.281
+"hound",5.029,4.229
+"hound (dog)",5.333,5.152
+"hound (persist)",3.265,4.727
+"hour",5.257,3.875
+"house",6.129,4.355
+"hover",5.031,4.618
+"hovercraft",5.758,5.6
+"hug",8.206,6.364
+"hull",5.03,3.0
+"human",6.433,5.633
+"humane",7.156,4.853
+"humanitarian",7.188,4.485
+"humanity",6.939,5.029
+"humble",6.829,4.2
+"humiliate",1.71,4.455
+"humiliated",1.912,3.853
+"humiliation",2.086,4.97
+"hummingbird",6.559,4.382
+"humorous",8.061,6.875
+"humour",8.0,6.8
+"hurdle",4.229,4.546
+"hurricane",2.441,6.344
+"hurry",3.853,5.206
+"hurt",2.229,4.647
+"husband",6.677,5.588
+"hush",4.629,3.529
+"hydrant",5.029,3.576
+"hymn",5.088,3.0
+"hypothesis",5.514,4.0
+"ice",4.313,5.212
+"iceberg",4.382,5.029
+"icing",6.097,5.281
+"idea",7.559,5.912
+"ideal",7.387,5.824
+"identity",6.182,5.531
+"idiot",2.486,4.344
+"idiotic",2.556,4.824
+"idle",3.387,3.219
+"idol",6.281,5.767
+"igloo",5.788,4.781
+"ignorant",2.125,4.656
+"ignore",2.765,3.677
+"ill",2.147,3.879
+"illness",2.281,3.469
+"illusion",4.743,6.0
+"illustration",6.029,4.546
+"image",5.485,4.788
+"imagination",7.853,7.314
+"imaginative",7.529,6.824
+"imagine",7.657,7.059
+"imam",4.444,3.857
+"immature",3.057,3.857
+"immense",7.0,6.75
+"immoral",2.235,4.029
+"immune",6.853,4.094
+"immunity",6.485,4.571
+"impact",4.688,5.516
+"impair",2.758,3.618
+"impaired",2.406,3.531
+"import",5.088,3.469
+"important",6.438,5.936
+"imported",5.121,3.818
+"impose",3.129,4.75
+"imposing",2.853,4.912
+"impossible",2.171,4.086
+"impotent",3.138,3.724
+"impress",7.147,6.143
+"impression",5.571,4.909
+"impressionism",5.71,4.345
+"impressive",7.857,7.171
+"impropriety",3.2,3.962
+"improve",6.941,5.429
+"improvement",7.647,5.829
+"impulse",5.546,6.636
+"impulsive",4.886,7.394
+"inane",3.556,3.522
+"incentive",7.0,6.188
+"incest",1.441,3.849
+"inch",5.171,3.677
+"incident",3.636,4.719
+"incompetent",2.353,3.441
+"incredible",8.344,7.758
+"indentify",5.226,4.143
+"independence",8.03,7.469
+"independent",7.697,6.939
+"index",4.807,3.156
+"indifferent",4.314,2.824
+"indoor",5.242,3.882
+"induce",4.647,5.152
+"industrial",4.455,3.849
+"industry",4.6,3.886
+"inebriated",3.148,4.033
+"inefficient",2.771,3.086
+"infant",6.636,4.333
+"infatuation",5.323,6.355
+"infect",2.406,4.469
+"infection",1.971,4.471
+"infectious",2.618,5.879
+"inferior",2.455,3.546
+"infinite",6.382,5.618
+"infinity",7.0,6.571
+"infirm",3.846,3.846
+"infirmary",4.625,4.875
+"inflame",3.886,5.353
+"infringe",3.636,4.094
+"ingratitude",2.156,4.0
+"inhabitant",5.371,3.912
+"injury",2.394,5.091
+"ink",5.355,4.161
+"inkling",5.636,4.303
+"inn",5.818,3.286
+"innate",5.0,4.364
+"innocent",7.314,4.559
+"input",5.967,4.759
+"insane",2.457,5.444
+"insanity",2.303,6.219
+"insect",4.091,3.647
+"insecticide",3.061,3.758
+"insecure",2.333,3.909
+"insecurity",2.441,3.629
+"insincere",2.355,4.906
+"insolent",2.933,4.679
+"inspect",5.343,4.171
+"inspection",3.971,4.912
+"inspector",4.735,4.647
+"inspiration",7.971,7.735
+"inspire",8.212,7.645
+"inspired",7.879,6.438
+"install",5.333,4.0
+"installed",5.857,3.943
+"instance",5.485,3.375
+"instant",6.161,5.355
+"instinct",6.714,5.686
+"institution",4.371,3.727
+"instructor",6.061,4.969
+"instrument",6.2,4.818
+"insufficient",2.97,3.156
+"insult",2.576,5.143
+"insulting",2.343,5.242
+"insurance",5.121,3.576
+"intellect",7.324,6.303
+"intellectual",7.882,6.743
+"intelligence",8.0,6.636
+"intelligent",7.971,6.559
+"intend",5.455,3.828
+"intense",5.5,7.029
+"intercontinental",5.647,5.353
+"intercourse",7.152,7.636
+"interest",7.029,5.886
+"interest (attention)",7.294,6.286
+"interest (monetary)",5.364,4.061
+"interesting",7.829,6.971
+"interim",4.741,3.074
+"interview",4.909,4.849
+"intimate",7.206,6.588
+"introduce",6.543,5.563
+"introduction",5.455,4.091
+"intruder",2.0,4.735
+"invader",2.697,5.647
+"inventor",7.156,5.807
+"invest",6.371,4.824
+"investigation",4.235,5.219
+"investment",6.324,4.471
+"invoice",4.424,3.294
+"iron",4.971,3.265
+"iron (metal)",5.167,3.1
+"iron (press)",4.857,2.912
+"ironing",4.343,2.219
+"irony",4.647,4.242
+"irresistible",7.546,7.485
+"irritate",2.743,4.914
+"irritating",2.344,5.258
+"irritation",2.581,5.194
+"island",6.485,5.438
+"islander",5.469,4.412
+"isle",5.559,3.303
+"issue",3.677,4.206
+"issue (distribute)",5.6,3.714
+"issue (topic)",4.879,4.849
+"itchy",3.03,5.531
+"item",5.143,3.212
+"ivory",4.774,4.581
+"jackal",4.219,4.6
+"jacket",5.343,4.412
+"jacuzzi",6.714,6.286
+"jaguar",5.909,6.5
+"jail",1.941,5.829
+"jailer",2.909,3.879
+"jam",5.531,3.576
+"jam (preserve)",5.912,3.576
+"jam (traffic)",3.057,4.286
+"jargon",3.774,3.742
+"jazz",6.5,5.813
+"jealous",2.294,5.529
+"jealousy",2.2,5.529
+"jeans",5.406,4.818
+"jeep",5.413,4.308
+"jelly",6.273,5.088
+"jellyfish",4.353,5.212
+"jeopardy",2.686,6.063
+"jet",5.563,5.636
+"jewel",7.143,6.5
+"jewellery",6.364,5.5
+"jewels",6.914,5.743
+"jigsaw",5.548,3.323
+"job",6.177,4.941
+"jockey",5.429,3.909
+"jog",6.121,4.438
+"jogging",6.242,4.813
+"joiner",5.364,3.121
+"joint",5.355,5.0
+"joint (elbow)",5.029,3.424
+"joint (meat)",5.424,4.697
+"joke",7.706,6.765
+"jolly",7.765,5.886
+"journal",5.618,4.182
+"joy",8.061,6.941
+"joyful",7.971,6.333
+"jubilant",7.645,7.156
+"judge",3.514,4.6
+"judge (courtroom)",4.818,4.969
+"judge (evaluate)",4.559,5.088
+"jug",4.97,3.794
+"juggle",5.625,4.939
+"juggler",5.697,3.879
+"jumble",3.75,3.889
+"jumper",5.533,4.097
+"jumper (athlete)",5.909,5.353
+"jumper (sweater)",6.0,3.636
+"jungle",5.563,5.788
+"junk",2.735,3.242
+"jury",4.618,4.606
+"justice",7.514,6.143
+"justify",5.375,4.147
+"kangaroo",6.438,5.844
+"keen",6.903,5.909
+"keg",4.971,4.242
+"ketchup",5.394,4.088
+"key",6.0,4.206
+"key (crucial)",6.677,5.0
+"key (keyboard)",5.471,3.382
+"key (lock)",5.514,4.188
+"key (musical)",6.382,4.909
+"keyboard",5.281,3.844
+"keys",5.6,3.2
+"kick",3.182,5.71
+"kidnap",1.515,5.364
+"kidnapped",1.688,5.706
+"kidney",5.543,3.371
+"kids",6.909,5.394
+"kids (children)",6.765,4.457
+"kids (goats)",5.171,3.515
+"kill",1.486,5.086
+"killed",1.743,5.029
+"killer",1.303,6.303
+"kilt",5.686,4.853
+"kin",6.469,4.618
+"kind",7.758,5.531
+"kind (nice)",8.0,5.697
+"kind (type)",5.758,3.758
+"king",6.143,5.706
+"kingdom",5.818,5.818
+"kinky",6.219,7.531
+"kipper",5.133,2.75
+"kiss",7.914,8.0
+"kissing",7.606,7.727
+"kite",6.118,5.057
+"kite (bird)",5.794,4.094
+"kite (toy)",6.794,5.235
+"kitten",6.912,5.147
+"kiwi",6.029,4.686
+"kiwi (bird)",5.485,3.6
+"kiwi (fruit)",6.057,4.857
+"kiwi (New Zealander)",5.742,5.063
+"kneel",5.147,4.455
+"knife",3.364,5.813
+"knifed",1.588,5.333
+"knight",5.909,5.424
+"knit",5.576,2.559
+"knock",4.833,4.875
+"knot",4.6,3.343
+"knots",4.177,3.424
+"knots (rope)",4.546,3.969
+"knots (speed)",5.333,4.25
+"know",6.594,5.129
+"knowledge",8.156,7.129
+"knuckle",4.571,4.059
+"knuckles",4.394,3.879
+"koala",6.936,5.844
+"label",4.6,3.714
+"lace",5.829,4.879
+"laced",5.118,5.457
+"laces",5.171,4.029
+"lacking",2.625,2.875
+"lad",5.029,4.543
+"ladder",5.515,3.412
+"ladies",6.406,5.735
+"lady",6.571,5.382
+"ladybird",6.714,4.2
+"lager",5.813,5.0
+"lagoon",6.061,5.697
+"lake",6.333,4.303
+"lamb",6.2,4.485
+"lamp",5.424,3.294
+"lance",4.2,4.433
+"land",5.939,3.922
+"landing",5.471,4.029
+"landing (plane)",5.879,4.546
+"landing (stairs)",5.147,3.294
+"landscape",6.364,5.03
+"lane",5.2,3.743
+"language",6.71,4.938
+"lantern",6.057,4.875
+"lapel",5.214,2.929
+"large",6.031,5.75
+"lark",5.032,3.828
+"lark (bird)",6.438,3.8
+"lark (fun)",7.313,5.938
+"last",3.938,3.29
+"latent",4.414,2.867
+"laugh",8.412,7.471
+"laughter",8.219,7.375
+"launch",6.061,5.516
+"lavish",6.813,6.688
+"law",5.406,3.6
+"lawn",5.387,2.968
+"lawsuit",3.118,4.543
+"lawyer",5.212,4.333
+"lazy",3.029,2.939
+"lead",5.686,4.25
+"lead (direct)",5.706,4.941
+"lead (heavy metal)",4.371,3.2
+"lead (leash)",4.758,4.091
+"leader",6.824,6.057
+"leaf",5.735,3.543
+"leaflet",5.063,3.441
+"league",5.429,3.844
+"lean",5.571,4.257
+"lean (skinny)",5.212,4.758
+"lean (tilt)",4.735,3.647
+"learn",7.514,6.0
+"learning",7.727,5.645
+"least",3.514,2.8
+"leather",5.206,4.677
+"leaves",5.441,3.943
+"lecture",4.235,2.97
+"lecturer",5.677,3.657
+"ledge",4.485,3.531
+"leg",5.371,4.5
+"leg (component)",5.645,3.438
+"leg (limb)",5.559,4.371
+"legal",5.029,3.849
+"legend",7.618,5.794
+"legend (key)",5.379,3.482
+"legend (tale)",6.943,6.086
+"leggings",4.97,3.849
+"legion",5.0,5.25
+"legislation",4.576,3.121
+"legislator",4.094,3.313
+"legs",5.656,5.5
+"leisure",7.235,5.765
+"lemon",5.5,4.966
+"lemonade",6.419,4.688
+"lend",5.0,3.906
+"length",5.258,4.032
+"leopard",5.636,5.75
+"leprosy",2.353,3.645
+"lesbian",5.486,6.059
+"lesson",5.771,5.114
+"letter",5.8,4.686
+"letter (alphabet)",5.485,2.576
+"letter (correspondence)",5.618,4.5
+"letters",5.529,4.061
+"letters (alphabet)",5.303,3.515
+"letters (correspondence)",5.576,4.057
+"lettuce",5.486,2.556
+"liar",2.063,5.424
+"liberty",7.273,5.853
+"librarian",5.8,3.688
+"library",5.844,3.625
+"lice",2.3,3.742
+"lid",5.177,2.677
+"lie",2.333,5.606
+"lie (position)",5.543,3.857
+"lie (untruth)",2.059,4.647
+"lies",2.194,5.226
+"lies (position)",4.886,3.941
+"lies (untruths)",1.788,4.936
+"life",7.303,6.735
+"lift",5.571,4.514
+"lift (elevator)",5.313,3.531
+"lift (raise)",6.0,4.143
+"light",7.188,5.656
+"light (brightness)",7.457,6.294
+"light (weight)",5.647,3.677
+"lightbulb",5.625,3.281
+"lighthouse",6.6,3.853
+"lighting",6.088,5.219
+"lightning",4.875,7.032
+"lights",6.697,5.5
+"like",7.371,5.5
+"like (love)",7.706,6.735
+"like (similar to)",5.559,3.382
+"lilac",5.875,4.379
+"limb",5.0,3.588
+"limb (body)",5.343,3.824
+"limb (tree)",5.455,3.303
+"limber",5.5,4.645
+"lime",5.226,4.767
+"limit",4.147,3.543
+"limited",3.273,4.161
+"limousine",6.353,5.143
+"limp",3.706,3.343
+"line",5.029,3.313
+"linear",5.5,3.194
+"link",5.485,3.879
+"lion",5.641,6.727
+"lioness",5.8,6.647
+"lip",5.625,5.29
+"lips",6.367,6.844
+"lipstick",5.688,5.29
+"liquid",5.382,4.177
+"liquor",4.909,6.206
+"list",5.343,3.088
+"listless",4.063,3.219
+"literature",6.971,5.879
+"litre",5.212,3.382
+"litter",3.257,3.257
+"litter (animal babies)",7.125,4.758
+"litter (trash)",3.147,3.029
+"little",4.667,3.406
+"live",7.618,6.344
+"live (not recorded)",6.5,6.25
+"live (to exist)",7.914,6.758
+"lively",7.588,6.656
+"lizard",5.029,4.697
+"llama",5.765,3.735
+"load",4.971,4.229
+"loaf",5.656,3.742
+"loaf (be lazy)",3.281,2.818
+"loaf (bread)",5.686,3.086
+"loan",3.686,3.667
+"lobster",5.294,4.914
+"locate",5.588,4.514
+"location",5.333,4.303
+"lock",4.735,4.086
+"lock (door)",4.882,4.314
+"lock (hair)",5.469,4.177
+"locker",5.029,2.788
+"locket",6.412,4.457
+"log",5.0,3.219
+"log (record)",5.088,3.118
+"log (wood)",5.314,3.364
+"logs",4.818,3.303
+"logs (records)",5.121,2.5
+"logs (wood)",5.735,3.424
+"loins",5.094,5.625
+"lonely",1.844,3.625
+"long",4.882,4.059
+"long (not short)",5.206,4.206
+"long (yearn)",4.441,5.273
+"longing",4.303,4.909
+"loop",5.314,4.2
+"loophole",4.129,3.688
+"loose",4.303,3.793
+"lord",4.515,5.094
+"lorry",4.629,3.0
+"lose",2.618,3.909
+"loser",2.412,3.559
+"lost",3.031,4.156
+"lottery",6.333,5.543
+"loud",4.4,5.588
+"louse",3.281,3.533
+"lousy",2.559,3.5
+"lovable",8.294,6.765
+"love",8.647,8.147
+"lovely",7.794,6.382
+"lover",8.029,7.441
+"loving",8.6,7.229
+"low",3.286,3.353
+"loyal",8.156,6.242
+"loyalty",8.206,5.629
+"lubricant",6.0,6.294
+"lubricate",5.206,5.727
+"luck",7.914,6.849
+"lucky",8.097,6.625
+"luggage",5.206,3.382
+"lumber",4.633,3.355
+"lumber (move slowly)",3.382,2.441
+"lumber (wood)",5.229,3.657
+"lump",3.813,3.375
+"lunch",6.152,5.029
+"lunching",5.906,4.188
+"lungs",6.441,4.371
+"lure",3.303,5.273
+"luscious",7.382,6.938
+"lush",6.939,5.059
+"lust",5.543,7.353
+"luxury",7.839,6.333
+"lynx",5.75,4.645
+"lyrics",6.133,6.0
+"macabre",3.833,4.625
+"macaroni",6.313,4.645
+"machine",4.939,3.265
+"mad",2.781,5.813
+"mad (angry)",2.2,6.571
+"mad (crazy)",3.0,6.029
+"madman",2.091,6.065
+"madness",2.677,6.059
+"magazine",5.382,5.118
+"magazine (ammunition)",3.735,4.486
+"magazine (publication)",5.677,4.735
+"maggot",2.559,3.471
+"magic",6.686,6.576
+"magical",8.086,7.486
+"magnificent",8.457,7.353
+"magnitude",5.333,5.273
+"maid",4.714,3.971
+"maiden",5.394,4.765
+"maids",4.938,4.333
+"mail",5.571,3.667
+"main",5.4,4.0
+"maize",5.207,3.258
+"major",5.879,5.645
+"majority",5.939,4.6
+"make",6.324,4.765
+"malady",4.048,4.286
+"malaria",1.677,4.177
+"malice",2.441,5.394
+"malicious",1.849,5.912
+"mall",4.788,3.807
+"mallet",4.147,3.824
+"mammal",5.824,4.118
+"mammoth",5.188,4.063
+"man",5.486,5.657
+"management",5.406,2.75
+"manager",4.886,3.294
+"mangle",3.031,4.903
+"maniac",2.382,5.353
+"manic",3.091,6.219
+"mankind",6.097,5.424
+"manner",5.8,3.235
+"mansion",6.645,5.969
+"manure",3.613,3.2
+"many",5.765,4.636
+"marital",6.294,5.03
+"mark",4.618,3.667
+"mark (grade)",5.941,5.143
+"mark (smudge)",4.059,3.152
+"market",5.257,3.735
+"marquee",5.882,4.656
+"marriage",7.114,6.229
+"married",7.343,6.429
+"marry",6.97,5.97
+"marsh",4.314,3.229
+"marshal",4.606,3.313
+"martial",4.548,4.0
+"marvel",7.314,6.147
+"mask",4.857,4.147
+"mask (cover)",3.875,4.879
+"mask (face)",4.618,4.206
+"mass",5.0,3.853
+"mass (large number)",5.424,4.375
+"mass (religious)",4.471,2.765
+"mass (weight)",4.735,4.353
+"massacre",1.314,6.257
+"massive",5.794,5.882
+"mast",5.219,3.367
+"master",6.031,5.767
+"masturbate",5.212,6.333
+"masturbation",5.514,6.171
+"match",5.258,4.5
+"match (fire)",4.971,5.647
+"match (game)",6.029,5.219
+"match (pairing)",6.029,4.469
+"matches",4.939,4.375
+"mate",7.143,5.771
+"mate (copulate)",6.559,7.129
+"mate (friend)",7.706,6.147
+"material",5.441,3.824
+"mates",7.853,5.853
+"mathematics",5.353,4.364
+"matrix",5.235,5.273
+"matron",4.882,2.879
+"mattress",5.765,4.412
+"mauve",5.121,3.758
+"maximum",6.625,5.939
+"maze",4.813,5.088
+"meadow",6.5,4.229
+"meagre",3.4,2.677
+"mean",2.576,4.235
+"mean (average)",5.029,3.0
+"mean (intend)",4.143,4.229
+"mean (nasty)",1.625,5.455
+"mean (stingy)",2.094,4.061
+"measles",2.171,3.968
+"measure",5.094,4.125
+"meat",4.97,4.294
+"mechanic",5.529,3.455
+"mechanism",5.371,4.257
+"medal",7.647,6.147
+"medallion",5.941,4.424
+"meddle",3.807,4.697
+"medicine",7.171,5.0
+"medieval",5.406,4.406
+"medium",5.029,3.882
+"medium (intermediate)",5.029,3.727
+"medium (spiritualist)",4.909,4.333
+"meek",4.133,2.5
+"meet",6.088,4.571
+"meeting",5.457,4.2
+"melody",7.606,6.206
+"melon",5.939,4.484
+"melt",4.879,4.647
+"melted",4.571,4.438
+"memoirs",5.758,4.788
+"memory",6.576,5.057
+"menace",2.571,5.576
+"merchant",5.4,3.936
+"merciful",7.0,5.273
+"mercy",6.229,4.971
+"mermaid",6.0,6.194
+"merry",7.727,6.438
+"mess",2.818,4.156
+"message",5.471,4.743
+"messenger",5.667,4.382
+"messy",3.242,4.706
+"metal",5.097,4.5
+"methane",4.2,3.273
+"method",5.686,3.441
+"metre",4.969,3.0
+"metric",5.152,3.441
+"metropolis",5.867,5.194
+"mice",4.375,3.688
+"microphone",5.353,4.294
+"microscope",5.735,4.333
+"microwave",5.571,3.588
+"middle",4.906,3.882
+"midget",3.818,3.588
+"midst",5.065,3.242
+"midwife",6.714,3.257
+"might",5.469,4.152
+"might (possibly)",4.971,4.229
+"might (strength)",7.206,6.188
+"mighty",6.794,5.424
+"mild",5.531,2.75
+"mildew",4.138,2.69
+"mile",5.177,3.818
+"mileage",4.515,3.742
+"military",3.794,4.765
+"milk",5.771,3.529
+"mill",5.065,3.586
+"million",6.588,6.242
+"millionaire",7.265,6.794
+"mimic",4.471,3.824
+"mind",6.844,5.903
+"miner",5.0,3.686
+"mingle",6.629,5.6
+"minimum",3.879,2.688
+"minister",5.091,3.529
+"mink",4.774,3.546
+"minor",4.277,3.627
+"minority",3.571,3.788
+"mint",6.063,4.406
+"mint (food)",5.657,4.5
+"mint (money)",6.424,5.71
+"minute",5.353,3.636
+"minute (small)",4.677,3.667
+"minute (time)",5.156,4.031
+"miracle",7.971,6.941
+"miraculous",7.618,6.412
+"mirage",5.03,5.303
+"mirror",5.118,4.382
+"mischief",4.333,6.328
+"mischievous",4.543,6.629
+"misconception",3.281,3.906
+"miser",3.778,3.125
+"miserable",1.706,3.314
+"misery",2.147,3.273
+"missile",2.344,5.469
+"mission",5.8,5.771
+"mistake",2.618,4.559
+"mistress",3.455,5.441
+"mob",3.059,5.177
+"mobility",6.647,4.4
+"mock",2.882,4.206
+"mode",5.0,3.514
+"model",5.824,5.065
+"modest",6.794,3.882
+"moist",4.882,5.257
+"moisture",5.161,5.375
+"mole",4.849,2.406
+"mole (animal)",5.314,3.086
+"mole (skin)",4.206,3.0
+"mole (spy)",3.258,4.844
+"molecule",5.338,3.443
+"Mom",7.936,5.667
+"moment",5.813,4.813
+"momentum",6.424,5.971
+"monarch",5.324,4.059
+"monarchy",4.419,3.742
+"money",5.667,6.563
+"monk",5.29,3.125
+"monkey",6.057,5.353
+"monster",2.735,6.121
+"month",5.286,3.343
+"monument",6.149,4.239
+"mood",5.313,4.906
+"moody",2.6,3.886
+"moon",6.548,5.375
+"mooring",5.138,3.48
+"moose",5.471,3.735
+"moral",6.971,4.563
+"morality",6.344,4.625
+"morbid",2.171,4.229
+"morgue",2.324,4.182
+"morsel",3.903,3.531
+"mosque",5.267,4.069
+"mosquito",3.046,4.625
+"moss",4.857,3.118
+"most",5.706,4.667
+"moth",4.0,3.394
+"mother",8.314,5.143
+"motherfucker",2.571,6.636
+"motion",5.5,5.529
+"motor",5.343,3.941
+"motorbike",5.469,5.879
+"motorway",4.903,5.0
+"mould",3.333,3.5
+"mound",4.433,4.097
+"mount",5.246,5.0
+"mountain",6.156,5.774
+"mountains",6.735,6.088
+"mounted",5.412,5.061
+"mouse",4.882,3.71
+"mouth",5.448,6.194
+"move",5.361,4.912
+"movie",6.484,5.759
+"muck",3.281,3.906
+"mucous",3.125,2.971
+"muddy",4.152,4.313
+"muffin",6.576,5.219
+"mug",4.971,3.059
+"mug (cup)",5.647,3.375
+"mug (face)",4.647,3.6
+"mugged",1.97,4.471
+"mule",4.769,2.922
+"multiplication",5.364,4.206
+"multiply",5.647,4.229
+"Mum",7.938,4.594
+"mumble",4.143,3.0
+"Mummy",7.471,5.364
+"mural",5.906,3.355
+"murder",1.531,5.871
+"murderer",1.235,6.294
+"murmur",4.235,3.636
+"muscle",6.088,5.188
+"muscular",6.485,5.818
+"museum",6.279,4.132
+"mushroom",5.364,3.879
+"mushroom (expand)",4.8,3.5
+"mushroom (food)",5.029,3.353
+"music",7.971,7.771
+"musical",6.5,5.742
+"musician",6.625,6.097
+"musket",3.733,4.31
+"musketeers",6.03,4.758
+"mussel",5.177,3.618
+"mustang",5.576,4.914
+"mustard",4.719,3.412
+"mutation",3.114,4.818
+"mutilate",2.111,5.667
+"mystery",5.303,6.546
+"mystic",5.242,5.706
+"myth",5.029,6.147
+"mythology",5.606,5.03
+"nail",4.733,3.656
+"nail (finger)",5.257,3.618
+"nail (hammer)",4.765,4.333
+"naive",3.531,4.438
+"naked",5.469,7.133
+"name",5.324,4.286
+"named",5.091,3.088
+"namesake",5.152,3.771
+"nanny",5.75,3.794
+"narcotic",3.182,4.882
+"narrow",3.857,3.971
+"nasty",1.742,4.091
+"nation",5.857,4.618
+"national",5.943,4.546
+"natural",7.088,4.818
+"nature",7.156,5.406
+"naughty",3.8,6.629
+"nausea",2.727,4.394
+"naval",5.0,4.156
+"navel",5.03,3.242
+"navy",5.441,4.971
+"near",5.559,4.546
+"neat",6.265,3.229
+"necessary",5.086,3.818
+"necessity",5.156,5.807
+"neck",5.367,5.433
+"necklace",5.743,5.2
+"nectar",6.6,5.314
+"need",3.788,5.344
+"needle",3.677,4.829
+"needy",2.441,3.382
+"negative",1.735,4.061
+"neglect",1.571,4.576
+"neglected",1.528,4.364
+"negotiate",6.212,5.063
+"negotiation",6.03,4.559
+"negotiator",6.6,5.059
+"neighbour",6.061,4.576
+"neon",6.0,6.029
+"nephew",6.353,3.235
+"nervous",3.029,5.114
+"nest",5.855,3.925
+"net",4.781,3.667
+"nettle",3.971,3.441
+"network",5.677,4.194
+"neural",5.7,4.539
+"neurotic",3.061,4.849
+"neutral",5.206,4.0
+"neutron",5.424,3.333
+"new",7.063,6.031
+"news",4.75,4.909
+"nice",7.429,4.457
+"niece",6.118,3.281
+"night",5.906,5.324
+"nightfall",5.781,5.323
+"nightmare",1.765,5.735
+"nimble",6.059,5.156
+"nipple",5.879,5.758
+"noise",4.229,5.364
+"noisy",3.314,5.438
+"nonchalant",4.667,3.69
+"none",4.114,3.0
+"nonsense",3.394,4.121
+"noon",5.353,3.771
+"noose",2.455,4.031
+"norm",4.912,3.455
+"nose",5.033,3.667
+"note",5.594,4.065
+"notebook",5.529,3.625
+"notepad",5.417,3.235
+"notice",5.265,4.118
+"notion",5.656,4.774
+"noun",5.25,2.903
+"nourish",7.529,5.618
+"nourishment",7.886,5.206
+"novel",6.485,5.375
+"novel (book)",6.118,5.088
+"novel (new)",6.242,5.353
+"novice",4.853,4.029
+"nucleus",5.471,3.853
+"nude",5.647,6.647
+"nugget",5.091,3.636
+"nuisance",2.686,4.086
+"nun",5.355,2.226
+"nuptials",5.433,4.839
+"nurse",7.375,5.125
+"nursery",6.429,3.719
+"nurture",7.177,4.849
+"nut",5.25,3.156
+"nut (bolt)",4.794,3.0
+"nut (crazy person)",2.853,5.794
+"nut (food)",5.697,3.875
+"nutmeg",5.697,3.412
+"nutrient",7.235,4.941
+"nutrition",6.939,5.242
+"nutritious",7.457,4.588
+"nuts",5.2,4.606
+"nuts (bolts)",4.853,3.429
+"nuts (crazy)",3.314,5.971
+"nuts (food)",6.094,3.818
+"nuts (testicles)",4.743,5.714
+"nylon",5.273,3.677
+"nymph",5.542,5.214
+"oak",5.625,3.788
+"oath",6.25,4.971
+"oats",5.313,3.094
+"obedience",5.118,4.618
+"obedient",6.088,4.771
+"obese",2.152,3.333
+"obesity",1.971,3.941
+"obey",4.0,4.971
+"object",5.059,3.941
+"object (disagree)",3.265,4.912
+"object (thing)",5.057,3.118
+"objective",5.546,4.235
+"oblige",5.057,4.088
+"obliging",6.032,4.387
+"oblivion",3.5,5.515
+"oblivious",3.879,4.188
+"obnoxious",2.4,4.029
+"oboe",5.9,3.633
+"obscene",2.571,5.286
+"obscenity",2.455,5.939
+"obscure",4.875,4.938
+"observation",5.735,4.515
+"observe",5.794,4.0
+"obsess",2.853,4.824
+"obsession",3.212,5.794
+"obsessive",3.059,5.171
+"obstacle",3.543,4.235
+"obvious",5.057,4.412
+"occasion",6.743,6.171
+"occasionally",4.939,3.303
+"occupation",5.794,4.057
+"occupy",4.943,4.114
+"occur",5.242,3.938
+"occurrence",5.343,3.303
+"ocean",6.469,5.636
+"octopus",5.129,5.258
+"odd",4.139,3.879
+"odour",3.273,4.0
+"offence",2.546,5.441
+"offend",2.286,5.212
+"offensive",1.969,5.419
+"office",4.485,3.613
+"officer",4.727,4.0
+"offshoot",4.828,3.793
+"oil",5.086,3.914
+"older",5.267,4.563
+"olive",5.394,4.273
+"omission",3.313,4.455
+"omit",3.515,4.4
+"onion",5.242,3.31
+"only",4.559,3.6
+"onslaught",2.844,4.471
+"open",6.686,5.8
+"opening",6.344,5.0
+"opinion",6.086,5.706
+"opium",4.226,5.531
+"opportunist",6.485,5.484
+"opportunity",7.75,6.563
+"oppose",3.625,5.667
+"opposition",3.412,5.057
+"oppress",1.719,5.152
+"optimal",7.618,6.094
+"optimism",8.471,6.765
+"optimist",8.441,6.912
+"optimistic",8.182,7.121
+"option",6.086,4.286
+"oral",5.629,5.938
+"orange",5.697,4.788
+"orange (colour)",6.171,5.735
+"orange (fruit)",6.143,4.412
+"orangutan",5.781,4.194
+"orbit",5.969,5.594
+"orchard",6.235,4.543
+"orchestra",6.462,5.809
+"ordain",5.222,3.6
+"ordeal",2.6,4.588
+"ordinary",4.727,3.719
+"organ",5.484,4.968
+"organ (liver)",5.471,3.706
+"organ (piano)",5.714,4.794
+"organise",6.424,5.152
+"organised",7.147,4.818
+"organism",5.5,4.515
+"orgasm",8.2,7.941
+"origin",5.529,4.206
+"ornament",5.771,3.606
+"ostrich",5.273,3.657
+"other",4.936,2.742
+"otter",6.059,4.313
+"ounce",4.939,3.333
+"outbreak",3.5,4.364
+"outcast",2.344,3.875
+"outcome",5.706,4.324
+"outdoors",6.794,5.844
+"outlook",5.97,4.5
+"output",5.382,3.394
+"outrage",2.371,5.794
+"outside",6.879,5.588
+"outsider",3.4,4.657
+"outstanding",8.469,6.8
+"oval",5.0,3.059
+"oven",5.294,4.086
+"over",4.829,3.771
+"over (above)",5.939,4.152
+"over (cricket)",5.0,2.414
+"over (finished)",4.324,3.765
+"overcast",3.212,3.219
+"overdose",1.943,4.686
+"overt",5.065,5.188
+"owl",5.818,4.212
+"own",6.212,4.324
+"owner",5.429,3.765
+"ownership",6.0,4.936
+"oxygen",6.794,4.941
+"oyster",5.412,4.515
+"pacifism",5.936,4.258
+"pacifist",5.688,4.531
+"pack",5.029,3.853
+"pack (fill)",5.0,3.606
+"pack (group)",5.314,4.143
+"package",5.903,4.452
+"packet",5.177,3.765
+"pact",5.794,4.75
+"padlock",4.853,3.938
+"page",5.516,3.633
+"page (call)",4.735,3.281
+"page (paper)",5.5,3.063
+"page (ward)",4.962,3.04
+"pail",5.179,2.862
+"pain",1.941,5.515
+"painful",1.849,5.875
+"paint",5.97,4.618
+"paintbrush",6.314,4.6
+"painter",5.824,4.788
+"pair",5.767,4.719
+"palace",6.212,5.807
+"pale",3.903,4.061
+"pamphlet",5.088,2.882
+"pan",4.943,2.969
+"pan (camera)",5.323,4.516
+"pan (criticise)",2.433,4.143
+"pan (pot)",5.219,2.788
+"pancake",6.314,4.853
+"panda",6.294,4.97
+"panic",2.273,5.688
+"panorama",5.882,5.25
+"panther",5.314,5.8
+"paper",5.645,3.655
+"paperclip",5.313,2.606
+"parachute",5.788,6.118
+"parade",6.8,6.059
+"paradise",8.375,7.485
+"paradox",4.483,4.875
+"paragraph",5.147,3.147
+"paralyse",1.829,4.514
+"paralysis",1.882,4.441
+"paranoid",2.286,5.618
+"parasite",2.303,4.486
+"parcel",6.0,5.429
+"parish",4.467,3.323
+"park",6.688,4.516
+"park (car)",4.903,2.936
+"park (public land)",6.543,5.057
+"parlour",5.516,4.0
+"parochial",3.867,3.813
+"parole",4.563,4.438
+"parrot",5.735,4.303
+"parsley",5.485,3.219
+"part",5.0,3.143
+"part (divide)",4.212,4.125
+"part (portion)",4.849,3.656
+"partial",5.118,3.206
+"particular",5.314,3.455
+"parts",5.125,4.065
+"party",7.059,7.242
+"party (celebration)",8.147,7.559
+"party (group)",6.457,6.063
+"pass",6.286,4.714
+"pass (move past)",5.143,4.0
+"pass (permission)",6.242,3.818
+"pass (route)",5.235,3.143
+"passage",5.625,4.586
+"passageway",5.235,3.5
+"passion",8.125,7.576
+"passionate",8.143,8.177
+"passive",4.229,3.0
+"pasta",5.97,4.212
+"paste",5.121,2.882
+"pastry",5.971,4.177
+"patch",4.667,3.618
+"patch (area)",4.909,2.912
+"patch (repair)",6.177,3.647
+"patent",5.2,3.441
+"path",5.971,4.235
+"patient",6.677,3.971
+"patient (medical)",4.333,4.324
+"patient (tolerant)",7.029,3.941
+"patriot",6.129,5.323
+"patrol",4.6,3.677
+"patron",6.125,3.633
+"pause",4.882,2.879
+"payment",5.656,4.594
+"payroll",6.257,4.235
+"pea",5.226,3.097
+"peace",8.647,4.879
+"peaceful",7.824,4.382
+"peach",6.121,4.265
+"peacock",6.429,5.059
+"peal",5.147,3.394
+"peanut",5.147,3.343
+"pear",5.343,3.484
+"pearl",6.576,5.561
+"peas",5.431,3.364
+"pebble",5.455,3.219
+"pecan",5.182,3.143
+"peck",5.382,4.371
+"peculiar",4.563,5.059
+"peddle",5.03,3.412
+"peek",4.972,4.471
+"peel",4.939,3.485
+"peep",4.382,4.765
+"peer",5.8,4.667
+"peer (colleague)",5.909,4.719
+"peer (look)",5.265,4.559
+"peers",5.807,4.548
+"peg",5.059,2.794
+"pelt",4.121,4.839
+"pelvis",5.091,4.824
+"pen",5.364,2.912
+"pen (cage)",4.0,3.313
+"pen (ink)",5.429,3.941
+"penalty",3.258,4.091
+"pence",5.343,3.333
+"pencil",5.455,3.882
+"penguin",6.412,4.97
+"penicillin",6.936,4.548
+"penis",6.353,6.5
+"penny",5.871,3.5
+"pension",5.788,3.607
+"pensive",4.839,3.645
+"penthouse",6.219,5.853
+"people",6.333,5.697
+"pepper",5.382,4.412
+"pepper (black)",5.171,3.941
+"pepper (lightly cover)",5.455,3.849
+"pepper (vegetable)",5.457,3.457
+"perceive",5.314,3.97
+"percent",5.182,3.265
+"perception",5.714,5.118
+"perform",6.394,5.97
+"performance",6.429,6.229
+"performer",6.853,6.353
+"perfume",6.821,5.849
+"period",4.324,3.849
+"periodical",4.758,2.719
+"periodical (intermittent)",5.161,3.31
+"periodical (newspaper)",5.267,3.355
+"perjury",2.786,4.821
+"perky",7.147,7.0
+"permanent",4.824,4.281
+"permission",5.6,4.088
+"perpetrator",2.25,6.226
+"persecute",2.667,5.455
+"persecution",2.235,5.294
+"persist",4.853,4.647
+"persistent",5.794,5.303
+"person",5.75,4.743
+"personal",6.086,5.647
+"personality",6.875,6.033
+"perspiration",3.697,4.118
+"pervert",1.618,4.781
+"pessimist",2.333,3.118
+"pest",2.906,4.219
+"pester",2.688,4.875
+"pet",6.828,5.5
+"petal",6.943,4.114
+"petrol",4.571,3.774
+"petty",2.939,3.969
+"phantom",3.406,5.294
+"pharmacist",6.294,3.471
+"pharmacy",5.471,3.788
+"phase",5.059,3.618
+"pheasant",4.941,3.031
+"phenomenal",8.086,7.4
+"phenomenon",6.886,6.886
+"philosophy",5.97,4.594
+"phone",5.355,4.563
+"photo",5.967,5.182
+"photographer",5.533,5.091
+"phrase",4.971,3.059
+"physical",6.171,6.029
+"physician",5.906,4.088
+"physics",5.457,3.788
+"pianist",6.194,5.114
+"piano",6.419,5.6
+"pick",5.531,4.0
+"picket",4.75,4.621
+"pickle",4.857,3.5
+"pickle (difficulty)",3.121,4.188
+"pickle (preserve)",5.152,3.235
+"picture",6.118,4.879
+"pie",6.2,5.147
+"piece",5.088,3.471
+"pier",5.438,4.552
+"pig",5.387,4.364
+"pigeon",4.788,3.219
+"pile",4.576,3.061
+"pill",4.406,4.625
+"pillow",6.343,4.914
+"pilot",6.0,4.774
+"pimp",2.879,4.2
+"pimple",2.813,3.594
+"pin",4.758,2.938
+"pinch",3.75,4.939
+"pine",5.147,3.242
+"pine (long for)",3.818,5.485
+"pine (tree/wood)",5.606,3.97
+"pineapple",6.088,4.235
+"pink",6.182,5.559
+"pint",5.765,4.788
+"pint (beer)",5.743,4.829
+"pint (volume)",5.514,4.606
+"pioneer",6.853,5.636
+"pipe",4.743,3.364
+"pipe (tobacco)",4.03,3.625
+"pipe (water)",5.118,2.6
+"pistol",2.941,4.794
+"piston",4.71,5.179
+"pitch",5.129,4.133
+"pitch (field of play)",5.629,3.849
+"pitch (musical)",5.75,5.528
+"pitch (tar)",4.333,3.379
+"pitch (throw)",5.273,4.485
+"pitiful",2.455,3.882
+"pity",3.226,3.515
+"pizza",7.033,6.188
+"plain",4.412,2.529
+"plan",6.088,4.061
+"plane",5.765,4.771
+"plane (aircraft)",5.529,4.971
+"plane (surface)",5.2,2.879
+"plane (wood)",5.273,2.909
+"planet",6.371,5.514
+"plank",4.75,3.194
+"plant",6.515,3.618
+"plant (factory)",4.286,3.242
+"plant (flower)",6.5,4.324
+"plant (position)",5.059,3.212
+"plantation",4.633,3.767
+"plasma",5.257,3.971
+"plaster",5.0,3.156
+"plaster (bandage)",4.314,3.697
+"plaster (wall)",5.091,2.647
+"plate",5.207,3.065
+"platter",5.5,3.853
+"play",7.543,6.829
+"play (game)",6.618,6.188
+"play (stage performance)",6.735,5.857
+"player",4.657,4.563
+"playful",7.486,7.353
+"plea",3.6,4.912
+"plead",3.091,4.455
+"please",6.971,4.829
+"pleasure",8.091,7.257
+"pledge",5.849,4.618
+"pliers",4.514,3.114
+"plight",3.807,4.613
+"plot",4.25,4.727
+"plot (conspiracy)",2.912,6.647
+"plot (graph)",5.294,3.059
+"plot (land)",5.091,3.294
+"plot (story)",5.727,4.882
+"plough",5.061,4.433
+"ploy",3.758,4.529
+"plug",5.0,2.857
+"plug (blockage)",3.879,2.588
+"plug (electric)",5.324,2.765
+"plum",5.606,3.5
+"plumber",5.424,3.344
+"plump",4.559,4.121
+"plural",5.226,3.677
+"poach",3.469,4.188
+"poach (cook)",5.343,3.457
+"poach (hunt)",2.829,4.656
+"pocket",5.219,2.882
+"poet",6.563,4.688
+"poetry",6.771,4.457
+"point",4.857,4.094
+"point (argument)",4.455,5.485
+"point (finger)",3.941,4.849
+"point (location)",5.364,4.559
+"poison",1.971,4.697
+"poisoned",1.943,5.314
+"poke",4.571,4.938
+"poker",4.514,4.882
+"poker (cards)",4.886,5.314
+"poker (rod)",3.938,4.625
+"polar",4.818,4.353
+"pole",5.091,4.0
+"police",4.516,5.375
+"policeman",5.265,4.5
+"polish",5.833,3.857
+"polite",7.469,5.29
+"politician",4.29,4.03
+"poll",5.129,3.394
+"pollute",1.968,4.387
+"pollution",1.727,4.824
+"polyester",4.714,3.086
+"ponce",3.357,3.963
+"pond",5.486,3.971
+"pony",6.265,4.313
+"poodle",6.121,4.343
+"pool",6.324,4.941
+"pool (billiards)",5.714,4.25
+"pool (shared)",5.394,3.353
+"pool (water)",6.114,5.629
+"poor",2.194,3.258
+"pope",5.029,3.206
+"population",5.794,4.063
+"pork",5.147,3.677
+"porpoise",5.889,3.821
+"port",5.114,3.152
+"port (harbour)",5.546,3.546
+"port (wine)",5.971,5.059
+"portal",5.394,4.529
+"porter",5.129,3.613
+"portion",5.4,4.059
+"portrait",5.735,4.324
+"position",5.294,4.571
+"positive",8.457,6.485
+"possess",4.912,5.286
+"possession",5.457,5.571
+"possessive",2.667,4.909
+"post",5.257,3.857
+"post (mail)",5.758,3.824
+"post (pole)",5.029,3.794
+"post (position)",5.441,3.912
+"poster",5.306,3.771
+"postman",5.781,3.344
+"posture",6.156,4.03
+"pot",5.143,3.286
+"pot (drugs)",4.0,5.0
+"pot (pan)",5.212,2.429
+"potato",5.559,2.882
+"potent",5.353,5.5
+"pottery",5.364,3.379
+"poultry",5.118,3.382
+"pound",5.765,4.686
+"pound (dogs)",4.219,4.03
+"pound (hammer)",4.286,5.257
+"pound (money)",6.375,4.576
+"pound (weight)",4.882,3.353
+"poverty",1.771,4.594
+"power",5.781,5.882
+"powerful",6.625,7.031
+"powerless",2.2,4.059
+"practical",6.471,4.781
+"practice",6.212,4.844
+"prairie",5.767,4.1
+"praise",8.057,6.029
+"pram",5.735,3.719
+"prawn",4.886,3.371
+"pray",5.571,4.118
+"prayer",5.314,3.029
+"precise",6.667,4.9
+"predicament",3.229,4.912
+"preface",5.333,2.5
+"prefix",5.0,3.0
+"premium",6.97,4.912
+"present",6.788,5.235
+"present (gift)",7.686,6.636
+"present (show)",6.4,5.206
+"president",5.727,4.97
+"pressure",2.969,5.029
+"prestige",7.029,6.059
+"pretty",7.636,6.625
+"pretzel",5.5,4.029
+"prevent",4.0,3.818
+"preview",5.657,4.088
+"prick",2.939,5.265
+"prick (dick)",3.088,5.121
+"prick (stab)",3.242,4.697
+"pride",5.943,5.857
+"pride (feeling)",7.063,6.125
+"pride (lions)",6.294,5.829
+"primal",4.625,6.103
+"primary",6.032,3.581
+"prince",6.161,5.567
+"princess",7.265,5.971
+"print",5.281,4.0
+"prior",4.97,2.781
+"prison",1.906,5.063
+"prisoner",2.647,5.588
+"privacy",6.441,4.714
+"private",5.394,4.968
+"prize",7.438,6.936
+"probe",4.0,4.438
+"process",5.394,3.471
+"process (modify)",5.629,3.571
+"process (procedure)",4.941,3.088
+"process (understand)",6.029,3.97
+"procession",5.618,3.844
+"product",5.059,3.829
+"production",6.286,4.971
+"profession",6.667,5.03
+"professional",7.257,6.0
+"professor",6.265,4.97
+"profile",5.242,4.147
+"profit",7.114,6.031
+"profound",6.371,5.333
+"programme",5.667,4.063
+"progress",7.0,5.559
+"progression",7.559,5.667
+"project",5.469,4.594
+"project (enterprise)",6.303,5.114
+"project (protrude)",4.879,4.697
+"projector",5.314,3.629
+"prolong",4.121,3.849
+"promote",6.971,5.516
+"promotion",7.394,5.588
+"prone",4.273,4.129
+"pronoun",5.257,3.324
+"proof",6.424,4.156
+"proper",6.094,3.839
+"property",5.714,3.6
+"prophet",6.088,5.065
+"propose",7.471,5.849
+"proprietor",5.222,3.129
+"prose",5.906,4.286
+"prosecute",2.8,5.5
+"prosecution",3.576,5.515
+"prosecutor",3.091,4.5
+"prosper",7.781,6.281
+"prosperity",7.735,6.382
+"prosperous",7.273,5.882
+"prostitute",2.471,4.486
+"protect",6.943,5.656
+"protected",7.314,5.2
+"protection",7.088,5.314
+"protest",4.273,6.258
+"proud",7.439,6.092
+"prove",5.824,4.588
+"provide",6.353,4.75
+"proxy",4.63,3.222
+"prudent",4.367,3.849
+"prune",4.303,3.091
+"prune (fruit)",5.121,2.853
+"prune (trim)",5.563,3.97
+"psychiatrist",5.281,4.788
+"psychologist",5.677,5.235
+"psychology",5.941,5.485
+"psychopath",1.686,6.4
+"psychotic",2.177,5.677
+"public",5.529,5.273
+"pudding",6.406,5.529
+"puffin",5.412,3.886
+"puke",2.032,3.061
+"pull",5.412,4.818
+"pull (attratcion)",6.943,5.906
+"pull (drag)",4.029,3.849
+"pulley",5.179,3.065
+"pulpit",4.714,3.148
+"pulse",6.059,5.656
+"pulse (e.g. beans)",5.167,3.719
+"pulse (heartbeat)",6.412,6.294
+"pump",5.0,4.706
+"pumpkin",5.606,4.125
+"pumps",4.971,3.429
+"pumps (equipment)",5.057,3.177
+"pumps (shoes)",5.515,4.735
+"punch",2.742,5.567
+"punch (drink)",5.829,5.857
+"punch (strike)",2.03,6.333
+"pungent",3.242,4.765
+"punish",1.853,4.8
+"punishment",2.375,6.125
+"pupil",5.364,3.914
+"pupil (eye)",5.429,3.813
+"pupil (school)",5.657,3.429
+"puppy",7.667,6.727
+"pure",7.697,5.333
+"purple",6.333,5.344
+"purse",5.581,4.813
+"pursue",6.057,6.469
+"pursued",4.818,5.212
+"pursuit",5.794,5.853
+"pus",2.875,3.933
+"push",4.286,5.088
+"pussy",5.029,5.697
+"pussy (cat)",6.382,5.212
+"pussy (vagina)",4.97,5.936
+"pussy (wimp)",2.4,3.771
+"putrid",1.731,3.28
+"puzzle",5.429,5.118
+"puzzle (jigsaw)",5.706,5.0
+"puzzle (mystery)",5.382,5.879
+"pyramid",5.625,4.129
+"python",4.182,5.588
+"quack",4.735,3.939
+"quack (charlatan)",3.143,4.429
+"quack (duck)",5.588,4.441
+"quality",7.324,5.441
+"quantity",5.382,3.382
+"quantum",5.5,4.571
+"quarrel",3.029,5.152
+"quarry",5.031,3.931
+"quay",5.069,3.5
+"queen",5.576,4.906
+"queen (gay)",5.294,4.853
+"queen (king)",6.394,5.576
+"quest",6.412,5.943
+"question",5.882,4.686
+"queue",3.5,2.636
+"quibble",3.469,3.387
+"quick",6.188,6.0
+"quiescent",5.2,4.353
+"quiet",5.688,4.063
+"quietly",5.0,3.758
+"quill",5.355,4.067
+"quit",2.588,4.242
+"quite",5.0,3.531
+"quitter",2.486,3.177
+"rabbi",4.909,3.839
+"rabbit",6.059,4.286
+"rabies",1.765,4.697
+"raccoon",5.143,4.094
+"race",5.303,4.853
+"race (colour)",5.029,4.714
+"race (contest)",5.516,5.871
+"racist",1.229,3.912
+"racket",4.912,4.515
+"racket (noise)",3.706,4.969
+"racket (tennis)",5.469,3.969
+"radiant",7.781,7.233
+"radiator",5.742,3.467
+"radio",6.059,5.063
+"rage",2.057,6.486
+"rail",5.091,3.667
+"railroad",5.242,3.969
+"rain",3.971,4.636
+"rainbow",7.943,6.088
+"rainforest",6.719,5.939
+"raise",6.765,5.206
+"raise (bring up)",6.727,4.706
+"raise (increase)",6.824,5.824
+"raise (lift)",6.257,4.829
+"raisin",5.424,2.844
+"ranch",5.343,3.857
+"rancid",1.788,4.114
+"random",4.97,4.733
+"randy",4.742,6.226
+"range",5.4,2.849
+"range (array)",5.324,3.5
+"range (outdoors)",5.903,4.938
+"ranger",5.333,4.618
+"rank",5.171,4.563
+"rank (foul)",2.031,3.75
+"rank (position)",5.088,4.152
+"rape",1.03,5.324
+"rapist",1.257,5.059
+"rare",5.647,5.353
+"rare (uncommon)",6.371,6.281
+"rare (uncooked)",4.394,3.382
+"rash",2.829,3.571
+"rash (reckless)",3.182,5.273
+"rash (skin)",2.382,3.257
+"raspberry",6.485,5.0
+"rat",3.424,3.657
+"rat (animal)",4.03,4.563
+"rat (inform)",3.257,3.857
+"rate",5.031,4.061
+"rather",5.152,3.875
+"rating",5.029,3.471
+"ration",4.0,3.242
+"rattle",5.061,4.455
+"rattlesnake",3.531,5.469
+"raven",4.688,4.546
+"razor",4.406,5.636
+"react",5.063,5.294
+"reaction",5.0,4.818
+"read",6.735,5.571
+"real",6.371,5.314
+"realize",6.303,4.939
+"rear",4.706,4.343
+"rear (behind)",4.941,4.571
+"rear (raise)",5.576,3.849
+"reason",6.265,4.594
+"reasonable",7.057,3.971
+"reassure",7.469,5.219
+"reassuring",7.424,4.706
+"rebound",3.943,4.714
+"recall",5.406,4.156
+"recent",5.265,3.441
+"recital",5.606,3.849
+"recite",5.343,3.758
+"recognition",6.471,4.618
+"recognize",6.647,5.118
+"record",5.485,4.121
+"record (information)",5.235,3.6
+"record (to register)",5.387,3.516
+"rectangle",5.257,2.765
+"red",5.486,6.03
+"reduce",4.121,3.029
+"reef",6.0,4.839
+"reel",5.226,3.355
+"refill",5.6,3.971
+"reflect",6.212,4.452
+"reflection",6.03,5.281
+"reflex",5.735,4.941
+"refresh",7.0,5.429
+"refreshment",6.818,5.788
+"refrigerator",5.677,4.226
+"refugee",3.156,5.258
+"reggae",5.97,4.813
+"regime",4.156,5.219
+"region",5.059,3.086
+"regional",5.088,2.844
+"register",5.069,3.5
+"regret",2.4,3.647
+"regular",5.257,3.5
+"regulation",4.424,3.313
+"reindeer",6.343,4.971
+"reject",2.088,4.171
+"rejected",1.688,4.515
+"relate",6.147,4.121
+"relation",6.222,3.912
+"relative",6.194,4.875
+"relax",7.625,4.688
+"relaxing",7.727,3.406
+"relay",5.457,4.303
+"release",6.156,5.281
+"reliable",7.771,4.647
+"relic",5.563,4.546
+"relieved",7.2,5.152
+"religion",4.485,4.0
+"relish",6.364,5.5
+"remark",4.697,3.636
+"remarkable",7.559,6.629
+"remedy",7.032,4.567
+"remind",5.394,3.382
+"reminder",5.529,4.031
+"remorse",3.794,3.546
+"remorseful",4.303,3.906
+"remote",4.706,3.4
+"remote (controller)",5.412,3.667
+"remote (distant)",3.364,3.455
+"rendezvous",6.276,5.903
+"rent",3.971,3.412
+"repel",2.938,4.323
+"repent",4.471,3.875
+"replace",4.6,3.485
+"replacement",4.118,3.914
+"report",4.543,3.371
+"reporter",4.875,4.476
+"reptile",4.543,4.086
+"reptilian",4.182,4.143
+"request",5.344,4.677
+"rescue",7.656,6.364
+"research",7.103,5.387
+"researcher",6.281,4.807
+"resent",2.364,5.091
+"resentful",1.97,4.706
+"resentment",1.941,4.8
+"reserve",5.226,3.515
+"reserved",4.576,3.618
+"reset",4.969,3.813
+"resident",5.457,3.2
+"residential",5.0,3.303
+"residual",4.667,3.419
+"residue",4.147,3.091
+"resign",3.594,3.936
+"resort",5.781,4.367
+"respect",7.939,5.743
+"responsibility",6.059,4.647
+"responsible",6.667,5.265
+"rest",6.438,3.625
+"restaurant",6.257,5.6
+"restore",6.281,4.313
+"retail",5.286,4.529
+"retailer",5.543,4.265
+"reunion",6.667,5.375
+"reunite",7.364,5.629
+"reverent",5.444,4.0
+"reverse",4.531,4.097
+"review",5.0,3.824
+"revoke",2.906,4.364
+"revolt",3.813,5.774
+"revolting",1.788,4.438
+"revolution",5.706,6.469
+"revolve",5.118,4.324
+"revolver",2.853,4.939
+"reward",7.771,6.514
+"rhapsody",5.517,5.143
+"rheumatism",2.455,3.739
+"rhino",5.353,4.429
+"rhinoceros",5.313,5.125
+"rhyme",6.061,4.6
+"rhythm",6.794,6.4
+"ribs",5.242,4.059
+"rice",5.2,3.364
+"rich",7.278,6.412
+"riches",7.333,6.636
+"riddle",4.971,5.294
+"ride",5.794,5.706
+"rider",5.273,5.226
+"ridicule",2.394,3.743
+"ridiculous",3.618,5.97
+"rifle",3.529,5.441
+"right",6.735,5.118
+"right (correct)",7.882,5.765
+"right (left)",5.375,3.371
+"right (legal claim)",6.412,3.971
+"rigid",3.531,3.567
+"ring",6.438,5.484
+"ring (jewellery)",6.886,6.091
+"ring (sound)",5.606,5.424
+"ring (surround)",4.879,3.529
+"riot",2.258,5.969
+"ripe",6.235,4.324
+"risk",3.514,6.324
+"risky",3.813,6.469
+"ritual",4.485,5.333
+"ritualistic",4.03,5.969
+"rival",3.364,5.677
+"river",6.206,4.706
+"road",5.267,4.0
+"roar",5.229,7.147
+"robber",2.529,4.588
+"robbery",1.758,5.765
+"robe",5.371,3.774
+"robin",5.765,5.235
+"rock",4.914,3.914
+"rocket",5.758,6.438
+"rocket (go quickly)",6.057,6.371
+"rocket (leaves)",5.618,3.625
+"rocket (projectile)",4.971,5.909
+"rod",4.941,3.375
+"rogue",3.543,5.606
+"role",5.688,4.281
+"roll",5.424,3.781
+"roll (bread)",5.886,3.657
+"roll (turn over)",5.147,4.364
+"rollercoaster",6.457,6.743
+"rolling",5.441,4.059
+"romance",7.486,7.086
+"romantic",7.677,7.265
+"romanticize",7.0,7.471
+"roof",5.469,3.781
+"roofer",4.875,3.576
+"rooster",5.4,4.0
+"root",5.313,3.469
+"rose",7.118,6.281
+"rot",2.382,3.781
+"rotten",2.5,4.063
+"rough",3.581,5.344
+"royal",5.633,5.313
+"rubble",3.788,4.313
+"ruby",6.4,4.941
+"rude",2.382,4.853
+"ruffle",5.059,4.781
+"rugby",5.433,4.903
+"ruin",3.059,4.853
+"ruined",2.171,4.257
+"ruler",5.167,3.859
+"ruler (leader)",5.029,5.743
+"ruler (measure)",4.971,2.765
+"rumour",3.0,5.0
+"run",5.314,6.286
+"run (race)",6.091,6.344
+"run (series)",5.344,3.882
+"run (stockings)",4.677,4.125
+"run (test)",4.75,3.853
+"runner",5.914,4.645
+"rural",5.333,3.875
+"rust",3.694,3.057
+"rusty",3.25,3.303
+"sack",4.125,3.088
+"sad",2.2,3.941
+"sadness",1.849,3.767
+"safe",7.706,4.912
+"safely",7.206,4.118
+"safety",7.029,3.849
+"sage",5.588,3.455
+"sage (herb)",5.441,3.647
+"sage (wise man)",6.914,4.625
+"sail",5.485,3.387
+"sailor",5.6,4.657
+"saint",7.452,4.219
+"salad",5.733,3.633
+"salary",5.971,5.515
+"sale",6.618,5.212
+"salmon",5.353,3.242
+"saloon",5.29,3.875
+"salsa",5.645,5.727
+"salt",4.914,3.257
+"salty",4.355,5.032
+"salutation",6.452,4.207
+"salute",6.0,5.094
+"salvage",5.029,4.471
+"salvaged",5.6,5.0
+"same",4.906,3.121
+"sandals",5.324,3.0
+"sandwich",5.971,4.719
+"sane",6.657,4.912
+"sanity",6.343,5.371
+"sapphire",6.788,5.813
+"satire",5.233,4.5
+"satisfaction",7.794,6.686
+"satisfied",7.636,5.939
+"sauce",5.657,3.765
+"sauna",6.4,5.286
+"sausage",5.781,4.303
+"savant",6.542,6.13
+"saviour",7.546,5.882
+"saxophone",5.8,5.576
+"scab",3.71,4.484
+"scald",2.688,5.177
+"scale",5.029,2.853
+"scale (fish)",4.794,3.121
+"scale (magnitude)",5.303,4.5
+"scale (musical)",6.529,5.118
+"scale (weighing)",5.029,3.588
+"scalp",4.5,3.636
+"scalpel",4.515,4.455
+"scandal",2.543,6.257
+"scapegoat",2.906,3.969
+"scar",3.514,4.177
+"scarce",2.912,3.697
+"scare",2.656,6.688
+"scarecrow",4.5,4.3
+"scared",2.647,5.353
+"scarf",5.469,3.344
+"scarlet",5.343,5.8
+"scars",2.909,5.438
+"scary",3.125,5.938
+"scent",6.706,5.563
+"sceptic",3.394,4.364
+"sceptical",3.424,4.324
+"scheme",4.394,3.849
+"scholar",6.912,4.771
+"school",5.229,4.333
+"science",7.059,6.029
+"scientific",6.429,5.2
+"scientist",7.03,5.182
+"scissors",4.429,4.657
+"scoop",5.394,3.97
+"scooter",5.281,4.438
+"scope",5.097,4.032
+"scorch",3.29,5.625
+"score",5.839,4.677
+"scored",6.438,5.613
+"scorn",2.636,4.879
+"scorpion",3.886,4.5
+"scrap",4.032,4.0
+"scream",2.543,6.857
+"screaming",2.182,6.563
+"screw",4.382,4.061
+"screw (builder)",5.088,3.576
+"screw (sex)",5.758,7.273
+"screwdriver",4.824,3.853
+"script",5.424,4.031
+"scrum",4.452,3.667
+"scum",1.882,4.206
+"scurvy",2.059,3.912
+"sea",6.091,5.546
+"seahorse",5.743,4.343
+"seal",5.807,4.094
+"seal (animal)",5.943,4.257
+"seal (close)",5.343,3.406
+"seasick",2.914,3.543
+"season",5.758,4.875
+"season (add spice)",6.324,5.057
+"season (period of time)",6.441,4.758
+"seasonal",6.273,5.059
+"seasonings",6.324,4.939
+"seat",5.257,3.265
+"second",5.091,3.182
+"second (position)",5.412,4.152
+"second (unit of time)",5.086,3.25
+"secretary",5.343,4.571
+"section",4.886,3.6
+"sector",4.909,2.656
+"secure",7.758,4.371
+"sediment",4.719,3.033
+"seduce",6.063,7.5
+"seduction",6.242,7.563
+"seed",6.273,4.758
+"seek",5.594,4.824
+"seesaw",6.059,4.057
+"seize",3.944,5.944
+"seldom",3.933,3.091
+"select",5.382,3.706
+"select (choose)",5.971,4.941
+"select (elite)",4.968,4.939
+"selection",5.303,4.353
+"selfish",2.235,4.824
+"sell",5.343,4.543
+"semester",5.097,3.938
+"send",5.485,3.882
+"senior",5.29,3.677
+"sensation",7.029,7.677
+"sensational",7.667,6.853
+"sense",6.257,5.857
+"sense (common)",7.156,4.125
+"sense (feel)",6.371,6.229
+"sensible",6.906,4.032
+"sensitive",5.677,5.206
+"sensual",7.364,6.882
+"sentence",5.0,3.469
+"sentence (phrase)",5.265,3.371
+"sentence (prison)",2.429,5.121
+"sentiment",6.333,4.656
+"sentimental",6.706,5.588
+"septic",2.849,4.177
+"serene",6.964,4.903
+"series",5.441,4.118
+"serious",3.914,3.879
+"sermon",4.516,2.818
+"serve",4.829,4.571
+"serve (perform duties)",4.939,4.273
+"serve (tennis)",5.324,4.029
+"service",5.971,3.853
+"services",5.813,4.406
+"session",5.25,4.03
+"set",5.343,3.412
+"set (determined)",6.909,4.875
+"set (group)",5.212,3.647
+"set (solidify)",5.455,3.879
+"setback",3.118,4.091
+"settle",5.588,3.091
+"settlement",5.765,4.061
+"several",5.343,3.886
+"severe",2.5,5.206
+"sew",5.486,2.688
+"sewer",3.441,3.294
+"sex",7.061,7.424
+"sex (gender)",5.588,6.147
+"sex (intercourse)",7.485,7.485
+"sexual",7.257,7.686
+"sexy",7.686,7.719
+"shade",5.03,3.471
+"shade (out of the sun)",5.688,3.75
+"shade (tint)",5.114,3.343
+"shadow",4.147,4.625
+"shaft",4.727,5.065
+"shake",4.677,5.647
+"shaky",3.344,4.818
+"shallow",3.441,3.618
+"shame",2.294,3.971
+"shameful",2.333,4.515
+"shampoo",5.793,3.548
+"shape",5.441,3.471
+"share",6.824,4.471
+"shark",3.818,6.046
+"sharp",3.774,6.29
+"sharp (blade)",3.343,5.371
+"sharp (smart)",7.364,5.515
+"sharpen",4.943,5.514
+"shave",5.294,4.143
+"shawl",5.233,3.936
+"shear",4.546,3.906
+"sheep",5.484,3.719
+"sheepskin",5.03,3.697
+"sheer",5.429,4.529
+"sheer (thin)",4.75,4.121
+"sheer (utter)",4.567,4.355
+"shelf",4.97,3.118
+"shell",5.469,3.677
+"shell (military)",3.559,5.147
+"shell (sea)",5.97,4.375
+"shelter",6.559,3.829
+"sherry",5.357,4.71
+"shield",6.265,5.515
+"shine",7.486,6.286
+"shiny",6.455,5.967
+"ship",5.667,4.788
+"ship (boat)",5.6,3.97
+"ship (transport)",5.353,3.969
+"ships",5.636,4.719
+"shirt",5.258,4.133
+"shit",2.343,3.371
+"shock",3.25,5.807
+"shocking",3.406,5.75
+"shoe",5.629,4.265
+"shoes",6.057,4.212
+"shoot",3.0,5.029
+"shoot (film)",5.879,5.094
+"shoot (gun)",2.382,6.029
+"shoot (plant)",6.219,3.546
+"shooting",2.303,6.029
+"shore",6.324,4.882
+"short",4.323,3.742
+"shortage",2.943,3.371
+"shot",3.152,5.364
+"shot (gun)",2.647,5.571
+"shot (injection)",3.886,5.118
+"shotgun",2.6,5.412
+"show",6.029,5.571
+"shrew",4.424,3.563
+"shrewd",4.294,4.429
+"shriek",2.818,5.853
+"shrill",4.0,5.212
+"shrimp",4.886,3.118
+"shroud",4.258,3.452
+"shrug",3.882,3.147
+"shudder",3.281,5.333
+"shuddering",3.177,4.529
+"shy",3.886,4.177
+"sick",2.281,3.727
+"sick (disgusting)",2.324,4.2
+"sick (ill)",2.118,4.333
+"sickness",2.371,3.794
+"sigh",3.688,3.059
+"signal",5.486,4.091
+"silence",4.909,3.531
+"silent",5.0,4.057
+"silk",6.742,5.719
+"silly",5.188,5.742
+"simmer",5.206,3.719
+"simple",5.909,4.29
+"sin",2.059,5.781
+"sincere",7.118,4.543
+"sing",7.25,6.375
+"singer",6.857,6.0
+"singular",4.912,3.419
+"sinister",2.0,5.212
+"sink",4.636,2.813
+"sink (dishes)",4.206,2.588
+"sink (go down)",2.824,3.412
+"sins",2.471,4.424
+"sissy",3.471,3.353
+"sister",6.4,4.969
+"sit",5.343,3.543
+"situation",4.743,4.559
+"skeleton",4.303,4.394
+"sketch",5.941,3.771
+"sketch (drawing)",5.735,4.75
+"sketch (play)",5.875,4.818
+"ski",5.686,5.0
+"skiing",5.879,5.758
+"skijump",5.771,5.914
+"skill",7.455,5.939
+"skilled",7.618,5.412
+"skin",5.645,5.774
+"skinny",4.829,5.029
+"skirt",5.909,5.061
+"skirt (clothes)",5.765,5.371
+"skirt (go around)",4.853,4.5
+"skis",5.719,4.633
+"skull",4.552,5.0
+"skunk",3.727,4.177
+"sky",6.882,5.606
+"skyline",6.394,5.03
+"skyscraper",5.057,4.571
+"slab",4.323,2.548
+"slack",3.514,3.206
+"slap",2.529,5.471
+"slash",3.0,5.235
+"slaughter",1.438,5.656
+"slaughterhouse",2.114,5.6
+"slave",1.554,5.092
+"sleek",6.484,5.588
+"sleep",7.758,5.273
+"sleepy",4.121,2.697
+"slide",5.441,4.697
+"slight",4.849,3.25
+"slight (little)",4.882,3.057
+"slight (offend)",3.229,4.394
+"slime",3.061,4.194
+"slimy",2.853,4.057
+"slip",3.514,4.657
+"slip (mistake)",3.0,4.333
+"slip (notepaper)",5.171,3.382
+"slip (slide)",3.912,4.941
+"slippers",5.788,3.559
+"slippery",3.6,4.697
+"slope",5.139,3.6
+"slow",3.467,2.636
+"slug",3.719,2.677
+"slug (hit)",3.152,4.303
+"slug (insect)",3.849,2.471
+"sluggish",2.576,2.061
+"slum",2.25,4.065
+"slump",3.294,2.424
+"slush",4.029,3.294
+"small",4.886,3.424
+"smallpox",2.265,4.118
+"smart",7.8,6.5
+"smart (intelligent)",7.909,6.324
+"smart (well-dressed)",7.171,5.4
+"smash",2.875,5.969
+"smear",4.118,3.636
+"smell",4.265,4.441
+"smelly",2.353,3.571
+"smile",8.303,7.156
+"smiling",8.265,6.824
+"smoke",3.333,5.212
+"smoker",2.514,4.188
+"smooth",6.939,5.485
+"snack",6.177,5.029
+"snail",4.645,2.531
+"snake",3.657,4.909
+"snaked",3.406,4.188
+"snap",4.065,5.323
+"snapped",3.382,5.0
+"snatch",3.226,5.548
+"snob",2.853,4.303
+"snort",3.886,4.455
+"snow",6.029,6.629
+"snowman",6.743,5.824
+"snuggle",8.0,6.394
+"soak",4.559,4.0
+"soar",6.939,5.942
+"sob",2.706,4.156
+"sober",6.299,4.303
+"sobriety",5.714,4.448
+"social",6.781,5.844
+"socialist",5.29,4.742
+"society",5.909,4.853
+"sock",5.429,2.853
+"sock (clothes)",5.485,3.424
+"sock (hit)",3.382,4.412
+"sofa",5.941,3.265
+"soft",6.941,5.029
+"softly",6.485,4.727
+"soil",5.294,2.606
+"soil (earth)",5.333,3.606
+"soil (mess up)",2.629,3.314
+"solar",6.581,5.281
+"soldier",4.813,5.313
+"sole",5.286,3.324
+"sole (fish)",5.0,2.906
+"sole (only)",4.412,3.412
+"sole (shoe)",5.0,2.516
+"solemn",3.75,2.906
+"solid",5.629,3.824
+"solution",7.394,4.879
+"solution (answer)",7.303,5.152
+"solution (chemical)",5.088,3.882
+"son",6.857,4.229
+"sonar",5.393,3.679
+"song",7.206,6.265
+"sonic",5.357,5.567
+"sonnet",6.061,4.516
+"soothe",7.588,4.677
+"soothing",7.629,4.771
+"sore",2.849,5.212
+"sorrow",2.061,3.657
+"soul",7.088,5.939
+"soup",5.788,3.875
+"sour",3.471,3.5
+"source",5.639,3.686
+"sovereign",5.2,4.133
+"sow",5.273,3.242
+"soya",5.206,3.353
+"spa",7.063,5.333
+"space",5.794,4.686
+"space (galaxies)",6.5,6.765
+"space (room)",5.824,4.343
+"spaceship",5.941,6.273
+"spade",4.75,3.633
+"spade (cards)",5.382,3.969
+"spade (shovel)",4.758,3.242
+"spank",3.886,6.571
+"spanner",4.875,2.75
+"spark",6.303,6.629
+"sparkle",7.514,6.529
+"speak",5.906,4.853
+"speaker",5.758,4.063
+"speaker (amplifier)",5.714,5.086
+"speaker (orator)",5.912,4.818
+"spear",3.273,5.844
+"special",7.727,6.824
+"speciality",7.235,5.576
+"spectacular",8.382,7.97
+"speech",6.063,5.333
+"speed",5.485,7.125
+"speedy",6.4,5.771
+"spell",5.514,4.469
+"spell (alphabet)",5.588,3.941
+"spell (magical)",6.829,6.657
+"spell (time period)",4.879,3.636
+"spelling",5.371,3.4
+"sperm",5.441,5.353
+"sphere",5.656,4.452
+"spherical",5.226,3.969
+"spider",3.677,4.576
+"spin",5.314,5.382
+"spinach",5.125,3.152
+"spine",5.606,3.882
+"spire",5.324,4.129
+"spirit",6.875,6.375
+"spirit (drink)",5.394,5.971
+"spirit (ghost)",4.088,5.636
+"spirit (intention)",6.824,5.629
+"spirit (soul)",7.029,5.647
+"spit",2.697,3.813
+"split",4.091,3.879
+"sponge",5.2,3.314
+"sponsor",6.29,4.094
+"spooky",3.844,5.621
+"spoon",5.5,3.313
+"sport",6.314,5.059
+"sports",6.324,5.424
+"spot",3.938,3.75
+"spot (pimple)",2.735,2.912
+"spot (stain)",3.844,3.219
+"spouse",7.0,5.571
+"spray",4.941,3.882
+"spread",5.188,4.394
+"spread (food)",5.941,4.177
+"spread (open)",5.735,5.0
+"spree",4.733,6.067
+"spring",7.118,6.313
+"spring (coil)",5.294,4.5
+"spring (jump)",6.143,5.576
+"spring (season)",7.114,7.294
+"spur",5.276,4.6
+"spurs",4.281,4.394
+"squad",5.273,4.688
+"square",4.939,2.515
+"squash",4.2,4.343
+"squash (crush)",3.441,5.029
+"squash (sport)",5.25,4.394
+"squash (vegetable)",5.177,2.727
+"squat",4.943,4.543
+"squat (crouch)",4.677,4.485
+"squat (short)",4.364,3.353
+"squeeze",5.971,6.382
+"squid",4.546,3.807
+"squirrel",5.971,4.2
+"stab",1.853,6.182
+"stack",5.344,3.433
+"stadium",5.829,4.265
+"staff",5.147,3.294
+"staff (stick)",5.114,3.735
+"staff (workforce)",5.242,3.879
+"stag",5.903,5.71
+"stage",5.515,5.226
+"stagecoach",5.061,2.912
+"stagnant",3.071,3.069
+"stain",3.303,3.485
+"stake",4.324,4.758
+"stake (investment)",5.059,3.697
+"stake (wooden)",4.063,3.875
+"stale",2.903,2.548
+"stall",4.629,2.771
+"stall (hesitate)",3.771,3.97
+"stall (kiosk)",5.188,3.484
+"stallion",5.971,5.882
+"stammer",3.719,4.344
+"stamp",5.219,3.516
+"stance",5.618,4.514
+"stand",5.333,4.188
+"staple",5.091,2.765
+"staple (mainstay)",5.3,3.1
+"staple (stationery)",4.943,2.706
+"stapler",4.853,3.0
+"star",7.343,6.6
+"star (celebrity)",5.576,5.697
+"star (sky)",7.235,5.6
+"stare",3.781,5.387
+"starfish",5.706,4.171
+"stark",4.129,4.267
+"start",6.29,5.129
+"startle",3.686,6.281
+"starve",1.857,4.6
+"starving",2.03,4.813
+"statue",5.5,4.029
+"status",5.706,5.5
+"statute",5.0,3.484
+"stay",5.667,3.471
+"steak",6.091,5.273
+"steal",2.235,5.706
+"stealth",5.188,5.313
+"steam",5.281,4.419
+"steel",4.912,3.727
+"steep",3.746,4.908
+"steer",5.121,4.303
+"steer (cows)",5.333,3.172
+"steer (direct)",5.563,4.094
+"stem",5.353,3.636
+"stem (origin)",5.735,3.844
+"stem (plant)",5.273,3.0
+"stench",2.606,4.25
+"stereotype",2.912,4.343
+"stern",3.333,4.265
+"stern (attitude)",3.394,4.938
+"stern (ship)",5.0,3.546
+"steroids",3.063,5.097
+"stethoscope",5.313,4.844
+"steward",5.4,3.412
+"stick",4.788,2.824
+"stick (glue)",5.059,3.4
+"stick (thin piece of wood)",4.914,2.97
+"sticky",3.471,4.618
+"stiff",4.235,4.853
+"sting",2.429,5.2
+"stingy",2.636,4.212
+"stink",2.529,4.743
+"stir",5.152,4.455
+"stir (cook)",5.758,4.121
+"stir (make trouble)",2.457,5.0
+"stir (move)",5.2,4.743
+"stock",5.406,3.438
+"stock (finance)",4.735,3.206
+"stock (inventory)",5.177,3.294
+"stock (soup)",5.969,3.606
+"stolen",2.177,4.771
+"stomach",5.059,4.031
+"stone",5.063,3.344
+"stone (rock)",4.853,2.857
+"stone (weight)",4.212,4.03
+"stool",4.706,2.343
+"stool (chair)",5.0,2.939
+"stool (faeces)",2.8,2.4
+"stop",3.452,4.355
+"storage",5.088,2.943
+"store",5.344,3.667
+"store (put away for future)",5.971,3.206
+"store (shop)",5.394,4.303
+"storeroom",4.969,2.688
+"storm",3.543,6.576
+"story",6.71,5.484
+"stout",3.938,3.0
+"stove",5.588,3.636
+"strain",2.824,4.424
+"strand",4.941,3.382
+"strange",3.971,5.303
+"stranger",3.757,5.485
+"strangle",1.735,5.514
+"strap",4.714,4.2
+"straw",5.03,2.875
+"straw (drinking)",5.5,3.886
+"straw (hay)",5.147,2.943
+"strawberry",6.419,5.412
+"stray",3.688,4.032
+"streak",4.941,4.647
+"stream",6.114,4.382
+"street",5.313,3.656
+"strength",7.152,6.735
+"stress",1.912,5.441
+"stressful",2.121,4.333
+"stretch",5.719,4.871
+"strict",3.469,5.097
+"strictly",3.727,4.206
+"stride",5.971,4.941
+"strife",3.5,4.903
+"strike",3.424,5.061
+"strike (hit)",2.829,5.265
+"strike (picket)",4.375,4.677
+"string",5.229,3.118
+"strip",4.807,5.606
+"strip (naked)",5.429,7.029
+"strip (narrow piece)",4.912,3.5
+"strip (street)",4.824,4.118
+"stripper",3.875,6.25
+"stroke",3.8,4.629
+"stroke (brain)",2.0,5.529
+"stroke (pet)",6.794,5.194
+"stroll",6.455,4.559
+"strong",7.571,6.706
+"struggle",2.853,4.576
+"stubble",5.344,4.257
+"stuck",3.382,4.394
+"student",6.086,5.177
+"study",5.429,3.743
+"stumble",3.875,4.839
+"stupid",2.25,4.152
+"style",6.441,5.914
+"stylish",7.086,5.743
+"subdue",4.061,3.742
+"subject",4.971,3.546
+"subjective",4.943,3.824
+"sublime",6.71,5.233
+"submarine",5.121,4.5
+"substance",5.303,4.5
+"substantial",6.514,5.0
+"substitute",4.394,3.75
+"subtle",5.818,3.879
+"subtract",4.147,3.182
+"suburb",4.788,2.938
+"suburbs",4.567,3.2
+"success",8.371,6.8
+"successful",8.206,6.853
+"suffer",1.743,5.182
+"suffering",1.563,4.121
+"suffix",4.677,2.938
+"suffocate",1.533,4.548
+"sugar",6.2,5.515
+"suicidal",1.343,3.6
+"suicide",1.382,5.031
+"suit",5.719,4.273
+"suit (legal)",3.71,3.968
+"suit (playing cards)",5.441,3.882
+"suit (special clothes)",6.618,5.219
+"suit (to be fit for)",6.364,4.281
+"suitcase",5.485,3.455
+"sulk",3.059,3.559
+"sulky",3.061,2.97
+"sulphur",4.765,3.629
+"sultan",5.063,4.444
+"summary",4.971,3.543
+"summer",7.8,6.886
+"sun",7.469,6.212
+"sunburn",2.714,4.829
+"sunk",3.152,3.229
+"sunlight",7.364,6.265
+"sunny",8.265,6.882
+"sunrise",7.788,6.182
+"sunset",7.472,5.886
+"sunshine",8.156,7.281
+"super",8.03,6.697
+"superb",8.485,6.882
+"supermarket",5.486,4.121
+"supplication",4.762,3.6
+"support",7.429,4.758
+"supportive",8.0,4.788
+"suppress",3.177,3.8
+"suppression",2.576,3.818
+"supreme",7.182,6.485
+"sure",6.486,4.914
+"surf",5.903,5.1
+"surf (breaking waves)",6.314,5.4
+"surf (riding waves)",6.735,5.939
+"surfer",5.941,5.143
+"surge",4.968,5.906
+"surgeon",6.4,4.829
+"surgery",3.939,5.469
+"surplus",5.182,4.032
+"surprise",7.088,7.353
+"surprising",6.515,6.412
+"surrender",3.344,5.0
+"surveyor",5.0,3.0
+"survive",7.143,6.235
+"survivor",7.424,6.242
+"suspect",3.088,4.656
+"suspend",3.8,4.686
+"suspended",3.059,4.546
+"suspension",4.212,4.727
+"suspicion",2.771,5.2
+"sustain",6.455,3.97
+"sustenance",6.697,4.394
+"swamp",3.636,3.486
+"swan",6.636,4.6
+"swarm",3.441,4.588
+"sway",5.229,4.121
+"sweat",4.457,4.971
+"sweater",5.515,3.697
+"sweatshirt",5.656,3.485
+"sweaty",3.091,3.636
+"sweep",4.829,3.743
+"sweeper",5.061,3.677
+"sweet",7.647,6.2
+"sweet (nice)",7.971,5.667
+"sweet (sugar)",6.912,5.794
+"sweetheart",7.242,6.029
+"sweets",6.735,6.657
+"swift",6.0,5.059
+"swift (bird)",5.735,4.5
+"swift (quick)",6.258,5.581
+"swim",5.829,4.758
+"swimmer",6.118,4.839
+"swimming",6.097,5.1
+"swindle",2.839,3.645
+"swing",5.758,5.394
+"sword",4.147,5.714
+"syllable",5.303,3.471
+"symbol",5.469,4.636
+"sympathy",6.088,5.294
+"symphony",6.971,5.382
+"symptom",3.5,4.226
+"synagogue",5.121,2.971
+"syphilis",1.677,5.065
+"syringe",3.438,5.469
+"system",4.771,3.813
+"table",5.129,3.357
+"table (chart)",4.971,2.943
+"table (desk)",5.2,3.171
+"tablespoon",5.485,2.636
+"taboo",3.206,5.657
+"tact",5.758,3.677
+"tail",5.0,3.939
+"take",4.382,4.265
+"tale",5.889,5.029
+"talent",7.594,6.515
+"talented",8.206,6.588
+"tall",6.324,5.094
+"tame",5.485,3.424
+"tamper",3.147,4.706
+"tandem",5.5,4.036
+"tangerine",5.743,4.343
+"tango",5.912,5.879
+"tango (dance)",6.559,6.5
+"tango (drink)",5.813,4.5
+"tank",4.0,4.457
+"tank (army)",3.355,4.25
+"tank (fish)",5.371,3.471
+"tank (storage)",5.412,3.265
+"tanker",4.3,3.655
+"tape",5.086,3.171
+"taper",5.039,3.393
+"tapestry",5.909,3.743
+"tarantula",3.382,5.618
+"target",5.212,5.594
+"tariff",4.059,3.059
+"taser",2.656,5.594
+"taste",6.882,6.182
+"tasty",7.647,6.912
+"taught",6.406,5.156
+"taxi",5.29,4.75
+"teach",7.182,4.9
+"teacher",6.364,4.97
+"team",6.807,4.968
+"tease",4.625,6.774
+"teasing",4.515,5.943
+"teaspoon",5.343,3.182
+"technical",5.171,3.714
+"technicality",4.257,4.171
+"technician",5.515,3.094
+"tedious",2.771,2.912
+"teeth",5.433,4.548
+"telephone",5.382,4.0
+"telescope",5.758,4.735
+"television",5.686,4.969
+"temerity",4.25,4.077
+"tempest",3.462,5.923
+"temple",5.706,4.529
+"temple (forehead)",5.235,3.941
+"temple (worship)",5.697,4.455
+"tempo",5.514,4.771
+"tempt",4.177,6.029
+"temptation",4.294,6.914
+"tendency",4.765,3.824
+"tender",7.061,5.303
+"tender (sensitive)",5.879,5.286
+"tender (soft)",7.086,6.257
+"tennis",5.871,4.677
+"tense",3.571,4.114
+"tense (strained)",2.971,5.147
+"tense (verb)",4.303,3.515
+"tension",3.364,5.625
+"tent",4.857,3.629
+"tepid",4.035,2.871
+"termite",3.412,3.406
+"terrible",1.697,6.031
+"terrific",8.394,7.121
+"terrify",1.941,6.0
+"terrifying",1.824,5.457
+"terror",1.677,5.794
+"terrorist",1.543,5.735
+"test",3.514,4.242
+"text",5.371,4.529
+"text (phone message)",6.114,5.514
+"text (written work)",5.546,3.606
+"texture",5.543,4.4
+"thank",7.469,5.156
+"thankful",7.6,5.629
+"thanks",7.515,5.5
+"theatre",6.636,6.121
+"theatrical",5.971,6.606
+"thematic",5.25,4.261
+"theme",5.515,4.697
+"theologian",5.222,3.5
+"theology",5.03,4.226
+"theoretical",5.656,3.727
+"theory",6.118,4.257
+"therapist",5.471,4.588
+"therapy",6.235,4.743
+"thermometer",4.941,3.706
+"thesaurus",5.912,3.758
+"thick",4.303,3.394
+"thicket",4.897,3.688
+"thief",2.182,6.156
+"thigh",5.167,4.75
+"thighs",5.429,5.714
+"thimble",5.2,3.594
+"thin",4.636,3.758
+"thinner",5.206,4.765
+"third",4.807,3.567
+"thirst",3.75,4.969
+"thirsty",3.618,4.0
+"thistle",5.645,4.733
+"thorn",3.324,4.5
+"thought",6.559,5.364
+"thoughtful",7.813,5.455
+"thoughtless",2.529,3.882
+"threat",1.943,5.457
+"threatening",1.882,5.324
+"thrifty",5.849,5.065
+"thrill",7.529,7.485
+"thrilling",7.543,7.152
+"throat",5.057,3.886
+"throne",5.971,6.029
+"throw",4.667,4.546
+"thrust",4.857,6.771
+"thumb",5.206,3.529
+"ticket",5.457,4.788
+"ticket (admission)",6.029,4.758
+"ticket (parking)",3.029,3.722
+"tickle",6.75,6.688
+"ticklish",6.242,6.353
+"tidy",7.314,5.294
+"tie",4.909,3.5
+"tie (bind)",4.677,5.0
+"tie (neck)",5.265,3.853
+"tie (stalemate)",4.829,3.807
+"tiger",5.667,6.235
+"tight",4.364,4.788
+"till",5.0,3.265
+"tilt",5.0,3.771
+"time",5.625,3.903
+"timid",3.094,3.936
+"tinsel",6.0,5.032
+"tiny",4.636,3.969
+"tire",3.824,2.939
+"tired",3.406,3.161
+"titan",5.727,5.906
+"titanic",3.794,4.242
+"titanic (ship)",3.0,4.969
+"titanic (size)",5.294,5.265
+"toad",4.394,3.546
+"toast",6.294,4.656
+"toast (bread)",6.118,3.909
+"toast (speech)",6.559,4.743
+"toaster",5.618,3.688
+"tobacco",3.118,3.441
+"toddler",6.324,4.182
+"toe",4.714,3.286
+"toes",4.857,3.257
+"toga",5.515,4.182
+"toilet",4.486,3.6
+"toll",3.788,3.029
+"tomahawk",3.95,6.0
+"tomato",5.629,3.206
+"tomb",3.065,5.133
+"tone",5.343,4.743
+"tone (colour)",5.667,4.364
+"tone (music)",6.394,5.412
+"tone (voice)",5.629,5.471
+"tongue",5.576,5.515
+"tool",5.059,3.629
+"tooth",5.406,4.226
+"toothache",2.235,5.03
+"toothbrush",5.559,2.765
+"top",5.971,4.457
+"top (apex)",6.531,4.516
+"top (shirt)",5.629,4.324
+"top (spinning)",5.424,3.97
+"torch",5.829,4.559
+"torch (burn)",4.152,5.438
+"torch (flashlight)",5.912,4.294
+"torment",1.939,6.194
+"tornado",2.0,5.909
+"tortoise",5.781,4.194
+"torture",1.515,4.677
+"torturer",1.438,5.438
+"toss",4.286,4.257
+"tosser",2.265,5.333
+"toucan",5.807,4.267
+"touch",6.471,6.235
+"touchy",4.212,4.914
+"tough",4.636,4.636
+"tour",5.794,4.771
+"tourist",5.314,4.971
+"toward",5.824,4.441
+"towel",5.8,3.419
+"tower",5.2,4.382
+"town",5.576,4.788
+"toxic",1.859,5.8
+"toxin",2.471,5.353
+"toy",6.471,5.606
+"toys",6.606,5.441
+"trace",5.0,3.656
+"trace (copy)",4.853,3.059
+"trace (small amount)",4.688,3.636
+"track",5.367,4.1
+"traction",5.2,3.531
+"traction (grip)",5.371,4.294
+"traction (medical)",4.708,3.24
+"tractor",5.324,3.382
+"trade",5.677,3.849
+"traffic",3.0,4.0
+"tragedy",1.576,6.688
+"tragic",1.727,6.152
+"trailer",5.031,3.633
+"train",5.791,3.846
+"train (bridal)",6.152,4.455
+"train (practice)",6.647,5.235
+"train (procession)",5.219,3.735
+"train (vehicle)",5.286,3.743
+"trainer",5.548,4.433
+"trainer (coach)",5.735,4.727
+"trainer (shoe)",5.879,3.727
+"traitor",1.912,5.0
+"tram",5.0,3.576
+"trample",2.875,4.75
+"trampled",2.333,4.971
+"trance",5.088,5.061
+"tranquil",7.697,3.313
+"transit",4.909,3.125
+"transition",5.5,4.206
+"transportation",5.471,4.188
+"trap",2.971,4.882
+"trapped",2.229,5.273
+"trash",2.943,3.353
+"trauma",1.75,5.781
+"traumatic",1.743,5.143
+"travel",6.936,7.29
+"traveller",6.313,5.636
+"tray",4.909,2.914
+"tread",4.531,3.875
+"treason",1.818,4.849
+"treasure",7.824,6.909
+"treasurer",6.0,4.029
+"treat",7.879,6.879
+"treaty",6.182,4.182
+"treble",5.206,4.943
+"treble (music)",5.879,5.324
+"treble (triple)",5.406,4.152
+"tree",6.839,4.484
+"trellis",4.8,3.136
+"tremble",3.571,5.588
+"trench",3.529,4.152
+"trend",5.548,5.091
+"trial",4.0,5.727
+"trial (courtroom)",3.794,5.029
+"trial (test)",4.121,3.912
+"triangle",5.029,3.543
+"triangular",4.969,3.25
+"tribal",5.677,5.147
+"tribe",5.844,5.226
+"tribute",6.618,4.875
+"trick",3.886,5.212
+"tricky",3.515,4.968
+"trim",5.294,3.353
+"trimmer",4.758,3.121
+"trinity",5.5,4.367
+"trinket",5.906,5.094
+"trio",5.576,4.265
+"triple",5.742,4.563
+"tripod",5.265,2.613
+"triumph",8.2,7.088
+"triumphant",8.2,6.857
+"troll",3.029,4.324
+"trophy",7.543,6.4
+"trot",4.97,3.697
+"trouble",2.457,6.029
+"troublesome",2.576,4.714
+"troubling",2.313,5.25
+"trousers",5.294,3.515
+"trout",5.114,2.886
+"truce",6.968,4.531
+"truck",4.706,3.677
+"TRUE",7.914,5.743
+"trumpet",5.636,4.818
+"truncheon",3.5,3.875
+"trunk",4.706,3.324
+"trunk (elephant)",5.882,4.143
+"trunk (luggage)",5.177,3.118
+"trunk (tree/body)",5.441,4.059
+"trust",7.406,5.147
+"trustee",6.086,3.853
+"trustworthy",8.581,5.667
+"truth",7.686,6.177
+"tsunami",1.636,5.818
+"tube",4.844,3.364
+"tubular",5.0,3.107
+"tulip",6.943,3.971
+"tumble",3.971,4.546
+"tumbler",5.121,3.719
+"tumour",1.344,5.516
+"tune",6.469,5.742
+"turf",4.871,4.267
+"turtle",6.088,4.088
+"TV",5.706,4.824
+"tweed",5.065,3.967
+"tweet",5.636,4.471
+"tweet (bird)",6.353,4.853
+"tweet (Twitter)",5.171,4.091
+"tweezers",5.0,3.765
+"twig",5.314,3.257
+"twilight",6.152,5.576
+"twin",5.571,4.147
+"twins",6.061,4.941
+"Twitter",4.943,4.235
+"type",5.273,3.353
+"type (category)",5.029,3.343
+"type (typeface)",5.281,2.75
+"typewriter",5.394,3.485
+"typhoon",3.25,6.455
+"tyranny",1.844,5.719
+"tyrant",2.097,5.355
+"tyre",5.031,3.088
+"ugly",2.0,4.147
+"ulcer",2.912,3.657
+"umbrella",5.618,4.029
+"unbelievable",5.353,6.441
+"uncle",5.968,3.871
+"uncomfortable",2.697,4.469
+"under",4.29,4.2
+"underworld",3.364,5.909
+"undesirable",1.97,3.727
+"uneasy",2.8,4.4
+"unfaithful",1.424,4.419
+"unhappy",1.971,3.0
+"unicorn",7.257,6.03
+"unify",7.5,5.688
+"unique",7.484,6.839
+"unit",5.242,2.943
+"unit (item)",5.03,3.0
+"unit (measure)",4.971,2.941
+"unite",7.515,5.455
+"universal",6.971,5.969
+"universe",6.853,6.364
+"university",7.4,6.0
+"unsuccessful",1.882,3.242
+"untroubled",6.912,4.0
+"unusual",5.029,5.242
+"up",6.265,5.229
+"upgrade",7.2,5.6
+"upheld",6.364,3.606
+"uphold",6.257,4.229
+"upkeep",5.588,3.794
+"uplift",7.548,5.824
+"uplifting",8.235,6.97
+"upset",1.889,4.114
+"upset (sad)",1.939,4.656
+"upset (unbalance)",2.412,4.5
+"upset (unlikely victory)",3.909,5.375
+"upward",6.394,5.875
+"urban",5.177,4.118
+"urge",4.471,5.97
+"urgent",4.032,6.594
+"urine",4.257,2.971
+"use",5.226,4.364
+"used",3.471,3.909
+"useful",7.588,4.563
+"useless",2.242,3.618
+"usher",4.8,3.857
+"usual",5.406,3.03
+"utensil",5.371,2.941
+"vacant",4.088,3.656
+"vacation",7.667,5.914
+"vaccinate",6.375,4.813
+"vaccination",6.057,3.943
+"vaccine",7.091,4.871
+"vacuum",4.871,3.967
+"vagina",5.97,7.152
+"vague",3.875,3.313
+"vain",2.971,4.636
+"valentine",7.03,6.364
+"valley",6.147,4.059
+"valour",6.643,5.179
+"valuable",7.588,6.242
+"value",6.353,5.143
+"vampire",3.743,5.849
+"van",4.8,2.714
+"vandal",2.029,4.6
+"vanish",4.152,5.121
+"vanity",3.177,4.514
+"vaporize",4.5,4.771
+"vapour",4.875,4.697
+"varied",5.941,4.531
+"various",5.4,4.471
+"varnish",5.29,3.581
+"vary",5.406,4.03
+"vase",5.6,3.559
+"vast",5.781,5.839
+"veal",4.594,3.879
+"vegetable",5.588,3.294
+"vehicle",5.438,4.097
+"veil",5.4,4.171
+"vein",4.667,4.147
+"veins",5.387,4.0
+"velocity",5.529,5.394
+"venom",2.576,5.353
+"venture",6.647,6.0
+"verb",5.29,3.455
+"verbal",5.429,4.706
+"verge",4.618,4.697
+"verse",5.743,3.6
+"verse (poetry)",6.281,4.813
+"verse (stanza)",5.457,3.429
+"version",5.118,3.647
+"versus",4.212,5.125
+"vessel",5.088,3.029
+"vest",5.235,3.324
+"vestibule",5.0,3.25
+"vet",5.714,3.829
+"vet (investigate)",4.788,3.933
+"vet (veteran)",5.514,4.229
+"vet (veterinarian)",6.2,4.2
+"vicar",5.188,2.484
+"vicious",1.936,6.516
+"victim",1.829,5.486
+"victory",8.364,7.086
+"video",5.813,5.758
+"vigilance",5.897,5.5
+"vigilant",6.182,5.206
+"vigorous",5.722,7.206
+"vigour",6.333,6.655
+"vile",1.788,5.594
+"village",5.708,3.955
+"vinegar",4.182,3.969
+"viola",5.771,5.029
+"violate",2.03,4.529
+"violation",2.114,4.824
+"violence",1.559,5.879
+"violent",1.824,5.771
+"violet",6.0,4.677
+"violin",6.0,5.094
+"virgin",5.294,4.882
+"virile",5.16,5.222
+"virtue",7.618,5.471
+"virtuous",7.188,5.733
+"virus",2.486,3.849
+"visa",5.382,4.152
+"vision",6.629,4.844
+"vision (dream)",6.906,6.625
+"vision (sight)",6.971,5.294
+"visit",6.286,4.875
+"vitamin",6.546,4.613
+"vivid",7.0,6.941
+"vocation",6.094,4.333
+"vodka",5.03,5.765
+"voice",5.971,5.629
+"void",3.343,4.375
+"volcano",3.968,7.563
+"vole",5.143,3.0
+"volume",5.288,5.212
+"volume (amount)",5.333,3.667
+"volume (loudness)",5.029,6.029
+"voluminous",6.448,5.483
+"vomit",2.543,3.118
+"vote",6.344,4.906
+"voter",5.571,3.212
+"vow",7.143,5.583
+"vowel",5.367,3.212
+"vows",6.382,5.235
+"voyage",6.686,6.629
+"voyager",6.406,5.906
+"vulgar",2.294,5.471
+"vulture",2.97,4.529
+"wagon",5.035,3.71
+"waist",5.265,4.576
+"waistcoat",5.4,3.677
+"wait",4.118,2.794
+"waiter",5.667,3.903
+"waitress",5.813,3.727
+"wake",5.194,5.125
+"wake (awake)",5.971,5.559
+"wake (funeral)",2.0,2.485
+"wake (ship)",5.303,3.767
+"wall",4.697,2.75
+"wallet",5.313,5.03
+"walnut",5.364,3.091
+"walrus",5.629,3.939
+"waltz",6.438,5.219
+"wand",6.25,5.774
+"wank",4.677,6.353
+"wanker",1.667,5.939
+"war",1.412,5.844
+"warble",4.704,3.808
+"ward",4.514,3.412
+"ward (child)",5.462,3.931
+"ward (hospital)",4.206,3.471
+"wardrobe",5.235,3.546
+"warehouse",4.697,2.882
+"warm",7.743,5.857
+"warmth",7.969,6.375
+"warn",3.8,5.457
+"warning",2.824,5.588
+"warrant",3.788,4.121
+"warrant (justify)",5.829,4.152
+"warrant (search)",3.059,4.912
+"wart",2.485,3.364
+"wasp",2.697,5.424
+"waste",2.177,3.559
+"wasteful",2.156,4.258
+"watch",5.438,4.406
+"watch (look)",5.118,4.486
+"watch (wrist)",5.529,3.758
+"water",6.882,4.857
+"waterfall",6.618,6.147
+"wave",6.324,6.061
+"wave (gesture)",6.455,4.818
+"wave (water)",6.086,5.471
+"weak",2.419,2.613
+"weakness",2.294,3.546
+"wealth",7.235,6.25
+"wealthy",7.029,5.939
+"weapon",2.344,5.188
+"weary",3.206,2.8
+"weasel",3.441,4.219
+"weave",5.333,3.625
+"web",5.853,4.546
+"web (internet)",6.429,5.912
+"web (spider)",4.515,3.588
+"wed",6.0,5.03
+"wedding",7.829,6.849
+"wee",4.914,3.588
+"week",5.355,3.581
+"weekend",7.774,6.441
+"weigh",4.5,4.546
+"weight",4.343,4.257
+"weird",4.182,5.091
+"weirdo",2.853,4.971
+"welcome",7.382,5.057
+"welfare",5.323,4.125
+"well",6.765,4.576
+"well (healthy)",8.514,5.114
+"well (water)",6.645,3.758
+"wench",3.667,4.194
+"whale",5.829,4.206
+"whalebone",5.0,3.72
+"wharf",5.042,3.24
+"wheat",5.677,3.273
+"wheel",5.429,3.6
+"wheelbarrow",5.061,3.647
+"which",5.0,2.344
+"whiff",4.152,3.771
+"whimper",3.152,4.194
+"whine",2.6,3.588
+"whip",4.094,6.581
+"whisker",5.636,3.667
+"whisky",5.613,5.727
+"whisper",5.313,5.281
+"whistle",5.657,5.152
+"white",5.452,4.406
+"whole",6.882,4.313
+"wholesale",5.314,3.353
+"wholesaler",5.323,3.313
+"whore",1.906,5.969
+"wicked",2.714,5.686
+"wife",6.441,5.546
+"wiggle",5.788,6.531
+"wigwam",5.6,4.29
+"wild",5.576,6.912
+"wildebeest",5.031,3.719
+"wilderness",5.571,6.543
+"wilds",5.2,5.0
+"wilt",3.091,3.177
+"win",8.171,7.429
+"wind",4.424,4.97
+"wind (breeze)",5.265,4.829
+"wind (wrap around)",5.294,3.765
+"windmill",5.645,3.882
+"window",5.486,3.636
+"wine",6.229,5.618
+"wing",5.485,4.125
+"wing (building)",4.97,3.697
+"wing (improvise)",5.706,5.824
+"wing (plane)",5.182,4.313
+"wink",6.441,6.429
+"winner",7.853,6.971
+"winter",5.114,4.457
+"wiped",4.667,3.844
+"wire",4.758,3.647
+"wired",5.206,4.571
+"wired (electric)",5.242,5.2
+"wired (hyper)",4.829,6.057
+"wisdom",8.188,5.939
+"wise",7.97,5.906
+"wish",6.938,6.194
+"wistful",5.4,4.636
+"wit",7.152,6.697
+"witch",3.03,5.094
+"withdraw",3.618,3.647
+"wither",2.97,3.469
+"witty",7.171,6.235
+"wizard",6.5,5.909
+"woe",2.419,4.281
+"wolf",5.219,6.152
+"woman",6.939,5.719
+"womb",6.235,4.265
+"women",6.971,5.2
+"wonder",7.25,6.516
+"wonderful",8.25,7.355
+"wonky",4.03,3.941
+"wood",5.206,3.0
+"wood (forest)",5.629,4.594
+"wood (lumber)",5.143,3.265
+"woods",5.4,4.943
+"wool",5.969,2.97
+"word",5.294,3.371
+"words",6.194,4.742
+"work",4.324,3.486
+"workhouse",2.906,3.588
+"world",6.677,5.906
+"worm",4.125,3.324
+"worn",3.939,3.281
+"worried",2.417,4.765
+"worry",2.182,4.533
+"worse",2.364,3.97
+"worship",5.29,4.5
+"worst",1.829,4.121
+"worth",6.788,5.647
+"worthy",7.206,4.8
+"wound",2.706,5.156
+"wound (cut)",2.857,5.206
+"wound (wrap around)",4.441,4.152
+"wrap",5.029,4.059
+"wrapper",5.094,3.546
+"wrath",2.636,6.129
+"wreck",2.857,5.257
+"wrench",4.233,3.1
+"wrestle",4.571,5.121
+"wrestler",5.029,4.625
+"wrestling",4.324,4.743
+"wrist",5.156,3.563
+"write",6.086,4.029
+"writer",6.286,5.581
+"wrong",2.273,5.273
+"yacht",5.941,4.118
+"yak",4.807,3.552
+"yak (animal)",5.448,3.742
+"yak (gab)",4.267,3.704
+"yard",5.171,2.788
+"yard (distance)",5.029,3.371
+"yard (lawn)",5.457,3.314
+"yarn",5.273,2.75
+"yarn (fabric)",5.0,2.771
+"yarn (tale)",5.529,4.091
+"yeast",4.613,3.219
+"yellow",5.971,4.188
+"yeti",4.735,4.758
+"yield",5.871,4.212
+"yo-yo",5.8,5.059
+"yoga",6.563,4.235
+"yolk",5.194,4.121
+"young",6.645,5.469
+"youth",6.563,5.548
+"youthful",7.5,6.194
+"zeal",6.429,5.913
+"zebra",5.939,4.818
+"zephyr",5.2,4.667
+"zeppelin",5.0,6.185
+"zero",4.182,4.031
+"zest",6.818,5.969
+"zoo",6.235,5.909
+"zoology",5.765,4.571

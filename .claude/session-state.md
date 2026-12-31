@@ -1,3 +1,7 @@
+### 마음 날씨 · 내 기분 일기 (방 10b049e4 · 2026-12-31 · [Opus] 조사·자료 · [Fable] 설계 READY-WITH-FIXES) — 단계 1/3 끝, 서버·화면 코드 변경 0
+- 정본 docs/MIND_WEATHER_DESIGN.md(10절이 이긴다) · 말 목록 dev-backend/data/mind-weather/ · 검사 dev-backend/scripts/check-mind-weather-words.js · 결정 D158
+- 다음 할 일: 2단계 서버(대기열) → 3단계 화면 + Fable gate·ux → 켜는 배포 줄은 그 뒤에만. Irene 에게 물을 3건은 10절(3단계 보고 때)
+
 ### 폰 아이콘 숫자 — 앱이 꺼져 있어도 맞추기 (fb#484 뒷일 · 방 a984718c · 2026-12-31 · [Opus] 조사 · [Fable] 설계 READY-WITH-FIXES) — 단계 1/3 끝, 코드 변경 0
 - 정본 docs/BADGE_SYNC_PUSH_DESIGN.md · 찾은 것: 푸시에 싣는 숫자가 앱 안 식과 다름(채팅 두 번·다른 워크스페이스 채팅 빠짐)
 - 다음 할 일: 2단계 서버·아이폰 = 대기 일 myaxbxfz(DB 칸 2개·외부 발송 → /fable-검증) → 3단계 안드로이드(다음 앱 빌드). 고객 답장은 배포 뒤 따로
