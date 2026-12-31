@@ -252,6 +252,7 @@ const SUITES = {
   openaipixel: () => require('./canary-openaipixel'),   // OpenAI(ChatGPT 광고) 픽셀 — 랜딩 3개·홈만 · 입력 화면 0 · 주소 안 실림 · 동의 끄기 · 공지 7일 (OPX_CONTROL=1 대조군)
   adlanding: () => require('./canary-adlanding'),   // 광고 랜딩 — 진단·가입 버튼 첫 화면(360·820·1440 · ko/en) · 머묾/신청 사건 · gclid 값 0 (2026-12-29)
   kofirst: () => require('./canary-ko-first'),   // 구글봇(영어 브라우저)도 한국어 주소를 한국어로 · 링크 언어 전수 · 띠·KO/EN·로그인·앱 (2026-12-28 · 대조군 KOFIRST_BASE=https://planq.kr KOFIRST_ONLY=bot)
+  seolinks: () => require('./canary-seo-links'),   // 비교 모음 3폭 ko/en · 글↔기능↔시작 링크 = 검색용 규칙 · 없는 페이지 noindex(로그인·앱은 종전대로) (2026-12-31 · 대조군 SEOLINKS_BASE=https://planq.kr)
   enfirst: () => require('./canary-en-first'),   // 한국어 브라우저로 /en/… 를 열어도 첫 프레임부터 영어 · KO/EN·한국어 주소·로그인 그대로 (2026-12-25)
   startcall: () => require('./canary-startcall'),   // 무료 시작 상담 30분 신청 화면 — 칸 6·옛 주소 이동·들어가는 길·완료 글(보내기는 가로챔, 2026-12-29)
   receiptcountry: () => require('./canary-receipt-country'),   // 회사가 사업자등록한 나라·국내/해외 고객 3폭 — 대조군 = 국내 고객·한국 회사 (2026-12-30 · D149)
