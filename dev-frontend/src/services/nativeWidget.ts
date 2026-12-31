@@ -1,7 +1,7 @@
 // 아이폰 위젯 열쇠 — 앱(로그인된 웹뷰)이 위젯 확장에 «오늘 요약» 을 읽을 열쇠를 건넨다 (2026-12-08 · docs/IOS_WIDGET_DESIGN.md)
 //
 //   위젯 확장은 앱과 다른 프로세스라 앱의 로그인(HttpOnly refresh 쿠키)을 쓰지 못한다. 그래서 서버가 위젯 전용 열쇠
-//   (planq_wgt_…, 요약 하나만 열림)를 주고, 앱이 iOS 키체인(같은 팀 공유 그룹 · 이 기기에서만)에 넣는다.
+//   (planq_wgt_…, 요약 + «완료 체크» 단추가 있는 앱이면 내 업무 완료·확인 요청)를 주고, 앱이 iOS 키체인(같은 팀 공유 그룹 · 이 기기에서만)에 넣는다.
 //   iOS 플러그인: ios/App/App/WidgetBridgePlugin.swift (setCredential / clearCredential / getCredentialInfo / getDeviceId / reload)
 //
 //   ★ 로그아웃이 되는 모든 길에서 키체인을 비운다(Fable 필수 2) — 일반 로그아웃·refresh 401 강제 로그아웃은 user=null 이 되는 순간
@@ -9,11 +9,13 @@
 //   ★ 아이폰 앱이 아니면 아무것도 하지 않는다(웹·안드로이드·데스크탑).
 import { nativePlatform } from './native';
 
-interface WidgetCredentialInfo { userId?: number; businessId?: number; issuedAt?: number; origin?: string }
+interface WidgetCredentialInfo { userId?: number; businessId?: number; issuedAt?: number; origin?: string; act?: boolean }
 interface WidgetBridgePlugin {
-  setCredential(o: { token: string; origin: string; userId: number; businessId: number; businessName: string; issuedAt: number }): Promise<void>;
+  setCredential(o: { token: string; origin: string; userId: number; businessId: number; businessName: string; issuedAt: number; act: boolean }): Promise<void>;
   clearCredential(): Promise<void>;
   getCredentialInfo(): Promise<WidgetCredentialInfo>;
+  /** 2026-12-31 뒤 빌드만 있다 — 옛 빌드에서 부르면 거부된다(잡아서 false) */
+  getCapabilities(): Promise<{ act?: boolean }>;
   getDeviceId(): Promise<{ deviceId: string }>;
   reload(): Promise<void>;
 }
@@ -55,15 +57,19 @@ async function runOne(p: WidgetBridgePlugin, req: SyncRequest): Promise<void> {
     await p.clearCredential().catch(() => {});
     return;
   }
+  // 이 앱의 위젯에 «완료 체크» 단추가 있나. 있는데 저장된 열쇠가 그 전 것(읽기만)이면 하루를 기다리지 않고 다시 받는다.
+  //   info.act = «단추용으로 받아 둔 열쇠» — 서버 스위치가 꺼져 읽기만 받았어도 true 로 적는다(켤 때마다 다시 받지 않게, 다음 하루 갱신 때 풀린다).
+  const act = await p.getCapabilities().then((c) => c?.act === true).catch(() => false);
   const info = await p.getCredentialInfo().catch(() => ({} as WidgetCredentialInfo));
   const fresh = info.userId === uid && info.businessId === bid && info.origin === window.location.origin
-    && typeof info.issuedAt === 'number' && Date.now() - info.issuedAt < REISSUE_MS;
+    && typeof info.issuedAt === 'number' && Date.now() - info.issuedAt < REISSUE_MS
+    && (!act || info.act === true);
   if (fresh && !req.force) return;
   const { deviceId } = await p.getDeviceId();
   const r = await fetch('/api/widget/token', {
     method: 'POST', credentials: 'include',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ business_id: bid, device_id: deviceId }),
+    body: JSON.stringify({ business_id: bid, device_id: deviceId, ...(act ? { act: true } : {}) }),
   });
   if (!isLatest(req)) return;   // 그 사이 로그아웃·전환 — 이 결과는 버린다(다음 요청이 맞춘다)
   if (!r.ok) {
@@ -76,7 +82,7 @@ async function runOne(p: WidgetBridgePlugin, req: SyncRequest): Promise<void> {
   if (!d?.token || !isLatest(req)) return;
   await p.setCredential({
     token: d.token, origin: window.location.origin, userId: uid, businessId: bid,
-    businessName: String(d.business?.name || ''), issuedAt: Date.now(),
+    businessName: String(d.business?.name || ''), issuedAt: Date.now(), act,
   });
 }
 

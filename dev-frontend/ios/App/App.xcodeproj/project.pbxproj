@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		PQ0000000000000000000602 /* PlanQWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = PQ0000000000000000000601 /* PlanQWidget.swift */; };
+		PQ0000000000000000000621 /* TaskCheckIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = PQ0000000000000000000620 /* TaskCheckIntent.swift */; };
 		PQ0000000000000000000604 /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = PQ0000000000000000000605 /* WidgetStore.swift */; };
 		PQ0000000000000000000609 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = PQ0000000000000000000608 /* PrivacyInfo.xcprivacy */; };
 		PQ0000000000000000000617 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = PQ0000000000000000000616 /* Localizable.strings */; };
@@ -63,6 +64,7 @@
 /* Begin PBXFileReference section */
 		PQ0000000000000000000601 /* PlanQWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanQWidget.swift; sourceTree = "<group>"; };
 		PQ0000000000000000000603 /* PlanQWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PlanQWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		PQ0000000000000000000620 /* TaskCheckIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskCheckIntent.swift; sourceTree = "<group>"; };
 		PQ0000000000000000000605 /* WidgetStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetStore.swift; sourceTree = "<group>"; };
 		PQ0000000000000000000606 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		PQ0000000000000000000607 /* PlanQWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PlanQWidget.entitlements; sourceTree = "<group>"; };
@@ -191,6 +193,7 @@
 			isa = PBXGroup;
 			children = (
 				PQ0000000000000000000601 /* PlanQWidget.swift */,
+				PQ0000000000000000000620 /* TaskCheckIntent.swift */,
 				PQ0000000000000000000605 /* WidgetStore.swift */,
 				PQ0000000000000000000616 /* Localizable.strings */,
 				PQ0000000000000000000606 /* Info.plist */,
@@ -400,6 +403,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				PQ0000000000000000000602 /* PlanQWidget.swift in Sources */,
+				PQ0000000000000000000621 /* TaskCheckIntent.swift in Sources */,
 				PQ0000000000000000000604 /* WidgetStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

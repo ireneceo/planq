@@ -15,6 +15,7 @@ struct WidgetTask: Codable, Hashable {
     let status: String?
     let due_date: String?
     let link: String?
+    let action: String?   // 'complete' | 'submit' | 없음 — 서버가 정한다(없으면 단추 없이 누르면 앱)
 }
 
 struct WidgetMeeting: Codable, Hashable {
@@ -47,6 +48,16 @@ struct WidgetSummary: Codable, Hashable {
 private struct Envelope: Codable {
     let success: Bool
     let data: WidgetSummary?
+}
+
+/// 마지막으로 누른 결과 — 10분 동안 위젯에 한 줄로 보인다(조용히 삼키지 않는다). 열쇠는 넣지 않는다.
+struct WidgetNotice: Codable, Hashable {
+    let kind: String      // completed · submitted · stale · failed
+    let taskId: Int
+    let title: String?
+    let at: Date
+    static let lifetime: TimeInterval = 600
+    var expiresAt: Date { at.addingTimeInterval(WidgetNotice.lifetime) }
 }
 
 enum WidgetLoad {
@@ -82,16 +93,28 @@ enum WidgetStore {
         return (token, origin)
     }
 
-    private static var cacheURL: URL? {
+    // 본 앱 WidgetBridgePlugin.deleteCache 가 이 폴더(widget/)를 통째로 지운다 — 로그아웃하면 두 파일이 같이 사라진다
+    private static func fileURL(_ name: String) -> URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupId)?
             .appendingPathComponent("widget", isDirectory: true)
-            .appendingPathComponent("summary.json")
+            .appendingPathComponent(name)
     }
+    private static var cacheURL: URL? { fileURL("summary.json") }
+    private static var noticeURL: URL? { fileURL("last-action.json") }
 
-    private static func writeCache(_ data: Data) {
-        guard let url = cacheURL else { return }
+    private static func write(_ data: Data, to target: URL?) {
+        guard let url = target else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    private static func writeCache(_ data: Data) { write(data, to: cacheURL) }
+
+    /// 아직 보일 때가 안 지난 마지막 결과
+    static func notice(now: Date = Date()) -> WidgetNotice? {
+        guard let url = noticeURL, let data = try? Data(contentsOf: url),
+              let n = try? JSONDecoder().decode(WidgetNotice.self, from: data), n.expiresAt > now else { return nil }
+        return n
     }
 
     private static func readCache() -> (WidgetSummary, Date)? {
@@ -102,8 +125,35 @@ enum WidgetStore {
     }
 
     static func clearAll() {
-        if let url = cacheURL { try? FileManager.default.removeItem(at: url) }
+        for url in [cacheURL, noticeURL].compactMap({ $0 }) { try? FileManager.default.removeItem(at: url) }
         SecItemDelete(baseQuery as CFDictionary)
+    }
+
+    /// 완료 체크 — POST 한 번. 다시 보내지 않는다(시간이 넘어도 서버는 처리했을 수 있다).
+    static func check(taskId: Int, expect: String) async {
+        guard taskId > 0, expect == "complete" || expect == "submit",
+              let cred = credential(), let url = URL(string: cred.origin + "/api/widget/tasks/\(taskId)/check") else { return }
+        let title = readCache()?.0.today_tasks.items.first(where: { $0.id == taskId })?.title
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(cred.token)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: ["expect": expect])
+        var kind = "failed"
+        if let (_, resp) = try? await URLSession(configuration: .ephemeral).data(for: req) {
+            switch (resp as? HTTPURLResponse)?.statusCode ?? 0 {
+            case 200: kind = expect == "complete" ? "completed" : "submitted"
+            case 401:
+                clearAll()
+                return
+            case 404, 409: kind = "stale"
+            default: break
+            }
+        }
+        if let data = try? JSONEncoder().encode(WidgetNotice(kind: kind, taskId: taskId, title: title, at: Date())) {
+            write(data, to: noticeURL)
+        }
     }
 
     static func load() async -> WidgetLoad {

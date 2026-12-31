@@ -163,8 +163,8 @@ function checkShareExtension() {
       .concat([...(en || [])].filter((k) => !ko || !ko.has(k)).map((k) => `ko 에 없음 ${k}`));
     if (miss.length) out.push(`위젯 문구 ko/en 키가 다릅니다 — ${miss.join(', ')}`);
     // Swift 가 쓰는 키가 문구 파일에 있는가
-    const src = ['PlanQWidget.swift', 'WidgetStore.swift'].map((n) => fs.readFileSync(path.join(IOS, 'PlanQWidget', n), 'utf8')).join('\n');
-    const used = [...src.matchAll(/L\("([^"]+)"\)/g)].map((m) => m[1]);
+    const src = ['PlanQWidget.swift', 'WidgetStore.swift', 'TaskCheckIntent.swift'].map((n) => fs.readFileSync(path.join(IOS, 'PlanQWidget', n), 'utf8')).join('\n');
+    const used = [...src.matchAll(/"(widget\.[A-Za-z.]+)"/g)].map((m) => m[1]);   // L("…")·App Intents 제목·삼항 안의 키까지
     const absent = [...new Set(used)].filter((k) => !ko || !ko.has(k));
     if (absent.length) out.push(`위젯 코드가 쓰는 문구 키가 문구 파일에 없습니다 — ${absent.join(', ')}`);
   }

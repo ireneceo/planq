@@ -138,3 +138,47 @@
 - 1차(빌드 6b1e52af…): 서명까지 통과, «아카이브 (IPA)» 실패 65 — Codemagic Xcode 27.2 가 최소 iOS 14.0 을 거절. → 6ff3dce6f: 앱·공유 확장 15.0 · Podfile 15.0 + Pods 강제 · `ios-beta-check.js` 최소 iOS 검사(양성 대조 3줄 빨강 확인).
 - 2차(빌드 #25, main 9662bf1): 성공(4분 8초). 위젯 appex 는 App 타깃의 Embed Foundation Extensions 에 들어 있다. publishing 은 App Store Connect 업로드(submit_to_testflight false — 내부 테스터용, 외부 베타 심사 제출 안 함).
 - 실기기 확인은 TestFlight 설치 뒤 폰에서.
+
+---
+
+# 2차 — 위젯에서 «완료 체크» (2026-12-31 · 방 e31d11f1)
+
+- Irene: 12-08 «완료 체크는 2차» · 이번 일 «위젯에서 업무를 완료 처리 … 컨펌자 있는 업무는 «검토 요청» 전이 · task_workflow 상태 전이 재사용 · 보안 업무·권한».
+
+## 2-0. 사실 ([Opus] 코드 읽기)
+- 위젯 열쇠는 지금 `GET /summary` 하나. 이미 나간 열쇠(빌드 #25)는 «읽기만» 이라는 약속으로 발급됐다. 서버를 배포하는 순간 `widget` 열쇠 전부에 쓰기를 열면 옛 열쇠도 같이 넓어진다.
+- 행동 계층 `task_actions.complete(task, actor)`: 담당자만 · 닫힘/보류 거절 · 컨펌자 ≥1 이면 `done_feedback` 에서만. 요청자·참조자·다음 담당자(바통)에게 알림. `submitReview`: 담당자만 · 닫힘/보류/컨펌자 0 거절 · **reviewing 상태를 거절하지 않는다**(다시 부르면 새 라운드 — 받은 승인 초기화). 컨펌자·요청자에게 알림 + 결과물 회차 박제.
+- 둘 다 «볼 수 있는 업무인가» · Q Task 메뉴 권한 · 워크스페이스는 보지 않는다 — 부르는 문이 본다(`loadTaskOrFail`→`canAccessTask`; AI 도구는 `assertMenu(qtask,write)`). 화면 라우트 /complete·/submit-review 는 메뉴 권한을 보지 않는다.
+- 화면 빠른 처리 판정은 `popoutQuickAction.quickActionFor`: 담당자 아님 none → 미확인 받은 요청 `ack` 먼저(완료 못 함) → reviewing 표시만 → 컨펌자 0 `complete` → 컨펌자 있고 {not_started, waiting, in_progress, revision_requested} `submit` → 나머지(승인완료·보류) none. (컨펌자 0 보류·외부컨펌은 `complete` 로 나오나 보류는 서버가 거절.)
+- D74: 확인 요청은 누르면 바로 보낸다. **컨펌자에 고객이 있으면** 확인창(D4 외부 발송은 확인을 받는다).
+- 완료 되돌리기 `revertStatus`: 직전 상태로 · 진행률 0 으로 · 알림은 이미 나간 뒤.
+- 요청자가 고객이면 완료 알림도 고객에게 간다(화면 체크는 지금 묻지 않고 보낸다).
+- 위젯 «오늘 업무» 에는 담당자가 나인 것 말고 «내가 지금 할 컨펌»·미확인 요청도 섞인다. 보안등급이 일반이 아니면 제목이 가려진다.
+- iOS: 위젯 안 버튼은 iOS 17+ `Button(intent:)`(App Intents, 확장 프로세스에서 실행, 끝나면 시스템이 타임라인을 다시 읽음). 16 은 못 한다. 위젯은 확인창·입력을 못 띄운다.
+- 이 서버에서 Swift 컴파일 불가 — Codemagic 이 첫 컴파일.
+
+## 2-1. 초안 ([Opus]) — 아래 2-2 판정이 우선
+1. **열쇠** — `widget_tokens.can_act`(기본 0). 새 앱만 발급 때 `act:true` 를 보내고(플러그인이 `getCapabilities` 로 답할 때만) 서버가 1 로 발급. 옛 열쇠는 403 `widget_read_only`. 접두어·summary 는 그대로.
+2. **문** `POST /api/widget/tasks/:id/check` {expect:'complete'|'submit'} — 상태를 받지 않는다. 서버가 판정을 다시 해 `expect` 와 다르면 409(목록이 낡음 — 완료인 줄 알고 눌렀는데 확인 요청이 나가는 일 방지). 열쇠의 워크스페이스 업무만 · `canAccessTask` · qtask 쓰기 · 보안 업무 거절 · 없거나 못 보면 404. 실행은 `task_actions.complete`/`submitReview`. 열쇠당 분 10회.
+3. **판정** `services/widgetTaskAction.js` — `quickActionFor` 서버 미러(공유 픽스처 가드), 위젯이 더 좁다: 고객 컨펌자면 none, 보안 업무 none, 미확인 요청 none, 승인완료(최종 완료)는 ?
+4. **요약** — item 에 `action: 'complete'|'submit'|null` 추가(옛 앱은 모르는 칸을 무시). 열쇠 can_act=0 이면 null.
+5. **화면** iOS 17+ 중간·크게 위젯의 오늘 업무 행 앞 점 → 동그라미 버튼(완료)/확인 요청 아이콘. action null 이면 지금처럼 점(누르면 앱). 잠금 화면 위젯에는 없음. intent 는 `authenticationPolicy = .requiresAuthentication`.
+6. **잘못 누름** — 되돌리기 문을 열지, 앱에서 되돌리기로 둘지?
+
+## 2-2. 판정 — [Fable] 2026-12-31 DESIGN-FIX (재판정 없이 구현, 완료 검증 때 함께)
+- 열쇠: 같은 `widget` 열쇠 + `can_act`(기본 0) · 동의 스위치 없음 · 서버 끄는 스위치 `WIDGET_ACT_ENABLED` · 문은 `POST /tasks/:id/check {expect}` 하나.
+- **Q Task 메뉴 권한은 보지 않는다** — 화면 `/complete`·`/submit-review` 와 같은 선(본인이 누르는 화면이다).
+- 판정은 한 곳, 화면보다 좁게만. null: 담당자 아님 · 미확인 요청 · 확인 중/승인완료/보류/외부컨펌/닫힘 · 보안 업무 · 고객 컨펌자 · 완료인데 요청자가 밖의 사람.
+- 승인완료 «최종 완료»·«요청 확인» 은 위젯에 없음(써 본 뒤 Irene 이 정함) · 되돌리기 문 없음(10분간 결과 한 줄 → 앱) · 한 번 누르면 바로.
+- 응답: 404 없음·못 봄·다른 워크스페이스 / 409 stale / 403 widget_read_only / 401.
+- 필수: 업무별 잠금 안 재판정 · 행동 계층만 · 감사(제목 없음) · 가드 2 · 앱 업데이트 직후 열쇠 재발급(24시간 기다리지 않음) · intent `requiresAuthentication`·`isDiscoverable=false` · POST 다시 안 보냄 · 단추와 링크는 형제 · 결과를 조용히 삼키지 않음 · 문구 ko/en.
+
+## 2-3. 구현 ([Opus] 2026-12-31)
+- 서버 `services/widgetTaskAction.js` · `widgetTaskActionRule.js` · `routes/widget.js` · `migrate-widget-token-act.js` · 가드 `widgetaction`(조합 12,672개 대조).
+- 판정보다 더 좁힌 것: «밖의 사람» 을 완료의 요청자뿐 아니라 **확인 요청의 요청자·컨펌자·이어지는 업무 담당자**에도 건다 — 셋 다 알림을 받는다(`submitForReview` 요청자 알림 · 바통 알림).
+- `WIDGET_ACT_ENABLED` 는 **기본 켜짐**(`0` 이면 끔) — 새 앱이 나가기 전에는 can_act 열쇠가 0개라 문이 사실상 닫혀 있다.
+- 앱 `TaskCheckIntent.swift` · `WidgetStore.check/notice` · `PlanQWidget.swift TaskList/NoticeRow` · `WidgetBridgePlugin.getCapabilities` · `nativeWidget.ts`.
+- 단추가 보이면 오늘 업무는 4줄 → 3줄(누를 자리 30pt). 30분 넘은 저장본에서는 단추를 숨긴다.
+- 반복 업무는 이 회차만 완료된다. 메뉴 권한이 꺼진 멤버도 자기 담당 업무는 누를 수 있다(화면과 같음).
+- 화면(`/submit-review`)과 위젯을 같은 순간에 누르는 겹침은 막지 않는다 — 잠금은 위젯 문에만 있다(화면끼리 겹침도 전부터 같음).
+- **반영 순서: 서버 배포 → 새 TestFlight 빌드.** 도움말(폰 위젯 글)은 새 앱이 나갈 때 같이 고친다.

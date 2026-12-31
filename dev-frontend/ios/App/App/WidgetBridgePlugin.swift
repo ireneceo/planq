@@ -7,11 +7,12 @@ import WidgetKit
 
 // 아이폰 위젯 열쇠 — 본 앱 쪽 (2026-12-08 · docs/IOS_WIDGET_DESIGN.md · JS services/nativeWidget.ts)
 //
-//   setCredential(token, origin, userId, businessId, businessName, issuedAt)
+//   setCredential(token, origin, userId, businessId, businessName, issuedAt, act)
 //                       위젯 열쇠를 키체인에 넣는다. 접근 그룹 = App Group(group.app.planq) — 위젯 확장(PlanQWidget)이 같은 값을 읽는다.
 //                       ★ kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly — 백업·다른 기기로 옮겨 가지 않는다(Fable 필수 3).
 //   clearCredential()   열쇠·위젯 캐시를 지우고 위젯을 다시 그리게 한다(로그아웃·계정 전환·직원 아님).
-//   getCredentialInfo() 열쇠 없이 { userId, businessId, issuedAt, origin } 만 — JS 가 «다시 받을지» 가른다.
+//   getCapabilities()   { act: true } — 이 빌드의 위젯에 «완료 체크» 단추가 있다(2026-12-31). 옛 빌드에는 이 메서드가 없다.
+//   getCredentialInfo() 열쇠 없이 { userId, businessId, issuedAt, origin, act } 만 — JS 가 «다시 받을지» 가른다.
 //   getDeviceId()       이 설치의 무작위 기기 id(App Group 설정) — 서버가 같은 기기 열쇠를 하나로 묶는 데 쓴다.
 //   reload()            위젯 다시 그리기.
 //
@@ -24,6 +25,7 @@ public class WidgetBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setCredential", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clearCredential", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getCredentialInfo", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getCapabilities", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getDeviceId", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reload", returnType: CAPPluginReturnPromise)
     ]
@@ -54,7 +56,8 @@ public class WidgetBridgePlugin: CAPPlugin, CAPBridgedPlugin {
             "userId": call.getInt("userId") ?? 0,
             "businessId": call.getInt("businessId") ?? 0,
             "businessName": call.getString("businessName") ?? "",
-            "issuedAt": call.getDouble("issuedAt") ?? Date().timeIntervalSince1970 * 1000
+            "issuedAt": call.getDouble("issuedAt") ?? Date().timeIntervalSince1970 * 1000,
+            "act": call.getBool("act") ?? false
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: payload) else { call.reject("encode"); return }
         WidgetBridgePlugin.deleteCredential()
@@ -81,8 +84,13 @@ public class WidgetBridgePlugin: CAPPlugin, CAPBridgedPlugin {
             "userId": obj["userId"] as? Int ?? 0,
             "businessId": obj["businessId"] as? Int ?? 0,
             "issuedAt": obj["issuedAt"] as? Double ?? 0,
-            "origin": obj["origin"] as? String ?? ""
+            "origin": obj["origin"] as? String ?? "",
+            "act": obj["act"] as? Bool ?? false
         ])
+    }
+
+    @objc func getCapabilities(_ call: CAPPluginCall) {
+        call.resolve(["act": true])
     }
 
     @objc func getDeviceId(_ call: CAPPluginCall) {

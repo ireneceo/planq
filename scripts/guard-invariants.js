@@ -3632,6 +3632,57 @@ function checkTodayParity() {
 }
 
 // ═══════════════════════════════════════════════
+// widgetaction — 아이폰 위젯 «완료 체크» 는 화면 빠른 처리보다 좁게만 (2026-12-31 · docs/IOS_WIDGET_DESIGN.md «2차» Fable 필수 8) [HARD]
+//
+//   ① 위젯 판정(services/widgetTaskActionRule.actionOf)이 단추를 주면 화면 quickActionFor 도 같은 단추여야 한다 — 모든 조합을 돌린다.
+//   ② 단추를 주면 안 되는 것(고객 컨펌자·밖의 요청자·보안 업무·남의 업무)은 null.
+//   ③ 위젯 열쇠(widgetAuth)로 열리는 문은 routes/widget.js 의 summary·check 둘뿐. 새 문은 Fable 설계부터.
+// ═══════════════════════════════════════════════
+function checkWidgetAction() {
+  const bad = [];
+  let n = 0; let given = 0;
+  let ts;
+  try { ts = require(`${ROOT}/dev-frontend/node_modules/typescript`); } catch { bad.push('dev-frontend/node_modules/typescript 없음 — 화면 판정을 읽을 수 없다'); }
+  if (ts) {
+    const load = (file, req) => {
+      const js = ts.transpileModule(read(`${ROOT}/dev-frontend/src/${file}`), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2019 } }).outputText;
+      const mod = { exports: {} };
+      // eslint-disable-next-line no-new-func
+      new Function('module', 'exports', 'require', js)(mod, mod.exports, req);
+      return mod.exports;
+    };
+    const today = load('utils/todayTaskSet.ts', () => ({}));
+    const fe = load('components/QTask/popoutQuickAction.ts', () => today);
+    const { actionOf } = require(`${ROOT}/dev-backend/services/widgetTaskActionRule.js`);
+    const ME = 7; const IN = 8; const OUT = 99;
+    const ctx = { insideIds: new Set([ME, IN]) };
+    const STATUSES = ['not_started', 'waiting', 'in_progress', 'reviewing', 'revision_requested', 'done_feedback', 'on_hold', 'external_review', 'completed', 'canceled', 'unknown_new'];
+    const REV = [[], [{ user_id: IN, is_client: false }], [{ user_id: IN, is_client: true }], [{ user_id: OUT, is_client: false }]];
+    for (const status of STATUSES) for (const reviewers of REV) for (const assignee_id of [ME, IN, null]) for (const by of [null, ME, IN, OUT])
+      for (const request_ack_at of [null, '2026-12-01']) for (const source of ['manual', 'internal_request']) for (const security_level of ['general', 'confidential'])
+        for (const next of [[], [IN], [OUT]]) {
+          const t = { status, reviewers, assignee_id, request_by_user_id: by, created_by: by || ME, request_ack_at, source, security_level };
+          const w = actionOf(t, ME, { ...ctx, nextAssigneeIds: next });
+          n += 1;
+          if (w === null) continue;
+          given += 1;
+          const f = fe.quickActionFor(status, reviewers.length, assignee_id === ME, fe.rowAckPending(t, ME));
+          const why = f !== w ? `화면은 ${f}` : security_level !== 'general' ? '보안 업무' : reviewers.some((r) => r.is_client) ? '고객 컨펌자'
+            : [by, ...reviewers.map((r) => r.user_id), ...next].includes(OUT) ? '알림이 밖으로 나감' : assignee_id !== ME ? '담당자 아님' : null;
+          if (why && bad.length < 8) bad.push(`위젯이 ${w} 를 주는데 ${why} — ${JSON.stringify(t)} next=${JSON.stringify(next)}`);
+        }
+    if (!given) bad.push('위젯이 단추를 주는 조합이 0 — 판정이 죽었다(검사가 아무것도 재지 않음)');
+  }
+  const src = read(`${ROOT}/dev-backend/routes/widget.js`);
+  const doors = [...src.matchAll(/router\.(\w+)\('([^']+)',([^\n]*)/g)].filter((m) => /\bwidgetAuth\b/.test(m[3])).map((m) => `${m[1]} ${m[2]}`).sort();
+  if (doors.join(' · ') !== 'get /summary · post /tasks/:id/check') bad.push(`위젯 열쇠로 열리는 문이 다르다: ${doors.join(' · ') || '없음'} — summary·check 둘만(새 문은 Fable 설계부터)`);
+  for (const f of ['routes', 'services', 'middleware', 'mcp'].flatMap((d) => (fs.existsSync(`${ROOT}/dev-backend/${d}`) ? walk(`${ROOT}/dev-backend/${d}`, ['.js']) : []))) {
+    if (!f.endsWith('/routes/widget.js') && /widgetTokens'?\)?\.authenticate\(/.test(read(f))) bad.push(`${rel(f)} — 위젯 열쇠 판정을 routes/widget.js 밖에서 쓴다`);
+  }
+  report('widgetaction', `위젯 «완료 체크» ⊆ 화면 빠른 처리 · 위젯 열쇠 문 2개 (하드 게이트 · 조합 ${n} · 단추 ${given})`, bad.length === 0, bad);
+}
+
+// ═══════════════════════════════════════════════
 // cronalive — **자동 작업은 지운 워크스페이스를 건너뛴다** (2026-10-29 신설 · docs/WORKSPACE_DELETION_DESIGN.md ⑦) [HARD]
 //
 //   요청 경로는 middleware/workspaceAlive 가 닫지만 cron 은 요청이 아니라 그 문을 안 지난다 — 대표가 워크스페이스를
@@ -5032,6 +5083,7 @@ const CATEGORIES = {
   brandwrite: checkBrandWrite,
   deadroute: checkDeadRoute,
   todayparity: checkTodayParity,
+  widgetaction: checkWidgetAction,
   widgetrevoke: checkWidgetRevoke,
   // 계정 보안 — 로그인을 여는/끊는/확인하는 문이 한 곳인가 · 중요한 일 앞에 본인 확인이 걸렸는가 (scripts/guard-account-security.js)
   loginfunnel: () => require('./guard-account-security').loginFunnel({ ROOT, walk, read, rel, report }),

@@ -38,7 +38,8 @@ async function isStaffMember(userId, businessId) {
  * 발급. 호출 전에 req.user(JWT) 가 있어야 한다.
  * @returns {{ ok:true, token, expires_at, business:{id,name} } | { ok:false, status, message }}
  */
-async function issue({ userId, businessId, deviceId, purpose = 'widget', loginDeviceId = null }) {
+//   act — 새 앱(«완료 체크» 단추가 있는 빌드)만 true 로 부른다. 위젯 열쇠 ∧ 스위치 켜짐일 때만 쓰기 칸(can_act)이 1.
+async function issue({ userId, businessId, deviceId, purpose = 'widget', loginDeviceId = null, act = false }) {
   if (typeof purpose !== 'string' || !Object.hasOwn(PREFIXES, purpose)) return { ok: false, status: 400, message: 'invalid_purpose' };
   const bid = Number(businessId);
   const did = normalizeDeviceId(deviceId);
@@ -61,7 +62,9 @@ async function issue({ userId, businessId, deviceId, purpose = 'widget', loginDe
   );
   const plaintext = `${PREFIXES[purpose]}${crypto.randomBytes(32).toString('base64url')}`;
   const expiresAt = new Date(now.getTime() + TTL_DAYS * 86400000);
+  const canAct = act === true && purpose === 'widget' && require('./widgetTaskAction').enabled();
   const row = await WidgetToken.create({
+    can_act: canAct,
     user_id: userId, business_id: bid, device_id: did, purpose, login_device_id: loginDeviceId,   // 이 기기를 끊으면 같이 닫힌다
     token_hash: sha256(plaintext), expires_at: expiresAt,
   });
@@ -69,6 +72,7 @@ async function issue({ userId, businessId, deviceId, purpose = 'widget', loginDe
     ok: true,
     id: row.id,
     token: plaintext,
+    can_act: canAct,
     expires_at: expiresAt,
     business: { id: biz.id, name: biz.brand_name || biz.name },
   };
@@ -128,6 +132,7 @@ async function authenticate(authorizationHeader, purpose = 'widget') {
   }
   return {
     tokenId: row.id,
+    canAct: !!row.can_act && require('./widgetTaskAction').enabled(),   // «완료 체크» 를 누를 수 있나
     userId: row.user_id,
     businessId: row.business_id,
     business: { id: biz.id, name: biz.brand_name || biz.name, timezone: biz.timezone || 'Asia/Seoul' },

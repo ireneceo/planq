@@ -1,11 +1,12 @@
-// 아이폰 위젯 — 열쇠 발급·회수 + «오늘 요약» (2026-12-08 · docs/IOS_WIDGET_DESIGN.md · Fable 설계 DESIGN-FIX)
+// 아이폰 위젯 — 열쇠 발급·회수 + «오늘 요약» + «완료 체크» (2026-12-08 · docs/IOS_WIDGET_DESIGN.md · Fable 설계 DESIGN-FIX)
 //
 //   POST   /api/widget/token    보통 로그인(JWT) — 앱이 로그인한 채로 위젯 열쇠를 받는다(직원 멤버만)
 //   DELETE /api/widget/token    보통 로그인(JWT) — 로그아웃·계정 전환 직전 그 기기 열쇠 회수
-//   GET    /api/widget/summary  **위젯 열쇠**(Bearer planq_wgt_…) — 오늘 요약 하나만
+//   GET    /api/widget/summary  **위젯 열쇠**(Bearer planq_wgt_…) — 오늘 요약
+//   POST   /api/widget/tasks/:id/check **위젯 열쇠 중 can_act** — 내 담당 업무 완료 · 확인 요청 하나만 (2026-12-31 · 설계 «2차» · 판정 services/widgetTaskAction)
 //   POST   /api/widget/presence **확인 열쇠**(Bearer planq_prs_…) — 폰이 뒤에서 «사무실 네트워크인가» 를 묻는 문. 업무 내용 0 (2026-12-23 · docs/ATTENDANCE_ARRIVAL_DESIGN.md §9)
 //
-//   ★ 위젯 열쇠는 이 파일의 summary 하나만 받는다. req.user 를 만들지 않는다(req.widget 만) — 다른 라우터가
+//   ★ 위젯 열쇠는 이 파일의 summary·check 둘만 받는다(가드 widgetaction). req.user 를 만들지 않는다(req.widget 만) — 다른 라우터가
 //     이 열쇠로 열리는 길이 생기지 않게. 반대로 JWT·MCP 열쇠로는 summary 가 열리지 않는다(접두어 planq_wgt_ 만).
 //   ★ 숫자·집합은 새로 만들지 않는다 — 확인 필요 = dashboard.computeTodo · 오늘 업무 = weekTaskSet.myWeekWhere ∩
 //     services/todayTaskSet.inTodaySet(화면 미러, 가드 todayparity) · 마감 임박 = today_review.dueSoonWhere ·
@@ -20,6 +21,7 @@ const { authenticateToken } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { perUserLimiter } = require('../middleware/costGuard');
 const widgetTokens = require('../services/widgetTokens');
+const widgetTaskAction = require('../services/widgetTaskAction');
 const { myWeekWhere } = require('../services/weekTaskSet');
 const { inTodaySet } = require('../services/todayTaskSet');
 const { taskListWhere } = require('../middleware/access_scope');
@@ -31,22 +33,23 @@ const issueLimiter = perUserLimiter('widget-token', { windowMs: 60 * 1000, max: 
 const presenceIssueLimiter = perUserLimiter('presence-token', { windowMs: 60 * 1000, max: 10 });
 const issueLimit = (req, res, next) => (req.body?.purpose === 'presence' ? presenceIssueLimiter : issueLimiter)(req, res, next);
 
-// POST /api/widget/token { business_id, device_id, purpose?: 'widget'|'presence' }
+// POST /api/widget/token { business_id, device_id, purpose?: 'widget'|'presence', act?: true(완료 체크 단추가 있는 앱) }
 router.post('/token', authenticateToken, issueLimit, async (req, res, next) => {
   try {
     // 대리 로그인(관리자가 남의 계정으로 30분 들어온 것)으로는 30일 열쇠를 만들 수 없다 — 기록상 본인이 만든 열쇠로 보이게 된다(Fable 완료 검증 차단 1)
     if (req.user.impersonator) return errorResponse(res, 'impersonation_forbidden', 403);
     const r = await widgetTokens.issue({
       userId: req.user.id, businessId: req.body?.business_id, deviceId: req.body?.device_id, purpose: req.body?.purpose || 'widget', loginDeviceId: req.user.did || null,
+      act: req.body?.act === true,
     });
     if (!r.ok) return errorResponse(res, r.message, r.status);
     require('../services/auditService').logAudit(req, {
       action: 'widget_token.create', targetType: 'widget_token', targetId: r.id, businessId: r.business.id,
-      newValue: { purpose: req.body?.purpose || 'widget', expires_at: new Date(r.expires_at).toISOString() },
+      newValue: { purpose: req.body?.purpose || 'widget', can_act: r.can_act, expires_at: new Date(r.expires_at).toISOString() },
     });
     res.set('Cache-Control', 'no-store');
     // token 은 여기서만 — 다시 볼 수 없다
-    return successResponse(res, { token: r.token, expires_at: r.expires_at, business: r.business }, 'created', 201);
+    return successResponse(res, { token: r.token, expires_at: r.expires_at, can_act: r.can_act, business: r.business }, 'created', 201);
   } catch (err) { next(err); }
 });
 
@@ -98,7 +101,8 @@ const summaryLimiter = rateLimit({
 });
 
 /** 업무 한 줄 — 제목·날짜·상태만. 보안등급이 일반이 아니면 제목을 서버가 가린다(홈·잠금 화면은 남이 본다 — Fable 필수 6). */
-function taskItem(t) {
+//   action — 위젯이 그릴 단추('complete' 완료 · 'submit' 확인 요청 · null 단추 없음, 누르면 앱).
+function taskItem(t, actions) {
   const masked = !!t.security_level && t.security_level !== 'general';
   return {
     id: t.id,
@@ -107,6 +111,7 @@ function taskItem(t) {
     status: t.status,
     due_date: t.due_date || null,
     link: `/tasks?task=${t.id}`,
+    action: actions.get(t.id) || null,
   };
 }
 
@@ -126,20 +131,22 @@ router.get('/summary', widgetAuth, summaryLimiter, async (req, res, next) => {
     const listWhere = await taskListWhere(userId, businessId);
     const visible = listWhere ? [listWhere] : [{ id: null }];
     const TASK_ATTRS = ['id', 'title', 'status', 'due_date', 'start_date', 'completed_at', 'security_level',
-      'assignee_id', 'request_by_user_id', 'request_ack_at', 'priority_order', 'created_at'];
+      'assignee_id', 'request_by_user_id', 'request_ack_at', 'priority_order', 'created_at', 'created_by', 'source'];
+    const REVIEWERS = { model: TaskReviewer, as: 'reviewers', attributes: ['user_id', 'state', 'is_client'], required: false };
 
     const [todo, weekTasks, dueSoonRows, meetings] = await Promise.all([
       computeTodo(user, businessId),
       Task.findAll({
         where: { [Op.and]: [myWeekWhere(userId, businessId, monday, sunday, { tzOffset: tzOffsetOf(tz) }), ...visible] },
         attributes: TASK_ATTRS,
-        include: [{ model: TaskReviewer, as: 'reviewers', attributes: ['user_id', 'state'], required: false }],
+        include: [REVIEWERS],
         order: [['priority_order', 'ASC'], ['created_at', 'ASC']],   // 아래에서 마감 순으로 다시 정렬(안정 정렬 — 같은 마감 안에서는 이 순서)
         limit: SCAN_CAP,   // 목록 API 가 아니다 — 위젯은 수와 5줄만 쓴다. 한 사람 한 주 업무가 이보다 많을 일은 없지만 상한은 둔다.
       }),
       Task.findAll({
         where: { [Op.and]: [review.dueSoonWhere(userId, [businessId], today, tomorrow), ...visible] },
         attributes: TASK_ATTRS,
+        include: [REVIEWERS],
         order: [['due_date', 'ASC'], ['priority_order', 'ASC'], ['created_at', 'ASC']],
         limit: SCAN_CAP,
       }),
@@ -163,6 +170,10 @@ router.get('/summary', widgetAuth, summaryLimiter, async (req, res, next) => {
       .filter((t) => inTodaySet(t, today, userId, tz, false))
       .sort((a, b) => (dueKey(a) < dueKey(b) ? -1 : dueKey(a) > dueKey(b) ? 1 : 0));
 
+    const todayItems = todayTasks.slice(0, ITEM_CAP);
+    const dueItems = dueSoonRows.slice(0, ITEM_CAP).map((t) => t.get({ plain: true }));
+    const actions = req.widget.canAct ? await widgetTaskAction.actionsFor([...todayItems, ...dueItems], { userId, businessId }) : new Map();
+
     // 사무실 도착 알림(docs/ATTENDANCE_ARRIVAL_DESIGN.md) — 앱이 잠겨 있어도 오는 유일한 신호. 하루 한 번 본인 알림뿐이고 출근은 찍지 않는다.
     //   기다리지 않는다 · 실패해도 요약은 그대로 · 응답 모양 불변.
     void require('../services/attendanceArrival').onWidgetSignal({
@@ -174,8 +185,8 @@ router.get('/summary', widgetAuth, summaryLimiter, async (req, res, next) => {
       today,
       tz,
       todo_total: todo.total,
-      today_tasks: { count: todayTasks.length, items: todayTasks.slice(0, ITEM_CAP).map(taskItem) },
-      due_soon: { count: dueSoonRows.length, items: dueSoonRows.slice(0, ITEM_CAP).map((t) => taskItem(t.get({ plain: true }))) },
+      today_tasks: { count: todayTasks.length, items: todayItems.map((t) => taskItem(t, actions)) },
+      due_soon: { count: dueSoonRows.length, items: dueItems.map((t) => taskItem(t, actions)) },
       // 장소(location)는 싣지 않는다 — 회의 링크·비밀번호가 들어가는 칸이다(Fable 판정). 개인(L1) 일정은 본인 것만 보이므로 그대로.
       meetings: {
         count: meetings.length,
@@ -184,6 +195,35 @@ router.get('/summary', widgetAuth, summaryLimiter, async (req, res, next) => {
       links: { new_task: '/tasks?create=1', todo: '/inbox', tasks: '/tasks', calendar: '/calendar' },
     });
   } catch (err) { next(err); }
+});
+
+// POST /api/widget/tasks/:id/check { expect:'complete'|'submit' } — 위젯에서 누른 체크.
+//   본문에서 읽는 것은 expect(사람이 본 단추)뿐. 상태·워크스페이스·사람은 열쇠와 서버 판정에서 온다.
+//   404 없음·못 봄·다른 워크스페이스(같은 답) · 409 stale 지금 판정이 본 것과 다름 · 403 widget_read_only 읽기만 되는 열쇠·스위치 꺼짐.
+const checkLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `widget-chk-${req.widget.tokenId}`,
+  message: { success: false, message: 'rate_limited' },
+});
+router.post('/tasks/:id/check', widgetAuth, checkLimiter, async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const { userId, businessId, tokenId, canAct } = req.widget;
+    const expect = req.body?.expect;
+    const r = canAct
+      ? await widgetTaskAction.check({ taskId: req.params.id, expect, userId, businessId, req })
+      : { ok: false, http: 403, code: 'widget_read_only' };
+    // 제목은 싣지 않는다. 상태가 바뀐 사실 자체는 task_status_history 가 원장이다.
+    require('../services/auditService').logAudit(req, {
+      action: 'widget.task_check', targetType: 'task', targetId: /^[1-9]\d{0,9}$/.test(req.params.id) ? Number(req.params.id) : null, userId, businessId,
+      newValue: { widget_key_id: tokenId, expect: ['complete', 'submit'].includes(expect) ? expect : null, result: r.ok ? r.status : r.code, ...(r.why ? { why: r.why } : {}) },
+    });
+    if (!r.ok) return errorResponse(res, r.code, r.http);
+    return successResponse(res, { id: r.id, status: r.status });
+  } catch (err) { return next(err); }
 });
 
 // POST /api/widget/presence — 폰이 뒤에서 하는 사무실 도착 확인. 본문·쿼리를 읽지 않는다(범위는 열쇠 것).

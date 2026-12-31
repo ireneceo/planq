@@ -15,3 +15,9 @@
 "widget.stale" = "Updated %@";
 "widget.newTask" = "New task";
 "widget.offline" = "Will update when online";
+"widget.check.complete" = "Complete";
+"widget.check.submit" = "Request review";
+"widget.notice.completed" = "Completed";
+"widget.notice.submitted" = "Review requested";
+"widget.notice.stale" = "This task has changed";
+"widget.notice.failed" = "Couldn't finish · check in the app";
