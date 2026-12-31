@@ -275,6 +275,8 @@ const SUITES = {
   firstrequest: () => require('./canary-firstrequest'),
   // 맡기기 = 초대 — 완료 화면·업무 상세에서 이메일로 맡기기 → 초대 화면 → 합류 착지 (2026-12-30) (HO_CONTROL=1 대조군)
   handoff: () => require('./canary-handoff'),
+  // 첫날 앱 안 화면 — 붙여 넣기 카드·줄인 메뉴·맡은 일·막힘·고객 링크 + 옛 워크스페이스 대조군 (2026-12-31) (FDD_CONTROL=1 · 진짜 AI 3회)
+  firstdayd: () => require('./canary-firstday-d'),
   // 알림 켠 직후 «근무 시간에만 받을까요?» 한 번 (2026-12-15 · Fable UX 설계)
   workhoursnudge: () => require('./canary-workhours-nudge'),
   // 앱 설치 권유(데스크탑 앱·폰 앱) — 노출 매트릭스·쉼·양보·데스크탑 앱 안 폰 QR·폰 배너 주소 (2026-12-15 · Fable UX 설계)
