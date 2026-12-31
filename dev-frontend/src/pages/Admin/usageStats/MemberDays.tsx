@@ -6,7 +6,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../../contexts/AuthContext';
 import { HourBand, useDur } from './charts';
-import { CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, LinkBtn, Muted, Num, Row, Sub, TitleRow } from './kit';
+import { CardTitle, DeviceList, Dim, ErrLine, Head, HideNarrow, Hint, LinkBtn, Muted, Num, Row, Sub, TitleRow } from './kit';
 
 interface DayRow { date: string; first_at: string; last_at: string; first_local: string; last_local: string; visits: number; platforms: string[]; active_tracked: boolean; active_seconds: number; hours: number[] }
 interface Data { days: number; since: string; timezone: string; active_time_from: string; rows: DayRow[] }
@@ -55,7 +55,7 @@ export default function MemberDays({ businessId, userId, days, name, onClose }: 
               <span>{r.date.slice(5)}</span>
               <Sub as="span" style={{ color: '#334155' }}>{r.first_local} ~ {r.last_local}</Sub>
               <HideNarrow><Num as="div">{r.visits}</Num></HideNarrow>
-              <HideNarrow><Sub>{r.platforms.map(pf).join(' · ')}</Sub></HideNarrow>
+              <HideNarrow><DeviceList data-testid="us-day-devices">{r.platforms.map((p) => <span key={p}>{pf(p)}</span>)}</DeviceList></HideNarrow>
               <Num>{r.active_tracked ? dur(r.active_seconds) : <Muted>{t('usageStats.active.beforeShort')}</Muted>}</Num>
               <HideNarrow>{r.active_tracked
                 ? <HourBand values={r.hours} max={max} label={(h, v) => t('usageStats.days.hourTitle', { h, v: dur(v) }) as string} />

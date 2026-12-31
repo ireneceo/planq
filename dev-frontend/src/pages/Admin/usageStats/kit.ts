@@ -34,6 +34,9 @@ export const HideNarrow = styled.span`min-width: 0; ${NARROW} { display: none; }
 export const Who = styled.div`display: flex; flex-direction: column; min-width: 0;`;
 export const Key = styled.span<{ $muted?: boolean }>`color: ${(p) => (p.$muted ? '#94a3b8' : '#334155')}; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
 export const Sub = styled.span`font-size: 0.6875rem; color: #94a3b8; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
+// 기기 목록 — 칸 안에서 기기 단위로 줄을 바꾼다. Sub 는 HideNarrow(span) 안에서 inline 이라 말줄임이 안 듣고 옆 칸을 덮었다(2026-12-31).
+export const DeviceList = styled.span`display: flex; flex-wrap: wrap; gap: 0 8px; min-width: 0; font-size: 0.6875rem; line-height: 1.4; color: #94a3b8;
+  > span { min-width: 0; overflow-wrap: anywhere; }`;
 export const Num = styled.span<{ $strong?: boolean }>`color: #0f172a; font-weight: ${(p) => (p.$strong ? 700 : 500)}; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap;`;
 export const Tag = styled.span<{ $tone?: 'gray' | 'red' | 'amber' }>`display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; font-size: 0.625rem; font-weight: 600; vertical-align: middle;
   background: ${(p) => (p.$tone === 'red' ? '#fee2e2' : p.$tone === 'amber' ? '#fef3c7' : '#f1f5f9')};

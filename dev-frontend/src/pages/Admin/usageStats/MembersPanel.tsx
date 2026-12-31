@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../../contexts/AuthContext';
 import { useTimeFormat } from '../../../hooks/useTimeFormat';
 import { useVisibilityRefresh } from '../../../hooks/useVisibilityRefresh';
-import { Card, CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, LinkBtn, Muted, NameRow, NameText, Num, RowBtn, Sub, Tag, Tags, TitleRow, Who, beforeActive, n, pct } from './kit';
+import { Card, CardTitle, DeviceList, Dim, ErrLine, Head, HideNarrow, Hint, LinkBtn, Muted, NameRow, NameText, Num, RowBtn, Sub, Tag, Tags, TitleRow, Who, beforeActive, n, pct } from './kit';
 import { HourBand, useDur } from './charts';
 import { Dot, type OnlineData } from './OnlineCard';
 import MemberDays from './MemberDays';
@@ -114,7 +114,7 @@ export default function MembersPanel({ businessId, days, online, onClose }: { bu
                 <Num>{n(m.active_days)}</Num>
                 <HideNarrow><Num as="div">{n(m.visits)}</Num></HideNarrow>
                 <HideNarrow><Num as="div">{day(m.last_seen_at)}</Num></HideNarrow>
-                <HideNarrow><Sub>{m.platforms.length ? m.platforms.map((p) => `${platformLabel(p.platform)} ${p.days}`).join(' · ') : '—'}</Sub></HideNarrow>
+                <HideNarrow><DeviceList data-testid={`us-member-devices-${m.user_id}`}>{m.platforms.length ? m.platforms.map((p) => <span key={p.platform}>{platformLabel(p.platform)} {p.days}</span>) : '—'}</DeviceList></HideNarrow>
                 <Num title={t('usageStats.members.activeTitle', { total: dur(m.active_seconds), days: m.active_days_since }) as string}>
                   {m.active_days_since ? dur(m.avg_active_seconds) : beforeActive(data.active_time_from) ? <Muted>{t('usageStats.active.beforeShort')}</Muted> : '—'}
                 </Num>

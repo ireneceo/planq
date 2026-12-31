@@ -13,6 +13,46 @@ const read = () => {
 };
 const good = (x) => !!x && x.seen && x.top >= 0 && x.top < x.vh * 0.6;
 
+// 기기 칸 글자가 칸 밖(옆 칸 위)으로 나가는가 (2026-12-31 — 기기를 여럿 쓴 사람의 글이 «하루 평균 활동» 숫자를 덮었다)
+//   칸 상자가 아니라 **글자 사각형**(Range)을 잰다 — inline 은 상자가 글자를 따라가 늘 «맞음» 으로 나온다. 칸 = 격자의 직계 자식(HideNarrow).
+const readDevices = (sel) => {
+  const els = [...document.querySelectorAll(sel)]; let measured = 0, over = 0, max = 0, shown = 0;
+  for (const el of els) {
+    const cell = el.parentElement; const c = cell.getBoundingClientRect(); if (!c.width) continue; shown++;
+    const rg = document.createRange(); rg.selectNodeContents(el);
+    const rects = [...rg.getClientRects()].filter((r) => r.width > 0); if (!rects.length) continue; measured++;
+    const out = Math.max(...rects.map((r) => r.right)) - c.right; max = Math.max(max, Math.round(out)); if (out > 1) over++;
+  }
+  return { n: els.length, shown, measured, over, max, pageOver: document.documentElement.scrollWidth - innerWidth };
+};
+async function devices(page, push) {
+  for (const width of [1280, 1440, 1920, 834, 390]) {
+    await page.setViewport({ width, height: 900 });
+    await page.goto(`${b.BASE}/admin/usage-stats`, { waitUntil: 'domcontentloaded' }).catch(() => null);
+    // ws 6(PlanQ 테스트) — 기기를 여럿 쓴 시험 계정이 있는 곳
+    const row = await page.waitForSelector('[data-testid="us-ws-row-6"]', { timeout: 25000 }).catch(() => null);
+    if (!row) { push(`기기 칸 ${width}`, false, '미측정 — ws 6 줄 없음'); continue; }
+    await b.sleep(1500); await b.dismissBlockers(page).catch(() => null);
+    await row.evaluate((e) => e.scrollIntoView({ block: 'center' })); await b.sleep(300); await row.click();
+    const first = await page.waitForSelector('[data-testid^="us-member-devices-"]', { timeout: 15000 }).catch(() => null);
+    if (!first) { push(`기기 칸 ${width}`, false, '미측정 — 멤버 표 없음'); continue; }
+    const long = await page.evaluateHandle(() => [...document.querySelectorAll('[data-testid^="us-member-devices-"]')].sort((a, z) => z.children.length - a.children.length)[0]);
+    await long.evaluate((e) => e.closest('button').click());   // 기기가 가장 많은 사람의 날별 표
+    await page.waitForSelector('[data-testid="us-day-devices"]', { timeout: 15000 }).catch(() => null);
+    if (process.env.UM_SHOTS) { await long.evaluate((e) => e.scrollIntoView({ block: 'center' })); await b.sleep(300); await page.screenshot({ path: `${process.env.UM_SHOTS}/um-devices-${width}.png` }); }
+    for (const [nm, sel] of [['멤버 표', '[data-testid^="us-member-devices-"]'], ['날별 표', '[data-testid="us-day-devices"]']]) {
+      const x = await page.evaluate(readDevices, sel);
+      if (width === 390) push(`기기 칸 ${width} ${nm} — 숨음 · 가로 넘침 0`, x.n > 0 && x.shown === 0 && x.pageOver <= 0, x);
+      else push(`기기 칸 ${width} ${nm} — 옆 칸과 안 겹침`, x.measured > 0 && x.over === 0, x);
+      if (width === 1280) {
+        const st = await page.addStyleTag({ content: `${sel}{display:inline!important;white-space:nowrap!important}` });
+        const y = await page.evaluate(readDevices, sel); await st.evaluate((e) => e.remove());
+        if (nm === '멤버 표') push('대조군: 한 줄로 늘어선 기기 글의 겹침을 잡는다', y.over > 0, y);
+      }
+    }
+  }
+}
+
 async function run() {
   const results = [];
   const push = (name, ok, msg) => results.push({ name, fail: ok ? 0 : 1, details: [typeof msg === 'string' ? msg : JSON.stringify(msg)] });
@@ -49,6 +89,7 @@ async function run() {
         }
       }
     }
+    await devices(page, push);
   } finally { await browser.close(); }
   return results;
 }
