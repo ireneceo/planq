@@ -3,6 +3,12 @@
 - 운영 읽기: «봤지만 0건» 메일 11통 — 배포 뒤 다시 뽑을 수 있다
 - 개발 서버 메모리 한도가 512M 로 되돌아가 08:25~09:12Z 36번 재시작(첫 e2e 헛빨강) → 설정 파일대로 768M 다시 적용, 뒤 0번. `pm2 save` 안 함 — 재부팅하면 또 512M: `cd dev-backend && pm2 restart ecosystem.config.js --only planq-dev-backend`
 
+### 나중에 — 스레드 장면 글 8편 시작 (방 7878e1fe · 2026-12-31 · D150 2/2 · [Opus] 구현 · [Fable] 설계 READY·완료 PASS) — 다음 배포 뒤 · Irene 할 일 2건 뒤
+- 커밋 735537eb5 · 4885bf9bb. 규칙 rules/social.md 끝 절 · 설계 docs/marketing/scene/STAGE2_DESIGN.md · 검사 `cd dev-backend && node scripts/check-social-scene.js`(끊지 않는다)
+- Irene 할 일: todomybhslom(배포 뒤 Meta 권한 2개 → 스레드 다시 연결) · todomybhsm5w(유튜브 설명 2편)
+- 그때 할 일: 운영 읽기 — 자동 운영 화면의 막힌 까닭 · 1번 예정일 · 1/7 글(164·165·168·163·169) 자리 그대로인지. reply_scope_unknown 이면 socialScene.tokenScopes 의 주소·버전부터
+- 옛 검사를 짧은 timeout 으로 끊어 dev 설정(platform_settings content_supply·social_ready·social_daily_quota)이 시험값으로 남았던 것을 되돌림. social_daily_quota 는 원래 값을 못 읽어 기본값 1
+
 ### ✅ 고객 멈춤 지점 4단계(D) — 앱 안 첫날 화면 (방 058ec283 · 2026-12-31 · [Opus] 구현 · [Fable] 고객 링크·초대 완료 검증 FAIL → 고침 → PASS · 화면은 자체 검증) — 7c2c46116 · 837fb25a1 · 7719f1fe7 · 운영 반영: 다음 배포 때
 - 폰 붙여 넣기 카드 · Cue 창 붙여 넣기 탭 · 줄인 메뉴 · 맡은 일 먼저 · 막힘 한 줄 · 고객 링크 문장 · 도움말 2편. 규칙 rules/first-day.md 끝 · 검사 `--suite firstdayd` 46/46
 - 막은 구멍: 참여 안 한 직원이 고객 방의 공개 주소를 받아 읽을 수 있었다(옛 발급·목록·메일 라우트도 같음) → `canAccessConversation`
