@@ -1557,7 +1557,9 @@
     "prepay": {
       "desc": "Pay now and get {{months}} extra {{months, plural(one: month; other: months)}} — keep your trial to the end, then use {{total}} {{total, plural(one: month; other: months)}} starting the day it ends · cancel before the trial ends for a full refund.",
       "cta": "Pay & get +{{months}} {{months, plural(one: month; other: months)}}"
-    }
+    },
+    "fold": "Hide",
+    "unfold": "Show"
   },
   "toaster": {
     "otherWorkspace": "Another workspace",

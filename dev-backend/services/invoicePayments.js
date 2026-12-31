@@ -89,7 +89,7 @@ async function notifyOwnerCardPaid({ invoice, label, amount, io }) {
     const amtStr = `${Number(amount || 0).toLocaleString()}${invoice.currency || 'KRW'}`;
     await notifyMany({
       userIds: [...ids],
-      businessId: invoice.business_id, eventKind: 'payment',
+      businessId: invoice.business_id, eventKind: 'invoice', bypassQuiet: 'always',   // 고객 입금 소식은 «청구·결제» 줄 — payment 는 PlanQ 요금(못 끄는 칸)
       title: tr('카드 결제 완료', 'Card payment received'),
       body: tr(`${invoice.invoice_number}${label ? ` ${label}` : ''} — 고객이 카드로 ${amtStr} 결제했습니다.`, `${invoice.invoice_number}${label ? ` ${label}` : ''} — the client paid ${amtStr} by card.`),
       link: `${appUrl()}/bills?tab=invoices&invoice=${invoice.id}`,

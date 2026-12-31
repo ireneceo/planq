@@ -84,11 +84,11 @@ const ChatPinnedBar: React.FC<Props> = ({ pinnedMessages, canPin, onJump, onUnpi
 export default ChatPinnedBar;
 
 /** 대화 안 공지 메시지 머리 — «공지» 표 + 제목(본문은 ChatPanel 이 그대로 그린다). */
-export const AnnouncementHead: React.FC<{ title: string }> = ({ title }) => {
+export const AnnouncementHead: React.FC<{ title: string; important?: boolean }> = ({ title, important }) => {
   const { t } = useTranslation('qtalk');
   return (
     <AnnHead data-testid="chat-announcement-head">
-      <AnnTag>{t('team.msg.tag', '공지')}</AnnTag>
+      <AnnTag>{important ? t('team.msg.important', '중요 공지') : t('team.msg.tag', '공지')}</AnnTag>
       <AnnTitle>{title}</AnnTitle>
     </AnnHead>
   );

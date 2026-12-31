@@ -39,6 +39,13 @@ const NOTIFICATION_EVENT_KINDS = [
   'mail_followup',    // 2026-11-30 보낸 메일에 답장 없음 — 새 메일('mail')과 따로 끈다 (끝에 append — migrate-mail-followup-pref)
   'daily_brief',      // 2026-12-14 매일 아침 요약(오늘 업무·확인 필요·새 정기업무) — 종·푸시만 (끝에 append — migrate-daily-brief · docs/DAILY_BRIEF_DESIGN.md)
   'attendance',       // 2026-12-22 사무실 도착 알림 · «퇴근하셨어요?» — 종·푸시만 (끝에 append — migrate-attendance-arrival)
+  // 2026-12-31 알림 피로 2단계(migrate-notice-kinds · docs/NOTICE_FATIGUE_DESIGN.md §2.1) — 끝에 append
+  'workspace_notice', // «전체» 방 공지(앱 안 기록은 못 끔 · 푸시·메일만 끔)
+  'planq_support',    // 안내방 PlanQ 팀 메시지 · 내 문의·피드백 답
+  'planq_guide',      // 기능 안내·팁·일괄 안내 — 안내방 [기능 안내 끄기] 와 한 스위치
+  'planq_news',       // 새 소식 배지 — 끄면 숫자만 숨긴다
+  'planq_promo',      // 혜택·이벤트(광고) — 동의 칸이 생기기 전까지 어느 길로도 안 간다(D56)
+  'digest_report',    // 업무 점검·주간 결과
 ];
 
 class NotificationPref extends Model {}

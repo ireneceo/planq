@@ -1349,8 +1349,13 @@ const ARTICLES = [
         'Notification settings are a grid of type (message, task, event…) by channel (Inbox, Email, Device). Turning off the Email column stops emails of that type.'),
       p('[푸시 실패 시 메일] 은 기기 알림이 도착하지 않았을 때 안 읽은 알림을 메일로 한 번 더 보내는 항목입니다. **각 항목의 메일 설정을 그대로 따릅니다** — 메일을 끈 종류는 재알림도 오지 않습니다.',
         '"Email when push fails" re-sends unread notifications by email when a device notification never arrived. It **follows each row\'s Email setting** — a type with email off gets no re-notification either.'),
-      note('결제 · 체험 종료 안내는 끌 수 없습니다 — 놓치면 결제일이나 무료 플랜으로 바뀌는 날을 모르고 지나가기 때문입니다.',
-        'Billing and trial-end notices cannot be turned off — missing them means missing a due date or the day you move to the Free plan.'),
+      // 2026-12-31 — 묶음·자물쇠·PlanQ 가 보내는 것(NOTICE_FATIGUE_DESIGN §5)
+      note('자물쇠가 있는 칸은 끌 수 없고, 까닭이 그 줄에 적혀 있습니다. 예를 들어 PlanQ 이용 요금·체험 종료 안내는 앱 안 알림과 메일을 끌 수 없습니다 — 놓치면 결제일이나 무료 플랜으로 바뀌는 날을 모르고 지나가기 때문입니다. 기기 알림은 끌 수 있습니다.',
+        'Cells with a lock cannot be turned off, and the row says why. For example, PlanQ billing and trial-end notices always stay in the app and in email — missing them means missing a due date or the day you move to the Free plan. You can turn off the device notification.'),
+      p('PlanQ 가 보내는 것은 따로 묶여 있습니다 — PlanQ 팀 메시지·문의 답변, 기능 안내·팁, 새 기능 소식을 각각 끌 수 있습니다. 소식을 꺼도 «새 소식» 목록은 그대로 볼 수 있습니다.',
+        'What PlanQ sends you is grouped separately — turn off messages and replies from the PlanQ team, feature guides and tips, and product news one by one. With news off, you can still open the What\'s new list.'),
+      p('전체 대화방 공지는 기기 알림과 메일만 끌 수 있고 앱 안에는 남습니다. 대표가 «중요 공지로 보내기» 를 고른 공지는 기기 알림을 꺼 두었어도 옵니다(일주일에 최대 2번).',
+        'For team-wide announcements you can turn off device notifications and email, but they stay in the app. If the owner sends one as important, you get the device notification even if you turned it off (up to twice a week).'),
       // 2026-12-11 e2613c7cb·9486b7c40 — 근무 시간 맞춤 알림
       s('퇴근 뒤·휴일·휴가에 알림을 받고 싶지 않으면 설정 > 알림의 «근무 시간에만 알림 받기» 를 켭니다(기본 꺼짐). 근무 밖에 온 알림은 푸시·메일·메신저로 보내지 않고 알림 목록에만 쌓았다가, 근무가 시작되면 한 번에 모아 알려 드립니다.',
         'If you don\'t want notifications after hours, on holidays or on leave, turn on «Notify me only during work hours» in Settings > Notifications (off by default). Anything that arrives outside work hours is kept in your notification list instead of push, email or messenger, and you get one roundup when your work day starts.'),

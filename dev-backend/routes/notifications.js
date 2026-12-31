@@ -21,8 +21,7 @@ router.get('/prefs', authenticateToken, async (req, res, next) => {
   try {
     const businessId = req.query.business_id ? Number(req.query.business_id) : null;
     // business_id 미지정 = 전역(platform-wide, NULL row 만) — 사용자 cross-workspace 매트릭스 mix 방지
-    const matrix = await prefsSvc.buildMatrix(req.user.id, businessId);
-    return successResponse(res, { matrix, unsupported: prefsSvc.unsupportedMap(), business_id: businessId });
+    return successResponse(res, await prefsSvc.prefsPayload(req.user.id, businessId));
   } catch (err) { next(err); }
 });
 
@@ -38,16 +37,10 @@ router.put('/prefs', authenticateToken, async (req, res, next) => {
     if (!prefsSvc.kindSupportsChannel(eventKind, channel)) return errorResponse(res, 'channel_not_supported', 400);   // 매일 아침 요약 = 종·푸시만
     const optErr = await prefsSvc.optInWriteError(req.user.id, eventKind, channel, enabled); if (optErr) return errorResponse(res, optErr.code, optErr.status); // 메신저(§11 B1)
 
-    const [row] = await NotificationPref.findOrCreate({
-      where: {
-        user_id: req.user.id,
-        business_id: businessId,
-        event_kind: eventKind,
-        channel,
-      },
-      defaults: { enabled },
-    });
-    if (row.enabled !== enabled) await row.update({ enabled });
+    if (prefsSvc.isLocked(eventKind, channel, businessId)) return errorResponse(res, 'channel_locked', 400);   // 못 끄는 칸(화면은 자물쇠)
+    if (eventKind === 'planq_guide' && businessId) {   // 안내방 [기능 안내 끄기] 와 한 스위치 — 멤버 확인·감사도 그쪽 한 곳
+      if (!(await require('../services/supportTour').setOff({ businessId, userId: req.user.id, off: !enabled }))) return errorResponse(res, 'forbidden', 403);
+    } else await prefsSvc.writePref({ userId: req.user.id, businessId, eventKind, channel, enabled });
     return successResponse(res, { event_kind: eventKind, channel, enabled, business_id: businessId });
   } catch (err) { next(err); }
 });
@@ -61,27 +54,11 @@ router.put('/prefs/bulk', authenticateToken, async (req, res, next) => {
     if (!CHANNELS.includes(channel)) return errorResponse(res, 'invalid_channel', 400);
     const optErr = await prefsSvc.optInWriteError(req.user.id, null, channel, enabled); if (optErr) return errorResponse(res, optErr.code, optErr.status);
     const matrix = await prefsSvc.setChannelForAll(req.user.id, businessId, channel, enabled);
-    return successResponse(res, { channel, enabled, matrix, unsupported: prefsSvc.unsupportedMap(), business_id: businessId });
+    return successResponse(res, { channel, enabled, ...(await prefsSvc.prefsPayload(req.user.id, businessId, matrix)) });
   } catch (err) { next(err); }
 });
-// 알림 발송 시점 helper — false 면 차단 · 메신저 채널은 «행 없으면 켜짐» 이 아님(isOptedIn)
-async function isAllowed(userId, businessId, eventKind, channel) {
-  if (!prefsSvc.kindSupportsChannel(eventKind, channel)) return false;   // 그 종류에 없는 칸(매일 아침 요약 메일 등) — 이중 잠금
-  if (prefsSvc.isOptInChannel(channel)) return !!(await prefsSvc.isOptedIn(userId, businessId, eventKind, channel));
-  try {
-    const row = await NotificationPref.findOne({
-      where: {
-        user_id: userId,
-        business_id: businessId || null,
-        event_kind: eventKind,
-        channel,
-      },
-    });
-    if (!row) return true; // 기본 ON
-    return !!row.enabled;
-  } catch { return true; }
-}
-
+// 알림 발송 시점 판정(false = 차단) — services/notificationPrefs 한 곳. 부르던 쪽이 많아 이름은 여기서도 내보낸다.
+const { isAllowed } = prefsSvc;
 router.isAllowed = isAllowed;
 
 // 사이클 J4 — 통합 알림 헬퍼
@@ -117,7 +94,7 @@ router.isAllowed = isAllowed;
  *   메일·푸시에는 «무슨 일이 있었는지» 만 보낸다. 제목·링크는 그대로라 도달성은 안 떨어진다.
  *   ★ 이것은 «가리기» 가 아니라 **경로를 좁히는 것**이다 — 우리 DB 의 평문 저장은 별건이다.
  */
-async function notify({ userId, businessId, eventKind, title, titleSpec, body, link, ctaLabel, workspaceName, tag, actorUserId, entityType, entityId, ioApp, skipChannels, previewPolicy, suppressEscalation, urgent, ignoreMute, bypassQuiet, emailExtra }) {
+async function notify({ userId, businessId, eventKind, title, titleSpec, body, link, ctaLabel, workspaceName, tag, actorUserId, entityType, entityId, ioApp, skipChannels, previewPolicy, suppressEscalation, urgent, ignoreMute, bypassQuiet, emailExtra, planqInitiated, forcePush }) {
   if (!userId || !eventKind) return { inbox: false, email: false, push: false };
   // ★ 삭제된 워크스페이스로는 아무것도 발송하지 않는다 (Fable 중요 — 중앙 fan-out 무검사).
   //   여기 한 곳이 알림·메일·푸시의 공통 착지점이라, 여기서 막으면 발송 계열이 전부 닫힌다.
@@ -239,7 +216,12 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
   // ★ 근무 시간 맞춤 알림 (2026-12-11 · docs/WORK_HOURS_NOTIFY_DESIGN.md §3-1) — 받는 사람이 «근무 시간에만» 을 켰고 지금 근무 밖이면
   //   알림 행(종)은 만들되 푸시·메일은 잡아 둔다(held_at). 근무 시작에 services/notifyWorkHoursRelease 가 묶어서 한 번 알린다.
   //   통과: 긴급(urgent) · 내 일정 시작(bypassQuiet 'reminder') · 결제·구독·체험 · 잠금 안내(bypassQuiet 'always'). 판정 오류는 보내는 쪽.
-  const wh = await require('../services/notifyWorkHours').gate({ userId, businessId, eventKind, urgent, bypassQuiet });
+  //   PlanQ 가 먼저 거는 말(planqInitiated · 안내·소식)은 그 뒤 공통 상한(하루 1·주 2·밤엔 잡아 둠·바로 메일 없음)을 탄다 — services/planqPushCap.
+  const cap = await require('../services/planqPushCap').apply({
+    userId, businessId, eventKind, planqInitiated, title, skip, isAllowed,
+    wh: await require('../services/notifyWorkHours').gate({ userId, businessId, eventKind, urgent, bypassQuiet }),
+  });
+  const wh = cap.wh;
   const heldMail = wh.held && !skip.has('email') && await isAllowed(userId, businessId, eventKind, 'email');
   let inboxRowId = null;
   if (await isAllowed(userId, businessId, eventKind, 'inbox')) {
@@ -268,11 +250,12 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
         //   `skipChannels:['email']` 는 지금 보내는 메일만 끈다 — 5분 뒤 unreadEscalationCron 은 이 행을 보고
         //   메일을 **또** 보낸다(초대 메일이 따로 나가는 알림이면 두 통). 크론은 이 칸이 비어 있는 행만 집는다.
         //   skipChannels 의 뜻은 바꾸지 않는다 — 채팅 안전망이 «지금 메일 끄고 나중에 재알림» 에 기댄다.
-        email_escalated_at: suppressEscalation ? new Date() : null,
+        email_escalated_at: (suppressEscalation || cap.noMail) ? new Date() : null,
         // 잡힌 행은 메신저로 다시 보내지 않는다(근무 시작에 메신저가 쏟아지지 않게 만들 때 못 박는다 — 설계 §1-3)
         messenger_escalated_at: (suppressEscalation || wh.held) ? new Date() : null,
         ...(wh.held ? { held_at: new Date(), held_mail: heldMail } : {}),
         ...(wh.pass ? { offhours_pass: wh.pass } : {}),
+        ...(forcePush ? { force_push: true } : {}),
       });
       results.inbox = !!row.id;
       inboxRowId = row.id || null;
@@ -294,7 +277,7 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
           // 긴급 업무요청(services/urgentTaskNotify) — 앱 안 토스트가 빨간 띠로 강조한다. 행에는 칸이 없다(소켓 신호만).
           ...(urgent ? { urgent: true } : {}),
           // 근무 밖이라 잡아 둔 알림 — 앱 안 카드·소리·데스크탑 OS 알림을 띄우지 않는다(종 숫자는 그대로 오른다)
-          ...(wh.held ? { quiet: true } : {}),
+          ...((wh.held || wh.quiet) ? { quiet: true } : {}),
         });
       } catch { /* socket emit 실패해도 row 는 저장됨 */ }
     } catch (e) {
@@ -334,11 +317,12 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
   }
 
   // push 채널 — tag 로 OS 알림 그룹핑 (같은 대화방 연속 메시지는 마지막 것으로 대체)
-  if (!skip.has('push') && await isAllowed(userId, businessId, eventKind, 'push')) {
+  //   forcePush = 대표 «중요» 공지(D55) — 개인이 공지 푸시를 꺼 두었어도 보낸다(횟수 제한은 routes/team_channel).
+  if (!skip.has('push') && ((forcePush && prefsSvc.kindSupportsChannel(eventKind, 'push')) || await isAllowed(userId, businessId, eventKind, 'push'))) {
     // 같은 사람이 다른 기기에서 **이 대화방을 보고 있으면** 채팅 푸시는 생략한다(Fable 행 15).
     //   인앱 행·소켓 알림은 위에서 이미 갔다 — 보고 있는 기기는 그것으로 안다. 생략도 PushLog 에 남긴다.
     const ioSrv = (ioApp && typeof ioApp.get === 'function' && ioApp.get('io')) || global.__planqIo || null;
-    if (entityType === 'conversation' && (eventKind === 'message' || eventKind === 'mention')
+    if (entityType === 'conversation' && ['message', 'mention', 'workspace_notice', 'planq_support'].includes(eventKind)
         && require('../services/presence').isViewingConversation(ioSrv, userId, entityId)) {
       try {
         const { PushLog } = require('../models');
@@ -399,12 +383,9 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
 }
 
 // 멀티 수신자용 (워크스페이스 멤버 N 명에게 한 번에)
-async function notifyMany({ userIds, businessId, eventKind, title, titleSpec, body, link, ctaLabel, workspaceName, excludeUserId, tag, actorUserId, entityType, entityId, ioApp, skipChannels, previewPolicy, suppressEscalation, urgent, ignoreMute, bypassQuiet, emailExtra }) {
+async function notifyMany({ userIds, excludeUserId, ...rest }) {
   const filtered = (userIds || []).filter((id) => id && id !== excludeUserId);
-  const results = await Promise.all(
-    filtered.map((uid) => notify({ userId: uid, businessId, eventKind, title, titleSpec, body, link, ctaLabel, workspaceName, tag, actorUserId, entityType, entityId, ioApp, skipChannels, previewPolicy, suppressEscalation, urgent, ignoreMute, bypassQuiet, emailExtra }))
-  );
-  return results;
+  return Promise.all(filtered.map((uid) => notify({ ...rest, userId: uid })));
 }
 
 // ─────────────────────────────────────────────

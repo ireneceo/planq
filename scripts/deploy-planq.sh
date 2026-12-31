@@ -859,6 +859,9 @@ sync_database() {
   # 2026-12-23 폰이 뒤에서 하는 도착 확인 — widget_tokens.purpose(기본 'widget' = 지금 열쇠 그대로) + 색인. 멱등·백필 없음.
   #   ★ PM2 reload 앞(widget_tokens 표를 만드는 줄보다 뒤) — 모델이 이 칸을 SELECT 하므로 없으면 /api/widget/* 가 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-widget-token-purpose.js 2>&1 | tail -3"
+  # 2026-12-31 알림 피로 2단계 — 알림 종류 6(두 표 ENUM 끝) + notifications.force_push + planq_push_caps + 끈 설정 옮기기(한 번만). 멱등.
+  #   ★ PM2 reload 앞 — 모델이 force_push 를 SELECT 하고 새 코드가 새 종류로 행을 쓴다(없으면 종·공지 알림이 500·유실). docs/NOTICE_FATIGUE_DESIGN.md
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-notice-kinds.js 2>&1 | tail -8"
   # 2026-11-24 반응 이모지 칸 utf8mb4_bin — unicode_ci 에선 이모지끼리 «같은 값» 이라 👍 뒤 🎉 가 👍 를 지웠다. 멱등·더 엄격해질 뿐(순서 무관).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-reaction-emoji-collation.js 2>&1 | tail -3"
   # 2026-11-24 프로젝트 대화방 «자동 참여» — conversations.project_auto_join TINYINT(1) NOT NULL DEFAULT 0 + 한 번만 백필

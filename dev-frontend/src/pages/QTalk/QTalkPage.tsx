@@ -238,8 +238,8 @@ function apiMessageToMock(m: qtalkApi.ApiMessage): MockMessage {
     edited_at: m.edited_at || null,
     pinned_at: m.pinned_at || null,
     announcement: (() => {
-      const a = m.kind === 'text' ? (m.meta as unknown as { announcement?: { title?: string } } | null | undefined)?.announcement : null;
-      return a ? { title: String(a.title || '') } : null;
+      const a = m.kind === 'text' ? (m.meta as unknown as { announcement?: { title?: string; important?: boolean } } | null | undefined)?.announcement : null;
+      return a ? { title: String(a.title || ''), important: a.important === true } : null;
     })(),
     forwarded: m.kind === 'text' && !!(m.meta as { forwarded?: boolean } | null | undefined)?.forwarded,
     // 비밀값 메시지 — 서버(services/messageForward)와 같은 식으로 전달 불가

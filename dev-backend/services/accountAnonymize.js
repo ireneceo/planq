@@ -106,6 +106,7 @@ async function anonymizeUser(user) {
     await ExternalConnection.destroy({ where: { user_id: uid }, transaction: t });
     await EmailAccount.destroy({ where: { owner_user_id: uid }, transaction: t });
     await NotificationPref.destroy({ where: { user_id: uid }, transaction: t });
+    await require('../config/database').sequelize.query('DELETE FROM planq_push_caps WHERE user_id = :uid', { replacements: { uid }, transaction: t });
     // 메신저 알림 번호·설정 — 전화번호 원문을 남기지 않는다(설계 §11 비차단 4)
     await require('../models').MessengerContact.destroy({ where: { user_id: uid }, transaction: t });
     await require('../models').MessengerSetting.destroy({ where: { user_id: uid }, transaction: t });

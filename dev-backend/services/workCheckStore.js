@@ -136,7 +136,7 @@ async function notifyInApp({ businessId, userId, kind, vars = {}, ioApp }) {
       : { title: `이번 주 업무 점검: 메일로 답한 기록이 없는 요청 ${vars.n}건`, body: vars.diff ? `지난주보다 ${vars.diff}` : '이번 주 숫자를 확인해 보세요.' },
   }[kind];
   return notify({
-    userId, businessId, eventKind: 'system', title: T.title, body: T.body, link: '/work-check',
+    userId, businessId, eventKind: 'digest_report', title: T.title, body: T.body, link: '/work-check',
     skipChannels: ['email', 'push', 'messenger'], suppressEscalation: true, ioApp,
   });
 }

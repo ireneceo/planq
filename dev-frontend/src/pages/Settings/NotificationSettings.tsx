@@ -5,6 +5,7 @@ import { isNativeApp, isDesktopApp } from '../../services/native';
 import DesktopAppNotifyBody from './DesktopAppNotifyBody';
 import React, { useEffect, useRef, useState } from 'react';
 import { groupedEvents } from './notificationGroups';
+import NotificationKindRow, { AlwaysOnRow, EventCell, EventDesc, EventLabel, GroupHead, MatrixRow, ToggleCell } from './NotificationKindRow';
 import styled from 'styled-components';
 import { useTranslation, Trans } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
@@ -26,7 +27,8 @@ interface Props {
 
 // 사이클 N+16-C — 'message' (채팅 일반) + 'comment_mention' (업무 댓글 멘션) 신규 토글.
 // 옛 'mention' 은 채팅 @멘션 전용으로 의미 정정. 댓글 멘션은 별도 row.
-type EventKind = 'message' | 'mention' | 'comment_mention' | 'signature' | 'invoice' | 'tax_invoice' | 'task' | 'event' | 'invite' | 'mail' | 'sale' | 'share_expiry' | 'push_fallback' | 'leave' | 'survey' | 'doc_comment' | 'payroll' | 'doc_editor' | 'mail_followup' | 'daily_brief' | 'attendance';
+type EventKind = 'message' | 'mention' | 'comment_mention' | 'signature' | 'invoice' | 'tax_invoice' | 'task' | 'event' | 'invite' | 'mail' | 'sale' | 'share_expiry' | 'push_fallback' | 'leave' | 'survey' | 'doc_comment' | 'payroll' | 'doc_editor' | 'mail_followup' | 'daily_brief' | 'attendance'
+  | 'workspace_notice' | 'digest_report' | 'planq_support' | 'planq_guide' | 'planq_news' | 'subscription' | 'system';
 // 4 채널 — 인박스(영구) / 인앱(우측 상단 토스트) / 디바이스(OS push) / 이메일
 type Channel = 'inbox' | 'chat' | 'push' | 'email';
 type Matrix = Record<EventKind, Record<Channel, boolean>>;
@@ -56,9 +58,14 @@ const ALL_EVENTS: EventKind[] = [
   // ★ 2026-09-14 (Irene 승인) — 기기 알림(푸시)이 조용히 실패했을 때 메일로 다시 알리는 안전망.
   //   개별 종류의 메일 설정과 **별개 스위치**다(기본 ON). 여태 이 발송은 설정을 무시했다.
   'push_fallback',
+  // 2026-12-31 알림 피로 2단계(docs/NOTICE_FATIGUE_DESIGN.md §2.1) — 업무 점검 결과 · «전체» 공지 · PlanQ 가 보내는 것.
+  //   subscription = «계정·결제» 한 줄(payment·trial 을 대표 — 서버 ALIAS) · planq_promo 는 동의 칸이 생기기 전까지 보낼 길이 없어 그리지 않는다.
+  'digest_report', 'workspace_notice',
+  'planq_support', 'planq_guide', 'planq_news', 'subscription', 'system',
 ];
 // 직원에게만 가는 종류 — 고객 화면에는 그리지 않는다(여기 없는 새 종류는 보인다 · 2026-12-28)
-const STAFF_EVENTS = new Set<EventKind>(['mail', 'mail_followup', 'doc_editor', 'daily_brief', 'sale', 'leave', 'attendance', 'survey', 'payroll', 'share_expiry']);
+const STAFF_EVENTS = new Set<EventKind>(['mail', 'mail_followup', 'doc_editor', 'daily_brief', 'sale', 'leave', 'attendance', 'survey', 'payroll', 'share_expiry',
+  'workspace_notice', 'digest_report', 'planq_guide', 'planq_news', 'subscription']);
 const CHANNELS: Channel[] = ['inbox', 'chat', 'push', 'email'];
 
 /** 앱 화면 모드 — 전체화면(edge-to-edge) / 인셋(옛 빌드) / 브라우저.
@@ -82,6 +89,7 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [unsupported, setUnsupported] = useState<Unsupported>({});
+  const [locked, setLocked] = useState<Unsupported>({});   // 못 끄는 칸 — 서버 services/notificationPrefs LOCKED 가 정본(화면은 자물쇠)
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
@@ -95,6 +103,7 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
         if (!j.success) throw new Error(j.message || 'load_failed');
         setMatrix(j.data.matrix as Matrix);
         setUnsupported((j.data.unsupported || {}) as Unsupported);
+        setLocked((j.data.locked || {}) as Unsupported);
         setError(null);
       })
       .catch(e => { if (!cancelled) setError((e as Error).message); })
@@ -112,6 +121,7 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
     return () => window.removeEventListener('planq:notif-prefs-changed', onChanged);
   }, []);
   const hasCell = (ev: EventKind, ch: Channel) => !(unsupported[ev] || []).includes(ch);
+  const isLocked = (ev: EventKind, ch: Channel) => (locked[ev] || []).includes(ch);
 
   // ★ 2026-09-09 — 토글은 즉시 저장되는데 **저장됐다는 표시가 없었다**
   //   (Irene: "자동저장되는 체크아이콘 표시 없는 곳이 너무 많아. 특히 설정들. 중요한데").
@@ -154,7 +164,7 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
   //   서버가 저장 뒤 매트릭스를 통째로 돌려주므로 그것으로 갈아끼운다.
   const shownEvents = (m: Matrix) => EVENTS.filter(ev => !!m[ev]);
   const columnState = (m: Matrix, ch: Channel): 'on' | 'off' | 'mixed' => {
-    const vals = shownEvents(m).filter(ev => hasCell(ev, ch)).map(ev => m[ev][ch] ?? true);   // 없는 칸(«—»)은 세지 않는다
+    const vals = shownEvents(m).filter(ev => hasCell(ev, ch) && !isLocked(ev, ch)).map(ev => m[ev][ch] ?? true);   // 없는 칸(«—»)·못 끄는 칸(자물쇠)은 세지 않는다
     if (vals.every(Boolean)) return 'on';
     return vals.some(Boolean) ? 'mixed' : 'off';
   };
@@ -168,7 +178,7 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
       const next = columnState(m, ch) !== 'on';
       columnTargetRef.current[ch] = next;
       const out = { ...m } as Matrix;
-      for (const ev of shownEvents(m)) if (hasCell(ev, ch)) out[ev] = { ...m[ev], [ch]: next };
+      for (const ev of shownEvents(m)) if (hasCell(ev, ch) && !isLocked(ev, ch)) out[ev] = { ...m[ev], [ch]: next };
       return out;
     });
   };
@@ -274,44 +284,13 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
               정본은 서버 목록이고(그쪽에 `sale` 을 넣었다), 여기서는 어긋나도 죽지 않게 거른다. */}
           {groupedEvents(EVENTS.filter(ev => !!matrix[ev])).map(g => (
             <React.Fragment key={g.id}>
-            <GroupHead data-testid={`notif-group-${g.id}`}>{t(`notifications.group.${g.id}`)}</GroupHead>
-            {g.kinds.map(ev => (
-            <MatrixRow key={ev}>
-              <EventCell>
-                <EventLabel>{t(`notifications.eventLabel.${ev}`)}</EventLabel>
-                <EventDesc>{t(`notifications.eventDesc.${ev}`)}</EventDesc>
-              </EventCell>
-              {CHANNELS.map(ch => {
-                const enabled = matrix[ev]?.[ch] ?? true;   // 기본 ON (열린 문화) — 없는 칸에 죽지 않는다
-                if (!hasCell(ev, ch)) {
-                  return (
-                    <ToggleCell key={ch}>
-                      <NoCell title={t('notifications.noChannel', '이 알림은 이 경로로 보내지 않습니다') as string}
-                        aria-label={t('notifications.noChannel', '이 알림은 이 경로로 보내지 않습니다') as string}>—</NoCell>
-                    </ToggleCell>
-                  );
-                }
-                return (
-                  <ToggleCell key={ch}>
-                    {/* 래퍼가 click 을 받아 300ms 뒤 persist 를 부르고 ✓/스피너/! 를 그린다.
-                        계약대로 래퍼 안에는 **저장 대상 컨트롤만** 둔다. */}
-                    <AutoSaveField type="toggle" onSave={() => persist(ev, ch)}>
-                      <Switch
-                        type="button"
-                        role="switch"
-                        aria-checked={enabled}
-                        $on={enabled}
-                        onClick={() => flip(ev, ch)}
-                        title={enabled ? t('common.on', 'ON') as string : t('common.off', 'OFF') as string}
-                      >
-                        <SwitchKnob $on={enabled} />
-                      </Switch>
-                    </AutoSaveField>
-                  </ToggleCell>
-                );
-              })}
-            </MatrixRow>
-            ))}
+              <GroupHead data-testid={`notif-group-${g.id}`}>{t(`notifications.group.${g.id}`)}</GroupHead>
+              {g.kinds.map(ev => (
+                <NotificationKindRow key={ev} kind={ev} channels={CHANNELS} values={matrix[ev]}
+                  hasCell={(ch) => hasCell(ev, ch)} isLocked={(ch) => isLocked(ev, ch)}
+                  onFlip={(ch) => flip(ev, ch)} onSave={(ch) => persist(ev, ch)} />
+              ))}
+              {g.id === 'planq' && <AlwaysOnRow kind="security" channels={CHANNELS} />}
             </React.Fragment>
           ))}
         </Matrix>
@@ -321,13 +300,10 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
             Irene: *"알림설정에서 메일설정을 다 뺐는데도 메일로 오는데"* — 그때 이 두 가지가 이유였다:
             ① 푸시를 놓쳤을 때 보내던 재알림 메일이 설정을 **일부러 무시**하고 있었다
                (2026-09-14 2차 신고 뒤 **각 항목의 메일 설정을 따르게** 바꿨다 — 전용 스위치는 좁히기만 한다)
-            ② 결제·잠금 안내는 끌 수 없다 — 그런데 아무 말이 없어 "관리가 안 된다" 로 보였다. */}
+            ② 결제·잠금 안내는 끌 수 없다 — 이제 그 줄의 자물쇠와 까닭 한 줄이 말한다(2026-12-31). */}
         <FooterNote>
           {t('notifications.pushFallbackNote', '기기 알림이 실패해도 놓치지 않게, 안 읽은 알림을 메일로 한 번 더 보냅니다. 각 항목의 메일 설정을 그대로 따릅니다 — 메일을 끈 항목은 재알림도 오지 않습니다. 이 요약 자체가 싫으면 위의 "푸시 실패 시 메일" 을 끄세요.') as string}
         </FooterNote>
-        {!isClient && <FooterNote>
-          {t('notifications.alwaysOnNote', '결제·체험 종료·워크스페이스 잠금 안내는 끌 수 없습니다 — 놓치면 워크스페이스가 잠기기 때문입니다.') as string}
-        </FooterNote>}
         {!isClient && <PolicyBox>
           <PolicyTitle>{t('notifications.policy.title', '이 매트릭스의 적용 범위')}</PolicyTitle>
           <PolicyItem>
@@ -631,7 +607,7 @@ const DiagFooter = styled.div`display: flex; gap: 8px; justify-content: flex-end
 const DiagPrimary = styled.button`height: 36px; padding: 0 16px; background: #14B8A6; color: #FFFFFF; border: none; border-radius: 8px; font-size: 0.8125rem; font-weight: 700; cursor: pointer; &:hover { background: #0D9488; }`;
 const DiagSecondary = styled.button`height: 36px; padding: 0 16px; background: #FFFFFF; color: #334155; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.8125rem; font-weight: 500; cursor: pointer; &:hover { background: #F8FAFC; }`;
 
-const NoCell = styled.span`display:inline-flex; align-items:center; justify-content:center; min-width:36px; color:#CBD5E1; font-size:0.875rem;`;
+
 
 export default NotificationSettings;
 
@@ -667,24 +643,7 @@ const ChannelIcon = styled.div`
   color: #475569; height: 18px;
 `;
 const ChannelName = styled.div`font-size: 0.6875rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.4px;`;
-const MatrixRow = styled.div`
-  display: grid; grid-template-columns: minmax(160px, 1fr) repeat(4, 84px);
-  /* 폰 — 160 + 84*4 = 496px 라 375px 화면을 넘겨 오른쪽으로 삐져나갔다(2026-08-25 실측).
-     라벨을 줄이고 채널 칸을 좁혀 화면 안에 넣는다(96 + 56*4 = 320px). */
-  /* 2026-10-22 — 그래도 360px 에서 설명 칸이 55px 로 짓눌려 한 줄 설명이 4~5줄이 됐다.
-     폰은 종류 이름·설명을 한 줄 전폭(EventCell grid-column 1/-1)에 두고 스위치 4개를 그 아래 같은 열에 세운다. */
-  @media (max-width: 640px) { grid-template-columns: repeat(4, 1fr); }
-  border-top: 1px solid #F1F5F9;
-  &:first-child { border-top: none; }
-  &:hover { background: #FAFBFC; }
-`;
 // 열 일괄 줄 — 머리줄 바로 아래, 연한 바탕으로 «이 열 전체» 로 읽히게.
-// 묶음 소제목 — 표 전폭 한 줄(폰도 같은 줄)
-const GroupHead = styled.div`
-  padding: 14px 14px 6px; font-size: 0.75rem; font-weight: 700; color: #0F766E; letter-spacing: 0.2px;
-  border-top: 1px solid #E2E8F0; background: #FFFFFF;
-  @media (max-width: 640px) { padding: 14px 0 4px; }
-`;
 const BulkRow = styled(MatrixRow)`
   background: #F8FAFC;
   border-bottom: 1px solid #E2E8F0;
@@ -697,12 +656,6 @@ const BulkSwitch = styled(Switch)<{ $mixed: boolean }>`
 const BulkKnob = styled(SwitchKnob)<{ $mixed: boolean }>`
   ${p => p.$mixed ? 'left: 10px;' : ''}
 `;
-const EventCell = styled.div`padding: 14px 14px; display: flex; flex-direction: column; gap: 2px;
-  @media (max-width: 640px) { grid-column: 1 / -1; padding: 12px 0 4px; min-width: 0; }`;
-const EventLabel = styled.div`font-size: 0.8125rem; font-weight: 600; color: #0F172A;`;
-const EventDesc = styled.div`font-size: 0.6875rem; color: #94A3B8; line-height: 1.4;`;
-const ToggleCell = styled.div`padding: 14px 0; display: flex; align-items: center; justify-content: center;
-  @media (max-width: 640px) { padding: 2px 0 12px; }`;
 // $saving 은 없앴다 — 저장 중 표시는 AutoSaveField 의 스피너가 맡는다(한 곳에서).
 const FooterNote = styled.div`
   font-size: 0.6875rem; color: #94A3B8; line-height: 1.5;

@@ -197,7 +197,7 @@ export interface MockMessage {
   edited_at?: string | null;
   pinned_at?: string | null;
   // «전체» 방 공지(services/team_channel) — 메시지 meta.announcement. 제목은 머리로, 본문은 body 그대로.
-  announcement?: { title: string } | null;
+  announcement?: { title: string; important?: boolean } | null;
   // 전달 — forwarded = 전달로 생긴 글(«전달된 메시지» 한 줄) · forwardable = 서버 isForwardableMessage 와 같은 판정
   forwarded?: boolean;
   forwardable?: boolean;

@@ -7,34 +7,47 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
 
+//   + [알림 끄기]/[켜기](2026-12-31) — 알림 설정의 «PlanQ 팀 메시지» 줄과 같은 스위치(POST /notify). 숫자 배지·종 기록은 남는다.
 export default function SupportTourToggle({ businessId }: { businessId: number }) {
   const { t } = useTranslation('qtalk');
   const [off, setOff] = useState<boolean | null>(null);
+  const [quiet, setQuiet] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    apiFetch(`/api/support-room?business_id=${businessId}`).then((r) => r.json())
-      .then((j) => { if (alive && j?.success) setOff(!!j.data?.tour_off); }).catch(() => {});
-    return () => { alive = false; };
+    const load = () => apiFetch(`/api/support-room?business_id=${businessId}`).then((r) => r.json())
+      .then((j) => { if (alive && j?.success) { setOff(!!j.data?.tour_off); setQuiet(!!j.data?.notify_off); } }).catch(() => {});
+    void load();
+    // 알림 설정에서 같은 스위치를 바꾸면 따라간다
+    const onChanged = (e: Event) => { if ((e as CustomEvent<{ source?: string }>).detail?.source !== 'support-room') void load(); };
+    window.addEventListener('planq:notif-prefs-changed', onChanged);
+    return () => { alive = false; window.removeEventListener('planq:notif-prefs-changed', onChanged); };
   }, [businessId]);
 
   if (off === null) return null;
-  const flip = async () => {
+  const flip = async (path: 'tour' | 'notify', now: boolean, set: (v: boolean) => void) => {
     if (busy) return;
-    const next = !off;
-    setBusy(true); setOff(next);
+    const next = !now;
+    setBusy(true); set(next);
     try {
-      const r = await apiFetch('/api/support-room/tour', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ business_id: businessId, off: next }) });
+      const r = await apiFetch(`/api/support-room/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ business_id: businessId, off: next }) });
       const j = await r.json();
-      if (!j?.success) setOff(!next);
-    } catch { setOff(!next); } finally { setBusy(false); }
+      if (!j?.success) set(!next);
+      else window.dispatchEvent(new CustomEvent('planq:notif-prefs-changed', { detail: { source: 'support-room' } }));
+    } catch { set(!next); } finally { setBusy(false); }
   };
   return (
-    <Btn type="button" data-testid="chat-support-tour-toggle" aria-pressed={off} disabled={busy} onClick={() => void flip()}
+    <>
+    <Btn type="button" data-testid="chat-support-tour-toggle" aria-pressed={off} disabled={busy} onClick={() => void flip('tour', off, setOff)}
       title={t('supportRoom.tourHint', 'Cue 가 새로 온 분께 하루 한 번까지 기능을 알려 드려요 — 끄면 나에게만 적용돼요') as string}>
       {off ? t('supportRoom.tourOn', '기능 안내 다시 받기') : t('supportRoom.tourOff', '기능 안내 끄기')}
     </Btn>
+    <Btn type="button" data-testid="chat-support-notify-toggle" aria-pressed={quiet} disabled={busy} onClick={() => void flip('notify', quiet, setQuiet)}
+      title={t('supportRoom.notifyHint') as string}>
+      {quiet ? t('mute.off', '알림 켜기') : t('mute.on', '알림 끄기')}
+    </Btn>
+    </>
   );
 }
 

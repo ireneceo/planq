@@ -8,6 +8,9 @@
 //   - past_due/grace → grace_ends_at 까지 남은일 + 결제 CTA (danger red)
 //   - canceled      → 잠금 안내 + 결제 복구 CTA (danger red)
 //
+// 접기(2026-12-31 · docs/NOTICE_FATIGUE_DESIGN.md) — 7일 넘게 남은 안내(info)만 한 줄로 접는다(계정 기록 `trial_band`).
+//   7일 이하·마감·잠금은 접어 두었어도 펼쳐진 채 뜬다(접기 버튼도 없다).
+//
 // 클릭 → /business/settings/plan
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -16,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { canPurchaseInApp } from '../../utils/purchase';
 import { fetchStatus } from '../../services/plan';
+import { useAccountDismiss } from '../../hooks/useAccountDismiss';
 import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 interface PlanStatus {
@@ -50,6 +54,8 @@ const TrialStatusBanner: React.FC<Props> = ({ businessId }) => {
   // 결제할 수 있는 사람 = 대표·관리자(2026-11-16 Irene «관리자도 결제할 수 있어야» — 서버 routes/plan.js isWorkspaceAdminReq 와 같은 선)
   const isOwner = user?.business_role === 'owner' || user?.business_role === 'admin' || actsAsPlatformAdmin(user);
   const [status, setStatus] = useState<PlanStatus | null>(null);
+
+  const fold = useAccountDismiss('trial_band', businessId, 'fold');
 
   const load = useCallback(() => {
     if (!businessId) return;
@@ -156,14 +162,26 @@ const TrialStatusBanner: React.FC<Props> = ({ businessId }) => {
     return null;
   }
 
+  const foldable = tone === 'info';
+  if (foldable && !fold.loaded) return null;   // 접어 둔 띠가 잠깐 펼쳐져 번쩍이지 않게
+  if (foldable && fold.hidden) {
+    return (
+      <Folded role="status" data-testid="trial-banner-folded">
+        <span>{title}</span>
+        <FoldBtn type="button" onClick={fold.undo} data-testid="trial-banner-unfold">{t('trialBanner.unfold', '펼치기')}</FoldBtn>
+      </Folded>
+    );
+  }
+
   return (
-    <Wrap $tone={tone} role="status">
+    <Wrap $tone={tone} role="status" data-testid="trial-banner">
       <Texts>
         <Title $tone={tone}>{title}</Title>
         <Desc $tone={tone}>{desc}</Desc>
       </Texts>
       {/* App Store 3.1.1 — 네이티브에선 구매 유도 CTA 숨김 */}
       {canPay && <CtaLink to={ctaTo} $tone={tone} data-testid="trial-banner-cta">{cta}</CtaLink>}
+      {foldable && <FoldBtn $corner type="button" onClick={fold.dismiss} data-testid="trial-banner-fold">{t('trialBanner.fold', '접기')}</FoldBtn>}
     </Wrap>
   );
 };
@@ -182,8 +200,18 @@ const Wrap = styled.div<{ $tone: Tone }>`
   background: ${p => TONES[p.$tone].bg};
   border: 1px solid ${p => TONES[p.$tone].border};
   border-radius: 10px;
-  margin-bottom: 16px;
+  margin-bottom: 16px; position: relative;
   @media (max-width: 640px) { flex-direction: column; align-items: flex-start; }
+`;
+const Folded = styled.div`
+  display: flex; align-items: center; gap: 4px; margin-bottom: 12px;
+  font-size: 0.75rem; color: #64748B;
+`;
+const FoldBtn = styled.button<{ $corner?: boolean }>`
+  flex-shrink: 0; height: 32px; padding: 0 8px; border: none; border-radius: 8px; background: none;
+  font-size: 0.75rem; font-weight: 600; color: #0F766E; cursor: pointer;
+  &:hover { background: #CCFBF1; }
+  @media (max-width: 640px) { min-height: 44px; ${p => (p.$corner ? 'position: absolute; top: 2px; right: 6px; padding: 0 12px;' : '')} }   /* 폰은 세로로 쌓이는 띠라 구석에 — 따로 한 줄을 먹지 않게 */
 `;
 const Texts = styled.div` flex: 1; display: flex; flex-direction: column; gap: 2px; `;
 const Title = styled.div<{ $tone: Tone }>`

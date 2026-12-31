@@ -3,6 +3,7 @@
 // 콘텐츠 원천: help_articles(blog_category='updates', is_published, blog_published_at != null).
 //   별도 테이블 없음 — Q위키 블로그 발행 파이프라인 재사용.
 // 미읽음 워터마크: users.whats_new_seen_at (이 시각 이후 발행분 = 미읽음).
+// 숫자 끄기 = 알림 설정의 planq_news 줄(워크스페이스마다) — 화면이 business_id 를 보낸다.
 // push fan-out 없음 (설계) — badge 는 mount·focus 시 폴링으로 갱신.
 const express = require('express');
 const router = express.Router();
@@ -60,8 +61,11 @@ router.get('/', authenticateToken, async (req, res, next) => {
       : [];
     const readSlugs = new Set(reads.map((r) => r.slug));
     const items = rows.map((a) => serialize(a, lang, seenAt, readSlugs));
-    const unread_count = items.filter((i) => i.is_new).length;
-    return successResponse(res, { items, unread_count, seen_at: seenAt });
+    // 알림 설정 «PlanQ 소식» 을 끈 워크스페이스에서는 숫자만 숨긴다 — 목록의 새 글 표시(is_new)는 그대로(docs/NOTICE_FATIGUE_DESIGN.md §2.1)
+    const biz = Number(req.query.business_id) || null;
+    const badgeOff = !!biz && !(await require('../services/notificationPrefs').isAllowed(req.user.id, biz, 'planq_news', 'inbox'));
+    const unread_count = badgeOff ? 0 : items.filter((i) => i.is_new).length;
+    return successResponse(res, { items, unread_count, badge_off: badgeOff, seen_at: seenAt });
   } catch (err) { next(err); }
 });
 

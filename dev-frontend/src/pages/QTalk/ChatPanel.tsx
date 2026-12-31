@@ -2240,7 +2240,7 @@ const ChatPanel: React.FC<Props> = ({
                   }
                   return (
                     <>
-                      {m.announcement && <AnnouncementHead title={m.announcement.title} />}
+                      {m.announcement && <AnnouncementHead title={m.announcement.title} important={m.announcement.important} />}
                       <MessageText $question={!isClient && !!m.is_question} $mine={isMine} data-testid="chat-msg-bubble">{renderTextWithLinks(m.body)}</MessageText>
                       {translated && <TranslatedText>{renderTextWithLinks(translated)}</TranslatedText>}
                     </>

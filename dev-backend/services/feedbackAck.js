@@ -67,7 +67,7 @@ async function sendFeedbackAck(item, { ioApp, notifyFn } = {}) {
       result = await notify({
         userId: item.user_id,
         businessId: item.business_id || null,
-        eventKind: 'feedback',
+        eventKind: 'planq_support',
         title: (lang) => TEXT[L(lang)].title(item),
         body: (lang) => TEXT[L(lang)].body,
         link: `/me/feedback?item=${item.id}`,   // 그 피드백이 바로 열리게(MyFeedbackPage ?item=) — 2026-12-14 알림 링크 점검

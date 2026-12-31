@@ -4,23 +4,29 @@
 const SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
 const STOP_AFTER = 2;
 
+/** 몇 번 · 언제 닫았나(기록 없음 = 0). */
+function readDismiss(key: string): { n: number; at: number } {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || '{}') as { n?: number; at?: number }; // storage-ok: 기기 단위 닫기(D54)
+    return { n: Number(v.n) || 0, at: Number(v.at) || 0 };
+  } catch { return { n: 0, at: 0 }; }
+}
+
 /** 닫아 둔 상태인가 — 2번 닫았으면 영구, 1번이면 14일. */
 export function dismissSnoozed(key: string, now = Date.now()): boolean {
-  try {
-    const raw = localStorage.getItem(key); // storage-ok: 기기 단위 닫기(D54)
-    if (!raw) return false;
-    const v = JSON.parse(raw) as { n?: number; at?: number };
-    const n = Number(v.n) || 0;
-    if (n >= STOP_AFTER) return true;
-    return n >= 1 && now - (Number(v.at) || 0) < SNOOZE_MS;
-  } catch { return false; }
+  const { n, at } = readDismiss(key);
+  return n >= STOP_AFTER || (n >= 1 && now - at < SNOOZE_MS);
+}
+
+/** 한 번 닫은 **뒤에** 생긴 일이면 14일을 기다리지 않고 남은 한 번을 지금 쓴다(멘션을 놓친 순간). 두 번 닫았으면 다시는 안 뜬다 — 총 횟수는 그대로 2번. */
+export function secondAskReady(key: string, eventAt: number): boolean {
+  const { n, at } = readDismiss(key);
+  return n === 1 && eventAt > at;
 }
 
 export function recordDismiss(key: string): void {
   try {
-    const raw = localStorage.getItem(key); // storage-ok: 위와 같은 기기 단위 값
-    const n = raw ? (Number((JSON.parse(raw) as { n?: number }).n) || 0) : 0;
-    localStorage.setItem(key, JSON.stringify({ n: n + 1, at: Date.now() })); // storage-ok: 위와 같은 기기 단위 값
+    localStorage.setItem(key, JSON.stringify({ n: readDismiss(key).n + 1, at: Date.now() })); // storage-ok: 위와 같은 기기 단위 값
   } catch { /* 저장 안 돼도 이번 화면에선 닫는다 */ }
 }
 

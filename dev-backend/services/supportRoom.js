@@ -81,6 +81,8 @@ async function ensureRoom(businessId, userId) {
   if (!biz) return null;
   if (!(await memberRole(bizId, uid))) return null;
 
+  // 방이 생기기 전에 알림 설정에서 «기능 안내·팁» 을 꺼 둔 사람 — 첫 말 걸기부터 하지 않는다
+  const guideOff = !(await require('./notificationPrefs').isAllowed(uid, bizId, 'planq_guide', 'inbox'));
   let room; let conv;
   try {
     await sequelize.transaction(async (transaction) => {
@@ -91,7 +93,7 @@ async function ensureRoom(businessId, userId) {
       }, { transaction });
       room = found
         ? await found.update({ conversation_id: conv.id }, { transaction })
-        : await SupportRoom.create({ business_id: bizId, user_id: uid, conversation_id: conv.id }, { transaction });
+        : await SupportRoom.create({ business_id: bizId, user_id: uid, conversation_id: conv.id, ...(guideOff ? { nudges_off_at: new Date() } : {}) }, { transaction });
     });
   } catch (e) {
     if (!(e instanceof UniqueConstraintError)) throw e;
@@ -148,8 +150,24 @@ async function roomForMember(bizId, userId, io, opts = {}) {
   }
   return {
     conversation_id: r.conv.id, joined: true, can_join: false, human_requested: !!r.room.human_requested_at,
-    tour_off: !!r.room.nudges_off_at, intro_sent_now: introNow || (r.created && !!r.room.tour_intro_at),
+    tour_off: !!r.room.nudges_off_at, notify_off: await notifyOff(bizId, userId), intro_sent_now: introNow || (r.created && !!r.room.tour_intro_at),
   };
+}
+
+/** 안내방 알림(PlanQ 팀 답)이 꺼져 있나 — 알림 설정의 «PlanQ 팀 메시지» 줄과 **같은 값**(방 음소거 muted_at 을 쓰지 않는다: 숫자 배지는 남는다). */
+async function notifyOff(bizId, userId) {
+  return !(await require('./notificationPrefs').isAllowed(Number(userId), Number(bizId), 'planq_support', 'push'));
+}
+/** 안내방 [알림 끄기]/[켜기] — 푸시·앱 안 카드·메일을 한 번에. 종 기록은 남는다(끄려면 알림 설정에서). */
+async function setNotifyOff(bizId, userId, off) {
+  if (!(await memberRole(bizId, userId))) return null;
+  const prefs = require('./notificationPrefs');
+  await sequelize.transaction(async (transaction) => {
+    for (const channel of ['push', 'chat', 'email']) {
+      await prefs.writePref({ userId: Number(userId), businessId: Number(bizId), eventKind: 'planq_support', channel, enabled: !off }, transaction);
+    }
+  });
+  return { notify_off: !!off };
 }
 
 /** 옛 화면의 [들어가기] — 이제 내 방을 돌려주기만 한다(참여자 = 나). */
@@ -241,6 +259,7 @@ async function postOnceNotice(businessId, userId, notice, io = null) {
   if (!NOTICE_TEXT.ko[notice]) throw new Error(`unknown notice ${notice}`);
   const r = await ensureRoom(businessId, userId);
   if (!r) return 'no_room';
+  if (r.room.nudges_off_at) return 'off';   // 일괄 안내도 «기능 안내·팁» — 끈 사람에게는 쓰지 않는다(2026-12-31)
   const { Message, Business } = M();
   const biz = await Business.findByPk(Number(businessId), { attributes: ['id', 'cue_user_id'] });
   if (!biz?.cue_user_id) return 'no_cue';
@@ -434,6 +453,11 @@ async function postStaffMessage({ businessId, userId = null, adminUser, content,
   const r = await roomForAdmin(businessId, userId);
   if (!r) return { error: 'business_not_found' };
   const { Message } = M();
+  // 묻지 않은 사람에게 먼저 거는 말인가 — 답을 쓰면 human_requested_at 이 지워지므로 **쓰기 전에** 본다.
+  //   팔로업 규칙 글이거나, 사람 연결 요청도 최근 7일 본인 글도 없으면 «먼저 건 말» = PlanQ 푸시 공통 상한 대상(services/planqPushCap).
+  const asked = !!r.room.human_requested_at || !!(await Message.findOne({
+    where: { conversation_id: r.conv.id, sender_id: r.room.user_id, created_at: { [Op.gte]: new Date(Date.now() - 7 * 24 * 3600_000) } }, attributes: ['id'],
+  }));
   const msg = await Message.create({
     conversation_id: r.conv.id, sender_id: adminUser.id, content: text,
     kind: 'text', is_ai: false, is_internal: false,
@@ -458,7 +482,7 @@ async function postStaffMessage({ businessId, userId = null, adminUser, content,
     if (userIds.length) {
       const { notifyMany } = require('../routes/notifications');
       await notifyMany({
-        userIds, businessId: r.conv.business_id, eventKind: 'message',
+        userIds, businessId: r.conv.business_id, eventKind: 'planq_support', planqInitiated: !!ruleKey || !asked,
         titleSpec: { feature: 'chat', action: 'chat_message', subject: 'PlanQ' },
         body: text.slice(0, 140), link: `/talk?conv=${r.conv.id}`,
         previewPolicy: 'excerpt', tag: `conv:${r.conv.id}`,
@@ -542,6 +566,6 @@ async function broadcastMessage(io, conv, msgId) { await broadcast(io, conv, awa
 
 module.exports = {
   ensureRoom, roomForMember, join, requestHuman, afterMessage, afterMessageSoon, staffWriteBlocked,
-  postStaffMessage, postOnceNotice, listRoomsForAdmin, openForAdmin, roomForAdmin, roomOfConversation, ownerUserId, NOTICE_TEXT,
+  postStaffMessage, postOnceNotice, notifyOff, setNotifyOff, listRoomsForAdmin, openForAdmin, roomForAdmin, roomOfConversation, ownerUserId, NOTICE_TEXT,
   _memberRole: memberRole, _langOf: langOf, _broadcastMessage: broadcastMessage,
 };

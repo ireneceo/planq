@@ -72,3 +72,9 @@ paths:
 - **AI 를 부르는 곳은 늘 `ctx` 를 준다**(`{ businessId, userId }` · 우리 일이면 `{ platform: true }` · 요청 문맥을 따르면 `{}`). 가드 `aiowner` 가 0건으로 막는다. `businessId` 는 DB 행이나 권한 확인을 거친 값만 — 요청 본문 값을 그대로 넣지 않는다.
 - **진짜 AI 를 부르는 시험은 이름을 남긴다** — `scripts/e2e/lib/gate-header.js` 를 쓰면(run.js·lib/browser.js) 저절로 붙고, 손으로 돌리는 스크립트는 파일 이름이 붙는다. 그 밖(curl·Python 클라이언트)은 머리글 `X-PlanQ-Ai-Test: 이름`([a-z0-9_-] 30자). 장부에 `용도@이름` 으로 남고 **운영은 버린다**(`aiBudget.record` 한 곳).
 - **다른 서버 비용을 `ai_usage_daily` 에 넣지 않는다** — 그 표를 더해 하루 한도를 판정하므로 고객 AI 가 멈춘다. 받은 것은 `ai_usage_external_daily` 에만, 날짜를 통째로 바꿔(더하지 않고) 저장한다. 회사·사람·질문 내용은 보내지 않는다.
+
+## 새 알림을 만들 때 — 종류·칸·상한 (2026-12-31 · `docs/NOTICE_FATIGUE_DESIGN.md` §5)
+- 종류의 «있는 칸·못 끄는 칸·처음부터 꺼진 칸» 은 `services/notificationPrefs.js` 한 곳에서 정한다. 화면(자물쇠·«—»)은 서버가 준 값을 그리기만 한다.
+- PlanQ 가 **묻지 않은 사람에게 먼저** 보내는 알림은 `planq_guide·planq_news` 종류이거나 `planqInitiated: true` 를 준다 — 푸시 상한(하루 1·주 2·밤 보류)·바로 메일 없음이 저절로 걸린다. 5분 안 읽음 메일은 사람이 직접 쓴 안내방 글(`planq_support`)만 간다(D76). 광고·혜택(`planq_promo`)은 동의 칸이 생기기 전까지 보내지 않는다.
+- `payment·subscription·trial` 은 **PlanQ 이용 요금** 전용(메일을 못 끈다). 고객 입금 같은 Q Bill 소식은 `invoice`.
+

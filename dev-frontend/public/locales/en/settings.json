@@ -160,7 +160,7 @@
   },
   "notifications": {
     "title": "Notifications",
-    "desc2": "Pick where each event reaches you. Default is all ON.",
+    "desc2": "Pick where each event reaches you. Everything is on until you turn it off (announcement emails start off).",
     "ch": {
       "inbox": "Inbox",
       "chat": "In-app",
@@ -194,7 +194,15 @@
       "payroll": "Payroll",
       "doc_editor": "Document co-editor",
       "daily_brief": "Morning summary",
-      "attendance": "Attendance check"
+      "attendance": "Attendance check",
+      "digest_report": "Work check & weekly results",
+      "workspace_notice": "Everyone announcements",
+      "planq_support": "PlanQ team & support replies",
+      "planq_guide": "Guides & tips",
+      "planq_news": "Product updates",
+      "subscription": "Account & billing",
+      "system": "System alerts",
+      "security": "Security & legal"
     },
     "eventDesc": {
       "message": "New message arrives in a chat room · email is sent as one digest if unread for 5 minutes",
@@ -217,7 +225,15 @@
       "payroll": "When a payslip is ready or payroll is confirmed (never by email)",
       "doc_editor": "Someone adds you as a co-editor of a document",
       "daily_brief": "Once on workday mornings (9 AM, or your work start if work-hours notifications are on): today's tasks, items to check and new recurring tasks. Not sent when all are zero · recurring-task morning alerts are merged here · bell and device only",
-      "attendance": "Once a day each: \"Clock in?\" when you reach the office, and \"Done for the day?\" if you're still clocked in after work hours · bell and device only"
+      "attendance": "Once a day each: \"Clock in?\" when you reach the office, and \"Done for the day?\" if you're still clocked in after work hours · bell and device only",
+      "digest_report": "When your first work check and weekly results are ready · in the app only",
+      "workspace_notice": "Announcements owners and admins post in the «Everyone» chat · one email if unread for 5 minutes (off by default)",
+      "planq_support": "Messages from the PlanQ team in the help room, and replies to your inquiries and feedback",
+      "planq_guide": "Feature tips for newcomers · same switch as [Turn off feature tips] in the help room",
+      "planq_news": "The number on «What's new» in the left menu · you can still open the list when it is off",
+      "subscription": "PlanQ payments, plan changes and trial-end notices",
+      "system": "Things to check, such as a disconnected integration, a usage limit or a finished export",
+      "security": "Sign-up, password and sign-in verification emails, and changes to our terms"
     },
     "footerNote": "Inbox is the in-app notification area. Chat / Email go to external channels.",
     "policy": {
@@ -226,7 +242,6 @@
       "systemAlways": "Security emails (signup verification, password reset, signature OTP) are always sent — they ignore this matrix.",
       "clientAlways": "Emails to external clients (invoice, document share, signature request) also bypass this matrix — they are deliberate sends from the workspace."
     },
-    "alwaysOnNote": "Billing and trial-end notices cannot be turned off — missing one means missing a due date or the day you move to the Free plan.",
     "pushFallbackNote": "If a device notification never arrives, unread items are re-sent once by email. It follows each row’s Email setting — a row with Email off gets no re-notification either. To stop the summary itself, turn off \"Email when push fails\" above.",
     "bulk": {
       "label": "All on / off",
@@ -408,8 +423,17 @@
       "work": "Work, schedule & billing",
       "mail": "Mail",
       "digests": "Digests",
-      "other": "Other"
-    }
+      "other": "Other",
+      "workspace": "Workspace announcements",
+      "planq": "From PlanQ"
+    },
+    "lockReason": {
+      "workspace_notice": "In-app notices can't be turned off — they are the record that you were told. Announcements the owner marks «Important» also arrive when push is off (up to 2 a week).",
+      "subscription": "In-app notices and email can't be turned off — you could miss a due date or the day you move to the Free plan.",
+      "system": "In-app notices can't be turned off — so a stopped integration doesn't go unnoticed.",
+      "security": "Can't be turned off — these keep your account safe."
+    },
+    "lockedOn": "Always on"
   },
   "permissions": {
     "title": "Permission Policy",
@@ -887,7 +911,9 @@
     "errMsg": "Couldn't enable notifications: {{r}}",
     "settings": "Notification settings",
     "iosTitle": "iPhone and iPad notifications require installing the PlanQ app",
-    "iosDesc": "Tap Safari's share button → \"Add to Home Screen\" → notifications work in the installed PlanQ app"
+    "iosDesc": "Tap Safari's share button → \"Add to Home Screen\" → notifications work in the installed PlanQ app",
+    "missedTitle": "You missed a message that mentioned you — turn on notifications",
+    "missedDesc": "Turn them on and this device will alert you as soon as someone @mentions you."
   },
   "pwa": {
     "sectionTitle": "Install PlanQ app",

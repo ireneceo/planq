@@ -51,6 +51,9 @@ const TYPE_FALLBACK_KIND: Record<string, string> = {
 
 const MAX_VISIBLE = 3;
 // 자동 페이드 제거 (2026-05-08 Irene 정책): X 버튼 / 클릭 이동 시만 닫힘. 사용자 인지 시간 보장.
+// 제 줄의 «앱 안 알림» 스위치를 따로 보는 종류(서버 KIND_CHANNELS 에 chat 이 있는 새 종류)
+const OWN_CHAT_SWITCH = new Set(['workspace_notice', 'planq_support', 'digest_report', 'system', 'subscription', 'payment', 'trial']);
+
 export default function NotificationToaster() {
   const { user, switchWorkspace } = useAuth();
   const { t, i18n } = useTranslation('common');
@@ -148,10 +151,12 @@ export default function NotificationToaster() {
 
   // toast.type → event_kind 매핑. 'message' 토스트는 'message' 또는 'mention' 둘 다 가능 (backend 구분 X)
   // → 어느 하나라도 chat=ON 이면 표시. 사용자가 두 토글 모두 끄면 모든 chat 토스터 차단.
-  const isChatChannelAllowed = (toastType: string): boolean => {
+  //   공지·PlanQ 팀 글·업무 점검·계정 알림은 제 종류의 스위치를 본다(2026-12-31 — 못 끄는 칸은 서버가 늘 켜짐으로 준다).
+  const isChatChannelAllowed = (toastType: string, kind?: string): boolean => {
     const matrix = prefsRef.current?.matrix;
     if (!matrix) return true; // prefs 미로딩 → 기본 ON
     const check = (ev: string) => matrix[ev]?.chat !== false;
+    if (kind && OWN_CHAT_SWITCH.has(kind)) return check(kind);
     if (toastType === 'message') return check('message') || check('mention');
     if (toastType === 'task') return check('task');
     if (toastType === 'invoice') return check('invoice') || check('tax_invoice');
@@ -202,7 +207,7 @@ export default function NotificationToaster() {
     }
     // 사용자가 이 종류의 «앱 안 알림(chat 열)» 을 끈 것 — 토스트도 소리도 내지 않는다(2026-10-08 0-H).
     //   옛: 토스트만 막고 소리는 울려 «껐는데 소리가 난다» 였다. 끈 설정은 사용자의 뜻이다.
-    const channelOff = !isChatChannelAllowed(toast.type);
+    const channelOff = !isChatChannelAllowed(toast.type, toast.kind);
     if (channelOff) skipToast = true;
     // Ping 사운드 — 활성 conv·같은 페이지여도 울린다(Irene 2026-05-08: 사운드는 새 메시지 인지).
     //   단 위의 «끈 설정» 만은 예외.
@@ -302,11 +307,13 @@ export default function NotificationToaster() {
       // 배너 2번 방지: 같은 워크스페이스 채팅은 message:new 가 토스트 담당 → 여기선 skip.
       //   다른 워크스페이스 채팅은 여기(이름 줄 + 전환 링크)가 맡는다 — message:new 도 user: 방으로 오지만(convBroadcast 가
       //   business_id 를 실음) 그쪽 핸들러가 버린다(2026-12-07 «같은 알림인데 왜 두 번»).
-      const chatKind = row.event_kind === 'message' || row.event_kind === 'mention' || row.event_kind === 'comment_mention';
+      const chatKind = row.event_kind === 'message' || row.event_kind === 'mention' || row.event_kind === 'comment_mention'
+        || (row.entity_type === 'conversation' && (row.event_kind === 'workspace_notice' || row.event_kind === 'planq_support'));
       if (chatKind && !foreign) return;
       const link = notificationRowToToastLink(row);
       const typeMap: Record<string, Toast['type']> = {
         message: 'message', mention: 'message', comment_mention: 'message',
+        ...(row.entity_type === 'conversation' ? { workspace_notice: 'message', planq_support: 'message' } as Record<string, Toast['type']> : {}),
         task: 'task',
         invoice: 'invoice', tax_invoice: 'invoice',
         signature: 'signature',
@@ -359,12 +366,14 @@ export default function NotificationToaster() {
     });
 
     // 채팅 메시지 — 본인이 보낸 건 제외 (sender_id !== userId)
-    const offMsg = onSocket('message:new', (msg: { id: number; conversation_id: number; sender_id: number; content?: string; attachment_hint?: { kind: 'image' | 'file'; count: number }; sender?: { name?: string; display_name?: string | null } }) => {
+    const offMsg = onSocket('message:new', (msg: { id: number; conversation_id: number; sender_id: number; content?: string; attachment_hint?: { kind: 'image' | 'file'; count: number }; sender?: { name?: string; display_name?: string | null }; meta?: { announcement?: { title?: string }; platform_staff?: boolean } | null }) => {
       if (msg.sender_id === Number(user.id)) return;
       // 다른 워크스페이스 채팅은 notification:new 카드(워크스페이스 이름 줄·전환 링크)가 맡는다 — 여기서도 띄우면 두 장이 된다
       if (isForeign((msg as { business_id?: number | null }).business_id)) return;
       // 알림 끈 방 — 토스트·소리 없음. @멘션은 notification:new(mention)로 따로 와서 그대로 뜬다(docs/QTALK_MUTE_DESIGN.md §4).
-      if (isConversationMuted(msg.conversation_id)) return;
+      //   «전체» 공지는 방 알림을 꺼도 뜬다(서버 ignoreMute 와 같은 규칙 · 설계 §2.2).
+      const ann = msg.meta?.announcement;
+      if (!ann && isConversationMuted(msg.conversation_id)) return;
       // 중복 차단 — 같은 메시지가 conv room + business room 양쪽으로 도착 (백엔드 2회 emit). msg.id 로 1회만 처리.
       if (msg.id) {
         const now = Date.now();
@@ -377,6 +386,7 @@ export default function NotificationToaster() {
       const preview = (msg.content || '').replace(/<[^>]*>/g, '').slice(0, 60);
       add({
         type: 'message',
+        kind: ann ? 'workspace_notice' : msg.meta?.platform_staff ? 'planq_support' : undefined,
         title: t('toaster.newMessage', '{{sender}} 의 메시지', { sender: senderName, defaultValue: `${senderName} 의 메시지` }) as string,
         body: preview || chatAttachLine(t, msg.attachment_hint),
         link: `/talk?conv=${msg.conversation_id}`,

@@ -126,3 +126,26 @@ Irene 답(§2.7) → 1단계 구현(답 1 이 «바꿈» 이면 푸시 허락 �
 - 거래 고지 문구: 가입 설문 할인 끝 알림 본문을 사실만으로(«그날까지 첫 결제에 1개월치 할인이 적용됩니다»). 체험·추천 보상 문구는 이미 사실만이라 그대로.
 - 검증: check-feature-tour 77/77(새 주·안 읽음 문 + 양성 대조) · 카드 닫기 API 10/10(타인 격리·비멤버 403·모르는 키 400·401) · 브라우저 3폭 13/13(소제목·넘침 0·띠 닫기 횟수·서비스 알림 양보) · health 107/107 · 빌드 통과(마지막 재빌드는 다른 방 SecretSendModal 의 TS 오류 1건으로 막힘 — 이 일 파일 오류 0).
 - 남은 것(2단계, Fable 완료 검증 1회): 알림 종류 6개(workspace_notice·planq_support·planq_guide·planq_news·planq_promo·digest_report) · 전체 공지 «중요»(주 2회) · 안내방 방 알림 끄기 · 새 소식 배지 끄기 · PlanQ 발 푸시 공통 상한 · 맥락 권유 · 체험 띠 D-7 전 접기.
+
+## 5. 2단계 구현 (2026-12-31 · [Opus] 구현 · 방 73ac730b)
+- **종류 6 + 판정 한 곳** — `services/notificationPrefs.js`: 종류별 있는 칸(`KIND_CHANNELS`) · 처음부터 꺼진 칸(`DEFAULT_OFF` 공지 메일) · 못 끄는 칸(`LOCKED`) · «계정·결제» 한 줄이 `subscription·payment·trial` 을 대표(`ALIAS`) · 쓰기 `writePref` · 발송 판정 `isAllowed`. 못 끄는 칸은 PUT 이 `channel_locked` 로 거절, 저장된 행이 꺼짐이어도 보낸다. 워크스페이스 알림에만 — 관리자 알림(business_id 없음)은 종전대로.
+  | 종류 | 있는 칸 | 못 끄는 칸 |
+  |---|---|---|
+  | workspace_notice | 종·앱 안·푸시·메일(기본 꺼짐) | 종·앱 안 |
+  | planq_support | 종·앱 안·푸시·메일 | — |
+  | planq_guide · planq_news | 종(= 안내방 기능 안내 / 새 소식 숫자) | — |
+  | digest_report | 종·앱 안 | — |
+  | planq_promo | 없음 — 동의 칸(3단계) 전까지 어떤 길로도 안 간다 | — |
+  | subscription(+payment·trial) | 넷 | 종·앱 안·메일 |
+  | system | 넷 | 종·앱 안 |
+- **종류를 바꿔 단 곳**: 전체방 공지 → workspace_notice · 안내방 PlanQ 팀 글·문의/피드백 답·접수 확인 → planq_support(메일이 그 자리에서 나간 답은 5분 재알림에서 뺌) · 업무 점검 → digest_report · 일괄 안내(`postOnceNotice`)는 기능 안내를 끈 사람에게 안 씀.
+- **설계에 없던 정리 둘**(잠금 때문에 필요): 고객 입금 알림(Q Bill)이 `payment` 로 가고 있어 못 끄는 칸이 될 뻔함 → `invoice`(근무 밖 통과는 그대로) · 내보내기 완료·백업 요청이 `feedback` 이었음 → `system`.
+- **백필**: 채팅 푸시를 끈 사람 → 공지 푸시 끔(메일은 기본 꺼짐), 채팅/피드백을 끈 칸 → planq_support 끔, `system` 끔 → digest_report 끔, [기능 안내 끄기] → planq_guide 끔, payment·trial 푸시 끔 → subscription 푸시 끔. 한 번만 — 끝 표시는 맨 나중에 만드는 표 `planq_push_caps`.
+- **«중요» 공지**: 대표만 · 최근 7일 2번(지운 것도 셈 · 워크스페이스 행 잠그고 셈) · 넘으면 보통 공지로 올라가고 화면이 말한다. 푸시만 개인 끔을 넘고(`notifications.force_push`) 메일은 안 넘는다. 근무 밖이면 잡았다가 풀 때 나간다.
+- **PlanQ 발 푸시 상한** `services/planqPushCap.js`: 24시간 1 · 7일 2(워크스페이스 합계) · 현지 21~08시와 근무 밖엔 잡아 둠 · 바로 나가는 메일 없음. 5분 안 읽음 메일은 안내·소식·광고 종류만 막고 **사람이 직접 쓴 안내방 글은 간다**(D76 — 첫 구현이 이것까지 막아 Fable 1차 FAIL). 대상 = planq_guide·news·promo + 사람이 묻지 않은 안내방 팀 글(팔로업 규칙 글이거나, 사람 연결 요청·최근 7일 본인 글이 없음). 걸리면 종만 남고 `push_logs.error_message='planq_cap'`.
+- **맥락 권유**: `hooks/useMissedMention` — 푸시 꺼진 사람의 10분 넘게 안 읽은 멘션이 있으면 같은 띠를 «나를 부른 메시지를 놓쳤어요» 로. 총 2번은 그대로: 한 번 닫은 **뒤에** 생긴 멘션이면 14일을 안 기다리고 남은 한 번을 쓴다 · 두 번 닫았으면 안 뜬다.
+- **안내방 [알림 끄기]** = 설정 «PlanQ 팀 메시지» 줄(푸시·앱 안·메일) · 숫자 배지·종은 남음. **체험 띠** 7일 넘게 남은 안내만 접기(계정 기록 `trial_band`), 7일 이하는 접어 두었어도 펼쳐진다.
+- 검사: `dev-backend/scripts/check-notice-kinds.js`(대조군 포함) · `node scripts/e2e/run.js --suite noticesettings`(3폭).
+- Fable 완료 검증 1차 FAIL(2026-12-31): ① D76 과 반대(위) → 고침 ② 화면 숫자 미제출 → 아래 숫자. 비차단 중 고친 것: «중요» 표시도 없는 칸은 못 넘음(planq_promo 푸시 0) · 백필 다섯 갈래를 검사가 전부 잰다.
+- 숫자: check-notice-kinds 74/0 · noticesettings 3폭 87/0 · feature-tour 83/0 · work-hours-notify 32/0 · release 4/0 · attendance-arrival 80/0 · health 112(고친 1건은 external 9/9 재실행) · 가드 통과 · Fable 재판정 **PASS**. 화면 시험이 분당 600 요청을 넘으면 429 로 헛빨강이 난다 — 카나리가 거절 건수를 찍는다.
+- 남은 것: 3단계(광고 동의)는 광고 계획이 설 때.

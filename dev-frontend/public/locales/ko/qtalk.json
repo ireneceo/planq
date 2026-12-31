@@ -890,7 +890,8 @@
         "testflight": "TestFlight로 받기(베타)",
         "page": "앱 받는 화면 열기"
       }
-    }
+    },
+    "notifyHint": "PlanQ 팀 메시지의 기기 알림·메일을 끕니다. 메시지와 안 읽은 숫자는 그대로 남아요."
   },
   "reply": {
     "action": "답장",
@@ -962,7 +963,8 @@
       "new": "공지 올리기"
     },
     "msg": {
-      "tag": "공지"
+      "tag": "공지",
+      "important": "중요 공지"
     },
     "announce": {
       "title": "공지 보내기",
@@ -979,7 +981,12 @@
       "titleRequired": "제목을 입력하세요",
       "bodyRequired": "내용을 입력하세요",
       "forbidden": "대표·관리자만 공지를 올릴 수 있습니다",
-      "failed": "공지를 올리지 못했습니다. 잠시 뒤 다시 시도하세요"
+      "failed": "공지를 올리지 못했습니다. 잠시 뒤 다시 시도하세요",
+      "important": "중요 공지로 보내기",
+      "importantHint": "푸시를 꺼 둔 멤버에게도 알림이 가요. 이번 주에 {{left}}번 더 쓸 수 있어요.",
+      "importantNone": "이번 주에 쓸 수 있는 2번을 모두 썼어요. 보통 공지로 올릴 수 있어요.",
+      "importantUsedUp": "공지를 올렸어요. 이번 주 «중요» 2번을 모두 써서 보통 공지로 나갔어요.",
+      "ok": "확인"
     },
     "list": {
       "title": "공지",
@@ -997,7 +1004,8 @@
       "readersError": "명단을 불러오지 못했습니다",
       "unread": "안 읽음 {{count}}",
       "read": "읽음 {{count}}",
-      "none": "없음"
+      "none": "없음",
+      "important": "중요"
     }
   },
   "typing": {

@@ -105,6 +105,7 @@ const AnnouncementsDrawer: React.FC<Props> = ({ open, onClose, businessId, conve
                     {a.pinned_at
                       ? <Badge $live>{t('team.list.live', '게시 중')}</Badge>
                       : <Badge>{t('team.list.ended', '게시 끝')}</Badge>}
+                    {a.important && <Badge $important data-testid={`team-announcement-important-${a.id}`}>{t('team.list.important', '중요')}</Badge>}
                     <CardTitle type="button" onClick={() => onJump?.(a.id)} title={t('team.list.jump', '대화에서 보기') as string}>{a.title}</CardTitle>
                   </CardTop>
                   <Meta>
@@ -166,9 +167,9 @@ const List = styled.div`display: flex; flex-direction: column; gap: 10px;`;
 const Empty = styled.div`padding: 24px 8px; text-align: center; font-size: 0.8125rem; color: #94A3B8; line-height: 1.6;`;
 const Card = styled.div`border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px 14px; background: #FFFFFF; display: flex; flex-direction: column; gap: 6px;`;
 const CardTop = styled.div`display: flex; align-items: center; gap: 8px; min-width: 0;`;
-const Badge = styled.span<{ $live?: boolean }>`
+const Badge = styled.span<{ $live?: boolean; $important?: boolean }>`
   flex-shrink: 0; font-size: 0.6875rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
-  background: ${(p) => (p.$live ? '#FEF3C7' : '#F1F5F9')}; color: ${(p) => (p.$live ? '#92400E' : '#64748B')};
+  background: ${(p) => (p.$important ? '#FEE2E2' : p.$live ? '#FEF3C7' : '#F1F5F9')}; color: ${(p) => (p.$important ? '#B91C1C' : p.$live ? '#92400E' : '#64748B')};
 `;
 const CardTitle = styled.button`
   flex: 1; min-width: 0; text-align: left; border: none; background: none; padding: 0; cursor: pointer;

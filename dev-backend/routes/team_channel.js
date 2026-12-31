@@ -2,7 +2,7 @@
 //
 //   GET  /api/team-channel/:businessId                                — 방 보장 + 참여자 맞춤 → { conversation_id, can_announce }
 //   GET  /api/team-channel/:businessId/announcements                  — 지난 공지 목록(게시 중 먼저 표시는 화면 몫) · pagination
-//   POST /api/team-channel/:businessId/announcements { title, body }  — 공지 올리기(대표·관리자) → 메시지 + 핀 + 알림
+//   POST /api/team-channel/:businessId/announcements { title, body, important? }  — 공지 올리기(대표·관리자) → 메시지 + 핀 + 알림
 //   PUT  /api/team-channel/:businessId/announcements/:msgId { title, body } — 고치기(작성자·대표·관리자) · 다시 알리지 않음
 //   GET  /api/team-channel/:businessId/announcements/:msgId/readers  — 읽은/안 읽은 사람(작성자·대표·관리자)
 //
@@ -13,7 +13,7 @@ const router = express.Router();
 const { Op, literal } = require('sequelize');
 const { Business, Conversation, ConversationParticipant, Message, User } = require('../models');
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
-const { isWorkspaceAdminReq } = require('../middleware/access_scope');
+const { isWorkspaceAdminReq, isWorkspaceOwnerReq } = require('../middleware/access_scope');
 const { successResponse, errorResponse, parsePagination, paginatedResponse } = require('../middleware/errorHandler');
 const { createAuditLog } = require('../middleware/audit');
 const { perUserDaily } = require('../middleware/costGuard');
@@ -43,6 +43,7 @@ async function shapeAnnouncements(msgs, conv, businessId) {
       id: j.id,
       conversation_id: conv.id,
       title: j.meta?.announcement?.title || '',
+      important: j.meta?.announcement?.important === true,
       content: j.content,
       sender_id: j.sender_id,
       sender: j.sender || null,
@@ -63,7 +64,8 @@ router.get('/:businessId', authenticateToken, checkBusinessAccess, async (req, r
     const businessId = Number(req.params.businessId);
     const r = await team.ensureTeamChannel(businessId);
     if (!r) return errorResponse(res, 'workspace_not_found', 404);
-    return successResponse(res, { conversation_id: r.conversation.id, can_announce: isWorkspaceAdminReq(req) });
+    return successResponse(res, { conversation_id: r.conversation.id, can_announce: isWorkspaceAdminReq(req),
+      ...(isWorkspaceOwnerReq(req) ? { important_left: await team.importantLeft(businessId, r.conversation.id) } : {}) });   // 대표만 «중요» 를 붙인다
   } catch (err) { next(err); }
 });
 
@@ -101,13 +103,10 @@ router.post('/:businessId/announcements', authenticateToken, checkBusinessAccess
     const io = req.app.get('io');
     // 보내는 사람도 참여자(플랫폼 관리자가 멤버가 아니어도 방에 글이 남는다 — 참여는 동기화 대상 아님)
     await require('../services/convParticipants').joinParticipant(conv.id, req.user.id, 'member');
-    const now = new Date();
-    const msg = await Message.create({
-      conversation_id: conv.id, sender_id: req.user.id, content, kind: 'text',
-      meta: { announcement: { title } }, is_ai: false, is_internal: false,
-      pinned_at: now, pinned_by_user_id: req.user.id,
-    });
-    await conv.update({ last_message_at: now });
+    // «중요» 는 대표만 · 7일에 2번(services/team_channel) — 넘었거나 대표가 아니면 보통 공지로 올라간다(응답 important 로 알린다)
+    const wantImportant = req.body?.important === true && isWorkspaceOwnerReq(req);
+    const { msg, important } = await team.createAnnouncement({ businessId, conv, senderId: req.user.id, title, content, wantImportant });
+    await conv.update({ last_message_at: new Date() });
 
     const full = await Message.findByPk(msg.id, { include: [{ model: User, as: 'sender', attributes: ['id', 'name', 'name_localized'] }] });
     const payload = full.toJSON();
@@ -119,7 +118,7 @@ router.post('/:businessId/announcements', authenticateToken, checkBusinessAccess
     if (io) io.to(`conv:${conv.id}`).to(`conv:${conv.id}:staff`).emit('message:pinned', { id: msg.id, conversation_id: conv.id, pinned_at: msg.pinned_at });
     if (io) require('../services/convBroadcast').emitConvWide(io, conv, 'team:announcement', { id: msg.id, conversation_id: conv.id, business_id: businessId }).catch(() => {});
 
-    // 알림 — 보낸 사람 뺀 참여자(멤버). 방 알림을 꺼도 간다(ignoreMute). 즉시 메일 없음(안 읽으면 채팅과 같은 5분 묶음 메일).
+    // 알림 — 보낸 사람 뺀 참여자(멤버). 방 알림을 꺼도 간다(ignoreMute). 즉시 메일 없음(5분 안 읽음 메일은 공지 줄의 메일을 켠 사람만).
     try {
       const parts = await ConversationParticipant.findAll({
         where: { conversation_id: conv.id, user_id: { [Op.ne]: req.user.id } }, attributes: ['user_id'], raw: true,
@@ -131,8 +130,8 @@ router.post('/:businessId/announcements', authenticateToken, checkBusinessAccess
         const biz = await Business.findByPk(businessId, { attributes: ['name', 'brand_name'] });
         const disp = await getMemberDisplayName(businessId, req.user.id, full.sender?.name).catch(() => ({}));
         await notifyMany({
-          userIds, businessId, eventKind: 'message',
-          titleSpec: { feature: 'chat', action: 'chat_announcement', subject: [disp?.name, title].filter(Boolean).join(' · ') },
+          userIds, businessId, eventKind: 'workspace_notice', forcePush: important,
+          titleSpec: { feature: 'chat', action: important ? 'chat_announcement_important' : 'chat_announcement', subject: [disp?.name, title].filter(Boolean).join(' · ') },
           body: content.slice(0, 140),
           link: `/talk?conv=${conv.id}`,
           workspaceName: biz?.brand_name || biz?.name || null,
@@ -146,8 +145,8 @@ router.post('/:businessId/announcements', authenticateToken, checkBusinessAccess
       }
     } catch (e) { console.warn('[team announce notify]', e.message); }
 
-    createAuditLog({ userId: req.user.id, businessId, action: 'announcement.create', targetType: 'Message', targetId: msg.id, newValue: { title } });
-    return successResponse(res, { id: msg.id, conversation_id: conv.id, title, content, pinned_at: msg.pinned_at }, 'created', 201);
+    createAuditLog({ userId: req.user.id, businessId, action: 'announcement.create', targetType: 'Message', targetId: msg.id, newValue: { title, ...(important ? { important: true } : {}) } });
+    return successResponse(res, { id: msg.id, conversation_id: conv.id, title, content, pinned_at: msg.pinned_at, important }, 'created', 201);
   } catch (err) { next(err); }
 });
 

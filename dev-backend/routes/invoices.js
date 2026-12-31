@@ -329,7 +329,7 @@ async function notifyOwnerPaymentNotified(invoice, { label, payerName, ioApp }) 
     if (userIds.length === 0) return;
     await notifyMany({
       userIds,
-      businessId: invoice.business_id, eventKind: 'payment',
+      businessId: invoice.business_id, eventKind: 'invoice', bypassQuiet: 'always',   // 고객 입금 소식은 «청구·결제» 줄 — payment 는 PlanQ 요금(못 끄는 칸)
       titleSpec: { feature: 'bill', action: 'bill_payment_notice' },
       body: tr(`${invoice.invoice_number}${label ? ` ${label}` : ''} — ${payerName ? `${payerName} 님이` : '고객이'} 송금 완료를 알렸습니다. 입금 확인 후 처리해주세요.`,
         `${invoice.invoice_number}${label ? ` ${label}` : ''} — ${payerName || 'The client'} says the transfer is done. Please confirm the deposit.`),

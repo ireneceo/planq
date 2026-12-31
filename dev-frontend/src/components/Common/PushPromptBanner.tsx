@@ -4,6 +4,8 @@
 //   - 닫기(×)는 이 기기에 영구 저장 — 1번째 × 뒤 14일 쉬고 한 번 더, 2번째 × 면 다시 안 뜬다
 //     (2026-12-17 D54 · Irene «권고대로» · Fable 설계 docs/NOTICE_FATIGUE_DESIGN.md — 옛 «세션마다 다시(적극 유도)» 를 바꿈.
 //      알림 권한은 기기에 딸린 것이라 기기 저장 · 다시 켜는 길은 설정 › 내 알림에만)
+//   - 맥락 권유(2026-12-31) — 푸시가 꺼진 사람이 멘션을 놓쳤으면 같은 띠를 «나를 부른 메시지를 놓쳤어요» 로 띄운다. 새 띠가 아니라 **같은 2번** 안에서:
+//     한 번 닫은 사람은 그 뒤에 놓친 멘션이 있으면 14일을 안 기다리고 남은 한 번을 쓴다 · 두 번 닫았으면 놓쳐도 안 뜬다
 //   - 서비스 알림 띠(AnnouncementBanner)가 떠 있으면 양보한다(띠는 한 번에 하나)
 //   - iOS Safari (PWA 아님) — push 자체 미지원이지만 사용자 안내 + "홈 화면에 추가" 유도
 import { useState, useEffect, useRef } from 'react';
@@ -17,7 +19,8 @@ import { isIOSDevice } from '../../utils/device';
 import { emitPushEnabledByUser } from '../../utils/pushEnabledEvent';
 import { useBodyFlag } from '../../hooks/useBodyFlag';
 import { usePhoneAppHere } from '../../hooks/useAppNudgeState';
-import { dismissSnoozed, recordDismiss } from '../../utils/twoStrikeDismiss';
+import { useMissedMention } from '../../hooks/useMissedMention';
+import { dismissSnoozed, recordDismiss, secondAskReady } from '../../utils/twoStrikeDismiss';
 
 const SESSION_DISMISS_KEY = 'pq_push_prompt_dismiss_session';
 const DISMISS_KEY = 'pq_push_prompt_dismiss';          // {n: 닫은 횟수, at: 마지막 닫은 시각}
@@ -85,6 +88,13 @@ export default function PushPromptBanner() {
     return () => { alive = false; };
   }, [native]);
 
+  const pushOff = native ? (nativeStatus === 'denied' || nativeStatus === 'prompt') : (status === 'default-off' || status === 'denied');
+  const missedAt = useMissedMention(pushOff && !firstSession);
+  const [sessionHidden, setSessionHidden] = useState<boolean>(() => {
+    try { return sessionStorage.getItem(SESSION_DISMISS_KEY) === '1'; } catch { return false; }
+  });
+  const askAgain = missedAt !== null && !sessionHidden && secondAskReady(DISMISS_KEY, missedAt);
+
   const nativeEnable = async () => {
     setBusy(true); setErr(null);
     const { subscribe } = await import('../../services/push'); // 네이티브면 registerNative(APNs/FCM)
@@ -93,7 +103,8 @@ export default function PushPromptBanner() {
     if (r.ok) { setNativeStatus('granted'); await refresh(); emitPushEnabledByUser(); } // 사람이 직접 켰다 → 근무 시간 권유(한 번)
     else setErr(t('pushPrompt.errMsg', '알림 켜기 실패: {{r}}', { r: r.reason || '' }) as string);
   };
-  const nativeDismiss = () => { recordPushPromptDismiss(); setDismissed(true); };
+  // × — 횟수를 세고 이 탭에서도 내린다. sessionHidden 까지 바꿔야 «한 번 더» 로 다시 뜬 띠(dismissed 가 이미 true)가 사라진다.
+  const dismiss = () => { recordPushPromptDismiss(); setDismissed(true); setSessionHidden(true); };
 
   // ★ 네이티브 자가복구 — OS 권한이 granted 여도 **서버에 토큰이 없으면 알림은 안 온다.**
   //   웹에는 아래 granted-off 복구가 있는데 네이티브에는 없었다: usePushStatus 는 웹 Push API 기준이라
@@ -125,7 +136,7 @@ export default function PushPromptBanner() {
     })();
   }, [status, refresh]);
 
-  if (dismissed || firstSession || noticeUp || appBandUp || appHere === null) return null;
+  if ((dismissed && !askAgain) || firstSession || noticeUp || appBandUp || appHere === null) return null;
 
   // ★ 네이티브앱: OS 권한 기준으로 표시 (웹 문구/상태 사용 안 함).
   if (native) {
@@ -140,11 +151,12 @@ export default function PushPromptBanner() {
           </svg>
         </BellIcon>
         <Body>
-          <Title>{denied
+          <Title data-missed={missedAt !== null || undefined}>{missedAt !== null ? t('pushPrompt.missedTitle') as string : denied
             ? t('pushPrompt.nativeDeniedTitle', { defaultValue: '알림이 꺼져 있어요' }) as string
             : t('pushPrompt.title', '디바이스 알림이 꺼져 있어요') as string}</Title>
           <Desc>{denied
             ? t('pushPrompt.nativeDeniedDesc', { defaultValue: '기기 설정 > PlanQ > 알림에서 허용해주세요. 소리가 안 들리면 같은 화면의 "사운드" 도 함께 켜주세요.' }) as string
+            : missedAt !== null ? t('pushPrompt.missedDesc') as string
             : t('pushPrompt.desc', 'PlanQ 를 안 보고 있을 때도 새 메시지·업무 알림을 받으려면 켜주세요.') as string}</Desc>
           {err && <Err>{err}</Err>}
         </Body>
@@ -166,7 +178,7 @@ export default function PushPromptBanner() {
             {busy ? t('pushPrompt.enabling', '켜는 중…') as string : t('pushPrompt.enable', '지금 켜기') as string}
           </CtaBtn>
         )}
-        <CloseBtn type="button" data-testid="push-prompt-close" onClick={nativeDismiss} aria-label={t('common.close', '닫기') as string}>×</CloseBtn>
+        <CloseBtn type="button" data-testid="push-prompt-close" onClick={dismiss} aria-label={t('common.close', '닫기') as string}>×</CloseBtn>
       </Banner>
     );
   }
@@ -183,10 +195,7 @@ export default function PushPromptBanner() {
           <Title>{t('pushPrompt.iosTitle', { defaultValue: 'iPhone·iPad 알림은 PlanQ 앱 설치 후 가능' }) as string}</Title>
           <Desc>{t('pushPrompt.iosDesc', { defaultValue: 'Safari 하단 공유 버튼 → "홈 화면에 추가" → 추가된 PlanQ 앱에서 알림이 작동해요' }) as string}</Desc>
         </Body>
-        <CloseBtn type="button" data-testid="push-prompt-close" onClick={() => {
-          recordPushPromptDismiss();
-          setDismissed(true);
-        }} aria-label={t('common.close', { defaultValue: '닫기' }) as string}>×</CloseBtn>
+        <CloseBtn type="button" data-testid="push-prompt-close" onClick={dismiss} aria-label={t('common.close', { defaultValue: '닫기' }) as string}>×</CloseBtn>
       </Banner>
     );
   }
@@ -196,11 +205,10 @@ export default function PushPromptBanner() {
   // granted-off 자동 silent subscribe 시도 중 — banner 안 보임 (사용자 noise 차단)
   if (status === 'granted-off') return null;
 
-  const dismiss = () => { recordPushPromptDismiss(); setDismissed(true); };
   // 설정으로 가는 링크는 «닫기» 가 아니다 — 이번 탭에서만 비킨다(횟수에 안 센다)
   const hideForSession = () => {
     try { sessionStorage.setItem(SESSION_DISMISS_KEY, '1'); } catch { /* */ }
-    setDismissed(true);
+    setDismissed(true); setSessionHidden(true);
   };
 
   const handleEnable = async () => {
@@ -228,14 +236,15 @@ export default function PushPromptBanner() {
         </svg>
       </BellIcon>
       <Body>
-        <Title>
-          {isDenied
+        <Title data-missed={missedAt !== null || undefined}>
+          {missedAt !== null ? t('pushPrompt.missedTitle') : isDenied
             ? t('pushPrompt.deniedTitle', '디바이스 알림이 차단되어 있습니다')
             : t('pushPrompt.title', '디바이스 알림이 꺼져 있어요')}
         </Title>
         <Desc>
           {isDenied
             ? t('pushPrompt.deniedDesc', '브라우저 사이트 설정에서 알림을 "허용" 으로 변경하면 받을 수 있습니다.')
+            : missedAt !== null ? t('pushPrompt.missedDesc')
             : t('pushPrompt.desc', 'PlanQ 를 안 보고 있을 때도 새 메시지·업무 알림을 받으려면 켜주세요.')}
         </Desc>
         {err && <Err>{err}</Err>}

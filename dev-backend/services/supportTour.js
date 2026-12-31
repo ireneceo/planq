@@ -285,14 +285,15 @@ async function setOff({ businessId, userId, off }) {
   const bizId = Number(businessId);
   const role = await sr._memberRole(bizId, userId);
   if (!role) return null;
+  // 알림 설정의 «기능 안내·팁» 줄과 한 값(2026-12-31) — 방이 아직 없어도 꺼 둘 수 있고, 방이 생길 때 그 값을 따른다(supportRoom.ensureRoom).
+  const prefs = require('./notificationPrefs');
   const room = await M().SupportRoom.findOne({ where: { business_id: bizId, user_id: userId } });
-  if (!room) return null;
-  const was = !!room.nudges_off_at;
+  const was = room ? !!room.nudges_off_at : !(await prefs.isAllowed(userId, bizId, 'planq_guide', 'inbox'));
+  await prefs.writePref({ userId, businessId: bizId, eventKind: 'planq_guide', channel: 'inbox', enabled: !off });
   if (was !== !!off) {
-    await room.update({ nudges_off_at: off ? new Date() : null });
     await require('./auditService').writeAudit({
       userId, businessId: bizId, action: off ? 'support.tour_off' : 'support.tour_on',
-      targetType: 'support_room', targetId: room.id, oldValue: { off: was }, newValue: { off: !!off },
+      targetType: 'support_room', targetId: room ? room.id : null, oldValue: { off: was }, newValue: { off: !!off },
     }).catch((e) => console.warn('[supportTour audit]', e.message));
   }
   return { tour_off: !!off };

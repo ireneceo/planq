@@ -29,12 +29,15 @@ const PER_RUN_LIMIT = 500;      // 한 번에 처리할 최대 알림 수
 //   그대로 렌더**해 왔다 — `notify()` 에서 메일·푸시를 막아 놔도 **여기로 다시 새어 나갔다.**
 //   Fable 12차 차단3 실측: 마커 문자열이 에스컬레이션 메일 items[0].body 에 그대로 들어갔다.
 //   즉 «푸시를 5분 안에 못 본 모든 채팅» 이 본문째 메일로 나가고 있었다.
-const FREE_TEXT_KINDS = new Set(['message', 'mention', 'comment_mention', 'task_comment']);
+const FREE_TEXT_KINDS = new Set(['message', 'mention', 'comment_mention', 'task_comment', 'workspace_notice', 'planq_support']);
 
 const ESCALATE_KINDS = [
   'message', 'mention', 'comment_mention',
   'task', 'event', 'invite', 'signature', 'invoice', 'tax_invoice',
+  'workspace_notice', 'planq_support',   // 2026-12-31 — 채팅에서 갈라져 나왔다. 공지 메일은 종류 기본이 꺼짐(services/notificationPrefs DEFAULT_OFF)
 ];
+// 문의·피드백 답(planq_support 인데 대화 알림이 아님)은 메일이 그 자리에서 나간다 — 5분 뒤 또 보내지 않는다. 근무 시작 요약도 이 함수를 쓴다.
+const canEscalate = (r) => ESCALATE_KINDS.includes(r.event_kind) && !(r.event_kind === 'planq_support' && r.entity_type !== 'conversation');
 
 /** 이 사용자에게 **메일로 내보내도 되는** 알림만 고른다 — 게이트 두 겹(위 주석 참조).
  *  판정을 여기 한 곳에 둔 이유: 크론 본체는 DB 를 쓰기 때문에 검사로 돌릴 수 없다.
@@ -47,6 +50,7 @@ async function selectEscalatable(userId, businessId, rows) {
   const kindOk = new Map();   // 같은 종류를 여러 번 묻지 않는다
   const out = [];
   for (const r of rows) {
+    if (!canEscalate(r)) continue;
     const k = r.event_kind;
     if (!kindOk.has(k)) kindOk.set(k, await isAllowed(userId, businessId, k, 'email'));
     if (kindOk.get(k)) out.push(r);
@@ -199,4 +203,4 @@ function initUnreadEscalationCron() {
   console.log(`[unreadEscalation] cron started — every 1min, escalate unread after ${ESCALATE_AFTER_MIN}min`);
 }
 
-module.exports = { runUnreadEscalation, initUnreadEscalationCron, selectEscalatable, toMailItems, ESCALATE_KINDS };
+module.exports = { runUnreadEscalation, initUnreadEscalationCron, selectEscalatable, toMailItems, ESCALATE_KINDS, canEscalate };

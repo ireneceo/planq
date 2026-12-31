@@ -464,7 +464,7 @@ async function notifyDone(job, ok) {
     const link = job.scope === 'workspace' ? '/settings/data-export' : '/settings/data-export?scope=personal';
     if (job.kind === 'transfer') {
       await notifications.notify({
-        userId: job.user_id, businessId: job.business_id, eventKind: 'feedback',
+        userId: job.user_id, businessId: job.business_id, eventKind: 'system',
         title: ok ? tr('자료 이동 완료', 'Data transfer complete') : tr('자료 이동 실패', 'Data transfer failed'),
         body: ok ? tr(`파일 ${job.result?.files_copied || 0}건·문서 ${(job.result?.documents_copied || 0) + (job.result?.qnote_copied || 0)}건 처리됐어요.${conf.ko}`, `Files: ${job.result?.files_copied || 0} · Documents: ${(job.result?.documents_copied || 0) + (job.result?.qnote_copied || 0)} processed.${conf.en}`) : retry,
         link, tag: `exportjob-${job.id}`, entityType: 'export_job', entityId: job.id,
@@ -472,7 +472,7 @@ async function notifyDone(job, ok) {
       });
     } else {
       await notifications.notify({
-        userId: job.user_id, businessId: job.business_id, eventKind: 'feedback',
+        userId: job.user_id, businessId: job.business_id, eventKind: 'system',
         title: ok ? (job.scope === 'workspace' ? tr('워크스페이스 백업 준비 완료', 'Workspace backup ready') : tr('내보내기 준비 완료', 'Export ready')) : tr('내보내기 실패', 'Export failed'),
         body: ok ? tr(`설정 > 데이터 내보내기에서 다운로드하세요 (30일간 유효).${job.scope === 'workspace' ? '' : conf.ko}`, `Download it from Settings > Data export (valid for 30 days).${job.scope === 'workspace' ? '' : conf.en}`) : retry,
         link, tag: `exportjob-${job.id}`, entityType: 'export_job', entityId: job.id,

@@ -9,7 +9,7 @@ import StandardModal from '../Common/StandardModal';
 import ActionButton from '../Common/ActionButton';
 import { useDraftKey, useDraftText } from '../../hooks/useDraftText';
 import { isEnterAction, enterSends } from '../../utils/imeKey';
-import { postAnnouncement, editAnnouncement, TeamChannelError, type Announcement } from '../../services/teamChannel';
+import { getTeamChannel, postAnnouncement, editAnnouncement, TeamChannelError, type Announcement } from '../../services/teamChannel';
 
 interface Props {
   businessId: number;
@@ -29,6 +29,16 @@ const AnnounceModal: React.FC<Props> = ({ businessId, editing, onClose, onDone }
   const [editBody, setEditBody] = useState(editing?.content || '');
   const body = editing ? editBody : draft.text;
   const setBody = editing ? setEditBody : draft.setText;
+  // «중요» — 대표만(서버가 important_left 를 대표에게만 준다). 7일에 2번, 다 쓰면 고를 수 없다.
+  const [important, setImportant] = useState(false);
+  const [left, setLeft] = useState<number | null>(null);
+  const [posted, setPosted] = useState<null | { id: number; conversation_id: number }>(null);   // 올라갔지만 «중요» 로는 못 붙은 때(그 사이 다 씀)
+  useEffect(() => {
+    if (editing) return undefined;
+    let alive = true;
+    getTeamChannel(businessId).then((r) => { if (alive && typeof r.important_left === 'number') setLeft(r.important_left); }).catch(() => {});
+    return () => { alive = false; };
+  }, [businessId, editing]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const titleRef = useRef<HTMLInputElement>(null);
@@ -51,8 +61,9 @@ const AnnounceModal: React.FC<Props> = ({ businessId, editing, onClose, onDone }
         await editAnnouncement(businessId, editing.id, tt, bb);
         onDone({ id: editing.id });
       } else {
-        const r = await postAnnouncement(businessId, tt, bb);
+        const r = await postAnnouncement(businessId, tt, bb, important);
         draft.clear();
+        if (important && !r.important) { setPosted(r); setBusy(false); return; }
         onDone(r);
       }
     } catch (e) {
@@ -65,9 +76,11 @@ const AnnounceModal: React.FC<Props> = ({ businessId, editing, onClose, onDone }
   };
 
   return (
-    <StandardModal open onClose={onClose} size="md"
+    <StandardModal open onClose={posted ? () => onDone(posted) : onClose} size="md"
       title={editing ? t('team.announce.editTitle', '공지 고치기') : t('team.announce.title', '공지 보내기')}
-      footer={(
+      footer={posted ? (
+        <ActionButton tone="primary" size="md" onClick={() => onDone(posted)}>{t('team.announce.ok', '확인')}</ActionButton>
+      ) : (
         <>
           <ActionButton tone="secondary" size="md" onClick={onClose}>{t('team.announce.cancel', '취소')}</ActionButton>
           <ActionButton tone="primary" size="md" onClick={() => void submit()} loading={busy} disabled={busy} data-testid="team-announce-submit">
@@ -75,6 +88,7 @@ const AnnounceModal: React.FC<Props> = ({ businessId, editing, onClose, onDone }
           </ActionButton>
         </>
       )}>
+      {posted ? <Hint role="status">{t('team.announce.importantUsedUp')}</Hint> : <>
       {!editing && <Hint>{t('team.announce.hint', '«전체» 대화방에 올라가고 맨 위 공지로 고정됩니다. 멤버 모두에게 알림이 가고, 읽은 사람은 공지 목록에서 볼 수 있습니다.')}</Hint>}
       {!editing && draft.restored && <Hint data-testid="team-announce-restored">{t('team.announce.restored', '쓰던 내용을 불러왔습니다')}</Hint>}
       <Field>
@@ -91,7 +105,18 @@ const AnnounceModal: React.FC<Props> = ({ businessId, editing, onClose, onDone }
           onKeyDown={(e) => { if (isEnterAction(e) && (e.metaKey || e.ctrlKey)) void submit(); }} />
         <Count>{body.length} / {BODY_MAX}</Count>
       </Field>
+      {!editing && left !== null && (
+        <ImportantRow $off={left <= 0}>
+          <input type="checkbox" checked={important} disabled={left <= 0 || busy} data-testid="team-announce-important"
+            onChange={(e) => setImportant(e.target.checked)} />
+          <span>
+            <strong>{t('team.announce.important', '중요 공지로 보내기')}</strong>
+            <small>{left > 0 ? t('team.announce.importantHint', { left }) : t('team.announce.importantNone')}</small>
+          </span>
+        </ImportantRow>
+      )}
       {err && <Err role="alert">{err}</Err>}
+      </>}
     </StandardModal>
   );
 };
@@ -110,4 +135,11 @@ const Input = styled.input`${inputCss}`;
 const Textarea = styled.textarea`${inputCss} resize: vertical; line-height: 1.6; min-height: 160px;`;
 const Hint = styled.div`font-size: 0.75rem; color: #64748B; line-height: 1.5;`;
 const Count = styled.div`font-size: 0.6875rem; color: #94A3B8; text-align: right;`;
+const ImportantRow = styled.label<{ $off: boolean }>`
+  display: flex; align-items: flex-start; gap: 10px; min-height: 44px; cursor: ${(p) => (p.$off ? 'default' : 'pointer')};
+  input { margin: 2px 0 0; }
+  span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  strong { font-size: 0.8125rem; font-weight: 600; color: ${(p) => (p.$off ? '#94A3B8' : '#0F172A')}; }
+  small { font-size: 0.75rem; color: #64748B; line-height: 1.5; }
+`;
 const Err = styled.div`font-size: 0.8125rem; color: #B91C1C;`;

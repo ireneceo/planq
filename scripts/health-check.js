@@ -1855,7 +1855,7 @@ function defineSecretTests() {
       await new Promise((r) => setTimeout(r, 2500));
       const res = run(`require('dotenv').config();const M=require('./models');(async()=>{const n=(u,id)=>M.Notification.count({where:{user_id:u,entity_type:'feedback_item',entity_id:id}});`
         + `const t=await M.FeedbackItem.findByPk(${Number(top)});`
-        + `const ml=(k)=>M.EmailLog.count({where:{template:'notify:feedback',to_email:'client@test.planq.kr',subject:{[require('sequelize').Op.like]:'%'+k+' ${stamp}%'}}});`
+        + `const ml=(k)=>M.EmailLog.count({where:{template:'notify:planq_support',to_email:'client@test.planq.kr',subject:{[require('sequelize').Op.like]:'%'+k+' ${stamp}%'}}});`
         + `console.log('R='+JSON.stringify({top:await n(${o.cid},${Number(top)}),ack:!!t.ack_sent_at,st:t.status,fup:await n(${o.cid},${Number(fup)}),adm:await n(${o.aid},${Number(adm)}),`
         + `unv:await n(${o.cid},${Number(unv)}),unvMail:await ml('ack-unverified'),topMail:await ml('ack')}));process.exit(0)})()`);
       const r = JSON.parse(res.split('\n').find((l) => l.startsWith('R=')).slice(2));

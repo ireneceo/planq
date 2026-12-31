@@ -1,5 +1,5 @@
 {
-  "_generated": "2026-12-30",
+  "_generated": "2026-12-31",
   "_db": "planq_dev_db",
   "_note": "스키마 변경 후 `node scripts/dump-schema.js` 로 갱신할 것. guard-invariants schemacol 이 읽는다.",
   "tables": {
@@ -2948,7 +2948,8 @@
       "held_at",
       "released_at",
       "held_mail",
-      "offhours_pass"
+      "offhours_pass",
+      "force_push"
     ],
     "oauth_connections": [
       "id",
@@ -3171,6 +3172,11 @@
       "changed_by",
       "note",
       "created_at"
+    ],
+    "planq_push_caps": [
+      "user_id",
+      "last_at",
+      "prev_at"
     ],
     "platform_settings": [
       "id",

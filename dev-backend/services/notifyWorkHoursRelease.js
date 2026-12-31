@@ -20,24 +20,27 @@ async function runOnce() {
     const { sequelize } = require('../config/database');
     const workHours = require('./notifyWorkHours');
     const { isAllowed } = require('../routes/notifications');
-    const { toMailItems, ESCALATE_KINDS } = require('./unreadEscalationCron');
+    const planqCap = require('./planqPushCap');
+    const { toMailItems, canEscalate } = require('./unreadEscalationCron');
 
     // ★ 후보는 행이 아니라 **묶음(사람×워크스페이스)** 으로 먼저 뽑는다 (2026-12-11 Fable 완료 검증 FAIL 차단 1).
     //   옛 «오래된 행 500개» 는 아직 쉬는 사람들의 행이 500개를 채우면 매 회차 같은 행만 읽어 다른 사람 요약이 영영 멈췄다
     //   (잡힌 행은 재알림 크론도 안 집는다 — 알림이 조용히 사라진다). 묶음마다 근무 중인지 본 뒤 풀 묶음의 행만 읽는다.
     const groupRows = await sequelize.query(
-      `SELECT user_id, business_id, MIN(held_at) AS first_held FROM notifications
+      `SELECT user_id, business_id, MIN(held_at) AS first_held, SUM(event_kind IN (:night)) AS night_rows FROM notifications
         WHERE held_at IS NOT NULL AND released_at IS NULL
         GROUP BY user_id, business_id ORDER BY first_held ASC LIMIT ${GROUP_LIMIT}`,
-      { type: sequelize.QueryTypes.SELECT },
+      { type: sequelize.QueryTypes.SELECT, replacements: { night: planqCap.NIGHT_KINDS } },
     );
     if (!groupRows.length) return { groups: 0, pushes: 0, emails: 0, released: 0 };
-    const groups = groupRows.map((g) => ({ userId: Number(g.user_id), businessId: g.business_id == null ? null : Number(g.business_id) }));
+    const groups = groupRows.map((g) => ({ userId: Number(g.user_id), businessId: g.business_id == null ? null : Number(g.business_id), nightRows: Number(g.night_rows) || 0 }));
     let pushes = 0; let emails = 0; let released = 0; let groupsDone = 0;
     for (const g of groups) {
       if ((await workHours.isOffNow(g.userId, g.businessId)).off) continue;   // 아직 근무 밖
+      // PlanQ 가 보낸 것은 현지 21~08시엔 근무 중이어도 풀지 않는다(services/planqPushCap — 아침에)
+      const night = g.nightRows > 0 && await planqCap.quietNow(g.userId, g.businessId);
       g.list = await Notification.findAll({
-        where: { user_id: g.userId, business_id: g.businessId, held_at: { [Op.ne]: null }, released_at: null },
+        where: { user_id: g.userId, business_id: g.businessId, held_at: { [Op.ne]: null }, released_at: null, ...(night ? { event_kind: { [Op.notIn]: planqCap.NIGHT_KINDS } } : {}) },
         order: [['held_at', 'ASC']], limit: PER_GROUP_LIMIT,
       });
       // 지운 워크스페이스의 묶음은 보내지 않고 닫는다(cronalive)
@@ -78,7 +81,12 @@ async function runOnce() {
 
             // ① 요약 푸시 1번
             let pushRows = 0;
-            for (const r of fresh) if (await kindOk(r.event_kind, 'push', cache)) pushRows += 1;
+            let planqRows = 0;
+            for (const r of fresh) {
+              if (!(r.force_push || await kindOk(r.event_kind, 'push', cache))) continue;   // force_push = 대표 «중요» 공지(D55)
+              pushRows += 1;
+              if (planqCap.SELF_KINDS.has(r.event_kind) || r.event_kind === 'planq_support') planqRows += 1;   // 안내방 글은 답과 먼저 건 말을 가르지 않는다 — 시각만 뒤로 밀리므로 덜 보내는 쪽
+            }
             if (pushRows) {
               const { withWorkspace } = require('./notification_link');
               const { sendPushToUser } = require('./push_service');
@@ -89,6 +97,7 @@ async function runOnce() {
                 link: withWorkspace('/notifications', g.businessId),
                 tag: `offhours-digest:${g.businessId || 0}`,
               }).catch((e) => console.warn('[workHoursRelease push]', e.message));
+              if (planqRows) await planqCap.touch(g.userId);   // 상한의 «마지막 시각» 은 실제로 나간 때
               pushes += 1;
             }
 
@@ -98,7 +107,7 @@ async function runOnce() {
             for (const r of fresh) {
               if (r.email_escalated_at) continue;
               if (!(await kindOk(r.event_kind, 'email', cache))) continue;
-              if (r.held_mail || (ESCALATE_KINDS.includes(r.event_kind) && fallbackOk)) mailRows.push(r);
+              if (r.held_mail || (canEscalate(r) && fallbackOk)) mailRows.push(r);
             }
             if (mailRows.length && user.email) {
               const { sendUnreadNotificationEmail } = require('./emailService');

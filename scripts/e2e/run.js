@@ -240,6 +240,7 @@ const SUITES = {
   screenbreak: () => require('./canary-screen-break'),
   // 폰 전 화면 — 상단 헤더 통일 · 크롬(헤더+서브헤더+필터) 비율 · 입력 누르기 전/중/후 복원 (2026-09-30)
   mobilesweep: () => require('./canary-mobile-sweep'),
+  noticesettings: () => require('./canary-notice-settings'),   // 알림 설정 묶음·자물쇠 · 안내방 알림 끄기 · 중요 공지 · 체험 띠 접기 · 멘션 놓침 3폭(2026-12-31)
   teampresence: () => require('./canary-team-presence'),   // #429 동료 오늘 상태 — 고객 403·3폭·실시간
   attntracking: () => require('./canary-attn-tracking'),   // 멤버별 «출퇴근 안 함» — 설정 스위치·확인창·멤버 화면 3폭(2026-11-24)
   attnswitchlabel: () => require('./canary-attn-switch-label'),   // 내 근태 스위치 3줄 — 글자를 눌러도 저장까지 되는가(2026-12-22)

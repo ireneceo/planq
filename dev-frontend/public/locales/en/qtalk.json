@@ -890,7 +890,8 @@
         "testflight": "Get it on TestFlight (beta)",
         "page": "Open the download page"
       }
-    }
+    },
+    "notifyHint": "Turns off device alerts and email for PlanQ team messages. Messages and the unread count stay."
   },
   "reply": {
     "action": "Reply",
@@ -962,7 +963,8 @@
       "new": "Post announcement"
     },
     "msg": {
-      "tag": "Announcement"
+      "tag": "Announcement",
+      "important": "Important"
     },
     "announce": {
       "title": "Send announcement",
@@ -979,7 +981,12 @@
       "titleRequired": "Enter a title",
       "bodyRequired": "Enter a message",
       "forbidden": "Only owners and admins can post announcements",
-      "failed": "Could not post the announcement. Please try again shortly"
+      "failed": "Could not post the announcement. Please try again shortly",
+      "important": "Send as important",
+      "importantHint": "Members who turned off push will also be alerted. You can use this {{left}} more {{left, plural(one: time; other: times)}} this week.",
+      "importantNone": "You have used both important announcements for this week. You can still post a regular one.",
+      "importantUsedUp": "Your announcement is posted. Both important announcements for this week were already used, so it went out as a regular one.",
+      "ok": "OK"
     },
     "list": {
       "title": "Announcements",
@@ -997,7 +1004,8 @@
       "readersError": "Could not load the list",
       "unread": "Unread {{count}}",
       "read": "Read {{count}}",
-      "none": "None"
+      "none": "None",
+      "important": "Important"
     }
   },
   "typing": {

@@ -16,7 +16,8 @@ export type NotificationKind =
   | 'signature' | 'invoice' | 'tax_invoice' | 'task' | 'event' | 'invite'
   | 'message' | 'mention' | 'comment_mention' | 'share_expiry'
   | 'inquiry' | 'signup' | 'payment' | 'subscription' | 'trial' | 'feedback'
-  | 'mail' | 'system';
+  | 'mail' | 'system'
+  | 'workspace_notice' | 'planq_support' | 'planq_guide' | 'planq_news' | 'planq_promo' | 'digest_report';
 
 type P = { size?: number };
 const svg = (children: React.ReactNode, size: number) => (
@@ -47,6 +48,7 @@ const IconInfo = ({ size = 14 }: P) => svg(<><circle cx="12" cy="12" r="10" /><l
  */
 const NotificationTypeIcon: React.FC<{ kind?: string | null; size?: number }> = ({ kind, size = 14 }) => {
   switch (kind) {
+    case 'planq_support':
     case 'message': return <IconChat size={size} />;
     case 'mention':
     case 'comment_mention': return <IconAt size={size} />;
@@ -63,7 +65,11 @@ const NotificationTypeIcon: React.FC<{ kind?: string | null; size?: number }> = 
     case 'trial': return <IconClock size={size} />;
     case 'signature': return <IconSign size={size} />;
     case 'share_expiry': return <IconLinkExpiry size={size} />;
+    case 'planq_guide':
     case 'inquiry': return <IconHelp size={size} />;
+    case 'workspace_notice':
+    case 'planq_news':
+    case 'planq_promo':
     case 'feedback': return <IconMegaphone size={size} />;
     default: return <IconInfo size={size} />;
   }

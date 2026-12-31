@@ -392,7 +392,7 @@ router.put('/:businessId/:id/read', authenticateToken, attachWorkspaceScope(), a
         { read_at: new Date() },
         { where: {
             user_id: req.user.id, read_at: null,
-            event_kind: { [Op.in]: ['message', 'mention', 'comment_mention'] },
+            event_kind: { [Op.in]: ['message', 'mention', 'comment_mention', 'workspace_notice', 'planq_support'] },
             entity_type: 'conversation', entity_id: convId,
         } },
       );

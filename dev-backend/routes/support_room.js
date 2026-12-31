@@ -71,4 +71,15 @@ router.post('/tour', perUserLimiter('support-tour', { windowMs: 60 * 1000, max: 
   } catch (err) { next(err); }
 });
 
+// audit-exempt: 본인 알림 설정(알림 설정 화면의 한 줄과 같은 값) — 다른 사람에게 영향 없음
+router.post('/notify', perUserLimiter('support-notify', { windowMs: 60 * 1000, max: 20, message: 'too_many' }), async (req, res, next) => {
+  try {
+    const biz = bizOf(req);
+    if (!biz) return errorResponse(res, 'business_id_required', 400);
+    const r = await supportRoom.setNotifyOff(biz, req.user.id, !!(req.body && req.body.off));
+    if (!r) return errorResponse(res, 'forbidden', 403);
+    return successResponse(res, r);
+  } catch (err) { next(err); }
+});
+
 module.exports = router;

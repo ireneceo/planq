@@ -249,7 +249,7 @@ router.post('/:id/seen', authenticateToken, async (req, res, next) => {
       })).map((r) => r.id);
       [notifRead] = await Notification.update({ read_at: new Date() }, {
         where: {
-          user_id: req.user.id, read_at: null, event_kind: 'feedback',
+          user_id: req.user.id, read_at: null, event_kind: { [Op.in]: ['feedback', 'planq_support'] },   // feedback = 2026-12-31 전에 만든 행
           link: { [Op.in]: ids.map((x) => `/me/feedback?item=${x}`) },
         },
       });

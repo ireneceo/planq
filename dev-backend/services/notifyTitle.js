@@ -95,6 +95,7 @@ const ACTIONS = {
   share_expiry_soon: { ko: '공유 링크 만료 임박', en: 'Share link expiring soon' },
   // Q Talk
   chat_message: { ko: '새 메시지', en: 'New message' },
+  chat_announcement_important: { ko: '중요 공지', en: 'Important announcement' },   // 대표 «중요»(주 2번 · D55)
   chat_announcement: { ko: '공지', en: 'Announcement' },   // «전체» 방 공지(services/team_channel · 2026-11-16)
   chat_guest_message: { ko: '게스트 메시지', en: 'Guest message' },
   chat_account_request: { ko: '고객 계정 요청', en: 'Client account request' },

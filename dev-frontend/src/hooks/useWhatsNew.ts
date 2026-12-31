@@ -2,7 +2,7 @@
 //   콘텐츠 원천: /api/whats-new (help_articles.blog_category='updates').
 //   미읽음 워터마크: users.whats_new_seen_at (POST /seen 으로 갱신 → badge 소거).
 //   push fan-out 없음 (설계) — mount + focus/visibility 복귀 시 폴링으로 갱신.
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch, useAuth } from '../contexts/AuthContext';
 
@@ -31,23 +31,28 @@ export function useWhatsNew(enabled = true) {
   const { i18n } = useTranslation();
   const lang = (i18n.language || 'ko').slice(0, 2) === 'en' ? 'en' : 'ko';
 
+  const bizId = user?.business_id ? Number(user.business_id) : null;
+
   const [items, setItems] = useState<WhatsNewItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
 
+  const seq = useRef(0);   // 마지막에 부른 것만 쓴다 — 설정을 끄기 전에 떠난 요청이 늦게 와서 숫자를 되살리지 않게
   const refresh = useCallback(async () => {
+    const mine = ++seq.current;
     if (!user || !enabled) { setItems([]); setUnreadCount(0); return; }
     setLoading(true);
     try {
-      const r = await apiFetch(`/api/whats-new?lang=${lang}`);
+      // 숫자는 이 워크스페이스의 알림 설정 «PlanQ 소식» 을 따른다(끄면 0 · 목록은 그대로)
+      const r = await apiFetch(`/api/whats-new?lang=${lang}${bizId ? `&business_id=${bizId}` : ''}`);
       const j = await r.json();
-      if (j.success) {
+      if (j.success && mine === seq.current) {
         setItems(j.data?.items || []);
         setUnreadCount(Number(j.data?.unread_count) || 0);
       }
     } catch { /* silent */ }
     finally { setLoading(false); }
-  }, [user?.id, lang, enabled]);
+  }, [user?.id, lang, enabled, bizId]);
 
   useEffect(() => {
     if (!user || !enabled) { setItems([]); setUnreadCount(0); return; }
@@ -55,9 +60,11 @@ export function useWhatsNew(enabled = true) {
     const onVisibility = () => { if (document.visibilityState === 'visible') refresh(); };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', refresh);
+    window.addEventListener('planq:notif-prefs-changed', refresh);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', refresh);
+      window.removeEventListener('planq:notif-prefs-changed', refresh);
     };
   }, [user?.id, refresh, enabled]);
 

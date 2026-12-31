@@ -70,7 +70,7 @@ async function respondToFeedback(item, { status, admin_response, actorUserId, io
     const sending = notify({
       userId: item.user_id,
       businessId: item.business_id || null,
-      eventKind: 'feedback',
+      eventKind: 'planq_support',
       // 문의(kind 'inquiry')에 답해도 «피드백 …» 이라 적혔다(2026-10-15) — 종류대로 부른다.
       title: (lang) => (L(lang) === 'en'
         ? `${item.kind === 'inquiry' ? 'Inquiry' : 'Feedback'} ${LABEL.en[item.status] || LABEL.en.pending} — ${item.title}`

@@ -34,6 +34,7 @@ Notification.init({
       'mail_followup',    // 2026-11-30 보낸 메일에 답장 없음 (끝에 append — migrate-mail-followup-pref)
       'daily_brief',      // 2026-12-14 매일 아침 요약 (끝에 append — migrate-daily-brief)
       'attendance',       // 2026-12-22 사무실 도착 · 퇴근 묻기 (끝에 append — migrate-attendance-arrival)
+      'workspace_notice', 'planq_support', 'planq_guide', 'planq_news', 'planq_promo', 'digest_report', // 2026-12-31 (끝에 append — migrate-notice-kinds)
     ),
     allowNull: false,
   },
@@ -72,6 +73,8 @@ Notification.init({
   held_at: { type: DataTypes.DATE, allowNull: true },
   released_at: { type: DataTypes.DATE, allowNull: true },
   held_mail: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  // 대표 «중요» 공지 — 받는 사람이 공지 푸시를 꺼 두었어도 보낸다(D55 · 워크스페이스당 7일 2번). 잡아 둔 뒤 풀 때도 본다.
+  force_push: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   offhours_pass: { type: DataTypes.STRING(16), allowNull: true },
 }, {
   sequelize,

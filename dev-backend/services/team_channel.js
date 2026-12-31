@@ -140,7 +140,41 @@ function isAnnouncement(msg) {
   return !!(m && typeof m === 'object' && m.announcement && typeof m.announcement === 'object');
 }
 
+// ─── 대표 «중요» 공지 (2026-12-31 · D55) — 받는 사람이 공지 푸시를 꺼 두었어도 푸시가 간다. 워크스페이스당 7일에 2번, 넘으면 보통 공지.
+const IMPORTANT_PER_WEEK = 2;
+async function importantLeft(businessId, convId, transaction) {
+  if (!convId) return IMPORTANT_PER_WEEK;
+  const { literal, Op } = require('sequelize');
+  // 지운 공지도 센다 — 이미 모두에게 울렸다(지우고 다시 올리면 상한이 없어진다)
+  const n = await models().Message.count({
+    where: {
+      conversation_id: convId, created_at: { [Op.gte]: new Date(Date.now() - 7 * 24 * 3600_000) },
+      [Op.and]: [literal("JSON_EXTRACT(`Message`.`meta`, '$.announcement.important') = true")],
+    }, transaction,
+  });
+  return Math.max(0, IMPORTANT_PER_WEEK - n);
+}
+
+/** 공지 글 만들기 — «중요» 는 워크스페이스 행을 잠그고 센 뒤 만든다(동시에 두 번 눌러도 셋째가 끼지 않게). */
+async function createAnnouncement({ businessId, conv, senderId, title, content, wantImportant }) {
+  const { Business, Message } = models();
+  return require('../config/database').sequelize.transaction(async (transaction) => {
+    let important = false;
+    if (wantImportant) {
+      await Business.findByPk(businessId, { attributes: ['id'], lock: transaction.LOCK.UPDATE, transaction });
+      important = (await importantLeft(businessId, conv.id, transaction)) > 0;
+    }
+    const msg = await Message.create({
+      conversation_id: conv.id, sender_id: senderId, content, kind: 'text',
+      meta: { announcement: { title, ...(important ? { important: true } : {}) } }, is_ai: false, is_internal: false,
+      pinned_at: new Date(), pinned_by_user_id: senderId,
+    }, { transaction });
+    return { msg, important };
+  });
+}
+
 module.exports = {
+  importantLeft, createAnnouncement,
   TEAM_ROLES, isTeamConversation, activeMemberIds, ensureTeamChannel, syncTeamMembers, syncTeamMembersQuiet,
   cleanAnnouncement, isAnnouncement,
 };
