@@ -36,7 +36,11 @@ TAG=${PATROL_TAG:+-$PATROL_TAG}
 STATE=logs/patrol/state-$D$TAG.json
 RUNLOG=logs/patrol/run-$D$TAG.log
 CRONLOG=logs/patrol/cron$TAG.log   # 시험(PATROL_TAG)은 밤 기록(cron.log — 개발시작 1-C 가 tail)을 더럽히지 않는다
-rm -f "$STATE"; : > "$RUNLOG"
+# 못 잰 환경이 늘 같은 뒤쪽(고객 화면)이 되지 않게 — 마지막으로 잰 날이 오래된 덩어리부터(12-26·12-27·12-31 실측)
+#   상태 파일을 지우기 전에 구한다(같은 날 다시 돌 때 앞 실행 기록도 본다). 계산이 실패하거나 덩어리가 달라지면 기본 순서.
+ORDERED=$(timeout 30 node scripts/e2e/lib/patrol-report.js order "$STATE" $CHUNKS 2>/dev/null)
+[ "$(echo $ORDERED | tr ' ' '\n' | sort)" = "$(echo $CHUNKS | tr ' ' '\n' | sort)" ] && CHUNKS=$ORDERED
+rm -f "$STATE"; echo "순서: $CHUNKS" > "$RUNLOG"
 DEADLINE=$(( $(date +%s) + BUDGET ))
 RC=0; SUM=0; DONE=0; N=0
 skip_rest() {   # $1 = 이유 · 남은 덩어리 전부를 보고서에 «미측정» 으로 적는다

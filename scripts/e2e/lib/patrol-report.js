@@ -7,6 +7,7 @@
 //     환경 결과를 쌓고, 보고서는 언제나 상태 전체로 다시 그린다.
 //   상태 파일 모양: { file, tStart, allEnvs[], meta{ownerRoutes, detailRoutes, missing[], clientRoutes, maxN}, report[], skipped[{env, reason}] }
 //   부르는 곳: canary-button-patrol.js(환경 하나 끝날 때마다) · nightly-patrol.sh(덩어리를 못 돌았을 때 «미측정» 을 적을 때 — CLI)
+//   CLI: node scripts/e2e/lib/patrol-report.js order <상태 파일> <덩어리...>   — 마지막으로 잰 날이 오래된 덩어리부터 한 줄로(nightly-patrol.sh)
 //   CLI: node scripts/e2e/lib/patrol-report.js skip <상태 파일> <env,env> <이유>   (puppeteer·자리표를 부르지 않는다)
 const fs = require('fs');
 const path = require('path');
@@ -72,10 +73,32 @@ function render(st) {
   return done;
 }
 
-module.exports = { readState, writeState, render, dedupe, brokenReason };
+// 덩어리 순서 — 마지막으로 제대로 잰 날이 오래된 것부터, 같으면 준 순서 그대로 (2027-01-01)
+//   왜: 순서가 고정이라 예산이 모자란 밤마다 늘 같은 뒤쪽(고객 화면·아이패드)이 미측정이었다(12-26·12-27·12-31).
+//   «어제 미측정이면 앞으로» 가 아니라 날짜로 정렬해야 그 밤에 또 끊겨도 차례가 돌아간다.
+//   «쟀나» 는 report[] 로만 본다 — skipped[] 는 다시 재서 성공해도 옛 줄이 남는다. 누름 0 은 잰 것이 아니다.
+//   꼬리(PATROL_TAG)가 똑같은 상태 파일만 읽는다 — 시험 실행이 밤 순서에 섞이지 않게.
+function chunkOrder(statePath, chunks) {
+  const m = path.basename(statePath).match(/^state-\d{4}-\d{2}-\d{2}(.*)\.json$/);
+  if (!m) return chunks;
+  const dir = path.dirname(statePath);
+  const last = {};
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch { return chunks; }
+  for (const n of names.sort()) {
+    const k = n.match(/^state-(\d{4}-\d{2}-\d{2})(.*)\.json$/);
+    if (!k || k[2] !== m[1]) continue;
+    for (const r of (readState(path.join(dir, n)) || {}).report || []) if (r.clicked > 0 && !brokenReason(r)) last[r.env] = k[1];
+  }
+  const key = (c) => c.split(',').map((e) => last[e] || '').sort()[0];
+  return chunks.map((c, i) => ({ c, i, k: key(c) })).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i)).map((x) => x.c);
+}
+
+module.exports = { readState, writeState, render, dedupe, brokenReason, chunkOrder };
 
 if (require.main === module) {
   const [cmd, p, envs, ...why] = process.argv.slice(2);
+  if (cmd === 'order' && p && envs) { console.log(chunkOrder(p, [envs, ...why]).join(' ')); process.exit(0); }
   if (cmd !== 'skip' || !p || !envs) { console.error('사용: patrol-report.js skip <상태 파일> <env,env> <이유>'); process.exit(2); }
   const st = readState(p);
   if (!st) {
