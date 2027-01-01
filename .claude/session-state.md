@@ -1,3 +1,7 @@
+### 나중에 — 실제 은행·홈택스 엑셀 올려 보기 · Irene 카드 todomycxhl9m 이 끝나면 · 못 알아본 칸 이름을 사전에 보태기 (방 45bd3ac2 · 2027-01-01)
+- 회계 2단계(비용·매입 가져오기·통장 입금 확인) 완료 확인: 운영에 나감(38c16a374 에 포함). 개발 재측정 77·59 통과, 재무 탭 총비용 2,167,000 = 비용 1,287,000 + 임대료 880,000
+- 정본 `docs/EXPENSE_BANK_MATCH_DESIGN.md` · 사전 `services/bankMatch.js`·`purchaseImport.js` · 앱 통계 주소는 `/stats/finance`(`/insights` 는 공개 글)
+
 ### ✅ Node 24 호환 확인 (방 49336557 · 2027-01-01 · [Opus] · 확인만, 코드 변경 0) — NODE24: OK
 - 결과·숫자·못 잰 것 `.claude/node24-check.md` · health-check 112/112(20·24 같음) · 화면 빌드 결과 20 과 완전히 같음 · sharp·canvas·영상 묶기 됨 · node_modules 재설치 필요 없음
 - 운영 Node 20.19.5(읽기) · 서버 Node 올리기는 Server 방 몫(~/dev-server/NODE24_PLAN.md «마무리»)
