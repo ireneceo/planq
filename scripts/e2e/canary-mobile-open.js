@@ -9,6 +9,7 @@
 //   ★ 만든 사용자·워크스페이스·세션 행은 이 시험이 만든 id 로만 지운다. 외부 발송 없음. 실기기에서 앱이 정말 열리는지는 여기서 못 잰다.
 const bcrypt = require('/opt/planq/dev-backend/node_modules/bcryptjs');
 const b = require('./lib/browser');
+const { purgeFixture } = require('./lib/purge-fixture');
 const { sequelize } = require('/opt/planq/dev-backend/config/database');
 const M = require('/opt/planq/dev-backend/models');
 
@@ -42,7 +43,7 @@ function nativeStub() {
 async function run() {
   const results = [];
   const push = (name, ok, msg) => results.push({ name, fail: ok ? 0 : 1, details: [typeof msg === 'string' ? msg : JSON.stringify(msg)] });
-  const made = { users: [], biz: null, members: [] };
+  const made = { users: [], biz: null };
   let browser = null;
   try {
     const [[ps]] = await sequelize.query('SELECT terms_version, privacy_version FROM platform_settings ORDER BY id LIMIT 1');
@@ -58,10 +59,11 @@ async function run() {
     const biz = await M.Business.create({ name: `[확인용] 앱보기 ${stamp}`, slug: `mopen-${stamp}`, owner_id: U.ios.id });
     made.biz = biz.id;
     for (const t of Object.keys(U)) {
-      const m = await M.BusinessMember.create({ business_id: biz.id, user_id: U[t].id, role: t === 'ios' ? 'owner' : 'member', joined_at: new Date() });
-      made.members.push(m.id);
+      await M.BusinessMember.create({ business_id: biz.id, user_id: U[t].id, role: t === 'ios' ? 'owner' : 'member', joined_at: new Date() });
       await M.User.update({ active_business_id: biz.id }, { where: { id: U[t].id } });
     }
+    // 정각에 도는 주간 보고 cron 이 이 워크스페이스에 행을 만들면 지우기가 막혔다 — 늘 그 상태로 청소를 잰다(옛 주 = cron 행과 안 겹침)
+    await M.BusinessWeeklyReport.create({ business_id: biz.id, week_start: '2020-01-06', week_end: '2020-01-12', finalized_at: new Date(), finalized_by: 'auto', snapshot_data: {} });
     for (const [t, kind] of [['ios', 'ios'], ['android', 'android'], ['desk', 'desktop']]) {
       await M.RefreshToken.create({ user_id: U[t].id, token_hash: `mopen-${t}-${stamp}`, client_kind: kind, open_links: kind === 'desktop', expires_at: new Date(Date.now() + 30 * DAY), last_used_at: new Date() });
     }
@@ -222,23 +224,16 @@ async function run() {
     push('실행 오류', false, e.stack || e.message);
   } finally {
     if (browser) await browser.close().catch(() => null);
-    const q = (s, r) => sequelize.query(s, { replacements: r }).catch((e) => console.warn('cleanup', e.message));
+    // 막는 표는 purgeFixture 가 외래키를 읽어 지운다 — 손으로 적은 목록은 새 표(주간 보고)가 생기자 조용히 샜다(2026-12-31)
+    let err = '';
     if (made.users.length) {
-      await q('DELETE FROM app_nudge_states WHERE user_id IN (?)', [made.users]);
-      await q('DELETE FROM refresh_tokens WHERE user_id IN (?)', [made.users]);
-      await q('UPDATE users SET active_business_id = NULL WHERE id IN (?)', [made.users]);
+      await sequelize.query('DELETE FROM app_nudge_states WHERE user_id IN (?)', { replacements: [made.users] }).catch((e) => { err = e.message; });   // 외래키가 없어 따로
+      await purgeFixture(made.users).catch((e) => { err = e.message; });
     }
-    if (made.biz) {
-      await M.BusinessMember.unscoped().destroy({ where: { id: made.members } }).catch(() => {});
-      for (const t of ['messages', 'conversation_participants']) await q(`DELETE x FROM ${t} x JOIN conversations c ON c.id = x.conversation_id WHERE c.business_id = ?`, [made.biz]);
-      await q('UPDATE businesses SET team_conversation_id = NULL WHERE id = ?', [made.biz]);
-      await q('DELETE FROM conversations WHERE business_id = ?', [made.biz]);
-      await q('DELETE FROM audit_logs WHERE business_id = ?', [made.biz]);
-      await M.Business.destroy({ where: { id: made.biz } }).catch((e) => console.warn('cleanup biz', e.message));
-    }
-    if (made.users.length) await M.User.destroy({ where: { id: made.users }, force: true }).catch((e) => console.warn('cleanup users', e.message));
-    const [[left]] = made.users.length ? await sequelize.query('SELECT COUNT(*) n FROM users WHERE id IN (?)', { replacements: [made.users] }) : [[{ n: 0 }]];
-    results.push({ name: 'cleanup:mobileopen', fail: Number(left.n) ? 1 : 0, details: [`남은 계정 ${left.n}`] });
+    const left = async (sql, v) => Number((await sequelize.query(sql, { replacements: [v] }))[0][0].n);
+    const nu = made.users.length ? await left('SELECT COUNT(*) n FROM users WHERE id IN (?)', made.users) : 0;
+    const nb = made.biz ? await left('SELECT COUNT(*) n FROM businesses WHERE id = ?', made.biz) : 0;
+    results.push({ name: 'cleanup:mobileopen', fail: nu || nb || err ? 1 : 0, details: [`남은 계정 ${nu} · 워크스페이스 ${nb}${err ? ` · ${err}` : ''}`] });
   }
   return results;
 }
