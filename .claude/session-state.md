@@ -1,3 +1,9 @@
+### ✅ 폰 아이콘 숫자 — PC 에서 읽으면 아이폰도 내려간다 · 단계 2/3 (방 e8e32b5c · 2027-01-02 · fb#484 뒷일 · [Opus] 구현 · [Fable] 완료 PASS) · 운영 반영: 다음 배포 때(DB 더하기 `migrate-push-badge-scope.js` 배포 슬롯)
+- 커밋 1a17f8a6c. `services/appBadge`(숫자 한 공식) · `services/badgeSync`(읽음 신호 → 조용한 숫자 푸시, 내리기만) · 앱이 보는 워크스페이스 알림 `PUT /api/push/native-scope`. 끄기 `PUSH_BADGE_SYNC=0`. 규칙 rules/badges.md «폰 아이콘 숫자»
+- 검사 `dev-backend/scripts/checks/badge-sync.js` 32 · traysync ⑥ 더함. 못 돌림: check-attendance-arrival(시험 계정에 오늘 기록이 있음)
+- 배포 뒤 폰에서: 앱이 뒤에 있을 때 · 강제 종료했을 때 내려가는지 · 숫자 0 일 때 알림센터의 안 읽은 알림까지 지워지는지(지워지면 Irene 결정 1건 — 설계 §8)
+- 다음 = 3단계 안드로이드(대기열 mydbpdno) · fb#484 완료 답장은 배포 뒤
+
 ### ✅ 정기 점검 01/02 00:15 — 개발시작만 · 개발완료 안 함 (방 394629ba · 2027-01-01 17:50Z · [Opus] · Fable 미검증(자체 검증) — 화면 폭·안 되는 조회 안 보내기·검사)
 - 개발완료 안 함: 방 b9695095 가 일하는 중 · 미커밋 10개는 일시정지된 방 4ba4c4bd 의 미완 변경(그대로 둠). 푸시 안 된 커밋이 쌓여 있음 — 다음 개발완료가 기록·푸시
 - 운영 문의·피드백: 열린 것 0(완료 483 · 보류 2) · 상황판 0건으로 맞춤
