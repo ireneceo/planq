@@ -389,6 +389,12 @@ preflight_check() {
     fi
     success "운영 .env 에 DEV_LOGIN_SECRET 없음"
 
+    # Q note 목소리 잠금 단계는 코드(sealed_blob.STAGE)로만 정한다 — 이 값은 개발에서 먼저 잠가 보는 용도이고 코드보다 이긴다(D165).
+    if ssh $SSH_OPTS "$PROD_HOST" "[ -f $PROD_QNOTE/.env ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?QNOTE_SEAL_STAGE[[:space:]]*=' $PROD_QNOTE/.env"; then
+      error "운영 Q note .env 에 QNOTE_SEAL_STAGE 있음 — 개발서버 전용 값이다. 그 줄을 지우고 다시 배포"
+      exit 1
+    fi
+
     # 받아쓰기 비교(docs/QNOTE_STT_SHADOW.md) — 개발서버에서만 하는 시험이다. 운영에 열쇠·목록이 있으면 회의 소리가 Soniox 로 나갈 수 있다.
     if ssh $SSH_OPTS "$PROD_HOST" "[ -f $PROD_QNOTE/.env ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?(SONIOX_API_KEY|QNOTE_STT_SHADOW_WORKSPACES)[[:space:]]*=' $PROD_QNOTE/.env"; then
       error "운영 q-note .env 에 받아쓰기 비교(Soniox) 값 있음 — 고객에게 켜는 결정·개인정보처리방침 고침 전이다. 그 줄을 지우고 다시 배포"
@@ -1688,7 +1694,7 @@ post_restart_backfills() {
   # 2027-01-01 개인정보 2단계 — users 옛 토큰 칸 3개의 값을 비운다. 새 코드가 뜬 뒤(옛 코드는 탈퇴 때만 이 칸에 NULL 을 쓴다). 멱등.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-clear-old-user-tokens.js 2>&1 | tail -2" \
     || warn "옛 토큰 칸 비우기 실패 — node scripts/migrate-clear-old-user-tokens.js 수동 재실행"
-  # 2027-01-01 개인정보 3단계 — 찾기용 지문 채우기(새 코드가 뜬 뒤: 그 사이 옛 코드가 만든 행까지). 멱등. 실패해도 링크는 평문 일치로 열린다.
+  # 2027-01-01 개인정보 3단계 — 찾기용 지문 채우기(새 코드가 뜬 뒤: 그 사이 옛 코드가 만든 행까지). 멱등. 실패해도 링크·번호 찾기는 지문 없는 행을 따로 본다.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/seal-secrets.js --apply --index-only 2>&1 | tail -2" \
     || warn "지문 채우기 실패 — node scripts/seal-secrets.js --apply --index-only 수동 재실행"
   # write 단계인 묶음만 잠근다(config/sealStage — read 단계 묶음은 이 명령이 건너뛴다). 멱등.

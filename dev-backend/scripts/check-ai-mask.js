@@ -2,8 +2,8 @@
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env'), quiet: true });
 const http = require('http');
 let bad = 0; const t = (n, ok, x = '') => { if (!ok) bad += 1; console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : String(x).slice(0, 300)); };
-const SECRETS = ['Sunny2024!', 'sk-abcdefghijklmnop1234', '4111 1111 1111 1111', '900101-1234567'];
-const TEXT = `와이파이 비밀번호: ${SECRETS[0]} 이고 키는 ${SECRETS[1]}, 카드 ${SECRETS[2]} 주민 ${SECRETS[3]} 입니다.`;
+const SECRETS = ['Sunny2024!', 'sk-abcdefghijklmnop1234', '4111 1111 1111 1111', '900101-1234567', '-----BEGIN PRIVATE KEY-----\nMIIabcDEF\n-----END PRIVATE KEY-----'];
+const TEXT = `와이파이 비밀번호: ${SECRETS[0]} 이고 키는 ${SECRETS[1]}, 카드 ${SECRETS[2]} 주민 ${SECRETS[3]} 입니다. ${SECRETS[4]} 끝`;
 const PLAIN = '2027-01-01 13:30 회의 · 합계 1 234 567 890 123 원 · 계좌 3333-01-1234567 · 데이터를 암호화해서 보관 · 비밀번호는 8자 이상 · https://planq.kr/s/0123456789abcdef4111111111111111?token=abc12345 · shipping 010-1234-5678';
 (async () => {
   let seen = ''; let reply = (b) => b.messages.at(-1).content;
@@ -21,7 +21,7 @@ const PLAIN = '2027-01-01 13:30 회의 · 합계 1 234 567 890 123 원 · 계좌
   const real = global.fetch; global.fetch = (u, o) => real(String(u).replace(/^https:\/\/api\.openai\.com/, base), o);
   const llm = require('../services/llm'); const S = require('../services/secretMask');
   require('../services/aiBudget').record = () => {};
-  const clean = (s) => SECRETS.every((v) => !s.includes(v)); const ctx = { platform: true };
+  const clean = (s) => SECRETS.every((v) => !s.includes(v) && !s.includes('MIIabcDEF')); const ctx = { platform: true };
   let r = await llm.callLLM({ purpose: 'generic', ctx, messages: [{ role: 'system', content: '요약' }, { role: 'user', content: TEXT }] });
   t('요약: 나간 본문에 없음', seen && clean(seen), seen); t('요약: 답에도 없음', clean(r.content)); t('가렸다고 알림', /가렸습니다/.test(seen));
   r = await llm.callLLM({ purpose: 'translation', ctx, messages: [{ role: 'system', content: '번역' }, { role: 'user', content: TEXT }] });

@@ -41,6 +41,7 @@
   // 알려진 키 접두사 — 값 자체가 곧 비밀
   function keyShapes() {
     return [
+      /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, // 개인키 덩어리(끝 줄이 잘렸으면 끝까지)
       /\bsk-[A-Za-z0-9_-]{16,}/g, // OpenAI 계열(sk-ant- 포함)
       /\bghp_[A-Za-z0-9]{20,}/g, // GitHub
       /\bAKIA[0-9A-Z]{12,}/g, // AWS access key

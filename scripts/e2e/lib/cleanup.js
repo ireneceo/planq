@@ -66,7 +66,10 @@ async function sweepCanaryLeftovers() {
     ({ sequelize } = require('/opt/planq/dev-backend/config/database'));
   } catch (e) { return row(1, `🔴 DB 연결 실패 — 잔여를 못 치운다: ${e.message}`); }
 
-  const like = CANARY_PREFIXES.map(() => 'name LIKE ?').join(' OR ');
+  // ★ 30분 안에 만든 것은 두고 간다(2027-01-01) — 시험 둘이 같이 돌면 먼저 끝난 쪽의 청소가 다른 쪽이 쓰는 중인 문서를 지워
+  //   «저장 0 · 서명자 0» 거짓 빨강이 됐다(밤 전체 검사 × signitems 실측). 남은 것은 다음 청소가 가져간다.
+  const OLD = 'created_at < UTC_TIMESTAMP() - INTERVAL 30 MINUTE';
+  const like = `(${CANARY_PREFIXES.map(() => 'name LIKE ?').join(' OR ')}) AND ${OLD}`;
   const args = CANARY_PREFIXES.map((p) => `${p}%`);
   let projects = 0, posts = 0;
   try {
@@ -81,7 +84,7 @@ async function sweepCanaryLeftovers() {
       ]) await sequelize.query(q, { replacements: [id] }).catch(() => null);
       projects += 1;
     }
-    const titleLike = CANARY_PREFIXES.map(() => 'title LIKE ?').join(' OR ');
+    const titleLike = `(${CANARY_PREFIXES.map(() => 'title LIKE ?').join(' OR ')}) AND ${OLD}`;
     const [po] = await sequelize.query(`SELECT id FROM posts WHERE ${titleLike}`, { replacements: args });
     for (const { id } of po) {
       for (const q of [

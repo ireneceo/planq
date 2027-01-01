@@ -22,10 +22,19 @@ async function idsByPhoneFragment(businessId, q) {
   return rows.filter((r) => digits(r.phone).includes(want)).map((r) => r.id);
 }
 
+/** 지문이 아직 안 채워진 행(첫 배포 직후·지문 채우기 실패)은 지문으로 못 찾는다 — 그 행만 풀어 견준다. 다 채워지면 0행이라 비용이 없다. */
+async function withoutIndex(Model, key, where, col, phone, attributes) {
+  const want = new Set(indexCandidates(key, phone));
+  const rows = await Model.findAll({ where: { ...where, [col]: { [Op.ne]: null }, [`${col}_bidx`]: null }, attributes: [...attributes, col], order: [['id', 'ASC']], limit: MAX });
+  return rows.filter((r) => r[col] && indexCandidates(key, r[col]).some((h) => want.has(h)));
+}
+
 /** 같은 번호의 고객 — 가장 오래된 한 명 */
 async function findClientByPhone(businessId, phone) {
   const { Client } = require('../models');
-  return Client.findOne({ where: { business_id: businessId, phone_bidx: { [Op.in]: indexCandidates('clients.phone', phone) } }, order: [['id', 'ASC']] });
+  const hit = await Client.findOne({ where: { business_id: businessId, phone_bidx: { [Op.in]: indexCandidates('clients.phone', phone) } }, order: [['id', 'ASC']] });
+  const [late] = await withoutIndex(Client, 'clients.phone', { business_id: businessId }, 'phone', phone, ['id']);
+  return late && (!hit || late.id < hit.id) ? Client.findByPk(late.id) : hit;
 }
 
 /** 담당자(휴대폰·전화)가 같은 번호인 고객 id 들 */
@@ -38,6 +47,7 @@ async function clientIdsByContactPhone(businessId, phone) {
     ] },
     attributes: ['client_id'], raw: true,
   });
+  for (const col of ['mobile', 'phone']) rows.push(...await withoutIndex(ClientContact, `client_contacts.${col}`, { business_id: businessId }, col, phone, ['id', 'client_id']));
   return [...new Set(rows.map((r) => Number(r.client_id)))];
 }
 

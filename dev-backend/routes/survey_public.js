@@ -5,6 +5,7 @@
 // ★ 모든 판정은 services/survey.js 한 곳(resolveSurveyToken·validateAnswers). 여기는 한도·입력·응답 모양만.
 // ★ 레이트리밋 주 키는 **토큰**이다(guest_common.guestLimiter) — 사무실·행사장 와이파이 50명이 한 IP 로 1분에
 //   제출하는 것은 정상이다. IP 는 느슨한 보조 한도(Fable 수정 6).
+const { Op: SqlOp } = require('sequelize');
 const express = require('express');
 const router = express.Router();
 const rateLimit = require('express-rate-limit');
@@ -99,7 +100,7 @@ router.post('/:token/responses', // audit-exempt: 응답 1건 원장은 q_record
         if (ctx.recipient) {
           const [n] = await SurveyRecipient.update(
             { status: 'responded', responded_at: new Date() },
-            { where: { id: ctx.recipient.id, responded_at: null, token_hash: require('../services/sealedAttrs').tokenCandidates('survey_recipients.token', req.params.token) }, transaction: t },
+            { where: { id: ctx.recipient.id, responded_at: null, token_hash: { [SqlOp.or]: [{ [SqlOp.in]: require('../services/sealedAttrs').tokenCandidates('survey_recipients.token', req.params.token) }, null] } }   /* null = 지문 채우기 전 행(위에서 이미 열쇠로 찾았다) */, transaction: t },
           );
           if (n !== 1) throw new survey.SurveyError('already_responded', 410);
         }

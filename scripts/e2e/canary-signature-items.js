@@ -116,8 +116,10 @@ async function run() {
       P(`[${tag}] ① 손으로 적은 서명 자리를 찾아 보여준다 · [다음] 은 잠김`,
         f1.box.painted && f1.btn.painted && f1.btn.mine && f1.nextDisabled && f1.box.overflowX <= 0,
         f1.box.found ? `"${f1.text}" · 버튼 ${f1.btn.w}×${f1.btn.h} 눌림=${f1.btn.mine} · 다음 잠김=${f1.nextDisabled} · 가로넘침 ${f1.box.overflowX}px` : '🔴 찾은 자리 상자가 없다');
+      // 고정 1.8초로는 문서 저장(PUT)이 늦은 날 거짓 빨강 — 저장 응답을 기다린 뒤 잰다
+      const put = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith(`/api/posts/${pid}`), { timeout: 20000 }).catch(() => null);
       await page.click('[data-testid="sign-spots-convert"]').catch(() => {});
-      await b.sleep(1800);
+      await put; await b.sleep(800);
       const f2 = await page.evaluate(`(() => ({
         spots: [...document.querySelectorAll('[data-testid^="sign-spot-"]')].filter((e) => /^sign-spot-\\d+$/.test(e.getAttribute('data-testid'))).map((e) => e.innerText.replace(/\\s+/g, ' ').slice(0, 400)),   // 2026-10-21 라벨이 칸 칩(서명 n칸·서명일) 앞에 붙었다 — 줄 전체를 본다
         nextDisabled: !!document.querySelector('[data-testid="sign-step-next"]')?.disabled,
