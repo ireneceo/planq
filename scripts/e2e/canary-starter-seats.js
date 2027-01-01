@@ -33,7 +33,10 @@ async function run() {
       e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(12, r.height / 2));
       return h && (e.contains(h) || h.contains(e)) && r.left >= -1 && r.right <= innerWidth + 1 ? 'ok' : `가림/넘침 ${Math.round(r.left)}~${Math.round(r.right)}/${innerWidth}`; }, s);
     const wide = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    const cta = async (plan) => { await page.waitForSelector(`[data-plan="${plan}"] button`, { timeout: 15000 }); await page.evaluate((p) => { const c = document.querySelector(`[data-plan="${p}"]`); const x = [...c.querySelectorAll('button')].pop(); x.scrollIntoView({ block: 'center' }); x.click(); }, plan); };
+    const cta = async (plan) => { await page.waitForSelector(`[data-plan="${plan}"] button`, { timeout: 40000 }); await page.evaluate((p) => { const c = document.querySelector(`[data-plan="${p}"]`); const x = [...c.querySelectorAll('button')].pop(); x.scrollIntoView({ block: 'center' }); x.click(); }, plan); };
+    // 서버가 바쁘면 0.5~2초로는 모자라 «안 됨» 헛빨강이 났다(2027-01-01 부하 12 에서 10건) — 나타날 때까지 기다린다
+    const until = (f, ...a) => page.waitForFunction(f, { timeout: 20000, polling: 200 }, ...a).catch(() => null);
+    const filled = (id) => until((x) => /39,000/.test(document.querySelector(`[data-testid="${x}"]`)?.innerText || ''), id);   // 요금제 목록이 늦게 오면 짧은 문구가 먼저 보인다
     const open = async (id) => {
       await page.evaluate(async (bid) => { const j = await (await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })).json(); await fetch('/api/auth/switch-workspace', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${j.data.token || j.data.accessToken}` }, body: JSON.stringify({ business_id: bid }) }); }, id);
       await b.setDeviceWorkspace(page, ownerId, id);
@@ -58,26 +61,26 @@ async function run() {
           await shot(`card-${lng}-${w}`);
           const FULL = ko ? /3명까지.*4명부터는 Basic.*5명까지 월 39,000원 · Cue 월 1,500회 · 음성 기록 월 15시간/ : /up to 3 people.*From 4 people.*5 members for .*39,000.*1,500 Cue actions and 15h of transcription/;
           const setQty = async (n) => { await page.evaluate((v) => { const i = document.querySelector('[data-testid="addon-request-member"]').parentElement.querySelector('input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, String(v)); i.dispatchEvent(new Event('input', { bubbles: true })); }, n); await b.sleep(300); return page.evaluate(() => ({ off: document.querySelector('[data-testid="addon-request-member"]').disabled, t: document.querySelector('[data-testid="addon-over-member"]')?.innerText || null, btn: !!document.querySelector('[data-testid="addon-see-basic"]') })); };
-          const q3 = await setQty(3); const vis3 = await seen('[data-testid="addon-over-member"]'); await shot(`over-${lng}-${w}`); const q2 = await setQty(2);
+          await setQty(3); await filled('addon-over-member'); const q3 = await setQty(3); const vis3 = await seen('[data-testid="addon-over-member"]'); await shot(`over-${lng}-${w}`); const q2 = await setQty(2);
           push(`3명 더 고르면 막음 ${at}`, q3.off && !!q3.t && FULL.test(q3.t.replace(/\s+/g, ' ')) && q3.btn && vis3 === 'ok' && !q2.off && !q2.t, { q3, vis3, q2 });
           await page.evaluate(() => window.dispatchEvent(new CustomEvent('planq:limit-reached', { detail: { code: 'members_quota_exceeded', limit: 1, current: 1 } })));
-          await b.sleep(1800); const hint = await text('[data-testid="limit-addon-hint"]');
+          await page.waitForSelector('[data-testid="limit-addon-hint"]', { timeout: 20000 }).catch(() => null); await b.sleep(600); const hint = await text('[data-testid="limit-addon-hint"]');
           push(`멤버 한도 창 ${at}`, !!hint && /6,900/.test(hint) && /150/.test(hint) && (await seen('[data-testid="limit-addon-hint"]')) === 'ok', hint || '미측정'); await shot(`limit-${lng}-${w}`);
-          await open(ids.s3); await page.waitForSelector('[data-testid="addon-over-member"]', { timeout: 15000 }).catch(() => null);
+          await open(ids.s3); await filled('addon-over-member');
           const full = await page.evaluate(() => { const e = document.querySelector('[data-testid="addon-over-member"]'); return e ? { t: e.innerText, inputs: e.parentElement.querySelectorAll('input,button').length } : null; });
           push(`2명 다 삼 ${at}`, !!full && FULL.test(full.t) && full.inputs === 1 && (await seen('[data-testid="addon-over-member"]')) === 'ok', full || '미측정'); await shot(`full-${lng}-${w}`);
           await page.evaluate(() => document.querySelector('[data-testid="addon-see-basic"]')?.click()); await b.sleep(1200);
           const went = await page.evaluate(() => { const c = document.querySelector('[data-plan="basic"]'); const r = document.activeElement.getBoundingClientRect(); return { onBasic: c.contains(document.activeElement), inView: r.top >= 0 && r.bottom <= innerHeight, bill: !!document.querySelector('#pay-due') }; });
           push(`Basic 보기 ${at}`, went.onBasic && went.inView && !went.bill, went);
-          await page.evaluate(() => window.dispatchEvent(new CustomEvent('planq:limit-reached', { detail: { code: 'members_quota_exceeded', limit: 3, current: 3 } }))); await b.sleep(1800);
+          await page.evaluate(() => window.dispatchEvent(new CustomEvent('planq:limit-reached', { detail: { code: 'members_quota_exceeded', limit: 3, current: 3 } }))); await filled('limit-addon-hint'); await b.sleep(600);
           const dlg = await page.evaluate(() => { const h = document.querySelector('[data-testid="limit-addon-hint"]'); const d = h?.closest('[role="dialog"]'); return d ? { hint: h.innerText, all: d.innerText.replace(/\s+/g, ' ') } : null; });
           push(`한도 창 다 참 ${at}`, !!dlg && FULL.test(dlg.hint) && (ko ? /Basic 요금제 보기/ : /See the Basic plan/).test(dlg.all) && !/1명씩|one at a time/.test(dlg.all), dlg || '미측정'); await shot(`limitfull-${lng}-${w}`); await open(ids.s3);
           await cta('basic'); await page.waitForSelector('[data-testid="plan-change-note"]', { timeout: 10000 }).catch(() => null); await b.sleep(500);
           const upN = await text('[data-testid="plan-change-note"]');
           push(`올리기 안내 ${at}`, !!upN && (ko ? /환불되거나/ : /not refunded/).test(upN) && (await seen('[data-testid="plan-change-note"]')) === 'ok', upN || '미측정'); await shot(`up-${lng}-${w}`);
           await open(ids.s3); await page.waitForSelector('[data-testid="plan-change-cancel"]', { timeout: 10000 }).catch(() => null); const cs = await seen('[data-testid="plan-change-cancel"]');
-          await shot(`cancel-${lng}-${w}`); await page.evaluate(() => document.querySelector('[data-testid="plan-change-cancel"]')?.click()); await b.sleep(500);
-          await page.evaluate((x) => [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === x && e.getClientRects().length)?.click(), ko ? '청구서 취소하기' : 'Cancel the bill'); await b.sleep(2000);
+          await shot(`cancel-${lng}-${w}`); await page.evaluate(() => document.querySelector('[data-testid="plan-change-cancel"]')?.click()); await until((x) => [...document.querySelectorAll('button')].some((e) => e.textContent.trim() === x && e.getClientRects().length), ko ? '청구서 취소하기' : 'Cancel the bill');
+          await page.evaluate((x) => [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === x && e.getClientRects().length)?.click(), ko ? '청구서 취소하기' : 'Cancel the bill'); await until(() => !document.querySelector('#pay-due'));
           const left = await page.evaluate(() => !!document.querySelector('#pay-due')); push(`바꾸지 않기 ${at}`, cs === 'ok' && !left, `단추 ${cs} · 청구 남음 ${left} · 429 ${n429}`);
           for (const [k, re, dis] of [['b3', /23,700/, false], ['b4', ko ? /1명 줄인/ : /remove 1/, true], ['p12', /4,900.*73,300/, false]]) {
             await open(ids[k]); await cta(k === 'p12' ? 'basic' : 'starter'); await page.waitForSelector('[data-testid="plan-change-note"]', { timeout: 10000 }).catch(() => null); await b.sleep(500);
