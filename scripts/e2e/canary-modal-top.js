@@ -120,6 +120,9 @@ async function run() {
   const results = [];
   let earlyReturn = false;
   const { browser, page } = await b.launch();
+  // 화면이 죽으면 ErrorBoundary 가 여기로 보고한다 — 검사는 초록인데 오류만 쌓이는 일을 막는다
+  const crashes = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/api/client-errors')) crashes.push((r.postData() || '').slice(0, 160)); });
   try {
     await b.login(page);
     await b.goto(page, '/tasks', { keepAttnNotice: true });
@@ -231,8 +234,12 @@ async function run() {
           return cs.position === 'fixed' && Number.isFinite(z) && z > 0 && z < 1100;
         }).sort((a, x) => parseInt(getComputedStyle(a).zIndex, 10) - parseInt(getComputedStyle(x).zIndex, 10))[0];
         if (!layer) return { why: '층 조상 미발견', before };
-        layer.appendChild(bd);
-        const after = inModalLayer(document.elementFromPoint(px, py));
+        // React 가 그린 노드다 — 잰 뒤 반드시 제자리로. 안 돌리면 다음 폭(1440→900)에서 근무 블록이 다시 그려질 때
+        //   body.removeChild 가 터져 화면이 죽고 client-crash 가 쌓였다(12-19~01-01 거의 매일 · 제품 결함 아님)
+        const home = bd.parentNode, next = bd.nextSibling;
+        let after;
+        try { layer.appendChild(bd); after = inModalLayer(document.elementFromPoint(px, py)); }
+        finally { home.insertBefore(bd, next); }
         return { before, after, point: [px, py], layerZ: getComputedStyle(layer).zIndex, panelW: Math.round(pr.width) };
       });
       raw.push({
@@ -246,6 +253,7 @@ async function run() {
 
       if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/modal-${vp.w}.png` });
     }
+    raw.push({ name: '화면 오류 보고 0', ok: crashes.length === 0, msg: crashes.length ? `${crashes.length}건 — ${crashes[0]}` : '오류 보고 없음' });
   } finally {
     // ─── 원복 — 남의 데이터를 바꿔 놓고 끝내지 않는다 ───
     //   ★ `undo-auto-clock-in` 은 **이벤트가 자동 출근 하나뿐일 때만** 통한다. 오늘 다른 이벤트가
