@@ -76,6 +76,9 @@ const seen = (page, sel) => page.evaluate((s) => {
   return { found: true, w: Math.round(r.width), h: Math.round(r.height), visible: !!hit && (hit === el || el.contains(hit)), text: el.textContent.trim().slice(0, 120) };
 }, sel);
 
+/** 서버가 바쁘면 목록이 12초 넘게 «불러오는 중» 이다(2027-01-01 헛빨강) — 고정 시간 대신 나타날 때까지(최대 30초), 안 나오면 그대로 빨강 */
+const seenSoon = async (page, sel) => { let r = null; for (let i = 0; i < 60; i++) { r = await seen(page, sel); if (r.found && r.visible) break; await b.sleep(500); } return r; };
+
 const SHOT_DIR = process.env.E2E_SHOT_DIR || null;
 const shot = (page, name) => (SHOT_DIR ? page.screenshot({ path: `${SHOT_DIR}/${name}.png` }) : null);
 
@@ -116,7 +119,7 @@ async function runFix(browser, vp, ctx) {
     // 상세 카드 — 시작일 지남 → [시작일 미루기]
     const page = await open(browser, vp, 'owner', `/projects/p/${projectId}?tab=tasks`);
     let band = null;
-    for (let i = 0; i < 15 && !(band && band.found); i++) { band = await seen(page, '[data-testid=baton-slip-band] button'); if (!band.found) await b.sleep(700); }
+    for (let i = 0; i < 50 && !(band && band.found); i++) { band = await seen(page, '[data-testid=baton-slip-band] button'); if (!band.found) await b.sleep(700); }
     out(band.found && band.visible && /순서 어긋남 \d+건/.test(band.text), `${tag} 프로젝트 띠 ${JSON.stringify(band)}`);
     await page.evaluate(() => document.querySelector('[data-testid=baton-slip-band] button')?.click());
     await b.sleep(400);
@@ -157,7 +160,7 @@ async function runFix(browser, vp, ctx) {
     await page.close();
     // 다음 담당자의 확인할 일
     const inbox = await open(browser, vp, 'member2', '/inbox');
-    for (let i = 0; i < 20 && !(await inbox.evaluate((t) => document.body.innerText.includes(t), `카나리 ${tag} 끝나면`)); i++) await b.sleep(700);
+    for (let i = 0; i < 60 && !(await inbox.evaluate((t) => !!document.body?.innerText.includes(t), `카나리 ${tag} 끝나면`)); i++) await b.sleep(700);
     const hit = await inbox.evaluate((t) => { const el = [...document.querySelectorAll('*')].filter((e) => e.children.length === 0 && e.textContent.includes(t)).pop(); if (!el) return null; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); const h = document.elementFromPoint(r.left + 5, r.top + r.height / 2); return { vis: !!h && (h === el || el.contains(h) || h.contains(el)), body: document.body.innerText.includes('시작 가능 — 앞 업무 끝남') }; }, `카나리 ${tag} 끝나면`);
     out(hit && hit.vis && hit.body, `${tag} 다음 담당 확인할 일에 «시작 가능» ${JSON.stringify(hit)}`);
     // 안내가 잘리지 않는다(12-22 폰에서 «누가 · 업무 · 시작일» 과 마감 딱지 끝이 잘렸다)
@@ -240,12 +243,12 @@ async function checkLongFlow(browser, id) {
         localStorage.setItem('i18nextLng', l);
       }, lang);
       await page.goto(`${BASE}/tasks?task=${id}`, { waitUntil: 'domcontentloaded' });
-      const wait4 = async () => { for (let i = 0; i < 30 && (await page.$$('[data-testid=baton-flow-title]')).length !== 4; i++) await b.sleep(500); };
+      const wait4 = async () => { for (let i = 0; i < 90 && (await page.$$('[data-testid=baton-flow-title]')).length !== 4; i++) await b.sleep(500); };
       await wait4();
       // 시험 계정 하나로 연달아 열어 요청 한도(분당)에 걸렸을 때만 한 번 더 — 다른 까닭이면 그대로 빨강
       if (limited && !(await page.$('[data-testid=baton-flow]'))) { console.log(`${vp.name} 429 ${limited}번 — 1분 뒤 다시`); await b.sleep(61000); await page.reload({ waitUntil: 'domcontentloaded' }); await wait4(); }
       await b.sleep(800);
-      if (!(await page.$('[data-testid=baton-flow]'))) { out(false, `${vp.name} ${lang} 긴 사슬 못 띄움(429 ${limited}번) ${page.url().replace(BASE, '')} ${await page.evaluate(() => document.body.innerText.slice(0, 100))}`); await shot(page, `flow-${vp.name}-${lang}-none`); continue; }
+      if (!(await page.$('[data-testid=baton-flow]'))) { out(false, `${vp.name} ${lang} 긴 사슬 못 띄움(429 ${limited}번) ${page.url().replace(BASE, '')} ${await page.evaluate(() => (document.body?.innerText || '(빈 화면)').slice(0, 100))}`); await shot(page, `flow-${vp.name}-${lang}-none`); continue; }
       const own = (await flowRead(page, 0)).w;
       for (const w of [0, 300, 419, 460, 520].filter((n) => n < own)) {
         const r = await flowRead(page, w);
@@ -273,7 +276,7 @@ async function run() {
       // ① 알림 주소로 상세
       const page = await open(browser, vp, 'owner', `/tasks?task=${B_ID}&baton_from=${fx.A}`);
       let flow = null;
-      for (let i = 0; i < 15 && !(flow && flow.found); i++) { flow = await seen(page, '[data-testid=baton-flow]'); if (!flow.found) await b.sleep(800); }
+      for (let i = 0; i < 50 && !(flow && flow.found); i++) { flow = await seen(page, '[data-testid=baton-flow]'); if (!flow.found) await b.sleep(800); }
       out(flow && flow.found, `${tag} 흐름 줄 있음`);
       const banner = await seen(page, '[data-testid=baton-banner]');
       out(banner.found && banner.visible && /끝냈습니다/.test(banner.text), `${tag} 띠 보임 ${JSON.stringify(banner)}`);
@@ -315,10 +318,10 @@ async function run() {
         if (sbox) { await sbox.click({ clickCount: 3 }); await sbox.type(word); await b.sleep(1500); }
       };
       await search('이어지는 업무 ②');
-      const chipVis = await seen(list, '[data-testid=baton-chip-ready]');
+      const chipVis = await seenSoon(list, '[data-testid=baton-chip-ready]');
       out(chipVis.visible, `${tag} 목록 «시작 가능» 칩 보임 ${JSON.stringify(chipVis)}`);
       await search('순서 어긋남 예시');
-      const slipChip = await seen(list, '[data-testid=baton-chip-slip]');
+      const slipChip = await seenSoon(list, '[data-testid=baton-chip-slip]');
       out(slipChip.visible && /순서 어긋남· .+/.test(slipChip.text), `${tag} 어긋남 칩에 까닭 ${JSON.stringify(slipChip)}`);
       await shot(list, `baton-list-${tag}`);
       await list.close();
