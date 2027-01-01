@@ -45,7 +45,7 @@ const ok = (name, c, extra = '') => { n += 1; if (!c) bad += 1; console.log(`${c
   const back = (state, q = {}, ck) => call('GET', `/api/cloud/callback/gdrive?${new URLSearchParams({ state, ...q })}`, null, null, ck ? { cookie: ck } : {});
   const F1 = `${MARK}_file_one_aaaaa`; const F2 = `${MARK}_file_two_bbbbb`;
 
-  let made = null; let prev = null;
+  let made = null; let prev = null; let seeded = [];
   const rowSnap = async () => JSON.stringify(await BusinessCloudToken.findAll({ where: { provider: 'gdrive' }, raw: true, order: [['id', 'ASC']],
     attributes: { exclude: ['access_token', 'expires_at', 'updated_at'] } }));   // 구글 토큰이 저절로 갱신되면 이 셋은 바뀌는 것이 맞다
   try {
@@ -155,9 +155,59 @@ const ok = (name, c, extra = '') => { n += 1; if (!c) bad += 1; console.log(`${c
     const li = await imp2.listImportable(fake(pages), { root_folder_id: 'rootX' }, {});
     ok('목록 = 사본 2·폴더 1 빠지고 골라 연 것 2 (둘째 쪽까지 넘겨 찾음)', li.files.map((f) => f.id).join() === 'mine,shared' && !('parents' in li.files[0]), li);
     ok('대조군 — 거르지 않으면 첫 쪽이 전부 사본·폴더', (await gdrive.listDriveFiles(fake(pages), {})).files.length === 3);
+    // ── 회사 Drive 를 누가 어디까지 (2027-01-01 · D159 · services/driveAccess) ──
+    //   가짜 구글: 아래 문서들이 회사 계정에 다 있다 — 권한을 가르는 것은 PlanQ 뿐이다.
+    const member2 = await login('member2@test.planq.kr');
+    const idOf = async (email) => (await require('../models').User.findOne({ where: { email } })).id;
+    const ownerId = await idOf('owner@test.planq.kr'); const memberId = await idOf('member1@test.planq.kr'); const member2Id = await idOf('member2@test.planq.kr');
+    const D = (k) => `${MARK}_doc_${k}_zzzzzz`;
+    const GDOC = Buffer.from(JSON.stringify({ doc_id: D('secret'), url: `https://docs.google.com/document/d/${D('secret')}/edit` }));
+    const docs = { open: {}, secret: {}, conf: {}, granted: {}, mine: {}, planq: {}, none: {}, link: { name: `${MARK}-link.gdoc`, size: String(GDOC.length) }, cut: { mimeType: 'application/vnd.google-apps.shortcut', shortcutDetails: { targetId: D('secret') } } };
+    const metas = Object.fromEntries(Object.entries(docs).map(([k, v]) => [D(k), { id: D(k), name: `${MARK}-${k}.txt`, mimeType: 'text/plain', size: '40', ...v }]));
+    metas[D('secret')].mimeType = 'application/vnd.google-apps.document'; metas[D('secret')].name = `${MARK}-secret`;
+    const read = [];   // 회사 토큰으로 내용을 읽은 문서
+    const company = { files: {
+      list: async (a) => ({ data: { files: a.q.includes(`mimeType='${DIR}'`) ? [] : Object.values(metas).filter((m) => m.id !== D('planq')) } }),
+      get: async (a) => { if (a.alt === 'media') { read.push(a.fileId); return { data: Readable.from([a.fileId === D('link') ? GDOC : Buffer.from(`${MARK}-${a.fileId}`)]) }; } if (!metas[a.fileId]) throw new Error('File not found'); return { data: metas[a.fileId] }; },
+      export: async (a) => { read.push(a.fileId); return { data: Readable.from([Buffer.from(`${MARK}-${a.fileId}-export`)]) }; },
+    } };
+    const { google } = require('googleapis'); const realG = google.drive; google.drive = () => company;
+    gdrive.getAuthClient = async () => ({ credentials: {}, getAccessToken: async () => ({ token: 'company-token' }) });
+    const hidden = await Project.findAll({ where: { business_id: WS } });
+    const { getUserScope } = require('../middleware/access_scope');
+    const ms = await getUserScope(memberId, WS); const other = hidden.find((p) => !ms.projectMemberIds.includes(p.id));
+    const mk = (k, x) => File.create({ business_id: WS, uploader_id: ownerId, file_name: `${MARK}-${k}.txt`, file_path: `/tmp/${MARK}-${k}`, file_size: 1, mime_type: 'text/plain', storage_provider: 'planq', origin_provider: 'gdrive', external_id: D(k), visibility: 'L3', vlevel: 'L3', security_level: 'general', ...x });
+    seeded = [await mk('open', {}), await mk('secret', { visibility: 'L1', vlevel: 'L1' }), await mk('conf', { security_level: 'confidential' }), await mk('granted', { visibility: 'L2', vlevel: 'L2', project_id: other.id }), await mk('mine', { uploader_id: memberId, visibility: 'L1', vlevel: 'L1' }), await mk('link', {}), await mk('cut', {})];
+    const tk = (t) => call('GET', `/api/drive/picker-token?business_id=${WS}&scope=workspace`, t);
+    const t1 = await tk(member);
+    ok('고르기 토큰 — 일반 팀원 403 · 토큰 글자 없음', t1.s === 403 && !t1.t.includes('company-token'), t1);
+    ok('대조군 — 대표 200', (await tk(owner)).j?.data?.access_token === 'company-token');
+    ok('고객 403', (await tk(client)).s === 403);
+    const realFind = BusinessCloudToken.findOne;
+    BusinessCloudToken.findOne = async () => ({ id: -1, business_id: WS, connected_by: member2Id, account_email: connEmail, root_folder_id: 'r' });
+    ok('연결한 사람(일반 팀원) 200 · 같은 연결의 다른 팀원은 403', (await tk(member2)).j?.data?.access_token === 'company-token' && (await tk(member)).s === 403);
+    BusinessCloudToken.findOne = realFind;
+    ok('연결한 사람이 아니면 그 팀원도 403', (await tk(member2)).s === 403);
+    const { BusinessMember } = require('../models');
+    await BusinessMember.update({ role: 'admin' }, { where: { business_id: WS, user_id: member2Id } });
+    try { ok('관리자 200', (await tk(member2)).s === 200); } finally { await BusinessMember.update({ role: 'member' }, { where: { business_id: WS, user_id: member2Id } }); }
+
+    const ls = async (t) => (await call('GET', `/api/drive/files?business_id=${WS}&scope=workspace`, t)).j.data;
+    const lm = await ls(member); const lo = await ls(owner); const keys = (l) => l.files.map((f) => f.id.split('_doc_')[1].replace('_zzzzzz', '')).sort().join();
+    ok('목록 — 팀원은 PlanQ 에서 보는 것만(나만 보기·보안등급·남의 프로젝트·흔적 없는 파일 이름 안 나옴)', keys(lm) === 'cut,link,open' && lm.can_browse === false, keys(lm));
+    ok('대조군 — 대표 목록은 전부', lo.files.length === 8 && lo.can_browse === true, keys(lo));
+    const raw = (t, k, x = {}) => call('POST', '/api/drive/import', t, { business_id: WS, scope: 'workspace', file_id: D(k), vlevel: 'L1', ...x });
+    const no = {}; for (const k of ['secret', 'conf', 'granted', 'mine', 'none', 'planq']) { const r = await raw(member, k); no[k] = `${r.s} ${r.j?.message}`; }
+    ok('file_id 직접 넣기 — 여섯 가지 다 같은 404 · 내용 읽기 0', Object.values(no).every((v) => v === '404 drive_file_unavailable') && read.length === 0, { no, read });
+    const gone = await raw(member, 'no_such'); ok('없는 파일도 같은 답(있는지 안 알려 줌)', `${gone.s} ${gone.j.message}` === '404 drive_file_unavailable', gone.j);
+    const good = await raw(member, 'open'); ok('볼 수 있는 파일은 팀원도 가져온다', good.s === 200 && read.includes(D('open')), good.j);
+    read.length = 0; const c1 = await raw(member, 'cut'); const c2 = await raw(member, 'link');
+    ok('바로가기·.gdoc 링크로 남의 문서를 못 연다', c1.s === 415 && c2.s === 200 && /\.gdoc$/.test(c2.j.data.file_name) && !read.includes(D('secret')), { c1: c1.j, c2: c2.j, read });
+    const c3 = await raw(owner, 'link', { vlevel: undefined }); ok('대조군 — 대표는 링크가 가리키는 문서를 가져온다', c3.s === 200 && /\.docx$/.test(c3.j.data.file_name) && read.includes(D('secret')), c3.j);
+    google.drive = realG; gdrive.getAuthClient = realAuth;
     ok('연결 행은 한 글자도 안 바뀜', before === await rowSnap());
   } catch (e) { bad += 1; console.error(e); } finally {
-    const files = await File.findAll({ where: { business_id: WS, external_id: [F1, F2] } });
+    const files = await File.findAll({ where: { business_id: WS, external_id: { [require('sequelize').Op.like]: `${MARK}%` } } });
     // 본문 색인이 뒤에서 돈다 — 끝나길 잠깐 기다렸다가 색인 행부터 지운다(FK)
     await new Promise((r) => { setTimeout(r, 3000); });
     const { KbDocument, KbChunk } = require('../models');

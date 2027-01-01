@@ -34,8 +34,11 @@ async function planqFolderIds(drive, key, now = Date.now()) {
   return ids;
 }
 
-/** @param token 워크스페이스 Drive 연결 행(BusinessCloudToken) */
-async function listImportable(drive, token, { q, pageToken } = {}) {
+/**
+ * @param token 워크스페이스 Drive 연결 행(BusinessCloudToken)
+ * @param opts.usable 일반 팀원이면 services/driveAccess 의 술어 — PlanQ 에서 못 보는 파일은 이름도 내지 않는다. null = 전체.
+ */
+async function listImportable(drive, token, { q, pageToken, usable = null } = {}) {
   const page = (t) => gdrive.listDriveFiles(drive, { q, pageToken: t, pageSize: 1000 });
   // 첫 쪽은 폴더 목록과 같이 받는다
   const [ids, first] = await Promise.all([planqFolderIds(drive, token && token.id ? `t${token.id}` : null), page(pageToken)]);
@@ -46,8 +49,10 @@ async function listImportable(drive, token, { q, pageToken } = {}) {
   for (let i = 0; i < FILE_PAGES; i += 1) {
     const out = i === 0 ? first : await page(next);
     // 폴더 자체는 가져올 수 없다 — PlanQ 폴더가 목록에 줄로 서지 않게 같이 뺀다
-    for (const f of out.files) {
-      if (ours(f) || f.mime_type === 'application/vnd.google-apps.folder') continue;
+    const rest = out.files.filter((f) => !ours(f) && f.mime_type !== 'application/vnd.google-apps.folder');
+    const ok = usable ? await usable(rest.map((f) => f.id)) : null;
+    for (const f of rest) {
+      if (ok && !ok.has(f.id)) continue;
       const { parents, ...row } = f;
       files.push(row);
     }

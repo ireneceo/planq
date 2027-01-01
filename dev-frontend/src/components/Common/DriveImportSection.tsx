@@ -29,7 +29,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import HighlightText from './HighlightText';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../../contexts/AuthContext';
+import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import { openGoogleDrivePicker, pickerConfigured } from '../../utils/googlePicker';
 import { canUseEmbeddedPicker, useDrivePickWindow } from '../../hooks/useDrivePickWindow';
 import DrivePickWaiting from './DrivePickWaiting';
@@ -82,7 +82,13 @@ const DriveImportSection: React.FC<Props> = ({
   const [error, setError] = useState<string | null>(null);
   const [doneIds, setDoneIds] = useState<Set<string>>(new Set());
   const [note, setNote] = useState<string | null>(null);
-  const [embedded] = useState(() => canUseEmbeddedPicker() && pickerConfigured());
+  const [embeddable] = useState(() => canUseEmbeddedPicker() && pickerConfigured());
+  // 회사 Drive 전체에서 고르기 = 연결한 사람·대표·관리자만(D159). 정본은 서버(can_browse) — 답이 오기 전에는 역할로 짐작한다.
+  //   일반 팀원은 화면 안 창(회사 토큰) 대신 새 창에서 **자기 구글 계정**으로 고른다.
+  const { user } = useAuth();
+  const [canBrowse, setCanBrowse] = useState<boolean | null>(null);
+  const ownAccount = !personal && !(canBrowse ?? ['owner', 'admin'].includes(String(user?.business_role)));
+  const embedded = embeddable && !ownAccount;
   const [touch] = useState(isTouchPrimary);
   // 고르기 시간이 지남 — 큰 버튼이 «다시 고르기» 가 되고, 한 번 누르면 새 창이 바로 다시 열린다(컴퓨터 크롬도).
   const [expired, setExpired] = useState(false);
@@ -101,6 +107,7 @@ const DriveImportSection: React.FC<Props> = ({
       const j = await r.json();
       setConnected(!!j?.data?.connected);
       setBroken(/_reconnect$/.test(String(j?.data?.reason)));
+      if (typeof j?.data?.can_browse === 'boolean') setCanBrowse(j.data.can_browse);
       setFiles(j?.data?.files || []);
       setShownQ(keyword);
     } catch {
@@ -180,6 +187,8 @@ const DriveImportSection: React.FC<Props> = ({
     setError(null);
     try {
       const r = await apiFetch(`/api/drive/picker-token?business_id=${businessId}&scope=${scope}`);
+      // 열어 둔 사이 권한이 바뀜 — 새 창은 누른 순간에만 열 수 있어, 바뀐 버튼을 다시 누르게 말한다.
+      if (r.status === 403) { setCanBrowse(false); setError(t('attach.drive.browseForbidden') as string); return; }
       if (!r.ok) { setError(t('attach.drive.pickerFailed') as string); return; }
       const j = await r.json().catch(() => ({}));
       if (!j?.data?.connected) {
@@ -277,6 +286,10 @@ const DriveImportSection: React.FC<Props> = ({
                   {t('attach.drive.pickInWindow') as string}
                 </WindowLink>
               )}
+              {/* 고른 뒤에야 «프로젝트에 못 넣습니다» 를 만나지 않게 — 누르기 전에 말한다. 연결한 사람인지는 서버 답이 와야 안다. */}
+              {ownAccount && canBrowse === false && win.phase === 'idle' && (
+                <Hint data-testid="attach-drive-own">{t(projectId ? 'attach.drive.ownHintProject' : 'attach.drive.ownHint') as string}</Hint>
+              )}
               <DrivePickWaiting phase={win.phase} onCode={win.submitCode} onCancel={win.cancel} />
               {note && <Hint role="status">{note}</Hint>}
               <SearchInput
@@ -287,7 +300,7 @@ const DriveImportSection: React.FC<Props> = ({
               />
               {loading && <Hint>{t('attach.drive.loading') as string}</Hint>}
               {!loading && files.length === 0 && (
-                <Hint>{t('attach.drive.empty') as string}</Hint>
+                <Hint>{t(ownAccount ? 'attach.drive.emptyOwn' : 'attach.drive.empty') as string}</Hint>
               )}
               <List>
                 {files.map(f => {

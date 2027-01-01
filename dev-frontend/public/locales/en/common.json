@@ -1126,7 +1126,11 @@
       "pickOtherNote": "You chose from a different Google account ({{email}}) than Company Drive, so the file is visible only to you in Files.",
       "pickerClose": "Close Google window",
       "pickAlt": "On a phone you can also tap “Choose photos or files” (Upload in Q file) and choose Google Drive in the Files app (the Google Drive app must be installed).",
-      "pickNothing": "No files came back from the Google window. Tap again and choose a file."
+      "pickNothing": "No files came back from the Google window. Tap again and choose a file.",
+      "ownHint": "You'll choose with your own Google account. The file is added to Files, visible only to you.",
+      "ownHintProject": "A file chosen with your own Google account can't go straight into a project. Download it and upload it here, or ask an owner, an admin or the person who connected Company Drive to add it.",
+      "emptyOwn": "The list shows only Company Drive files you can already see in PlanQ. To choose from your own Google Drive, use Browse Drive above.",
+      "browseForbidden": "Only an owner, an admin or the person who connected Company Drive can browse all of it. Click Browse Drive again to choose with your own Google account."
     },
     "typeFolder": "Folder",
     "folderCount": "{{count}}",

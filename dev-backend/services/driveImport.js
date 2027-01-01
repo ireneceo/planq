@@ -136,9 +136,11 @@ async function getTargetMeta(drive, id) {
  *   → 원본을 이 앱이 못 보면(drive.file 권한은 Picker 로 고른 파일만 보인다) 링크 파일 그대로 들인다 —
  *     PlanQ 에서 열면 그 문서(docs.google.com)로 열린다(파일함 /shortcut · 첨부와 같은 동작). 거절하지 않는다.
  *   Drive 자체 바로가기(mimeType shortcut)도 같은 길로 원본을 찾는다 — 못 찾으면 그때만 거절한다(들일 바이트가 없다).
+ * @param canUse 회사 연결 토큰으로 읽는 일반 팀원이면 «이 Drive 파일을 써도 되나»(services/driveAccess). 안 되면 «못 여는 원본» 과 같은 답.
+ *   링크 파일은 누구나 만들 수 있어, 안 보면 그 안에 적은 문서 번호로 회사 Drive 의 아무 문서나 내용이 나온다.
  * @returns {{target?:object, linkOnly?:boolean, reason?:string}} 빈 객체 = 바로가기 아님(보통 판정으로)
  */
-async function resolveGoogleShortcut(drive, meta) {
+async function resolveGoogleShortcut(drive, meta, canUse = null) {
   if (!meta || !meta.id || !drive) return {};
   const mime = String(meta.mimeType || '');
   if (mime === DRIVE_SHORTCUT_MIME) {
@@ -149,7 +151,7 @@ async function resolveGoogleShortcut(drive, meta) {
         targetId = g.data && g.data.shortcutDetails && g.data.shortcutDetails.targetId;
       } catch { /* 아래에서 거절 */ }
     }
-    const target = targetId ? await getTargetMeta(drive, targetId) : null;
+    const target = targetId && (!canUse || await canUse(targetId)) ? await getTargetMeta(drive, targetId) : null;
     if (!target || String(target.mimeType || '') === DRIVE_SHORTCUT_MIME) return { reason: 'google_shortcut_unreachable' };
     return { target };
   }
@@ -159,7 +161,7 @@ async function resolveGoogleShortcut(drive, meta) {
   const buf = await readSmall(drive, meta.id, gs.MAX_BYTES);
   const parsed = buf ? gs.parseShortcut(buf, meta.name) : null;
   if (!parsed) return {};   // 바로가기 모양이 아니다 — 보통 판정(확장자)으로
-  const target = await getTargetMeta(drive, parsed.docId);
+  const target = !canUse || await canUse(parsed.docId) ? await getTargetMeta(drive, parsed.docId) : null;
   if (target && exportSpecFor(target.mimeType)) return { target };
   return { linkOnly: true };
 }
@@ -168,7 +170,7 @@ async function resolveGoogleShortcut(drive, meta) {
  * Drive 파일 하나를 PlanQ 로 들인다.
  * @param ctx { drive, businessId, uploaderId }
  * @param meta Drive files.get 응답 (id·name·mimeType·size·webViewLink·md5Checksum)
- * @param opts { folderId, projectId, visibility, matchPlacement }
+ * @param opts { folderId, projectId, visibility, matchPlacement, canUse(바로가기 원본 판정 — resolveGoogleShortcut) }
  * @returns {{ ok:boolean, reason?:string, blocked?:boolean, file?:object }}
  *   blocked=true → 저장공간이 찼다. 배치라면 그 자리에서 멈춰야 한다.
  */
@@ -184,7 +186,7 @@ async function importDriveFile(ctx, meta, opts = {}) {
   //   한 번만 따라간다(_shortcutResolved) — 바로가기가 바로가기를 가리켜도 돌지 않는다.
   let eligible = null;
   if (!opts._shortcutResolved) {
-    const sc = await resolveGoogleShortcut(drive, meta);
+    const sc = await resolveGoogleShortcut(drive, meta, opts.canUse);
     if (sc.target) return importDriveFile(ctx, sc.target, { ...opts, _shortcutResolved: true });
     if (sc.reason) return { ok: false, reason: sc.reason };
     if (sc.linkOnly) eligible = { ok: true };

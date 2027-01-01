@@ -24,6 +24,7 @@ const { importDriveFile } = require('../services/driveImport');
 const { logAudit } = require('../services/auditService');
 const driveImportList = require('../services/driveImportList');
 const drivePick = require('../services/drivePick');
+const { companyDriveAccess } = require('../services/driveAccess');
 const { cookieSecure } = require('../services/authTokens');
 
 // external_connections 의 같은 이름 헬퍼와 **같은 술어**여야 한다.
@@ -45,12 +46,13 @@ async function connectionDead(auth) {
 /**
  * 요청의 scope 로 Drive 클라이언트를 만든다. 목록과 가져오기가 **같은 함수**를 부른다 —
  * 두 곳이 갈라지면 "목록엔 보이는데 가져오면 없다" 가 된다.
- * @returns {{ ok:true, drive, auth, scope, label } | { ok:false, code, status }}
+ * @param opts.needFull 회사 Drive 전체를 여는 일(고르기 토큰)이면 true — 일반 팀원은 403. 구글을 부르기 전에 막는다.
+ * @returns {{ ok:true, drive, auth, scope, label, access } | { ok:false, code, status }}
  *
  * ★ `auth` 도 같이 돌려준다 — Picker 토큰 라우트가 **이 함수를 그대로** 부르게 하기 위해서다.
  *   토큰 발급이 자기만의 연결 판정을 갖게 두면 "목록은 막히는데 Picker 는 열린다" 가 된다.
  */
-async function resolveDrive(req, bizId, scope) {
+async function resolveDrive(req, bizId, scope, { needFull = false } = {}) {
   if (scope === 'personal') {
     const conn = await ExternalConnection.findOne({
       where: {
@@ -70,6 +72,8 @@ async function resolveDrive(req, bizId, scope) {
   // workspace — 워크스페이스가 연결한 팀/공용 Drive
   const token = await BusinessCloudToken.findOne({ where: { business_id: bizId, provider: 'gdrive' } });
   if (!token) return { ok: false, code: 'workspace_drive_not_connected', status: 400 };
+  const access = await companyDriveAccess(req.user.id, bizId, token);
+  if (needFull && !access.full) return { ok: false, code: 'company_drive_browse_forbidden', status: 403 };
   const auth = await gdrive.getAuthClient(token);
   const dead = await connectionDead(auth);
   if (dead) {
@@ -85,7 +89,7 @@ async function resolveDrive(req, bizId, scope) {
   } catch (e) {
     console.warn('[drive] 루트 폴더 보장 실패:', e.message);
   }
-  return { ok: true, scope: 'workspace', label: token.account_email || null, drive, token, auth };
+  return { ok: true, scope: 'workspace', label: token.account_email || null, drive, token, auth, access };
 }
 
 function parseScope(v) {
@@ -110,9 +114,10 @@ async function listHandler(req, res, next, forcedScope) {
       const opts = { q: req.query.q, pageToken: req.query.page_token };
       // 회사 Drive 는 PlanQ 가 올린 사본을 뺀다(services/driveImportList) — 개인 Drive 는 종전대로.
       const out = scope === 'workspace'
-        ? await driveImportList.listImportable(r.drive, r.token, opts)
+        ? await driveImportList.listImportable(r.drive, r.token, { ...opts, usable: r.access.full ? null : r.access.usable })
         : await gdrive.listDriveFiles(r.drive, opts);
-      return successResponse(res, { connected: true, scope, account_email: r.label, ...out });
+      // can_browse — 화면이 «Drive 전체에서 고르기» 를 낼지, 내 구글 계정으로 새 창에서 고르기를 낼지 가른다.
+      return successResponse(res, { connected: true, scope, account_email: r.label, can_browse: !r.access || r.access.full, ...out });
     } catch (e) {
       console.error(`[drive/files] ${scope} fetch failed biz=${bizId}`, e.message);
       // 토큰 기한은 남았는데 사용자가 구글에서 연결을 끊은 경우 — 부를 때에야 안다
@@ -175,6 +180,10 @@ async function importHandler(req, res, next, forcedScope) {
     // ★ 회사 Drive 를 연결한 계정이 아니면 개인 Drive 와 같게 — 나만 보기(L1) · 프로젝트로는 못 넣는다.
     //   안 그러면 «회사 Drive» 자리에서 개인 구글 계정으로 고른 파일이 워크스페이스 전체로 들어간다(위 두 축 규칙).
     if (r.otherAccount && projectId) return errorResponse(res, 'pick_other_account_project', 400);
+    // ★ 회사 연결 토큰으로 읽는 길은 file_id 만 알면 무엇이든 열린다 — 일반 팀원은 PlanQ 에서 볼 수 있는 파일만(2027-01-01).
+    //   없는 파일과 같은 답을 준다(있는지 없는지도 알리지 않는다). 바로가기가 가리키는 문서도 같은 술어로 본다(canUse).
+    const canUse = r.access && !r.access.full ? async (id) => (await r.access.usable([id])).has(id) : null;
+    if (canUse && !(await canUse(fileId))) return errorResponse(res, 'drive_file_unavailable', 404);
 
     let meta;
     try {
@@ -199,6 +208,7 @@ async function importHandler(req, res, next, forcedScope) {
         // 사용자가 고른 자리에 넣는다 — 같은 Drive 파일이 **다른 자리**에 있으면 그것을 돌려주지 않는다
         //   (돌려주면 고른 폴더에 아무것도 안 생긴다). 바이트는 sha256 dedup 으로 한 벌만 남는다.
         matchPlacement: true,
+        canUse,
         actor: 'user',
       },
     );
@@ -246,7 +256,9 @@ router.get('/drive/picker-token', authenticateToken,
       if (!(await assertBusinessMember(req, bizId))) return errorResponse(res, 'no_business_access', 403);
 
       const scope = parseScope(req.query.scope);
-      const r = await resolveDrive(req, bizId, scope);
+      // ★ 회사 토큰은 연결한 사람·대표·관리자에게만(D159) — 이 토큰은 PlanQ 권한을 모르고 회사 계정의 파일을 지울 수도 있다.
+      const r = await resolveDrive(req, bizId, scope, { needFull: true });
+      if (!r.ok && r.status === 403) return errorResponse(res, r.code, 403);
       // 연결이 없는 것은 오류가 아니다 — 목록 라우트와 같은 모양으로 알린다.
       if (!r.ok) return successResponse(res, { connected: false, scope, reason: r.code });
 

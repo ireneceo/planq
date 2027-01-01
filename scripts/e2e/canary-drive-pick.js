@@ -12,8 +12,8 @@ const { sequelize } = require('/opt/planq/dev-backend/config/database');
 
 const BASE = process.env.E2E_BASE || 'https://dev.planq.kr'; const BIZ = 6; const SHOTS = process.env.SHOT_DIR || null;
 const b64u = (x) => Buffer.from(x).toString('base64url');
-function devCode(next) {
-  const p = b64u(JSON.stringify({ as: 'owner', scope: { ws: BIZ }, exp: Date.now() + 90000, n: crypto.randomUUID(), next }));
+function devCode(next, as = 'owner') {
+  const p = b64u(JSON.stringify({ as, scope: { ws: BIZ }, exp: Date.now() + 90000, n: crypto.randomUUID(), next }));
   return `v1.${p}.${b64u(crypto.createHmac('sha256', process.env.DEV_LOGIN_SECRET).update(p).digest())}`;
 }
 const results = [];
@@ -33,6 +33,10 @@ const ENVS = [
   { k: '파이어폭스', want: 'window', vp: DESK, plat: 'Win32', ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:145.0) Gecko/20100101 Firefox/145.0' },
   { k: '홈 화면 앱(컴퓨터)', want: 'window', vp: DESK, plat: 'Win32', pwa: true, ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' },
   { k: '컴퓨터 크롬(대조군)', want: 'embedded', vp: DESK, plat: 'Win32', ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' },
+  // 일반 팀원 — 회사 Drive 토큰을 안 받는다(D159). 화면 안 창 대신 새 창 = 자기 구글 계정.
+  { k: '팀원 컴퓨터 크롬', want: 'window', as: 'member', team: true, vp: DESK, plat: 'Win32', ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' },
+  { k: '팀원 폰', want: 'window', as: 'member', team: true, vp: PHONE, plat: 'Linux armv8l', ua: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' },
+  { k: '팀원 태블릿 · 프로젝트 파일', want: 'window', as: 'member', team: true, project: true, vp: TAB, plat: 'Linux armv8l', ua: 'Mozilla/5.0 (Linux; Android 15; SM-X910) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' },
   { k: '컴퓨터 크롬 — 새 창·이름', want: 'embedded', names: true, vp: DESK, plat: 'Win32', ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' },
   { k: '안드로이드 PlanQ 앱', want: 'window', app: 'android', vp: PHONE, plat: 'Linux armv8l', ua: 'Mozilla/5.0 (Linux; Android 15; Pixel 9 Build/AP4A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36' },
   { k: '같은 UA 의 남의 앱 안(대조군)', want: 'window', kakao: true, vp: PHONE, plat: 'Linux armv8l', ua: 'Mozilla/5.0 (Linux; Android 15; Pixel 9 Build/AP4A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36' },
@@ -54,7 +58,7 @@ function appStub(kind) {
   if (kind === 'ios') window.webkit = { messageHandlers: { bridge: post } }; else window.androidBridge = post;
 }
 async function openDrive(env, cid) {
-  const { browser, page } = await b.launch();
+  const { browser, page } = await b.launch(); env.onPage?.(browser, page);   // 여는 도중 멈춰도 화면을 남기고 닫는다
   if (env.app) await page.evaluateOnNewDocument(appStub, env.app);
   await page.setUserAgent(env.ua); await page.setViewport(env.vp);
   await page.evaluateOnNewDocument((e) => {
@@ -62,7 +66,12 @@ async function openDrive(env, cid) {
     if (e.touch != null) Object.defineProperty(navigator, 'maxTouchPoints', { get: () => e.touch });
     if (e.pwa) { const o = window.matchMedia.bind(window); window.matchMedia = (q) => (/standalone/.test(q) ? { ...o('all'), matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : o(q)); }
   }, env);
-  await page.goto(`${BASE}/dev-login#code=${devCode(`/talk?conv=${cid}`)}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/dev-login#code=${devCode(env.path || `/talk?conv=${cid}`, env.as)}`, { waitUntil: 'domcontentloaded' });
+  if (env.path) {   // 프로젝트 파일 — «Google Drive 에서 가져오기» 창
+    await page.waitForSelector(tid('docs-drive-import'), { timeout: 40000 }); await b.sleep(1000);
+    await page.click(tid('docs-drive-import')); await page.waitForSelector(tid('attach-drive-picker'), { timeout: 20000 });
+    return { browser, page };
+  }
   await page.waitForSelector(tid('chat-plus'), { timeout: 40000 });
   await b.sleep(1500);
   await page.click(tid('chat-plus')); await page.waitForSelector(tid('chat-plus-file')); await b.sleep(250);
@@ -198,15 +207,42 @@ async function nameCase(env, browser, page) {
   await shot(page, 'desk-composer');
 }
 
+// 일반 팀원 — ① 토큰을 아예 안 부름 ② 누르기 전에 «내 구글 계정» 안내가 보임 ③ 누르면 구글 로그인 창 ④ 고른 파일이 그 고르기 번호로 들어옴
+async function teamCase(env, browser, page) {
+  await page.waitForSelector(tid('attach-drive-own'), { timeout: 20000 }).catch(() => null);
+  const hint = await page.$eval(tid('attach-drive-own'), (e) => { e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); const h = document.elementFromPoint(r.x + 20, r.y + r.height / 2); return { t: e.innerText, seen: h === e || e.contains(h), in: r.left >= 0 && r.right <= innerWidth }; }).catch(() => ({ t: '' }));
+  ok(`${env.k} — 누르기 전에 «내 구글 계정» 안내가 보임`, (env.project ? /프로젝트에 바로 넣을 수 없|can't go straight/ : /나만 보기|visible only to you/).test(hint.t) && hint.seen && hint.in, JSON.stringify(hint));
+  await shot(page, `team-${env.vp.width}`);
+  const tokens = []; const imported = []; let picked = false;
+  await page.setRequestInterception(true);
+  page.on('request', (r) => {
+    const u = r.url(); const json = (d) => r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: d }) });
+    if (u.includes('picker-token')) tokens.push(u);
+    if (picked && /\/api\/drive\/pick\/(?!start)[^/]+$/.test(u) && r.method() === 'GET') return json({ status: 'picked', reason: null, files: ['fileAAAAAAAAAA'], account_email: 'me@example.test', other_account: true });
+    if (/\/api\/drive\/import$/.test(u)) { imported.push(JSON.parse(r.postData())); return json({ file_id: 920001, file_name: '내 문서.pdf', file_size: 2345 }); }
+    return r.continue();
+  });
+  const { d, pop } = await pressPick(browser, page);
+  ok(`${env.k} — 누르면 구글 로그인 창 · 회사 계정을 미리 고르지 않음 · 토큰 요청 0`, !!pop && /accounts\.google\.com/.test(pop.url()) && !/login_hint/.test(d.url) && tokens.length === 0 && !(await page.$('.picker-dialog')), `${pop ? pop.url().slice(0, 50) : '창 없음'} 토큰 ${tokens.length}`);
+  picked = true; await page.bringToFront();
+  for (let i = 0; i < 40 && !imported.length; i += 1) await b.sleep(250);
+  await b.sleep(500);
+  ok(`${env.k} — 고른 파일이 그 고르기 번호로 들어옴`, imported.length === 1 && imported[0].pick_id === d.pick_id && await page.evaluate(() => document.body.innerText.includes('me@example.test')), imported.length);
+}
+
 async function run() {
   results.length = 0;
-  const [[c]] = await sequelize.query("SELECT c.id FROM conversations c JOIN conversation_participants p ON p.conversation_id=c.id JOIN users u ON u.id=p.user_id WHERE c.business_id=? AND u.email='owner@test.planq.kr' AND c.status='active' ORDER BY c.id DESC LIMIT 1", { replacements: [BIZ] });
-  const one = async (env) => {
-    let browser;
+  const [[c]] = await sequelize.query("SELECT c.id FROM conversations c JOIN conversation_participants p ON p.conversation_id=c.id JOIN users u ON u.id=p.user_id WHERE c.business_id=? AND u.email='owner@test.planq.kr' AND EXISTS (SELECT 1 FROM conversation_participants q JOIN users v ON v.id=q.user_id WHERE q.conversation_id=c.id AND v.email='member1@test.planq.kr') AND c.status='active' ORDER BY c.id DESC LIMIT 1", { replacements: [BIZ] });
+  // 팀원이 들어 있는 프로젝트 — 업로드 자리(파일 탭) 창에서 안내를 본다
+  const [[proj]] = await sequelize.query("SELECT p.id FROM projects p JOIN project_members m ON m.project_id=p.id JOIN users u ON u.id=m.user_id WHERE p.business_id=? AND u.email='member1@test.planq.kr' AND p.status='active' ORDER BY p.id LIMIT 1", { replacements: [BIZ] });
+  const one = async (env0) => {
+    const env = env0.project ? { ...env0, path: `/projects/p/${proj.id}?tab=files` } : env0;
+    let browser; let pg = null;
     try {
-      const o = await openDrive(env, c.id); browser = o.browser; const page = o.page;
+      const o = await openDrive({ ...env, onPage: (x, y) => { browser = x; pg = y; } }, c.id); browser = o.browser; const page = o.page;
       const mode = await page.$eval(tid('attach-drive-picker'), (e) => e.dataset.pickMode);
       ok(`${env.k} — 방식 ${env.want}`, mode === env.want, mode);
+      if (env.team) { await teamCase(env, browser, page); return; }
       if (env.want === 'embedded') { ok(`${env.k} — «새 창에서 고르기» 있음`, !!(await page.$(tid('attach-drive-picker-window')))); await shot(page, 'desk'); if (env.names) await nameCase(env, browser, page); else await closeCase(env, page); return; }
       if (env.kakao) {
         await page.click(tid('attach-drive-picker')); await b.sleep(600);
@@ -247,10 +283,11 @@ async function run() {
       const chips = await page.evaluate(() => document.querySelector('#attach-search')?.closest('[class*="-control"]')?.innerText || '');
       ok(`${env.k} — 2개 다 이름으로 보임 · 번호 없음`, chips.includes('폰 문서 1.pdf') && chips.includes('폰 문서 2.pdf') && !/#\d/.test(chips), chips);
       await shot(page, 'phone-done');
-    } catch (e) { ok(`${env.k} — 실행`, false, e.message); } finally { if (browser) await browser.close().catch(() => {}); }
+    } catch (e) { ok(`${env.k} — 실행`, false, e.message); if (pg) await shot(pg, `fail-${env.k}`).catch(() => {}); } finally { if (browser) await browser.close().catch(() => {}); }
   };
   // 둘씩 같이 — 셋이면 크롬 몫(1500MB)을 꽉 채워 시간 초과가 난다
-  const queue = [...ENVS];
+  const only = process.env.DRIVEPICK_PART || '';   // 이름 일부 — 고친 곳만 먼저 볼 때
+  const queue = ENVS.filter((e) => e.k.includes(only));
   await Promise.all([0, 1].map(async () => { while (queue.length) await one(queue.shift()); }));
   return results;
 }
