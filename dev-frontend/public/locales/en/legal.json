@@ -57,7 +57,8 @@
         "OpenAI, L.L.C. (USA) — when you use the «try it» box on our home page (from 2027-01-11, including visitors without an account): the text you write. Purpose: finding tasks and deadlines in the text and showing them to you. Timing and method: transmitted over an encrypted network (HTTPS) when you press the button. The Company does not store the text; OpenAI keeps it for up to 30 days to monitor for abuse. Not used for model training. To refuse: nothing is sent if you do not use the box.",
         "For client and contact information registered by a workspace (including business card details and photos), the workspace operator is the personal information controller; the Company processes it to provide the service.",
         "When you connect an external AI app (e.g. ChatGPT, Claude) to PlanQ (optional): tasks, notes, clients, projects and events you ask it about, and — only if you separately allow it — email contents (attachments excluded). Retention and training of transferred data follow that AI service's terms and your settings there. You can disconnect at any time in Settings.",
-        "Deepgram, Inc. (USA) — Q Note recording: audio data. Not used for model training."
+        "Deepgram, Inc. (USA) — Q Note recording: audio data. Not used for model training.",
+        "Google LLC (USA, Firebase), Apple Inc. (USA) and your browser's notification service (Google, Apple, Mozilla or Microsoft) — when you turn on notifications: your device's notification address and part of the notification title and text. Purpose: delivering notifications to your phone or computer. Timing and method: sent over an encrypted connection (HTTPS) whenever a notification is created. To refuse: turn notifications off on your device or in PlanQ settings"
       ]
     },
     "s4": {
@@ -65,15 +66,20 @@
       "items": [
         "Upon account deletion: immediate removal (except where retention is legally required)",
         "Files and documents in the trash: kept 30–365 days depending on plan, then permanently deleted. We never delete earlier than the date shown to you when you deleted it",
-        "Audit logs: kept 90 days to 7 years depending on plan. We apply whichever is longer — the plan in effect when the entry was written, or your current plan — so downgrading never shortens the retention of entries you already have",
+        "Audit logs: kept 30 days to 7 years depending on plan. We apply whichever is longer — the plan in effect when the entry was written, or your current plan — so downgrading never shortens the retention of entries you already have",
         "E-commerce records: up to 5 years per Korean e-commerce law",
-        "Complete deletion within 60 days of user request after contract termination (excluding legally required retention)",
+        "Complete deletion within 60 days of user request after contract termination (excluding legally required retention). Encrypted backup copies are deleted within 35 days of being made",
         "Guest notification data (name, email): deleted within 24 hours if the email is never verified; otherwise within 30 days after the chat link expires or is revoked (the recipient address in delivery logs is masked at the same time). The guest can delete it immediately from the page",
         "Q Note voice signature: deleted automatically after 24 months without use (with notice 30 days before), or immediately when you delete it · per-speaker signatures created to tell speakers apart in a meeting are deleted once the meeting has had no activity for 7 days (ended or paused)",
         "Cue and Q helper question logs: deleted automatically after 90 days. Pseudonymized question text: deleted automatically after 30 days (immediately once an administrator classifies its topic). Question topic statistics are kept for 400 days in a form that cannot identify any individual",
         "Cue and Q helper chat history: kept until you delete it (one chat or all at once). If you leave a workspace, your Cue chats in that workspace become unavailable immediately and are deleted after 30 days; they are also deleted when the workspace is permanently deleted or you close your account",
         "Public-page inquiries: deleted 1 year after receipt if not added as a client, and 30 days after being marked spam or held. If added as a client, kept as that workspace's client data",
-        "Usage statistics (days visited, number of visits, menu use counts, active time per day and hour): deleted automatically after 13 months. Deleted together with the account on account deletion, and with the workspace when it is permanently deleted"
+        "Usage statistics (days visited, number of visits, menu use counts, active time per day and hour): deleted automatically after 13 months. Deleted together with the account on account deletion, and with the workspace when it is permanently deleted",
+        "Sign-in records (IP address, device information): deleted 90 days after the sign-in ends. Only the time of your last visit is kept while your account exists",
+        "Email delivery records (recipient address, subject, result): 180 days. Delivery records needed as evidence, such as invoices, receipts, signature requests and policy notices: 5 years",
+        "Notification delivery records, and notification addresses of disconnected devices: 90 days",
+        "Inquiries sent to PlanQ (name, email, message): 1 year from the last exchange",
+        "Last access IP of a client link: deleted when the link ends or is revoked. Device information attached to feedback: 90 days after it is handled"
       ]
     },
     "s5": {
@@ -99,7 +105,7 @@
         "Separation of data between workspaces (multi-tenant isolation), checked automatically every day",
         "Minimum access privileges (roles, menu permissions, per-item visibility and security levels) and retention of change records (audit logs)",
         "Blocking abnormal access, such as limits on login attempts",
-        "Daily database backups with a copy kept on a separate server"
+        "Daily database backups with a copy kept on a separate server — backups are stored only in encrypted form, and the key that opens them is not kept on any server"
       ]
     },
     "s8": {
@@ -120,7 +126,7 @@
     },
     "s10": {
       "title": "10. Changes to This Policy",
-      "content": "Changes to this policy will be announced via a service notice (a banner in the app and this page) at least 7 days before taking effect. Significant changes may require re-consent. Change history: 2026-10-28 — added visit statistics and ad measurement tools on our public pages (Sections 8 and 3). · 2026-11-03 — listed the overseas transfer to our service hosting provider (IONOS SE, Germany) in Section 3, and updated the security measures in Section 7 to the measures actually in operation. · 2026-12-29 — Section 1 now records which menus you open as daily counts for feature tips, service improvement and usage statistics, and Section 4 lists the retention period for usage statistics (13 months). · 2027-01-06 — updated Sections 1 and 4 to record active time as per-day and per-hour totals for usage statistics. · {{openaiPixelFrom}} — added a ChatGPT ad measurement tool (OpenAI measurement pixel) to Sections 8 and 3. · 2026-12-27 — Section 3 now lists Anthropic (USA), which processes Cue agent work. This applies from the day the feature opens, and we will announce that day at least 7 days ahead. · 2027-01-11 — Section 1 now lists what we process for office check (comparing your IP address with registered office addresses) and office arrival alerts. · 2027-01-11 — Section 3 now lists the transfer to OpenAI (USA) of text written in the «try it» box on our home page."
+      "content": "Changes to this policy will be announced via a service notice (a banner in the app and this page) at least 7 days before taking effect. Significant changes may require re-consent. Change history: 2026-10-28 — added visit statistics and ad measurement tools on our public pages (Sections 8 and 3). · 2026-11-03 — listed the overseas transfer to our service hosting provider (IONOS SE, Germany) in Section 3, and updated the security measures in Section 7 to the measures actually in operation. · 2026-12-29 — Section 1 now records which menus you open as daily counts for feature tips, service improvement and usage statistics, and Section 4 lists the retention period for usage statistics (13 months). · 2027-01-06 — updated Sections 1 and 4 to record active time as per-day and per-hour totals for usage statistics. · {{openaiPixelFrom}} — added a ChatGPT ad measurement tool (OpenAI measurement pixel) to Sections 8 and 3. · 2026-12-27 — Section 3 now lists Anthropic (USA), which processes Cue agent work. This applies from the day the feature opens, and we will announce that day at least 7 days ahead. · 2027-01-11 — Section 1 now lists what we process for office check (comparing your IP address with registered office addresses) and office arrival alerts. · 2027-01-11 — Section 3 now lists the transfer to OpenAI (USA) of text written in the «try it» box on our home page. · 2027-01-18 — Section 4 now sets retention periods for sign-in records, delivery records and inquiries, and records past those periods are deleted. We also corrected the companies that deliver notifications (Section 3), backup encryption (Section 7) and the audit log period."
     },
     "s11": {
       "title": "11. Contact",

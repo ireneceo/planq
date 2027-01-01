@@ -96,8 +96,6 @@ const COLUMNS = {
     'name_cards.public_token', 'posts.share_token', 'q_records.survey_token', 'quotes.share_token', 'report_shares.token',
     'reports.share_token', 'signature_requests.token', 'survey_recipients.token', 'tasks.share_token', 'export_jobs.download_token',
   ].map((k) => [k, plain('S1b', '공개 링크 열쇠 — 주소로 찾는다', { phase: 4 })])),
-  'users.refresh_token': plain('S1b', '옛 칸 — 읽는 코드 없음(refresh_tokens 표로 옮김). 비우고 지울 대상', { phase: 1.5 }),
-  'users.reset_token': plain('S1b', '옛 칸 — 읽는 코드 확인 뒤 지울 대상', { phase: 1.5 }),
   'signature_requests.view_otp': plain('S3', '켜짐/꺼짐 표시(불리언) — 비밀값 아님'),
 
   // ── 비밀이 아닌데 이름에 걸리는 칸 ──

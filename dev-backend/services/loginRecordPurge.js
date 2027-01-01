@@ -8,6 +8,7 @@
 //   · 살아 있는 세션 전부(아직 안 끝남)
 //   · ★ 사람마다 **마지막으로 쓴 행** — «마지막 접속»(services/lastActive · followupSummary · admin_journey)이
 //     MAX(last_used_at) 를 읽는다. 다 지우면 오래 쉰 사람의 접속일이 마지막 로그인 날로 뒷걸음친다.
+//     남기되 접속 IP·기기 정보는 비운다(아래 blanked) — 90일 뒤에 남는 것은 마지막 접속 시각뿐이다(2027-01-01).
 //   · 남는 행이 후속(replaced_by_id, FK NO ACTION)으로 가리키는 행 — 지우면 묶음 전체가 FK 로 실패한다.
 // 재사용 감지: 치유 72시간·유예 15분은 90일보다 훨씬 짧다. 90일 넘은 옛 토큰을 다시 내밀면 전에는 401 stale_reuse,
 //   이제는 401 no_row — 둘 다 거절이고, 달라지는 것은 감사 행(auth.refresh_reuse)이 안 남는 것뿐이다.
@@ -67,7 +68,7 @@ async function runLoginRecordPurge({
   onlyUserIds = null,
 } = {}) {
   const startedAt = Date.now();
-  const out = { mode: apply ? 'apply' : 'report', lock: 'acquired', days: KEEP_DAYS, candidates: 0, deleted: 0, held: 0, failed: 0, truncated: false, duration_ms: 0 };
+  const out = { mode: apply ? 'apply' : 'report', lock: 'acquired', days: KEEP_DAYS, candidates: 0, deleted: 0, held: 0, blanked: 0, failed: 0, truncated: false, duration_ms: 0 };
   // GET_LOCK 은 연결에 묶인다 — 풀에서 다른 연결로 풀면 안 풀린다. 트랜잭션 하나로 같은 연결을 쥔다(지우기는 밖에서 묶음마다 확정).
   return sequelize.transaction(async (lockTx) => {
     const [[lockRow]] = await sequelize.query(`SELECT GET_LOCK('${LOCK_NAME}', 0) AS got`, { transaction: lockTx });
@@ -101,6 +102,23 @@ async function runLoginRecordPurge({
           await new Promise((r) => setTimeout(r, BATCH_PAUSE_MS));
         }
         if (rows.length < BATCH) break;
+      }
+      // 지우지 않고 남긴 끝난 행 — IP·기기 정보만 비운다. 세기 모드에서는 지울 행도 포함해 센다(아직 안 지웠으므로).
+      const HAS = '(rt.ip_address IS NOT NULL OR rt.user_agent IS NOT NULL)';
+      if (!apply) {
+        const [[c]] = await sequelize.query(`SELECT COUNT(*) n FROM refresh_tokens rt WHERE ${ENDED} AND ${HAS} ${scope}`, { replacements: repl });
+        out.blanked = Number(c.n);
+      } else {
+        for (after = 0; ;) {
+          if (Date.now() - startedAt > budgetMs) { out.truncated = true; break; }
+          const [rows] = await sequelize.query(
+            `SELECT rt.id FROM refresh_tokens rt WHERE rt.id > :after AND ${ENDED} AND ${HAS} ${scope} ORDER BY rt.id LIMIT ${BATCH}`, { replacements: { ...repl, after } });
+          if (!rows.length) break;
+          after = Number(rows[rows.length - 1].id);
+          const [res] = await sequelize.query('UPDATE refresh_tokens SET ip_address = NULL, user_agent = NULL WHERE id IN (:ids)', { replacements: { ids: rows.map((r) => Number(r.id)) } });
+          out.blanked += Number(res?.affectedRows || 0);
+          if (rows.length < BATCH) break;
+        }
       }
       out.duration_ms = Date.now() - startedAt;
       return out;

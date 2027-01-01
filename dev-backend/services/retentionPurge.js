@@ -148,6 +148,9 @@ function initRetentionCron() {
       catch (e) { console.warn('[login-record purge] failed', e.message); }
       try { console.log('[login-device purge]', JSON.stringify(await require('./loginDevicePurge').runLoginDevicePurge())); }
       catch (e) { console.warn('[login-device purge] failed', e.message); }
+      // 발송 기록·푸시 구독·문의·게스트 IP·피드백 기기 정보 — 처리방침 시행일부터 지운다(config/privacyRetention)
+      try { console.log('[privacy retention]', JSON.stringify(await require('./privacyRetention').runPrivacyRetention())); }
+      catch (e) { console.warn('[privacy retention] failed', e.message); }
       schedule();
     }, ms);
   };

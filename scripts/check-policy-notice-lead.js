@@ -53,6 +53,13 @@ for (const n of now) {
     bad += 1;
   } else console.log(`[policy-lead] OK ${n.id} 시행 ${n.effective} — 공지 ${lead}일`);
 }
+// 보관기간이 지난 것을 지우기 시작하는 날은 처리방침 1.10 시행 전일 수 없다
+const KEEP = path.join(root, 'dev-backend/config/privacyRetention.js');
+if (fs.existsSync(KEEP)) {
+  const from = (fs.readFileSync(KEEP, 'utf8').match(/FROM:\s*'(\d{4}-\d\d-\d\d)'/) || [])[1];
+  const eff = now.find((n) => n.id === 'privacy_1_10')?.effective;
+  if (!(from && eff && from >= eff)) { console.log(`[policy-lead] FAIL 보관기간 삭제 시작(${from || '없음'})이 처리방침 1.10 시행(${eff || '공지 없음'})보다 이르다`); bad += 1; }
+}
 // 홈 «직접 눌러 보는 칸» 은 처리방침 1.9 시행 전에 열리면 안 된다 — 시행일만 미루고 여는 시각을 잊는 것을 막는다(docs/HOME_TRY_DESIGN.md)
 const TRY = path.join(root, 'dev-backend/config/homeTry.json');
 if (fs.existsSync(TRY)) {

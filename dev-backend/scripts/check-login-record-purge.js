@@ -29,7 +29,7 @@ const ok = (name, cond, extra = '') => { if (!cond) fail += 1; console.log(`${co
     const mk = async (key, user_id, f) => {
       const raw = jwt.sign({ userId: user_id, n: crypto.randomUUID() }, process.env.JWT_REFRESH_SECRET, { expiresIn: '365d' });
       raws[key] = raw;
-      return RefreshToken.create({ user_id, token_hash: crypto.createHash('sha256').update(raw).digest('hex'), client_kind: 'web', ...f });
+      return RefreshToken.create({ user_id, token_hash: crypto.createHash('sha256').update(raw).digest('hex'), client_kind: 'web', ip_address: '203.0.113.9', user_agent: 'purge-test', ...f });
     };
     const row = {};
     // 살아 있는 세션 — 200일째 안 쓴 앱이라도 남는다
@@ -68,6 +68,9 @@ const ok = (name, cond, extra = '') => { if (!cond) fail += 1; console.log(`${co
     ok('지운 것 = r91·e91·사슬 3·쉰 사람 옛 행', gone === 'c1,c2,c3,d1,e91,r91', gone);
     ok('남는 행이 가리키는 사슬 2개는 남김', res.held === 2);
     ok('마지막 접속·설치 앱·링크 열기 값 그대로', before === await snap());
+    const ipOf = async (k) => { const r = await RefreshToken.findByPk(row[k].id, { raw: true }); return !!(r.ip_address || r.user_agent); };
+    ok('끝난 지 90일 넘어 남긴 행은 IP·기기 정보가 비고, 산 세션·89일은 그대로', !(await ipOf('h1')) && !(await ipOf('h2')) && !(await ipOf('d2'))
+      && await ipOf('live') && await ipOf('now') && await ipOf('r89') && await ipOf('e89') && await ipOf('h0') && res.blanked === 3 && rep.blanked === 9, `${res.blanked}/${rep.blanked}`);
     const again = await runLoginRecordPurge({ apply: true, onlyUserIds: [A, D] });
     ok('다시 돌려도 더 안 지움', again.deleted === 0);
 

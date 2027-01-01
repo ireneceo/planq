@@ -134,7 +134,6 @@ router.post('/me/deletion-request', authenticateToken, async (req, res, next) =>
       // 1) status='deleted' + 예약
       await me.update({
         status: 'deleted', deletion_requested_at: now, deletion_scheduled_at: scheduled,
-        refresh_token: null, reset_token: null,
       }, { transaction: t });
 
       // 2) 토큰 purge — 즉시 세션 무효

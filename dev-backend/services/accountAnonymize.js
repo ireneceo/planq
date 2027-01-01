@@ -45,7 +45,7 @@ async function anonymizeUser(user) {
       name_localized: null, expertise: null, organization: null, job_title: null,
       language_levels: null, answer_style_default: null, answer_length_default: null,
       timezone: null, reference_timezones: null,
-      refresh_token: null, reset_token: null, email_verify_token: null,
+      email_verify_token: null,
       password_reset_token: null, email_change_otp_hash: null, secondary_email_otp_hash: null,
       anonymized_at: new Date(),
     }, { transaction: t });

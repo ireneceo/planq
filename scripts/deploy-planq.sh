@@ -1679,6 +1679,9 @@ post_restart_backfills() {
   log "Support rooms — prune non-owner participants after reload..."
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-support-room-per-user.js 2>&1 | grep -v '주인 못 정함' | tail -6" \
     || warn "안내방 2차 정리 실패 — node scripts/migrate-support-room-per-user.js 수동 재실행"
+  # 2027-01-01 개인정보 2단계 — users 옛 토큰 칸 3개의 값을 비운다. 새 코드가 뜬 뒤(옛 코드는 탈퇴 때만 이 칸에 NULL 을 쓴다). 멱등.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-clear-old-user-tokens.js 2>&1 | tail -2" \
+    || warn "옛 토큰 칸 비우기 실패 — node scripts/migrate-clear-old-user-tokens.js 수동 재실행"
   log "Re-encoding all-day events as UTC dates..."
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-allday-utc-date.js 2>&1 | tail -8" \
     || warn "종일 재부호화 실패 — 새 코드는 옛 행도 맞게 읽는다. 원인 확인 후 수동 재실행"
