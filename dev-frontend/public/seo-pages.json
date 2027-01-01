@@ -106,8 +106,8 @@
       "changefreq": "monthly",
       "priority": "0.9",
       "title": {
-        "ko": "기능 — Q talk·Q task·Q note·Q file·Q bill | PlanQ",
-        "en": "Features — Q talk, Q task, Q note, Q file, Q bill | PlanQ"
+        "ko": "업무관리 기능 — 대화·업무·프로젝트·문서·청구를 한 곳에서 | PlanQ",
+        "en": "Work management features — chat, tasks, projects, docs, invoices | PlanQ"
       },
       "description": {
         "ko": "필요한 건 전부 여기 있습니다. 고객 대화(Q talk), 업무(Q task), 회의 기록·요약(Q note), 자료(Q file), 청구(Q bill)가 하나의 흐름으로 연결됩니다.",

@@ -29,7 +29,7 @@
 - 한 것·계획과 다르게 한 것: `docs/seo/multisite-2026-12-28/02-PLANQ-FIX-PLAN.md` 4-1 · 규칙 rules/seo-landing.md · 검사 `check-seo-links.js` · `--suite seolinks`(운영 대조군 35개 중 33 빨강)
 - 배포 때 프론트 빌드를 건너뛰지 않는다. 배포 직후 하루는 사이트맵 정적 페이지 날짜가 전부 그날로 찍힌다(기록 시작일 — 한 번뿐)
 - 넘김: 운영 nginx(없는 글 404 · www 한 번에 이동) → 대기열 myc1q1iu
-- 기능 페이지 제목은 Irene 답을 기다림(상황판 질문)
+- 기능 페이지 제목 «업무관리 기능 — 대화·업무·프로젝트·문서·청구를 한 곳에서 | PlanQ» 로 바꿈(01-01 Irene · 홈은 D148 그대로)
 
 ### ✅ 첫 가입 «쓸 기능 고르기» `/first/menus` (방 3b67d249 · 2026-12-31 · D161 · [Opus] 구현 · [Fable] 설계 READY·완료 PASS) · 운영 반영: 다음 배포 때
 - 새로 만든 워크스페이스 대표만: 만들기 → 고르기 2장 → 첫날 3단계. 설계·메뉴 표 `docs/FIRST_DAY_DESIGN.md` §6-2 · 규칙 rules/first-day.md · DB 칸 추가 0
