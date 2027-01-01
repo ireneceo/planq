@@ -23,7 +23,7 @@ const memoSvc = require(at('services/qnoteContext')); memoSvc.createMemo = async
 
 async function main() {
   const app = express(); app.use(express.json());
-  for (const [u, r] of [['/api/files', 'files'], ['/api/tasks', 'task_attachments'], ['/api/posts', 'posts'], ['/api/clients', 'clients'], ['/api/sale', 'sale'], ['/api/sale', 'sale_interactions'], ['/api', 'kb']]) app.use(u, require(at(`routes/${r}`)));
+  for (const [u, r] of [['/api/files', 'files'], ['/api/tasks', 'task_attachments'], ['/api/message-attachments', 'message_attachments'], ['/api/posts', 'posts'], ['/api/clients', 'clients'], ['/api/sale', 'sale'], ['/api/sale', 'sale_interactions'], ['/api', 'kb']]) app.use(u, require(at(`routes/${r}`)));
   app.use(require(at('middleware/errorHandler')).errorHandler || ((e, _q, res, _n) => res.status(500).json({ message: e.message })));
   const srv = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const API = `http://127.0.0.1:${srv.address().port}`;
@@ -63,22 +63,25 @@ async function main() {
       const dl = async (u, f) => (await call(u, 'GET', `/api/files/${B}/${f.id}/download`)).s;
       const myTask = await M.Task.create({ business_id: B, title: '내 업무', created_by: m1.id, assignee_id: m1.id, vlevel: 'L3', status: 'in_progress' });
       const myPost = await mkPost('내 문서', { author_id: m1.id });
-      const loadStrict = require(at('services/agent/tools/files_attach'));
+      const room = await M.Conversation.create({ business_id: B, title: '팀 방', channel_type: 'internal' });
+      await M.ConversationParticipant.create({ conversation_id: room.id, user_id: m1.id, role: 'member' });
+      const said = await M.Message.create({ conversation_id: room.id, sender_id: m1.id, content: 'x' });
       const doors = async (f) => ({
         down: await dl(m1, f),
         zip: (await call(m1, 'POST', `/api/files/${B}/bulk-download`, { ids: [`direct-${f.id}`] })).s,
         share: (await call(m1, 'POST', `/api/files/${B}/${f.id}/share-link`, {})).s,
         task: (await call(m1, 'POST', `/api/tasks/${myTask.id}/attachments/link`, { file_ids: [f.id] })).s,
+        chat: (await call(m1, 'POST', `/api/message-attachments/${room.id}/${said.id}/link-existing`, { file_id: f.id })).s,
         post: (await call(m1, 'POST', `/api/posts/${myPost.id}/attachments`, { file_ids: [f.id] })).s,
         kb: (await call(m1, 'POST', `/api/businesses/${B}/kb/documents`, { title: 'k', vlevel: 'L1', attached_file_ids: [f.id] })).s,
         brief: (await call(m1, 'POST', '/api/posts/brief', { business_id: B, title: 't', attached_file_ids: [f.id] })).s,
       });
       const openAll = Object.values(await doors(plain));
-      eq('① 대조 — 보통 파일은 일곱 문이 다 열린다', openAll.every((s) => s < 300), true);
+      eq('① 대조 — 보통 파일은 여덟 문이 다 열린다', openAll.every((s) => s < 300), true);
       eq('① 대조 — 메뉴가 있으면 메일 첨부를 받는다', await dl(m1, inF), 200);
       await menu(m1, 'qmail', 'none');
       const D = await doors(inF);
-      eq('① 메뉴 숨김 — 받은 첨부는 일곱 문이 다 닫힌다', Object.entries(D).filter(([, s]) => s < 400).map(([k, s]) => `${k}:${s}`), []);
+      eq('① 메뉴 숨김 — 받은 첨부는 여덟 문이 다 닫힌다', Object.entries(D).filter(([, s]) => s < 400).map(([k, s]) => `${k}:${s}`), []);
       eq('① 메뉴 숨김 — 보낸편지함 수집분도 닫힌다', await dl(m1, colF), 403);
       eq('① 메뉴 숨김 — PlanQ 로 보낸 회사 자료·내가 올린 것·보통 파일은 열린다', [await dl(m1, sentF), await dl(m1, myF), await dl(m1, plain)], [200, 200, 200]);
       eq('① 대표·메뉴 있는 멤버는 그대로', [await dl(owner, inF), await dl(m2, inF)], [200, 200]);
@@ -98,7 +101,6 @@ async function main() {
       await menu(m1, 'qbill', 'write');
       eq('① 떼면 다시 닫힌다', await dl(m1, inF), 403);
       await menu(m1, 'qmail', 'write');
-      if (!loadStrict) throw new Error('files_attach');
 
       // ── ② 브리프 ──
       const brief = async (body, u = m1) => {
