@@ -109,7 +109,7 @@ async function run() {
 
     // W1 — B 가 같은 노트를 연다
     await B.goto(`${BASE}/notes/${sid}`, { waitUntil: 'domcontentloaded' });
-    const tBar = await waitUntil(async () => (await ui(B)).barVisible, 12000);
+    const tBar = await waitUntil(async () => (await ui(B)).barVisible, 45000);   // 여는 시간은 서버 부하를 탄다(아래 폭 고리와 같은 까닭)
     const b1 = await ui(B);
     push('W1 B(폰) 배너 «…에서 녹음 중» 보임', tBar >= 0 && /기록 중|Transcribing on/.test(b1.bar || ''), [JSON.stringify(b1)]);
     // 뜬 뒤 깜빡이지 않는다 — 3초 동안 0.1초마다 봐서 한 번도 안 사라짐(노트 전환이 배너를 지웠다가 다시 세우던 것)
@@ -121,13 +121,19 @@ async function run() {
     push('W1 B 안내는 배너 한 곳(옛 오류 줄 0)', (await ui(B)).lockedMsg === 0, [JSON.stringify(await ui(B))]);
     for (const [w, h, mob] of [[768, 1024, true], [1440, 900, false], [390, 844, true]]) {
       // 폭이 바뀌면 셸 모드(탭/미러)가 바뀌어 다시 부팅한다 — 폭마다 새로 연다
+      //   빈 화면에서 바꾼다 — setViewport 는 폰↔데스크탑이 바뀌면 스스로 새로고침해 앱을 두 번 부팅한다
+      await B.goto('about:blank');
       await B.setViewport({ width: w, height: h, isMobile: mob, hasTouch: mob, deviceScaleFactor: mob ? 2 : 1 });
       await B.goto(`${BASE}/notes/${sid}`, { waitUntil: 'domcontentloaded' });
-      await waitUntil(async () => (await ui(B)).barVisible && (await ui(B)).takeoverVisible, 15000);
+      // 45초 — 서버 부하 14~17 에서 부팅이 19.7초 걸려 15초로는 «안 열림» 으로 잘못 봤다(2027-01-01). 걸린 시간은 늘 찍는다.
+      const tW = await waitUntil(async () => { const x = await ui(B); return x.barVisible && x.takeoverVisible; }, 45000);
+      console.log(`  [recmulti] ${w}px 배너까지 ${tW}ms`);
       const u = await ui(B);
-      push(`W1 배너·[옮겨 녹음] 보임 ${w}px`, u.barVisible && u.takeoverVisible, [JSON.stringify(u)]);
+      const why = [`배너까지 ${tW}ms`, `A=${await recState(A)}`, JSON.stringify(u)];
+      if (tW < 0) await B.screenshot({ path: `${process.env.CLAUDE_JOB_DIR ? `${process.env.CLAUDE_JOB_DIR}/tmp` : '/tmp'}/recmulti-${w}.png` }).catch(() => null);
+      push(`W1 배너·[옮겨 녹음] 보임 ${w}px`, u.barVisible && u.takeoverVisible, why);
       push(`W1 머리줄 마이크·종료 숨김 · 칩 «다른 기기에서 녹음 중» · 준비 글 없음 ${w}px`,
-        !u.micBtn && !u.endBtn && /다른 기기에서 기록 중|Transcribing on another device/.test(u.chip || '') && !u.readyText, [JSON.stringify(u)]);
+        !u.micBtn && !u.endBtn && /다른 기기에서 기록 중|Transcribing on another device/.test(u.chip || '') && !u.readyText, why);
     }
     // W2 — A 의 음성 기록이 B 화면에 늘어난다
     await waitUntil(async () => /실시간|live too/.test((await ui(B)).bar || ''), 8000);
