@@ -81,7 +81,7 @@ export default function InteractionFields({ value, onChange, idPrefix, bodySlot,
 
   return (
     <>
-      <FoldLine testId={`${idPrefix}-when`} forced={forceOpen || !occurredIso(value.date, value.time)}
+      <FoldLine testId={`${idPrefix}-when`} forced={forceOpen || !value.time || !occurredIso(value.date, value.time)}   /* 시각이 비면 0시로 저장된다 — 접힌 채 넘어가지 않게 */
         openLabel={t('record.details') as string} hoverTitle={[when, rest].filter(Boolean).join(' · ')}
         lead={(
           <KindSlot>

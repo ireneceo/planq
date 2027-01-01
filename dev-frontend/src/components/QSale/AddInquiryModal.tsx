@@ -12,6 +12,9 @@ import { useDraftKey, useDraftText } from '../../hooks/useDraftText';
 import { saveAsClient, createInteraction, SALE_SOURCES, type SaleSource } from '../../services/sale';
 
 // ─── 문의 추가 ────────────────────────────────────────────────────
+/** 문의는 방향을 안 고르면 «받은» 으로 저장된다 — 접힌 줄에도 그 값이 보이게 처음부터 넣어 둔다 */
+const emptyInquiry = (): InteractionValue => ({ ...emptyInteraction(), direction: 'inbound' });
+
 export default function AddInquiryModal({ open, businessId, onClose, onDone }: {
   open: boolean; businessId: number | null; onClose: () => void; onDone: (clientId: number) => void;
 }) {
@@ -24,7 +27,7 @@ export default function AddInquiryModal({ open, businessId, onClose, onDone }: {
   // 첫 상담 기록 — 전화·방문 내용은 **등록하는 그 순간**에만 손에 있다(Irene 2026-09-12).
   //   여기서 안 받으면 저장 후 상세로 들어가 한 번 더 써야 하고, 대개 안 쓴다.
   // 응대 내역 값 — 공용 칸(InteractionFields)이 쓰는 모양 그대로
-  const [rec, setRec] = useState<InteractionValue>(() => emptyInteraction());
+  const [rec, setRec] = useState<InteractionValue>(() => emptyInquiry());
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [timeRejected, setTimeRejected] = useState(false);   // 서버가 시각을 거절 — 접힌 칸을 펼친다
@@ -39,7 +42,7 @@ export default function AddInquiryModal({ open, businessId, onClose, onDone }: {
 
   useEffect(() => {
     // ★ 초안(붙여넣은 글·메모)은 **여기서 비우지 않는다** — 열 때마다 지우면 초안이 아니다.
-    if (open) { setName(''); setCompany(''); setPhone(''); setEmail(''); setSource('manual'); setRec(emptyInteraction()); setErr(null); setTimeRejected(false); setSavedClientId(null); }
+    if (open) { setName(''); setCompany(''); setPhone(''); setEmail(''); setSource('manual'); setRec(emptyInquiry()); setErr(null); setTimeRejected(false); setSavedClientId(null); }
   }, [open]);
 
   const submit = async () => {
