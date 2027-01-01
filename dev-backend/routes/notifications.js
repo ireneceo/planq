@@ -333,35 +333,7 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
     }
     try {
       const { sendPushToUser } = require('../services/push_service');
-      // badge — 인박스(확인 필요) + 채팅 unread 합산. frontend useGlobalBadge 와 동일 정의.
-      // 모든 알림 위치(dock 뱃지·사이드바·인박스 페이지) 가 이 합산값으로 통일.
-      // 실패해도 push 는 발송 (badge 는 활성 클라이언트가 정확하게 덮어씀).
-      let badge;
-      try {
-        if (businessId) {
-          const chatUnread = await require('../services/chatBadge').chatUnreadForBadge(userId, businessId);   // 목록과 같은 술어
-          // 2. 인박스 total — /api/dashboard/todo 와 같은 정의 (cross-workspace 합산)
-          //    여기선 single biz 컨텍스트라 그 biz 의 인박스 항목만 fetch.
-          let inboxTotal = 0;
-          try {
-            // dashboard 의 todo endpoint 호출 — 같은 backend 라 localhost loopback.
-            // **timeout 1.5s 강제** — hang 시 push 발송 전체가 지연되던 회귀 차단.
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 1500);
-            try {
-              const fetchRes = await fetch(`http://localhost:${process.env.PORT || 3003}/api/dashboard/todo?business_id=${businessId}`, {
-                signal: controller.signal,
-                headers: { Authorization: `Bearer ${require('../services/accessToken').signAccess({ id: userId, email: 'sys@planq' })}` }
-              });
-              const j = await fetchRes.json();
-              if (j.success) inboxTotal = Number(j.data?.total || 0);
-            } finally {
-              clearTimeout(timer);
-            }
-          } catch (e) { /* timeout / fetch 실패 — chatUnread 만 사용 */ }
-          badge = chatUnread + inboxTotal;
-        }
-      } catch { /* badge 계산 실패해도 push 자체는 보냄 */ }
+      // 앱 아이콘 숫자는 기기마다 다르다(보는 워크스페이스·같이 든 계정) — push_service 가 services/appBadge 로 채운다.
       const r = await sendPushToUser(userId, {
         title: title || 'PlanQ',
         body: outsideBody || '',
@@ -369,11 +341,10 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
         //   + 워크스페이스(?ws=) — 한 기기에 모든 워크스페이스 알림이 온다. 누르면 그 워크스페이스로 먼저 전환(2026-10-13)
         link: withWorkspace(resolvedLink, businessId),
         tag: tag || `${eventKind}:${userId}`,
-        ...(badge !== undefined ? { badge } : {}),
         // 긴급 — sw.js(닫을 때까지 남김)·APNs(time-sensitive)·FCM(최고 우선순위)이 이 값을 읽는다
         ...(urgent ? { urgent: true } : {}),
         ...(inboxRowId ? { notification_id: inboxRowId } : {}),
-      });
+      }, { withBadge: true });
       results.push = r;
     } catch (e) {
       console.error('[notify push]', e.message);

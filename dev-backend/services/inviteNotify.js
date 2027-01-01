@@ -112,10 +112,10 @@ async function dismissInviteNotice(entityType, entityId, opts = {}) {
   try {
     const { Notification } = require('../models');
     const ids = Array.isArray(entityId) ? entityId : [entityId];
-    const [n] = await Notification.update(
-      { read_at: new Date() },
-      { where: { event_kind: EVENT_KIND, entity_type: entityType, entity_id: { [Op.in]: ids }, read_at: null }, transaction: opts.transaction },
-    );
+    const where = { event_kind: EVENT_KIND, entity_type: entityType, entity_id: { [Op.in]: ids }, read_at: null };
+    const hit = await Notification.findAll({ where, attributes: ['user_id'], raw: true, transaction: opts.transaction });
+    const [n] = await Notification.update({ read_at: new Date() }, { where, transaction: opts.transaction });
+    for (const uid of new Set(hit.map((r) => r.user_id))) require('./badgeSync').touchUser(uid);   // 소켓 없이 읽음 처리한다 — 폰 아이콘 숫자
     return n;
   } catch (e) {
     console.warn('[inviteNotify dismiss]', e.message);

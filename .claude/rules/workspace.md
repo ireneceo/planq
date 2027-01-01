@@ -18,7 +18,7 @@ paths:
    기기 값 = `localStorage pq_device_ws:<계정>`(`utils/popout` 함수로만 읽고 쓴다). 창의 범위 = 그 창의 `X-Workspace-Id` + `X-Workspace-Pinned: 1`.
    초대 수락·생성처럼 새로 착지하는 길은 이동 직전 `workspaceSync.landOnWorkspace` 를 부른다. 회귀 `--suite wsdevice` · `dev-backend/scripts/check-device-workspace.js`.
    **정본 `users.active_business_id` 는 «마지막에 고른 곳»**(새 기기의 첫 착지)이고 범위가 아니다 —
-   서버 `routes/auth.js pickActiveBusinessId` 가 NULL·비멤버 값을 멱등 자가치유한다.
+   서버 `services/workspaceMembership.pickActiveBusinessId`(자가치유는 `routes/auth.js getUserWithBusiness`)가 NULL·비멤버 값을 멱등으로 바로잡는다.
 2. **서버는 범위를 추측하지 않는다.** `business_id` 가 없으면 첫 소속으로 떨어뜨리지 말고 400/403.
    `req.user.active_business_id` 를 읽는 새 코드는 가드 `--category=wsscope` 래칫이 막는다.
    ★ **창은 자기 워크스페이스를 `X-Workspace-Id` 로 싣는다** (2026-09-11 단계 3~5 — `apiFetch`·`apiUpload`, 같은 출처만).

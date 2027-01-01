@@ -68,15 +68,20 @@ function _dropClient() {
   try { if (c) c.destroy(); } catch { /* noop */ }
 }
 
-// payload: push_service 의 { title, body, link?, tag?, badge? }
-// return: { ok, status, reason } — status 410 = Unregistered(토큰 죽음 → row 정리), 403 InvalidProviderToken → JWT 무효화
-async function sendApns(deviceToken, payload, _retried = false) {
-  if (!isApnsConfigured()) return { ok: false, status: 0, reason: 'no_apns_key' };
-  if (!deviceToken) return { ok: false, status: 0, reason: 'no_token' };
-
-  let token;
-  try { token = _providerToken(); } catch { return { ok: false, status: 0, reason: 'token_error' }; }
-
+// 보낼 내용과 머리글만 만든다(순수 함수 — 검사가 직접 부른다).
+//   { silentBadge:true, badge:n } = 소리·글 없이 아이콘 숫자만. 글이 없어도 애플 정의상 alert 종류다(background 는 강제 종료한 앱에 안 가고 앱 코드가 필요).
+function buildApnsRequest(payload, now = Date.now()) {
+  const headers = {
+    'apns-topic': process.env.APNS_BUNDLE_ID,
+    'apns-push-type': 'alert',
+    'apns-priority': payload.silentBadge ? '5' : '10',
+    'apns-expiration': String(Math.floor(now / 1000) + DEFAULT_TTL_SECONDS),
+  };
+  if (payload.silentBadge) {
+    headers['apns-collapse-id'] = 'badge-sync';
+    return { headers, body: { aps: { badge: payload.badge } } };
+  }
+  if (payload.tag) headers['apns-collapse-id'] = String(payload.tag).slice(0, 64);
   const aps = {
     alert: { title: payload.title, body: payload.body },
     sound: 'default',
@@ -86,18 +91,26 @@ async function sendApns(deviceToken, payload, _retried = false) {
   // 긴급 업무요청 — 집중 모드를 뚫는 time-sensitive. 앱 엔타이틀먼트
   //   (com.apple.developer.usernotifications.time-sensitive)가 없는 빌드에선 iOS 가 보통 알림(active)으로 낮춘다 = 안전.
   if (payload.urgent) { aps['interruption-level'] = 'time-sensitive'; aps['relevance-score'] = 1; }
-  const body = JSON.stringify({ aps, link: payload.link || '/' }); // custom key 'link' — 앱이 딥링크로 사용
+  return { headers, body: { aps, link: payload.link || '/' } }; // custom key 'link' — 앱이 딥링크로 사용
+}
 
+// payload: push_service 의 { title, body, link?, tag?, badge? }
+// return: { ok, status, reason } — status 410 = Unregistered(토큰 죽음 → row 정리), 403 InvalidProviderToken → JWT 무효화
+async function sendApns(deviceToken, payload, _retried = false) {
+  if (!isApnsConfigured()) return { ok: false, status: 0, reason: 'no_apns_key' };
+  if (!deviceToken) return { ok: false, status: 0, reason: 'no_token' };
+
+  let token;
+  try { token = _providerToken(); } catch { return { ok: false, status: 0, reason: 'token_error' }; }
+
+  const req0 = buildApnsRequest(payload);
+  const body = JSON.stringify(req0.body);
   const headers = {
     ':method': 'POST',
     ':path': `/3/device/${deviceToken}`,
     authorization: `bearer ${token}`,
-    'apns-topic': process.env.APNS_BUNDLE_ID,
-    'apns-push-type': 'alert',
-    'apns-priority': '10',
-    'apns-expiration': String(Math.floor(Date.now() / 1000) + DEFAULT_TTL_SECONDS),
+    ...req0.headers,
   };
-  if (payload.tag) headers['apns-collapse-id'] = String(payload.tag).slice(0, 64);
 
   const result = await new Promise((resolve) => {
     let c;
@@ -140,4 +153,4 @@ async function sendApns(deviceToken, payload, _retried = false) {
   return result;
 }
 
-module.exports = { sendApns, isApnsConfigured };
+module.exports = { sendApns, isApnsConfigured, buildApnsRequest };

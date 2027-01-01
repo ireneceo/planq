@@ -226,4 +226,5 @@ surface `drawer`(Q helper) / `talk`·`mail`(우측 패널 — 대상마다 1개,
 
 ## 알림 종류 6 · 중요 공지 · PlanQ 푸시 상한 (2026-12-31 · `docs/NOTICE_FATIGUE_DESIGN.md` §5 · `migrate-notice-kinds.js`)
 - `notifications`·`notification_prefs` 의 `event_kind` ENUM 끝에 `workspace_notice·planq_support·planq_guide·planq_news·planq_promo·digest_report`(두 표는 값 순서가 다르다 — 맞추지 않는다). 종류별 있는 칸·못 끄는 칸·기본 꺼진 칸은 `services/notificationPrefs.js` 한 곳.
+- `push_subscriptions.view_business_id` INT NULL(이 기기가 마지막으로 알려 온 보는 워크스페이스 — 값이 있는 행 = 켜져 있는 계정) · `last_badge` INT NULL(아이콘이 보일 수 있는 위쪽 값, NULL = 모름) — 2027-01-02 · `migrate-push-badge-scope.js`(배포 슬롯). 옛 `business_id` 는 쓰지 않는다.
 - `notifications.force_push` TINYINT(1) 기본 0 — 대표 «중요» 공지(푸시 끔을 넘음). `planq_push_caps`(user_id PK · last_at · prev_at) — 모델 없음, `services/planqPushCap.js` 만 읽고 쓴다. 이 표의 존재가 백필 끝 표시라 **손으로 만들거나 지우지 않는다**.

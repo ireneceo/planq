@@ -21,6 +21,23 @@ export function nativePushTarget(): { kind: 'apns' | 'fcm'; token: string } | nu
   return t ? { kind: kindOf(), token: t } : null;
 }
 
+// 이 기기가 지금 보는 워크스페이스 — 서버가 앱 아이콘 숫자를 화면과 같은 식으로 세려면 알아야 한다
+//   (기기마다 다르게 고를 수 있고 그 값은 이 기기에만 있다 · docs/BADGE_SYNC_PUSH_DESIGN.md §2).
+//   아직 토큰이 없으면 값만 기억해 두고, 등록할 때(subscribe-native) 같이 싣는다.
+let viewBusinessId: number | null | undefined;
+export async function reportNativeScope(businessId: number | null): Promise<void> {
+  viewBusinessId = businessId;
+  const target = nativePushTarget();
+  if (!target || !getAccessToken()) return;
+  try {
+    await apiFetch('/api/push/native-scope', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: target.kind, device_token: target.token, view_business_id: businessId }),
+    });
+  } catch { /* 다음 부팅·전환 때 다시 알린다 */ }
+}
+
 // 앱 실행 시 호출 — 권한 요청 → 토큰 등록 → backend subscribe-native.
 //   register() 는 매 호출 안전(토큰 변동 시 registration 이벤트 재발화 → subscribe-native 가 upsert).
 //   웹의 24h 재구독/stale 로직에 해당하는 별도 처리 불필요(APNs/FCM 토큰은 안정적).
@@ -65,6 +82,7 @@ export async function registerNative(): Promise<{ ok: boolean; reason?: string }
             device_name: info ? `${info.manufacturer ?? ''} ${info.model}`.trim() : undefined,
             // 한 기기 여러 계정 — 이 기기 계정 묶음 증명(서버 서명 60초, services/accounts)
             ...(deviceProof ? { device_proof: deviceProof } : {}),
+            ...(viewBusinessId !== undefined ? { view_business_id: viewBusinessId } : {}),
             ...(prevToken && prevToken !== token.value ? { previous_device_token: prevToken } : {}),
           }),
         });

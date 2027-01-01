@@ -230,6 +230,25 @@ router.post('/subscribe', authenticateToken, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// 네이티브 토큰 형식 (운영 안정성 규칙 8) — 깨진 토큰 저장 시 발송 시점 silent fail.
+const validNativeToken = (kind, tok) => (kind === 'apns' ? /^[0-9a-fA-F]{64,200}$/.test(tok) : tok.length >= 100);
+
+// 이 기기가 지금 보는 (계정, 워크스페이스)를 적는다 — 앱 아이콘 숫자 계산이 읽는다(services/appBadge).
+//   못 들어가는 워크스페이스면 NULL. 같은 기기의 다른 계정 행은 NULL 로 비운다 → 값이 있는 행 = 켜져 있는 계정.
+//   보는 곳이 바뀌면 앱이 아이콘을 스스로 고쳐 그리므로 last_badge(우리가 아는 위쪽 값)는 «모름» 으로 되돌린다.
+async function saveNativeScope(row, viewBusinessId) {
+  const { canEnter } = require('../services/workspaceMembership');
+  const view = viewBusinessId && await canEnter(row.user_id, viewBusinessId) ? Number(viewBusinessId) : null;
+  const changed = (row.view_business_id || null) !== view;
+  // 범위: 이 기기 주소 하나(구독은 기기 단위)
+  await PushSubscription.update({ view_business_id: null }, { where: { endpoint: row.endpoint, user_id: { [Op.ne]: row.user_id }, expired_at: null } });
+  if (changed) {
+    await row.update({ view_business_id: view });
+    await PushSubscription.update({ last_badge: null }, { where: { endpoint: row.endpoint, expired_at: null } });
+  }
+  return view;
+}
+
 // 네이티브 구독 등록 (APNs/FCM) — Capacitor 앱이 device token 획득 후 호출.
 //   endpoint 규약 `kind:device_token` 으로 저장(unique 재활용, §5.1). web push 좀비 로직(host 기준)은
 //   비-URL endpoint 를 null 로 파싱해 자연 격리 → 네이티브 row 를 건드리지 않음.
@@ -237,21 +256,15 @@ router.post('/subscribe-native', authenticateToken, async (req, res, next) => {
   try {
     const { kind, device_token, device_name } = req.body || {};
     if (!['apns', 'fcm'].includes(kind)) return errorResponse(res, 'invalid_kind', 400);
-    // 토큰 형식 검증 (운영 안정성 규칙 8) — 깨진 토큰 저장 시 발송 시점 silent fail.
     const tok = String(device_token || '');
-    if (kind === 'apns' && !/^[0-9a-fA-F]{64,200}$/.test(tok)) {
-      return errorResponse(res, 'invalid_device_token', 400);
-    }
-    if (kind === 'fcm' && tok.length < 100) {
-      return errorResponse(res, 'invalid_device_token', 400);
-    }
+    if (!validNativeToken(kind, tok)) return errorResponse(res, 'invalid_device_token', 400);
     const endpoint = `${kind}:${tok}`;
     const dname = (device_name || '').slice(0, 100) || null;
 
     // 같은 기기 토큰에 다른 사람 — 이 기기 계정 묶음이면 유지, 아니면 expired(기기 양도). settleOtherUsers 한 곳.
     const others = await settleOtherUsers(req, endpoint);
     const prevTok = String(req.body?.previous_device_token || '');
-    const prevOk = kind === 'apns' ? /^[0-9a-fA-F]{64,200}$/.test(prevTok) : prevTok.length >= 100;
+    const prevOk = validNativeToken(kind, prevTok);
     others.carried = await carryCoAccounts(req, prevOk ? `${kind}:${prevTok}` : null, endpoint, { device_token: tok });
     const existing = await PushSubscription.findOne({ where: { endpoint, user_id: req.user.id } });
     if (existing) {
@@ -261,6 +274,7 @@ router.post('/subscribe-native', authenticateToken, async (req, res, next) => {
         user_agent: (req.headers['user-agent'] || '').slice(0, 500) || existing.user_agent,
         expired_at: null, last_used_at: new Date(), login_device_id: req.user.did || null,
       });
+      if ('view_business_id' in req.body) await saveNativeScope(existing, req.body.view_business_id);   // 옛 번들은 안 보낸다 — 그대로 둔다
       const zombies = await expireNativeSiblings(req.user.id, kind, dname || existing.device_name, existing.id);
       return successResponse(res, { id: existing.id, updated: true, zombies_expired: zombies, others });
     }
@@ -271,8 +285,24 @@ router.post('/subscribe-native', authenticateToken, async (req, res, next) => {
       user_agent: (req.headers['user-agent'] || '').slice(0, 500) || null,
       last_used_at: new Date(), login_device_id: req.user.did || null,   // 이 기기를 끊으면 같이 닫힌다
     });
+    if ('view_business_id' in req.body) await saveNativeScope(row, req.body.view_business_id);
+    require('../services/badgeSync').forgetNativeUsers();   // 새 기기 — 5분 캐시를 기다리지 않게
     const zombies = await expireNativeSiblings(req.user.id, kind, dname, row.id);
     return successResponse(res, { id: row.id, created: true, zombies_expired: zombies, others }, 'subscribed', 201);
+  } catch (e) { next(e); }
+});
+
+// 이 기기가 보는 워크스페이스·계정이 바뀌었다 — 앱이 부팅·전환 때 알린다. 본인 × 이 기기 행만.
+// audit-exempt: 기기 화면 상태(보는 곳) 기록 — 업무 데이터가 아니고 앱을 켤 때마다 온다
+router.put('/native-scope', authenticateToken, async (req, res, next) => {
+  try {
+    const { kind, device_token, view_business_id } = req.body || {};
+    const tok = String(device_token || '');
+    if (!['apns', 'fcm'].includes(kind)) return errorResponse(res, 'invalid_kind', 400);
+    if (!validNativeToken(kind, tok)) return errorResponse(res, 'invalid_device_token', 400);
+    const row = await PushSubscription.findOne({ where: { endpoint: `${kind}:${tok}`, user_id: req.user.id, expired_at: null } });
+    if (!row) return successResponse(res, { updated: 0 });
+    return successResponse(res, { updated: 1, view_business_id: await saveNativeScope(row, view_business_id) });
   } catch (e) { next(e); }
 });
 

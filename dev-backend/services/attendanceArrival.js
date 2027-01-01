@@ -203,6 +203,7 @@ async function settle({ businessId, userId, what }) {
     });
     if (!rows.length) return;
     await Notification.update({ read_at: new Date() }, { where: { id: { [Op.in]: rows.map((r) => r.id) } } });
+    require('./badgeSync').touchUser(userId);   // 폰 아이콘 숫자
     const io = global.__planqIo || null;
     if (io) rows.forEach((r) => io.to(`user:${userId}`).emit('notification:read', { id: r.id }));
   } catch (e) { console.warn('[attendanceArrival settle]', e.message); }

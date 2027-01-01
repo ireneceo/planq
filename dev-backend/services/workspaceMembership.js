@@ -25,4 +25,28 @@ async function canEnter(userId, businessId) {
   return (await entryStatus(userId, businessId)) === 'ok';
 }
 
-module.exports = { entryStatus, canEnter };
+/** 들어갈 수 있는 워크스페이스 id(오름차순) — canEnter 와 같은 술어의 목록판. */
+async function enterableIds(userId) {
+  const live = [{ model: Business, required: true, where: { deleted_at: null }, attributes: [] }];
+  const [members, clients] = await Promise.all([
+    BusinessMember.findAll({ where: { user_id: userId, removed_at: null }, attributes: ['business_id'], include: live, raw: true }),
+    Client.findAll({ where: { user_id: userId, status: 'active' }, attributes: ['business_id'], include: live, raw: true }),
+  ]);
+  return [...new Set([...members, ...clients].map((r) => Number(r.business_id)))].sort((a, b) => a - b);
+}
+
+/**
+ * 현재 워크스페이스 판정 — **단일 원천** (워크스페이스 단일 정본 설계 C1).
+ *   저장값이 사용 가능한 워크스페이스(멤버십·활성 고객, 삭제 제외)면 그것, 아니면 첫 워크스페이스, 없으면 null.
+ *   /auth/me · refresh · 전환 · 푸시 숫자(services/appBadge)가 **모두 이 함수**를 쓴다 —
+ *   같은 판정을 두 곳에 쓰면 "화면은 A, 서버는 NULL" 같은 어긋남이 다시 생긴다.
+ * @param {number|null} storedId  users.active_business_id
+ * @param {number[]} availableIds  이 사용자가 쓸 수 있는 워크스페이스 id (오름차순)
+ */
+function pickActiveBusinessId(storedId, availableIds) {
+  const ids = (availableIds || []).map(Number);
+  if (storedId && ids.includes(Number(storedId))) return Number(storedId);
+  return ids.length ? ids[0] : null;
+}
+
+module.exports = { entryStatus, canEnter, enterableIds, pickActiveBusinessId };

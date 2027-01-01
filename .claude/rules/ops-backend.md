@@ -50,6 +50,8 @@ paths:
 
 19. **근태 알림 `attendance` — 묻기만 한다 (2026-12-22 · D79 · `docs/ATTENDANCE_ARRIVAL_DESIGN.md`)** — 도착·퇴근 각각 (사람 × 워크스페이스)당 하루 1번, 종·푸시만. 신호는 위젯 요약과 폰이 뒤에서 하는 확인(`POST /api/widget/presence` · 설계 §9) 둘 — **숨은 탭의 /today 로 푸시하지 않는다**(켜 둔 사무실 PC). 자동 출근은 `visible=1&active=1`(방금 손댄 화면)만 · 자동 퇴근은 만들지 않는다. 원 IP 저장 0. 회귀 `node dev-backend/scripts/check-attendance-arrival.js`.
 
+20. **조용한 숫자 푸시 `badge_sync` (2027-01-02 · `docs/BADGE_SYNC_PUSH_DESIGN.md`)** — 아이폰·아이패드에 소리·글 없이 아이콘 숫자만(`services/badgeSync`). 근무시간·알림 설정·방 끄기를 거치지 않는다(올리지 않고 내리기만 하므로). PushLog `category='badge_sync'`·제목 NULL — 푸시 도착률을 셀 때 보통 푸시와 섞지 않는다. 실패는 재시도 없이 `pushHealth` 로. 규칙 `badges.md` «폰 아이콘 숫자».
+
 ## 알림·메일 문구는 받는 사람 언어로 (2026-12-29 박제 · 가드 `notifylang` 하드)
 
 - `notify`·`notifyMany` 의 title·body·ctaLabel 에 한국어 문자열을 바로 넣지 않는다 — `services/notifyCopy` 의 `tr('한국어', 'English')`·공용 버튼 `CTA.*` 를 준다(받는 사람마다 풀린다).

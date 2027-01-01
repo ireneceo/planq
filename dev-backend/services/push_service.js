@@ -17,6 +17,7 @@ const { sendApns } = require('./apns_sender');
 const { sendFcm } = require('./fcm_sender');
 const { isTransientPushFailure, RETRY_DELAY_MS, sleep } = require('./pushTransient');
 const { appUrl } = require('../utils/appUrl');
+const appBadge = require('./appBadge');
 
 const VAPID_PUBLIC = process.env.VAPID_PUBLIC_KEY || '';
 const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY || '';
@@ -65,9 +66,9 @@ async function logPush(payload) {
 const { afterPermanentFailure } = require('./pushHealth');
 
 // payload 형식: { title, body, link?, tag?, icon?, badge? }
-// opts: { category?: string }
+// opts: { category?: string, withBadge?: boolean }  withBadge = 앱 아이콘 숫자를 기기마다 계산해 싣는다(services/appBadge)
 // 한 user 의 web push + 네이티브(APNs/FCM) 구독 모두에게 kind 별 발송 (fan-out).
-//   notify()/트리거/prefs/badge 계산은 무변경 — 이 함수의 말단만 kind 별로 갈라짐.
+//   이 함수의 말단만 kind 별로 갈라짐.
 async function sendPushToUser(userId, payload, opts = {}) {
   // 스테이징(운영 사본) 서버 — 푸시를 내보내지 않는다(utils/stagingSwitches · env 없으면 그대로)
   if (require('../utils/stagingSwitches').outboundDisabled()) return { sent: 0, total: 0 };
@@ -86,9 +87,10 @@ async function sendPushToUser(userId, payload, opts = {}) {
   // RFC 8030 옵션 — 모바일 도착률 안정성 (사이클 N+13)
   const sendOpts = { TTL: DEFAULT_TTL_SECONDS, urgency: DEFAULT_URGENCY };
   // 한 기기 × 여러 계정(docs/MULTI_ACCOUNT_DESIGN.md 7절 5) — 같은 기기 주소에 다른 계정이 있으면
-  //   ①제목 앞에 받는 계정 표시 ②앱 숫자 = 이 기기 계정들 합(발송 때 계산) ③uid 로 SW 클릭이 그 계정으로 전환.
+  //   ①제목 앞에 받는 계정 표시 ②uid 로 SW 클릭이 그 계정으로 전환.
   //   혼자 쓰는 기기는 payload 에 uid 만 더해진다(표시·숫자 그대로).
   const coByEndpoint = await coAccountsOf(userId, subs);
+  const badges = opts.withBadge ? await appBadge.badgesForPush(userId, subs) : new Map();
   let me = null;
   let sent = 0;
   for (const s of subs) {
@@ -96,16 +98,14 @@ async function sendPushToUser(userId, payload, opts = {}) {
     let payloadFor = { ...payload, uid: Number(userId) };
     if (co.length) {
       if (!me) me = await accountLabelOf(userId, co);
-      let extra = 0;
-      for (const c of co) extra += await require('./accountUnread').unreadFor(c.user_id);
       payloadFor = {
         ...payloadFor,
         title: me ? `[${me}] ${payload.title || 'PlanQ'}` : payload.title,
         // 누르면 그 계정으로 먼저 전환(화면 AccountSyncGuard 가 pq_as 를 읽는다 — 다른 워크스페이스 ?ws= 와 같은 방식)
         ...(payload.link ? { link: withAccount(payload.link, userId) } : {}),
-        ...(typeof payload.badge === 'number' ? { badge: payload.badge + extra } : {}),
       };
     }
+    if (badges.has(s.endpoint)) payloadFor.badge = badges.get(s.endpoint);
     const json = JSON.stringify(payloadFor);
     try {
       // ── 네이티브 APNs (iOS) ──
@@ -121,6 +121,7 @@ async function sendPushToUser(userId, payload, opts = {}) {
         } else if (r.ok) {
           await s.update({ last_used_at: new Date() });
           sent++;
+          if (typeof payloadFor.badge === 'number') await appBadge.rememberBadge(s.endpoint, payloadFor.badge).catch((e) => console.warn('[push] last_badge:', e.message));
           await logPush({ user_id: userId, subscription_id: s.id, endpoint_host: 'apns', status: 'sent', status_code: 200, category, payload_title: payload.title });
         } else {
           await logPush({ user_id: userId, subscription_id: s.id, endpoint_host: 'apns', status: 'failed', status_code: r.status || null, error_message: String(r.reason || '').slice(0, 500), category, payload_title: payload.title });

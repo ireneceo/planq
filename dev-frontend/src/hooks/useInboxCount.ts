@@ -23,7 +23,7 @@ export function useInboxCount(businessId: number | null | undefined): InboxCount
       const n = ++sent;
       try {
         // ★ 워크스페이스 범위를 **바꾸지 않는다.** 잠깐 전 워크스페이스 합계로 바꿨다가 되돌렸다 —
-        //   푸시가 계산하는 배지(routes/notifications.js)는 현재 워크스페이스만 세므로, 여기만
+        //   푸시가 계산하는 배지(services/appBadge.js)는 이 기기가 보는 워크스페이스만 세므로, 여기만
         //   넓히면 두 숫자가 갈라지고 푸시가 도착할 때 배지를 덮어쓴다. 같은 범위를 유지한다.
         const r = await fetchTodo(businessId);
         if (cancelled || n < applied) return;

@@ -46,6 +46,16 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').filter(Boo
 const io = new Server(server, {
   cors: { origin: allowedOrigins, credentials: true }
 });
+// 읽음·처리 신호가 지나갈 때 그 사람 폰 아이콘 숫자를 다시 맞춘다 — 신호를 쏘는 64곳 대신 여기 한 곳(services/badgeSync).
+//   표시만 한다. 여기서 던진 오류가 방송을 막지 않는다.
+{
+  const ad = io.of('/').adapter;
+  const broadcast = ad.broadcast.bind(ad);
+  ad.broadcast = (packet, opts) => {
+    try { require('./services/badgeSync').onBroadcast(packet, opts); } catch { /* 숫자 맞추기 실패는 방송과 무관 */ }
+    return broadcast(packet, opts);
+  };
+}
 
 // Socket.IO 인증 미들웨어
 io.use((socket, next) => {

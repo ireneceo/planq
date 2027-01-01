@@ -44,19 +44,8 @@ const deviceRevoke = require('../services/deviceRevoke');
 //
 // active workspace 는 users.active_business_id 로 영구 저장. 없으면 첫 워크스페이스 fallback.
 // ============================================
-/**
- * 현재 워크스페이스 판정 — **단일 원천** (워크스페이스 단일 정본 설계 C1).
- *   저장값이 사용 가능한 워크스페이스(멤버십·활성 고객, 삭제 제외)면 그것, 아니면 첫 워크스페이스, 없으면 null.
- *   /auth/me · refresh · 전환 · (다음 단계) 요청별 워크스페이스 판정이 **모두 이 함수**를 쓴다 —
- *   같은 판정을 두 곳에 쓰면 "화면은 A, 서버는 NULL" 같은 어긋남이 다시 생긴다.
- * @param {number|null} storedId  users.active_business_id
- * @param {number[]} availableIds  이 사용자가 쓸 수 있는 워크스페이스 id (오름차순)
- */
-function pickActiveBusinessId(storedId, availableIds) {
-  const ids = (availableIds || []).map(Number);
-  if (storedId && ids.includes(Number(storedId))) return Number(storedId);
-  return ids.length ? ids[0] : null;
-}
+// 현재 워크스페이스 판정 — services/workspaceMembership 한 곳(푸시 숫자 계산과 같이 쓴다)
+const { pickActiveBusinessId } = require('../services/workspaceMembership');
 
 // opts.viewBusinessId — **고정 창**(메일 팝아웃, 2026-11-17 Irene «권고대로» · Fable 설계 2단계)이 «이 창의 워크스페이스» 로
 //   응답을 받는다. 그 워크스페이스의 **직원 멤버(대표·관리자·멤버)** 일 때만이다 — 고객·AI·비소속·삭제면
@@ -149,7 +138,7 @@ const getUserWithBusiness = async (userId, opts = {}) => {
 
   const workspaces = Array.from(map.values()).sort((a, b) => a.business_id - b.business_id);
 
-  // 4) active workspace 결정 — 판정은 pickActiveBusinessId 한 곳(아래 export).
+  // 4) active workspace 결정 — 판정은 pickActiveBusinessId 한 곳(services/workspaceMembership).
   //   ★ active_business_id 가 삭제된 워크스페이스를 가리키면 map 에 없으므로 첫 워크스페이스로
   //     떨어진다(위에서 걸렀기 때문). 안 거르면 로그인 직후 삭제본에 착지해 화면 전체가 404 가 된다.
   const activeId = pickActiveBusinessId(user.active_business_id, workspaces.map((w) => w.business_id));

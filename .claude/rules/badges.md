@@ -10,6 +10,10 @@ paths:
   - "dev-frontend/src/pages/QTask/**"
   - "dev-frontend/src/services/**"
   - "dev-backend/services/notificationTray.js"
+  - "dev-backend/services/appBadge.js"
+  - "dev-backend/services/badgeSync.js"
+  - "dev-backend/services/chatUnreadTotals.js"
+  - "dev-backend/services/push_service.js"
 ---
 
 <!-- CLAUDE.md 에서 옮긴 규칙 (2026-10-23). 이 경로의 파일을 읽거나 고칠 때 자동으로 실린다. 문장은 옮기기만 했다. -->
@@ -62,7 +66,7 @@ paths:
    ★ 다만 이 카나리는 `?business_id=` 를 **붙여서만** 친다 — 무인자(합산) 모드는 계측 밖이다.
 
 ### 안내방 자동 글은 세지 않는다 (2026-12-21 · D70)
-- 안읽음을 **세는** SQL 은 `utils/messageVisibility.unreadSql`(= countedSql + 안내방 자동 글 제외) — 방별·합계·확인 필요 Q Talk·앱 아이콘 푸시 배지 5곳.
+- 안읽음을 **세는** SQL 은 `utils/messageVisibility.unreadSql`(= countedSql + 안내방 자동 글 제외) — 방별·합계(`services/chatUnreadTotals` — 앱 아이콘 푸시 숫자도 이것을 부른다)·확인 필요 Q Talk.
   목록 **미리보기**는 countedSql 그대로(글은 보인다). 새로 안읽음을 세는 곳도 unreadSql 을 쓴다.
 - 자동 글 = `AUTO_NOTICE_KINDS`(welcome·visibility_rules·tour_intro) + `meta.tour_tip`. 새 자동 안내 종류를 만들면 서버 목록과 화면 `utils/autoNotice.ts` 를 같이 고친다(소켓 «미리 +1» 거르기).
 - 운영 실측(신고): 앱 아이콘 7 = 지금 워크스페이스 확인필요 1 + 다른 워크스페이스 안내방 자동 글 6통 — 아이콘의 «다른 워크스페이스 몫» 은 화면 어디에도 안 보이는 숫자라 이런 글이 끼면 설명이 안 된다.
@@ -90,6 +94,14 @@ paths:
 - **삼성은 아이콘 숫자를 «알림창에 남은 알림 수» 로 그린다** — `useGlobalBadge` 가 0 을 세워도 알림창에 남아 있으면 숫자가 남는다. 그래서 숫자가 아니라 알림창을 맞춘다.
 - 지우는 문은 `nativePush.syncTray` 하나, 때는 `hooks/useTraySync`(앱을 열거나 돌아올 때 · 여기서 읽을 때 · 다른 기기에서 읽은 소켓). 판정은 서버 `services/notificationTray`(본인 행만 · 읽기만).
 - **안 읽은 알림은 지우지 않는다.** 확인 필요 0 이어도 종에 안 읽은 것이 있으면 아이콘에 남는다(정상). 통째로 비우기(`removeAllDelivered`)를 쓰지 않는다.
-- 앱이 꺼져 있는 동안 PC 에서 읽은 것은 **폰에서 앱을 열 때** 맞는다. 꺼진 채로 맞추려면 조용한 푸시가 필요하다(아이폰 서버만 · 안드로이드 새 앱 빌드) — 설계 `docs/BADGE_SYNC_PUSH_DESIGN.md`(2026-12-31, 구현 전).
-- **푸시에 싣는 숫자(`notify()` 의 badge)는 아직 화면 공식과 다르다** — 채팅을 두 번 세고 다른 워크스페이스 채팅이 빠진다. 같은 설계 §1 에서 한 공식으로 합친다.
+- 앱이 꺼져 있는 동안 PC 에서 읽은 것 — 아이폰·아이패드는 아래 «폰 아이콘 숫자» 가 맞춘다. 안드로이드는 **폰에서 앱을 열 때** 맞는다(새 앱 빌드가 필요 — `docs/BADGE_SYNC_PUSH_DESIGN.md` 2단계).
 - 푸시 제목과 알림 행 제목이 같다는 데 기댄다 — `notify()` 에서 푸시 제목만 따로 바꾸지 않는다. 회귀 `--suite traysync`.
+
+## 폰 아이콘 숫자 — 서버도 화면과 같은 식 한 벌 (2027-01-02 · fb#484 · Fable 설계 `docs/BADGE_SYNC_PUSH_DESIGN.md`)
+- 공식은 화면이 정본(`MainLayout` → `useGlobalBadge`)이고 서버 쪽은 **`services/appBadge` 하나**: 확인 필요(그 기기가 보는 워크스페이스) + 다른 워크스페이스 안 읽은 채팅 메시지 + 같은 기기 다른 계정의 종. 화면 식을 바꾸면 여기도 같이.
+- «그 기기가 보는 워크스페이스» 는 앱이 알려 준 값(`push_subscriptions.view_business_id` · `PUT /api/push/native-scope`)이다. 서버가 추측해 채우지 않는다. 값이 있는 행 = 그 기기에서 켜져 있는 계정.
+- 푸시를 보내는 쪽은 숫자를 직접 세지 않는다 — `sendPushToUser(..., { withBadge: true })`. 1.5초 안에 못 세면 숫자를 빼고 보낸다(틀린 숫자보다 낫다).
+- 읽음·처리 뒤 맞추기는 `services/badgeSync` — 신호는 `server.js` 소켓 어댑터 **한 곳**. `inbox:refresh`·`notification:read` 를 쏘는 코드는 따로 할 일이 없다. **소켓 없이 `read_at` 을 쓰는 새 코드만** `badgeSync.touchUser(userId)` 를 부른다.
+- 조용한 푸시는 **숫자를 내리기만** 한다(올리는 것은 보통 푸시). `last_badge` = 아이콘이 보일 수 있는 위쪽 값, NULL = 모름. 기기당 60초 1번·하루 60번.
+- 브라우저(webpush)에는 보내지 않는다 · background 종류를 쓰지 않는다 · 끄기 `PUSH_BADGE_SYNC=0`.
+- 회귀 `cd dev-backend && node scripts/checks/badge-sync.js`(시험 서버를 따로 띄우고 발송은 전부 가짜 · 신호를 끈 대조군 포함).

@@ -54,6 +54,7 @@ import WhatsNewDropdown from '../Common/WhatsNewDropdown';
 import { useUnreadTotal } from '../../hooks/useUnreadTotal';
 import { useGlobalBadge } from '../../hooks/useGlobalBadge';
 import { useTraySync } from '../../hooks/useTraySync';
+import { useNativeScope } from '../../hooks/useNativeScope';
 import { setTabScope, setTabScopeBusiness, tabScopeOf, isAdminContext } from '../../stores/tabStore'; import AccountSwitcher from './AccountSwitcher'; import { useRememberWorkspacePath } from '../../hooks/useRememberWorkspacePath';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
@@ -1095,6 +1096,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
   const otherWorkspaceUnread = Math.max(0, talkUnreadAllWorkspaces - currentWorkspaceUnread);
   useGlobalBadge(inboxCount, otherWorkspaceUnread, inboxCounts.loaded);
   useTraySync(user?.id);   // 읽은 알림은 휴대폰 알림창에서도 지운다 — 삼성 아이콘 숫자는 알림창 개수다(fb#484)
+
+  useNativeScope(user?.id, user?.business_id);   // 이 폰이 보는 워크스페이스를 서버에 — 푸시에 싣는 아이콘 숫자가 화면과 같아지게
 
   // 로그인 직후 자동 push 구독 시도 (Slack 패턴 — granted 면 조용히, default 면 7일 1회 prompt)
   useEffect(() => {

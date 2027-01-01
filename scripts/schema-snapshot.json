@@ -3644,7 +3644,9 @@
       "expired_at",
       "created_at",
       "updated_at",
-      "login_device_id"
+      "login_device_id",
+      "view_business_id",
+      "last_badge"
     ],
     "q_record_audits": [
       "id",

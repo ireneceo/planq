@@ -33,6 +33,10 @@ PushSubscription.init({
   // UA 메타 — 디바이스 식별 (사용자가 "이 기기에서 알림 끄기" 가능하게)
   user_agent: { type: DataTypes.STRING(500), allowNull: true },
   login_device_id: { type: DataTypes.INTEGER, allowNull: true },   // 구독한 로그인 기기 — 그 기기를 끊으면 같이 닫는다(services/deviceRevoke)
+  // 이 기기가 마지막으로 알려 온 «지금 보는 워크스페이스». 값이 있는 행 = 그 기기에서 켜져 있는 계정. 서버가 추측해 채우지 않는다(PUT /api/push/native-scope).
+  view_business_id: { type: DataTypes.INTEGER, allowNull: true },
+  // 아이콘이 보일 수 있는 위쪽 값(조용한 숫자 푸시 판정 — services/badgeSync). NULL = 모름
+  last_badge: { type: DataTypes.INTEGER, allowNull: true },
   last_used_at: { type: DataTypes.DATE, allowNull: true },
   // 410 Gone 응답 받으면 expired 처리 (자동 정리)
   expired_at: { type: DataTypes.DATE, allowNull: true },

@@ -11,7 +11,7 @@
 //   "불러왔더니 0 이다" 에서 안 지우면 다 처리했는데 숫자가 남는다. `loaded` 로 가른다.
 //   (2026-09-04 Irene: "앱을 닫지도 않고 접어만 놔도 숫자가 없어져" 의 원인이 앞쪽이었다.)
 //
-// 백엔드 푸시 payload 의 badge 도 **같은 공식**이다 (routes/notifications.js).
+// 백엔드 푸시 payload 의 badge 도 **같은 공식**이다 (services/appBadge.js 한 곳 — 여기를 바꾸면 거기도).
 //   공식이 두 벌이면 이미 갈라져 있다 — 잠금화면 숫자와 앱 안 숫자가 달라진다.
 import { isNativeApp, desktopBridge } from '../services/native';
 import { useEffect, useRef, useState } from 'react';
@@ -78,7 +78,7 @@ export function useGlobalBadge(inboxCount: number, chatUnread: number, loaded: b
   const totalRef = useRef<number>(0);
   const loadedRef = useRef(false);
   // 한 기기 여러 계정(docs/MULTI_ACCOUNT_DESIGN.md 7절 5) — 앱 아이콘은 기기에 하나다. 다른 계정 안읽음을 더한다
-  //   (서버 푸시 payload 의 badge 도 같은 합 — services/push_service). 계정이 하나면 0 이라 종전 그대로.
+  //   (서버 푸시 payload 의 badge 도 같은 합 — services/appBadge). 계정이 하나면 0 이라 종전 그대로.
   const [otherAccounts, setOtherAccounts] = useState(0);
   useEffect(() => {
     const load = () => {

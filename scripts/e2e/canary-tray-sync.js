@@ -3,6 +3,7 @@
 //   ① 앱을 열면 읽은 것만 사라지고 안 읽은 것·다른 계정 것은 남는가 ② PC 에서 읽으면 같이 사라지는가
 //   ③ 행 없는 알림은 안 읽은 것이 남아 있으면 두고, 다 읽으면 지우는가 ④ 웹에서는 부르지 않는가(음성 대조)
 //   ⑤ 남의 알림 제목을 물어도 내 행만 보는가
+//   ⑥ 앱이 «지금 보는 워크스페이스» 를 서버에 알리는가 — 등록 본문과 native-scope 둘 다(푸시 아이콘 숫자 · docs/BADGE_SYNC_PUSH_DESIGN.md §2)
 require('./lib/mem-slot'); // 메모리 자리표 — 맨 처음에 둔다
 const { launch, login, sleep, BASE } = require('./lib/browser');
 
@@ -29,7 +30,10 @@ function androidStub(tray) {
       }
       return Promise.resolve({});
     },
-    nativeCallback: () => String(Math.random()),
+    nativeCallback: (pl, me, op, cb) => {
+      if (op && op.eventName === 'registration') setTimeout(() => cb({ value: 'canarytoken'.repeat(12) }), 1500);   // 기기 토큰이 온 것처럼
+      return String(Math.random());
+    },
   };
 }
 
@@ -59,8 +63,15 @@ async function run() {
       const { browser, page } = await launch({ mobile: true }); browsers.push(browser);
       await login(page, ME);
       if (native) await page.evaluateOnNewDocument(androidStub, tray);
-      page.__checks = 0;
-      page.on('request', (r) => { if (r.url().includes('/tray-check')) page.__checks += 1; });
+      page.__checks = 0; page.__scope = []; page.__sub = [];
+      await page.setRequestInterception(true);
+      page.on('request', (r) => {
+        if (r.url().includes('/tray-check')) page.__checks += 1;
+        const mine = r.url().includes('/api/push/native-scope') ? page.__scope : r.url().includes('/api/push/subscribe-native') ? page.__sub : null;
+        if (!mine) { r.continue(); return; }
+        mine.push(JSON.parse(r.postData() || '{}'));
+        r.respond({ status: 200, contentType: 'application/json', body: '{"success":true,"data":{}}' });   // 가짜 토큰을 DB 에 남기지 않는다
+      });
       await page.goto(`${BASE}/inbox`, { waitUntil: 'domcontentloaded' });
       return page;
     };
@@ -81,9 +92,17 @@ async function run() {
     v = await until(page, 'd');
     push('②③ PC 에서 마지막 것을 읽으면 폰 알림창도 비워짐(다른 계정 것만 남음)', pr.ok && v === 'd', `읽음 ${pr.status} · 남은 것 ${v} (기대 d)`);
 
+    for (let i = 0; i < 20 && !page.__sub.length; i += 1) await sleep(500);
+    const sub1 = page.__sub[0] || {};
+    await page.reload({ waitUntil: 'domcontentloaded' });             // 토큰이 생긴 다음 부팅 — native-scope 로 알린다
+    for (let i = 0; i < 30 && !page.__scope.length; i += 1) await sleep(500);
+    const sc = page.__scope[0] || {};
+    const want = await page.evaluate((id) => Number(localStorage.getItem(`pq_device_ws:${id}`)), me.id);
+    push('⑥ 앱이 보는 워크스페이스를 알림(등록 본문 · native-scope)', want > 0 && sub1.view_business_id === want && sc.view_business_id === want && sc.kind === 'fcm', `기대 ${want} · 등록 ${sub1.view_business_id} · scope ${JSON.stringify(sc).slice(0, 80)}`);
+
     const web = await open(false);
     await sleep(6000);
-    push('④ 웹에서는 부르지 않음 (음성 대조)', web.__checks === 0 && page.__checks > 0, `웹 ${web.__checks}회 · 앱 ${page.__checks}회`);
+    push('④ 웹에서는 부르지 않음 (음성 대조)', web.__checks === 0 && web.__scope.length === 0 && page.__checks > 0, `웹 ${web.__checks}회·보는 곳 ${web.__scope.length}회 · 앱 ${page.__checks}회`);
   } catch (e) { push('실행', false, e.stack || e.message); } finally {
     for (const b of browsers) await b.close().catch(() => null);
     if (made.length) await Notification.destroy({ where: { id: made } });
