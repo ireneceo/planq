@@ -324,6 +324,7 @@ const SUITES = {
   recstart: () => require('./canary-rec-start'),   // Q note 녹음 켜기 — 한 번에 켜짐·연타·떠나기·거부·폰 버튼 크기(2026-12-23) · STT 과금 2분
   pressshift: () => require('./canary-press-shift'),   // 누르는 순간 단추가 움직여 첫 클릭이 빗나가지 않는다(2026-12-25)
   taskmeta: () => require('./canary-task-meta-fit'),   // 업무 상세 예측|실제 나란히·진행 반 칸·겹침 0 — 5폭 ko/en (2026-12-28)
+  tasksearchfocus: () => require('./canary-task-search-focus'),   // Q task 검색칸 — 목록을 다시 받는 동안 친 글자·포커스 유지 3폭 (2027-01-01)
   cuehidden: () => require('./canary-cue-handoff-hidden'),   // «Cue 에게 맡기기» 는 시험 워크스페이스에서만 — 상세·목록 ⋮ 0 + 대조군 (2026-12-28 · D113)
   tasktwocol: () => require('./canary-task-two-col'),   // 업무 등록·상세 칸 2열·빈 자리 0(추진과제·태그·드문 칸 차례로 · 6폭) (2026-12-29)
   taskpeople: () => require('./canary-task-people'),   // 컨펌자 상태는 이름표 안(요청 전엔 없음)·태그 늘 보임·칩 한 줄 (2026-12-28 · D114)

@@ -326,6 +326,8 @@ const QTaskPage:React.FC=()=>{
   const[issues,setIssues]=useState<IssueRow[]>([]);
   const[notes,setNotes]=useState<NoteRow[]>([]);
   const[loading,setLoading]=useState(()=>!hasCache(cacheKey('qtask',myId,bizId)));
+  const drawnKeyRef=useRef<string|null>(null);   // 이미 그린 목록의 키(사람×워크스페이스) — 다시 받을 때 뼈대로 되돌리지 않는다
+  const loadSeqRef=useRef(0);   // 겹친 load 중 마지막 것만 화면·캐시에 쓴다
   const[rightCollapsed,setRightCollapsed]=useState(false);
   const[detailTaskId,setDetailTaskId]=useState<number|null>(()=>{
     const q=new URLSearchParams(location.search).get('task');
@@ -673,9 +675,12 @@ const QTaskPage:React.FC=()=>{
     // ★ 워크스페이스가 아직 안 잡혔으면 **대기 상태도 같이 끝낸다.**
     //   그냥 return 하면 loading 초기값 true 가 그대로 남아 화면이 영원히 "Loading..." 이다
     //   (memory: feedback_predicate_must_match_both_sides — 안 하기를 추가하는 변경은 대기 상태도 손봐야).
+    const seq=++loadSeqRef.current;
     if(!bizId){ setLoading(false); return; }
-    // 캐시로 이미 그려 놓았으면 전체 화면 스피너로 되돌리지 않는다.
-    if(!hasCache(taskCacheKey)) setLoading(true);
+    // 이미 그려 놓았으면 전체 화면 뼈대로 되돌리지 않는다 — 검색칸까지 지워져 치던 글자·포커스가 날아간다(2027-01-01).
+    //   캐시만 보면 «나머지 쪽 받는 중»·«연 지 5분 뒤»(캐시 만료)에 거짓이 된다.
+    const had=drawnKeyRef.current===taskCacheKey||hasCache(taskCacheKey);
+    if(!had) setLoading(true);
     try{
       // ★ 앞쪽 먼저 그리고 나머지는 뒤에서 한꺼번에 (2026-10-22 속도 — Irene «업무리스트가 많으니까 늦게 열려»).
       //   종전: 1000건씩 **차례로** 최대 5쪽을 다 받고 나서야 한 줄을 그렸고, 멤버 목록은 그 뒤에야 불렀다.
@@ -687,22 +692,24 @@ const QTaskPage:React.FC=()=>{
       const doneQ=fullDone ? '' : '&done=recent';
       const urlAt=(offset:number,limit:number)=>`/api/projects/workspace/${bizId}/all-tasks?offset=${offset}&limit=${limit}${doneQ}`;
       const r1=await(await apiFetch(urlAt(0,TASK_FIRST_PAGE))).json().catch(()=>null);
+      if(seq!==loadSeqRef.current) return;   // 더 새 load 가 떴다 — 대기 상태도 그쪽이 끝낸다
       // ★ 첫 쪽부터 실패하면 **빈 목록으로 바꾸지 않는다.** 옛 코드는 빈 배열을 상태에 넣고
       //   캐시에까지 써서, 서버 오류가 "업무가 하나도 없음" 으로 보였고 그 상태가 저장됐다.
       //   (뒤쪽 실패는 부분 성공이라 있는 만큼 보여준다 — 종전 동작 유지)
       //   ★ 대기 상태를 같이 끝낸다 — setLoading(false) 는 try 밖에 있어서 return 하면 건너뛴다.
       //     안 그러면 스켈레톤이 영원히 돈다(이 함수 맨 위 주석의 그 함정 그대로).
-      if (!r1||!r1.success) { setLoadError(true); setLoading(false); return; }
+      if (!r1||!r1.success) { setLoadError(true); setListPartial(false); setLoading(false); return; }
       setLoadError(false);
       const first:TaskRow[]=r1.data||[];
       const total=Number(r1.pagination?.total)||first.length;
       const want=Math.min(total,TASK_LIST_MAX);
       const more=!!r1.pagination?.has_more&&first.length<want;
-      // 캐시로 이미 그려 놓았으면 첫 쪽으로 줄여 그리지 않는다(목록이 잠깐 짧아졌다 다시 길어진다) — 다 받은 뒤 바꾼다.
-      const drewFirst=!more||!hasCache(taskCacheKey);
+      // 이미 그려 놓았으면 첫 쪽으로 줄여 그리지 않는다(목록이 잠깐 짧아졌다 다시 길어진다) — 다 받은 뒤 바꾼다.
+      const drewFirst=!more||!had;
       if(drewFirst){
         setAllTasks(first as never[]);
         setListPartial(more);
+        drawnKeyRef.current=taskCacheKey;
         setLoading(false);
       }
       let collected=first;
@@ -711,6 +718,7 @@ const QTaskPage:React.FC=()=>{
         for(let o=first.length;o<want;o+=TASK_LIST_PAGE) offsets.push(o);
         const rest=await Promise.all(offsets.map(o=>
           apiFetch(urlAt(o,Math.min(TASK_LIST_PAGE,want-o))).then(r=>r.json()).catch(()=>null)));
+        if(seq!==loadSeqRef.current) return;   // 늦게 끝난 옛 호출(최근 30일분)이 전부 받은 목록·캐시를 덮지 않게
         // 받는 사이에 새 업무가 생기면 쪽 경계가 한 칸 밀려 같은 행이 두 번 올 수 있다 — id 로 한 번만.
         const seen=new Set(first.map(x=>x.id));
         collected=[...first];
@@ -726,6 +734,7 @@ const QTaskPage:React.FC=()=>{
         setListPartial(false);
       }
       setListCapped(total>TASK_LIST_MAX);
+      drawnKeyRef.current=taskCacheKey;
       writeCache(taskCacheKey, collected);
       try{
         const mr=await membersP;
@@ -749,10 +758,13 @@ const QTaskPage:React.FC=()=>{
         }
       }catch{}
     }catch{}
+    if(seq!==loadSeqRef.current) return;
+    setListPartial(false);
     setLoading(false);
   },[bizId,myId,taskCacheKey,fullDone]);   // myId — members 매핑에서 내 member row id 를 잡는다 · fullDone — 끝난 업무 전부
 
   useEffect(()=>{load();},[load]);
+  const loadRef=useRef(load); loadRef.current=load;   // 소켓 구독은 방이 바뀔 때만 다시 건다 — 옛 load(최근 30일분)를 쥐고 있으면 전부 받은 목록을 줄인다
   // 워크스페이스가 바뀌면 다시 «최근 30일» 부터
   useEffect(()=>{ setFullDone(false); },[bizId]);
   // 끝난 업무가 더 필요한 순간 — 한 번 전부 받으면 그 뒤로는 계속 전부(캐시)
@@ -859,9 +871,9 @@ const QTaskPage:React.FC=()=>{
       setAllTasks((prev) => prev.filter((t) => t.id !== meta.id));
     });
     // N+93 — 프로젝트명 변경 실시간 반영 (#11). project:updated 수신 시 전체 reload (프로젝트명 갱신).
-    const offProj = onSocket('project:updated', () => { load(); });
+    const offProj = onSocket('project:updated', () => { loadRef.current(); });
     // 새 프로젝트(다른 사람·AI 앱)도 프로젝트 필터·묶음에 바로 나오게 — 같은 다시 읽기(2026-11-03).
-    const offProjNew = onSocket('project:new', () => { load(); });
+    const offProjNew = onSocket('project:new', () => { loadRef.current(); });
     // #250 — 태그 사전 변경(이름/색/삭제)은 전 업무의 칩 표기에 전파된다. 사전만 다시 읽는다.
     //   업무 자체의 태그 지정 변경은 `task:updated`(payload.tags) 가 위 merge 로 처리한다.
     const offTag = onSocket('task_tag:updated', () => { loadTagDict(); });
