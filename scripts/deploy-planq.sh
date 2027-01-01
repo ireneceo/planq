@@ -1778,16 +1778,7 @@ reload_nginx() {
 # ──────────────────────────────────────────
 # Verify (헬스체크)
 # ──────────────────────────────────────────
-# 2026-12-29 공용 메일함 안내 메일 — 정해 둔 워크스페이스 3곳 대표에게 한 번(Irene «배포 뒤 보내기»).
-#   ★ 정상 확인(verify_deployment) **뒤**에만 부른다 — 새 서버가 못 뜨면 거기서 배포가 멈추므로 회수 못 할 메일이 먼저 나가지 않는다(Fable 12-29).
-#   이미 받은 사람은 건너뛴다(다시 배포해도 0통) · 2027-01-31 뒤에는 스스로 안 보낸다 · 실패해도 배포 계속.
-send_mailbox_notice() {
-  if [ "$DRY_RUN" = true ]; then return 0; fi
-  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/send-mailbox-notice.js --deploy 2>&1 | grep -E 'mailbox-notice' | tail -4" \
-    || warn "공용 메일함 안내 실패 — node scripts/send-mailbox-notice.js 미리보기 → --deploy 수동 재실행(받은 사람은 건너뜀)"
-}
-
-# 2026-12-29 이미 저장된 인증 메일 정리 — Irene 승인(상황판 «지우기») 받은 메일 6건·발송 기록 제목 9건 **번호만**. 정상 확인 뒤 · 안내 메일 앞.
+# 2026-12-29 이미 저장된 인증 메일 정리 — Irene 승인(상황판 «지우기») 받은 메일 6건·발송 기록 제목 9건 **번호만**. 정상 확인 뒤.
 #   번호가 하나라도 승인 때와 다르면 아무것도 안 지우고 경고 · 다시 배포하면 «이미 다 지웠다» · 실패해도 배포 계속.
 purge_stored_secret_mail() {
   if [ "$DRY_RUN" = true ]; then return 0; fi
@@ -2275,7 +2266,6 @@ main() {
   reload_nginx
   verify_deployment
   purge_stored_secret_mail
-  send_mailbox_notice
   bump_policy_versions
   publish_release_note
   close_feedback
