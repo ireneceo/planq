@@ -2085,7 +2085,7 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
         <CueRoom onBack={() => navigate('/talk')} />
       ) : otherWsConv && otherWsConv.convId === activeConversationId ? (
         <OtherWsChatPane data-testid="qtalk-other-workspace">
-          <DetailFallback status="other_workspace" businessId={otherWsConv.bizId} />
+          <DetailFallback status="other_workspace" businessId={otherWsConv.bizId} onBack={embedded ? undefined : handleMobileBack} />
         </OtherWsChatPane>
       ) : (
       <ChatPanel

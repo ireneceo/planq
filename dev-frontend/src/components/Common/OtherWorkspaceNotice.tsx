@@ -11,9 +11,11 @@ import { getPinKind, switchPinnedWorkspace, repinTab } from '../../utils/popout'
 
 interface Props {
   businessId: number | null | undefined;
+  /** 목록으로 — 좁은 화면은 이 안내가 화면을 다 덮으므로 돌아갈 길이 있어야 한다 */
+  onBack?: () => void;
 }
 
-const OtherWorkspaceNotice: React.FC<Props> = ({ businessId }) => {
+const OtherWorkspaceNotice: React.FC<Props> = ({ businessId, onBack }) => {
   const { t } = useTranslation('common');
   const { user, switchWorkspace } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -46,6 +48,9 @@ const OtherWorkspaceNotice: React.FC<Props> = ({ businessId }) => {
           {t('otherWorkspace.switch', { name: ws.brand_name, defaultValue: '{{name}}(으)로 전환해서 열기' }) as string}
         </SwitchBtn>
       )}
+      {onBack && (
+        <BackBtn type="button" onClick={onBack} data-testid="other-workspace-back">{t('detail.backToList') as string}</BackBtn>
+      )}
     </Wrap>
   );
 };
@@ -69,5 +74,12 @@ const SwitchBtn = styled.button`
   font-size: 0.8125rem; font-weight: 700; cursor: pointer;
   &:hover:not(:disabled) { background: #0F766E; }
   &:disabled { background: #CBD5E1; cursor: wait; }
+  &:focus-visible { outline: 2px solid #99F6E4; outline-offset: 2px; }
+`;
+const BackBtn = styled.button`
+  min-height: 40px; padding: 0 16px; border-radius: 8px;
+  border: 1px solid #E2E8F0; background: #FFFFFF; color: #475569;
+  font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+  &:hover { background: #F8FAFC; }
   &:focus-visible { outline: 2px solid #99F6E4; outline-offset: 2px; }
 `;

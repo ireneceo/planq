@@ -108,6 +108,8 @@ async function otherWorkspaceCases(page) {
     file: (await one('SELECT id FROM files WHERE business_id = :b AND deleted_at IS NULL ORDER BY id DESC LIMIT 1', { b: OW_HOME }))?.id,
     invoice: (await one('SELECT id FROM invoices WHERE business_id = :b ORDER BY id DESC LIMIT 1', { b: OW_HOME }))?.id,
     client: (await one('SELECT id FROM clients WHERE business_id = :b ORDER BY id DESC LIMIT 1', { b: OW_HOME }))?.id,
+    // 일반 문서 — 사용자 5 가 쓴 것이라 볼 수 있다
+    post: (await one("SELECT id FROM posts WHERE business_id = :b AND deleted_at IS NULL AND author_id = :u AND COALESCE(category,'') <> 'brief' ORDER BY id DESC LIMIT 1", { b: OW_HOME, u: OW_USER }))?.id,
     brief: (await one("SELECT id FROM posts WHERE business_id = :b AND deleted_at IS NULL AND category = 'brief' ORDER BY id DESC LIMIT 1", { b: OW_HOME }))?.id,
   };
   // [라벨, URL, 없는 id 대조군을 볼지]
@@ -121,6 +123,7 @@ async function otherWorkspaceCases(page) {
     // Q sale 상세도 URL 에 현재 워크스페이스를 넣어 부른다 — 남의 고객 id 는 404 → 전환 안내여야 한다
     ['Q sale', (id) => `/sale/${id}`, ids.client, true],
     ['자료정리', (id) => `/docs/brief/${id}`, ids.brief, false],
+    ['문서', (id) => `/docs?post=${id}`, ids.post, true],
   ];
   const [[orig]] = await sequelize.query('SELECT active_business_id FROM users WHERE id = ?', { replacements: [OW_USER] });
   try {
@@ -178,7 +181,7 @@ async function otherWorkspaceCases(page) {
     await sequelize.query('UPDATE users SET active_business_id = ? WHERE id = ?', { replacements: [OW_HOME, OW_USER] });
     await require('./lib/browser').setDeviceWorkspace(page, OW_USER, OW_HOME);   // 이 브라우저가 보는 곳도 같이
     await page.setViewport(VIEWPORTS[0].vp);
-    for (const [label, mk, id] of cases.filter((c) => ['캘린더', '청구서', '고객', '자료정리'].includes(c[0]))) {
+    for (const [label, mk, id] of cases.filter((c) => ['캘린더', '청구서', '고객', '자료정리', '문서'].includes(c[0]))) {
       if (!id) continue;
       await goto(page, mk(id));
       await sleep(4000);

@@ -85,3 +85,6 @@ paths:
 - ★ 편집기·보기의 글자색·밑줄 규칙(`.화면 .ProseMirror h2{color}` = 0,2,1)이 상자 색을 덮는다 — PAGE_CSS 는 속성 선택자를 겹쳐 세기를 올린다(SEC·CARD·BTN). 어두운 구역(ink)에 새 요소 종류를 넣으면 «흰 바탕 상자는 진한 글자로 되돌리기» 목록에 더한다.
 - 소비처를 늘리면 같이: `nodeToHtml`(PDF·서명본) · `docxService`(버튼 «글자 (링크)») · `extractText/extractBlockText` · `GUARDED_NODES`/`EDITOR_NODES`(6개) · AI 고쳐쓰기 프롬프트 한 줄 · 배포 `--skip-build` 가드.
 - «웹페이지로 보기» = 문서 ⋯ 메뉴(블록이 있는 문서만) · `DocWebView` = postContentToSafeHtml + 같은 CSS(나중 공개 발행이 같은 조각을 쓴다). 저장되는 설정 없음.
+
+**못 연 문서의 안내 (2027-01-01):** «못 열었다» 상태 목록은 `PostsPage` 의 `detailBlocked` **한 곳** — 안내 그리기와 `hasDetail`(900px 이하에서 상세 자리를 보일지)이 같은 값을 쓴다. 따로 적었다가 `other_workspace` 가 빠져 폰·태블릿에서 안내가 숨었다.
+[다시 시도] 는 `retry` 를 올려 읽기 effect 를 다시 돌린다(같은 id 를 다시 넣는 것은 아무 일도 안 한다). 전환 안내(`OtherWorkspaceNotice`)를 쓰는 화면은 좁은 폭에서 갇히지 않게 `onBack` 을 준다. 회귀 `--suite detailopen`.

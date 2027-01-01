@@ -29,7 +29,7 @@ export default function DetailFallback({ status, onRetry, onBack, businessId }: 
 
   // 2026-09-11 (WORKSPACE_SCOPE_DESIGN Q6) — 다른 워크스페이스 항목은 **내용을 그리지 않고** 전환 안내만.
   if (status === 'other_workspace') {
-    return <OtherWorkspaceNotice businessId={businessId} />;
+    return <OtherWorkspaceNotice businessId={businessId} onBack={onBack} />;
   }
 
   const kind = status === 'not_found' ? 'notfound' : status === 'forbidden' ? 'forbidden' : 'error';

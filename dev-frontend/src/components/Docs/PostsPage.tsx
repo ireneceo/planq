@@ -245,6 +245,8 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
   }, [searchParams]);
   const [detail, setDetail] = useState<PostDetail | null>(null);
   const [detailStatus, setDetailStatus] = useState<DetailStatus>('idle');
+  // [다시 시도] — 같은 id 를 다시 넣는 것으로는 읽기 effect 가 안 돈다(눌러도 요청 0건이었다 · 2027-01-01)
+  const [retry, setRetry] = useState<{ id: number; n: number } | null>(null);
   // 다른 워크스페이스 문서를 ?post= 로 열었을 때 그 워크스페이스 — 내용 대신 전환 안내(DetailFallback other_workspace)
   const [otherWsBizId, setOtherWsBizId] = useState<number | null>(null);
   // 탭 이름 = 열려 있는 문서 이름 (목록만 보는 중이면 null → 'Q docs' 로 복귀).
@@ -702,7 +704,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
       }
     })();
     return () => { cancelled = true; };
-  }, [activeId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeId, retry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const startNew = async () => {
     // #252 — 이미 편집 중이었다면 그 세션부터 마무리(마지막 타이핑 flush + 고아 draft 차단)
@@ -1788,7 +1790,10 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
   const listOnly = useMediaQuery('(max-width: 900px)');   // Layout 이 한 칸이 되는 폭 — 옆 칸 안내가 없다
   const isEditing = mode === 'new' || (mode === 'edit' && !!detail);
   // 못 연 문서의 안내도 «상세» 다 — 안 넣으면 폰·태블릿 세로에서 상세 자리가 숨어 목록만 뜨고 왜 안 열렸는지 말이 없다(2026-12-28)
-  const hasDetail = !!detail || isEditing || (scope.type !== 'project' && (detailStatus === 'not_found' || detailStatus === 'forbidden' || detailStatus === 'error'));
+  //   다시 시도하는 동안에도 상세 자리를 지킨다(목록·빈 화면으로 튀지 않게). 목록은 여기 한 곳 — 아래 안내도 같은 값을 쓴다
+  const retrying = detailStatus === 'loading' && !!retry && retry.id === activeId;
+  const detailBlocked = detailStatus === 'not_found' || detailStatus === 'forbidden' || detailStatus === 'error' || detailStatus === 'other_workspace' || retrying;
+  const hasDetail = !!detail || isEditing || ((scope.type !== 'project' || pinned) && detailBlocked);
   const focus = useDocFocusMode(isEditing, detail?.id ?? null);
   // 프로젝트 상세가 문서가 열려 있는 동안(보기·편집) 자기 머리줄을 접는다 — 2026-12-21 Fable 설계 C3(옛: 편집 중만)
   useDetailOpenSignal(isEditing || !!detail, onEditingChange);
@@ -3032,12 +3037,12 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
               />
             </Body>
           </>
-        ) : (detailStatus === 'not_found' || detailStatus === 'forbidden' || detailStatus === 'error' || detailStatus === 'other_workspace') ? (
+        ) : detailBlocked ? (
           /* 못 불러온 것 — "아직 안 골랐음"(아래 온보딩)과 **다른 상태**다 (2026-08-30) */
           <DetailFallback
             status={detailStatus}
             businessId={otherWsBizId}
-            onRetry={activeId ? () => setActiveId((v) => v) : undefined}
+            onRetry={activeId ? () => setRetry((r) => ({ id: activeId, n: (r?.n ?? 0) + 1 })) : undefined}
             onBack={pinned ? undefined : () => setActiveId(null)}
           />
         ) : (
