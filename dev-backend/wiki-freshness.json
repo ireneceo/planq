@@ -17,7 +17,9 @@
  "ok": {
   "1.70.42#4": "글 모양 통일 — 네 글 모두 서식·줄간격을 설명하지 않음",
   "1.70.42#6": "Cue 에게 맡기기·내 AI 는 시험 워크스페이스에서만 보임(D113) — 고객용 글에 쓰지 않음",
-  "1.70.42#9": "잘림·표식 고침과 공개 노트 범위 정리 — 글의 사용법은 그대로"
+  "1.70.42#9": "잘림·표식 고침과 공개 노트 범위 정리 — 글의 사용법은 그대로",
+  "1.70.43#8": "qsale 글에 Cue 요약 문단을 더함(2027-01-01)",
+  "1.70.43#10": "동작이 매끄러워진 개선 묶음 — 글이 안내하는 순서·단추는 그대로라 고칠 문장 없음"
  },
  "knownLabels": [
   "en:agency-workflow:could you make the logo a little bigger",
@@ -48,6 +50,7 @@
   "en:dev-agency-workflow:how far along are we?",
   "en:dev-agency-workflow:was this in scope?",
   "en:document-page-blocks:Page blocks ▾",
+  "en:first-day-three-steps:N hidden menus · Turn back on",
   "en:focus-weekly:open my tasks window",
   "en:inbox-chat:30 unread",
   "en:insights-overview:partially excluded",
@@ -77,7 +80,6 @@
   "en:recurring-tasks:the last Friday of each month",
   "en:scattered-client-requests:but I told you about that",
   "en:scattered-client-requests:please send the quote by next week",
-  "en:scattered-client-requests:turn this into a task",
   "en:survey-intake-case:public form · not verified",
   "en:task-importance:Priority 1, 2, 3…",
   "en:task-sequence:is it done yet?",
@@ -125,6 +127,7 @@
   "ko:dev-agency-workflow:지금 어디까지 됐나요?",
   "ko:edit-sidebar-menu:더보기 (n)",
   "ko:event-reminders:1일 전",
+  "ko:first-day-three-steps:가린 메뉴 N개 · 다시 켜기",
   "ko:focus-weekly:보기 설정",
   "ko:focus-weekly:오늘 업무 창 열어 줘",
   "ko:inbox-chat:안 읽음 30건",
