@@ -808,6 +808,7 @@
 - 개발 화면(맥 앱 흉내)·실제 앱 검사 `--suite desktop` 실패 0. 서버에서 못 보는 것은 맥의 배너뿐
 - 답이 오면: 결과표 1번 줄을 통과/문제 «(Irene 실기기)» 로 다시 보고. 같이 물을 작은 것: 영어 문구 단추 이름 다름(settings.json push.desktop.testBlocked «computer» ↔ openOsSettings «system») · 앱 안 «내 알림» 첫 칸 위 빈 가로줄
 
+- ✅ [Opus] 묶음 검증 5개 완료 확인 (방 936567a3 · 2027-01-01) — 7개 커밋 모두 운영에 있음(38c16a374). 운영 /enterprise 6화면 정상 · 개발에서 메뉴 그림 51개 · Cue 요약 · 문의 후보 · 감사 로그 같은 날 확인 · Q note scope/order 실패 0 · 코드 변경 0. quicknav 전체 검사는 서버 부하로 이번엔 못 끝냄(12-31 밤 검사 통과)
 - ✅ [Opus] 🧪 묶음 검증 5개(즐겨찾기 아이콘 · 구축형 · Cue 요약 · Q note 답 · 감사 로그) + 문의 후보 bf3637026 — 모두 통과 (방 936567a3 · 2026-12-27) · 검증 기준 커밋 142cfac1d · 코드 변경 0 · Fable 안 씀(5개는 돈·권한·DB·발송·삭제 변경 없음, 문의 후보는 그 방에서 Fable 설계·검증)
   빌드 0 · health 111/111 · 가드 0 · tenant·toggles 0 · 화면 6종 0 · 기능 11종 0 · 서버 검사(cue·후보·Q note order·scope·소개자료·부품) 0 · 순찰 7환경 실패 0
   Q note order 속도는 검사 7개를 겹쳐 돌리면 빨강(최대 4.6초) → 단독 3.0초 통과. 밤 전체 검사 빨강(onboarding·talkbadge·richresize·projectrefs·tablecols·publicscroll·recsettings·dockexit·wssync·baton·chatattachremove·chatphotopick·taskquicksearch·allday·chatbottom·drivepick)은 단독 재실행 0(drivepick 은 두 번째에 0). 뒤에 쌓인 304210d1a 는 도움말 그림 2장뿐
