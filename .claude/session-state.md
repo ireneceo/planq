@@ -1,3 +1,6 @@
+### ✅ 회사 Drive 권한 구멍 — 팀원에게 회사 구글 토큰 안 줌 (방 ae9d367a · 2027-01-01 · D159 · [Opus] · Fable PASS) · 운영 반영: 다음 배포 때(DB 변경 없음)
+- 판정 `services/driveAccess` 한 곳 — 토큰·목록·file_id 직접 가져오기·바로가기가 같이 씀. 팀원은 새 창에서 자기 구글 계정으로 고른다
+- 원본 연결 1단계가 이어받을 것: 팀원용 목록은 이 술어 그대로 · 2단계(팀원 구글 파일을 팀 자리에 이름·주소로)가 프로젝트 자리 막힘을 푼다
 ### ✅ 마음 날씨 2단계 서버 · 단계 2/3 (방 46210559 · 2027-01-02 · D158 · [Opus] · Fable 미검증(자체 검증) — 완료 검증은 3단계 끝 1회) · 운영 반영: 다음 배포 때(표만 · 전부 꺼짐)
 - 표 4개 + `platform_settings.mind_weather_default`(0) · `migrate-mind-weather.js`(멱등 2회 확인 · 배포 슬롯 등록 · `--enable-business=` 는 슬롯에 없음) · `services/mindWeather/` · `/api/mind-weather` · `/api/admin/mind-weather` · `/me` 키 `mind_weather`/`mind_weather_leftover`
 - 검사: `node dev-backend/scripts/check-mind-weather.js` 81/81 · 전체 가드 EXIT 0(새 가드 mindweather) · health 112/112 · tenant 실패 0 · 탈퇴 함수 실호출 기록·설정 0줄 · MET Norway 실호출 200

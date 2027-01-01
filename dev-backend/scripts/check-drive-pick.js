@@ -177,7 +177,7 @@ const ok = (name, c, extra = '') => { n += 1; if (!c) bad += 1; console.log(`${c
     const { getUserScope } = require('../middleware/access_scope');
     const ms = await getUserScope(memberId, WS); const other = hidden.find((p) => !ms.projectMemberIds.includes(p.id));
     const mk = (k, x) => File.create({ business_id: WS, uploader_id: ownerId, file_name: `${MARK}-${k}.txt`, file_path: `/tmp/${MARK}-${k}`, file_size: 1, mime_type: 'text/plain', storage_provider: 'planq', origin_provider: 'gdrive', external_id: D(k), visibility: 'L3', vlevel: 'L3', security_level: 'general', ...x });
-    seeded = [await mk('open', {}), await mk('secret', { visibility: 'L1', vlevel: 'L1' }), await mk('conf', { security_level: 'confidential' }), await mk('granted', { visibility: 'L2', vlevel: 'L2', project_id: other.id }), await mk('mine', { uploader_id: memberId, visibility: 'L1', vlevel: 'L1' }), await mk('link', {}), await mk('cut', {})];
+    seeded = [await mk('open', {}), await mk('secret', { visibility: 'L1', vlevel: 'L1' }), await mk('conf', { security_level: 'confidential' }), await mk('conf', {}), await mk('granted', { visibility: 'L2', vlevel: 'L2', project_id: other.id }), await mk('mine', { uploader_id: memberId, visibility: 'L1', vlevel: 'L1' }), await mk('link', {}), await mk('cut', {})];
     const tk = (t) => call('GET', `/api/drive/picker-token?business_id=${WS}&scope=workspace`, t);
     const t1 = await tk(member);
     ok('고르기 토큰 — 일반 팀원 403 · 토큰 글자 없음', t1.s === 403 && !t1.t.includes('company-token'), t1);
@@ -204,6 +204,8 @@ const ok = (name, c, extra = '') => { n += 1; if (!c) bad += 1; console.log(`${c
     read.length = 0; const c1 = await raw(member, 'cut'); const c2 = await raw(member, 'link');
     ok('바로가기·.gdoc 링크로 남의 문서를 못 연다', c1.s === 415 && c2.s === 200 && /\.gdoc$/.test(c2.j.data.file_name) && !read.includes(D('secret')), { c1: c1.j, c2: c2.j, read });
     const c3 = await raw(owner, 'link', { vlevel: undefined }); ok('대조군 — 대표는 링크가 가리키는 문서를 가져온다', c3.s === 200 && /\.docx$/.test(c3.j.data.file_name) && read.includes(D('secret')), c3.j);
+    const { companyDriveAccess } = require('../services/driveAccess'); const clientId = await idOf('client@test.planq.kr');
+    ok('함수만 불러도 고객은 0개 · 대조군 팀원 1개', (await (await companyDriveAccess(clientId, WS, null)).usable([D('open')])).size === 0 && (await (await companyDriveAccess(memberId, WS, null)).usable([D('open')])).size === 1);
     google.drive = realG; gdrive.getAuthClient = realAuth;
     ok('연결 행은 한 글자도 안 바뀜', before === await rowSnap());
   } catch (e) { bad += 1; console.error(e); } finally {

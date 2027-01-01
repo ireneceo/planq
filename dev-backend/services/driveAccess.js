@@ -24,15 +24,16 @@ async function companyDriveAccess(userId, businessId, token) {
     full,
     usable: async (ids) => {
       const out = new Set();
-      if (!ids.length) return out;
-      // 보안등급이 걸린 파일은 뺀다 — 가져오면 «일반» 새 파일이 되어 등급이 풀린다.
+      if (!ids.length || !scope.isMember) return out;   // 고객·비소속은 라우트가 먼저 막지만 여기서도 닫는다
+      // 보안등급이 걸린 행이 **하나라도** 있는 문서는 뺀다 — 가져오면 원본의 지금 내용이 «일반» 새 파일이 되어 등급이 풀린다.
       const rows = await File.findAll({
-        where: { business_id: businessId, external_id: { [Op.in]: ids }, origin_provider: 'gdrive', deleted_at: null, security_level: 'general', uploader_id: { [Op.ne]: userId } },
+        where: { business_id: businessId, external_id: { [Op.in]: ids }, origin_provider: 'gdrive', deleted_at: null },
       });
+      const graded = new Set(rows.filter((f) => (f.security_level || 'general') !== 'general').map((f) => f.external_id));
       // 내가 들여온 행도 뺀다 — 자기 구글 계정으로 골라 «나만 보기» 로 만든 행이 회사 토큰으로 같은 문서를 여는 근거가 되면 안 된다.
       //   (그 파일은 이미 PlanQ 에 있어 «기존 파일» 로 붙이면 된다.)
       // canShareFile = 원래 권한만. 열람 승인(읽기만)으로는 새 사본을 만들지 않는다(access_scope 머리말).
-      for (const f of rows) if (!out.has(f.external_id) && await canShareFile(scope, userId, f)) out.add(f.external_id);
+      for (const f of rows) if (!graded.has(f.external_id) && Number(f.uploader_id) !== Number(userId) && !out.has(f.external_id) && await canShareFile(scope, userId, f)) out.add(f.external_id);
       return out;
     },
   };
