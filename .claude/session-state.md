@@ -1,3 +1,10 @@
+### ✅ 정기 점검 01/02 00:15 — 개발시작만 · 개발완료 안 함 (방 394629ba · 2027-01-01 17:50Z · [Opus] · Fable 미검증(자체 검증) — 화면 폭·안 되는 조회 안 보내기·검사)
+- 개발완료 안 함: 방 b9695095 가 일하는 중 · 미커밋 10개는 일시정지된 방 4ba4c4bd 의 미완 변경(그대로 둠). 푸시 안 된 커밋이 쌓여 있음 — 다음 개발완료가 기록·푸시
+- 운영 문의·피드백: 열린 것 0(완료 483 · 보류 2) · 상황판 0건으로 맞춤
+- 밤 검사(12-31): deploygate 통과 · 순찰 실패 0(ipad-app·phone-client·desktop-client 미측정) · 전체 300 중 30 빨강 → 30개 모두 단독 재측정: 26 통과 · 4 재현
+- 고침(운영 반영: 다음 배포 때, DB 변경 없음): 1025폭 메일 머리 이름 눌림(MailPage.styles MessageFrom 밑폭 110px) · 고객 Q talk 독립 대화 notes/issues/tasks 를 staffFetch 로 · 검사기 phonefooter·projectrefs. 재검사 4개 + candmerge·mailband 실패 0 · 빌드 0 · 가드 통과
+- projectrefs 는 밤마다 다른 자리가 빨갰다 — 폰 문서 탭 칸이 한 번 안 보인 까닭은 확인 못 함(다시 나면 덮은 것 이름이 찍힌다)
+
 ### ✅ 계정 보안 2단계 — 패스키·인증 앱·복구 코드·예비 이메일 2개·계정 되찾기 (방 65d2294c · 2027-01-01 · D168 · [Opus] 구현 · [Fable] 완료 PASS) · 운영 반영: 다음 배포 때(스위치 꺼짐 · DB 더하기 `migrate-account-security-2.js` 배포 슬롯 등록)
 - 커밋 6b13f062b · a85a12906. 검사 `check-second-factor` 105 · `--suite secondfactor` 60 · 1단계 66·29. Fable 1차 FAIL 2건(메일함만으로 풀림 · 켜기 전 비밀번호 확인으로 끔) 고침
 - 도움말·새 소식은 공개 안 함 — `docs/ACCOUNT_SECURITY_HELP_DRAFT.md` 초안(전체로 켜는 배포에서 옮김). 처리방침도 초안만
