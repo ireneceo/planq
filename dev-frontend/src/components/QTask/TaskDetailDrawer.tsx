@@ -90,7 +90,7 @@ import { isSeriesTask, needsSeriesScope } from '../../utils/taskSeries';
 import { isEnterAction } from '../../utils/imeKey';
 import { orderProjectsForMe } from '../../utils/projectOrder';
 import { StarGlyph } from '../../components/Common/StarToggle';
-import TaskWorkstreamSelect, { useProjectWorkstreams } from './TaskWorkstreamSelect';
+import TaskWorkstreamSelect, { useProjectWorkstreams, type WorkstreamSeed } from './TaskWorkstreamSelect';
 import TaskWatcherSelect from './TaskWatcherSelect';
 import AssigneeOffHoursHint from './AssigneeOffHoursHint';
 import TaskCollaboratorsField, { type CollaboratorRow } from './TaskCollaboratorsField';
@@ -183,7 +183,7 @@ interface CueMeta {
   } | null;
 }
 interface TaskDetail {
-  id: number; title: string; description: string | null; body: string | null; received_source?: ReceivedSourceValue | null; client_id?: number | null; pending_assign?: PendingAssign | null;
+  id: number; title: string; description: string | null; body: string | null; received_source?: ReceivedSourceValue | null; project_workstreams?: WorkstreamSeed; client_id?: number | null; pending_assign?: PendingAssign | null;
   revision_seen_at?: string | null;   // 수정요청 뒤 담당자 «열어봄» — 고객 응답엔 없음
   status: string; priority_order: number | null;
   // #250 — 서버가 이름 사전순으로 실어 보낸다. 편집은 PUT /api/tasks/:id/tags 전용 경로.
@@ -344,7 +344,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   }, [detailTask?.project_id, bizId]);
 
   // 추진과제 칸 — 프로젝트 업무 탭·캔버스와 같은 정본(project_workstreams)
-  const projectWorkstreams = useProjectWorkstreams(detailTask?.project_id);
+  const projectWorkstreams = useProjectWorkstreams(detailTask?.project_id, detailTask?.project_workstreams);
 
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');

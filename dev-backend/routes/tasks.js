@@ -2161,6 +2161,7 @@ router.get('/:id/detail', authenticateToken, async (req, res, next) => {
       json.source_ref = await buildSourceRef(task, req.user.id);
       json.received_source = await require('../services/taskSource').sourceForDetail(task, req.user.id, scope);   // 붙여 넣은 부탁의 원문 — 직원 상세에만
       json.pending_assign = await require('../services/taskPendingAssign').forTask(task);   // 초대 수락을 기다리는 사람 — 직원 상세에만
+      json.project_workstreams = await require('../services/taskDetailWorkstreams').forTask(task, req.user.id);   // 추진과제 칸 — 직원 상세에만
       // 이어지는 업무 — 칩 값·앞/다음 수(흐름 줄은 GET /:id/baton 이 따로 그린다)
       await require('../services/taskBaton/state').attachBatonStates([json], { businessId: task.business_id, viewer: { userId: req.user.id, platformRole: req.user.platform_role } });
     }

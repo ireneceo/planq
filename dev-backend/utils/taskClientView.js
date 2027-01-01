@@ -51,6 +51,8 @@ const BLOCKED_FIELDS = [
   'revision_seen_at',
   // 마감 알림(2026-12-15) — 우리 쪽 설정. 고객 화면엔 없다(설계 10).
   'reminder_minutes', 'reminder_sent_at', 'reminder_set_by',
+  // 추진과제 목록(2027-01-01) — 내부 계획이다. GET /api/projects/:id/workstreams 도 고객은 403.
+  'project_workstreams',
 ];
 
 // 단일 task plain object 를 고객용으로 정제 (in-place 아님 — 얕은 복사 후 반환).
