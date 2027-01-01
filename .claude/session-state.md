@@ -860,6 +860,7 @@
 
 ### 나중에 — 운영에서 지난 로그인 기록 지우기 켜기 · 대기열 mya1hfpc 의 수정이 운영에 배포되면 (방 b9695095)
   Irene 승인 받음(12-30 «처리방침·IP 비우기가 배포된 뒤 켜 줘») — 다시 묻지 않는다. 12-30 13:15 UTC 현재 mya1hfpc 는 아직 대기, 운영은 세기만(최근 두 회차 64,893·64,543 · failed 0)
+  01-01(방 85ef0109): mya1hfpc 끝 — 코드·고지는 커밋 23c39493d(방 c551b1ae · Fable PASS), 빠졌던 «묶음 실패 뒤 계속» 검사는 이 메모와 같은 커밋(검사만). 처리방침 1.10 시행 = **2027-01-18** → 배포가 나가도 그날 전에는 켜지 않는다
   그때: ① mya1hfpc 커밋이 운영 `.last-deployed-commit` 에 들어 있고 Fable PASS 인지 · 처리방침 새 줄에 시행일이 있으면 그날이 지났는지 ② 운영 .env 사본 → `LOGIN_RECORD_PURGE_APPLY=1` 한 줄 → `pm2 restart planq-prod-backend --update-env` → health 200 ③ 다음 04:00 UTC 회차 로그 deleted·failed · 산 세션 수·사람별 MAX(last_used_at) 앞뒤 같음 → ✅
   방 b9695095 가 하루 두 번 확인(예약은 이 방이 꺼지면 사라짐 — 그러면 배포 뒤 이 절을 본 방이 이어서)
 

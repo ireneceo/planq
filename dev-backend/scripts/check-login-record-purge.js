@@ -21,10 +21,10 @@ const ok = (name, cond, extra = '') => { if (!cond) fail += 1; console.log(`${co
   const stamp = Date.now();
   const users = [];
   try {
-    for (const k of ['active', 'dormant', 'chain']) {
+    for (const k of ['active', 'dormant', 'chain', 'fail']) {
       users.push(await User.create({ name: `purge-${k}`, email: `purge-${k}-${stamp}@test.planq.kr`, password_hash: 'x', status: 'active' }));
     }
-    const [A, D, C] = users.map((u) => u.id);
+    const [A, D, C, F] = users.map((u) => u.id);
     const raws = {};
     const mk = async (key, user_id, f) => {
       const raw = jwt.sign({ userId: user_id, n: crypto.randomUUID() }, process.env.JWT_REFRESH_SECRET, { expiresIn: '365d' });
@@ -87,6 +87,32 @@ const ok = (name, cond, extra = '') => { if (!cond) fail += 1; console.log(`${co
     const rest = await RefreshToken.findAll({ where: { user_id: C }, attributes: ['id'], raw: true });
     ok('묶음을 넘는 사슬 2,500행을 한 회차에 다 지우고 산 행만 남김', linked === N && big.deleted === N && big.held === 0 && big.failed === 0 && !big.truncated
       && rest.length === 1 && rest[0].id === tail.id, JSON.stringify(big));
+
+    // 묶음 하나가 실패해도 다음 묶음은 이어진다 — 고른 뒤 지우기 전에 산 행이 첫 묶음의 행을 가리키게 해 DB 가 진짜로(FK) 거절하게 한다
+    await RefreshToken.bulkCreate(Array.from({ length: N }, (_, i) => ({
+      user_id: F, token_hash: `purge-fail-${stamp}-${i}`, client_kind: 'web', expires_at: ago(120), last_used_at: ago(150), ip_address: '203.0.113.9', user_agent: 'purge-test' })));
+    await mk('ftail', F, { expires_at: ago(-30), last_used_at: ago(0) });
+    const realQuery = sequelize.query;
+    let blocker = null;
+    sequelize.query = async function patched(sql, o) {
+      if (!blocker && /^UPDATE refresh_tokens SET replaced_by_id = NULL/.test(String(sql))) {
+        blocker = {}; // 아래 create 도 query 를 지난다 — 한 번만
+        blocker = await mk('blocker', F, { expires_at: ago(-30), last_used_at: ago(1), replaced_by_id: o.replacements.del[0] });
+      }
+      return realQuery.apply(this, arguments);
+    };
+    let part;
+    try { part = await runLoginRecordPurge({ apply: true, onlyUserIds: [F] }); } finally { sequelize.query = realQuery; }
+    const fLeft = await RefreshToken.findAll({ where: { user_id: F }, raw: true });
+    const fOld = fLeft.filter((r) => r.expires_at < new Date());
+    ok('첫 묶음이 실패해도 나머지 묶음은 지움 · 실패한 묶음은 그대로 남음', part.failed === 1000 && part.deleted === N - 1000 && !part.truncated
+      && fOld.length === 1000 && fLeft.length === 1002, JSON.stringify(part));
+    ok('실패해서 남은 행도 IP·기기 정보는 비고 산 행 둘은 그대로', part.blanked === 1000 && fOld.every((r) => !r.ip_address && !r.user_agent)
+      && fLeft.filter((r) => r.ip_address && r.user_agent).length === 2);
+    await RefreshToken.destroy({ where: { id: blocker.id } });
+    const retry = await runLoginRecordPurge({ apply: true, onlyUserIds: [F] });
+    ok('다음 회차가 실패한 묶음을 다시 집어 지움', retry.deleted === 1000 && retry.failed === 0
+      && (await RefreshToken.count({ where: { user_id: F } })) === 1, JSON.stringify(retry));
 
     // 갱신 — 진짜 HTTP
     const refresh = async (key, uid) => {
