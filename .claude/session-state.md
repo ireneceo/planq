@@ -982,7 +982,7 @@
 
 - ✅ [Opus] «AI 를 Cue 하나로» 단계 4/4 — «내 AI» 문구·맡기기 창 하나 (방 fa79a7b2 · 2026-12-26) · main 합침 1f9fc1042(Irene «권고대로» · 꺼진 채) · [검증함] · Fable 안 씀(정해진 설계 구현) · 운영 반영: 다음 배포 때
   창 = `CueHandoffDialog`, 켜진 곳에서만 `CueAgent/CueHandoffWithAgent` 가 «내 AI 로 실행» 줄 추가 · 정본 `docs/CUE_UNIFY_DESIGN.md` 6절 «5단계 한 것» · 시험 `cue-staging/check-handoff-ui.js`+`web.js` · 켜기는 Anthropic 답 뒤 Irene
-### 나중에 — Cue 하나로 6단계 Thinking Studio · 0단계 답 10쌍 뒤(D96) · 메뉴·이어가기 단추·좌측 Cue 줄 빼기 (방 fa79a7b2)
+  완료 확인(2027-01-01 · 방 fa79a7b2): 운영 v1.70.43 에 들어감 · 그 뒤 이름은 «Cue 에이전트»(D105), 맡기기 단추는 시험 워크스페이스에서만(D113) → `--suite cuehidden` 7/7 · 6단계 Thinking Studio 는 D96 으로 멈춤(12-27, 할 일 아님)
 - [방 3905b64d · 12-27] 기다리던 0단계 결과가 나왔다: **미달 → Thinking Studio 화면을 만들지 않는다**(D96 · `docs/thinking-studio/STAGE0_RESULT.md` 끝 절). 화면과 상관없는 나머지(이어가기 단추·좌측 Cue 줄)는 이 항목의 방이 판단
 
 - ✅ [Opus] 공개 페이지 이동 때 맨 위에서 시작 (방 c5bb5720 · 2026-12-25) · [검증 전] Fable 안 씀(화면) · 운영 반영: 다음 배포 때
