@@ -395,8 +395,9 @@ async function run() {
       await db().query(
         `UPDATE signature_requests SET otp_code_hash='${crypto.createHash('sha256').update(OTP).digest('hex')}',
          otp_expires_at=DATE_ADD(NOW(), INTERVAL 5 MINUTE) WHERE id=${rsr.id}`);
-      await api(`/sign/${rsr.token}/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: OTP }) });
-      await api(`/sign/${rsr.token}/reject`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: '조건이 맞지 않습니다' }) });
+      // 거절도 번호를 넣은 접속만(2027-01-01) — 받은 열쇠를 싣는다
+      const rvk = await api(`/sign/${rsr.token}/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: OTP }) });
+      await api(`/sign/${rsr.token}/reject`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Sign-View': rvk.json?.data?.view_key || '' }, body: JSON.stringify({ reason: '조건이 맞지 않습니다' }) });
 
       await b.goto(page, `/docs?post=${rjId}`);
       await b.sleep(2800);
@@ -506,15 +507,18 @@ async function run() {
       if (tsr) tsr.token = await tokenOf(tsr.id);
       await db().query(
         `UPDATE signature_requests SET otp_code_hash='${crypto.createHash('sha256').update(OTP).digest('hex')}',
-         otp_expires_at=DATE_ADD(NOW(), INTERVAL 5 MINUTE), otp_verified_at=NOW() WHERE id=${tsr.id}`);
+         otp_expires_at=DATE_ADD(NOW(), INTERVAL 5 MINUTE) WHERE id=${tsr.id}`);
+      // 본인 확인을 마친 브라우저 = 그 탭에 열쇠가 있다(utils/signView). DB 의 otp_verified_at 만으로는 서명 단계가 열리지 않는다(2027-01-01)
+      const tvk = (await api(`/sign/${tsr.token}/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: OTP }) })).json?.data?.view_key;
 
       const phone = await b.launch({ mobile: true });
       try {
         phone.page.on('dialog', (d) => d.accept().catch(() => {}));
+        await phone.page.evaluateOnNewDocument((k, v) => { try { sessionStorage.setItem(k, v); } catch { /* about:blank */ } }, `planq:sign-vk:${tsr.token}`, tvk || '');
         await phone.page.goto(`${(process.env.E2E_BASE || 'https://dev.planq.kr')}/sign/${tsr.token}`,
           { waitUntil: 'domcontentloaded', timeout: 30000 });
         await b.sleep(3500);
-        // 이미 본인 확인된 상태(otp_verified_at) → [확인했습니다 · 서명하기] 다음이 바로 서명 단계다(2026-10-07 흐름)
+        // 이미 본인 확인된 상태(열쇠 있음) → [확인했습니다 · 서명하기] 다음이 바로 서명 단계다(2026-10-07 흐름)
         await phone.page.evaluate(`(() => { const s = document.querySelector('[data-testid="sign-start"]'); if (s) s.click(); })()`);
         await b.sleep(1500);
         const box = await phone.page.evaluate(`(() => {

@@ -177,13 +177,16 @@ async function run() {
     if (them) them.token = await tokenOf(them.id);
     if (!them) { P('③ 픽스처 — 서명 칸 2개 요청 (판정 불가)', false, `요청 실패 ${sr.status} ${sr.json?.message}`); }
     else {
-      await db().query(`UPDATE signature_requests SET otp_code_hash='${crypto.createHash('sha256').update(OTP).digest('hex')}', otp_expires_at=DATE_ADD(NOW(), INTERVAL 5 MINUTE), otp_attempts=0, otp_locked_until=NULL, otp_verified_at=NOW() WHERE id=${them.id}`);
+      await db().query(`UPDATE signature_requests SET otp_code_hash='${crypto.createHash('sha256').update(OTP).digest('hex')}', otp_expires_at=DATE_ADD(NOW(), INTERVAL 5 MINUTE), otp_attempts=0, otp_locked_until=NULL WHERE id=${them.id}`);
+      // 본인 확인을 마친 브라우저 = 그 탭에 열쇠가 있다 — DB 의 otp_verified_at 만으로는 서명 단계가 열리지 않는다(2027-01-01)
+      const vk = (await api(`/sign/${them.token}/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: OTP }) })).json?.data?.view_key;
       const pngPath = path.join(require('os').tmpdir(), `canary-stamp-${process.pid}.png`);
       fs.writeFileSync(pngPath, PNG);
       for (const W of WIDTHS) {
         guest = await b.launch({});
         const gp = guest.page;
         await gp.setViewport({ width: W.w, height: W.h, isMobile: W.m, hasTouch: W.m, deviceScaleFactor: W.m ? 2 : 1 });
+        await gp.evaluateOnNewDocument((k, v) => { try { sessionStorage.setItem(k, v); } catch { /* about:blank */ } }, `planq:sign-vk:${them.token}`, vk || '');
         await gp.goto(`${b.BASE}/sign/${them.token}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
         await b.sleep(3000);
         // 2026-10-07 서명 흐름 개편(b23bb7eb) — 문서 검토 단계에서 [확인했습니다 · 서명하기] 를 눌러야 서명 칸이 열린다.

@@ -3926,7 +3926,9 @@
       "superseded_at",
       "rejected_kind",
       "view_otp",
-      "view_unlocks"
+      "view_unlocks",
+      "signed_consent_text",
+      "requested_signer_name"
     ],
     "signup_attributions": [
       "user_id",

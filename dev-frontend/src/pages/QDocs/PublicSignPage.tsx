@@ -35,7 +35,7 @@ import {
 } from './PublicSignPage.styles';
 import SignLinkedDocs from './SignLinkedDocs';
 import SignViewGate, { SignWatermark, type LockedSignView } from './SignViewGate';   // «본문도 인증번호 뒤에»(2026-12-10)
-import { signFetch, setSignViewKey, openSignSub } from '../../utils/signView';
+import { otpErrorText, signConsentText, signErrorText, signFetch, setSignViewKey, openSignSub } from '../../utils/signView';
 import SignBillingTerms from './SignBillingTerms';
 import type { PublicBillingTerms } from '../../services/billingTerms';
 import SignRejectDialog from './SignRejectDialog';
@@ -292,10 +292,7 @@ const PublicSignPage: React.FC = () => {
       });
       const j = await r.json(); if (j?.data?.view_key) setSignViewKey(token as string, j.data.view_key);
       if (!j.success) {
-        if (j.message === 'locked') setOtpError(t('publicSign.otpLocked', '잠금 상태입니다. 60분 후 다시 시도해 주세요.') as string);
-        else if (j.message === 'invalid_code') setOtpError(t('publicSign.otpInvalid', '인증 코드가 일치하지 않습니다.') as string);
-        else if (j.message === 'otp_expired') setOtpError(t('publicSign.otpExpiredErr', '인증 코드가 만료되었습니다. 다시 받아주세요.') as string);
-        else setOtpError(j.message);
+        setOtpError(otpErrorText(t, j.message));
         return;
       }
       setPhase('sign');
@@ -313,7 +310,6 @@ const PublicSignPage: React.FC = () => {
     void verifyOtp();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [otpCode, phase, otpSent]);
-
 
   // ─── 서명 / 거절 ───
   // #239 — 확인 / 의견. apiFetch 가 아니라 공개 라우트라 fetch 직접. **res.ok 를 반드시 본다.**
@@ -343,6 +339,13 @@ const PublicSignPage: React.FC = () => {
     }
   };
 
+  // 이 접속이 아직 인증 전이거나 열쇠가 끝났다(2시간·번호 재발급) — 본인 확인 단계로 데려간다
+  const needOtpAgain = (code?: string) => {
+    if (code !== 'otp_required' && code !== 'view_locked') return false;
+    setOtpOk(false); setOtpSent(false); setOtpError(t('publicSign.otpFirst') as string);
+    setPhase('otp'); setSignOpen(true);
+    return true;
+  };
   const submitSign = async () => {
     if (signing) return;
     setSignError(null);
@@ -353,7 +356,7 @@ const PublicSignPage: React.FC = () => {
     setSigning(true);
     if (internalSelf && doc?.request_id) {
       // 우리 쪽 서명자 — 로그인으로 본인 확인(인증번호 없음). 증거(동의·시각·IP·고정본)는 서버가 공개 서명과 같게 남긴다.
-      try { await signInternal(doc.request_id, items); await reload(); scrollToTop(); }
+      try { await signInternal(doc.request_id, items, signConsentText(t)); await reload(); scrollToTop(); }
       catch (e) { setSignError((e as Error).message || (t('publicSign.signFailed', '서명 실패') as string)); }
       finally { setSigning(false); }
       return;
@@ -361,16 +364,13 @@ const PublicSignPage: React.FC = () => {
     try {
       const r = await signFetch(token as string, `/api/sign/${token}/sign`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ item_images: items, consent: true, signer_name: doc?.signer_name || null }),
+        body: JSON.stringify({ item_images: items, consent: true, consent_text: signConsentText(t), signer_name: doc?.signer_name || null }),
       });
       const j = await r.json();
       if (!j.success) {
-        if (j.message === 'consent_required') setSignError(t('publicSign.consentRequired', '동의를 체크해 주세요.') as string);
-        else if (j.message === 'already_signed') { await reload(); return; }
-        else if (j.message === 'expired') setSignError(t('publicSign.expired', '만료된 요청입니다.') as string);
-        else if (j.message === 'signature_items_incomplete') setSignError(t('publicSign.itemsRequired', { defaultValue: '서명 칸을 모두 채워 주세요.' }) as string);
-        else if (j.message === 'signature_image_too_large') setSignError(t('publicSign.imageTooLarge', { defaultValue: '이미지가 너무 커요. 더 작은 이미지로 올려 주세요.' }) as string);
-        else setSignError(j.message || (t('publicSign.signFailed', '서명 실패') as string));
+        if (needOtpAgain(j.message)) return;
+        if (j.message === 'already_signed') { await reload(); return; }
+        setSignError(signErrorText(t, j.message));
         return;
       }
       await reload();
@@ -387,7 +387,7 @@ const PublicSignPage: React.FC = () => {
         body: JSON.stringify({ kind: rejectKind, reason: rejectReason.trim() || null, consent: true }),
       });
       const j = await r.json();
-      if (!j.success) { setSignError(j.message || (t('publicSign.rejectFailed', '거절 실패') as string)); return; }
+      if (!j.success) { if (needOtpAgain(j.message)) return; setSignError(j.message || (t('publicSign.rejectFailed', '거절 실패') as string)); return; }
       await reload();
     } finally { setSigning(false); }
   };
@@ -750,7 +750,7 @@ const PublicSignPage: React.FC = () => {
               <ConsentBox>
                 <input type="checkbox" id="consent" checked={consent} onChange={e => setConsent(e.target.checked)} />
                 <ConsentLabel htmlFor="consent">
-                  <ConsentTitle>{t('publicSign.consentTitle', '본 서명을 본인의 서명으로 인정합니다.')}</ConsentTitle>
+                  <ConsentTitle>{signConsentText(t)}</ConsentTitle>
                   <ConsentHint>{t('publicSign.consentHint', '서명 시 IP·시각·이메일이 함께 기록됩니다.')}</ConsentHint>
                 </ConsentLabel>
               </ConsentBox>

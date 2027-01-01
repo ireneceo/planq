@@ -72,6 +72,16 @@ async function gate(sr, req, { dlWhat = null, post = undefined } = {}) {
   return false;
 }
 
+/**
+ * 서명·거절을 할 수 있는 접속인가 (2027-01-01, docs/ESIGN_LEGAL_AUDIT_2026-12-31.md ①).
+ *   받는 쪽(them)은 본문이 잠긴 문서든 아니든 **인증번호를 넣고 받은 열쇠**가 있어야 한다 — otp_verified_at 만 보면
+ *   본인이 인증한 뒤 같은 링크를 연 다른 사람이 번호 없이 서명했다(실측 200). 열람(gate)은 그대로다.
+ *   보내는 쪽(us)은 공개 서명 길을 쓰지 않는다(인증번호를 못 받는다 · sign-internal 이 로그인으로 확인).
+ */
+function signingProof(sr, req) {
+  return !!sr.otp_verified_at && validView(sr, req.get ? req.get('X-Sign-View') : null);
+}
+
 /** 잠긴 응답에 쓰는 가린 이메일 — 링크를 전달받은 사람에게 받는 사람 주소를 통째로 알려 주지 않는다. */
 function maskEmail(email) {
   const [u, d] = String(email || '').split('@');
@@ -90,6 +100,6 @@ async function recordUnlock(sr, req, how) {
 }
 
 module.exports = {
-  issue, validView, issueDl, validDl, requiresViewOtp, gate, maskEmail, recordUnlock,
+  issue, validView, issueDl, validDl, requiresViewOtp, gate, signingProof, maskEmail, recordUnlock,
   VIEW_TTL_MS, DL_TTL_MS, DONE_STATES,
 };

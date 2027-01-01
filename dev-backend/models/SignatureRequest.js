@@ -92,6 +92,10 @@ SignatureRequest.init({
   signed_ip: { type: DataTypes.STRING(45), allowNull: true },             // IPv4/IPv6
   signed_ua: { type: DataTypes.STRING(500), allowNull: true },
   signed_consent: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  // 동의한 문구 그대로(2027-01-01) — 화면에 보인 글. 비어 있으면 기록 전 서명. services/signEvidence · scripts/migrate-signature-evidence.js
+  signed_consent_text: { type: DataTypes.STRING(300), allowNull: true },
+  // 요청 때 적은 이름 — 서명하며 이름을 바꿔 보내면 signer_name 이 덮이므로 서명 순간에 옮겨 둔다
+  requested_signer_name: { type: DataTypes.STRING(100), allowNull: true },
 
   // 거절
   rejected_at: { type: DataTypes.DATE, allowNull: true },

@@ -1211,6 +1211,9 @@ sync_database() {
   # 2026-12-10 서명·확인 링크 «본문도 인증번호 뒤에» — signature_requests.view_otp. 멱등.
   #   ★ PM2 reload **앞** — 모델이 새 칸을 SELECT 한다. 롤백은 코드만(모델 선언 유지). docs/SIGN_VIEW_OTP_DESIGN.md
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-signature-view-otp.js 2>&1 | tail -4"
+  # 2027-01-01 서명 근거 — signature_requests.signed_consent_text·requested_signer_name. 멱등 · 백필 없음.
+  #   ★ PM2 reload **앞** — 모델이 새 칸을 SELECT 한다. 롤백은 코드만(모델 선언 유지). docs/ESIGN_LEGAL_AUDIT_2026-12-31.md
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-signature-evidence.js 2>&1 | tail -4"
   # 2026-12-11 근무 시간 맞춤 알림 — notification_work_hours 표 + notifications.held_at·released_at·held_mail·offhours_pass + idx_held_pending. 멱등.
   #   ★ PM2 reload **앞** — Notification 모델이 새 칸을 SELECT 한다. 롤백은 코드만(모델 선언 유지). docs/WORK_HOURS_NOTIFY_DESIGN.md
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-work-hours-notify.js 2>&1 | tail -8"

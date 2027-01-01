@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import StandardModal from '../Common/StandardModal';
 import ActionButton from '../Common/ActionButton';
 import SignatureItemsInput, { type SignatureItemsHandle } from '../Common/SignatureItemsInput';
+import { signConsentText } from '../../utils/signView';
 import { signInternal, type SignatureRequest } from '../../services/posts';
 
 interface Props {
@@ -38,7 +39,7 @@ const InternalSignModal: React.FC<Props> = ({ open, onClose, request, docTitle, 
     if (!consent) { setError(t('internalSign.consentRequired', { defaultValue: '동의에 체크해야 서명할 수 있습니다.' }) as string); return; }
     setBusy(true); setError(null);
     try {
-      await signInternal(request.id, img);
+      await signInternal(request.id, img, signConsentText(t));
       onSigned();
       setConsent(false);
       onClose();
@@ -77,7 +78,7 @@ const InternalSignModal: React.FC<Props> = ({ open, onClose, request, docTitle, 
           onChange={(e) => setConsent(e.target.checked)} disabled={busy}
         />
         <label htmlFor="internal-sign-consent">
-          {t('internalSign.consent', { defaultValue: '문서 내용을 확인했고, 이 서명이 전자서명으로서 법적 효력을 갖는 데 동의합니다.' }) as string}
+          {signConsentText(t)}
         </label>
       </ConsentRow>
       <IdNote>{t('internalSign.idNote', { defaultValue: '본인 확인은 로그인으로 대신합니다. 서명 시각과 접속 정보가 함께 기록됩니다.' }) as string}</IdNote>

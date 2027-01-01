@@ -94,11 +94,14 @@ async function run() {
     const { browser, page } = await b.launch({});
     try {
       await page.setViewport(vp);
+      // 서버가 바쁘면 고정 몇 초로는 모자라 헛빨강이 났다(2027-01-01) — 나올 때까지 기다린 뒤 잰다. 끝내 안 나오면 그대로 실패
+      const appear = (id) => page.waitForSelector(`[data-testid="${id}"]`, { timeout: 20000 }).catch(() => null);
       await page.goto(`${BASE}/dev-login#code=${devCode('owner', `/docs?post=${ids.empty}`)}`, { waitUntil: 'domcontentloaded' });
       await b.sleep(5000);
       await b.dismissBlockers?.(page).catch(() => {});
       if (!/post=/.test(page.url())) { await page.goto(`${BASE}/docs?post=${ids.empty}`, { waitUntil: 'domcontentloaded' }); await b.sleep(4000); }
       // ①
+      await appear('billing-terms-open');
       let v = await page.evaluate(`(${VISIBLE})(document.querySelector('[data-testid="billing-terms-open"]'))`);
       P(`${label} ① 조건 없음 — [+ 청구 조건 적기] 보임`, v.found && v.mine, JSON.stringify(v));
       const noLink = await page.evaluate(`!document.querySelector('[data-testid="billing-terms-invoice-link"]')`);
@@ -119,12 +122,14 @@ async function run() {
       }
       // ②
       await page.goto(`${BASE}/docs?post=${ids.open}`, { waitUntil: 'domcontentloaded' }); await b.sleep(4500);
+      await appear('billing-terms-total');
       v = await page.evaluate(`(${VISIBLE})(document.querySelector('[data-testid="billing-terms-total"]'))`);
       P(`${label} ② 서명 전 — 합계 ${TOTAL_TEXT} 보임`, v.found && v.mine && v.text.includes(TOTAL_TEXT), JSON.stringify(v));
       const ed = await page.evaluate(`(${VISIBLE})(document.querySelector('[data-testid="billing-terms-edit"]'))`);
       P(`${label} ② [고치기] 보임`, ed.found && ed.mine, JSON.stringify(ed));
       // ③
       await page.goto(`${BASE}/docs?post=${ids.done}`, { waitUntil: 'domcontentloaded' }); await b.sleep(4500);
+      await appear('billing-terms-invoice-link');
       v = await page.evaluate(`(${VISIBLE})(document.querySelector('[data-testid="billing-terms-invoice-link"]'))`);
       P(`${label} ③ 서명 완료 — [청구서 열기] 보임`, v.found && v.mine, JSON.stringify(v));
       // ④ 서명 화면(로그인 무관 공개)
@@ -156,6 +161,8 @@ async function run() {
       await page.goto(`${BASE}/dev-login#code=${devCode('owner', `/docs?post=${ids.empty}`)}`, { waitUntil: 'domcontentloaded' });
       await b.sleep(5000);
       if (!/post=/.test(page.url())) { await page.goto(`${BASE}/docs?post=${ids.empty}`, { waitUntil: 'domcontentloaded' }); await b.sleep(4000); }
+      await page.waitForFunction(`document.body.innerText.includes('계약 본문')`, { timeout: 20000 }).catch(() => null);
+      await b.sleep(1500);   // 본문이 뜬 뒤 단추가 늦게 붙는 경우까지 보고 «없음» 이라고 한다
       const shown = await page.evaluate(`!!document.querySelector('[data-testid="billing-terms-open"]')`);
       const loaded = await page.evaluate(`document.body.innerText.includes('계약 본문')`);
       P('desktop ①대조 — 끈 워크스페이스는 [+ 청구 조건 적기] 없음', loaded && !shown, `loaded=${loaded} shown=${shown}`);

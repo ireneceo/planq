@@ -1,4 +1,5 @@
 {
+  "signConsent": { "text": "I have reviewed this document and agree to sign it electronically." },
   "sort": {
     "recent": "Recent",
     "name": "Name"
@@ -384,7 +385,7 @@
     "canvasAria": "Signature canvas",
     "canvasPlaceholder": "Sign here",
     "canvasClear": "Clear",
-    "consentTitle": "I accept this as my signature.",
+    "otpFirst": "Please verify your identity with the emailed code first.",
     "consentHint": "Your IP, time, and email are recorded with the signature.",
     "consentRequired": "Please check the consent box.",
     "signRequired": "Please draw your signature.",
@@ -1329,7 +1330,6 @@
     "padLabel": "Draw signature",
     "clear": "Clear",
     "submit": "Complete signature",
-    "consent": "I have reviewed this document and agree that this signature is legally binding as an electronic signature.",
     "idNote": "Your login stands in for identity verification. The time and connection details are recorded with the signature.",
     "drawRequired": "Please draw your signature.",
     "consentRequired": "You must check the consent box to sign.",

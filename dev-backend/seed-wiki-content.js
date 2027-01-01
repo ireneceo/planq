@@ -1087,8 +1087,8 @@ const ARTICLES = [
     body: [
       s('서명이 하나라도 있으면 문서 본문 자리에 서명본이 그려집니다. 공유 링크와 PDF 도 같은 모습입니다.',
         'Once there is at least one signature, the document body shows the signed copy. Share links and PDFs look the same.'),
-      s('⋯ 메뉴의 [PDF 다운로드] 로 서명본을 받을 수 있습니다. 마지막 장에 전자서명 증명서가 붙습니다 — 문서 지문(SHA-256), 서명자별 이름·이메일·본인 확인 시각·서명 시각·접속 정보.',
-        'Use [Download PDF] in the ⋯ menu. The last page carries the e-signature certificate: document fingerprint (SHA-256), and each signer\'s name, email, verification time, signing time and connection details.'),
+      s('⋯ 메뉴의 [PDF 다운로드] 로 서명본을 받을 수 있습니다. 마지막 장에 전자서명 증명서가 붙습니다 — 문서 지문(SHA-256), 서명자별 이름·이메일·본인 확인 방법(이메일 인증번호 또는 PlanQ 로그인)·동의한 문구·요청과 열람과 서명 시각(시간대 표시)·접속 정보, 별첨 문서의 지문.',
+        'Use [Download PDF] in the ⋯ menu. The last page carries the e-signature certificate: document fingerprint (SHA-256), each signer\'s name, email, identity check (email code or PlanQ sign-in), the consent wording they agreed to, request, view and signing times with the time zone, connection details, and the fingerprints of attached documents.'),
       note('증명서는 워크스페이스 구성원이 받는 PDF 에만 들어갑니다. 링크로 공유한 PDF 와 공개 페이지에는 이메일·접속 정보가 실리지 않습니다.',
         'The certificate is included only in the PDF members download. Shared PDFs and public pages never carry emails or connection details.'),
       s('모든 서명이 끝난 문서는 ⋯ 메뉴의 [파일로 저장] 으로 그 프로젝트 > 파일에 서명본을 남길 수 있습니다. 보안 등급은 문서와 같고, «일반» 등급이면 Google Drive 프로젝트 폴더에도 함께 백업됩니다. 저장본에는 증명서 장(이메일·접속 정보)이 붙지 않습니다.',

@@ -64,6 +64,8 @@ paths:
   **빈 칸 안내(«+ 청구 조건 적기»)는 서명 요청 창 3단계에서만** 보인다(2026-10-27, Irene «서명을 할 때만 넣거나 따로 원해서 설정에서 넣고 싶은 사람에게만») — 문서 화면은 설정 › 기능 사용
   «문서에 청구 조건 칸 보이기»(`modules.doc_billing_terms`, 기본 끔 · API 는 막지 않는다)를 켠 워크스페이스만. 적어 둔 조건·서명 뒤 «청구서 만들기» 는 늘 보인다. 칸은 같은 `BillingTermsSection`(`offerEmpty`).
 
+- **서명·거절은 인증번호를 넣은 접속만** (2027-01-01, Irene «1~4번을 고쳐 줘» · D166 · `docs/ESIGN_LEGAL_AUDIT_2026-12-31.md`) — 판정 `signViewKey.signingProof` 한 곳(모든 받는 쪽 요청). `otp_verified_at` 만 보면 본인 인증 뒤 링크를 연 다른 사람이 서명한다.
+  동의 문구는 `qdocs.signConsent.text` 한 벌 = `services/signEvidence.CONSENT_TEXTS`(바꿀 때는 줄을 **더한다**). 증명서 장은 `services/signCertificate`(보낸 쪽 PDF 만 · 없는 기록은 «기록 없음» · 시각은 `fmtZoned` 로 시간대까지). 검사 `node scripts/check-signature-evidence.js`.
 - **서명 요청 창의 미리보기는 실제와 같은 함수로만 그린다** (2026-12-29, Irene «문서가 어떻게 보내지는지 알아야지») — `services/signaturePreview`(문서 = `injectSignatures` · 메일 = `emailService.buildSignatureRequestEmail`). 요청 저장·메일 모양을 바꾸면 미리보기도 같이 바뀌어야 한다 — `node scripts/check-signature-preview.js` 가 «미리보기 = 보낸 뒤 받는 화면» 을 글자까지 견준다.
   선택 칸은 **비웠을 때의 결과를 그 칸 아래에 적는다**(이름 → `sign.nameResult.*`). 본문에서 찾은 계약자 이름은 단추로 권하기만 한다(`utils/contractNames`, 자동 입력 금지). 회귀 `--suite signpreview`. 설계 `docs/SIGNATURE_ITEMS_DESIGN.md` §10.
 

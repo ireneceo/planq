@@ -95,7 +95,8 @@ router.get('/sign/:token', optionalAuth, async (req, res, next) => {
     confirmed_at: sr.confirmed_at,
     comment: sr.comment,
     comment_at: sr.comment_at,
-    otp_verified: !!sr.otp_verified_at,
+    // 이 접속이 서명할 수 있는가 — 인증을 마친 적이 있어도 열쇠가 없으면 번호부터 다시(signingProof)
+    otp_verified: signViewKey.signingProof(sr, req),
       signed_at: sr.signed_at,
       signature_image_b64: sr.signature_image_b64,  // 서명 후 미리보기
       // 채운 서명 칸 전부(사인 + 회사 스탬프) — 완료 카드가 첫 장만 그려 «2개 했는데 1개» 였다(2026-10-16).

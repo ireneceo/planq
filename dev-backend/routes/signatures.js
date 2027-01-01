@@ -525,8 +525,8 @@ router.post('/sign/:token/sign', async (req, res, next) => {
       await t.rollback(); return errorResponse(res, 'invalid_state', 400);
     }
     if (!sr.otp_verified_at) { await t.rollback(); return errorResponse(res, 'otp_required', 400); }
-    // 본문을 못 본 브라우저는 서명하지 못한다 — 인증 뒤 링크를 전달받은 사람이 서명하는 길을 닫는다(view_otp 행만).
-    if (!(await signViewKey.gate(sr, req))) { await t.rollback(); return errorResponse(res, 'view_locked', 403); }
+    // 인증번호를 넣은 접속만 서명한다 — 인증 뒤 링크를 전달받은 사람이 서명하는 길을 닫는다(모든 받는 쪽 요청).
+    if (!signViewKey.signingProof(sr, req)) { await t.rollback(); return errorResponse(res, 'view_locked', 403); }
     const consent = !!req.body?.consent;
     if (!consent) { await t.rollback(); return errorResponse(res, 'consent_required', 400); }
     // 서명 칸 수만큼(사인·스탬프 — 그리기 또는 이미지). 규칙은 services/signatureItems 한 곳(앱 안 서명과 같다)
@@ -560,7 +560,7 @@ router.post('/sign/:token/sign', async (req, res, next) => {
       item_images: got.images,
       signed_at: new Date(),
       signed_ip: ip, signed_ua: ua, signed_consent: true,
-      signer_name: signerName,
+      signer_name: signerName, ...require('../services/signEvidence').signEvidence(req, sr),   // + 동의한 문구·요청 때 이름
       signed_content_hash: signedHash,
       snapshot_mismatch: mismatch,
     }, { where: { id: sr.id, status: sr.status }, transaction: t });

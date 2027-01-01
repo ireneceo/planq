@@ -4,7 +4,28 @@
 //   공개 서명 경로를 부를 때 헤더 X-Sign-View 로 싣는다(주소에는 싣지 않는다 · Fable F4).
 //   <a href> 로 여는 별첨·PDF 는 서버에서 5분짜리 표(dl-key)를 받아 ?dl= 로 연다.
 // 로그인한 우리 쪽 서명자는 Authorization 이 곧 열쇠다 — 그래서 apiFetch(토큰 자동)를 쓴다.
+import type { TFunction } from 'i18next';
 import { apiFetch } from '../contexts/AuthContext';
+
+/** 서명 동의 문구 — 받는 쪽·보내는 쪽이 같은 글. 보여 준 글 그대로 서버에 남긴다(services/signEvidence 와 글자까지 같아야 한다). */
+export const signConsentText = (t: TFunction<'qdocs'>): string => t('signConsent.text');
+
+/** 서명 제출이 거절됐을 때 사람에게 할 말 — 모르는 코드는 그대로 보인다. */
+export function signErrorText(t: TFunction<'qdocs'>, code?: string): string {
+  if (code === 'consent_required') return t('publicSign.consentRequired', '동의를 체크해 주세요.');
+  if (code === 'expired') return t('publicSign.expired', '만료된 요청입니다.');
+  if (code === 'signature_items_incomplete') return t('publicSign.itemsRequired', { defaultValue: '서명 칸을 모두 채워 주세요.' });
+  if (code === 'signature_image_too_large') return t('publicSign.imageTooLarge', { defaultValue: '이미지가 너무 커요. 더 작은 이미지로 올려 주세요.' });
+  return code || t('publicSign.signFailed', '서명 실패');
+}
+
+/** 인증번호 확인이 거절됐을 때 할 말. */
+export function otpErrorText(t: TFunction<'qdocs'>, code: string): string {
+  if (code === 'locked') return t('publicSign.otpLocked', '잠금 상태입니다. 60분 후 다시 시도해 주세요.');
+  if (code === 'invalid_code') return t('publicSign.otpInvalid', '인증 코드가 일치하지 않습니다.');
+  if (code === 'otp_expired') return t('publicSign.otpExpiredErr', '인증 코드가 만료되었습니다. 다시 받아주세요.');
+  return code;
+}
 
 const k = (token: string) => `planq:sign-vk:${token}`;
 

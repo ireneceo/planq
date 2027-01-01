@@ -1,4 +1,5 @@
 {
+  "signConsent": { "text": "문서 내용을 확인했고, 전자서명 방식으로 이 문서에 서명하는 데 동의합니다." },
   "sort": {
     "recent": "최근 순",
     "name": "이름 순"
@@ -384,7 +385,7 @@
     "canvasAria": "서명 캔버스",
     "canvasPlaceholder": "여기에 서명해 주세요",
     "canvasClear": "지우기",
-    "consentTitle": "본 서명을 본인의 서명으로 인정합니다.",
+    "otpFirst": "먼저 이메일 인증번호로 본인 확인을 해 주세요.",
     "consentHint": "서명 시 IP·시각·이메일이 함께 기록됩니다.",
     "consentRequired": "동의를 체크해 주세요.",
     "signRequired": "서명을 그려주세요.",
@@ -1329,7 +1330,6 @@
     "padLabel": "서명 그리기",
     "clear": "지우기",
     "submit": "서명 완료",
-    "consent": "문서 내용을 확인했고, 이 서명이 전자서명으로서 법적 효력을 갖는 데 동의합니다.",
     "idNote": "본인 확인은 로그인으로 대신합니다. 서명 시각과 접속 정보가 함께 기록됩니다.",
     "drawRequired": "서명을 그려주세요.",
     "consentRequired": "동의에 체크해야 서명할 수 있습니다.",

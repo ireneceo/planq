@@ -74,6 +74,7 @@ router.post('/signatures/:id/sign-internal', authenticateToken, async (req, res,
       signed_at: new Date(),
       signed_ip: ip, signed_ua: ua, signed_consent: true,
       signer_user_id: req.user.id,
+      ...require('../services/signEvidence').signEvidence(req, sr),
       signed_content_hash: signedHash,
       snapshot_mismatch: mismatch,
     }, { where: { id: sr.id, status: sr.status }, transaction: t });

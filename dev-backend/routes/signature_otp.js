@@ -133,7 +133,8 @@ router.post('/sign/:token/verify', otpVerifyLimiter, async (req, res, next) => {
     await sr.update(reviewOnly
       ? { otp_attempts: 0, otp_code_hash: null, otp_expires_at: null }
       : { otp_verified_at: new Date(), otp_attempts: 0, otp_code_hash: null, otp_expires_at: null });
-    if (!locked) return successResponse(res, { verified: true });
+    // 잠기지 않은 서명 요청도 열쇠를 준다 — 서명·거절은 이 열쇠를 가진 접속만(signViewKey.signingProof)
+    if (!locked) return successResponse(res, { verified: true, ...signViewKey.issue(sr) });
     await signViewKey.recordUnlock(sr, req, 'otp');
     createAuditLog({
       userId: null, businessId: sr.business_id, action: 'signature.view_unlocked',

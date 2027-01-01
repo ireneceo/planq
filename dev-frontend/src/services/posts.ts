@@ -705,11 +705,11 @@ export async function saveSignedPdfToFiles(postId: number): Promise<SignedPdfSav
 }
 
 /** 보내는 쪽 서명 — 인증번호 없이 로그인으로 본인 확인. 서버: POST /api/signatures/:id/sign-internal */
-export async function signInternal(signatureId: number, items: Array<{ mode: 'draw' | 'image'; b64: string }>): Promise<void> {
+export async function signInternal(signatureId: number, items: Array<{ mode: 'draw' | 'image'; b64: string }>, consentText: string): Promise<void> {
   const r = await apiFetch(`/api/signatures/${signatureId}/sign-internal`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ item_images: items, consent: true }),
+    body: JSON.stringify({ item_images: items, consent: true, consent_text: consentText }),
   });
   const j = await r.json().catch(() => null);
   // ★ 실패를 삼키지 않는다 — 삼키면 «눌렀는데 아무 일도 안 남» 이 된다.

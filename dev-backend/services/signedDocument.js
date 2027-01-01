@@ -22,12 +22,8 @@ const attrOf = (tag, name) => {
   return m ? m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&amp;/g, '&') : null;
 };
 
-function fmt(dt) {
-  if (!dt) return '';
-  const d = new Date(dt);
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-}
+// 시각 표시는 signCertificate.fmtZoned 한 벌 — 회사 시간대 + 시간대 표기(서버 시계 UTC 를 표시 없이 찍던 것, 2027-01-01)
+const { certificateHtml, CERT_CSS, CERT_LABELS, fmtZoned, zoneOf } = require('./signCertificate');
 
 /** 한 칸의 표시 — 서명 전이면 빈 칸, 서명 후면 이미지·이름·일시. 라벨은 문서에 적힌 것 우선. */
 function fieldHtml(label, party, sr, L, slot, index = 0, caption = null) {
@@ -53,7 +49,7 @@ function fieldHtml(label, party, sr, L, slot, index = 0, caption = null) {
       + capHtml
       // 받는 쪽 «수정 요청»(2026-10-22) 은 거절과 다른 뜻 — 칸에도 그대로 적는다
       + `<div class="pq-sig-no">${escapeHtml(sr.rejected_kind === 'revise' ? (L.revised || L.rejected) : L.rejected)}</div>`
-      + `<div class="pq-sig-meta">${escapeHtml(name)}${sr.rejected_at ? ` · ${escapeHtml(fmt(sr.rejected_at))}` : ''}</div>`
+      + `<div class="pq-sig-meta">${escapeHtml(name)}${sr.rejected_at ? ` · ${escapeHtml(fmtZoned(sr.rejected_at, zoneOf(sr)))}` : ''}</div>`
       + `</div>`;
   }
   if (!sr || sr.status !== 'signed') {
@@ -67,7 +63,7 @@ function fieldHtml(label, party, sr, L, slot, index = 0, caption = null) {
   return `<div class="pq-sig pq-sig-done"${idAttr}>`
     + capHtml
     + img
-    + (itemized ? '' : `<div class="pq-sig-meta">${escapeHtml(name)}${sr.signed_at ? ` · ${escapeHtml(fmt(sr.signed_at))}` : ''}</div>`)
+    + (itemized ? '' : `<div class="pq-sig-meta">${escapeHtml(name)}${sr.signed_at ? ` · ${escapeHtml(fmtZoned(sr.signed_at, zoneOf(sr)))}` : ''}</div>`)
     + `<div class="pq-sig-badge">${escapeHtml(L.verified)}</div>`
     + `</div>`;
 }
@@ -204,42 +200,7 @@ function rosterHtml(rows, L, slot, label, viewerId) {
     + foot + `</div>`;
 }
 
-/** 증명서 — 서명본 마지막 장. «무엇에 누가 언제 서명했는가» 를 한 장으로. */
-function certificateHtml(doc, reqs, labels) {
-  const L = {
-    title: '전자서명 증명서', docTitle: '문서', hash: '문서 지문(SHA-256)', signer: '서명자',
-    email: '이메일', verifiedAt: '본인 확인', signedAt: '서명 시각', ip: 'IP', side: '구분',
-    us: '보내는 쪽', them: '받는 쪽', none: '—', ...(labels || {}),
-  };
-  const signs = (reqs || []).filter((r) => r.kind !== 'confirm' && r.status === 'signed');
-  if (!signs.length) return '';
-  const rows = signs.map((r) => `<tr>`
-    + `<td>${escapeHtml(r.signer_name || r.signer_email || '')}</td>`
-    + `<td>${escapeHtml(r.signer_email || '')}</td>`
-    + `<td>${escapeHtml(r.party === 'us' ? L.us : L.them)}</td>`
-    + `<td>${escapeHtml(r.otp_verified_at ? fmt(r.otp_verified_at) : L.none)}</td>`
-    + `<td>${escapeHtml(fmt(r.signed_at))}</td>`
-    + `<td>${escapeHtml(r.signed_ip || L.none)}</td></tr>`).join('');
-  // 지문은 요청 생성 때 이미 찍힌 content_hash (제목+본문 SHA-256, signatureCore.buildEntitySnapshot 단일 공식)
-  const hash = signs.find((r) => r.content_hash)?.content_hash || null;
-  return `<div class="pq-cert">`
-    + `<h2>${escapeHtml(L.title)}</h2>`
-    + `<div class="pq-cert-meta">${escapeHtml(L.docTitle)}: ${escapeHtml(doc && doc.title ? doc.title : '')}</div>`
-    + (hash ? `<div class="pq-cert-meta">${escapeHtml(L.hash)}: <code>${escapeHtml(hash)}</code></div>` : '')
-    + `<table class="pq-cert-table"><thead><tr>`
-    + `<th>${escapeHtml(L.signer)}</th><th>${escapeHtml(L.email)}</th><th>${escapeHtml(L.side)}</th>`
-    + `<th>${escapeHtml(L.verifiedAt)}</th><th>${escapeHtml(L.signedAt)}</th><th>${escapeHtml(L.ip)}</th>`
-    + `</tr></thead><tbody>${rows}</tbody></table></div>`;
-}
-
-const CERT_CSS = `
-.pq-cert { page-break-before: always; margin-top: 0; border-top: 2px solid #0F766E; padding-top: 16px; }
-.pq-cert h2 { font-size: 15px; margin: 0 0 8px; }
-.pq-cert-meta { font-size: 11px; color: #475569; margin-bottom: 4px; word-break: break-all; }
-.pq-cert-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11px; }
-.pq-cert-table th, .pq-cert-table td { border: 1px solid #E2E8F0; padding: 6px 8px; text-align: left; }
-.pq-cert-table th { background: #F8FAFC; color: #334155; }
-`;
+// 증명서 장은 services/signCertificate.js
 
 // 서명본 문구 — **서버가 만드는 문자열**이라 프론트 i18n 밖이다
 //   (memory feedback_backend_strings_outside_i18n_guard). 언어는 부르는 쪽이 고른다.
@@ -247,15 +208,12 @@ const LABELS = {
   ko: {
     us: '보내는 쪽', them: '받는 쪽', empty: '서명 전', verified: '전자서명 확인됨', rejected: '서명 거절', revised: '수정 요청', dateEmpty: '서명일', nameEmpty: '이름',
     rosterTitle: '서명자 명단', rosterNo: '번호', rosterName: '이름', rosterSign: '서명', rosterDate: '서명일', rosterOthers: '외 {{total}}명 중 {{signed}}명 서명',
-    title: '전자서명 증명서', docTitle: '문서', hash: '문서 지문(SHA-256)', signer: '서명자',
-    email: '이메일', verifiedAt: '본인 확인', signedAt: '서명 시각', ip: 'IP', side: '구분', none: '—',
+    ...CERT_LABELS.ko,
   },
   en: {
     us: 'Sender', them: 'Recipient', empty: 'Not signed', verified: 'e-signature verified', rejected: 'Declined', revised: 'Changes requested', dateEmpty: 'Date', nameEmpty: 'Name',
     rosterTitle: 'Signer list', rosterNo: 'No.', rosterName: 'Name', rosterSign: 'Signature', rosterDate: 'Date', rosterOthers: '{{signed}} of {{total}} others have signed',
-    title: 'E-signature certificate', docTitle: 'Document', hash: 'Document fingerprint (SHA-256)',
-    signer: 'Signer', email: 'Email', verifiedAt: 'Identity verified', signedAt: 'Signed at',
-    ip: 'IP', side: 'Party', none: '—',
+    ...CERT_LABELS.en,
   },
 };
 /** 요청 헤더에서 언어를 고른다 — 한국어가 기본(제품 기본 언어). */
@@ -310,6 +268,11 @@ async function loadSignedView(entity_type, entity_id) {
     // 칸 번호 순 → 같은 칸이면 만든 순. slot NULL 은 뒤로(옛 요청은 문서 끝 영역)
     order: [[require('../config/database').sequelize.literal('`slot` IS NULL'), 'ASC'], ['slot', 'ASC'], ['id', 'ASC']],
   });
+  // 시각을 그릴 시간대 — 요청 때 고정한 값이 없는 옛 행은 회사 시간대로(저장하지 않는 표시용 값)
+  if (requests.length) {
+    const biz = await require('../models').Business.findByPk(requests[0].business_id, { attributes: ['timezone'] });
+    for (const r of requests) r.displayTz = biz?.timezone || null;
+  }
   // 고정본은 **이 서명 라운드가 시작될 때의 문서** — 가장 먼저 만든 요청의 동결분.
   //   요청 뒤에 원본을 고쳐도 서명본은 바뀌지 않는다(계약서의 기본. 설계 §2).
   const base = requests.slice().sort((a, b) => a.id - b.id).find((r) => r.content_snapshot);
