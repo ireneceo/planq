@@ -56,6 +56,7 @@ function serialize(p, withContent = false) {
           // ★ gdrive 라고 external_url 로 직행시키지 않는다 — 수신자에게 구글 401 이다.
           //   서버가 바이트를 흘려주는 API 경로로 통일한다(2026-09-03).
           download_url: `/api/files/${a.file.business_id}/${a.file.id}/download`,
+          preview_url: require('./filePreview').previewUrlForFile(a.file),   // 그림이면 그 자리 썸네일·크게 보기(2027-01-01)
         } : null,
       })),
     } : {}),

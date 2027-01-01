@@ -271,7 +271,7 @@ router.get('/image/:fileId', async (req, res, next) => {
     const file = await File.findOne({ where: { id: fid, deleted_at: null } });
     if (!file || !file.file_path || !fs.existsSync(file.file_path)) return res.status(404).end();
     res.set('Cache-Control', 'public, max-age=86400');
-    require('../services/fileServing').applyFileResponseHeaders(res, file, { inline: true });
+    await require('../services/imageInline').applyInlineHeaders(res, file, { abs: path.resolve(file.file_path) });
     return res.sendFile(path.resolve(file.file_path));
   } catch (err) { next(err); }
 });

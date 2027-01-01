@@ -75,9 +75,10 @@ async function publicAttachmentList(task, token) {
       continue;
     }
     if (!isPublicFile(file)) continue;
+    const download_url = `/api/tasks/public/by-token/${token}/attachments/${att.id}/download${shareSubQuery(task, token, `att:${att.id}`)}`;
     list.push({
-      id: att.id, kind: 'file', name: att.original_name, size: Number(att.file_size) || 0, mime_type: att.mime_type,
-      download_url: `/api/tasks/public/by-token/${token}/attachments/${att.id}/download${shareSubQuery(task, token, `att:${att.id}`)}`,
+      id: att.id, kind: 'file', name: att.original_name, size: Number(att.file_size) || 0, mime_type: att.mime_type, download_url,
+      preview_url: require('./imageInline').previewOfDownload(download_url, att.mime_type, att.original_name),
     });
   }
   return list;

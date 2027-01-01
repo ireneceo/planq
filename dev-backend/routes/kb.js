@@ -22,6 +22,7 @@ const { KbDocument, KbChunk, KbPinnedFaq, KbCategory, File: FileModel, Post, KbS
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
 const { isMemberOrAbove, getUserScope, canAccessKbDocumentByLevel, kbDocumentsListWhereByLevel } = require('../middleware/access_scope');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
+const { previewUrlForFile } = require('../services/filePreview');
 const { isValidLevel, blocksExternalShare } = require('../services/securityLevel');
 const { applyMemberDisplayNameOne, getMemberDisplayName } = require('../services/displayName');
 
@@ -507,7 +508,7 @@ router.get('/businesses/:businessId/kb/documents/:docId', authenticateToken, che
     if (Array.isArray(doc.attached_file_ids) && doc.attached_file_ids.length > 0) {
       const files = await FileModel.findAll({ where: { id: doc.attached_file_ids, business_id: req.params.businessId } });
       // 보는 사람 기준 — 못 보는 파일은 이름도 내지 않는다(2026-09-27 점검)
-      const pick = (f) => ({ id: f.id, file_name: f.file_name, file_size: f.file_size, mime_type: f.mime_type, storage_provider: f.storage_provider, external_url: f.external_url });
+      const pick = (f) => ({ id: f.id, file_name: f.file_name, file_size: f.file_size, mime_type: f.mime_type, storage_provider: f.storage_provider, external_url: f.external_url, preview_url: previewUrlForFile(f) });
       result.attached_files = [];
       for (const f of files) if (await canSeeSourceFile(req, f)) result.attached_files.push(pick(f));
     } else {
@@ -536,7 +537,7 @@ router.get('/businesses/:businessId/kb/documents/:docId', authenticateToken, che
     if (doc.source_file_id) {
       const sf = await FileModel.findOne({ where: { id: doc.source_file_id, business_id: req.params.businessId, deleted_at: null } });
       result.source_file = sf && await canSeeSourceFile(req, sf)
-        ? { id: sf.id, file_name: sf.file_name, file_size: sf.file_size, mime_type: sf.mime_type, storage_provider: sf.storage_provider, external_url: sf.external_url }
+        ? { id: sf.id, file_name: sf.file_name, file_size: sf.file_size, mime_type: sf.mime_type, storage_provider: sf.storage_provider, external_url: sf.external_url, preview_url: previewUrlForFile(sf) }
         : null;
     }
     successResponse(res, result);

@@ -20,8 +20,9 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { downloadFromApi } from '../../utils/download';
-import { bulkDownloadZip } from '../../services/files';
+import { bulkDownloadZip, isImage as isImageFile } from '../../services/files';
 import { useImageLightbox } from './ImageLightbox';
+import { PreviewImg } from './AttachThumb';
 import AttachmentPreviewDrawer, { type PreviewAttachment } from './AttachmentPreviewDrawer';
 import PostPreviewModal from '../Docs/PostPreviewModal';
 import { openDocWindow } from '../../utils/docWindow';
@@ -58,7 +59,8 @@ interface Props {
   testId?: string;
 }
 
-const isImage = (it: AttachmentListItem) => !!it.previewUrl && !!(it.mime || '').startsWith('image/');
+// 형식값이 비어 온 그림(application/octet-stream 인 .png)도 그림이다 — 판정은 services/files.isImage 한 곳(2027-01-01)
+const hasImage = (it: AttachmentListItem) => !!it.previewUrl && isImageFile(it.mime ?? null, it.name);
 const extOf = (name: string) => (name.split('.').pop() || 'FILE').slice(0, 4).toUpperCase();
 const fmtSize = (n?: number | null) => {
   if (!n) return '';
@@ -111,7 +113,11 @@ export default function AttachmentList({ items, businessId, layout = 'rows', onR
   const [docPreview, setDocPreview] = useState<{ id: number; title: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const images = useMemo(() => items.filter(isImage), [items]);
+  // 끝내 못 받은 그림은 보통 파일처럼 보인다(깨진 그림 대신 이름 + 내려받기)
+  const [broken, setBroken] = useState<Record<string, boolean>>({});
+  const markBroken = (url: string) => setBroken((p) => (p[url] ? p : { ...p, [url]: true }));
+  const isImage = (it: AttachmentListItem) => hasImage(it) && !broken[it.previewUrl as string];
+  const images = useMemo(() => items.filter((it) => hasImage(it) && !broken[it.previewUrl as string]), [items, broken]);
   const downloadable = useMemo(() => items.filter((it) => !!it.downloadUrl && !it.postId), [items]);
 
   // 받는 일은 다운로드 매니저 한 곳(downloadFromApi) — 우측 하단 트레이에 %·MB·[취소]·실패 문구+[다시 시도].
@@ -177,7 +183,7 @@ export default function AttachmentList({ items, businessId, layout = 'rows', onR
           {items.map((it) => (
             <Row key={it.id} data-attach-row>
               <ThumbBtn type="button" onClick={() => open(it)} aria-label={it.name}>
-                {isImage(it) ? <Thumb src={withW(it.previewUrl, 200) as string} alt="" loading="lazy" />
+                {isImage(it) ? <Thumb url={it.previewUrl as string} width={200} onFail={() => markBroken(it.previewUrl as string)} />
                   : <Ext>{it.postId ? (t('attachList.doc', { defaultValue: '문서' }) as string) : extOf(it.name)}</Ext>}
               </ThumbBtn>
               <Meta type="button" onClick={() => open(it)} title={it.name}>
@@ -199,7 +205,7 @@ export default function AttachmentList({ items, businessId, layout = 'rows', onR
           {items.map((it) => isImage(it) ? (
             <ImgChip key={it.id} data-attach-row>
               <ImgBtn type="button" onClick={() => open(it)} aria-label={it.name} title={it.name}>
-                <Thumb src={withW(it.previewUrl, 200) as string} alt="" loading="lazy" />
+                <Thumb url={it.previewUrl as string} width={200} onFail={() => markBroken(it.previewUrl as string)} />
               </ImgBtn>
               <ImgTools>
                 {it.downloadUrl && (
@@ -259,7 +265,7 @@ const ThumbBtn = styled.button`
   background: #F1F5F9; overflow: hidden; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
 `;
-const Thumb = styled.img`width: 100%; height: 100%; object-fit: cover; display: block;`;
+const Thumb = styled(PreviewImg)`width: 100%; height: 100%; object-fit: cover; display: block;`;
 const Ext = styled.span`font-size: 0.625rem; font-weight: 700; color: #475569;`;
 const Meta = styled.button`
   flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px;

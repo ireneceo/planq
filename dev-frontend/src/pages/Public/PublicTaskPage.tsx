@@ -44,7 +44,7 @@ interface TaskPreview {
   shared_at: string | null;
   // 2026-09-27 — 문서 공유와 같은 맥락: 최신 결과물 + 외부 공개 첨부 + 이전 회차 **수**만(내용은 PlanQ 안에서).
   body?: string | null;
-  attachments?: Array<{ id: number; kind: 'file' | 'post'; name: string; download_url?: string; url?: string }>;
+  attachments?: Array<{ id: number; kind: 'file' | 'post'; name: string; download_url?: string; preview_url?: string; url?: string }>;
   prev_versions_count?: number;
 }
 
@@ -196,7 +196,7 @@ const PublicTaskPage = () => {
           title={t('public.task.attachments', { defaultValue: '첨부 파일' }) as string}
           items={(task.attachments || []).map((a) => (a.kind === 'post'
             ? { id: a.id, name: a.name, openHref: a.url || null }
-            : { id: a.id, name: a.name, downloadHref: a.download_url || null }))}
+            : { id: a.id, name: a.name, downloadHref: a.download_url || null, previewUrl: a.preview_url }))}
         />
 
         <CTAArea>

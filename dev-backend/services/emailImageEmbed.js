@@ -32,7 +32,7 @@ const { Op } = require('sequelize');
 const { File } = require('../models');
 const { readAttachmentBody } = require('./attachmentStorage');
 const { canAccessFileByLevel } = require('../middleware/access_scope');
-const { isRenderableImage } = require('./filePreview');
+const { isServableImage } = require('./filePreview');
 
 // 인라인 이미지 총 예산. 메일은 SMTP 쪽 한도가 따로 있다(Gmail 25MB · 네이버 약 10MB).
 //   플랜별 파일당 한도(최대 200MB)를 그대로 태우면 받는 쪽에서 반송된다.
@@ -111,7 +111,7 @@ async function embedOwnImages(html, { businessId, userId } = {}) {
       throw new MailImageError('mail_image_security_level', file.file_name);
     }
     // ★ 파일명까지 — 목록이 preview_url 을 주는 것과 **같은 술어**여야 한다(2026-09-17).
-    if (!isRenderableImage(file.mime_type, file.file_name)) {
+    if (!isServableImage(file.mime_type, file.file_name)) {
       throw new MailImageError('mail_image_not_image', file.file_name);
     }
     if (userId != null && !(await canAccessFileByLevel(userId, file))) {

@@ -36,7 +36,7 @@ interface PublicPost {
   linked_docs?: Array<{ id: number; title: string; kind: string; url: string; pdf_url: string | null }>;
   attachments: Array<{
     id: number;
-    file: { id: number; file_name: string; download_url: string } | null;
+    file: { id: number; file_name: string; download_url: string; preview_url?: string } | null;
   }>;
 }
 
@@ -149,7 +149,7 @@ const PublicPostPage: React.FC = () => {
 
         <PublicAttachmentList
           title={t('attachments', '첨부 파일') as string}
-          items={(post.attachments || []).filter((a) => a.file).map((a) => ({ id: a.id, name: a.file!.file_name, downloadHref: a.file!.download_url }))}
+          items={(post.attachments || []).filter((a) => a.file).map((a) => ({ id: a.id, name: a.file!.file_name, downloadHref: a.file!.download_url, previewUrl: a.file!.preview_url }))}
         />
         <PublicAttachmentList
           title={t('public.linkedDocs', '연결 문서') as string}

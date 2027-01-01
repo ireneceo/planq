@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { fetchMembers } from '../../services/memberList';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
+import AttachThumb from '../../components/Common/AttachThumb';
 import DetailFallback from '../../components/Common/DetailFallback';
 import CategoryTree, { Split, MainArea } from '../../components/Common/CategoryTree';
 import KbCategoryPicker from './KbCategoryPicker';
@@ -88,11 +89,11 @@ interface KbDetail extends KbDocumentRow {
   file_size?: number | null;
   uploaded_by?: number;
   chunks?: { id: number; chunk_index: number; section_title: string | null; token_count: number }[];
-  attached_files?: { id: number; file_name: string; file_size: number; mime_type: string | null; storage_provider: string; external_url: string | null }[];
+  attached_files?: { id: number; file_name: string; file_size: number; mime_type: string | null; storage_provider: string; external_url: string | null; preview_url?: string }[];
   attached_posts?: { id: number; title: string; project_id: number | null; category: string | null }[];
   // #284 ⑤ — 이 정보가 **어느 문서/파일에서 왔는지**. 서버가 메타까지 같이 준다(제목 없이는 열 수 없다).
   source_post?: { id: number; title: string; project_id: number | null; category: string | null } | null;
-  source_file?: { id: number; file_name: string; file_size: number; mime_type: string | null; storage_provider: string; external_url: string | null } | null;
+  source_file?: { id: number; file_name: string; file_size: number; mime_type: string | null; storage_provider: string; external_url: string | null; preview_url?: string } | null;
 }
 
 const formatDateSafe = (input: string | number | Date | null | undefined, kind: 'date' | 'datetime' = 'datetime'): string => {
@@ -1325,7 +1326,7 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
                           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
                           <polyline points="14 2 14 8 20 8"/>
                         </AttachIcon>
-                        <AttachName>{detail.source_file.file_name}</AttachName>
+                        <AttachNameCell><AttachThumb url={detail.source_file.preview_url} name={detail.source_file.file_name} /><AttachName>{detail.source_file.file_name}</AttachName></AttachNameCell>
                         <AttachMeta>{formatBytes(detail.source_file.file_size)}</AttachMeta>
                         {/* Drive 사본은 외부 링크라 그대로 열면 되고, 우리 저장소 파일은
                             인증이 필요해 링크로는 401 이다 — 그쪽만 인증 fetch 로 받는다. */}
@@ -1370,7 +1371,7 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
                           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
                           <polyline points="14 2 14 8 20 8"/>
                         </AttachIcon>
-                        <AttachName>{f.file_name}</AttachName>
+                        <AttachNameCell><AttachThumb url={f.preview_url} name={f.file_name} /><AttachName>{f.file_name}</AttachName></AttachNameCell>
                         <AttachMeta>{formatBytes(f.file_size)}</AttachMeta>
                         <AttachAction
                           {...(f.storage_provider === 'gdrive' && f.external_url
@@ -2713,7 +2714,8 @@ const AttachRow = styled.div`
   font-size: 0.8125rem;
 `;
 const AttachIcon = styled.svg`width: 16px; height: 16px; color: #64748B; flex-shrink: 0;`;
-const AttachName = styled.span`color: #0F172A; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;`;
+const AttachNameCell = styled.span`display: flex; align-items: center; gap: 10px; min-width: 0;`;
+const AttachName = styled.span`min-width: 0; color: #0F172A; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;`;
 const AttachMeta = styled.span`color: #94A3B8; font-size: 0.6875rem; flex-shrink: 0;`;
 /* `as="button"` 으로도 쓰인다 — 우리 저장소 파일은 인증이 필요해 링크로 못 받는다(401). */
 const AttachAction = styled.a`

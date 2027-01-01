@@ -205,9 +205,9 @@ router.get('/public/by-token/:token', async (req, res, next) => {
       download_qs: require('../services/share_helper').shareSubQuery(file, req.params.token, 'download'),
       preview_kind: (() => {
         const { isSafeInline } = require('../services/fileServing');
-        if (!isSafeInline(file.mime_type, file.file_name)) return null;
+        if (!isSafeInline(require('../services/filePreview').effectiveMimeType(file.mime_type, file.file_name), file.file_name)) return null;
         const m = String(file.mime_type || '').toLowerCase();
-        if (m.startsWith('image/')) return 'image';
+        if (require('../services/filePreview').isRenderableImage(file.mime_type, file.file_name)) return 'image';
         if (m === 'application/pdf') return 'pdf';
         return null;
       })(),
@@ -264,10 +264,10 @@ router.get('/public/by-token/:token/download', async (req, res, next) => {
     //   `.html` 을 올려 공유하면 planq.kr origin 에서 렌더됐다 (2026-09-02 Fable 실증).
     //   판정은 services/fileServing 한 곳 — 다른 문과 갈라지지 않게.
     const inline = String(req.query.inline || '') === '1';
-    require('../services/fileServing').applyFileResponseHeaders(res, file, {
-      inline,
-      disposition: `inline; filename*=UTF-8''${encodeURIComponent(file.file_name)}`,
-    });
+    const disposition = `inline; filename*=UTF-8''${encodeURIComponent(file.file_name)}`;
+    // 그림이라고 적힌 것은 바이트로 확인한다(이름만 .png 인 HTML·SVG 는 내려받기)
+    if (inline) await require('../services/imageInline').applyInlineHeaders(res, file, body, { disposition });
+    else require('../services/fileServing').applyFileResponseHeaders(res, file, { inline, disposition });
     // 로컬·캐시본은 sendFile(Range·길이), Drive 첫 다운로드는 길이를 실은 스트림 — services/attachmentStorage 한 곳.
     return require('../services/attachmentStorage').sendAttachmentBody(res, body, 'files/by-token');
   } catch (err) { next(err); }
@@ -301,7 +301,9 @@ router.get('/public-image/:storedName', async (req, res, next) => {
     //   주는데 여기서는 mime 만 봐서, `application/octet-stream` 으로 저장된 PNG 가 **403** 으로 막혔다.
     //   화면에는 썸네일 자리가 있고 그 자리가 깨진다 — 사용자에게는 "png인데 미리보기가 안 된다"(#418).
     //   두 술어가 갈라져 있던 것이고, 정본은 `isRenderableImage(mime, name)` 하나다.
-    if (!require('../services/filePreview').isRenderableImage(file.mime_type, file.file_name)) {
+    //   SVG 는 미리보기를 주지 않지만 본문에 이미 들어간 것은 계속 그려져야 한다 → isServableImage(같은 파일).
+    const { isServableImage, effectiveMimeType } = require('../services/filePreview');
+    if (!isServableImage(file.mime_type, file.file_name)) {
       return errorResponse(res, 'not_public_image', 403);
     }
     // ★ 2026-09-01 — 대외비·내부용은 **무인증 경로로 절대 내보내지 않는다.**
@@ -323,7 +325,7 @@ router.get('/public-image/:storedName', async (req, res, next) => {
     //   한 번 다녀오면 그 시간이 그대로 사용자 대기가 된다.
     const cacheId = file.storage_provider === 'gdrive' && file.external_id
       ? `drive:${file.external_id}` : null;
-    if (cacheId && resize.serveCachedIfPresent(req, res, file.mime_type, cacheId)) return;
+    if (cacheId && resize.serveCachedIfPresent(req, res, effectiveMimeType(file.mime_type, file.file_name), cacheId)) return;
 
     // 저장소 단일 원천 — 로컬이면 로컬, Drive 면 서버가 워크스페이스 토큰으로 받아서 흘려준다.
     const body = await require('../services/attachmentStorage').readAttachmentBody(file);
@@ -331,15 +333,8 @@ router.get('/public-image/:storedName', async (req, res, next) => {
     if (body.redirect) return res.redirect(body.redirect);
     // ?w= 리사이즈 — 로컬은 경로로, Drive 는 스트림으로. **둘 다 디스크 캐시를 쓴다.**
     //   여태 Drive 는 원본이 통째로 나갔다(7.9MB 스크린샷 → 8.1MB 전송).
-    if (body.abs && await resize.maybeServeResized(req, res, body.abs, file.mime_type)) return;
-    if (!body.abs && body.stream && cacheId
-        && await resize.resizeStreamAndServe(req, res, body.stream, file.mime_type, cacheId)) return;
-
-    // ★ SVG 는 image/* 라 isRenderableImage 를 통과한다 — 하지만 스크립트를 담는 문서다.
-    //   sandbox CSP + attachment 로 떨어뜨린다 (services/fileServing 단일 판정).
-    require('../services/fileServing').applyFileResponseHeaders(res, file, { inline: true });
-    res.setHeader('Cache-Control', 'private, max-age=3600');
-    return require('../services/attachmentStorage').sendAttachmentBody(res, body, 'files/public-image');
+    //   형식은 바이트로 확인한다 · SVG 는 sandbox CSP + attachment (services/imageInline → fileServing).
+    return require('../services/imageInline').sendImagePreview(req, res, body, file, { cacheId, tag: 'files/public-image' });
   } catch (err) { next(err); }
 });
 
@@ -935,7 +930,7 @@ router.post('/:businessId', authenticateToken, ...perUserDaily('file-upload', { 
       tempPath = null;
       // 응답: 이미지면 RichEditor 호환 preview_url 같이 노출 (TipTap 이미지 인라인 삽입용).
       const isImage = file.mime_type && file.mime_type.startsWith('image/');
-      const previewUrl = require('../services/filePreview').previewUrlForFile(file) || null;
+      const previewUrl = require('../services/filePreview').previewUrlForFile(file, { embed: true }) || null;   // 본문에 넣는 그림(SVG 포함)
       broadcastFile(req, file, 'file:new');
       // GDrive 미러 — 워크스페이스 연결 시 로컬 저장 파일을 Drive 사본으로 (best-effort, 응답 블로킹 X).
       //   storage_provider 는 planq 유지 → 서빙 무영향. 실패해도 파일은 로컬에 안전. L1 개인은 owner 본인만.
@@ -1681,12 +1676,19 @@ router.get('/:businessId/:id/download', authenticateToken, attachWorkspaceScope(
     //   여태 첫 요청은 원본 스트림이 통째로 나갔다. ?w= 없는 내려받기는 아래 그대로(원본·길이·Range).
     const resize = require('../services/imageResize');
     const driveCacheId = file.storage_provider === 'gdrive' && file.external_id ? `drive:${file.external_id}` : null;
-    if (driveCacheId && resize.serveCachedIfPresent(req, res, file.mime_type, driveCacheId)) return;
+    const { isServableImage, effectiveMimeType } = require('../services/filePreview');
+    if (driveCacheId && resize.serveCachedIfPresent(req, res, effectiveMimeType(file.mime_type, file.file_name), driveCacheId)) return;
     const bodyIn = await require('../services/attachmentStorage').readAttachmentBody(file);
     if (!bodyIn.ok) return errorResponse(res, bodyIn.msg, bodyIn.code);
     if (bodyIn.redirect) return res.redirect(bodyIn.redirect);
-    if (!bodyIn.abs && bodyIn.stream && driveCacheId
-        && await resize.resizeStreamAndServe(req, res, bodyIn.stream, file.mime_type, driveCacheId)) return;
+    // 그림을 **보여 달라**는 요청(?w= · ?inline=1) — 바이트로 형식을 확인하고 줄여 준다(services/imageInline).
+    //   그림이 아니면 내려받기로 나간다. 캐시 머리글은 위에서 정한 것(no-cache)을 그대로 둔다.
+    if ((req.query.w || String(req.query.inline || '') === '1') && isServableImage(file.mime_type, file.file_name)) {
+      return require('../services/imageInline').sendImagePreview(req, res, bodyIn, file, {
+        cacheId: driveCacheId, cacheControl: null, tag: 'files/download',
+        disposition: `inline; filename*=UTF-8''${encodeURIComponent(file.file_name)}`,
+      });
+    }
     if (!bodyIn.abs) {
       // Drive 첫 다운로드 — 길이(Content-Length)를 실은 스트림. 받는 길에 디스크 캐시에도 쓴다
       //   (services/driveCache). 두 번째부터는 캐시본이 abs 로 와서 아래 로컬 갈래(sendFile)를 탄다.
@@ -1696,14 +1698,8 @@ router.get('/:businessId/:id/download', authenticateToken, attachWorkspaceScope(
       });
       return require('../services/attachmentStorage').sendAttachmentBody(res, bodyIn, 'files/download');
     }
-    const absPath = bodyIn.abs;
-    // ★ 2026-08-24 (Irene: "이메일에 이미지가 첨부된게 너무 늦게 떠")
-    //   ?w= 가 붙은 이미지 요청은 리사이즈본(webp)을 준다 — 원본 2.4MB 를 그대로 내려주던 것이
-    //   메일 본문 인라인 이미지가 늦게 뜨는 직접 원인이었다.
-    //   services/imageResize 는 이미 문서 에디터(#97)가 쓰는 공용 구현 — 디스크 캐시 + 허용 폭 스냅 +
-    //   실패 시 원본 폴백(false 반환)까지 포함이라 여기 붙이는 것은 추가 위험이 없다.
+    // ★ 2026-08-24 (Irene: "이메일에 이미지가 첨부된게 너무 늦게 떠") — ?w= 는 위 sendImagePreview 가 줄여 준다.
     //   ?w= 없는 기존 호출(내려받기 등)은 **완전히 그대로** 원본을 받는다.
-    if (await require('../services/imageResize').maybeServeResized(req, res, absPath, file.mime_type)) return;
     // ★ 2026-09-04 — 여기가 `?inline=1` 을 **통째로 무시**하고 있었다.
     //   같은 라우트의 Drive 갈래는 applyFileResponseHeaders 를 부르는데 로컬 갈래만 빠져 있어서,
     //   로컬에 저장된 PDF 는 언제나 `attachment` 로 나갔다 — 앱 안에서 열리지 않는다

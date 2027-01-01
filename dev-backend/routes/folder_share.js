@@ -34,9 +34,10 @@ const DEFAULT_EXPIRES_DAYS = 30;   // 내용이 계속 바뀌는 그릇이라 �
 
 function previewKind(f) {
   const { isSafeInline } = require('../services/fileServing');
-  if (!isSafeInline(f.mime_type, f.file_name)) return null;
+  const { isRenderableImage, effectiveMimeType } = require('../services/filePreview');
+  if (!isSafeInline(effectiveMimeType(f.mime_type, f.file_name), f.file_name)) return null;
   const m = String(f.mime_type || '').toLowerCase();
-  if (m.startsWith('image/')) return 'image';
+  if (isRenderableImage(f.mime_type, f.file_name)) return 'image';
   if (m === 'application/pdf') return 'pdf';
   return null;
 }
@@ -193,18 +194,13 @@ async function sendOne(req, res, { thumb }) {
   if (body.redirect) return res.redirect(body.redirect);
   if (thumb) {
     const cacheId = file.storage_provider === 'gdrive' && file.external_id ? `drive:${file.external_id}` : null;
-    if (body.abs && await resize.maybeServeResized(req, res, body.abs, file.mime_type)) return;
-    if (!body.abs && body.stream && cacheId && await resize.resizeStreamAndServe(req, res, body.stream, file.mime_type, cacheId)) return;
-    require('../services/fileServing').applyFileResponseHeaders(res, file, { inline: true });
-    res.setHeader('Cache-Control', 'private, max-age=600');
-    return require('../services/attachmentStorage').sendAttachmentBody(res, body, 'folders/public-thumb');
+    return require('../services/imageInline').sendImagePreview(req, res, body, file, { cacheId, cacheControl: 'private, max-age=600', tag: 'folders/public-thumb' });
   }
   // inline 은 안전한 형식에만 — 판정은 services/fileServing 한 곳(.html 을 planq.kr 에서 렌더하던 구멍, 2026-09-02).
   const inline = String(req.query.inline || '') === '1';
-  require('../services/fileServing').applyFileResponseHeaders(res, file, {
-    inline,
-    disposition: `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.file_name)}`,
-  });
+  const disposition = `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.file_name)}`;
+  if (inline) await require('../services/imageInline').applyInlineHeaders(res, file, body, { disposition });
+  else require('../services/fileServing').applyFileResponseHeaders(res, file, { inline, disposition });
   res.setHeader('Cache-Control', 'no-store');
   return require('../services/attachmentStorage').sendAttachmentBody(res, body, 'folders/public-download');
 }

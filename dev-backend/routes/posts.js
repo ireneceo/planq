@@ -1401,10 +1401,8 @@ router.get('/editor-image/:filename', async (req, res) => {
       return errorResponse(res, 'not_found', 404);   // 존재 은닉
     }
 
-    const mime = file.mime_type;   // 확장자 추측이 아니라 DB 가 아는 실제 타입 (resolveEditorImage 가 실존까지 확인했다)
-    if (await require('../services/imageResize').maybeServeResized(req, res, fp, mime)) return; // #97 ?w= 리사이즈
-    require('../services/fileServing').applyFileResponseHeaders(res, { mime_type: mime, file_name: file.file_name }, { inline: true });
-    res.sendFile(fp);
+    // 형식은 바이트로 확인 · #97 ?w= 리사이즈 — services/imageInline 한 곳 (cacheControl null = 종전 머리글 그대로)
+    return await require('../services/imageInline').sendImagePreview(req, res, { ok: true, abs: fp }, file, { cacheControl: null, tag: 'posts/editor-image' });
   } catch (e) {
     console.error('[posts] editor-image:', e.message);
     return errorResponse(res, 'not_found', 404);
@@ -1911,10 +1909,10 @@ router.get('/public/:token', async (req, res, next) => {
       const publicAttIds = new Set(
         (post.attachments || []).filter(a => isPublicFile(a.file)).map(a => a.id));
       const hidden = safe.attachments.filter(a => !publicAttIds.has(a.id)).length;
-      safe.attachments = safe.attachments.filter(a => publicAttIds.has(a.id)).map(a => ({
-        ...a,
-        file: { ...a.file, download_url: `/api/posts/public/${token}/attachments/${a.id}/download${require('../services/share_helper').shareSubQuery(post, token, `att:${a.id}`)}` },
-      }));
+      safe.attachments = safe.attachments.filter(a => publicAttIds.has(a.id)).map(a => {
+        const url = `/api/posts/public/${token}/attachments/${a.id}/download${require('../services/share_helper').shareSubQuery(post, token, `att:${a.id}`)}`;
+        return { ...a, file: { ...a.file, download_url: url, preview_url: require('../services/imageInline').previewOfDownload(url, a.file.mime_type, a.file.file_name) } };
+      });
       // ★ 숨긴 건수를 **익명 뷰어에게 내보내지 않는다.** 처음엔 "조용히 사라지면 오해한다" 며
       //   실었는데, 공개 페이지를 보는 사람은 문서 소유자가 아니다 — 숨긴 파일이 몇 개인지는
       //   그에게 줄 정보가 아니다(존재 자체가 정보다). 소유자는 공유 모달에서 본다.
@@ -2006,8 +2004,9 @@ router.get('/public/:token/attachments/:attId/download', async (req, res, next) 
     if (body.redirect) return res.redirect(body.redirect);
     // 한글 파일명 안전 — RFC 5987 filename*=UTF-8'' 우선 + ASCII fallback. res.download 의 default
     // Content-Disposition 는 ASCII only 라 한글 깨짐 → 직접 헤더 설정.
-    res.setHeader('Content-Disposition', buildContentDisposition(file.file_name));
-    if (file.mime_type) res.setHeader('Content-Type', file.mime_type);
+    const inl = require('../services/imageInline');
+    if (inl.wantsPreview(req, file.mime_type, file.file_name)) return await inl.sendImagePreview(req, res, body, file, { ...inl.LINK_PREVIEW, tag: 'posts/public-attachment' });
+    require('../services/fileServing').applyFileResponseHeaders(res, file, { disposition: buildContentDisposition(file.file_name) });
     return require('../services/attachmentStorage').sendAttachmentBody(res, body, 'posts/public-attachment');
   } catch (err) { next(err); }
 });

@@ -178,6 +178,8 @@ router.get('/public/:token/attachments/:attId/download', publicAttachLimiter, as
     const body = await storage.readAttachmentBody(file);
     if (!body.ok) return errorResponse(res, 'not_found', 404);
     if (body.redirect) return res.redirect(body.redirect);
+    const inl = require('../services/imageInline');
+    if (inl.wantsPreview(req, file.mime_type, file.file_name)) return await inl.sendImagePreview(req, res, body, file, { ...inl.LINK_PREVIEW, tag: 'invoices/public/attachment' });
     require('../services/fileServing').applyFileResponseHeaders(res, file, {
       inline: false,
       disposition: `attachment; filename*=UTF-8''${encodeURIComponent(file.file_name)}`,

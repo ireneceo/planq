@@ -5,10 +5,11 @@
 //   ★ 무인증 라우트다. 등급 판정은 middleware/imageViewer.denyPrivateCopy(원본 File 등급) 한 곳.
 const express = require('express');
 const router = express.Router();
-const { TaskAttachment } = require('../models');
 const { errorResponse } = require('../middleware/errorHandler');
-const { readAttachmentBody, sendAttachmentBody } = require('../services/attachmentStorage');
-const { isRenderableImage, effectiveMimeType } = require('../services/filePreview');
+const { readAttachmentBody } = require('../services/attachmentStorage');
+const { isServableImage, effectiveMimeType } = require('../services/filePreview');
+const { sendImagePreview } = require('../services/imageInline');
+const { taskAllowsCopy, copiesByStoredName } = require('../services/taskAttachmentAccess');
 
 // ============================================
 // GET /api/tasks/public/attach/:storedName — 공개 (UUID stored_name 으로 접근 제어)
@@ -21,14 +22,18 @@ const { isRenderableImage, effectiveMimeType } = require('../services/filePrevie
 // ============================================
 router.get('/public/attach/:storedName', async (req, res, next) => {
   try {
-    const att = await TaskAttachment.findOne({ where: { stored_name: req.params.storedName } });
+    // 같은 저장 파일을 가리키는 사본이 여럿일 수 있다(파일함에서 붙이기·업무 복사) — 권한은 **모든 사본**으로 본다
+    const copies = await copiesByStoredName(req.params.storedName);
+    const att = copies[0];
     if (!att) return errorResponse(res, 'not_found', 404);
     // octet-stream 을 그대로 내보내면 판정만 통과하고 <img> 는 안 그린다 — Content-Type 도 되살린다.
     const serveMime = effectiveMimeType(att.mime_type, att.original_name);
-    if (!isRenderableImage(att.mime_type, att.original_name)) {
+    if (!isServableImage(att.mime_type, att.original_name)) {
       return errorResponse(res, 'not_public_image', 403);
     }
-    if (await require('../middleware/imageViewer').denyPrivateCopy(req, res, { externalId: att.storage_provider === 'gdrive' ? att.external_id : null, storedName: att.stored_name }, 'tasks/public/attach')) return; // ★ 원본 File 등급으로 판정(IMAGE_STAGE2B §0)
+    if (await require('../middleware/imageViewer').denyPrivateCopy(req, res, { externalId: att.storage_provider === 'gdrive' ? att.external_id : null, storedName: att.stored_name }, 'tasks/public/attach',
+      // 원본이 «나만 보기» 여도 그 업무에서 **내려받을 수 있는 사람**에게는 그림도 연다(채팅 D135 와 같은 길)
+      { alsoAllow: (viewerId, src) => taskAllowsCopy(viewerId, copies, src.business_id) })) return; // ★ 원본 File 등급으로 판정(IMAGE_STAGE2B §0)
     // ★ 2026-10-23 (Irene: "미리보기나 클릭해서 볼 때 굳이 늦게 뜰 이유가 없지 않아?") — Drive 저장분도 ?w= 리사이즈본.
     //   files/public-image 와 같은 키(drive:<id>)라 같은 파일이면 캐시를 나눠 쓴다. 판정(denyPrivateCopy) **뒤에** 캐시를 본다.
     const resize = require('../services/imageResize');
@@ -39,14 +44,8 @@ router.get('/public/attach/:storedName', async (req, res, next) => {
     if (!body.ok) return errorResponse(res, body.msg, body.code);
     if (body.redirect) return res.redirect(body.redirect);
 
-    // ?w= 리사이즈 — 로컬은 경로로, Drive 는 스트림으로(둘 다 디스크 캐시). ?w= 없으면 원본 그대로.
-    if (body.abs && await resize.maybeServeResized(req, res, body.abs, serveMime)) return;
-    if (!body.abs && body.stream && cacheId
-        && await resize.resizeStreamAndServe(req, res, body.stream, serveMime, cacheId)) return;
-
-    require('../services/fileServing').applyFileResponseHeaders(res, { mime_type: serveMime, file_name: att.file_name || att.original_name }, { inline: true });
-    res.setHeader('Cache-Control', 'private, max-age=3600');
-    return sendAttachmentBody(res, body, 'tasks/public-attach-image');
+    // 형식은 바이트로 확인 · ?w= 줄이기 — services/imageInline 한 곳
+    return sendImagePreview(req, res, body, { mime_type: serveMime, file_name: att.original_name }, { cacheId, tag: 'tasks/public-attach-image' });
   } catch (err) { next(err); }
 });
 

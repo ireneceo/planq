@@ -330,9 +330,9 @@ router.get('/public/:storedName', async (req, res, next) => {
     // ★ 판정도 서빙도 **파일명까지** 본다(services/filePreview 단일 원천).
     //   저장된 mime 이 `application/octet-stream` 인 PNG 는 여기서 403 이 났고, 설령 통과시켜도
     //   그 값을 그대로 Content-Type 으로 내보내면 브라우저는 <img> 를 안 그린다.
-    const { isRenderableImage, effectiveMimeType } = require('../services/filePreview');
+    const { isServableImage, effectiveMimeType } = require('../services/filePreview');
     const serveMime = effectiveMimeType(att.mime_type, att.file_name);
-    if (!isRenderableImage(att.mime_type, att.file_name)) {
+    if (!isServableImage(att.mime_type, att.file_name)) {
       return errorResponse(res, 'not_public_image', 403);
     }
     // ★ 원본 File 이 있으면 **그 등급으로** 판정한다 — files/public-image 와 같은 함수(docs/IMAGE_STAGE2B_DECISIONS.md §0).
@@ -365,14 +365,9 @@ router.get('/public/:storedName', async (req, res, next) => {
     });
     if (!body.ok) return errorResponse(res, body.msg, body.code);
     if (body.redirect) return res.redirect(body.redirect);
-    // ?w= 리사이즈 — 로컬은 경로로, Drive 는 스트림으로(둘 다 디스크 캐시). ?w= 없으면 원본 그대로.
-    if (body.abs && await resize.maybeServeResized(req, res, body.abs, serveMime)) return;
-    if (!body.abs && body.stream && cacheId
-        && await resize.resizeStreamAndServe(req, res, body.stream, serveMime, cacheId)) return;
-
-    require('../services/fileServing').applyFileResponseHeaders(res, { mime_type: serveMime, file_name: att.file_name || att.original_name }, { inline: true });
-    res.setHeader('Cache-Control', 'private, max-age=3600');
-    return require('../services/attachmentStorage').sendAttachmentBody(res, body, 'message_attachments/public');
+    // 형식은 바이트로 확인한다(이름만 .png 인 HTML·SVG 는 내려받기) · ?w= 줄이기 — services/imageInline 한 곳
+    return require('../services/imageInline').sendImagePreview(req, res, body,
+      { mime_type: serveMime, file_name: att.file_name || att.original_name }, { cacheId, tag: 'message_attachments/public' });
   } catch (err) { next(err); }
 });
 

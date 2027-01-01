@@ -55,6 +55,48 @@ async function attachableRows({ atts, businessId, userId, eventId, existing, sta
   return rows;
 }
 
+/** 자료 목록(JSON)의 그림에 미리보기 주소를 붙인다(저장 경로는 싣지 않는다). ★ 보는 사람 판정이 없다 — stripMaterials 만 부른다. */
+async function withPreviews(attachments) {
+  const ids = [...new Set((attachments || []).map((a) => a.file && a.file_id).filter(Boolean))];
+  if (!ids.length) return attachments;
+  const { File } = require('../models');
+  const { previewUrlForFile } = require('./filePreview');
+  const rows = await File.findAll({ where: { id: ids }, attributes: ['id', 'file_name', 'mime_type', 'file_path', 'external_id', 'storage_provider'] });
+  const url = new Map(rows.map((f) => [f.id, previewUrlForFile(f)]));
+  for (const a of attachments) if (a.file && url.get(a.file_id)) a.file.preview_url = url.get(a.file_id);
+  return attachments;
+}
+
+// 고객 참석자에게는 **열 수 있는 미팅자료만** 보인다(2026-09-27 점검 — 고객에게 내부 문서 제목·파일명이 보였다).
+//   멤버 참석자는 그대로다: 미팅자료는 참석자에게 보여 주려고 붙이는 것이고, 붙일 때 이미 붙이는 사람의 권한을 본다.
+//   ★ 2026-11-25 — 멤버에게도 같은 술어(docs/FILE_USAGE_DESIGN.md §11): 붙인 뒤 «나만 보기»로 바뀌었거나 휴지통에 넣은 파일은
+//     이름은 보이고 열면 막히는 자리였다. 볼 수 없는 자료는 뺀다.
+//   ★ 2027-01-01 — 붙이기·떼기 응답도 이것을 지난다(Fable 지적: 명단 밖 멤버에게 숨은 파일의 이름과 그림 주소가 나갔다).
+async function stripMaterials(eventsJson, userId, scope) {
+  if (!scope) return eventsJson;
+  const { File: FileM, Post: PostM } = require('../models');
+  const memo = new Map();
+  const can = async (kind, id) => {
+    const k = kind + id;
+    if (memo.has(k)) return memo.get(k);
+    let ok = false;
+    if (kind === 'f') { const f = await FileM.findByPk(id); ok = !!f && !f.deleted_at && await as.canDownloadFile(scope, userId, f); }
+    else { const p = await PostM.findByPk(id); ok = !!p && (scope.isClient ? await as.canAccessPost(userId, p, scope) : await as.canAccessPostByLevel(userId, p, scope)); }
+    memo.set(k, ok);
+    return ok;
+  };
+  for (const ev of eventsJson) {
+    if (!Array.isArray(ev.attachments)) continue;
+    const kept = [];
+    for (const a of ev.attachments) {
+      if (a.file_id ? await can('f', a.file_id) : a.post_id ? await can('p', a.post_id) : false) kept.push(a);
+    }
+    ev.attachments = kept;
+  }
+  await withPreviews(eventsJson.flatMap((ev) => ev.attachments || []));
+  return eventsJson;
+}
+
 const keyOf = (row) => (row.file_id ? `f${row.file_id}` : `p${row.post_id}`);
 
-module.exports = { attachableRows, keyOf };
+module.exports = { attachableRows, stripMaterials, keyOf };

@@ -7,6 +7,7 @@
 //   받기는 `download` 속성 + 아래 화살표, 열기는 새 탭. 무엇이 일어나는지 단추가 말한다.
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import AttachThumb from './AttachThumb';
 
 export interface PublicAttachmentItem {
   id: number | string;
@@ -17,6 +18,8 @@ export interface PublicAttachmentItem {
   openHref?: string | null;
   /** 받기 단추 글자(기본 «받기») — 연결 문서는 «PDF 받기» */
   downloadLabel?: string;
+  /** 그림이면 미리보기 주소(서버가 받기와 같은 판정으로 준다) — 줄 앞 작은 그림, 누르면 크게 */
+  previewUrl?: string | null;
 }
 
 const PublicAttachmentList = ({ title, items, testId }: { title: string; items: PublicAttachmentItem[]; testId?: string }) => {
@@ -27,6 +30,7 @@ const PublicAttachmentList = ({ title, items, testId }: { title: string; items: 
       <AttachTitle>{title}</AttachTitle>
       {items.map((a) => (
         <AttachRow key={a.id} data-testid="public-attach-row">
+          <AttachThumb url={a.previewUrl} name={a.name} session={false} />
           <AttachName title={a.name}>{a.name}</AttachName>
           <Actions>
             {a.openHref && (

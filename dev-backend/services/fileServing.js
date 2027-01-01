@@ -60,6 +60,7 @@ function isSafeInline(mime, fileName) {
  * @param res              express response
  * @param file             { mime_type, file_name } 모양이면 무엇이든 (File·Attachment 공용)
  * @param opts.inline      호출측이 inline 을 원하는가 (안전하지 않으면 무시되고 attachment)
+ * @param opts.mime        바이트로 확인한 형식 — 주면 그대로 싣는다(services/imageInline 만 준다)
  * @param opts.disposition 이미 만들어 둔 Content-Disposition 문자열(파일명 인코딩 포함)
  * @returns {boolean} 실제로 inline 으로 나갔는가
  */
@@ -75,9 +76,10 @@ function applyFileResponseHeaders(res, file, opts = {}) {
   //   되살린 값으로 **inline 안전 판정도 다시 한다** — 그러지 않으면 octet-stream 인 .html 이
   //   inline 판정을 통과한 뒤 text/html 로 나가는 반대 구멍이 생긴다.
   const { effectiveMimeType } = require('./filePreview');
-  const mime = effectiveMimeType(rawMime, name) || rawMime;
+  // opts.mime — 바이트를 보고 정한 형식(services/imageInline). 저장된 값·확장자보다 이것이 정본이다.
+  const mime = opts.mime || effectiveMimeType(rawMime, name) || rawMime;
   const wantInline = !!opts.inline;
-  const inline = wantInline && isSafeInline(rawMime, name) && isSafeInline(mime, name);
+  const inline = wantInline && (!!opts.mime || isSafeInline(rawMime, name)) && isSafeInline(mime, name);
 
   res.setHeader('Content-Type', mime || 'application/octet-stream');
   res.setHeader('X-Content-Type-Options', 'nosniff');

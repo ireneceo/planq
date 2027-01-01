@@ -906,18 +906,21 @@ export async function requestMediaUrl(businessId: number, fileId: string): Promi
   return j?.success && j?.data?.url ? String(j.data.url) : null;
 }
 
-const RENDERABLE_IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp', 'ico']);
+const RENDERABLE_IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'avif', 'bmp', 'ico']);
 const NON_RENDERABLE_IMAGE_MIMES = new Set([
   'image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence',
   'image/tiff', 'image/x-tiff',
   'image/x-canon-cr2', 'image/x-canon-cr3', 'image/x-nikon-nef', 'image/x-sony-arw', 'image/x-adobe-dng',
 ]);
 
+/** 미리보기를 그리는 그림인가 — 서버 services/filePreview.isRenderableImage 와 **같은 규칙**(한쪽만 고치면 갈라진다).
+ *  SVG 는 스크립트를 담는 문서라 미리보기하지 않고 내려받는다(2027-01-01 D169). */
 export function isImage(mime: string | null, name: string): boolean {
   const m = (mime || '').toLowerCase();
-  if (NON_RENDERABLE_IMAGE_MIMES.has(m)) return false;
-  if (m.startsWith('image/')) return true;
   const ext = extOf(name);
+  if (NON_RENDERABLE_IMAGE_MIMES.has(m) || m.startsWith('image/svg') || ext === 'svg' || ext === 'svgz') return false;
+  if (m.startsWith('image/')) return true;
+  if (m && !['application/octet-stream', 'binary/octet-stream', 'application/download'].includes(m)) return false;
   if (['heic', 'heif', 'tiff', 'tif', 'raw', 'cr2', 'cr3', 'nef', 'arw', 'dng'].includes(ext)) return false;
   return RENDERABLE_IMAGE_EXTS.has(ext);
 }

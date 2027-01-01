@@ -15,7 +15,7 @@ const { successResponse, errorResponse } = require('../middleware/errorHandler')
 const { perUserLimiter } = require('../middleware/costGuard');
 const { createAuditLog } = require('../middleware/audit');
 const calendarPermission = require('../services/calendarPermission');
-const { attachableRows, keyOf } = require('../services/eventAttachments');
+const { attachableRows, stripMaterials, keyOf } = require('../services/eventAttachments');
 const { appUrl } = require('../utils/appUrl');
 const {
   CalendarEvent, CalendarEventAttachment, CalendarEventAttendee, BusinessMember, Client, File, Post, User,
@@ -53,6 +53,13 @@ const listAttachments = (eventId) => CalendarEventAttachment.findAll({
   ],
 });
 
+// 응답에 싣는 목록 — 상세 GET 과 같은 판정(그 사람이 열 수 있는 자료만)
+async function visibleAttachments(req, event) {
+  const scope = await require('../middleware/access_scope').getUserScope(req.user.id, event.business_id, req.user.platform_role);
+  const [ev] = await stripMaterials([{ attachments: (await listAttachments(event.id)).map((a) => a.toJSON()) }], req.user.id, scope);
+  return ev.attachments;
+}
+
 // POST /api/calendar/by-business/:businessId/:id/attachments  body: { attachments: [{file_id}|{post_id}] }
 router.post('/by-business/:businessId/:id/attachments', authenticateToken, checkBusinessAccess, async (req, res, next) => {
   try {
@@ -74,7 +81,7 @@ router.post('/by-business/:businessId/:id/attachments', authenticateToken, check
       });
       broadcast(req, event);
     }
-    return successResponse(res, { added: rows.length, attachments: (await listAttachments(event.id)).map((a) => a.toJSON()) });
+    return successResponse(res, { added: rows.length, attachments: await visibleAttachments(req, event) });
   } catch (err) { next(err); }
 });
 
@@ -94,7 +101,7 @@ router.delete('/by-business/:businessId/:id/attachments/:attId', authenticateTok
       old_value: { attachment: key }, ip_address: req.ip,
     });
     broadcast(req, event);
-    return successResponse(res, { attachments: (await listAttachments(event.id)).map((a) => a.toJSON()) });
+    return successResponse(res, { attachments: await visibleAttachments(req, event) });
   } catch (err) { next(err); }
 });
 

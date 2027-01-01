@@ -81,6 +81,7 @@ import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { CheckIcon } from '../Common/Icons';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
+import { isImage } from '../../services/files';
 import AttachmentList from '../Common/AttachmentList';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -2899,7 +2900,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                       <AttachmentList layout="chips" businessId={Number(bizId) || 0}
                         items={(c.attachments || []).map((a) => ({
                           id: a.id, name: a.original_name, size: a.file_size, mime: a.mime_type,
-                          previewUrl: (a.mime_type?.startsWith('image/') && a.stored_name) ? `/api/tasks/public/attach/${a.stored_name}` : null,
+                          previewUrl: (a.stored_name && isImage(a.mime_type ?? null, a.original_name)) ? `/api/tasks/public/attach/${a.stored_name}` : null,
                           postId: (a as { post_id?: number | null }).post_id || null,
                           downloadUrl: (a as { post_id?: number | null }).post_id ? null : `/api/tasks/attachments/${a.id}/download`,
                           zipId: (a as { post_id?: number | null }).post_id ? null : `task-${a.id}`,

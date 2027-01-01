@@ -69,6 +69,7 @@ export interface PostAttachment {
     visibility?: string | null;
     external_url: string | null;
     download_url: string;
+    preview_url?: string;
   } | null;
 }
 

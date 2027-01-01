@@ -22,7 +22,7 @@ export interface CalendarEventMaterial {
   file_id: number | null;
   post_id: number | null;
   sort_order?: number;
-  file?: { id: number; file_name: string; mime_type?: string | null; file_size?: number | null } | null;
+  file?: { id: number; file_name: string; mime_type?: string | null; file_size?: number | null; preview_url?: string } | null;
   post?: { id: number; title: string } | null;
 }
 

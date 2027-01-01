@@ -11,6 +11,8 @@ paths:
   - "dev-backend/services/gdrive*"
   - "dev-backend/services/googleShortcut.js"
   - "dev-backend/services/imageResize.js"
+  - "dev-backend/services/imageInline.js"
+  - "dev-backend/services/filePreview.js"
   - "dev-backend/services/attachment*"
   - "dev-backend/services/storage*"
   - "dev-backend/services/upload*"
@@ -18,6 +20,7 @@ paths:
   - "dev-frontend/src/pages/QFile/**"
   - "dev-frontend/src/pages/QProject/**"
   - "dev-frontend/src/components/Common/Attachment*"
+  - "dev-frontend/src/components/Common/AttachThumb*"
   - "dev-frontend/src/components/Common/FilePicker*"
   - "dev-frontend/src/components/Common/DriveImport*"
   - "dev-frontend/src/components/Common/DrivePick*"
@@ -198,6 +201,16 @@ Q file(`ProjectGroups`)과 프로젝트>파일(`FolderTree`)은 **같은 행**�
   `DELETE /api/conversations/:biz/:id/messages/:msgId/attachments {attachment_ids}`(`routes/conversation_attachments.js`) → `chatAttachmentTrash.removeFromMessage` 한 곳.
   같은 숨김 칸을 쓰되 **`deleted_via_file_id` 는 비운다** — 원본 복구가 사람이 뺀 첨부를 되살리지 않는다. 권한 = 메시지 삭제와 같은 선(보낸 사람·관리자). Q file 원본은 그대로.
   화면 `pages/QTalk/ChatAttachRemove`(파일마다 × · 2개 이상이면 [파일 N개 모두 삭제] · 본문 없는 메시지의 «모두» 는 메시지째 삭제). 회귀 `--suite chatattachremove`.
+
+## 첨부 그림은 모든 자리에서 그 자리에 보인다 (2027-01-01 박제 · D169)
+
+> 최종 컨펌자: *"채팅 등 이미지 첨부가 되는 모든 창에 모두 png가 미리보기 안되고 다운로드로 됩니다"*
+
+- **그림을 내보내는 문은 `services/imageInline.sendImagePreview` 한 곳** — 파일 앞부분으로 형식을 확인하고 진짜 그림만 그 형식 + inline, 아니면 `octet-stream` + attachment. 새 이미지 문도 이것을 부른다(저장된 mime 을 믿고 inline 으로 보내지 않는다).
+- **판정 두 개를 섞지 않는다**(`services/filePreview`) — `isRenderableImage` = 미리보기 주소를 줄까(SVG 제외) · `isServableImage` = 본문 `<img>` 로 내보낼까(SVG 포함). 화면 쪽은 `services/files.isImage` 한 곳, 서버와 같은 규칙.
+- **첨부를 싣는 새 응답에는 `preview_url` 을 같이 준다**(그림일 때만). 화면은 주소를 만들지 않고 받은 것만 그린다 — 목록은 `AttachmentList`, 줄 모양이 정해진 곳은 줄 앞에 `AttachThumb`(받기 단추는 그대로 따로).
+- **권한 = 내려받기** — 업무 첨부는 `taskAttachmentAccess.attachmentAccess` 를 받기와 같이 쓴다. 같은 저장 파일이 여러 곳에 붙었으면 볼 수 있는 자리가 하나라도 있으면 열린다. 공개 링크는 받기 주소 + `inline=1`(비밀번호·만료가 그대로 걸린다).
+- 회귀 `node scripts/e2e/run.js --suite attachpreview`(서버만 `ATTPV_HTTP=1` · 일부 화면 `ATTPV_ONLY=문서,일정`).
 
 ## 파일 공개 범위 ≠ 프로젝트 소속 — 범위를 바꿔도 소속은 남는다 (2026-11-27 박제)
 

@@ -38,7 +38,7 @@ import CategoryCombobox from '../Common/CategoryCombobox';
 import { NewDocMenu, DocsEmpty, type NewDocKind } from './newDocMenu';
 import { uploadMyFile, uploadProjectFile, updateFileVisibility } from '../../services/files';
 import { TrashedAttachmentRow, HiddenAttachNote } from './TrashedAttachmentRow';
-import { LinkedPdfBtn, DlIcon, OpenIcon, AttachText } from './LinkedDocPdfBtn';
+import { LinkedPdfBtn, DlIcon, OpenIcon, AttachText, AttachThumb } from './LinkedDocPdfBtn';
 import ConfirmDialog from '../Common/ConfirmDialog';
 import TrashDrawer from '../Trash/TrashDrawer';
 import TrashButton from '../Trash/TrashButton';
@@ -2596,7 +2596,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                       <AttachRow key={a.id}>
                         {/* 링크로 열면 401 이다(라우트가 Bearer 요구) — 인증 fetch 로 받는다.
                             받는 동안 이름 옆에 진행 상태를 붙여 "안 눌리는 것" 처럼 보이지 않게 한다. */}
-                        <AttachText title={a.file?.file_name || ''}>{a.file?.file_name || '—'}</AttachText>
+                        <AttachThumb url={a.file?.preview_url} name={a.file?.file_name || ''} /><AttachText title={a.file?.file_name || ''}>{a.file?.file_name || '—'}</AttachText>
                         {/* 이름은 글자, 받기는 글자 붙은 단추(2026-11-03 Irene «누르면 열릴 것 같은데 갑자기 다운로드 되서») */}
                         <LinkedPdfBtn type="button" data-testid="attach-download"
                           disabled={dl.downloading}
@@ -2984,7 +2984,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                     <AttachList>
                       {detail.attachments.map(a => a.state === 'trashed' ? <TrashedAttachmentRow key={a.id} att={a} businessId={scope.businessId} onChanged={() => { void fetchPost(detail.id).then(setDetail); }} onRemove={() => detachOne(a.id)} /> : (
                         <AttachRow key={a.id}>
-                          <AttachText title={a.file?.file_name || ''}>{a.file?.file_name || '—'}</AttachText>
+                          <AttachThumb url={a.file?.preview_url} name={a.file?.file_name || ''} /><AttachText title={a.file?.file_name || ''}>{a.file?.file_name || '—'}</AttachText>
                           {/* 이름은 글자, 받기는 글자 붙은 단추(2026-11-03 Irene «누르면 열릴 것 같은데 갑자기 다운로드 되서») */}
                           <LinkedPdfBtn type="button" data-testid="attach-download"
                             disabled={dl.downloading}

@@ -27,11 +27,11 @@ const NON_RENDERABLE = new Set([
 //   `hasValidUrl(preview_url)` 에서 막혀 "다운로드 후 확인" 이 된다.
 //   dev 실측(2026-09-16): octet-stream 으로 올린 `octet-test.png` → preview_url 없음.
 //   두 목록은 프론트 `RENDERABLE_IMAGE_EXTS` 와 **같은 값**이다. 한쪽만 고치면 다시 갈라진다.
-const RENDERABLE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp', 'ico']);
+const RENDERABLE_EXT = new Set(['png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'svg', 'avif', 'bmp', 'ico']);
 const NON_RENDERABLE_EXT = new Set(['heic', 'heif', 'tiff', 'tif', 'raw', 'cr2', 'cr3', 'nef', 'arw', 'dng']);
 /** 확장자 → 브라우저가 <img> 로 그릴 수 있는 Content-Type. mime 이 없거나 일반값일 때만 쓴다. */
 const EXT_MIME = {
-  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', gif: 'image/gif',
   webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon',
   pdf: 'application/pdf',
 };
@@ -43,11 +43,24 @@ function extOf(name) {
   return m ? m[1].toLowerCase() : '';
 }
 
+/** SVG 인가 — 스크립트를 담는 문서라 **미리보기를 주지 않는다**(2027-01-01 D169). 본문·로고에 이미 들어간 것은 그대로 그려진다. */
+function isSvg(mime, fileName) {
+  return /^image\/svg/i.test(String(mime || '')) || /^svgz?$/.test(extOf(fileName));
+}
+
 /**
- * 이 첨부를 <img> 로 그릴 수 있는가. **파일명까지 본다** — 프론트 isImage(mime, name) 와 같은 규칙.
- * fileName 을 넘기지 않으면 종전대로 mime 만 본다(옛 호출부 호환).
+ * 이 첨부에 **미리보기를 주는가**(목록 썸네일·크게 보기). 프론트 isImage(mime, name) 와 같은 규칙.
+ * 이미지 주소가 이미 박힌 것을 내보내도 되는가는 isServableImage(SVG 포함)다.
  */
 function isRenderableImage(mime, fileName) {
+  return !isSvg(mime, fileName) && isServableImage(mime, fileName);
+}
+
+/**
+ * 이미지 주소로 내보낼 수 있는 형식인가(SVG 포함 — 본문·로고의 <img>). **파일명까지 본다.**
+ * fileName 을 넘기지 않으면 종전대로 mime 만 본다(옛 호출부 호환).
+ */
+function isServableImage(mime, fileName) {
   const m = (mime || '').toLowerCase();
   if (NON_RENDERABLE.has(m)) return false;
   if (m.startsWith('image/')) return true;
@@ -75,9 +88,10 @@ function effectiveMimeType(mime, fileName) {
 /**
  * File 레코드(또는 같은 모양의 평문 객체)의 미리보기 URL.
  * 이미지가 아니거나 서빙할 수 없으면 undefined — 호출측은 그대로 넣으면 된다.
+ * @param opts.embed 본문에 넣는 그림(편집기 업로드 응답) — SVG 도 준다. 목록·미리보기에는 쓰지 않는다.
  */
-function previewUrlForFile(f) {
-  if (!f || !isRenderableImage(f.mime_type, f.file_name || f.original_name)) return undefined;
+function previewUrlForFile(f, opts = {}) {
+  if (!f || !(opts.embed ? isServableImage : isRenderableImage)(f.mime_type, f.file_name || f.original_name)) return undefined;
   const provider = f.storage_provider || 'planq';
   if (provider === 'gdrive') {
     // Drive 저장분: file_path 에는 로컬 경로가 아니라 Drive 파일 ID 가 들어 있다(운영 실측).
@@ -147,6 +161,8 @@ function serializeMessageAttachments(messages) {
 module.exports = {
   previewUrlForFile,
   isRenderableImage,
+  isServableImage,
+  isSvg,
   effectiveMimeType,
   messageAttachmentToken,
   previewUrlForMessageAttachment,

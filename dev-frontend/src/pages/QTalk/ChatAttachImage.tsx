@@ -5,7 +5,7 @@
 //   그래도 안 되면 보통 파일과 같은 카드 — 누르면 미리보기 창, 내려받기는 카드의 단추.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../../contexts/AuthContext';
+import { renewImageSession } from '../../utils/imageSession';
 import { formatBytes } from '../../services/files';
 import { withW } from '../../utils/imageWidth';
 import { isEnterAction } from '../../utils/imeKey';
@@ -31,16 +31,6 @@ export function ChatAttachFileCard({ name, size, onPreview, onDownload }: CardPr
       </AttachDl>
     </AttachFileLink>
   );
-}
-
-// 세션 한 번 확인 — 로그인 토큰(15분)이 만료됐으면 apiFetch 가 갱신하고 그 응답이 이미지 쿠키를 다시 심는다.
-//   그림 여러 장이 한꺼번에 실패해도 요청은 하나(10초 안에는 같은 결과를 나눠 쓴다).
-let renewing: { at: number; p: Promise<void> } | null = null;
-function renewImageSession(): Promise<void> {
-  if (renewing && Date.now() - renewing.at < 10_000) return renewing.p;
-  const p = apiFetch('/api/auth/me').then(() => undefined, () => undefined);
-  renewing = { at: Date.now(), p };
-  return p;
 }
 
 type ImageProps = CardProps & { previewUrl: string; onZoom: () => void; onLoaded: () => void };

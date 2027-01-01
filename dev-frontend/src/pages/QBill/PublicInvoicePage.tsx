@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { uiPublicPath } from '../../utils/uiPublicPath';
 import { useParams, useNavigate } from 'react-router-dom';
 import { PublicToolbar, PublicBtn } from '../../components/Layout/PublicPageShell';
+import AttachThumb from '../../components/Common/AttachThumb';
 import ExpiredShareLink from '../../components/Common/ExpiredShareLink';
 import RecurringBillingNote from '../../components/QBill/RecurringBillingNote';
 import type { InvoiceRecurring } from '../../services/invoices';
@@ -99,7 +100,7 @@ interface PublicInvoice {
   } | null;
   source_post: { id: number; category: string; title: string } | null;   // 출처 문서 토큰은 싣지 않는다(FIX_0AB B-④)
   // 첨부 — 발행자가 «고객에게 보이기» 를 켠 것 중 지금도 내보낼 수 있는 것만(서버 services/invoiceAttachments.publicList)
-  attachments?: Array<{ id: number; kind: 'file' | 'post'; name: string; size?: number; download_url?: string | null; url?: string }>;
+  attachments?: Array<{ id: number; kind: 'file' | 'post'; name: string; size?: number; download_url?: string | null; preview_url?: string; url?: string }>;
   receipt?: {
     payment_method: 'bank_transfer' | 'card' | 'other';
     receipt_type: 'none' | 'tax_invoice' | 'cash_receipt';
@@ -651,6 +652,7 @@ const PublicInvoicePage: React.FC = () => {
             <AttachList>
               {invoice.attachments!.map((a) => (
                 <li key={a.id}>
+                  <AttachThumb url={a.preview_url} name={a.name} session={false} />
                   <AttachLink href={a.kind === 'post' ? a.url : (a.download_url || undefined)} target={a.kind === 'post' ? '_blank' : undefined} rel="noopener noreferrer">
                     <AttachKind>{a.kind === 'post' ? t('attach.docKind', '문서') : t('attach.fileKind', '파일')}</AttachKind>
                     <AttachName>{a.name}</AttachName>
@@ -1184,8 +1186,11 @@ const DoneIcon = styled.div`
 `;
 const NotifyDoneText = styled.div`display: flex; flex-direction: column; gap: 2px;`;
 // #77 — 발행 파일 다운로드 (공개 페이지, 외부 고객용 — 터치 타겟 44px)
-const AttachList = styled.ul`list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px;`;
+const AttachList = styled.ul`list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px;
+  li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+`;
 const AttachLink = styled.a`
+  flex: 1;
   display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; min-width: 0;
   border: 1px solid #E2E8F0; border-radius: 8px; text-decoration: none; color: #0F172A; background: #fff;
   &:hover { border-color: #14B8A6; background: #F0FDFA; }

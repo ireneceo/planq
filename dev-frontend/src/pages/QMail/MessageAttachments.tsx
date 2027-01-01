@@ -18,6 +18,7 @@ import { downloadFromApi } from '../../utils/download';
 import { progressPercent } from '../../services/downloadManager';
 import { useImageLightbox } from '../../components/Common/ImageLightbox';
 import { DownloadAllButton } from '../../components/Common/AttachmentList';
+import { isImage } from '../../services/files';
 import { isNativeApp } from '../../services/native';
 import { Attachments, Attachment, AttachmentGroup, AttachDownloadBtn, AttachDlPct, AttachErr, ClipIcon } from './MailPage.styles';
 
@@ -39,7 +40,7 @@ const PREVIEW_MAX_BYTES = 15 * 1024 * 1024;   // 이 이상은 미리보기 대�
 const isPreviewable = (a: MailAttachment): boolean => {
   const mime = String(a.mime_type || '').toLowerCase();
   return !!a.file_id
-    && (mime.startsWith('image/') || mime === 'application/pdf')
+    && (isImage(a.mime_type, a.file_name) || mime === 'application/pdf')
     && (a.file_size || 0) <= PREVIEW_MAX_BYTES;
 };
 
@@ -117,11 +118,10 @@ const MessageAttachments: React.FC<Props> = ({ businessId, attachments }) => {
   const preview = useCallback(async (a: MailAttachment) => {
     if (!a.file_id) return;
     if (!isPreviewable(a)) { await download(a); return; }   // 큰 파일은 fetch 전에 차단
-    const mime = String(a.mime_type || '').toLowerCase();
     try {
-      if (mime.startsWith('image/')) {
+      if (isImage(a.mime_type, a.file_name)) {
         // 같은 메시지의 이미지 첨부를 모아 갤러리로 — 좌우 이동이 자연스럽다.
-        const imgs = attachments.filter(x => isPreviewable(x) && String(x.mime_type || '').toLowerCase().startsWith('image/'));
+        const imgs = attachments.filter(x => isPreviewable(x) && isImage(x.mime_type, x.file_name));
         const urls = await Promise.all(imgs.map(x => fetchObjectUrl(x.file_id as number, 1600)));
         const ok = imgs.map((x, i) => ({ x, src: urls[i] })).filter(p => !!p.src);
         if (!ok.length) { flagAttachErr(a.id); return; }

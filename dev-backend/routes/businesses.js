@@ -257,10 +257,8 @@ router.get('/symbol/:filename', async (req, res) => {
   const cacheControl = 'public, max-age=31536000, immutable';
   res.removeHeader('Pragma');
   res.removeHeader('Expires');
-  if (await require('../services/imageResize').maybeServeResized(req, res, fp, MIME[ext], { cacheControl })) return;
-  require('../services/fileServing').applyFileResponseHeaders(res, { mime_type: MIME[ext], file_name: filename }, { inline: true });
-  res.setHeader('Cache-Control', cacheControl);
-  res.sendFile(fp);
+  return require('../services/imageInline').sendImagePreview(req, res, { ok: true, abs: fp }, { mime_type: MIME[ext], file_name: filename },
+    { cacheControl, resizeOpts: { cacheControl }, tag: 'businesses/symbol' });
 });
 
 // ─── Brand 정보 수정 ───

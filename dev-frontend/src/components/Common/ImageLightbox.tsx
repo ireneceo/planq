@@ -322,8 +322,10 @@ const ImageLightbox: React.FC<Props> = ({ items, initialIndex = 0, src, alt, onC
 
   // 다운로드 — fetch + blob (cross-origin · auth 토큰 자동 적용 안 됨, 같은 도메인 가정)
   const handleDownload = useCallback(async () => {
-    const current = normalized?.[safeIdx];
-    if (!current) return;
+    const item = normalized?.[safeIdx];
+    if (!item) return;
+    // 받는 것은 **원본**이다 — 보이는 그림(src)은 줄인 webp 라 이름만 .png 인 다른 파일이 내려왔다(2027-01-01)
+    const current = { ...item, src: item.fullSrc || item.src };
     try {
       // filename 추출: alt > URL 의 마지막 segment > 'image'
       const urlPath = new URL(current.src, window.location.origin).pathname;

@@ -13,6 +13,7 @@ export interface InvoiceAttachmentRow {
   name: string | null;
   size?: number;
   mime_type?: string | null;
+  preview_url?: string;
   category?: string | null;
   client_visible: boolean;
   /** 'shown' = 고객에게 보인다 · 그 외 = 안 보이는 이유 */
@@ -30,6 +31,7 @@ export interface InvoicePublicAttachment {
   name: string;
   size?: number;
   mime_type?: string | null;
+  preview_url?: string;
   download_url?: string | null;
   url?: string;
 }

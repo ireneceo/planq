@@ -26,7 +26,7 @@ if (!fs.existsSync(UPLOAD_ROOT)) fs.mkdirSync(UPLOAD_ROOT, { recursive: true });
 // 운영 #267 — 허용 확장자는 services/uploadPolicy 한 곳이 정본이다.
 //   여기 사본을 두면 화면마다 되는 형식이 달라진다(업무 첨부만 영상이 막혀 있던 것이 그 사례).
 const { ATTACHMENT_EXT: ALLOWED_EXT } = require('../services/uploadPolicy');
-const { isRenderableImage, effectiveMimeType } = require('../services/filePreview'); // 미리보기 판정 단일 원천
+const { isRenderableImage, isServableImage } = require('../services/filePreview'); // 미리보기 판정 단일 원천
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
@@ -64,7 +64,7 @@ async function loadTaskAndGuard(req, res) {
 }
 
 // 댓글 첨부 소속·고객 가시성 — services/taskAttachmentAccess 한 곳(2026-09-27 점검)
-const { commentBelongs, clientHiddenCommentIds } = require('../services/taskAttachmentAccess');
+const { commentBelongs, clientHiddenCommentIds, attachmentAccess } = require('../services/taskAttachmentAccess');
 
 // description 첨부 권한 = description 편집 권한 (PERMISSION_MATRIX §5.7 책임선)
 //   ★ 2026-09-07 — **작성자만.** owner·admin·platform_admin 예외를 걷었다.
@@ -229,7 +229,7 @@ router.post('/:taskId/attachments',
         download_url: `/api/tasks/attachments/${att.id}/download`,
         // 문서 첨부는 post_id 로 식별한다 — 없으면 화면이 파일과 구별할 수 없다
         post_id: att.post_id || null,
-        preview_url: isRenderableImage(att.mime_type, att.original_name) ? `/api/tasks/public/attach/${att.stored_name}` : null,
+        preview_url: isServableImage(att.mime_type, att.original_name) ? `/api/tasks/public/attach/${att.stored_name}` : null,
         created_at: att.created_at,
       });
     } catch (err) {
@@ -371,13 +371,10 @@ async function serveAttachment(req, res, next, asDownload) {
     const task = await Task.findByPk(att.task_id);
     if (!task) return errorResponse(res, 'task_not_found', 404);
     const scope = await getUserScope(req.user.id, att.business_id, req.user.platform_role);
-    if (!(await canAccessTask(req.user.id, task, scope))) {
-      return errorResponse(res, 'forbidden', 403);
-    }
-    // 고객 — 숨겨진(내부·개인) 댓글의 첨부는 목록과 같은 기준으로 막는다(한쪽만 막은 것은 막은 게 아니다).
-    if (scope.isClient && att.comment_id && (await clientHiddenCommentIds(task.id)).has(att.comment_id)) {
-      return errorResponse(res, 'attachment_not_found', 404);
-    }
+    // 업무 접근 + 고객이면 숨겨진 댓글 첨부 제외 — 그림 미리보기와 **같은 함수**(services/taskAttachmentAccess)
+    const access = await attachmentAccess(req.user.id, att, task, scope);
+    if (access === 'forbidden') return errorResponse(res, 'forbidden', 403);
+    if (access !== 'ok') return errorResponse(res, 'attachment_not_found', 404);
     const body = await readAttachmentBody(att);
     if (!body.ok) return errorResponse(res, body.msg, body.code);
     if (body.redirect) return res.redirect(body.redirect);

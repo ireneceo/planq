@@ -34,10 +34,10 @@ async function resolveEditorImage(filename) {
   if (file.security_level && file.security_level !== 'general') return null;
 
   // image/* 만 — HTML/JS 를 inline 으로 흘리면 XSS 가 된다.
-  const { isRenderableImage, effectiveMimeType } = require('./filePreview');
+  const { isServableImage, effectiveMimeType } = require('./filePreview');
   // ★ 파일명까지 — 목록·서빙과 **같은 술어**(2026-09-17). octet-stream 으로 저장된 PNG 가 여기서 막혀
   //   본문에 넣은 이미지가 조용히 사라지던 자리다.
-  if (!isRenderableImage(file.mime_type, file.file_name)) return null;
+  if (!isServableImage(file.mime_type, file.file_name)) return null;
 
   const absPath = path.join(EDITOR_IMG_DIR, name);
   if (!fs.existsSync(absPath)) return null;

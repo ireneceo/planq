@@ -184,11 +184,10 @@ router.get('/sign/:token/attachments/:fileId', optionalAuth, async (req, res, ne
     } catch (e) { console.warn('[sign] 별첨 열람 기록 실패', e.message); }
 
     const asciiName = String(file.file_name || 'attachment').replace(/[^\w.-]/g, '_').slice(0, 80) || 'attachment';
-    require('../services/fileServing').applyFileResponseHeaders(res, file, {
-      inline: true,
+    if (body.redirect) return res.redirect(body.redirect);
+    await require('../services/imageInline').applyInlineHeaders(res, file, body, {
       disposition: `inline; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(file.file_name || asciiName)}`,
     });
-    if (body.redirect) return res.redirect(body.redirect);
     return storage.sendAttachmentBody(res, body, 'sign/attachment');
   } catch (err) { next(err); }
 });

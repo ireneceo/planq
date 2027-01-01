@@ -213,7 +213,7 @@ async function memberList(invoice, user) {
     if (gone) { out.push({ ...hidden, deleted: true, name: null }); continue; }
     const readable = r.file_id ? await as.canAccessFileByLevel(user.id, file, scope) : await canReadPost(user, post);
     if (!readable) { out.push({ ...hidden, locked: true, name: null }); continue; }
-    if (file) out.push({ ...base, name: file.file_name, size: Number(file.file_size) || 0, mime_type: file.mime_type || null });
+    if (file) out.push({ ...base, name: file.file_name, size: Number(file.file_size) || 0, mime_type: file.mime_type || null, preview_url: require('./filePreview').previewUrlForFile(file) });
     else out.push({ ...base, name: post.title, category: post.category || null });
   }
   return out;
@@ -231,8 +231,9 @@ async function publicList(invoice, token) {
     const post = r.post_id ? posts.get(r.post_id) || null : null;
     if (publicAttachmentReason(r, file, post)) continue;
     if (file) {
-      out.push({ id: r.id, kind: 'file', name: file.file_name, size: Number(file.file_size) || 0, mime_type: file.mime_type || null,
-        download_url: token ? `/api/invoices/public/${token}/attachments/${r.id}/download` : null });
+      const download_url = token ? `/api/invoices/public/${token}/attachments/${r.id}/download` : null;
+      out.push({ id: r.id, kind: 'file', name: file.file_name, size: Number(file.file_size) || 0, mime_type: file.mime_type || null, download_url,
+        preview_url: require('./imageInline').previewOfDownload(download_url, file.mime_type, file.file_name) });
     } else {
       out.push({ id: r.id, kind: 'post', name: post.title, url: `/public/posts/${post.share_token}` });
     }

@@ -2970,10 +2970,10 @@ router.get('/public/by-token/:token/attachments/:attId/download', async (req, re
     const body = await require('../services/attachmentStorage').readAttachmentBody(att);
     if (!body.ok) return errorResponse(res, body.msg, body.code);
     if (body.redirect) return res.redirect(body.redirect);
-    const { buildContentDisposition } = require('../services/filename');
-    res.setHeader('Content-Disposition', buildContentDisposition(att.original_name));
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    if (att.mime_type) res.setHeader('Content-Type', att.mime_type);
+    const asFile = { mime_type: att.mime_type, file_name: att.original_name };
+    const inl = require('../services/imageInline');
+    if (inl.wantsPreview(req, att.mime_type, att.original_name)) return await inl.sendImagePreview(req, res, body, asFile, { ...inl.LINK_PREVIEW, tag: 'tasks/public-attach' });
+    require('../services/fileServing').applyFileResponseHeaders(res, asFile);
     res.setHeader('Cache-Control', 'private, no-store');
     return require('../services/attachmentStorage').sendAttachmentBody(res, body, 'tasks/public-attach');
   } catch (err) { next(err); }

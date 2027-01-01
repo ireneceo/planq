@@ -35,7 +35,7 @@ export function materialItems(list: CalendarEventMaterial[], businessId: number,
     : {
       id: a.id, name: a.file?.file_name || '-', size: a.file?.file_size ?? null, mime: a.file?.mime_type ?? null,
       fileId: a.file_id, zipId: `direct-${a.file_id}`, canRemove,
-      downloadUrl: `/api/files/${businessId}/${a.file_id}/download`,
+      previewUrl: a.file?.preview_url ?? null, downloadUrl: `/api/files/${businessId}/${a.file_id}/download`,
     }));
 }
 

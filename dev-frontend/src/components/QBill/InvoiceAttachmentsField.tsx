@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import AttachmentField from '../Common/AttachmentField';
+import AttachThumb from '../Common/AttachThumb';
 import AttachmentList, { type AttachmentListItem } from '../Common/AttachmentList';
 import ActionButton from '../Common/ActionButton';
 import AutoSaveField from '../Common/AutoSaveField';
@@ -184,6 +185,7 @@ const InvoiceAttachmentsField: React.FC<Props> = ({
       return {
         id: r.id, name, size: r.size ?? null, mime: r.mime_type ?? null,
         postId: gone ? null : r.post_id, fileId: gone ? null : r.file_id, canRemove: canEdit,
+        previewUrl: gone ? null : r.preview_url ?? null,
         downloadUrl: !gone && r.file_id ? `/api/files/${businessId}/${r.file_id}/download` : null,
         zipId: !gone && r.file_id ? `direct-${r.file_id}` : null,
         sub,
@@ -207,6 +209,7 @@ const InvoiceAttachmentsField: React.FC<Props> = ({
         <PubList>
           {list.map((a) => (
             <li key={a.id}>
+              <AttachThumb url={a.preview_url} name={a.name} />
               <a href={a.kind === 'post' ? a.url : (a.download_url || '#')} target={a.kind === 'post' ? '_blank' : undefined} rel="noopener noreferrer">
                 {a.kind === 'post' ? tt('attach.docKind') : tt('attach.fileKind')} · {a.name}
               </a>
@@ -274,6 +277,7 @@ const StateTag = styled.span<{ $on?: boolean }>`
 `;
 const PubList = styled.ul`
   list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px;
+  li { display: flex; align-items: center; gap: 8px; min-width: 0; }
   a { color: #0F766E; font-size: 0.8125rem; text-decoration: none; word-break: break-all; }
   a:hover { text-decoration: underline; }
 `;

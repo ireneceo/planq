@@ -1219,7 +1219,7 @@ router.get('/:businessId/email-threads/:id/messages/:messageId/embedded/:index',
       res.setHeader('Cache-Control', 'private, max-age=604800, immutable');
       // 본문 이미지도 업로드 바이트와 같은 규칙 — `/^image\//` 필터는 image/svg+xml 을 통과시킨다.
       //   (Bearer 전용이라 주소창 이동은 불가하지만, 판정이 두 벌이면 반드시 갈라진다.)
-      require('../services/fileServing').applyFileResponseHeaders(res, { mime_type: found.mime, file_name: found.name || '' }, { inline: true });
+      await require('../services/imageInline').applyInlineHeaders(res, { mime_type: found.mime, file_name: found.name || '' }, { buffer: found.buffer });
       res.setHeader('Content-Length', String(found.buffer.length));
       return res.end(found.buffer);
     } catch (err) { next(err); }
