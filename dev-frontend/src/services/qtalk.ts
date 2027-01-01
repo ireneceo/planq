@@ -510,13 +510,13 @@ export async function listProjectCandidates(projectId: number, includeHidden = f
   return handle<ApiTaskCandidate[]>(res);
 }
 
-// 독립 대화(project_id null) scope — 우측 패널 데이터
+// 독립 대화(project_id null) scope — 우측 패널 데이터. 서버가 워크스페이스 멤버에게만 준다 → 고객이면 묻지 않는다(staffFetch)
 export async function listConvNotes(convId: number): Promise<ApiNote[]> {
-  const res = await apiFetch(`/api/projects/conversations/${convId}/notes`);
+  const res = await staffFetch(null, `/api/projects/conversations/${convId}/notes`);
   return handle<ApiNote[]>(res);
 }
 export async function listConvIssues(convId: number): Promise<ApiIssue[]> {
-  const res = await apiFetch(`/api/projects/conversations/${convId}/issues`);
+  const res = await staffFetch(null, `/api/projects/conversations/${convId}/issues`);
   return handle<ApiIssue[]>(res);
 }
 // N+36 옵션 D — includeHidden=true 시 backend 가 hidden_at 무관 모두 반환
@@ -525,7 +525,7 @@ export async function listConvCandidates(convId: number, includeHidden = false):
   return handle<ApiTaskCandidate[]>(res);
 }
 export async function listConvTasks(convId: number): Promise<ApiTask[]> {
-  const res = await apiFetch(`/api/projects/conversations/${convId}/tasks`);
+  const res = await staffFetch(null, `/api/projects/conversations/${convId}/tasks`);
   return handle<ApiTask[]>(res);
 }
 export async function addConvNote(convId: number, body: string, visibility: 'personal' | 'internal'): Promise<ApiNote> {

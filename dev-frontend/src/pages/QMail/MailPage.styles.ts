@@ -871,7 +871,8 @@ export const MessageFrom = styled.div`
   display: flex; align-items: center; gap: 4px;
   font-size: 0.8125rem; font-weight: 600; color: #0F172A;
   white-space: nowrap; overflow: hidden;
-  @container (max-width: ${MSG_HEAD_TINY}px) { flex-direction: column; align-items: flex-start; gap: 0; }
+  /* 밑폭 110px — 오래된 메일은 시간이 날짜(93px)라 136px 칸에서 이름이 35px 로 눌렸다. 안 들어가면 날짜가 다음 줄로 간다 (2027-01-01) */
+  @container (max-width: ${MSG_HEAD_TINY}px) { flex: 1 1 110px; flex-direction: column; align-items: flex-start; gap: 0; }
 `;
 export const SenderName = styled.span`flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis;`;
 /* 꺾쇠와 주소가 떨어지지 않게 한 묶음 — 주소 메뉴 버튼이 스스로 줄어들며 말줄임한다 */
