@@ -24,7 +24,10 @@
 ### 🔨 [Opus] 개인정보 점검·암호화 1→4단계 (방 c551b1ae · Irene 2027-01-01 «권고대로 차례로») · 정본 `docs/PRIVACY_DATA_AUDIT_2026-12-31.md`
 - 1단계 운영 끝(01-01): 비밀 칸 전부 새 열쇠 1번(평문·옛 형식·옛 열쇠 0) · DB 백업 잠금 + 복구 연습 통과 · 옛 평문 백업은 제자리에서 잠금 · `.env` 사본 35개와 Q note 2개 지움 · 닫힌 로그 가림
 - 2단계 코드 끝: `config/privacyRetention.js`(시행 2027-01-18 전에는 세기만) · 처리방침 1.10 · 대기열 mya1hfpc(로그인 기록 IP 비우기·검사·고지 문구)도 여기서 함 → 그 일은 «이미 됨». 배포가 01-11 을 넘기면 시행일을 미룬다(배포 점검이 막음)
-- 남음: users 옛 토큰 칸 3개는 다음다음 배포 때 DROP · 3단계 → 4단계
+- 3·4단계 코드 끝(dbb9df024): 예민 칸 58개 + 목소리 지문 · AI 로 나가는 비밀번호 가림. 개발은 잠근 채 돈다(`SEAL_STAGE=write`). 설계·배포 순서 `docs/PRIVACY_ENCRYPTION_DESIGN.md` 13절
+- Fable 묶음 PASS(읽기 배포까지만 · 잠그기 단계는 다시 봄) — `docs/FABLE_GATE_QUEUE.md` 맨 위
+- **나중에 — 다음 배포가 나가면 이 방(c551b1ae)이 이어서** ① 첫 배포 = 읽기 단계(아무것도 안 잠김) → 운영 `seal-secrets.js` 로 지문 빠짐 0 확인 ② `config/sealStage.js` 전부 `write` + `q-note/services/sealed_blob.py STAGE='write'` 커밋 → 둘째 배포 → 평문 0 확인 → 문구 게시(랜딩·보안 페이지·가입 화면·처리방침 7조) ③ `final` + 운영 `redact-audit-copies.js --apply` → 셋째 배포
+- 주의: `users` 옛 토큰 칸 3개는 모델에서 빼는 순간 배포가 지운다(sync alter) — 값 비운 배포가 나간 다음에 뺀다 · W 뒤에 R 보다 앞 코드로 되돌리려면 먼저 `seal-secrets.js --revert --group <묶음>` · 시험이 SQL 로 링크·급여·연락처를 읽으면 `scripts/lib/open-sealed.js` 로 푼다
 
 ### ✅ SEO 2단계 — 비교 모음 `/compare/` · 글↔기능↔시작 연결 · 없는 페이지 (방 ef41cbe0 · 2026-12-31 · D162 · [Opus] 구현 · [Fable] 설계·완료 PASS) · 운영 반영: 다음 배포 때
 - 한 것·계획과 다르게 한 것: `docs/seo/multisite-2026-12-28/02-PLANQ-FIX-PLAN.md` 4-1 · 규칙 rules/seo-landing.md · 검사 `check-seo-links.js` · `--suite seolinks`(운영 대조군 35개 중 33 빨강)
