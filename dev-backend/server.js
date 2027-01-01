@@ -1105,11 +1105,11 @@ require('./services/messenger/escalation').initMessengerEscalationCron();
 
 // SNS 자동 발송 cron (2분 단위) — .env SOCIAL_PUBLISH_ENABLED=1 일 때만 건다. 채널별 «자동 발송 준비됨» 이 켜진 계정만 집는다.
 require('./services/social/socialSender').initSocialSendCron();
+// 월요일 09:00(한국) 상담·가입 깔때기 요약 → 플랫폼 관리자
+require('./services/funnelWeeklyCron').initFunnelWeeklyCron();
 }   // if (CRON_ENABLED)
 
 // 채팅 자동 업무 추출 디바운스 트리거 + cron fallback (사이클 N+27)
-// 월요일 09:00(한국) 상담·가입 깔때기 요약 → 플랫폼 관리자
-require('./services/funnelWeeklyCron').initFunnelWeeklyCron();
 const taskExtractorScheduler = require('./services/taskExtractorScheduler');
 taskExtractorScheduler.setIo(io);
 if (CRON_ENABLED) taskExtractorScheduler.initCronFallback();
