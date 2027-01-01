@@ -11,7 +11,7 @@
 | 0 공용 메일함 인증 메일 가리기 | 끝 · Fable PASS | f9f057efc · e4542107f · dad0a7117 · 527da2aac |
 | 1 알고 끊기 — 서버 | 끝(스위치 꺼짐) | f43f02b12 · 검사 `dev-backend/scripts/check-account-security.js` |
 | 1 알고 끊기 — 화면 | 끝(스위치 꺼짐) · Fable PASS(12-30) | 6fd13037e + 켜기 전 고칠 것 2건 · `pages/Profile/ProfileSecurityPage` · `components/Common/StepUpDialog` · `pages/Login/SecurityLinkPage` · 시험 `--suite accountsecurity` |
-| 2 패스키·인증 앱·복구 코드·예비 이메일 2개 | 끝(스위치 꺼짐) · @@FABLE@@ | 3-3 «만든 대로» · 검사 `dev-backend/scripts/check-second-factor.js` · `--suite secondfactor` |
+| 2 패스키·인증 앱·복구 코드·예비 이메일 2개 | 끝(스위치 꺼짐) · Fable PASS(2027-01-01 · 1차 FAIL 2건 고침) | 6b13f062b · a85a12906 · 3-3 «만든 대로» · 검사 `dev-backend/scripts/check-second-factor.js` · `--suite secondfactor` |
 | 3 회사 규칙·플랫폼 관리자 필수 | 안 함 | 4절 + 8-4 |
 | 공개 문구(보안 페이지·홈·기능·Enterprise) | 안 함 — **전체(`*`)로 켜는 배포에서만** | 원본 7절 |
 
