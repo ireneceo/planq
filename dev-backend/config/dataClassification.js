@@ -9,6 +9,7 @@
 //                 'credField'   services/credentialFields (용도 cred · 추가 인증 값 '<table>.<column>') — 옛 평문 행도 읽는다
 //                 'cells'       services/secretCells (용도 vault) — JSON 안 «비밀» 칸만
 //                 'attr'        services/sealedAttrs (모델 getter/setter · 추가 인증 값 '<table>.<column>') — group 의 단계는 config/sealStage
+//                 'mindWeather' services/mindWeather/seal (용도 mind · AAD 에 사람·날짜) — 본인만 보는 기록
 //                 'msgSecret'   services/chatSecret (용도 vault · AAD 에 워크스페이스·대화·메시지) — 채팅 비밀값
 //       hash  = 되돌릴 수 없는 해시
 //       plain = 평문. S1a·S2 인데 plain 이면 `phase`(몇 단계에서 바꾸나)와 `why` 필수 — 가드가 그 수를 늘지 못하게 막는다.
@@ -99,6 +100,10 @@ const COLUMNS = {
   'q_record_rows.values': enc('S1a', 'cells', { cells: 'record', columnsFrom: 'q_records.columns' }),
   // 채팅 «비밀값으로 보내기»(2026-12-17 · docs/CHAT_SECRET_MESSAGE_DESIGN.md) — 용도 vault · AAD message_secrets|b|c|m(services/chatSecret)
   'message_secrets.value_enc': enc('S1a', 'msgSecret'),
+
+  // ── S2 마음 날씨 — 본인만 본다(D158) ──
+  'mind_weather_entries.body_enc': enc('S2', 'mindWeather'),
+  'mind_weather_prefs.helps_enc': enc('S2', 'mindWeather'),
 
   // ── S2 개인 돈 ──
   'payroll_people.bank_account_enc': enc('S2', 'encryption'),

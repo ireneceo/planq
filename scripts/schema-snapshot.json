@@ -791,6 +791,16 @@
       "line_key",
       "seen_at"
     ],
+    "city_weather_days": [
+      "id",
+      "city_key",
+      "date",
+      "weather_condition",
+      "temp",
+      "source",
+      "created_at",
+      "updated_at"
+    ],
     "client_contacts": [
       "id",
       "business_id",
@@ -2905,6 +2915,41 @@
       "created_at",
       "branch"
     ],
+    "mind_weather_entries": [
+      "id",
+      "user_id",
+      "entry_date",
+      "business_id",
+      "body_enc",
+      "catalog_version",
+      "created_at",
+      "updated_at"
+    ],
+    "mind_weather_prefs": [
+      "user_id",
+      "started_at",
+      "mode",
+      "consent_version",
+      "consent_at",
+      "ask_on",
+      "stop_asked_at",
+      "shown_date",
+      "shown_at",
+      "closed_date",
+      "answered_date",
+      "missed_days",
+      "city_key",
+      "helps_enc",
+      "created_at",
+      "updated_at"
+    ],
+    "mind_weather_workspaces": [
+      "business_id",
+      "enabled",
+      "updated_by",
+      "created_at",
+      "updated_at"
+    ],
     "name_card_brands": [
       "card_id",
       "brand_id",
@@ -3272,7 +3317,8 @@
       "ad_measurement_settings",
       "content_supply",
       "openai_pixel_notice_at",
-      "openai_pixel_id"
+      "openai_pixel_id",
+      "mind_weather_default"
     ],
     "post_attachments": [
       "id",

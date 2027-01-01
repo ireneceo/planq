@@ -1,3 +1,9 @@
+### ✅ 마음 날씨 2단계 서버 · 단계 2/3 (방 46210559 · 2027-01-02 · D158 · [Opus] · Fable 미검증(자체 검증) — 완료 검증은 3단계 끝 1회) · 운영 반영: 다음 배포 때(표만 · 전부 꺼짐)
+- 표 4개 + `platform_settings.mind_weather_default`(0) · `migrate-mind-weather.js`(멱등 2회 확인 · 배포 슬롯 등록 · `--enable-business=` 는 슬롯에 없음) · `services/mindWeather/` · `/api/mind-weather` · `/api/admin/mind-weather` · `/me` 키 `mind_weather`/`mind_weather_leftover`
+- 검사: `node dev-backend/scripts/check-mind-weather.js` 81/81 · 전체 가드 EXIT 0(새 가드 mindweather) · health 112/112 · tenant 실패 0 · 탈퇴 함수 실호출 기록·설정 0줄 · MET Norway 실호출 200
+- 만들며 고친 것: 꺼진 곳의 창에서 «모두 지우기» 를 누르면 다른 곳에서 쓰던 설정까지 지워지던 것 → 어디서도 못 쓰는 사람만 설정까지 지운다
+- 3단계가 이어받을 것: 화면 전부 · `normalizeUser` 에 `mind_weather`·`mind_weather_leftover` · `usageMenuOf` null · crashTrail 가림 · 번역 파일 늦게 받기 · 끝나면 Fable gate+ux → 배포 슬롯에 워프로랩 켜는 줄
+- 따로 본 것(이 일 아님): 개발 DB `files.share_token` 평문 4건 — `seal-secrets.js` 점검이 그래서 exit 1
 ### ✅ 작은 일 2건 — 업무 상세 여는 순간 칸 흔들림 · 프로젝트 표 날짜 눈금 겹침 (방 4ba4c4bd · 2027-01-01 · [Opus] · Fable 미검증(자체 검증)) · 운영 반영: 다음 배포 때(DB 변경 없음)
 - 상세(f836e0f1e): 추진과제 목록을 상세 응답 `project_workstreams` 로 같이 받음(`services/taskDetailWorkstreams.js` · 고객에게는 안 감). 3폭 × 3종 × 주소/목록 모두 처음=끝 모양. 회귀 `--suite tasktwocol`(TC_PART=steady)
 - 표(354efd3ec): 머리줄·행 오른쪽 44px 비움. 6폭 × 4상태 × 2프로젝트 겹침 0. 회귀 `--suite tablecols` ⑧(TABLECOLS_PART=settings)

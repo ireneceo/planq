@@ -229,6 +229,7 @@ memory `feedback_unwired_guard_is_no_guard` 와 같은 계열이다.
 | `first-day.md` | 첫날 — 가입 직후 화면·막힘 한 줄·첫날 기록 |
 | `guest-links.md` | 게스트 링크(guest_links) |
 | `leave.md` | 휴가 종류(leave_types) |
+| `mind-weather.md` | 마음 날씨(내 기분 일기) — 본인만 보는 기록·켜고 끄기 |
 | `native-app.md` | 네이티브 앱(Capacitor) — 딥링크·오프라인 화면 |
 | `notion-import.md` | 이사 도우미 — 노션에서 옮기기 |
 | `ops-backend.md` | 운영 안정성 — 서버 쪽(비용 한도·외부 발송·알림 트리거·푸시) |
@@ -461,6 +462,7 @@ res.status(400).json({ success: false, message: 'Error description' });
 - 메시지 수정: 허용 (is_edited=true, edited_at 기록, UI에서 "(수정됨)")
 - 할일 마감 지연: 빨간 뱃지, 마감 연장은 담당자 이상
 - 감사 로그: 모든 CUD 작업 AuditLog에 기록 (old_value/new_value JSON)
+  - 예외 하나: **마음 날씨 본인 기록·개인 설정은 남기지 않는다**(D158 — 남기면 관리자 화면에 «○○ 님이 기분을 지웠다» 가 뜬다). 관리자 스위치 바꿈만 플랫폼 기록으로 남긴다
 
 ---
 

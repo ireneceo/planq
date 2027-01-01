@@ -172,6 +172,22 @@ function judgeCells(values, columns, kind, aad) {   // 자리에 안 묶인 옛 
           if (affected(meta)) c.written += 1; else c.skipped = (c.skipped || 0) + 1;
         }
       }
+    } else if (e.how === 'mindWeather') {
+      // 마음 날씨(services/mindWeather/seal) — 본인만 보는 기록. 처음부터 pq1(mind)이라 평문 행은 있을 수 없다. 추가 인증 값은 줄마다(사람·날짜).
+      const { aadOfRow } = require('../services/mindWeather/seal');
+      const pk = pkOf(table);
+      const [rows] = await sequelize.query(`SELECT \`${pk}\` pk, user_id${table === 'mind_weather_entries' ? ", DATE_FORMAT(entry_date, '%Y-%m-%d') entry_date" : ''}, \`${col}\` v FROM \`${table}\` WHERE \`${col}\` IS NOT NULL`);
+      for (const row of rows) {
+        const a = aadOfRow(table, row);
+        let plain; try { plain = keyring.open(row.v, 'mind', a); } catch (err) { c.fail += 1; fails.push(`${key}#${row.pk}(${err.message})`); continue; }
+        const old = keyring.keyIdOf(row.v) !== keyring.currentKeyId();
+        c[old ? 'sealedOld' : 'sealed'] += 1;
+        if ((MODE === 'rotate' || MODE === 'apply') && old) {
+          const [, meta] = await sequelize.query(`UPDATE \`${table}\` SET \`${col}\` = :v WHERE \`${pk}\` = :id AND \`${col}\` = :old`,
+            { replacements: { v: keyring.seal(plain, 'mind', a), id: row.pk, old: row.v } });
+          if (affected(meta)) c.written += 1; else c.skipped = (c.skipped || 0) + 1;
+        }
+      }
     } else if (e.how === 'cells') {
       const sql = e.cells === 'kb'
         ? `SELECT id, \`${col}\` v, custom_columns cols, business_id biz FROM \`${table}\` WHERE \`${col}\` IS NOT NULL`

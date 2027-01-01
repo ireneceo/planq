@@ -1836,6 +1836,12 @@ function checkSealedGuard() {
   report('sealed', `예민 칸은 정해진 문으로만 찾고 읽는다 (파일 ${n}개)`, bad.length === 0, bad);
 }
 
+// mindweather — 마음 날씨 기록은 본인만 본다: 정해진 파일 밖에서 모델·표·서비스를 못 부른다 (2027-01-02 · D158). 본문은 scripts/lib/guard-mind-weather.js
+function checkMindWeatherGuard() {
+  const { bad, n } = require('./lib/guard-mind-weather').checkMindWeather(ROOT);
+  report('mindweather', `마음 날씨 기록은 본인만 본다 (파일 ${n}개)`, bad.length === 0, bad);
+}
+
 // landingtype — 공개 페이지 글자 크기는 components/Landing/landingType.ts 한 곳 (2026-12-30). 본문은 scripts/lib/guard-landing-type.js
 function checkLandingTypeGuard() {
   const { bad, n } = require('./lib/guard-landing-type').checkLandingType(ROOT);
@@ -5059,6 +5065,7 @@ const CATEGORIES = {
   adcopy: checkAdCopyGuard,
   aiowner: checkAiOwnerGuard,
   sealed: checkSealedGuard,
+  mindweather: checkMindWeatherGuard,
   landingtype: checkLandingTypeGuard,
   spalink: checkSpaLink,
   applinks: checkAppLinks,

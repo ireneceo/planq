@@ -269,6 +269,10 @@ const AccountSecurityToken = require('./AccountSecurityToken');
 const StepUpAttempt = require('./StepUpAttempt');
 const UserPasskey = require('./UserPasskey');
 const UserTotp = require('./UserTotp');
+const MindWeatherEntry = require('./MindWeatherEntry');   // 본인 전용 — services/mindWeather 밖에서 쓰지 않는다
+const MindWeatherPref = require('./MindWeatherPref');
+const MindWeatherWorkspace = require('./MindWeatherWorkspace');
+const CityWeatherDay = require('./CityWeatherDay');
 const UserRecoveryCode = require('./UserRecoveryCode');
 const UserBackupEmail = require('./UserBackupEmail');
 const AccountRecoveryRequest = require('./AccountRecoveryRequest');
@@ -1016,6 +1020,10 @@ module.exports = {
   StepUpAttempt,
   UserPasskey,
   UserTotp,
+  MindWeatherEntry,
+  MindWeatherPref,
+  MindWeatherWorkspace,
+  CityWeatherDay,
   UserRecoveryCode,
   UserBackupEmail,
   AccountRecoveryRequest,

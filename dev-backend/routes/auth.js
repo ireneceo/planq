@@ -246,6 +246,8 @@ const getUserWithBusiness = async (userId, opts = {}) => {
     userData.workspace_reference_timezones = [];
   }
 
+  // 마음 날씨 — 쓸 수 있는 사람에게만 키가 생긴다(대리 로그인에는 없음 · 판정 services/mindWeather/flag 한 곳)
+  Object.assign(userData, await require('../services/mindWeather/flag').meKeys(userData, opts));
   // 공지 배너 + 약관 버전 — **세션 payload 의 일부로 여기서 한 번에** 붙인다.
   //   여태 /me 라우트 안에만 있었다. 그래서 부팅 때 프론트가 refresh 로 user 를 받고도
   //   platform 이 없어 /me 를 한 번 더 불러야 했다(왕복 2회). 같은 값의 공식이 두 벌이면
@@ -948,7 +950,7 @@ router.get('/me', authenticateToken, async (req, res, next) => {
     if (hasView && viewScope && req.user.impersonator) {
       return res.status(403).json({ success: false, code: 'view_ws_denied', message: 'view_ws_denied' });
     }
-    const userData = await getUserWithBusiness(req.user.id, hasView ? { viewBusinessId: req.query.view_ws, viewScope } : {});
+    const userData = await getUserWithBusiness(req.user.id, { impersonator: req.user.impersonator, ...(hasView ? { viewBusinessId: req.query.view_ws, viewScope } : {}) });
     if (!userData) {
       return errorResponse(res, 'User not found', 404);
     }

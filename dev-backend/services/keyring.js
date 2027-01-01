@@ -22,7 +22,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 
 const PREFIX = 'pq1:';
-const PURPOSES = new Set(['cred', 'vault', 'pii', 'index', 'bio', 'link']);
+const PURPOSES = new Set(['cred', 'vault', 'pii', 'index', 'bio', 'link', 'mind']);   // mind = 마음 날씨(services/mindWeather/seal)
 const IV_LEN = 12;
 const TAG_LEN = 16;
 const DEFAULT_PATH = '/opt/planq/secrets/keyring.json';

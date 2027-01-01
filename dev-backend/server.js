@@ -71,6 +71,7 @@ io.use((socket, next) => {
     decoded = require('./services/accessToken').verifyAccess(token);
     socket.userId = decoded.userId || decoded.id;
     socket.data.userId = socket.userId;   // fetchSockets()(services/socketRevoke)가 읽는 자리 — 원격 소켓에는 data 만 실린다
+    socket.data.impersonator = decoded.impersonator || null;   // 대리 로그인 창 — 본인 전용 신호(services/mindWeather/signal)를 보내지 않는다
     socket.data.did = decoded.did || null;   // 로그인 기기 — 기기 하나만 끊을 때 이 값으로 고른다(services/deviceRevoke)
   } catch (err) {
     return next(new Error('Invalid token'));
@@ -732,6 +733,9 @@ app.use('/api/support-room', require('./routes/support_room'));
 app.use('/api/usage', require('./routes/usage_ping'));
 // 앱 설치 권유 카드(docs/APP_INSTALL_NUDGE_DESIGN.md) — 본인 상태·사건 기록만
 app.use('/api/app-nudge', require('./routes/app_nudge'));
+// 마음 날씨(docs/MIND_WEATHER_DESIGN.md) — 본인 기록만. 못 쓰는 사람에게는 없는 주소와 같은 답 · 관리자 쪽은 켜고 끄기만(기록·사람 수 없음)
+app.use('/api/mind-weather', require('./routes/mind_weather'));
+app.use('/api/admin/mind-weather', require('./routes/admin_mind_weather'));
 // 플랫폼 관리자 > 사용 통계(접속·흐름·AI 비율) — platform_admin 전용 · 읽기만
 app.use('/api/admin/usage-stats', require('./routes/admin_usage_stats'));
 // 배포별 개발 현황 — platform_admin 전용. 라우터 자체가 authenticateToken+requireRole 로 닫혀 있다.
@@ -1117,6 +1121,9 @@ require('./services/notifyWorkHoursRelease').initWorkHoursReleaseCron();
 require('./services/workCheckCron').initWorkCheckCron(app);
 // 메신저(카카오톡·WhatsApp) 업무 알림 — 안 읽은 알림 N분 뒤 한 통. 키 없으면 연결된 사람이 없어 아무것도 안 한다.
 require('./services/messenger/escalation').initMessengerEscalationCron();
+
+// 마음 날씨 «실제 날씨» — 고른 사람이 있는 도시만 하루 한 번(MET Norway). 고른 도시가 없으면 아무 요청도 안 나간다.
+require('./services/mindWeather/cityWeather').initCityWeatherCron();
 
 // SNS 자동 발송 cron (2분 단위) — .env SOCIAL_PUBLISH_ENABLED=1 일 때만 건다. 채널별 «자동 발송 준비됨» 이 켜진 계정만 집는다.
 require('./services/social/socialSender').initSocialSendCron();

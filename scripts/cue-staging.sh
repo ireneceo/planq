@@ -107,6 +107,10 @@ EOS
     tables=$(mysql --defaults-extra-file="$C" -N -e "SET SESSION group_concat_max_len=1000000; SELECT GROUP_CONCAT(CONCAT('\`',TABLE_NAME,'\`')) FROM information_schema.TABLES WHERE TABLE_SCHEMA='$SDB'")
     if [ "$tables" != "NULL" ] && [ -n "$tables" ]; then mysql --defaults-extra-file="$C" "${NB[@]}" "$SDB" -e "SET FOREIGN_KEY_CHECKS=0; DROP TABLE $tables; SET FOREIGN_KEY_CHECKS=1;"; fi
     gunzip -c "$DATA/dev-snapshot.sql.gz" | mysql --defaults-extra-file="$C" "${NB[@]}" "$SDB"
+    # 마음 날씨(본인만 보는 기록 · D158) — 스테이징은 개발 서버와 같은 열쇠라 암호문도 풀린다. 사본에는 두지 않는다.
+    for t in mind_weather_entries mind_weather_prefs; do
+      if [ "$(mysql --defaults-extra-file="$C" -N -e "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='$SDB' AND TABLE_NAME='$t'")" = 1 ]; then mysql --defaults-extra-file="$C" "${NB[@]}" "$SDB" -e "DELETE FROM $t"; fi
+    done
     make_env 3013 "$DATA/env.scrub"
     (cd "$BR/dev-backend" && DOTENV_CONFIG_PATH="$DATA/env.scrub" node -r dotenv/config scripts/cue-staging/scrub.js)
     (cd "$BR/dev-backend" && DOTENV_CONFIG_PATH="$DATA/env.scrub" node -r dotenv/config scripts/migrate-cue-agent.js)

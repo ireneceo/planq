@@ -146,6 +146,8 @@ PlatformSetting.init({
   social_daily_quota: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
   // 자동 운영(콘텐츠 공급·리듬 — docs/SNS_MARKETING_STRATEGY.md §3.3 · F4-1 최상위 enabled 없음). 읽기·쓰기는 services/content/contentSettings 한 곳.
   content_supply: { type: DataTypes.JSON, allowNull: true },
+  // 마음 날씨 기본값 — 따로 정하지 않은 워크스페이스가 따른다. 처음은 «사용 안 함». 읽기 services/mindWeather/flag · 쓰기 routes/admin_mind_weather 한 곳씩.
+  mind_weather_default: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   updated_by_user_id: {
     type: DataTypes.INTEGER,
     allowNull: true,
