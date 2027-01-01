@@ -95,11 +95,10 @@
 - 운영 읽기: «봤지만 0건» 메일 11통 — 배포 뒤 다시 뽑을 수 있다
 - 개발 서버 메모리 한도가 512M 로 되돌아가 08:25~09:12Z 36번 재시작(첫 e2e 헛빨강) → 설정 파일대로 768M 다시 적용, 뒤 0번. `pm2 save` 안 함 — 재부팅하면 또 512M: `cd dev-backend && pm2 restart ecosystem.config.js --only planq-dev-backend`
 
-### 나중에 — 스레드 장면 글 8편 시작 (방 7878e1fe · 2026-12-31 · D150 2/2 · [Opus] 구현 · [Fable] 설계 READY·완료 PASS) — 다음 배포 뒤 · 스레드 다시 연결 뒤
-- 커밋 735537eb5 · 4885bf9bb. 규칙 rules/social.md 끝 절 · 설계 docs/marketing/scene/STAGE2_DESIGN.md · 검사 `cd dev-backend && node scripts/check-social-scene.js`(끊지 않는다)
-- 남은 Irene 할 일: todomybhslom(배포 뒤 Meta 권한 2개 → 스레드 다시 연결) · 유튜브 설명 2편은 끝남(2027-01-01 확인)
-- 그때 할 일: 운영 읽기 — 자동 운영 화면의 막힌 까닭 · 1번 예정일 · 1/7 글(164·165·168·163·169) 자리 그대로인지. reply_scope_unknown 이면 socialScene.tokenScopes 의 주소·버전부터
-- 옛 검사를 짧은 timeout 으로 끊어 dev 설정(platform_settings content_supply·social_ready·social_daily_quota)이 시험값으로 남았던 것을 되돌림. social_daily_quota 는 원래 값을 못 읽어 기본값 1
+### 나중에 — 스레드 반응 숫자 읽기 (방 7878e1fe · D150 2/2) — Irene 이 Meta 권한을 더하고 스레드를 다시 연결하면(todomybhslom)
+- 장면 글은 운영에서 시작됨: 1번 2027-01-01 10:00 나감·첫 답글 done, 2번 1/4 10:00. 1/7 글 5편 자리 그대로(읽기 확인 1/1). «답글 권한이 없을 것» 이라던 짐작은 틀렸다 — 다시 연결 없이 답글이 달렸다
+- 그때 할 일: 6시간 뒤 social_posts.metrics 가 채워졌는지 · friday.js. 지금은 스레드 3편 모두 숫자 없음
+- 유튜브 설명 2편은 끝남(공개 페이지 확인) · 규칙 rules/social.md 끝 절 · 검사 check-social-scene.js(끊지 않는다)
 
 ### ✅ 고객 멈춤 지점 4단계(D) — 앱 안 첫날 화면 (방 058ec283 · 2026-12-31 · [Opus] 구현 · [Fable] 고객 링크·초대 완료 검증 FAIL → 고침 → PASS · 화면은 자체 검증) — 7c2c46116 · 837fb25a1 · 7719f1fe7 · 운영 반영: 다음 배포 때
 - 폰 붙여 넣기 카드 · Cue 창 붙여 넣기 탭 · 줄인 메뉴 · 맡은 일 먼저 · 막힘 한 줄 · 고객 링크 문장 · 도움말 2편. 규칙 rules/first-day.md 끝 · 검사 `--suite firstdayd` 46/46
