@@ -1209,7 +1209,7 @@ async function syncOne(account, opts = {}) {
       // IMAP SINCE 는 날짜 단위 (DD-Mon-YYYY)
       searchCriteria = [['SINCE', since]];
       fetchCap = BACKFILL_LIMIT;
-      console.log(`[emailImapCron] account #${account.id} (${account.email}) 초기 백필 — 최근 ${opts.days || BACKFILL_DAYS}일`);
+      console.log(`[emailImapCron] account #${account.id} 초기 백필 — 최근 ${opts.days || BACKFILL_DAYS}일`);
     } else {
       searchCriteria = [['UID', `${account.imap_last_uid + 1}:*`]];
       fetchCap = FETCH_LIMIT_PER_ACCOUNT;
@@ -1338,7 +1338,7 @@ async function tick() {
       }
       try {
         const n = await syncOne(acc);
-        if (n > 0) console.log(`[emailImapCron] account #${acc.id} (${acc.email}) — ${n} new`);
+        if (n > 0) console.log(`[emailImapCron] account #${acc.id} — ${n} new`);
       } catch (e) {
         if (e && e.pqCode === 'relay_unavailable') continue;   // 중계 고장은 계정 오류가 아니다(관리자 알림은 mailRoute 가)
         const failCount = (acc.fail_count || 0) + 1;
@@ -1401,10 +1401,10 @@ async function tick() {
                 ioApp: global.__planqIo,
               }).catch(() => {});
             }
-            console.warn(`[emailImapCron] account #${acc.id} (${acc.email}) — 재인증 필요 알림 발송 (${targets.size}명)`);
+            console.warn(`[emailImapCron] account #${acc.id} — 재인증 필요 알림 발송 (${targets.size}명)`);
           } catch (_) { /* ignore */ }
         } else if (failCount === FAIL_ALERT_THRESHOLD) {
-          console.warn(`[emailImapCron] account #${acc.id} (${acc.email}) — 한 번도 sync 성공한 적 없는 계정이라 자동알림 생략`);
+          console.warn(`[emailImapCron] account #${acc.id} — 한 번도 sync 성공한 적 없는 계정이라 자동알림 생략`);
         }
         if (failCount >= BACKOFF_AFTER) {
           console.warn(`[emailImapCron] account #${acc.id} — 연속 ${failCount}회 실패, 다음 시도 ${syncBackoff({ ...acc.get(), fail_count: failCount, updated_at: new Date() }).retryAt.toISOString()}`);
@@ -1455,7 +1455,7 @@ async function guardedSync(accountId) {
       const acc = await EmailAccount.findByPk(accountId);
       if (!acc || !acc.is_active) break;
       const n = await syncOne(acc);
-      if (n > 0) console.log(`[emailIdle] account #${accountId} (${acc.email}) — ${n} new (idle push)`);
+      if (n > 0) console.log(`[emailIdle] account #${accountId} — ${n} new (idle push)`);
     } while (syncPending.has(accountId));
   } catch (e) {
     console.error(`[emailIdle] guardedSync #${accountId} failed:`, e.message);
@@ -1548,7 +1548,7 @@ async function startIdleForAccount(account) {
     const cur = idleConns.get(id);
     if (cur && cur.stopped) { idleConns.delete(id); return; }
     idleConns.delete(id);
-    console.warn(`[emailIdle] account #${id} (${account.email}) IDLE 연결 실패: ${e.message} — 재연결 예약`);
+    console.warn(`[emailIdle] account #${id} IDLE 연결 실패: ${e.message} — 재연결 예약`);
     scheduleReconnect(account);
     return;
   }
@@ -1561,7 +1561,7 @@ async function startIdleForAccount(account) {
   const entry = { conn, raw, stopped: false, connecting: false };
   idleConns.set(id, entry);
   idleBackoff.set(id, 0);  // 성공 → backoff 리셋
-  console.log(`[emailIdle] IDLE 연결 성립 — account #${id} (${account.email})`);
+  console.log(`[emailIdle] IDLE 연결 성립 — account #${id}`);
 
   // 연결 직후 한 번 동기화 (IDLE 성립 전 도착분 회수)
   guardedSync(id).catch(() => {});

@@ -101,9 +101,11 @@ function judgeCells(values, columns, kind, aad) {   // 자리에 안 묶인 옛 
 }
 
 (async () => {
-  const [colRows] = await sequelize.query('SELECT TABLE_NAME t, COLUMN_NAME c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()');
+  const [colRows] = await sequelize.query('SELECT TABLE_NAME t, COLUMN_NAME c, COLUMN_KEY k FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()');
   const have = new Set(colRows.map((r) => `${r.t}.${r.c}`));
   console.log(`[seal-secrets] 모드 ${MODE} · 현재 열쇠 번호 ${keyring.currentKeyId()}${ONLY ? ` · 표 ${ONLY}` : ''}`);
+  // 행을 가리키는 칸 — 대부분 id, 없는 표(cue_agent_settings = business_id)는 기본키(2027-01-01: 여기서 죽어 뒤 칸을 안 재던 것)
+  const pkOf = (t) => (have.has(`${t}.id`) ? 'id' : colRows.find((r) => r.t === t && r.k === 'PRI').c);
   const total = { sealed: 0, sealedOld: 0, legacy: 0, plain: 0, fail: 0, written: 0 };
   const fails = [];
 
@@ -148,14 +150,14 @@ function judgeCells(values, columns, kind, aad) {   // 자리에 안 묶인 옛 
         }
       }
     } else {
-      const [rows] = await sequelize.query(`SELECT id, \`${col}\` v FROM \`${table}\` WHERE \`${col}\` IS NOT NULL AND \`${col}\` <> ''`);
+      const [rows] = await sequelize.query(`SELECT \`${pkOf(table)}\` id, \`${col}\` v FROM \`${table}\` WHERE \`${col}\` IS NOT NULL AND \`${col}\` <> ''`);
       for (const row of rows) {
         const j = judgeScalar(row.v, table, col, e);
         if (j.state === 'empty') continue;
         c[j.state] += 1;
         if (j.state === 'fail') fails.push(`${key}#${row.id}(${j.why})`);
         if (WRITE && j.next !== undefined && j.next !== row.v) {
-          const [, meta] = await sequelize.query(`UPDATE \`${table}\` SET \`${col}\` = :v WHERE id = :id AND \`${col}\` = :old`,
+          const [, meta] = await sequelize.query(`UPDATE \`${table}\` SET \`${col}\` = :v WHERE \`${pkOf(table)}\` = :id AND \`${col}\` = :old`,
             { replacements: { v: j.next, id: row.id, old: row.v } });
           if (affected(meta)) c.written += 1; else c.skipped = (c.skipped || 0) + 1;
         }

@@ -1,4 +1,5 @@
 import os
+import re
 import logging
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
@@ -12,6 +13,22 @@ logging.basicConfig(
   format='%(asctime)s [%(name)s] %(levelname)s - %(message)s'
 )
 logger = logging.getLogger('q-note')
+
+
+class _HideTokens(logging.Filter):
+  """uvicorn 접속 기록의 주소에서 로그인 토큰을 지운다 — 웹소켓은 헤더를 못 실어 ?token= 으로 온다(2027-01-01 개인정보 점검)."""
+  _re = re.compile(r'((?:^|[?&])(?:lock_)?token=)[^&\s"]+')
+
+  def filter(self, record):
+    if isinstance(record.args, tuple):
+      record.args = tuple(self._re.sub(r'\1***', a) if isinstance(a, str) else a for a in record.args)
+    elif isinstance(record.msg, str):
+      record.msg = self._re.sub(r'\1***', record.msg)
+    return True
+
+
+for _n in ('uvicorn.access', 'uvicorn.error'):
+  logging.getLogger(_n).addFilter(_HideTokens())
 
 from services.database import init_db
 from routers import session_cut, live, sessions, llm, voice, audio_upload, note_asks, prep_notes

@@ -533,25 +533,25 @@ create_backup() {
 
   # ★ 실패를 삼키지 않는다 (구축형 A4 구멍 ② · 2026-12-25) — 옛 코드는 `|| true` 라 묶기가 통째로 실패해도 «Backup 완료» 였다.
   #   DB 덤프: 실패면 배포를 멈춘다(운영은 아직 아무것도 안 바뀐 때다). 덤프가 없으면 되돌릴 길이 없다.
-  #     판정 = 덤프·압축 종료 코드(pipefail) + gzip -t + 덤프 끝맺음 줄. 만들다 만 폴더는 지운다 — 14벌 보관에서 좋은 것을 밀어내지 않게.
+  #     판정 = 덤프 종료 코드(pipefail) + lock-dump.sh(끝맺음 줄 확인 · 잠가서만 쓴다). 만들다 만 폴더는 지운다 — 14벌 보관에서 좋은 것을 밀어내지 않게.
   #   폴더 묶기: 실패면 크게 알리고 계속한다. tar 의 1 은 «읽는 동안 바뀐 파일이 있음»(돌고 있는 서버라 생긴다), 2 이상이 진짜 실패다.
   #   `set -o pipefail` 은 원격 셸에 직접 — prod_run 위 설명.
   BK_OUT=$(prod_run "
     set -o pipefail
+    umask 077
     mkdir -p $BACKUP_DIR || { echo 'BACKUP-DB-FAIL: 폴더를 못 만듦'; exit 42; }
     [ -s /opt/planq/.db-password ] || { echo 'BACKUP-DB-FAIL: /opt/planq/.db-password 없음'; rmdir $BACKUP_DIR; exit 42; }
     # DB mysqldump (운영 변경 직전 스냅샷, 롤백용 — 일별 백업과 별개)
     if ! mysqldump --single-transaction --quick --lock-tables=false --routines --triggers --no-tablespaces \\
         -u planq_admin -p\$(cat /opt/planq/.db-password) planq_prod_db 2>$BACKUP_DIR/db.err \\
-        | gzip > $BACKUP_DIR/db.sql.gz \\
-       || ! gzip -t $BACKUP_DIR/db.sql.gz \\
-       || ! gunzip -c $BACKUP_DIR/db.sql.gz | tail -c 200 | grep -q '^-- Dump completed on '; then
+        | bash /opt/planq/scripts/lock-dump.sh /opt/planq/backup-public.asc $BACKUP_DIR/db.sql.gz.gpg 2>>$BACKUP_DIR/db.err; then
       echo \"BACKUP-DB-FAIL: 덤프가 실패했거나 끝맺음 줄 없이 끊김 \$(grep -v 'Using a password' $BACKUP_DIR/db.err | head -c 300)\"
       rm -rf $BACKUP_DIR
       exit 42
     fi
     rm -f $BACKUP_DIR/db.err
-    if [ -f $PROD_BE/.env ]; then cp $PROD_BE/.env $BACKUP_DIR/.env.backup || echo 'BACKUP-WARN: .env 사본 실패'; fi
+    # .env·secrets 는 여기에 담지 않는다(2027-01-01) — 배포는 그것을 안 바꾸고, DB 사본 옆에 푸는 열쇠를 두지 않는다.
+    #   설정 사본은 매일 잠가 개발 서버로 간다(backup-planq-prod-files.py). 풀기 docs/BACKUP_RESTORE.md
     pack() { # 이름 폴더 [제외…]
       local out=\$1 dir=\$2 rc=0; shift 2
       [ -d /opt/planq/\$dir ] && [ \"\$(ls -A /opt/planq/\$dir 2>/dev/null)\" ] || return 0
@@ -561,7 +561,7 @@ create_backup() {
       [ \$rc -le 1 ] || echo \"BACKUP-WARN: \$out 묶기 실패 (tar \$rc) \$(tail -c 200 $BACKUP_DIR/tar.err)\"
       rm -f $BACKUP_DIR/tar.err
     }
-    pack backend.tar.gz backend --exclude=node_modules --exclude='*.log' $UPLOADS_EXCLUDE
+    pack backend.tar.gz backend --exclude=node_modules --exclude='*.log' --exclude='backend/.env*' --exclude='backend/secrets' $UPLOADS_EXCLUDE
     pack frontend-build.tar.gz frontend-build
     # Rotation: 최신 14개만 보관 (deploy 백업)
     ls -1t $PROD_BACKUPS 2>/dev/null | tail -n +15 | xargs -I {} rm -rf $PROD_BACKUPS/{} 2>/dev/null || true

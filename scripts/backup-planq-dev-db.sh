@@ -21,7 +21,9 @@ DATE=$(date +%Y-%m-%d)
 LOG_FILE="/opt/planq/logs/backup-planq-dev.log"
 
 # 백업 디렉토리 생성
+umask 077   # 개발 DB 에도 실제 메일·대화가 있다 — 다른 계정은 못 읽게
 mkdir -p $BACKUP_DIR/daily
+chmod 700 $BACKUP_DIR $BACKUP_DIR/daily
 mkdir -p /opt/planq/logs
 
 echo "==================================================" >> $LOG_FILE
@@ -58,7 +60,7 @@ fi
 # 14일 이상 된 백업 삭제
 find $BACKUP_DIR/daily/ -name "dev_db_*.sql.gz" -mtime +14 -delete
 # 운영이 push 한 prod-planq cleanup (14일)
-find /home/irene/backups/cross-backup/prod-planq/ -name "db_*.sql.gz" -mtime +14 -delete 2>/dev/null
+find /home/irene/backups/cross-backup/prod-planq/ -name "db_*.sql.gz*" -mtime +14 -delete 2>/dev/null
 echo "$(date '+%Y-%m-%d %H:%M:%S') - Cleaned up backups older than 14 days" >> $LOG_FILE
 
 # 백업 디렉토리 총 용량
@@ -67,8 +69,11 @@ echo "$(date '+%Y-%m-%d %H:%M:%S') - Total backup size: $TOTAL_SIZE" >> $LOG_FIL
 
 # 크로스 백업: dev DB 백업을 운영서버로 전송
 CROSS_BACKUP_DIR="irene@87.106.78.146:/home/irene/backups/cross-backup/dev-planq"
-scp -o ConnectTimeout=10 -q $BACKUP_FILE $CROSS_BACKUP_DIR/ 2>/dev/null
-if [ $? -eq 0 ]; then
+# 서버를 떠나는 사본은 잠근다(2027-01-01) — 이 서버 안의 것은 되돌리기(/복원)가 바로 쓰므로 그대로 두고 권한만 닫는다.
+LOCKDIR=$(mktemp -d); trap 'rm -rf "$LOCKDIR"' EXIT
+LOCKED="$LOCKDIR/$(basename "$BACKUP_FILE").gpg"
+if (set -o pipefail; gunzip -c "$BACKUP_FILE" | bash /opt/planq/scripts/lock-dump.sh /opt/planq/scripts/backup-public.asc "$LOCKED") 2>> $LOG_FILE \
+   && scp -o ConnectTimeout=10 -o BatchMode=yes -pq "$LOCKED" "$LOCKED.json" $CROSS_BACKUP_DIR/ 2>> $LOG_FILE; then
     echo "$(date '+%Y-%m-%d %H:%M:%S') - OK Cross-backup sent to production server" >> $LOG_FILE
 else
     echo "$(date '+%Y-%m-%d %H:%M:%S') - WARN Cross-backup to production server failed" >> $LOG_FILE

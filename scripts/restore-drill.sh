@@ -34,10 +34,10 @@ fetch)
   bash "$HERE/backup-key.sh" drill "$D/key"
   R=$($SSH $PROD 'umask 077; mktemp -d /tmp/planq-drill.XXXXXX')
   trap '$SSH $PROD "rm -rf $R"' EXIT
-  scp -q -o BatchMode=yes "$HERE/backup-planq-prod-db.sh" "$HERE/backup-planq-prod-files.py" "$D/key/public.asc" "$PROD:$R/"
+  scp -q -o BatchMode=yes "$HERE/lock-dump.sh" "$HERE/backup-planq-prod-db.sh" "$HERE/backup-planq-prod-files.py" "$D/key/public.asc" "$PROD:$R/"
   prod_counts > "$D/before.tsv"
   t=$(date +%s)
-  $SSH $PROD "PLANQ_BK_DIR=$R/db PLANQ_BK_LOG=$R/db.log PLANQ_BK_CROSS=$SELF_HOST:$RECV/prod-planq nice -n 10 ionice -c3 bash $R/backup-planq-prod-db.sh; rc=\$?; cat $R/db.log; exit \$rc"
+  $SSH $PROD "PLANQ_BK_PUBKEY=$R/public.asc PLANQ_BK_DIR=$R/db PLANQ_BK_LOG=$R/db.log PLANQ_BK_CROSS=$SELF_HOST:$RECV/prod-planq nice -n 10 ionice -c3 bash $R/backup-planq-prod-db.sh; rc=\$?; cat $R/db.log; exit \$rc"
   echo "DB 뜨기+보내기 $(( $(date +%s)-t ))초"
   prod_counts > "$D/after.tsv"
   t=$(date +%s)
@@ -57,6 +57,9 @@ restore)
   echo "[2] 푸는 열쇠 없이 — 실패해야 한다"
   mkdir -p "$D/nokey"
   if python3 "$HERE/restore-planq-files.py" --recv "$RECV/prod-planq-files" --gpg-home "$D/nokey" --out "$D/nokey-out" >/dev/null 2>&1; then bad "열쇠 없이 풀렸다"; else ok "열쇠 없이는 풀리지 않음"; fi
+  DBF=$(ls "$RECV"/prod-planq/db_*.sql.gz.gpg | tail -1)
+  if gpg --homedir "$D/nokey" --batch --quiet -d "$DBF" >/dev/null 2>&1; then bad "DB 가 열쇠 없이 풀렸다"; else ok "DB 도 열쇠 없이는 안 풀림"; fi
+  if gunzip -t "$DBF" 2>/dev/null; then bad "DB 가 압축만 된 평문"; else ok "DB 는 압축 파일로 안 열림(잠김)"; fi
   gpgconf --homedir "$D/nokey" --kill all 2>/dev/null || true
 
   echo "[3] 첨부·Q note·설정 되살리기"; t=$(date +%s)
@@ -95,7 +98,7 @@ P
   for _ in $(seq 60); do "${MY[@]}" -e 'select 1' >/dev/null 2>&1 && break; sleep 1; done
   [ "$("${MY[@]}" -N -e 'select @@log_bin')" = 0 ] || { echo "binlog 가 켜져 있다 — 멈춤"; exit 1; }
   "${MY[@]}" -e 'create database drill character set utf8mb4'
-  gunzip -c "$(ls "$RECV"/prod-planq/db_*.sql.gz | tail -1)" | "${MY[@]}" drill
+  gpg --homedir "$KEY" --batch --quiet --pinentry-mode loopback --passphrase '' -d "$DBF" | gunzip | "${MY[@]}" drill
   DB_SEC=$(( $(date +%s)-t ))
   Q=$("${MY[@]}" drill -N -r <<< "$counts_sql"); "${MY[@]}" drill -N -e "$Q" > "$D/restored.tsv"
   python3 - "$D/before.tsv" "$D/after.tsv" "$D/restored.tsv" <<'P' && ok "표·행 수 맞음" || bad "표·행 수 다름"
@@ -110,12 +113,14 @@ P
 
   echo "[6] 잠긴 메일 계정 1건 — 되살린 열쇠로 풀리는지(값은 출력하지 않음)"
   "${MY[@]}" drill -N -r -e "select imap_password_encrypted from email_accounts where business_id=$((WS)) and imap_password_encrypted is not null order by id limit 1" > "$D/enc"
-  unlock() { # 성공 = 빈 값 아닌 평문이 나옴
-    (cd "$REPO/dev-backend" && env -i PATH="$PATH" HOME="$D" NODE_ENV=production EMAIL_ENCRYPTION_KEY="$1" PLANQ_KEYRING_PATH="$OUT/conf/planq/secrets/keyring.json" \
+  KR="$OUT/conf/planq/secrets/keyring.json"
+  unlock() { # <옛 열쇠> <열쇠 파일> · 성공 = 빈 값 아닌 평문이 나옴
+    (cd "$REPO/dev-backend" && env -i PATH="$PATH" HOME="$D" NODE_ENV=production EMAIL_ENCRYPTION_KEY="$1" PLANQ_KEYRING_PATH="$2" \
       node -e 'const b=require("fs").readFileSync(process.argv[1],"utf8").trim();let v=null;try{v=b&&require("./services/encryption").decrypt(b)}catch{}process.exit(v&&v!==b?0:1)' "$D/enc" >/dev/null 2>&1); }
   EK=$(grep -E '^EMAIL_ENCRYPTION_KEY=' "$OUT/conf/planq/backend/.env" | head -1 | cut -d= -f2- | tr -d "\"'\r")
-  [ -s "$D/enc" ] && unlock "$EK" && ok "풀림" || bad "메일 계정이 풀리지 않음"
-  if unlock "$(openssl rand -hex 32)"; then bad "틀린 열쇠로도 풀렸다(검사가 거짓말)"; else ok "틀린 열쇠로는 안 풀림"; fi
+  [ -s "$D/enc" ] && unlock "$EK" "$KR" && ok "풀림" || bad "메일 계정이 풀리지 않음"
+  printf '{"current":1,"keys":{"1":"%s"}}' "$(openssl rand -hex 32)" > "$D/wrongring.json"
+  if unlock "$(openssl rand -hex 32)" "$D/wrongring.json"; then bad "틀린 열쇠로도 풀렸다(검사가 거짓말)"; else ok "틀린 열쇠로는 안 풀림"; fi
   unset EK
 
   echo "[7] 잠긴 묶음에 평문이 없는지"

@@ -2,7 +2,7 @@
 """PlanQ 운영 백업이 정말 와 있는지 — 받는 쪽(개발 서버)에서 본다 (구축형 A4 · 2026-12-25)
 
 보내는 쪽 기록이 아니라 **도착한 것의 속**을 본다. 파일 시각은 믿지 않는다(옛 파일을 다시 복사하면 새것처럼 보인다):
-  DB    덤프 끝맺음 줄에 적힌 시각(-- Dump completed on …) · 압축이 끝까지 풀리는지
+  DB    잠긴 사본의 크기·지문이 보낸 쪽 표시(.json)와 같은지 · 거기 적힌 덤프 끝난 시각 · 잠기지 않은 사본이 섞였는지
   첨부  «다 됐다» 표시(sets/*.json)의 시각 · 거기 적힌 잠긴 파일이 전부 같은 크기로 있는지
 
   check-planq-backups.py             검사 — 24시간 넘었거나 빠진 것이 있으면 종료 코드 1
@@ -13,10 +13,10 @@
 """
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
 import time
 import urllib.request
@@ -35,21 +35,31 @@ def hours(ts):
 
 
 def check_db():
-    names = sorted(n for n in (os.listdir(DB_DIR) if os.path.isdir(DB_DIR) else []) if re.fullmatch(r'db_\d{4}-\d\d-\d\d\.sql\.gz', n))
+    """잠긴 DB 백업 — 여기서는 풀 수 없으므로 보낸 쪽이 덤프 끝을 보고 적은 표시(.json)와 도착한 파일의 크기·지문을 대조한다."""
+    have = os.listdir(DB_DIR) if os.path.isdir(DB_DIR) else []
+    probs = []
+    bare = sum(1 for n in have if n.endswith('.sql.gz'))
+    if bare:
+        probs.append(f'잠기지 않은 DB 백업 {bare}개가 있음')
+    names = sorted(n for n in have if re.fullmatch(r'db_\d{4}-\d\d-\d\d\.sql\.gz\.gpg', n))
     if not names:
-        return ['DB 백업이 하나도 없음']
-    p = subprocess.Popen(['gunzip', '-c', f'{DB_DIR}/{names[-1]}'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    tail = b''
-    for b in iter(lambda: p.stdout.read(1 << 20), b''):
-        tail = (tail + b)[-400:]
-    if p.wait() != 0:
-        return [f'DB 백업 {names[-1]} 의 압축이 깨짐']
-    m = re.search(rb'-- Dump completed on (\d{4}-\d\d-\d\d)\s+(\d{1,2}:\d\d:\d\d)', tail)
-    if not m:
-        return [f'DB 백업 {names[-1]} 이 도중에 끊긴 사본(끝맺음 줄 없음)']
-    at = dt.datetime.strptime(f'{m[1].decode()} {m[2].decode()}', '%Y-%m-%d %H:%M:%S').replace(tzinfo=dt.timezone.utc).timestamp()
-    print(f'DB    {names[-1]} · {hours(at):.1f}시간 전')
-    return [f'마지막 DB 백업이 {hours(at):.0f}시간 전'] if hours(at) > MAX_H else []
+        return probs + ['잠긴 DB 백업이 하나도 없음']
+    p = f'{DB_DIR}/{names[-1]}'
+    try:
+        with open(p + '.json') as f:
+            m = json.load(f)
+        at = dt.datetime.strptime(m['completed'], '%Y-%m-%d %H:%M:%S').replace(tzinfo=dt.timezone.utc).timestamp()
+        want = (m['size'], m['sha256'])
+    except (OSError, ValueError, KeyError, TypeError):
+        return probs + [f'DB 백업 {names[-1]} 의 표시 파일을 읽지 못함']
+    h = hashlib.sha256()
+    with open(p, 'rb') as f:
+        for b in iter(lambda: f.read(1 << 20), b''):
+            h.update(b)
+    if (size(p), h.hexdigest()) != want:
+        return probs + [f'DB 백업 {names[-1]} 이 보낸 것과 다름(크기·지문)']
+    print(f'DB    {names[-1]} · {hours(at):.1f}시간 전 · 잠김')
+    return probs + ([f'마지막 DB 백업이 {hours(at):.0f}시간 전'] if hours(at) > MAX_H else [])
 
 
 def load_sets():

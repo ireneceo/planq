@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 PROD=irene@87.106.78.146
 SSH="ssh -o BatchMode=yes -o ConnectTimeout=10"
 LINE='45 3 * * * /opt/planq/scripts/backup-planq-prod-files.py >/dev/null 2>&1   # PlanQ 첨부·Q note·설정을 잠가 개발 서버로 (기록 logs/backup-planq-prod-files.log)'
-F="scripts/backup-planq-prod-db.sh scripts/backup-planq-prod-files.py scripts/backup-public.asc"
+F="scripts/lock-dump.sh scripts/backup-planq-prod-db.sh scripts/backup-planq-prod-files.py scripts/backup-public.asc"
 
 [ -s scripts/backup-public.asc ] || { echo "잠그는 열쇠가 없다 — 먼저 사람이 서버 창에서 scripts/backup-key.sh"; exit 1; }
 gpg --batch --with-colons --show-keys scripts/backup-public.asc 2>/dev/null | grep -q '^pub' || { echo "잠그는 열쇠가 이상하다"; exit 1; }
@@ -22,11 +22,12 @@ echo "== 운영 예약에 더할 줄"; echo "$LINE"
 [ "${1:-}" = --apply ] || { echo "(보기만 함 — 적용은 --apply)"; exit 0; }
 
 scp -q -o BatchMode=yes scripts/backup-planq-prod-db.sh "$PROD:/opt/planq/scripts/backup-planq-prod-db.sh.new"
+scp -q -o BatchMode=yes scripts/lock-dump.sh "$PROD:/opt/planq/scripts/lock-dump.sh"
 scp -q -o BatchMode=yes scripts/backup-planq-prod-files.py "$PROD:/opt/planq/scripts/backup-planq-prod-files.py"
 scp -q -o BatchMode=yes scripts/backup-public.asc "$PROD:/opt/planq/backup-public.asc"
 $SSH $PROD "set -e; cd /opt/planq/scripts; bash -n backup-planq-prod-db.sh.new
   cmp -s backup-planq-prod-db.sh.new backup-planq-prod-db.sh || cp -p backup-planq-prod-db.sh backup-planq-prod-db.sh.bak-\$(date +%Y%m%d%H%M%S)
-  chmod 755 backup-planq-prod-db.sh.new backup-planq-prod-files.py; mv backup-planq-prod-db.sh.new backup-planq-prod-db.sh
+  chmod 755 lock-dump.sh backup-planq-prod-db.sh.new backup-planq-prod-files.py; mv backup-planq-prod-db.sh.new backup-planq-prod-db.sh
   C=\$(mktemp); crontab -l > \$C; n=\$(wc -l < \$C); [ \$n -gt 0 ]
   grep -q backup-planq-prod-files \$C || { printf '%s\n' '$LINE' >> \$C; crontab \$C; }
   rm -f \$C; [ \$(crontab -l | wc -l) -ge \$n ]; crontab -l | grep planq"
