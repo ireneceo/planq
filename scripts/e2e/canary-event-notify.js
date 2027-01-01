@@ -8,6 +8,7 @@
 //     ③ [알리지 않고 저장] → 장소는 저장 · 알림 0건(음성)
 //     ④ 다시 바꾸고 [알리고 저장] → 참석자에게 «일정 변경» 알림 1건(양성 대조군 — ③의 0이 못 잰 0이 아님)
 //   ★ 만든 일정·임시 멤버는 판정 뒤 지운다.
+//   대조군(손으로): EVNOT_SLOW_MS=3000 — 멤버 목록을 늦춰도 초록이어야 · EVNOT_HIDE=1 — 알림 칸을 숨기면 ① 이 빨개져야 (2027-01-01)
 const b = require('./lib/browser');
 const jwt = require('/opt/planq/dev-backend/node_modules/jsonwebtoken');
 const bcrypt = require('/opt/planq/dev-backend/node_modules/bcryptjs');
@@ -78,6 +79,11 @@ async function run() {
       try {
         await page.setViewport(v.vp);
         if (v.touch) await page.setUserAgent(UA);
+        if (process.env.EVNOT_SLOW_MS) await page.evaluateOnNewDocument((ms) => {
+          const f = window.fetch; window.fetch = async (...a) => { if (/\/members/.test(String(a[0]?.url || a[0]))) await new Promise((r) => setTimeout(r, ms)); return f(...a); };
+        }, Number(process.env.EVNOT_SLOW_MS));
+        const memberSt = [];
+        page.on('response', (r) => { if (/\/members(\?|$)/.test(r.url())) memberSt.push(r.status()); });
         await b.login(page);
         // ① 등록 창 — 참석자 고르기 → 체크·메시지 칸
         await b.goto(page, '/calendar');
@@ -92,13 +98,23 @@ async function run() {
           if (!inp) return false;
           inp.scrollIntoView({ block: 'center' }); inp.focus(); return true;
         });
-        if (typed) { await page.keyboard.type(NAME, { delay: 20 }); await sleep(700); await page.keyboard.press('Enter'); await sleep(500); }
+        // 멤버 목록이 늦게 오면 고를 것이 없어 알림 칸이 안 그려진다(정상) — 그 이름의 선택지가 보일 때까지 기다린 뒤 고른다.
+        //   (고정 0.7초였다 — 밤마다 다른 폭이 헛빨강 · 2027-01-01) 골랐는데도 칸이 없으면 그때는 제품 결함이다.
+        let optShown = false;
+        if (typed) {
+          await page.keyboard.type(NAME, { delay: 20 });
+          optShown = await page.waitForFunction((n) => [...document.querySelectorAll('[role="option"]')].some((o) => o.textContent.includes(n) && o.getBoundingClientRect().height > 0), { timeout: 10000 }, NAME).then(() => true).catch(() => false);
+          await page.keyboard.press('Enter');
+          await page.waitForSelector('[data-testid="new-event-notify-attendees"]', { timeout: 5000 }).catch(() => null);
+          if (process.env.EVNOT_HIDE) await page.evaluate(() => { document.querySelector('[data-testid="new-event-notify-attendees"]').closest('label').style.display = 'none'; });
+          await sleep(300);
+        }
         const chk = await visible(page, '[data-testid="new-event-notify-attendees"]');
         const state = await page.evaluate(() => ({
           checked: !!document.querySelector('[data-testid="new-event-notify-attendees"]')?.checked,
           msg: !!document.querySelector('[data-testid="new-event-notify-message"]'),
         }));
-        push(`${v.key} · ① 등록 창 «참석자 1명에게 알림 보내기» 보임·기본 켜짐·메시지 칸`, typed && chk.vis && state.checked && state.msg && /1명/.test(chk.text || ''), JSON.stringify({ typed, chk, state }));
+        push(`${v.key} · ① 등록 창 «참석자 1명에게 알림 보내기» 보임·기본 켜짐·메시지 칸`, typed && chk.vis && state.checked && state.msg && /1명/.test(chk.text || ''), JSON.stringify({ typed, optShown, memberSt, chk, state }));
         await page.keyboard.press('Escape'); await sleep(400);
 
         // ②③④ 상세 — 장소 변경 → 묻는 창

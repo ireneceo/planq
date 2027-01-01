@@ -44,10 +44,13 @@ async function run() {
       const click = async (sel) => { await page.waitForSelector(sel, { timeout: 10000 }); await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'center' }), sel); await settle(sel); await page.click(sel); await b.sleep(700); };
 
       if (!await devLogin(page, 'owner', `/projects/p/${pid}?tab=settings`)) { push(`login:${v.n}`, false, '로그인 실패'); continue; }
+      // 칸보다 목록이 늦게 온다 — 재려는 글자·줄이 나올 때까지 기다린 뒤 잰다. 끝내 안 나오면 그대로 빨강(2027-01-01 — 밤마다 다른 폭이 빨갰다)
+      const until = (fn, ...a) => page.waitForFunction(fn, { timeout: 15000 }, ...a).catch(() => null);
       await page.waitForSelector('[data-testid="project-partners-card"]', { timeout: 20000 }).catch(() => null);
+      await until(() => { const t = document.querySelector('[data-testid="project-partners-card"]')?.innerText || ''; return /EP 프리/.test(t) && /프리랜서/.test(t); });   // 새 브라우저(영어)는 계정 언어(한국어) 번역을 받을 때까지 잠깐 영어다
       const pc = await see('[data-testid="project-partners-card"]'); await shot('settings');
       const cc = await see('[data-testid="project-clients-card"]');
-      push(`settings:${v.n}`, pc.ok && cc.ok && /EP 프리/.test(pc.text) && /프리랜서/.test(pc.text) && !/EP 프리/.test(cc.text), `파트너 ${pc.w}px · 고객 ${cc.w}px`);
+      push(`settings:${v.n}`, pc.ok && cc.ok && /EP 프리/.test(pc.text) && /프리랜서/.test(pc.text) && !/EP 프리/.test(cc.text), `파트너 ${pc.w}px 보임 ${pc.ok} «${(pc.text || pc.why || '').replace(/\s+/g, ' ').slice(0, 80)}» · 고객 ${cc.w}px 보임 ${cc.ok}`);
 
       await click('[data-testid="project-partner-add"]');
       const kindBox = await see('[data-testid="clients-add-kind"]'); const na = await see('[data-testid="clients-add-partner-noaccount"]'); await shot('drawer');
@@ -55,12 +58,13 @@ async function run() {
       const inv = await page.evaluate(() => document.querySelector('[data-testid="clients-add-mode-invite"]')?.getAttribute('aria-selected'));
       push(`drawer:${v.n}`, kindBox.ok && /프리랜서/.test(kindBox.text) && na.ok && inv === 'true', `유형 ${kindBox.ok} 안내 ${na.ok} 초대로 바뀜 ${inv}`);
 
-      await open(`/projects/p/${pid}`, 'body'); await b.sleep(1500);
+      await open(`/projects/p/${pid}`, 'body'); await until(() => /외부 파트너/.test(document.body.innerText) && /EP 프리/.test(document.body.innerText));
       const canvas = await page.evaluate(() => document.body.innerText); await page.evaluate(() => { const e = [...document.querySelectorAll('*')].find((x) => x.children.length === 0 && x.textContent.trim() === '외부 파트너'); e?.scrollIntoView({ block: 'center' }); }); await shot('canvas');
-      push(`canvas:${v.n}`, /외부 파트너/.test(canvas) && /EP 프리/.test(canvas));
+      push(`canvas:${v.n}`, /외부 파트너/.test(canvas) && /EP 프리/.test(canvas), `묶음 ${/외부 파트너/.test(canvas)} · 이름 ${/EP 프리/.test(canvas)} · ${page.url()} · «${canvas.replace(/\s+/g, ' ').slice(0, 120)}»`);
 
       await open('/sale?tab=clients&kind=partner', '[data-testid="sale-filter-row"]');
       if (v.n === 'phone') { const t = await page.$('[data-testid="sale-kind-filter"]'); if (!t || !(await see('[data-testid="sale-kind-filter"]')).ok) await click('[data-testid="sale-filter-toggle"]'); }
+      await until(() => document.querySelector('[data-testid^="sale-row-"]') && /외부 파트너 \d+/.test(document.querySelector('[data-testid="sale-kind-filter"]')?.innerText || ''));
       const kf = await see('[data-testid="sale-kind-filter"]'); await shot('sale');
       const rows = await page.evaluate(() => [...document.querySelectorAll('[data-testid^="sale-row-"]')].map((r) => r.innerText));
       push(`sale:${v.n}`, kf.ok && /외부 파트너 \d+/.test(kf.text) && rows.length > 0 && rows.every((r) => /프리랜서|협력사|기타/.test(r)), `${kf.text} · ${rows.length}줄`);

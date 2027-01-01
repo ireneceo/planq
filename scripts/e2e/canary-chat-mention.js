@@ -64,9 +64,10 @@ async function run() {
             m.scrollIntoView({ block: 'center' }); await new Promise((f) => setTimeout(f, 300));
             const q = m.getBoundingClientRect(); const x = q.left + q.width / 2, y = q.top + q.height / 2;
             const hit = document.elementFromPoint(x, y);
-            return { texts, color: getComputedStyle(m).color, bg: getComputedStyle(m).backgroundColor, bubbleColor: getComputedStyle(bubble).color, x, y, visible: !!hit && (hit === m || m.contains(hit)) };
+            return { texts, color: getComputedStyle(m).color, bg: getComputedStyle(m).backgroundColor, bubbleColor: getComputedStyle(bubble).color, x, y, visible: !!hit && (hit === m || m.contains(hit)), over: hit ? `${hit.tagName}.${hit.getAttribute('data-testid') || String(hit.className).slice(0, 40)} «${(hit.textContent || '').slice(0, 30)}»` : `없음(${Math.round(x)},${Math.round(y)})` };
           });
-          if (r && r.texts?.length) break;
+          // 지난 메시지·사진이 늦게 끼면 막 잰 자리가 밀린다 — 자리까지 보일 때까지 다시 잰다. 계속 가려져 있으면 12번 뒤 빨강(2027-01-01)
+          if (r && r.texts?.length && r.visible) break;
           await b.sleep(1000);
         }
         const tag = `${as}/${vp.name}`;
@@ -74,7 +75,7 @@ async function run() {
         if (!r) { results.push({ name: tag, fail: 1, details: ['픽스처 말풍선 못 찾음'] }); await page.close(); continue; }
         if (r.texts.join('|') !== '@이디자Renamed|@최고객') fails.push(`강조 ${JSON.stringify(r.texts)} (기대 @이디자Renamed|@최고객 — @없는사람 없어야)`);
         if (!r.color || r.color === r.bubbleColor) fails.push(`멘션 색 ${r.color} = 본문 ${r.bubbleColor}`);
-        if (!r.visible) fails.push(`멘션 자리가 가려짐`);
+        if (!r.visible) fails.push(`멘션 자리가 가려짐 — 덮은 것 ${r.over}`);
         let card = null;
         if (r.visible) {
           await page.mouse.click(r.x, r.y);

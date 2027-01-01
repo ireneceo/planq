@@ -65,6 +65,9 @@ async function run() {
     }
     const dbPost = async (pid) => (await sequelize.query('SELECT status, body FROM social_posts WHERE id = ?', { replacements: [pid] }))[0][0];
 
+    // 저장·승인은 서버가 바쁘면 1.5초를 넘는다(실측 1.8초) — 고정 시간 뒤 한 번 읽지 않고, 기대한 값이 될 때까지 최대 10초 본다.
+    //   끝내 안 되면 마지막 값을 그대로 돌려준다(= 빨강). 2027-01-01
+    const dbUntil = async (pid, want) => { let p = await dbPost(pid); for (let i = 0; i < 40 && !want(p); i += 1) { await sleep(250); p = await dbPost(pid); } return p; };
     const { browser, page } = await b.launch();
     try {
       await page.setViewport({ width: 1440, height: 900 });
@@ -126,33 +129,36 @@ async function run() {
         let patches = 0;
         const onReq = (req) => { if (req.method() === 'PATCH' && /\/api\/admin\/social\/posts\//.test(req.url())) patches += 1; };
         page.on('request', onReq);
+        const patchRes = [];
+        const onRes = (r) => { if (r.request().method() === 'PATCH' && /\/api\/admin\/social\/posts\//.test(r.url())) patchRes.push(r.status()); };
+        page.on('response', onRes);
         await b.goto(page, `/admin/social?article=${articleId}`);
         await page.waitForSelector(`#sp-body-${threadsId}`, { timeout: 15000 });
         await page.click(`#sp-body-${threadsId}`);
         await page.keyboard.press('End');
         await page.type(`#sp-body-${threadsId}`, ' 수정1');
-        await sleep(3500);
-        const a1 = await dbPost(threadsId);
+        const a1 = await dbUntil(threadsId, (p) => p.body.endsWith('수정1'));
+        await sleep(600);   // 저장 답이 화면에 닿은 뒤 승인한다
         await page.click('[data-testid="social-approve-threads"]');
-        await sleep(1500);
-        const a2 = await dbPost(threadsId);
+        const a2 = await dbUntil(threadsId, (p) => p.status === 'approved');
+        await sleep(600);
         await page.click(`#sp-body-${threadsId}`);
         await page.keyboard.press('End');
         await page.type(`#sp-body-${threadsId}`, ' 수정2');
-        await sleep(3500);
-        const a3 = await dbPost(threadsId);
+        const a3 = await dbUntil(threadsId, (p) => p.status === 'draft' && p.body.endsWith('수정2'));
+        await sleep(1000);   // 늦은 두 번째 저장이 더 나가면 patches 가 3 이 된다
         const chip = await page.evaluate(() => {
           const c = document.querySelector('[data-testid="social-post-threads"]');
           return c ? c.textContent : '';
         });
-        page.off('request', onReq);
+        page.off('request', onReq); page.off('response', onRes);
         push('④ 폰 — Threads 본문 자동저장 → 승인 → 다시 고치면 초안',
           a1.body.endsWith('수정1') && a1.status === 'draft' && a2.status === 'approved' && a3.status === 'draft' && a3.body.endsWith('수정2') && patches === 2,
-          JSON.stringify({ a1: a1.status, a2: a2.status, a3: a3.status, patches, chipHasDraft: /초안/.test(chip) }));
+          JSON.stringify({ a1: a1.status, a2: a2.status, a3: a3.status, a3body: a3.body.slice(-12), patches, patchRes, chipHasDraft: /초안/.test(chip) }));
 
         await page.click('[data-testid="social-approve-kakao"]');
-        await sleep(1500);
-        const k1 = await dbPost(kakaoId);
+        const k1 = await dbUntil(kakaoId, (p) => p.status === 'approved');
+        await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="social-post-kakao"] button')].some((x) => /게시함 표시/.test(x.textContent)), { timeout: 10000 }).catch(() => null);
         const clicked = await page.evaluate(() => {
           const card = document.querySelector('[data-testid="social-post-kakao"]');
           const btn = card && [...card.querySelectorAll('button')].find((x) => /게시함 표시/.test(x.textContent));
@@ -166,8 +172,8 @@ async function run() {
           if (btn) btn.click();
           return !!btn;
         });
-        await sleep(1500);
-        const k2 = await dbPost(kakaoId);
+        const k2 = await dbUntil(kakaoId, (p) => p.status === 'sent');
+        await page.waitForFunction((pid) => !document.querySelector(`#sp-body-${pid}`), { timeout: 10000 }, kakaoId).catch(() => null);
         const readOnly = await page.evaluate((pid) => !document.querySelector(`#sp-body-${pid}`), kakaoId);
         push('⑤ 폰 — 카카오 승인 → 게시함 표시(확인창) → DB sent · 본문 읽기 전용',
           k1.status === 'approved' && clicked && confirmed && k2.status === 'sent' && readOnly,

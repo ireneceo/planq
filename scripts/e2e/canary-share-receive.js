@@ -39,7 +39,10 @@ const KAKAO_ROOM = 'zz카나리 상대';
 
 async function run() {
   const results = [];
-  const push = (name, ok, msg) => results.push({ name, fail: ok ? 0 : 1, details: [msg] });
+  // 같은 시험 계정을 다른 검사(밤 순찰)가 같이 쓰면 계정당 요청 한도(429)에 걸려 폴더 만들기·저장이 거절된다 — 화면 탓이 아니므로
+  //   그 사이 빨강은 «미측정»(⚪ · 통과로 세지 않는다)으로 가른다. 429 없이 빨가면 그대로 빨강이다(2027-01-01)
+  let n429 = 0;
+  const push = (name, ok, msg) => results.push(!ok && n429 ? { name, unmeasured: true, details: [`⚪ 429 ${n429}건 — 단독으로 다시 · ${msg}`] } : { name, fail: ok ? 0 : 1, details: [msg] });
   const since = new Date(Date.now() - 5000);
   const madeFolders = [];
   const { browser } = await b.launch();
@@ -49,9 +52,16 @@ async function run() {
       const ctx = await browser.createBrowserContext();
       const page = await ctx.newPage();
       await page.setViewport(v.vp);
+      n429 = 0; page.on('response', (r) => { if (r.status() === 429) n429 += 1; });
       await b.login(page);
       await b.goto(page, '/dashboard');
       await b.dismissBlockers(page);
+      // 저장·이동은 서버가 바쁘면 3초를 넘는다 — «완료» 칸이 뜰 때까지, 화면을 떠날 때까지 기다린다. 끝내 안 되면 아래 판정이 빨강(2027-01-01)
+      const saved = async () => { await page.waitForSelector('[data-testid="share-done-open"]', { visible: true, timeout: 20000 }).catch(() => null); await sleep(300); };
+      const left = async () => { await page.waitForFunction(() => !location.pathname.startsWith('/share-receive'), { timeout: 15000 }).catch(() => null); await sleep(500); };
+      // 화면이 정말 BIZ 를 보고 있나 — 앞 검사가 계정을 딴 회사에 두고 끊기면 파일이 그 회사에 쌓인다(12-18·12-31 ws 73 에 8개). 아니면 아무것도 올리지 않는다
+      const [acct] = await sequelize.query('SELECT active_business_id biz FROM users WHERE email=?', { replacements: [b.CREDS.email], type: 'SELECT' });
+      if (Number(acct?.biz) !== BIZ) { push(`${v.key} · 시작 워크스페이스`, false, `검사 계정이 ${acct?.biz} 에 있다(기대 ${BIZ}) — 올리지 않음`); await ctx.close(); continue; }
 
       // ① 파일 → 프로젝트 폴더
       if (!proj) push(`${v.key} · ① 픽스처`, false, '활성 프로젝트 없음 — 미측정');
@@ -73,16 +83,18 @@ async function run() {
           const fname = `zz-share-${v.vp.width}-${Date.now() % 100000}`;
           await page.type('[data-testid="share-new-folder"]', fname);
           await page.evaluate(() => { const x = Array.from(document.querySelectorAll('[data-testid="share-place-picker"] button')).find((e) => /\+ (폴더|Folder)/.test(e.innerText)); x && x.click(); });
-          await sleep(1200);
+          // 만들어지면 입력칸이 비워지고, 실패하면 안내가 뜬다 — 응답이 올 때까지 기다린다(고정 1.2초였다)
+          await page.waitForFunction(() => document.querySelector('[data-testid="share-new-folder"]')?.value === '', { timeout: 15000 }).catch(() => null);
+          await sleep(200);
           const [fold] = await sequelize.query(`SELECT id, project_id FROM file_folders WHERE business_id=? AND name=?`, { replacements: [BIZ, fname], type: 'SELECT' });
           if (fold) madeFolders.push(fold.id);
           push(`${v.key} · ① 새 폴더가 그 프로젝트에 생긴다`, !!fold && Number(fold.project_id) === Number(proj.id), JSON.stringify(fold || null));
           await page.click('[data-testid="share-place-save"]').catch(() => null);
-          await sleep(3000);
+          await saved();
           const doneTxt = await page.evaluate(() => (document.querySelector('[data-testid="share-done-where"]') || {}).innerText || null);
           push(`${v.key} · ⑥ 저장 뒤 «프로젝트 › 폴더» 를 화면이 말한다(DB 이름과 같다)`, !!doneTxt && doneTxt.includes(proj.name) && doneTxt.includes(fname), String(doneTxt));
           await page.click('[data-testid="share-done-open"]').catch(() => null);
-          await sleep(2500);
+          await left();
           const at = await page.evaluate(() => location.pathname + location.search);
           const [row] = await sequelize.query(
             `SELECT id, project_id, folder_id, vlevel FROM files WHERE business_id=? AND file_name='zz-share-canary.txt' AND created_at >= ? ORDER BY id DESC LIMIT 1`,
@@ -139,9 +151,9 @@ async function run() {
         await page.click('[data-testid="share-project-company"]').catch(() => null);
         await sleep(600);
         await page.click('[data-testid="share-place-save"]').catch(() => null);
-        await sleep(3000);
+        await saved();
         await page.click('[data-testid="share-done-open"]').catch(() => null);
-        await sleep(2000);
+        await left();
         const [kf] = await sequelize.query(`SELECT id, file_name, project_id, folder_id FROM files WHERE business_id=? AND file_name LIKE ? AND created_at >= ? ORDER BY id DESC LIMIT 1`,
           { replacements: [BIZ, `카카오톡 대화 - ${KAKAO_ROOM} - %`, since], type: 'SELECT' });
         const at = await page.evaluate(() => location.pathname);
@@ -165,7 +177,8 @@ async function run() {
           return r ? r.getAttribute('data-conv-id') : null;
         });
         await page.click('[data-testid="share-conv-row"]');
-        await sleep(3500);
+        await page.waitForFunction(() => Array.from(document.querySelectorAll('textarea')).some((x) => x.value.includes('zz 공유 채팅 글')), { timeout: 15000 }).catch(() => null);
+        await sleep(1000);
         const st = await page.evaluate(() => {
           const ta = Array.from(document.querySelectorAll('textarea')).find((x) => x.value && x.value.includes('zz 공유 채팅 글'));
           const m = location.pathname.match(/^\/talk\/(\d+)/);
@@ -230,6 +243,8 @@ async function run() {
       }
       await sequelize.query('DELETE FROM files WHERE id IN (?)', { replacements: [ids] });
     }
+    // 만드는 응답이 늦어 번호를 못 받은 폴더·끊긴 실행이 남긴 폴더도 이름으로 치운다(빈 것만 · 12-15·12-21 세 개가 남아 있었다)
+    await sequelize.query(`DELETE ff FROM file_folders ff LEFT JOIN files f ON f.folder_id=ff.id WHERE ff.business_id=? AND ff.name LIKE 'zz-share-%' AND f.id IS NULL`, { replacements: [BIZ] }).catch((e) => results.push({ name: '정리 — 남은 시험 폴더', fail: 1, details: [e.message] }));
     if (madeFolders.length) await sequelize.query('DELETE FROM file_folders WHERE id IN (?)', { replacements: [madeFolders] });
     await sequelize.query(`DELETE FROM posts WHERE business_id=? AND title='zz 공유 문서 제목'`, { replacements: [BIZ] }).catch(() => null);
     results.push({ name: '정리', fail: 0, details: [`파일 ${ids.length} · 폴더 ${madeFolders.length}`] });

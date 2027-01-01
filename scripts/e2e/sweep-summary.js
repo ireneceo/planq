@@ -9,15 +9,15 @@ if (!dir) { console.error('usage: sweep-summary.js <dir>'); process.exit(2); }
 const prog = fs.existsSync(path.join(dir, 'progress.txt')) ? fs.readFileSync(path.join(dir, 'progress.txt'), 'utf8').trim().split('\n').filter(Boolean) : [];
 const rows = [];
 for (const line of prog) {
-  const m = line.match(/^(\S+) rc=(\d+) fail=(\S+) sec=(\d+)/);
+  const m = line.match(/^(\S+) rc=(\d+) fail=(\S+) sec=(\d+)(?: again=(\S+) first=(\d+))?/);
   if (!m) continue;
-  const [, suite, rc, fail, sec] = m;
+  const [, suite, rc, fail, sec, again, first] = m;
   const log = fs.existsSync(path.join(dir, `${suite}.log`)) ? fs.readFileSync(path.join(dir, `${suite}.log`), 'utf8') : '';
   const bad = log.split('\n').filter((l) => /^(❌|🔥|⚪)/.test(l)).map((l) => l.slice(0, 220));
   const fatal = /^FATAL /m.test(log) || Number(rc) === 2 || Number(rc) === 124;
   // 75 = 메모리 자리표 차례가 안 와서 돌지 않음(낮은 일이라 작업방 일 뒤에 섬 · 2026-12-15) — 실패도 통과도 아닌 미측정
   const status = Number(rc) === 0 ? 'pass' : (Number(rc) === 75 ? 'unmeasured' : (Number(rc) === 124 ? 'timeout' : (fatal ? 'crash' : 'fail')));
-  rows.push({ suite, rc: Number(rc), fail: fail === '?' ? null : Number(fail), sec: Number(sec), status, bad: bad.slice(0, 15), tail: status === 'crash' || status === 'timeout' || status === 'unmeasured' ? log.trim().split('\n').slice(-4).join(' | ').slice(0, 300) : '' });
+  rows.push({ ...(again ? { again, first: Number(first) } : {}), suite, rc: Number(rc), fail: fail === '?' ? null : Number(fail), sec: Number(sec), status, bad: bad.slice(0, 15), tail: status === 'crash' || status === 'timeout' || status === 'unmeasured' ? log.trim().split('\n').slice(-4).join(' | ').slice(0, 300) : '' });
 }
 const count = (s) => rows.filter((r) => r.status === s).length;
 const sum = { date: path.basename(dir), total: rows.length, pass: count('pass'), fail: count('fail'), crash: count('crash'), timeout: count('timeout'), unmeasured: count('unmeasured'), minutes: Math.round(rows.reduce((a, r) => a + r.sec, 0) / 60), rows };
@@ -29,6 +29,8 @@ for (const r of rows.filter((x) => x.status !== 'pass')) {
   if (r.tail) md.push(`- 끝 출력: ${r.tail}`);
   md.push('');
 }
+const redo = rows.filter((r) => r.again);
+if (redo.length) md.push('## 다시 돌림(첫 기록은 <이름>.1.log)', ...redo.map((r) => `- ${r.suite} — ${r.again} · 처음 rc=${r.first} → 다시 ${r.status}`), '');
 md.push('## 통과', rows.filter((x) => x.status === 'pass').map((r) => r.suite).join(' · '));
 fs.writeFileSync(path.join(dir, 'summary.md'), md.join('\n'));
 console.log(md.slice(0, 3).join('\n'));

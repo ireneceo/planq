@@ -66,6 +66,17 @@ if [ "$RUN_GATE" = 1 ]; then
   tf=$(grep -a '총 실패' "$OUT/deploygate.log" | tail -1 | grep -oE '[0-9]+' | head -1)
   echo "deploygate rc=$rc fail=${tf:-?} sec=$((t1-t0))" >> "$OUT/progress.txt"
 fi
+# 개발 서버가 마지막으로 켜진 시각 — 스위트 앞뒤로 달라지면 도는 사이 재시작한 것(자정에 기록 파일이 바뀌어도 시각으로 견준다)
+boot_at() { ls -t logs/dev-backend-out*.log 2>/dev/null | head -3 | xargs -r grep -ah 'PlanQ server running' | cut -c1-19 | sort | tail -1; }
+run_suite() {   # $1 스위트 · 결과 → rc tf sec rebooted
+  local t0 b0; b0=$(boot_at); t0=$(date +%s)
+  timeout ${SWEEP_TIMEOUT:-1200} node scripts/e2e/run.js --suite "$1" > "$OUT/$1.log" 2>&1
+  rc=$?
+  sec=$(( $(date +%s) - t0 ))
+  tf=$(grep -a '총 실패' "$OUT/$1.log" | tail -1 | grep -oE '[0-9]+' | head -1)
+  rebooted=0; [ "$(boot_at)" != "$b0" ] && rebooted=1
+}
+AGAIN=""
 for k in $LIST; do
   # 운영 배포가 도는 동안은 다음 스위트를 띄우지 않는다(배포 빌드와 겹치면 earlyoom 이 빌드를 죽인다 — 2026-10-22).
   #   시작 때만 보면 검사 도중 시작한 배포를 못 본다 → 스위트마다 본다. 90분 넘게 배포 중이면 나머지는 건너뛴다.
@@ -73,12 +84,27 @@ for k in $LIST; do
     echo "$k deploy-wait-timeout (나머지 건너뜀)" >> "$OUT/progress.txt"; break
   fi
   wait_mem || echo "$k mem-wait-timeout" >> "$OUT/progress.txt"
-  t0=$(date +%s)
-  timeout ${SWEEP_TIMEOUT:-1200} node scripts/e2e/run.js --suite "$k" > "$OUT/$k.log" 2>&1
-  rc=$?
-  t1=$(date +%s)
-  tf=$(grep -a '총 실패' "$OUT/$k.log" | tail -1 | grep -oE '[0-9]+' | head -1)
-  echo "$k rc=$rc fail=${tf:-?} sec=$((t1-t0))" >> "$OUT/progress.txt"
+  run_suite "$k"
+  echo "$k rc=$rc fail=${tf:-?} sec=$sec" >> "$OUT/progress.txt"
+  if [ "$rc" != 0 ] && [ "$rc" != 75 ]; then
+    why=""
+    [ "$rebooted" = 1 ] && why="서버재시작"
+    grep -aq '비켜 줌' "$OUT/$k.log" && why="${why:+$why+}자리양보"
+    [ -n "$why" ] && AGAIN="$AGAIN $k:$rc:$why"
+  fi
+done
+
+# 빨간 것 중 «도는 사이 개발 서버가 재시작했다 · 메모리 자리를 비켜 줬다» 는 맨 뒤에서 **한 번만** 다시 돌린다(2027-01-01).
+#   그 둘은 제품과 상관없이 빨강·20분 초과를 만든다(12-30 밤 7개). 까닭이 없는 빨강은 다시 돌리지 않고, 다시 돌려도 빨가면 그대로 빨강이다.
+#   첫 기록은 <이름>.1.log 로 남고 summary 에 «다시 돌림» 으로 적힌다 — 가려지지 않는다.
+for e in $AGAIN; do
+  IFS=: read -r k rc1 why <<< "$e"
+  /opt/planq/scripts/deploy-busy.sh --wait 5400 "sweep:$k" 2>> "$OUT/progress.txt" || break
+  wait_mem || true
+  mv "$OUT/$k.log" "$OUT/$k.1.log"
+  run_suite "$k"
+  sed -i "/^$k rc=/d" "$OUT/progress.txt"
+  echo "$k rc=$rc fail=${tf:-?} sec=$sec again=$why first=$rc1" >> "$OUT/progress.txt"
 done
 
 node scripts/e2e/sweep-summary.js "$OUT" > /dev/null 2>&1

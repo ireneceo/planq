@@ -2,6 +2,13 @@
 - 상세(f836e0f1e): 추진과제 목록을 상세 응답 `project_workstreams` 로 같이 받음(`services/taskDetailWorkstreams.js` · 고객에게는 안 감). 3폭 × 3종 × 주소/목록 모두 처음=끝 모양. 회귀 `--suite tasktwocol`(TC_PART=steady)
 - 표(354efd3ec): 머리줄·행 오른쪽 44px 비움. 6폭 × 4상태 × 2프로젝트 겹침 0. 회귀 `--suite tablecols` ⑧(TABLECOLS_PART=settings)
 
+### ✅ 밤 검사 16개 미판정 재측정 (방 1228f6e5 · 2027-01-01 · [Opus] · Fable 미검증(자체 검증) — 검사 도구만) · 운영 반영 없음(scripts/e2e 만)
+- 진짜 제품 결함은 2개(clientfit · midwidth1)였고 정기 점검 방 394629ba 가 이미 고침(60f496454) — 단독 재측정 통과. 나머지 14개는 제품 결함 아님
+- 고정 시간 대기 → 나올 때까지: eventnotify(멤버 목록 늦음 · 대조 EVNOT_SLOW_MS·EVNOT_HIDE) · externalpartner(영어→한국어 번역이 오기 전을 잼) · socialadmin · signflow ⑭ · chatmention · contractbilling ④ · sharereceive
+- 429: wsdevice·sharereceive 는 밤 순찰과 같은 시험 계정을 써서 겹치면 계정당 요청 한도에 걸린다 → 그 빨강은 «미측정»(⚪ · 통과로 안 셈). wsdevice D5-b 가 계수기를 넣기 전에 한 번 빨갰고(429 였는지 확인 못 함) 그 뒤 3/3 통과 — 다시 나면 줄에 두 창의 기기 값이 찍힌다
+- full-sweep: 서버 재시작·메모리 자리 양보로 빨간 것만 맨 뒤에서 한 번 더(첫 기록 <이름>.1.log · summary «다시 돌림»). 가짜 검사 6종으로 확인, 실제 밤 실행은 오늘 밤이 처음
+- 워크스페이스 73 에 쌓인 시험 파일 8개는 앱의 삭제로 휴지통에
+
 ### ✅ 폰 아이콘 숫자 — PC 에서 읽으면 아이폰도 내려간다 · 단계 2/3 (방 e8e32b5c · 2027-01-02 · fb#484 뒷일 · [Opus] 구현 · [Fable] 완료 PASS) · 운영 반영: 다음 배포 때(DB 더하기 `migrate-push-badge-scope.js` 배포 슬롯)
 - 커밋 1a17f8a6c. `services/appBadge`(숫자 한 공식) · `services/badgeSync`(읽음 신호 → 조용한 숫자 푸시, 내리기만) · 앱이 보는 워크스페이스 알림 `PUT /api/push/native-scope`. 끄기 `PUSH_BADGE_SYNC=0`. 규칙 rules/badges.md «폰 아이콘 숫자»
 - 검사 `dev-backend/scripts/checks/badge-sync.js` 32 · traysync ⑥ 더함. 못 돌림: check-attendance-arrival(시험 계정에 오늘 기록이 있음)

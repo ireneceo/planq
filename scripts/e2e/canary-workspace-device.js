@@ -34,11 +34,14 @@ async function waitFor(fn, ms = 12000, step = 200) {
   while (Date.now() < until) { try { if (await fn()) return true; } catch { /* 재부팅 중 */ } await b.sleep(step); }
   return false;
 }
+// 계정당 요청 한도(429) — 밤 순찰이 같은 계정을 쓰면 전환 요청이 거절되고, b.goto 가 다시 열어 «부팅» 도 는다(D5-b·D6 헛빨강).
+//   그 사이 빨강은 «미측정»(⚪ · 통과로 세지 않는다), 429 없이 빨가면 그대로 빨강이다(2027-01-01)
+let n429 = 0;
 // 이 창이 실제로 싣는 워크스페이스·거절 응답·부팅 횟수를 센다
 function watch(p) {
   const w = { ws: [], s409: 0, s400: 0, boots: 0, clear() { this.ws = []; this.s409 = 0; this.s400 = 0; this.boots = 0; } };
   p.on('request', (r) => { const h = r.headers()['x-workspace-id']; if (h && r.url().includes('/api/')) w.ws.push(Number(h)); });
-  p.on('response', (r) => { if (!r.url().includes('/api/')) return; if (r.status() === 409) w.s409 += 1; if (r.status() === 400) w.s400 += 1; });
+  p.on('response', (r) => { if (r.status() === 429) n429 += 1; if (!r.url().includes('/api/')) return; if (r.status() === 409) w.s409 += 1; if (r.status() === 400) w.s400 += 1; });
   p.on('domcontentloaded', () => { w.boots += 1; });
   return w;
 }
@@ -69,7 +72,12 @@ const shownName = (p) => p.evaluate(() => (document.querySelector('[data-testid=
 
 async function run() {
   const results = [];
-  const push = (name, ok, msg) => { results.push({ name, fail: ok ? 0 : 1, details: [msg] }); console.log(`${ok ? '✅' : '❌'} ${name} — ${msg}`); };
+  const push = (name, ok, msg) => {
+    const unm = !ok && n429 > 0;
+    results.push(unm ? { name, unmeasured: true, details: [`⚪ 429 ${n429}건 — 단독으로 다시 · ${msg}`] } : { name, fail: ok ? 0 : 1, details: [msg] });
+    console.log(`${ok ? '✅' : (unm ? '⚪' : '❌')} ${name} — ${msg}`);
+    n429 = 0;
+  };
   const part = process.env.WSDEV_PART || 'all';
   const orig = await canon();
   const [[mem]] = await sql('SELECT id, removed_at FROM business_members WHERE user_id=? AND business_id=?', [USER, B]);
@@ -167,7 +175,7 @@ async function run() {
       await switchVia(d4.page, A);
       const followed = await waitFor(async () => w4.boots > 0 && w4.ws.at(-1) === A, 15000);
       await b.sleep(4000);
-      push('D5-b 채널이 없어도 같은 기기 탭이 따라온다 · 한 번만', followed && w4.boots <= 2, `따라옴=${followed} 부팅=${w4.boots} 헤더=${uniq(w4)}`);
+      push('D5-b 채널이 없어도 같은 기기 탭이 따라온다 · 한 번만', followed && w4.boots <= 2, `따라옴=${followed} 부팅=${w4.boots} 헤더=${uniq(w4)} · 바꾼 창 기기 값=${await devVal(d4.page)} 정본=${await canon()} 이 창 기기 값=${await devVal(t4)}`);
       push('  그 사이 다른 기기(d3)는 B 그대로', await devVal(d3.page) === B, `기기 값=${await devVal(d3.page)}`);
       await d4.ctx.close();
 

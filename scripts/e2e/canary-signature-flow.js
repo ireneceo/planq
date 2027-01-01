@@ -517,10 +517,13 @@ async function run() {
         await phone.page.evaluateOnNewDocument((k, v) => { try { sessionStorage.setItem(k, v); } catch { /* about:blank */ } }, `planq:sign-vk:${tsr.token}`, tvk || '');
         await phone.page.goto(`${(process.env.E2E_BASE || 'https://dev.planq.kr')}/sign/${tsr.token}`,
           { waitUntil: 'domcontentloaded', timeout: 30000 });
-        await b.sleep(3500);
+        // 늦게 뜨는 서버에서도 재도록 단추·캔버스가 나올 때까지 기다린다(고정 3.5초 → 12-31 밤 헛빨강 · 2027-01-01). 끝내 안 나오면 빨강
+        await phone.page.waitForSelector('[data-testid="sign-start"], canvas', { visible: true, timeout: 20000 }).catch(() => null);
+        await b.sleep(500);
         // 이미 본인 확인된 상태(열쇠 있음) → [확인했습니다 · 서명하기] 다음이 바로 서명 단계다(2026-10-07 흐름)
         await phone.page.evaluate(`(() => { const s = document.querySelector('[data-testid="sign-start"]'); if (s) s.click(); })()`);
-        await b.sleep(1500);
+        await phone.page.waitForSelector('canvas', { visible: true, timeout: 15000 }).catch(() => null);
+        await b.sleep(500);
         const box = await phone.page.evaluate(`(() => {
           const c = document.querySelector('canvas');
           if (!c) return null;

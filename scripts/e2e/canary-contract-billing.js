@@ -133,7 +133,7 @@ async function run() {
       v = await page.evaluate(`(${VISIBLE})(document.querySelector('[data-testid="billing-terms-invoice-link"]'))`);
       P(`${label} ③ 서명 완료 — [청구서 열기] 보임`, v.found && v.mine, JSON.stringify(v));
       // ④ 서명 화면(로그인 무관 공개)
-      await page.goto(`${BASE}/sign/${ids.token}`, { waitUntil: 'domcontentloaded' }); await b.sleep(4000);
+      await page.goto(`${BASE}/sign/${ids.token}`, { waitUntil: 'domcontentloaded' }); await appear('sign-billing-terms'); await b.sleep(1500);
       v = await page.evaluate(`(${VISIBLE})(document.querySelector('[data-testid="sign-billing-terms"]'))`);
       const memo = await page.evaluate(`document.body.innerText.includes('카나리 내부 메모')`);
       P(`${label} ④ 서명 화면 — 청구 조건·합계 보임 · 메모 없음`, v.found && v.mine && v.text.length > 0 && (await page.evaluate(`document.querySelector('[data-testid="sign-billing-terms"]')?.innerText.includes('${TOTAL_TEXT}')`)) && !memo, JSON.stringify(v) + ` memo=${memo}`);
