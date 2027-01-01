@@ -5,7 +5,7 @@
 //     backup_email  7일 지난 예비 이메일까지 확인 → 72시간
 //     owner         같은 워크스페이스 대표의 «본인 맞음» → 72시간
 //     staff         본인이 대표이거나 물어볼 대표가 없음 → PlanQ 운영팀 두 사람 → 72시간
-//     not_me        «내가 아닙니다» 를 누른 사람의 계정이 그 로그인 뒤에 2단계로 잠겼을 때 → 72시간(services/securityLinks)
+//   ★ 시작하는 길은 셋뿐이다 — 모두 로그인 메일함 밖의 확인을 요구한다. «내가 아닙니다» 메일은 잠그기만 한다(메일함만 가진 사람이 2단계를 푸는 길이 된다).
 //   ★ 확인해 준 사람은 기다림을 **시작** 시킬 뿐이다. 풀리는 것은 72시간 뒤, 본인이 다시 1차와 로그인 이메일을 통과한 그 순간뿐 — 저절로 풀리지 않는다.
 //   ★ 기다리는 동안 모든 이메일·기기·속한 워크스페이스 대표들에게 알리고, 그중 누구든 멈출 수 있다. 본인이 두 번째 확인으로 들어오면 저절로 멈춘다.
 //   ★ 풀릴 때 패스키·인증 앱·복구 코드를 모두 지우고 모든 기기에서 로그아웃한다.
@@ -133,24 +133,12 @@ async function start(req, token, { viaBackup = false } = {}) {
   return { ok: true };
 }
 function create(userId, path, t) {
-  const now = Date.now(); const waits = path === 'backup_email' || path === 'not_me';
+  const now = Date.now(); const waits = path === 'backup_email';
   return M().AccountRecoveryRequest.create({
     user_id: userId, path, status: waits ? 'waiting' : path === 'owner' ? 'need_owner' : 'need_staff',
     ready_at: waits ? new Date(now + WAIT_MS) : null, expires_at: new Date(now + (waits ? WAIT_MS + USE_TTL_MS : ASK_TTL_MS)), approvals: [],
   }, { transaction: t });
 }
-/** «내가 아닙니다» — 그 로그인 뒤에 2단계가 켜졌다면 바로 풀지 않고 72시간을 시작한다(메일함만 가진 사람이 바로 풀지 못하게). */
-async function startNotMe(req, user) {
-  const r = await seq().transaction(async (t) => {
-    await M().User.findByPk(user.id, { attributes: ['id'], lock: t.LOCK.UPDATE, transaction: t });
-    return (await active(user.id, t)) ? null : create(user.id, 'not_me', t);
-  });
-  if (!r) return;
-  audit(req, 'security.recovery_start', user.id, { request_id: r.id, path: 'not_me' });
-  tell('recovery', req, user, r, 'started');
-  tell('recoveryOwners', user, r, (await ownersAround(user.id)).owners);
-}
-
 /** 72시간이 지난 요청으로 풀고 로그인한다. */
 async function release(req, res, token, trust = false) {
   const bad = (code, status = 400) => ({ ok: false, code, status });
@@ -275,4 +263,4 @@ function initAccountRecoveryCron() {
   setInterval(() => { tick().catch((e) => console.warn('[account recovery tick]', e.message)); }, 60 * 60 * 1000).unref();
 }
 
-module.exports = { view, sendCode, checkCode, start, startNotMe, release, cancel, onSignedIn, active, isReady, inbox, hasInbox, approve, stopByApprover, tick, initAccountRecoveryCron, WAIT_MS, STAFF_NEEDED };
+module.exports = { view, sendCode, checkCode, start, release, cancel, onSignedIn, active, isReady, inbox, hasInbox, approve, stopByApprover, tick, initAccountRecoveryCron, WAIT_MS, STAFF_NEEDED };

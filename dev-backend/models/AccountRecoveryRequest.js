@@ -9,7 +9,7 @@ class AccountRecoveryRequest extends Model {}
 AccountRecoveryRequest.init({
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   user_id: { type: DataTypes.INTEGER, allowNull: false },
-  path: { type: DataTypes.STRING(16), allowNull: false },   // backup_email · owner · staff · not_me
+  path: { type: DataTypes.STRING(16), allowNull: false },   // backup_email · owner · staff
   status: { type: DataTypes.STRING(16), allowNull: false },
   ready_at: { type: DataTypes.DATE, allowNull: true },
   ready_noticed_at: { type: DataTypes.DATE, allowNull: true },

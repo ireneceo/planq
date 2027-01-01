@@ -656,7 +656,7 @@
       "done": {
         "passkey": "Passkey added.",
         "totp": "Authenticator app connected.",
-        "on": "Two-step verification is on.",
+        "on": "Two-step verification is on. Your other devices stay signed in. If you see one you don’t know under “Signed-in devices” below, sign it out.",
         "codes": "Your new recovery codes are ready. The old ones no longer work.",
         "off": "Two-step verification is off.",
         "totpRemoved": "Authenticator app removed.",

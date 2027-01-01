@@ -161,7 +161,7 @@ async function main() {
     const pid = (await M.UserPasskey.findOne({ where: { user_id: k.id } })).id; ok('마지막 패스키는 못 지움 · 남의 패스키 404', (await p1.call('DELETE', `${A}/security/passkeys/${pid}`)).code === 'last_second_factor' && (await p1.call('DELETE', `${A}/security/passkeys/999999`)).s === 404);
 
     console.log('⑥ 예비 이메일');
-    const w = await mk('back'); const W = await enable(w); const stamp = Date.now(); const b1 = `sf-b1-${stamp}@test.planq.kr`; const b2 = `sf-b2-${stamp}@test.planq.kr`;
+    const w = await mk('back'); const W = await enable(w); await W.d.up({ method: 'totp', code: now(W.secret) }); const stamp = Date.now(); const b1 = `sf-b1-${stamp}@test.planq.kr`; const b2 = `sf-b2-${stamp}@test.planq.kr`;
     const add = async (e) => { await W.d.post('/security/backup-emails', { email: e }); return W.d.post('/security/backup-emails/confirm', { code: await codeFor('BACKUP-EMAIL', w.id) }); };
     ok('로그인 이메일·남의 로그인 이메일은 거절', (await W.d.post('/security/backup-emails', { email: w.email })).code === 'same_as_primary' && (await W.d.post('/security/backup-emails', { email: u.email })).code === 'email_already_used');
     await sleep(100); ok('두 개까지 넣기', (await add(b1)).s === 200);
@@ -216,9 +216,21 @@ async function main() {
     const an = new Dev(); ok('메일 링크 — 여는 것만으로는 그대로', (await an.call('GET', `${A}/security-link/stop-recovery/${raw3}`)).s === 200 && (await M.AccountRecoveryRequest.findByPk(rid)).status === 'waiting');
     ok('누르면 멈춤 · 한 번만', (await an.post(`/security-link/stop-recovery/${raw3}`)).s === 200 && (await an.post(`/security-link/stop-recovery/${raw3}`)).s === 404 && (await M.AccountRecoveryRequest.findByPk(rid)).status === 'cancelled');
 
-    console.log('⑩ «내가 아닙니다» — 남이 켠 2단계');
+    console.log('⑩ «내가 아닙니다» — 잠그기만 한다 · 메일함만 가진 사람은 끝까지 못 푼다');
     const v = await mk('hijack'); const V = await enable(v, { key: true }); await sleep(300); const nm = await M.AccountSecurityToken.findOne({ where: { user_id: v.id, kind: 'not_me' } }); const raw4 = crypto.randomBytes(32).toString('hex'); await nm.update({ token_hash: crypto.createHash('sha256').update(raw4).digest('hex') });
-    ok('눌러도 바로 안 풀리고 72시간 · 그 뒤 만든 패스키는 지워짐', (await an.post(`/security-link/not-me/${raw4}`)).s === 200 && !!(await M.User.findByPk(v.id)).two_factor_on_at && (await M.AccountRecoveryRequest.findOne({ where: { user_id: v.id } }))?.path === 'not_me' && (await M.UserPasskey.count({ where: { user_id: v.id } })) === 0 && (await V.d.call('GET', `${A}/me`)).s === 401);
+    ok('누르면 모든 기기 로그아웃 · 그 뒤 만든 패스키 지워짐 · 2단계는 그대로', (await an.post(`/security-link/not-me/${raw4}`)).s === 200 && !!(await M.User.findByPk(v.id)).two_factor_on_at && (await M.UserPasskey.count({ where: { user_id: v.id } })) === 0 && (await V.d.call('GET', `${A}/me`)).s === 401);
+    ok('되찾기(72시간)가 저절로 시작되지 않는다', (await M.AccountRecoveryRequest.count({ where: { user_id: v.id } })) === 0);
+    // 메일함을 가진 사람이 할 수 있는 것을 끝까지 — 재설정 → 로그인 → 로그인 이메일 코드 → 시작 → 풀기(시계를 72시간 넘겨도)
+    await M.User.update({ password_hash: await bcrypt.hash(PW, 8) }, { where: { id: v.id } }); const mb = new Dev(); await mb.login(v.email); const MB = (p, b) => mb.post(`/second-factor/recovery${p}`, { token: mb.sf, ...b }, { auth: false });
+    await MB('/code', { which: 'login' }); ok('(대조) 로그인 이메일 코드는 통과', (await MB('/check', { which: 'login', code: await codeFor('RECOVERY-LOGIN', v.id) })).s === 200);
+    await MB('/start'); await M.AccountRecoveryRequest.update({ ready_at: new Date(Date.now() - 1000) }, { where: { user_id: v.id } }); const mr = await MB('/release');
+    ok('메일함만으로는 72시간이 지나도 못 푼다', mr.s === 409 && !(mr.j.data && mr.j.data.token) && !!(await M.User.findByPk(v.id)).two_factor_on_at, mr.j);
+
+    console.log('⑩-2 켜기 전에 비밀번호로 받아 둔 본인 확인');
+    const y = await mk('early'); const thief2 = new Dev(); await thief2.login(y.email); ok('(대조) 먼저 들어온 사람이 비밀번호로 본인 확인 200', (await thief2.up({ method: 'password', password: PW })).s === 200);
+    const Y = await enable(y); const yo = await thief2.post('/security/two-factor/off'); ok('본인이 켠 뒤에는 그 확인으로 끄지 못한다', Y.on.s === 200 && yo.code === 'step_up_required' && !!(await M.User.findByPk(y.id)).two_factor_on_at, yo.j);
+    ok('켠 기기도 끄려면 2단계로 다시 확인', (await Y.d.post('/security/two-factor/off')).code === 'step_up_required');
+    await Y.d.up({ method: 'totp', code: now(Y.secret) }); ok('인증 앱으로 확인하면 끌 수 있다', (await Y.d.post('/security/two-factor/off')).s === 200);
 
     const errs = log().split('\n').filter((l) => /Unhandled|ReferenceError|TypeError|SequelizeDatabaseError|unhandled error/.test(l)); ok('서버 오류 기록 0', errs.length === 0, errs.slice(0, 3));
     ok('서버 기록에 비밀값·표식 없음', ![S, W.secret, thief.sf, ...rc.j.data.codes].some((s) => log().includes(s)));

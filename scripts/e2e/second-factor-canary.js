@@ -92,7 +92,7 @@ const main = async () => {
     const codes = await p.$$eval('[data-testid="codes-list"] code', (e) => e.map((x) => x.textContent));
     ok('복구 코드 10개 · 저장했다고 하기 전엔 켜기 잠김', codes.length === 10 && await p.$eval(T('codes-done'), (e) => e.disabled)); if (SHOT) await p.screenshot({ path: `${SHOT}/codes.png` });
     await click(p, 'codes-saved'); await click(p, 'codes-done'); ok('켜짐', !!(await until(() => p.$('[data-testid="security-two-factor"][data-on="1"]'))) && !!(await M.User.findByPk(u.id)).two_factor_on_at);
-    await click(p, 'backup-email-add'); await put(p, 'backup-email-input', `sfui-back-${Date.now()}@test.planq.kr`); await click(p, 'backup-email-submit'); await until(() => p.$eval('#backup-email-input', (e) => e.maxLength === 6));
+    await click(p, 'backup-email-add'); await put(p, 'backup-email-input', `sfui-back-${Date.now()}@test.planq.kr`); await click(p, 'backup-email-submit'); ok('켠 뒤에는 켜기 전 비밀번호 확인이 통하지 않는다 — 패스키로 다시 묻는다', /패스키|지문/.test((await wait(p, 'step-up-submit').then(() => see(p, T('step-up-dialog'))).catch(() => null))?.t || '')); await click(p, 'step-up-submit'); await until(() => p.$eval('#backup-email-input', (e) => e.maxLength === 6));
     await put(p, 'backup-email-input', await codeFor('BACKUP-EMAIL', u.id)); await click(p, 'backup-email-submit');
     ok('예비 이메일 추가 · 언제부터 쓸 수 있는지', /부터 계정을 되찾을 때/.test((await wait(p, 'backup-email-row', 8000).then(() => see(p, T('backup-email-row'))).catch(() => null))?.t || ''));
     for (const lang of ['ko', 'en']) {
@@ -130,7 +130,7 @@ const main = async () => {
     // ③ 패스키 — 처음부터 패스키로 · 본인 확인
     await p.evaluate(() => fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })); await b.goto(p, '/login'); await click(p, 'login-passkey');
     ok('패스키만으로 로그인', await until(async () => !/\/login/.test(p.url()), 12000), { url: p.url(), t: await p.evaluate(() => document.body.innerText.slice(0, 200)) });
-    await q('UPDATE refresh_tokens SET created_at = created_at WHERE user_id=?', [u.id]); await b.goto(p, '/profile/security'); await click(p, 'codes-new'); await wait(p, 'step-up-submit', 5000).catch(() => {});
+    await q('UPDATE login_devices SET step_up_at = NULL WHERE user_id=?', [u.id]); await b.goto(p, '/profile/security'); await click(p, 'codes-new'); await wait(p, 'step-up-submit', 5000).catch(() => {});
     const su = await see(p, T('step-up-dialog')); ok('본인 확인 — 패스키가 먼저 · 비밀번호는 없다', su?.on && /패스키|지문/.test(su.t) && !(await p.$(T('step-up-to-password'))) && !!(await p.$(T('step-up-to-totp'))), su); if (SHOT) await p.screenshot({ path: `${SHOT}/stepup2.png` });
     await click(p, 'step-up-submit'); ok('패스키로 확인되고 새 코드가 보인다', !!(await until(async () => (await p.$$('[data-testid="codes-list"] code')).length === 10)));
     await dlgBtn(p, '^취소$'); await b.sleep(400);

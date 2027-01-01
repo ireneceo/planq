@@ -17,6 +17,9 @@ const USER_CAP = 20; const USER_WINDOW_MS = 24 * 60 * 60 * 1000;
 const ALERT_STREAK = 5;
 const OAUTH_ONLY = '$2a$12$oauth_no_password_set';
 
+/** 2단계를 켠 사람에게 통하는 수단 — 비밀번호·이메일 코드로 받은 표식은 켜는 순간부터 힘이 없다(먼저 들어와 있던 사람이 그 10분으로 끄지 못하게). */
+const STRONG = ['passkey', 'totp', 'recovery_code'];
+
 const hasPassword = (user) => !!user.password_hash && !String(user.password_hash).startsWith(OAUTH_ONLY);
 const methodFor = (user) => (hasPassword(user) ? 'password' : 'email_code');
 async function methodsFor(user) {
@@ -40,7 +43,8 @@ async function check(req, always = false) {
   if (!always && !(await twoFactor.guarded(req.user.id))) return { ok: true, off: true };
   const device = await currentDevice(req);
   if (!device) return { ok: false, reason: 'no_device' };
-  if (device.step_up_at && Date.now() - new Date(device.step_up_at).getTime() < FRESH_MS) return { ok: true, device };
+  if (device.step_up_at && Date.now() - new Date(device.step_up_at).getTime() < FRESH_MS
+    && (STRONG.includes(device.step_up_method) || !(await twoFactor.isOn(req.user.id)))) return { ok: true, device };
   return { ok: false, reason: 'needed' };
 }
 

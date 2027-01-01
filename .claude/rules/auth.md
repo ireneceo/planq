@@ -58,7 +58,7 @@ paths:
 - 두 번째 확인에 쓰는 값(표식·숫자·코드)은 주소 `?` 에 싣지 않는다(본문 또는 `#`).
 - 패스키 단추 판정은 `utils/passkey.canUsePasskey` 하나(앱에서는 숨김).
 - `ephemeral_tokens.kind` 는 ENUM — 새 종류를 쓰면 모델과 마이그레이션을 같이 고친다.
-- 회귀 `node dev-backend/scripts/check-second-factor.js`(98) · `--suite secondfactor`. 1단계 검사와 **동시에 돌리지 않는다**.
+- 회귀 `node dev-backend/scripts/check-second-factor.js`(105) · `--suite secondfactor`. 1단계 검사와 **동시에 돌리지 않는다**.
 
 ## 이메일 6자리 코드 로그인 (2026-12-16 · 설계 `docs/EMAIL_CODE_LOGIN_DESIGN.md` · Fable 설계 FIX 6건)
 > Irene: *"비번 쓰는 방식 말고 이메일로 … 코드를 보내는 방식"* → «권고대로»(코드 방식 · 추가만 · 비번·구글·애플 유지 · 링크 아님 · 패스키는 다음).

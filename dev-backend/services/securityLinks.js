@@ -93,7 +93,7 @@ async function lockOut(user, reason) {
 /** «내가 아닙니다» 실행. */
 async function runNotMe(req, raw) {
   const { ApiToken, AgentGrant, OauthConnection, UserPasskey, UserBackupEmail } = require('../models');
-  const cut = {}; let lockedByOther = false;
+  const cut = {};
   const r = await useOnce('not_me', raw, null, async (user, row, t) => {
     const since = new Date(Number(row.payload && row.payload.since) || row.createdAt || Date.now());
     const born = { user_id: user.id, created_at: { [Op.gte]: since } };
@@ -101,19 +101,17 @@ async function runNotMe(req, raw) {
     const [a] = await ApiToken.update({ revoked_at: new Date() }, { where: { ...born, revoked_at: null }, transaction: t });
     const [g] = await AgentGrant.update({ revoked_at: new Date(), revoked_reason: 'admin' }, { where: { ...born, revoked_at: null }, transaction: t });
     const o = await OauthConnection.destroy({ where: { user_id: user.id, connected_at: { [Op.gte]: since } }, transaction: t });
-    // 그 로그인 뒤에 만든 패스키·예비 이메일도 그 사람 것일 수 있다. 2단계가 그 뒤에 켜졌으면 바로 풀지 않고 72시간을 시작한다 —
-    //   이 메일 한 통만으로 풀리면 메일함을 가진 사람이 2단계를 끄는 길이 된다(accountRecovery.startNotMe).
+    // 그 로그인 뒤에 만든 패스키·예비 이메일도 그 사람 것일 수 있다. ★ 2단계는 건드리지 않고 되찾기도 시작하지 않는다 —
+    //   본인이 새 기기에서 켠 것과 남이 켠 것을 가릴 수 없다. 남이 켰다면 로그인 화면의 계정 되찾기로 푼다.
     const k = await UserPasskey.destroy({ where: born, transaction: t });
     const fresh = await UserBackupEmail.findAll({ where: { user_id: user.id, verified_at: { [Op.gte]: since } }, attributes: ['id'], transaction: t });
-    lockedByOther = !!user.two_factor_on_at && new Date(user.two_factor_on_at).getTime() >= since.getTime();
-    Object.assign(cut, { api_tokens: a, ai_connections: g, oauth_connections: o, passkeys: k, backup_emails: fresh.length, recovery_started: lockedByOther });
+    Object.assign(cut, { api_tokens: a, ai_connections: g, oauth_connections: o, passkeys: k, backup_emails: fresh.length });
     cut.ids = fresh.map((b) => b.id);
   });
   if (!r.ok) return r;
   for (const id of cut.ids) await require('./backupEmails').remove(r.user.id, { id });
   delete cut.ids;
   await lockOut(r.user, 'not_me');
-  if (lockedByOther) await require('./accountRecovery').startNotMe(req, r.user);
   await sendReset(r.user);
   require('./auditService').logAudit(req, { action: 'security.not_me', targetType: 'User', targetId: r.user.id, userId: r.user.id, businessId: null, newValue: cut });
   return { ok: true };
