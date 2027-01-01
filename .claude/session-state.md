@@ -1081,6 +1081,7 @@
   첨부는 배포 백업에서 7일 연속 온전할 때 저절로 빠짐(사람 손 필요 없음)
   12-26 열쇠 생김 → 첨부 백업 운영에 걸림(03:45 UTC) · 첫 실행 첨부 4,412·설정 7·44초 · 받는 쪽 검사 0. 정기 점검이 볼 것: logs/check-planq-backups.log · 12-27 03:45 예약 첫 실행 · 1월 2일쯤부터 배포 백업에서 첨부가 저절로 빠지는지
 ### 나중에 — 푸는 열쇠 lua 사본 · Irene 가 «직접 할 일» 카드를 하면 · BACKUP_RESTORE «푸는 열쇠» 와 ENTERPRISE_BUILD_PLAN 0장 A4 의 «남음» 지우기 (방 4c1e8697)
+- 01-01 점검(방 48eaf7a5): 아직 필요 — 1월 1일부터 DB 백업도 같은 열쇠로 잠김(열쇠 번호 대조) → 카드 todomy4yps6r 설명 고침 · 백업 점검 이상 없음. 카드 todomy5vs5k3(대표 5명에게 말 걸기)는 그대로 — 이미 걸었는지는 확인 못 함
 
 - ✅ [Opus] 설정 › Cue «Cue 가 알아서 하는 일» — 단계 3/4 (방 26d0fd0e · 2026-12-25) · [검증함] Fable PASS · 운영 반영: 다음 배포 때
   표 `CueAutomationsSection` ← `GET /api/businesses/:id/cue/automations(/rooms)` · 술어 `services/cueAutomations` · B5 끄기 `permissions.cue_auto.estimate`(기본 켜짐) · 멤버에게는 이 표 + 본인 «내 Cue 기억» 만
