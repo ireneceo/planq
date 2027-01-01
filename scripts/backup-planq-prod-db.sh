@@ -71,6 +71,8 @@ fi
 find $BACKUP_DIR/daily/ -name "db_*.sql.gz*" -mtime +7 -delete
 # dev 가 push 한 dev-planq cleanup (14일)
 find /home/irene/backups/cross-backup/dev-planq/ -name "dev_db_*.sql.gz*" -mtime +14 -delete 2>/dev/null
+# 배포 직전 DB 사본도 30일까지만 — 처리방침 제4조 «백업 사본은 만든 지 최대 35일» (배포가 뜸하면 14벌 정리로는 안 지워진다)
+[ -n "${PLANQ_BK_DIR:-}" ] || find /opt/planq/backups -maxdepth 2 -name "db.sql.gz*" -mtime +30 -delete 2>/dev/null
 echo "$(date '+%Y-%m-%d %H:%M:%S') - Cleaned up backups older than retention" >> $LOG_FILE
 
 # 일요일이면 주간 백업 복사 (4주 보관)

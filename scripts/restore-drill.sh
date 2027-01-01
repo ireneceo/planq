@@ -2,7 +2,7 @@
 # PlanQ 운영 백업 복구 연습 (구축형 A4 구멍 ⑥ · 2026-12-25) — 절차 docs/BACKUP_RESTORE.md
 #
 #   scripts/restore-drill.sh fetch   <연습 폴더>              운영에서 지금 것을 새로 떠 온다(운영은 읽기만 · 임시 폴더는 지움)
-#   scripts/restore-drill.sh restore <연습 폴더> <워크스페이스>  되살려서 대조한다. 끝에 «✅ 연습 통과» + 종료 0
+#   scripts/restore-drill.sh restore <연습 폴더>              되살려서 대조한다. 끝에 «✅ 연습 통과» + 종료 0
 #   scripts/restore-drill.sh clean   <연습 폴더>              고객 자료가 든 연습 폴더를 지운다 — 연습 뒤 꼭
 #
 #   ★ 공용 MySQL 을 쓰지 않는다 — 같은 판의 mysqld 를 연습 폴더 안에 따로 띄운다(소켓만 · 포트 없음 · binlog 끔).
@@ -45,7 +45,7 @@ fetch)
   echo "첨부·Q note·설정 뜨기+보내기 $(( $(date +%s)-t ))초"
   ;;
 restore)
-  WS=${3:?우리 회사 워크스페이스 번호}
+
   KEY=${PLANQ_DRILL_GPG_HOME:-$D/key/home}
   OUT=$D/out; rm -rf "$OUT" "$D/nokey" "$D/nokey-out" "$D/my"; T0=$(date +%s)
   SOCK=$D/my/s.sock
@@ -111,16 +111,17 @@ for t in wrong: print('  다름:',t,b[t],a.get(t),r.get(t))
 sys.exit(1 if wrong or set(r)!=set(b) or not b else 0)
 P
 
-  echo "[6] 잠긴 메일 계정 1건 — 되살린 열쇠로 풀리는지(값은 출력하지 않음)"
-  "${MY[@]}" drill -N -r -e "select imap_password_encrypted from email_accounts where business_id=$((WS)) and imap_password_encrypted is not null order by id limit 1" > "$D/enc"
+  echo "[6] 잠긴 메일 비밀번호 전부 — 되살린 열쇠로 풀리는지(값은 출력하지 않음)"
+  "${MY[@]}" drill -N -r -e "select imap_password_encrypted from email_accounts where imap_password_encrypted is not null" > "$D/enc"
   KR="$OUT/conf/planq/secrets/keyring.json"
-  unlock() { # <옛 열쇠> <열쇠 파일> · 성공 = 빈 값 아닌 평문이 나옴
+  NENC=$(grep -c . "$D/enc" || true)   # 0 이면 잰 것이 없다 — 실패(빈 값으로 «틀린 열쇠로는 안 풀림» 이 초록이던 것, 2027-01-01)
+  unlock() { # <옛 열쇠> <열쇠 파일> <all|any> · all = 전부 풀림 · any = 하나라도 풀림
     (cd "$REPO/dev-backend" && env -i PATH="$PATH" HOME="$D" NODE_ENV=production EMAIL_ENCRYPTION_KEY="$1" PLANQ_KEYRING_PATH="$2" \
-      node -e 'const b=require("fs").readFileSync(process.argv[1],"utf8").trim();let v=null;try{v=b&&require("./services/encryption").decrypt(b)}catch{}process.exit(v&&v!==b?0:1)' "$D/enc" >/dev/null 2>&1); }
+      node -e 'const L=require("fs").readFileSync(process.argv[1],"utf8").split("\n").filter(Boolean);const ok=(b)=>{try{const v=require("./services/encryption").decrypt(b);return !!v&&v!==b}catch{return false}};process.exit(L.length&&(process.argv[2]==="all"?L.every(ok):L.some(ok))?0:1)' "$D/enc" "$3" >/dev/null 2>&1); }
   EK=$(grep -E '^EMAIL_ENCRYPTION_KEY=' "$OUT/conf/planq/backend/.env" | head -1 | cut -d= -f2- | tr -d "\"'\r")
-  [ -s "$D/enc" ] && unlock "$EK" "$KR" && ok "풀림" || bad "메일 계정이 풀리지 않음"
+  [ "$NENC" -gt 0 ] && unlock "$EK" "$KR" all && ok "$NENC개 전부 풀림" || bad "메일 계정이 풀리지 않음"
   printf '{"current":1,"keys":{"1":"%s"}}' "$(openssl rand -hex 32)" > "$D/wrongring.json"
-  if unlock "$(openssl rand -hex 32)" "$D/wrongring.json"; then bad "틀린 열쇠로도 풀렸다(검사가 거짓말)"; else ok "틀린 열쇠로는 안 풀림"; fi
+  if [ "$NENC" -eq 0 ]; then bad "잴 값이 없음"; elif unlock "$(openssl rand -hex 32)" "$D/wrongring.json" any; then bad "틀린 열쇠로도 풀렸다(검사가 거짓말)"; else ok "틀린 열쇠로는 안 풀림"; fi
   unset EK
 
   echo "[7] 잠긴 묶음에 평문이 없는지"
