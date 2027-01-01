@@ -131,7 +131,12 @@ async function holdBackground() {
   const ls = live;
   if (s && s.captureMode === 'microphone' && document.visibilityState === 'visible') {
     lastChunkAt = Date.now();
-    const ok = await keepStart(s.sessionId, s.startedAt);
+    const ok = await keepStart(s.sessionId, s.startedAt, () => {
+      if (!state || live !== ls) { if (!state) keepStop(); return; }
+      keepActive = true;
+      dropWake();
+      void tellServer(ls);
+    });
     if (!state || live !== ls) { if (!state) keepStop(); return; }   // 그 사이 멈췄다 — 알림만 남기지 않는다
     keepActive = ok;
   }

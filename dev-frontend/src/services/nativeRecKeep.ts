@@ -79,16 +79,17 @@ export async function keepOsLabel(): Promise<string | null> {
 }
 
 /** 앱에 «기록 중» 을 알린다. true = 화면이 꺼져도 이어진다. 실패는 녹음 실패가 아니다(옛 동작으로). ★ 화면이 보일 때만 부른다. */
-export async function keepStart(sessionId: number, startedAtMs: number): Promise<boolean> {
+export async function keepStart(sessionId: number, startedAtMs: number, onLate: () => void): Promise<boolean> {
   const l = await load();
   if (!l || !usable(l.info)) return false;
   const t = (k: string) => i18n.t(`qnote:keep.${k}`) as string;
   const labels: Record<string, string> = {};
   for (const k of ['title', 'body', 'stop', 'stoppedTitle', 'stoppedLost', 'stoppedSilence', 'remindTitle', 'remindBody', 'channelKeep', 'channelAlert']) labels[k] = t(k);
-  // 앱이 답을 안 하면 기다리지 않는다 — 녹음 시작을 붙잡지 않게(뒤늦게 켜졌으면 끈다)
+  // 앱이 답을 늦게 하면 기다리지 않는다 — 녹음 시작을 붙잡지 않게. 뒤늦게 켜졌으면 onLate 로 받아들인다
+  //   (끄면 느린 폰에서 사용자가 모르는 채 «화면을 끄면 멈춤» 이 된다 — 안드로이드 16 에뮬레이터 실측)
   let late = false;
   const started = l.p.start({ path: `/notes/${sessionId}`, startedAtMs, remindEveryMs: REMIND_EVERY_MS, holdPage: true, labels })
-    .then((r) => { if (late) keepStop(); return !!r?.ok; }, () => false);
+    .then((r) => { if (late && r?.ok) onLate(); return !!r?.ok; }, () => false);
   let timer = 0;
   const timeout = new Promise<boolean>((r) => { timer = window.setTimeout(() => { late = true; r(false); }, 2000); });
   return Promise.race([started, timeout]).finally(() => window.clearTimeout(timer));

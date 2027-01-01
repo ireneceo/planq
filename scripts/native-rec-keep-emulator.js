@@ -113,6 +113,7 @@ async function startNote(off) {
   try { return await openNote(off); } catch (e) { log('  준비 다시:', e.message); await sleep(15000); return openNote(off); }
 }
 
+let lateStart = false;
 async function openNote(off) {
   sh('am force-stop app.planq'); sh('input keyevent KEYCODE_WAKEUP'); sh('wm dismiss-keyguard'); sh('logcat -c');
   sh('am start -n app.planq/.MainActivity'); await sleep(4000);
@@ -126,6 +127,8 @@ async function openNote(off) {
     const s=await (await fetch('/qnote/api/sessions',{method:'POST',headers:H,body:JSON.stringify({business_id:Number(me.business_id),title:'[확인용] 화면 끄고 기록 (에뮬레이터)',capture_mode:'microphone',meeting_languages:['en']})})).json();
     return {sid:(s.data||s).id, plugin: !!(window.Capacitor&&window.Capacitor.isPluginAvailable&&window.Capacitor.isPluginAvailable('RecordingKeep'))}; })()`);
   log(`  로그인 · 노트 #${made.sid}`); await p.go(`/notes/${made.sid}`);
+  // late: 앱이 «기록 중» 에 4초 늦게 답하는 느린 폰 — 늦어도 유지돼야 한다
+  if (lateStart) log('  늦은 응답:', await p.ev(`(()=>{ const C=window.Capacitor; const o=C.nativePromise; if(!o) return 'nativePromise 없음'; window.__late=0; C.nativePromise=(pl,m,a)=>{ const r=o.call(C,pl,m,a); if(pl!=='RecordingKeep'||m!=='start') return r; return r.then((v)=>new Promise((ok)=>setTimeout(()=>{ window.__late+=1; ok(v); },4000))); }; return '걸음'; })()`));
   await until(() => p.ev(CLICK), 40000, '기록 시작 단추');
   await until(async () => (await p.ev(STATE)) === 'recording', 30000, '기록 중');
   log('  기록 중');
@@ -139,7 +142,8 @@ const service = () => /RecordingKeepService/.test(sh('dumpsys activity services 
 const notes = () => { const d = sh('dumpsys notification --noredact'); return { keep: /channel=rec_keep/.test(d), alert: /channel=rec_alert/.test(d) }; };
 const words = (sid) => Number(execFileSync('python3', ['-c', `import sqlite3;print(sqlite3.connect('file:/opt/planq/q-note/data/qnote.db?mode=ro',uri=True).execute('select count(*) from utterances where session_id=?',(${Number(sid)},)).fetchone()[0])`], { encoding: 'utf8' }));
 
-async function measure(off, mode, sec) {
+async function measure(off, mode, sec, late) {
+  lateStart = !!late;
   const { p, sid, plugin } = await startNote(off);
   const svc0 = service(); const w0 = words(sid);
   // 탐침 — 멈췄을 때 «화면이 얼었나 · 어느 순간인가» 를 남긴다
@@ -157,7 +161,7 @@ async function measure(off, mode, sec) {
   await sleep(4000);
   const p2 = await page();
   const st = await p2.ev(STATE); const shown = await p2.ev('document.body.dataset.recordingActive === "1"');
-  log('   탐침', await p2.ev('JSON.stringify(window.__probe ? window.__probe.ev : "새로 뜬 화면")').catch((e) => e.message));
+  log('   탐침', await p2.ev('JSON.stringify(window.__probe ? window.__probe.ev : "새로 뜬 화면") + (window.__late === undefined ? "" : " late=" + window.__late)').catch((e) => e.message));
   p2.close(); sh('am force-stop app.planq');   // 연결을 닫아 서버가 측정 줄을 쓰게
   await until(() => summaryOf(sid).length > 0, 20000, '서버 측정 줄').catch(() => null);
   const L = summaryOf(sid); const l = L[0] || '';
@@ -175,7 +179,9 @@ const SPECIAL = {
     // 알림의 시계가 1초마다 움직여 uiautomator 는 못 읽는다 → 화면을 찍어 두고 단추 자리(540×1080 AVD 기준)를 누른다. 사람이 stop.png 를 본다
     sh('cmd statusbar expand-notifications'); await sleep(5000);
     fs.writeFileSync(`${process.env.CLAUDE_JOB_DIR || '/tmp'}/tmp/stop-${PORT}.png`, spawnSync(`${SDK}/platform-tools/adb`, ['-s', SERIAL, 'exec-out', 'screencap', '-p'], { maxBuffer: 3e7 }).stdout);
-    sh(`input tap ${arg('stop-at', '132,523').replace(',', ' ')}`); await sleep(3000); sh('cmd statusbar collapse');
+    sh(`input tap ${arg('stop-at', '132,523').replace(',', ' ')}`); const t0 = Date.now(); let tState = null; let tSvc = null;
+    while (Date.now() - t0 < 15000 && (tState === null || tSvc === null)) { if (tState === null && (await p.ev(STATE)) === null) tState = Date.now() - t0; if (tSvc === null && !service()) tSvc = Date.now() - t0; await sleep(200); }
+    log(`stop: 기록 멈춤 ${tState}ms · 서비스 내려감 ${tSvc}ms`); sh('cmd statusbar collapse'); await sleep(1000);
     const st = await p.ev(STATE); const n = notes(); p.close();
     log(`stop: 전 서비스=${before} → 상태=${st} 서비스=${service()} 알림=${JSON.stringify(n)}`);
     return before && st === null && !service() && !n.keep && !n.alert;
@@ -232,7 +238,7 @@ process.on('exit', (c) => console.log(`끝 EXIT ${c}`));
     for (const step of arg('plan', 'off:screen:60,on:screen:620').split(',')) {
       const [a, mode, sec] = step.split(':');
       let ok = false;
-      try { ok = SPECIAL[a] ? await SPECIAL[a]() : await measure(a === 'off', mode, Number(sec)); } catch (e) { log('오류', e.message); }
+      try { ok = SPECIAL[a] ? await SPECIAL[a]() : await measure(a === 'off', mode, Number(sec), a === 'late'); } catch (e) { log('오류', e.message); }
       if (!ok) bad += 1;
       log(`${ok ? '✓' : '✗'} ${step}`);
     }
