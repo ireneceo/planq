@@ -49,7 +49,7 @@ router.get('/share/:token', async (req, res, next) => {
     const token = String(req.params.token || '').trim();
     if (!token || token.length < 32) return errorResponse(res, 'invalid_token', 400);
 
-    const report = await Report.findOne({ where: { share_token: token } });
+    const report = await require('../services/sealedAttrs').findByToken(Report, 'share_token', token);
     if (!report) return errorResponse(res, 'report_not_found', 404);
     if (report.status !== 'ready' || !report.pdf_url) {
       return errorResponse(res, `report_not_ready (${report.status})`, 409);
@@ -69,7 +69,7 @@ router.get('/public/integrated/:token', async (req, res, next) => {
   try {
     const token = String(req.params.token || '').trim();
     if (!token || token.length < 32) return errorResponse(res, 'invalid_token', 400);
-    const share = await ReportShare.findOne({ where: { token } });
+    const share = await require('../services/sealedAttrs').findByToken(ReportShare, 'token', token);
     if (!share) return errorResponse(res, 'share_not_found', 404);
     const rollup = await buildIntegratedRollup(share.business_id, share.period_type, share.period_start);
     const biz = await Business.findByPk(share.business_id, { attributes: ['name', 'brand_name'] });
@@ -392,7 +392,7 @@ router.delete('/:biz/integrated/share/:token', authenticateToken, async (req, re
     const { member, ownerOrAdmin } = await loadScope(req, businessId);
     if (!member) return errorResponse(res, 'member_only', 403);
     if (!ownerOrAdmin) return errorResponse(res, 'owner_or_admin_only', 403);
-    const share = await ReportShare.findOne({ where: { token: String(req.params.token), business_id: businessId } });
+    const share = await require('../services/sealedAttrs').findByToken(ReportShare, 'token', String(req.params.token), { where: { business_id: businessId }, });
     if (!share) return errorResponse(res, 'share_not_found', 404);
     await share.destroy();
     logAudit(req, { action: 'report_integrated.unshare', targetType: 'report_share', targetId: share.id, businessId });

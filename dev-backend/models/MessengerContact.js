@@ -11,7 +11,7 @@ MessengerContact.init({
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   user_id: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'users', key: 'id' }, onDelete: 'CASCADE' },
   channel: { type: DataTypes.ENUM('kakao', 'whatsapp'), allowNull: false },
-  phone_e164: { type: DataTypes.STRING(20), allowNull: false },
+  phone_e164: { type: DataTypes.STRING(255), allowNull: false },
   phone_hash: { type: DataTypes.STRING(64), allowNull: false },   // 같은 번호 찾기·번호 기준 한도(원문 없이)
   consent_at: { type: DataTypes.DATE, allowNull: true },
   verified_at: { type: DataTypes.DATE, allowNull: true },          // NULL = 코드 확인 전

@@ -3710,7 +3710,7 @@ function isInviteExpired(invitedAt) {
 
 router.get('/invite/:token', async (req, res, next) => {
   try {
-    const pc = await ProjectClient.findOne({ where: { invite_token: req.params.token } });
+    const pc = await require('../services/sealedAttrs').findByToken(ProjectClient, 'invite_token', req.params.token);
     if (!pc || !(await require('../services/invites').resolveInviteToken(req.params.token))) return errorResponse(res, 'invalid_or_expired_invite', 404);   // 보관된 고객의 묵은 초대 포함
     if (isInviteExpired(pc.invited_at) && !pc.contact_user_id) {
       return errorResponse(res, 'invalid_or_expired_invite', 410);
@@ -3738,7 +3738,7 @@ router.get('/invite/:token', async (req, res, next) => {
 // ============================================
 router.post('/invite/:token/accept', authenticateToken, async (req, res, next) => {
   try {
-    const pc = await ProjectClient.findOne({ where: { invite_token: req.params.token } });
+    const pc = await require('../services/sealedAttrs').findByToken(ProjectClient, 'invite_token', req.params.token);
     if (!pc || !(await require('../services/invites').resolveInviteToken(req.params.token))) return errorResponse(res, 'invalid_or_expired_invite', 404);   // 보관된 고객의 묵은 초대 포함
     if (pc.contact_user_id) return errorResponse(res, 'already_accepted', 400);
     if (isInviteExpired(pc.invited_at)) return errorResponse(res, 'invalid_or_expired_invite', 410);

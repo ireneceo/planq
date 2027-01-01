@@ -75,7 +75,8 @@ SignatureRequest.init({
   signer_name: { type: DataTypes.STRING(100), allowNull: true },
 
   // 토큰 (URL)
-  token: { type: DataTypes.STRING(64), allowNull: false },
+  token: { type: DataTypes.STRING(255), allowNull: false },
+  link_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
 
   // 이메일 OTP 본인 확인
   otp_code_hash: { type: DataTypes.STRING(64), allowNull: true },  // sha256
@@ -159,6 +160,7 @@ SignatureRequest.init({
   sequelize, tableName: 'signature_requests', timestamps: true, underscored: true,
   indexes: [
     { fields: ['token'], unique: true },
+    { fields: ['link_token_hash'], unique: true, name: 'signature_requests_link_token_hash_unique' },
     { fields: ['entity_type', 'entity_id'] },
     { fields: ['business_id', 'status'] },
     { fields: ['status', 'expires_at'] },           // cron 만료 처리용

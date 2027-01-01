@@ -23,8 +23,8 @@ router.get('/files/:token/og.jpg', limiter, async (req, res, next) => {
     const token = String(req.params.token || '');
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(token)) return res.status(404).end();
     const { File } = require('../models');
-    const f = await File.findOne({
-      where: { share_token: token, deleted_at: null },
+    const f = await require('../services/sealedAttrs').findByToken(File, 'share_token', token, {
+      where: { deleted_at: null },
       attributes: ['id', 'business_id', 'file_name', 'mime_type', 'file_path', 'storage_provider', 'external_id',
         'share_token', 'share_expires_at', 'share_password_hash', 'security_level', 'deleted_at'],
     });

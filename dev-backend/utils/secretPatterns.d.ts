@@ -2,6 +2,7 @@
 declare const api: {
   MASK: string;
   maskText(text: string): { text: string; masked: number };
+  maskPrecise(text: string, put?: (value: string) => string): { text: string; masked: number };
   looksSecret(text: string | null | undefined): boolean;
   splitSecret(text: string | null | undefined): { label: string; value: string };
 };

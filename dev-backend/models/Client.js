@@ -24,9 +24,10 @@ Client.init({
     references: { model: 'users', key: 'id' }
   },
   invite_token: {
-    type: DataTypes.STRING(100),
+    type: DataTypes.STRING(255),
     allowNull: true,
   },
+  invite_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   invite_email: {
     type: DataTypes.STRING(200),
     allowNull: true,
@@ -104,7 +105,8 @@ Client.init({
   },
   lost_note: { type: DataTypes.STRING(500), allowNull: true },
   // 상담 전화. billing_contact_phone(세금계산서 담당)과 다르다
-  phone: { type: DataTypes.STRING(40), allowNull: true },
+  phone: { type: DataTypes.STRING(255), allowNull: true },
+  phone_bidx: { type: DataTypes.STRING(80), allowNull: true },   // 같은 번호 찾기용 지문(services/sealedAttrs)
   // 명함 칸 — 대표 담당자(이 행의 사람)의 직함·부서. 추가 담당자는 client_contacts(docs/NAME_CARD_V3_STRATEGY.md 9절 결정 2)
   job_title: { type: DataTypes.STRING(100), allowNull: true },
   department: { type: DataTypes.STRING(100), allowNull: true },
@@ -164,7 +166,7 @@ Client.init({
   tax_invoice_email: { type: DataTypes.STRING(200), allowNull: true, comment: '세금계산서 수취 이메일' },
   billing_contact_name: { type: DataTypes.STRING(100), allowNull: true },
   billing_contact_email: { type: DataTypes.STRING(200), allowNull: true },
-  billing_contact_phone: { type: DataTypes.STRING(40), allowNull: true, comment: '세금계산서 담당자 연락처' },
+  billing_contact_phone: { type: DataTypes.STRING(255), allowNull: true, comment: '세금계산서 담당자 연락처' },
   email_aliases: { type: DataTypes.JSON, allowNull: true, comment: '추가 이메일 별칭 배열 — 메일 수신 시 client 자동 매칭용' },
   // 청구서 메일 참조(CC) — 이 고객에게 가는 모든 청구서 메일(발송·재발송·독촉·자동 정기청구)에 붙는다. 정규화는 invoiceRecipient.normalizeCc 한 곳(2026-12-03 Fable)
   invoice_cc_emails: { type: DataTypes.JSON, allowNull: true, comment: '청구서 메일 참조 주소 배열(≤5)' },
@@ -179,6 +181,8 @@ Client.init({
   indexes: [
     { unique: true, fields: ['business_id', 'user_id'] },
     { unique: true, fields: ['invite_token'], name: 'clients_invite_token_unique' },
+    { unique: true, fields: ['invite_token_hash'], name: 'clients_invite_token_hash_unique' },
+    { fields: ['business_id', 'phone_bidx'], name: 'clients_business_phone_bidx' },
     { fields: ['business_id', 'sales_stage'], name: 'clients_biz_stage' },
     { fields: ['business_id', 'last_touch_at'], name: 'clients_biz_touch' },
   ]

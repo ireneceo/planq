@@ -13,6 +13,8 @@ from typing import Optional
 
 import numpy as np
 
+from services import sealed_blob
+
 logger = logging.getLogger(__name__)
 
 _encoder = None
@@ -51,15 +53,15 @@ async def embed_pcm16(pcm_bytes: bytes) -> np.ndarray:
   return emb.astype(np.float32)
 
 
-def embedding_to_blob(emb: np.ndarray) -> bytes:
-  """256 float32 → 1024 bytes."""
+def embedding_to_blob(emb: np.ndarray, table: str) -> bytes:
+  """256 float32 → DB 에 둘 값(암호문 — services/sealed_blob). table = 저장할 표 이름."""
   if emb.shape != (256,) or emb.dtype != np.float32:
     emb = np.asarray(emb, dtype=np.float32).reshape(256)
-  return emb.tobytes()
+  return sealed_blob.seal(emb.tobytes(), table)
 
 
-def blob_to_embedding(blob: bytes) -> np.ndarray:
-  return np.frombuffer(blob, dtype=np.float32).reshape(256)
+def blob_to_embedding(blob: bytes, table: str) -> np.ndarray:
+  return np.frombuffer(sealed_blob.unseal(blob, table), dtype=np.float32).reshape(256)
 
 
 def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:

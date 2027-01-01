@@ -17,6 +17,10 @@
 // (앵커드 정규식이 stripe_secret_enc 를 놓쳐 audit_logs 에 암호문 저장되던 회귀 — Fable F2)
 const SENSITIVE_KEYS = /(password|token|secret|otp|jwt|refresh|api_key|billing_key|_enc)/i;
 
+const { redactAudit } = require('./auditRedact');
+/** 적기 전 마지막 손질 — 비밀 키 가림 + 예민 칸 값 가림(대상별) */
+const clean = (targetType, action, v) => redactAudit(targetType, action, maskSensitive(v));
+
 function maskSensitive(obj) {
   if (!obj || typeof obj !== 'object') return obj;
   if (Array.isArray(obj)) return obj.map(maskSensitive);
@@ -69,8 +73,8 @@ async function writeAudit(opts = {}, options = undefined) {
     action: opts.action,
     target_type: opts.targetType ?? opts.target_type ?? opts.entity_type,
     target_id: opts.targetId ?? opts.target_id ?? opts.entity_id ?? null,
-    old_value: old_value ? maskSensitive(old_value) : null,
-    new_value: new_value ? maskSensitive(new_value) : null,
+    old_value: old_value ? clean(opts.targetType ?? opts.target_type ?? opts.entity_type, opts.action, old_value) : null,
+    new_value: new_value ? clean(opts.targetType ?? opts.target_type ?? opts.entity_type, opts.action, new_value) : null,
     ip_address: opts.ipAddress ?? opts.ip_address ?? null,
     retain_until: await stampRetainUntil(bizId),
   }, options);
@@ -99,8 +103,8 @@ function logAudit(req, opts) {
         action,
         target_type: targetType,
         target_id: targetId,
-        old_value: oldValue ? maskSensitive(oldValue) : null,
-        new_value: newValue ? maskSensitive(newValue) : null,
+        old_value: oldValue ? clean(targetType, action, oldValue) : null,
+        new_value: newValue ? clean(targetType, action, newValue) : null,
         ip_address: req?.ip || req?.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || null,
         // 이 기록을 언제까지 보관하기로 약속했는가 — 기록 시점 플랜 기준(래칫 업의 한쪽 축).
         //   못 읽으면 NULL 이고, NULL 은 보존을 뜻한다. 여기서 예외를 던지지 않는다.
@@ -137,8 +141,8 @@ function createAuditLog(opts = {}) {
         action,
         target_type: targetType,
         target_id: opts.targetId ?? opts.target_id ?? opts.entity_id ?? null,
-        old_value: old_value ? maskSensitive(old_value) : null,
-        new_value: maskSensitive(metadata ? { ...(new_value || {}), ...metadata } : new_value) ?? null,
+        old_value: old_value ? clean(targetType, action, old_value) : null,
+        new_value: clean(targetType, action, metadata ? { ...(new_value || {}), ...metadata } : new_value) ?? null,
         ip_address: opts.ipAddress ?? opts.ip_address ?? null,
         retain_until: await stampRetainUntil(bizId),   // 두 입구가 같은 규칙을 쓴다
       });

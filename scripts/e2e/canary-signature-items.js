@@ -49,7 +49,7 @@ const db = () => { if (!sequelize) ({ sequelize } = require('/opt/planq/dev-back
 async function tokenOf(id) {
   if (!id) return null;
   const r = (await db().query(`SELECT token FROM signature_requests WHERE id=${Number(id)}`))[0][0];
-  return r ? r.token : null;
+  return r ? require('../lib/open-sealed').openSealed('signature_requests.token', r?.token) : null;
 }
 
 const VISIBLE = `(el) => {
@@ -216,7 +216,10 @@ async function run() {
           const html = sh.json?.data?.html || '';
           // 받는 쪽 칸(data-party="them")부터 다음 칸 전까지의 이미지 수
           const imgs = html.split('data-party="them"').slice(1).map((seg) => seg.split('data-party=')[0]).join('').match(/<img/g) || [];
-          const [[row]] = await db().query(`SELECT status, JSON_LENGTH(item_images) n FROM signature_requests WHERE id=${them.id}`);
+          const [[row]] = await db().query(`SELECT status, item_images FROM signature_requests WHERE id=${them.id}`);
+          { const v = typeof row.item_images === 'string' ? row.item_images.replace(/^"|"$/g, '') : row.item_images;   // DB 에는 암호문
+            const o = typeof v === 'string' && v.startsWith('pq1:') ? require('../lib/open-sealed').openSealed('signature_requests.item_images', v) : v;
+            row.n = Object.keys((typeof o === 'string' ? JSON.parse(o) : o) || {}).length; }
           P('③ 제출 → 원장에 서명 2장(그리기·이미지) · 서명본 받는 쪽 칸에 이미지 2장 · 이름·서명일 자리 채움',
             row.status === 'signed' && Number(row.n) === 2 && imgs.length === 2 && /pq-sig-item[^"]*name[^"]*pq-sig-filled|pq-sig-filled[^"]*name/.test(html),
             `status=${row.status} · item_images ${row.n} · 받는 쪽 이미지 ${imgs.length} · 이름 채움=${/스탬프 고객/.test(html)}`);

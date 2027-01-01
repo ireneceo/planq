@@ -202,8 +202,8 @@ function levelClosed(kind, row) {
 async function resolvePostShare(token, settings) {
   try {
     const { Post } = require('../models');
-    const post = await Post.findOne({
-      where: { share_token: token, status: 'published' },
+    const post = await require('../services/sealedAttrs').findByToken(Post, 'share_token', token, {
+      where: { status: 'published' },
       attributes: ['id', 'business_id', 'title', 'content_text', 'content_json', 'category', 'share_expires_at', 'share_password_hash', 'updated_at', 'share_token', 'security_level'],
     });
     if (!post) return null;
@@ -241,8 +241,7 @@ async function resolveSignShare(token, settings) {
     // ★ 이 테이블의 공개 토큰 컬럼명은 `share_token` 이 아니라 `token` 이다.
     //   틀린 컬럼이라 매번 throw → catch 가 삼켜 **서명 공유 링크의 미리보기가 통째로 안 떴다**.
     //   (guard-invariants schemacol 이 첫 실행에서 잡아낸 실결함)
-    const sr = await SignatureRequest.findOne({
-      where: { token },
+    const sr = await require('../services/sealedAttrs').findByToken(SignatureRequest, 'token', token, {
       attributes: ['id', 'business_id', 'entity_type', 'entity_id', 'expires_at', 'status', 'view_otp'],
     });
     // 만료·취소된 서명 요청의 문서 제목이 크롤러에 계속 나가면 안 된다.
@@ -308,14 +307,14 @@ async function resolveTypedShare(type, token, settings) {
   try {
     switch (type) {
       case 'docs': {
-        const r = await M.Document.findOne({ where: { share_token: token }, attributes: ['business_id', 'title', 'share_expires_at', 'share_token', 'security_level'] });
+        const r = await require('../services/sealedAttrs').findByToken(M.Document, 'share_token', token, {  attributes: ['business_id', 'title', 'share_expires_at', 'share_token', 'security_level'] });
         if (r && levelClosed('document', r)) return null;
         if (!r || isShareExpired(r)) return null;
         const { T, pack } = await packFor(r.business_id);
         return pack(r.title, T.doc, null);
       }
       case 'tasks': {
-        const r = await M.Task.findOne({ where: { share_token: token }, attributes: ['business_id', 'title', 'description', 'share_expires_at', 'share_password_hash', 'share_token', 'security_level'] });
+        const r = await require('../services/sealedAttrs').findByToken(M.Task, 'share_token', token, {  attributes: ['business_id', 'title', 'description', 'share_expires_at', 'share_password_hash', 'share_token', 'security_level'] });
         if (!r || isShareExpired(r)) return null;
         if (levelClosed('task', r)) return null;   // 업무 공개 API 는 막는데 미리보기만 제목·설명이 나가던 것(§6.2)
         const { T, pack } = await packFor(r.business_id);
@@ -325,7 +324,7 @@ async function resolveTypedShare(type, token, settings) {
       }
       case 'files': {
         // ★ deleted_at — 휴지통에 간 파일은 공개 API 가 404 인데 미리보기만 이름을 내보내고 있었다(by-token 과 같은 조건).
-        const r = await M.File.findOne({ where: { share_token: token, deleted_at: null }, attributes: ['business_id', 'file_name', 'mime_type', 'storage_provider', 'security_level', 'share_token', 'shared_at', 'share_expires_at', 'share_password_hash', 'deleted_at'] });
+        const r = await require('../services/sealedAttrs').findByToken(M.File, 'share_token', token, { where: { deleted_at: null }, attributes: ['business_id', 'file_name', 'mime_type', 'storage_provider', 'security_level', 'share_token', 'shared_at', 'share_expires_at', 'share_password_hash', 'deleted_at'] });
         if (r && !(await workspaceAlive(r.business_id))) return null;
         if (r && levelClosed('file', r)) return null;
         if (!r || isShareExpired(r)) return null;
@@ -353,7 +352,7 @@ async function resolveTypedShare(type, token, settings) {
         } catch { return null; }
       }
       case 'kb': {
-        const r = await M.KbDocument.findOne({ where: { share_token: token }, attributes: ['business_id', 'title', 'file_name', 'share_expires_at', 'share_password_hash', 'share_token', 'security_level'] });
+        const r = await require('../services/sealedAttrs').findByToken(M.KbDocument, 'share_token', token, {  attributes: ['business_id', 'title', 'file_name', 'share_expires_at', 'share_password_hash', 'share_token', 'security_level'] });
         if (r && levelClosed('kb_document', r)) return null;
         if (!r || isShareExpired(r)) return null;
         const { T, pack } = await packFor(r.business_id);
@@ -363,14 +362,14 @@ async function resolveTypedShare(type, token, settings) {
       case 'kb-bundle': {
         // kb_share_bundles 도 컬럼명이 `token` 이다 (위 SignatureRequest 와 같은 계열 결함).
         //   이 테이블의 만료 컬럼명은 share_expires_at 이 아니라 expires_at 이다.
-        const r = await M.KbShareBundle.findOne({ where: { token }, attributes: ['business_id', 'title', 'expires_at'] });
+        const r = await require('../services/sealedAttrs').findByToken(M.KbShareBundle, 'token', token, {  attributes: ['business_id', 'title', 'expires_at'] });
         if (!r || isShareExpired(r, 'expires_at')) return null;
         const { T, pack } = await packFor(r.business_id);
         return pack(r.title, T.kbBundle, null);
       }
       case 'calendar': {
         // 열림 판정은 공개 일정 라우트와 **같은 함수** — L1/L2 로 좁힌 일정의 제목이 미리보기로 새지 않게.
-        const r = await M.CalendarEvent.findOne({ where: { share_token: token }, attributes: ['business_id', 'title', 'share_token', 'share_expires_at', 'share_password_hash', 'vlevel', 'visibility'] });
+        const r = await require('../services/sealedAttrs').findByToken(M.CalendarEvent, 'share_token', token, {  attributes: ['business_id', 'title', 'share_token', 'share_expires_at', 'share_password_hash', 'vlevel', 'visibility'] });
         if (!r || require('../services/shareOpenable').shareOpenReason('calendar_event', r)) return null;
         if (isShareExpired(r)) return null;
         const { T, pack } = await packFor(r.business_id);
@@ -381,7 +380,7 @@ async function resolveTypedShare(type, token, settings) {
         // ★ 청구서는 **제목·번호까지만.** 금액·계좌·고객명은 어떤 형태로도 여기 실으면 안 된다.
         //   토큰을 받은 사람이 화면에서 전액을 보는 것과, 크롤러 캐시·AI 응답에 금액이 박제되는 것은
         //   다른 문제다. attributes 에 금액 컬럼을 추가하지 말 것.
-        const r = await M.Invoice.findOne({ where: { share_token: token }, attributes: ['business_id', 'title', 'invoice_number', 'share_expires_at'] });
+        const r = await require('../services/sealedAttrs').findByToken(M.Invoice, 'share_token', token, {  attributes: ['business_id', 'title', 'invoice_number', 'share_expires_at'] });
         if (!r || isShareExpired(r)) return null;
         const { T, pack } = await packFor(r.business_id);
         const label = r.title || (r.invoice_number ? T.invoiceNo(r.invoice_number) : T.invoice);
@@ -391,7 +390,7 @@ async function resolveTypedShare(type, token, settings) {
         // App.tsx 에 라우트가 있는데 여기 case 가 없어서 기본 랜딩 OG 로 떨어지고 있었다.
         //   보고서 내용은 싣지 않는다 — 타입 라벨만. 언어만 보고서의 워크스페이스에서(못 찾으면 ko).
         let biz = null;
-        try { const r = M.Report && await M.Report.findOne({ where: { share_token: token }, attributes: ['business_id'] }); biz = r && r.business_id; } catch { biz = null; }
+        try { const r = M.Report && await require('../services/sealedAttrs').findByToken(M.Report, 'share_token', token, {  attributes: ['business_id'] }); biz = r && r.business_id; } catch { biz = null; }
         const { T, pack } = await packFor(biz);
         return pack(null, T.report, T.reportDesc);
       }

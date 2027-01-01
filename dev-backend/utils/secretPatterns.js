@@ -136,7 +136,38 @@
     return { label: label, value: value };
   }
 
-  var api = { MASK: MASK, maskText: maskText, looksSecret: looksSecret, splitSecret: splitSecret };
+  /** 모든 AI 호출의 마지막 문에서 쓰는 가림 — 정확하게(2027-01-01 · D165). { text, masked }
+   *  maskText 는 일부러 넓어(띄어 쓴 숫자 13자리 = 카드, «암호화해서» = 암호+값) 모든 호출에 걸면 날짜·금액·주소가 망가진다.
+   *  여기는 값에 숫자가 든 «라벨+값» · 키 모양 · 룬 통과 카드 · 주민번호만. 주소(://) 안의 글자는 건드리지 않는다(링크가 깨진다).
+   *  put(값) = 그 자리에 넣을 글자(되돌릴 자리표를 만들 때). 없으면 MASK. */
+  function maskPrecise(text, put) {
+    if (!text || typeof text !== 'string') return { text: text, masked: 0 };
+    var n = 0;
+    var slot = function (v) { if (v.indexOf(MASK) === 0 || /^\u27e6S\d+\u27e7/.test(v)) return v; n += 1; return put ? put(v) : MASK; };
+    var inUrl = function (src, at) { return /:\/\/[^\s"'<>()]*$/.test(src.slice(Math.max(0, at - 300), at)); };
+    var out = text;
+    var shapes = keyShapes();
+    for (var i = 0; i < shapes.length; i += 1) {
+      out = out.replace(shapes[i], function (m) { var at = arguments[arguments.length - 2]; var s = arguments[arguments.length - 1]; return inUrl(s, at) ? m : slot(m); });
+    }
+    out = out.replace(residentShape(), function (m) { return slot(m); });
+    out = out.replace(cardShape(), function (m, at, s) {
+      var tail = /[ -]+$/.exec(m); var body = tail ? m.slice(0, -tail[0].length) : m; var d = body.replace(/\D/g, '');
+      return d.length >= 13 && d.length <= 19 && luhnOk(d) && !inUrl(s, at) ? slot(body) + (tail ? tail[0] : '') : m;
+    });
+    // 라벨 + 구분자 + 값. 구분자 없이 붙은 값은 숫자가 있어야 하고, «: =» 뒤 값은 기호·숫자·영문 섞임이면 잡는다. HTML·JSON 따옴표는 남긴다.
+    var re = new RegExp('((?:' + WARN_LABELS + '|\\b(?:otp|access[ _-]?token|refresh[ _-]?token|token|credential)\\b)["\'\\u201d]?(?:\\s*(?:[:=]|은|는|이|가)\\s*|\\s+)["\'\\u201c]?)([^\\s"\'\\u201d<>,]{4,})', 'gi');
+    out = out.replace(re, function (m, label, v, at, s) {
+      if (inUrl(s, at) || /^https?:/i.test(v)) return m;
+      var core = v.replace(/[.)\]}]+$/, '');
+      var ok = /\d/.test(core) || (/[:=]\s*["'\u201c]?$/.test(label) && /^[\x21-\x7e]+$/.test(core) && /[!@#$%^&*?]/.test(core));
+      if (!ok || core.length < 4) return m;
+      return label + slot(core) + v.slice(core.length);
+    });
+    return { text: out, masked: n };
+  }
+
+  var api = { MASK: MASK, maskPrecise: maskPrecise, maskText: maskText, looksSecret: looksSecret, splitSecret: splitSecret };
   if (typeof module === 'object' && module && module.exports) module.exports = api;
   else root.PqSecretPatterns = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

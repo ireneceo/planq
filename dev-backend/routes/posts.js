@@ -1830,8 +1830,8 @@ router.get('/:id/docx', authenticateToken, async (req, res, next) => {
 router.get('/public/:token/pdf', async (req, res, next) => {
   try {
     // ★ 열림 판정은 `services/shareOpenable` — 본문·카드와 **같은 함수**(두 벌이면 갈린다).
-    const post = await Post.findOne({
-      where: { share_token: req.params.token },
+    const post = await require('../services/sealedAttrs').findByToken(Post, 'share_token', req.params.token, {
+      
       include: [{ model: User, as: 'author', attributes: ['id', 'name', 'name_localized'] }],
     });
     if (!post) return errorResponse(res, 'not_found', 404);
@@ -1863,8 +1863,8 @@ router.get('/public/:token', async (req, res, next) => {
   try {
     // ★ status 조건을 where 에서 뺐다 — 열림 판정은 `services/shareOpenable` 한 곳이 한다.
     //   채팅 카드도 같은 함수를 불러 "열어보기" 를 그릴지 정한다. 두 벌이면 갈린다.
-    const post = await Post.findOne({
-      where: { share_token: req.params.token },
+    const post = await require('../services/sealedAttrs').findByToken(Post, 'share_token', req.params.token, {
+      
       include: [
         { model: User, as: 'author', attributes: ['id', 'name', 'name_localized'] },
         { model: Project, attributes: ['id', 'name', 'color'], required: false },
@@ -1955,7 +1955,7 @@ router.get('/public/:token', async (req, res, next) => {
 // 본 endpoint 는 authenticateToken 필요. 비로그인은 호출 안 함 (PublicPostPage 의 useEffect 가 getAccessToken() check).
 router.get('/public/:token/auth-check', authenticateToken, async (req, res, next) => {
   try {
-    const post = await Post.findOne({ where: { share_token: req.params.token } });
+    const post = await require('../services/sealedAttrs').findByToken(Post, 'share_token', req.params.token);
     if (!post) return errorResponse(res, 'not_found', 404);
     const { checkShareExpiry } = require('../services/share_helper');
     if (checkShareExpiry(post, res)) return;
@@ -1975,8 +1975,8 @@ router.get('/public/:token/auth-check', authenticateToken, async (req, res, next
 // post.share_token 검증 + 해당 post 의 attachments 중 하나 → 파일 스트리밍.
 router.get('/public/:token/attachments/:attId/download', async (req, res, next) => {
   try {
-    const post = await Post.findOne({
-      where: { share_token: req.params.token, status: 'published' },
+    const post = await require('../services/sealedAttrs').findByToken(Post, 'share_token', req.params.token, {
+      where: { status: 'published' },
       attributes: ['id', 'share_token', 'share_expires_at', 'share_password_hash', 'status', 'deleted_at', 'security_level'],
     });
     if (!post) return errorResponse(res, 'not_found_or_expired', 404);

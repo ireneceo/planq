@@ -122,6 +122,7 @@ function wantsEnglish(req) {
   return /^en\b/i.test(al);
 }
 
+const sealed = require('../services/sealedAttrs');
 const reported = new Set();
 function localizeBody(req, body) {
   if (!body || typeof body !== 'object' || body.success !== false) return body;
@@ -139,6 +140,15 @@ function localizeBody(req, body) {
 function errorLocaleMiddleware(req, res, next) {
   const orig = res.json.bind(res);
   res.json = (body) => orig(localizeBody(req, body));
+  // 암호문이 응답에 섞였는지(raw SQL 로 잠긴 칸을 읽은 곳) — 결과에서 잡는다. 개발은 500, 운영은 기록(services/sealedAttrs)
+  const send = res.send.bind(res);
+  res.send = (body) => {
+    if (sealed.leaks(body) && sealed.onLeak(`${req.method} ${String(req.originalUrl || '').split('?')[0]}`)) {
+      res.status(500);
+      return send(JSON.stringify({ success: false, message: 'sealed_value_in_response' }));
+    }
+    return send(body);
+  };
   next();
 }
 

@@ -324,7 +324,7 @@ Sequelize.Model.prototype.toJSON = function () {
     if (k.endsWith('_enc')) {
       obj[k.slice(0, -4) + '_set'] = !!obj[k];
       delete obj[k];
-    } else if (SECRET_HASH_KEYS.has(k) || k.endsWith('_otp_hash') || k.endsWith('_encrypted')) {
+    } else if (SECRET_HASH_KEYS.has(k) || k.endsWith('_otp_hash') || k.endsWith('_encrypted') || k.endsWith('_bidx') || k.endsWith('_token_hash')) {
       // 비밀번호·OTP 해시도 같은 자리에서 내린다 — 업무·일정은 행을 통째로 내보내는 곳이 많아
       //   공유 비밀번호 bcrypt 해시가 고객 화면·프로젝트 방송까지 갔다(2026-10-09 보안점검).
       //   해시는 서버 안에서 인스턴스 속성으로만 읽는다(이 함수는 응답 직렬화 전용).
@@ -1334,3 +1334,6 @@ VideoProject.hasMany(VideoVersion, { as: 'versions', foreignKey: 'project_id' })
 VideoVersion.belongsTo(VideoProject, { as: 'project', foreignKey: 'project_id' });
 VideoProject.hasMany(VideoJob, { as: 'jobs', foreignKey: 'project_id' });
 VideoJob.belongsTo(VideoProject, { as: 'project', foreignKey: 'project_id' });
+
+// 예민 칸 잠그기·풀기 — 모델·관계가 다 만들어진 뒤 (docs/PRIVACY_ENCRYPTION_DESIGN.md)
+require('../services/sealedAttrs').install(require('../config/database').sequelize);

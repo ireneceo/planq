@@ -25,7 +25,8 @@ QRecord.init({
   columns: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
   // #460 설문 — 응답 링크 열쇠(쓰기만 되는 열쇠, 문서 공유 링크와 따로). NULL = 꺼짐. 다시 켜면 새 값.
   //   ★ 이 값은 설정 라우트(GET /api/records/:id/survey)에서만 내린다 — 상세·목록 응답에서는 뺀다(stripRecordSecrets).
-  survey_token: { type: DataTypes.STRING(64), allowNull: true, unique: true },
+  survey_token: { type: DataTypes.STRING(255), allowNull: true, unique: true },
+  survey_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   // { title, intro, required:[colId], hidden:[colId], help:{colId:text}, closes_at, max_responses, owner_id }
   survey_settings: { type: DataTypes.JSON, allowNull: true },
   // 워크스페이스 단위 read 정책 — all (모든 멤버) | owner (owner+admin 만)
@@ -46,6 +47,8 @@ QRecord.init({
 }, {
   sequelize, tableName: 'q_records', timestamps: true, underscored: true,
   indexes: [
+    { unique: true, fields: ['survey_token_hash'], name: 'q_records_survey_token_hash_unique' },
+    
     { fields: ['business_id', 'project_id'] },
     { fields: ['business_id', 'category'] },
     { fields: ['business_id', 'vlevel'], name: 'q_records_biz_vlevel' },

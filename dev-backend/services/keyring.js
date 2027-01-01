@@ -22,7 +22,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 
 const PREFIX = 'pq1:';
-const PURPOSES = new Set(['cred', 'vault', 'pii', 'index', 'bio']);
+const PURPOSES = new Set(['cred', 'vault', 'pii', 'index', 'bio', 'link']);
 const IV_LEN = 12;
 const TAG_LEN = 16;
 const DEFAULT_PATH = '/opt/planq/secrets/keyring.json';
@@ -76,8 +76,12 @@ function loadRing() {
 /** 시험·회전 스크립트용 — 열쇠 묶음을 다시 읽게 한다. */
 function _reset() { _ring = null; }
 
+const _derived = new WeakMap();   // 으뜸 열쇠 → { 용도: 열쇠 } — 목록 화면은 한 번에 수백 값을 푼다
 function purposeKey(master, purpose) {
-  return Buffer.from(crypto.hkdfSync('sha256', master, Buffer.from('planq-keyring-v1'), Buffer.from(purpose), 32));
+  let m = _derived.get(master);
+  if (!m) { m = {}; _derived.set(master, m); }
+  if (!m[purpose]) m[purpose] = Buffer.from(crypto.hkdfSync('sha256', master, Buffer.from('planq-keyring-v1'), Buffer.from(purpose), 32));
+  return m[purpose];
 }
 
 function aadOf(purpose, aad) { return Buffer.from(`${purpose}|${aad || ''}`, 'utf8'); }
@@ -132,10 +136,24 @@ function openOrLegacy(v, purpose, aad) {
   return { value: String(v), legacy: true };
 }
 
+// 찾기용 지문 — 열쇠 섞은 해시라 DB 만으로는 전화번호를 하나씩 대 볼 수 없다. 모양 '<열쇠 번호>.<hex 64>'
+function fp(kid, master, value, aad) {
+  return `${kid}.${crypto.createHmac('sha256', purposeKey(master, 'index')).update(`${aad}|${value}`, 'utf8').digest('hex')}`;
+}
+function fingerprint(value, aad) { const r = loadRing(); return fp(r.current, r.keys.get(r.current), value, aad); }
+/** 모든 열쇠 번호의 지문 — 열쇠를 바꾸는 중에도 찾히게 */
+function fingerprints(value, aad) { return [...loadRing().keys].map(([kid, m]) => fp(kid, m, value, aad)); }
+
 function keyIdOf(blob) { const p = parse(blob); return p ? p.kid : null; }
 function currentKeyId() { return loadRing().current; }
 
 // PLANQ_KEYRING_REQUIRED=1 이면 **부팅 때** 읽는다 — 첫 사용 때가 아니라 켜지는 순간 멈춰야 «켜지지 않는다» 가 사실이다(Fable 12-14).
 if (process.env.PLANQ_KEYRING_REQUIRED === '1') loadRing();
 
-module.exports = { seal, open, openOrLegacy, isSealed, keyIdOf, currentKeyId, assertProductionKey, PREFIX, _reset };
+/** Q note(파이썬)에 줄 목소리용 열쇠만 — scripts/qnote-bio-key.js 전용. 으뜸 열쇠는 내보내지 않는다. */
+function bioKeys() {
+  const r = loadRing();
+  return { current: Number(r.current), keys: Object.fromEntries([...r.keys].map(([k, m]) => [k, purposeKey(m, 'bio')])) };
+}
+
+module.exports = { bioKeys, fingerprint, fingerprints, seal, open, openOrLegacy, isSealed, keyIdOf, currentKeyId, assertProductionKey, PREFIX, _reset };

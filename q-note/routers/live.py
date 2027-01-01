@@ -177,7 +177,7 @@ async def _auto_match_speaker(
          ON CONFLICT(speaker_id) DO UPDATE SET
            embedding = excluded.embedding,
            sample_seconds = excluded.sample_seconds''',
-      (speaker_row_id, embedding_to_blob(emb), len(pcm_bytes) / (2 * 16000))
+      (speaker_row_id, embedding_to_blob(emb, 'speaker_embeddings'), len(pcm_bytes) / (2 * 16000))
     )
     if row['name_source'] is not None or row['is_self']:
       await db.commit()

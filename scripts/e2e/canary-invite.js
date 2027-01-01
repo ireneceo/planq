@@ -49,7 +49,8 @@ async function run() {
         await page.setRequestInterception(false).catch(() => {});
         // ①b 로그인 → «회원가입» 링크도 이어 간다
         await page.goto(`${b.BASE}/login?redirect=${enc}`, { waitUntil: 'domcontentloaded' });
-        await b.sleep(1500);
+        await page.waitForSelector('[data-testid="login-register-link"]', { timeout: 15000 }).catch(() => {});   // ① 과 같은 까닭
+        await b.sleep(300);
         const href2 = await page.evaluate(() => document.querySelector('[data-testid="login-register-link"]')?.getAttribute('href') || null);
         P(`${tag} ①b 로그인 화면 «회원가입» 링크에 같은 redirect`, !!href2 && href2.includes(enc), `href=${href2}`);
 

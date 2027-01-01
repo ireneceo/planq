@@ -75,7 +75,7 @@ function bodyHasImage(bodies, name) {
 async function resolveDoc(p) {
   const { Post, SignatureRequest } = require('../models');
   if (p.k === KIND.post) {
-    const post = await Post.findOne({ where: { share_token: p.t } });
+    const post = await require('./sealedAttrs').findByToken(Post, 'share_token', p.t);
     if (!post) return null;
     // 열림 판정은 공개 문서 라우트와 **같은 함수**(services/shareOpenable).
     if (require('./shareOpenable').shareOpenReason('post', post)) return null;

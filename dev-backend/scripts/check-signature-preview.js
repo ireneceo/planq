@@ -57,7 +57,7 @@ const spot = (slot, party, item) => ({ type: 'signatureField', attrs: { slot, pa
       (await call(owner.token, 'POST', '/posts/999999999/signature-preview', { signers: [] })).s].join() === '403,401,404');
     const sent = await call(owner.token, 'POST', `/posts/${id}/signatures`, { signers: S('홍길동'), kind: 'sign', note: '검토 부탁', expires_in_days: 7, send_chat: false });
     const them = sent.d.signatures.find((x) => x.party === 'them');
-    const tok = (await q('SELECT token FROM signature_requests WHERE id=?', [them.id]))[0].token;
+    const tok = require('../../scripts/lib/open-sealed').openSealed('signature_requests.token', (await q('SELECT token FROM signature_requests WHERE id=?', [them.id]))[0].token);
     const pub = await call(null, 'GET', `/sign/${tok}`);
     T('미리보기 문서 = 보낸 뒤 실제 받는 화면', !!pub.d.entity.signed_html && pub.d.entity.signed_html === named.d.html, `${named.d.html.length}자`);
     T('보낸 뒤 다시 미리봐도 같음(칸이 겹치지 않음)', (await pv('홍길동')).d.html === named.d.html);

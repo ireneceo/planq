@@ -121,7 +121,7 @@ function workspaceAliveParam(sources) {
       const t = String(token || '').trim();
       if (!t) return next();
       for (const [Model, col] of sources) {
-        const row = await Model.findOne({ where: { [col]: t }, attributes: ['business_id'] });
+        const row = await require('./sealedAttrs').findByToken(Model, col, t, { attributes: ['business_id'] });
         if (!row) continue;
         if (!row.business_id) return next();
         const { Business } = require('../models');

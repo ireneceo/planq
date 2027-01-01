@@ -34,9 +34,12 @@ function labelFor(action: string, t: TFunction): string {
   }
 }
 
-function detailOf(h: HistoryEntry): string | null {
+// 전화·메모 같은 예민한 값은 서버가 기록에 남기지 않는다 — 무엇이 바뀌었는지만 보인다
+const HIDDEN = '[sealed]';
+
+function detailOf(h: HistoryEntry, t: TFunction): string | null {
   if (h.action === 'client.updated' && h.old_value && h.new_value) {
-    return Object.keys(h.new_value).map((k) => `${k}: "${String(h.old_value?.[k] ?? '')}" → "${String(h.new_value?.[k] ?? '')}"`).join(', ');
+    return Object.keys(h.new_value).map((k) => (h.old_value?.[k] === HIDDEN || h.new_value?.[k] === HIDDEN) ? `${k}: ${t('history.valueHidden')}` : `${k}: "${String(h.old_value?.[k] ?? '')}" → "${String(h.new_value?.[k] ?? '')}"`).join(', ');
   }
   if (h.action === 'project.client_added' || h.action === 'project.client_removed') {
     const v = (h.new_value || h.old_value) as { project_name?: string } | null;
@@ -83,7 +86,7 @@ export default function ClientAuditHistory({ businessId, clientId }: { businessI
               : (
                 <List>
                   {rows.map((h) => {
-                    const d = detailOf(h);
+                    const d = detailOf(h, t);
                     return (
                       <Item key={h.id}>
                         <Head><strong>{h.User?.name ? <PersonName userId={h.User.id} name={h.User.name} /> : '—'}</strong><Ev>{labelFor(h.action, t)}</Ev></Head>

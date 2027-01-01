@@ -21,7 +21,7 @@ PayrollPerson.init({
   bank_name: { type: DataTypes.STRING(60), allowNull: true },
   bank_account_enc: { type: DataTypes.TEXT, allowNull: true },
   status: { type: DataTypes.ENUM('active', 'left'), allowNull: false, defaultValue: 'active' },
-  note: { type: DataTypes.STRING(500), allowNull: true },
+  note: { type: DataTypes.TEXT, allowNull: true },
   created_by: { type: DataTypes.INTEGER, allowNull: true },
 }, { sequelize, tableName: 'payroll_people', timestamps: true, underscored: true });
 

@@ -162,7 +162,8 @@
     "projectRemoved": "프로젝트 연결 해제",
     "createdManaged": "직접 관리로 등록",
     "registeredManaged": "문의 → 직접 관리 고객",
-    "reinvited": "초대 재발송"
+    "reinvited": "초대 재발송",
+    "valueHidden": "바뀜(내용은 남기지 않음)"
   },
   "invitePending": {
     "title": "초대 수락 대기 중",

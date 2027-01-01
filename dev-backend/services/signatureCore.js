@@ -12,7 +12,7 @@ const { errorResponse } = require('../middleware/errorHandler');
 
 async function loadByToken(token) {
   if (!token || typeof token !== 'string' || token.length !== 64) return null;
-  return await SignatureRequest.findOne({ where: { token } });
+  return require('./sealedAttrs').findByToken(SignatureRequest, 'token', token);
 }
 
 // 운영 #239 — 확인(confirm) 공개 액션용 limiter. 서명 OTP 와 같은 키(token+IP)·같은 창.

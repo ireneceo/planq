@@ -8,6 +8,7 @@
 //                 'encryption'  services/encryption.js (용도 cred · 추가 인증 값 '') — 옛 형식 암호문도 읽는다
 //                 'credField'   services/credentialFields (용도 cred · 추가 인증 값 '<table>.<column>') — 옛 평문 행도 읽는다
 //                 'cells'       services/secretCells (용도 vault) — JSON 안 «비밀» 칸만
+//                 'attr'        services/sealedAttrs (모델 getter/setter · 추가 인증 값 '<table>.<column>') — group 의 단계는 config/sealStage
 //                 'msgSecret'   services/chatSecret (용도 vault · AAD 에 워크스페이스·대화·메시지) — 채팅 비밀값
 //       hash  = 되돌릴 수 없는 해시
 //       plain = 평문. S1a·S2 인데 plain 이면 `phase`(몇 단계에서 바꾸나)와 `why` 필수 — 가드가 그 수를 늘지 못하게 막는다.
@@ -19,7 +20,51 @@ const enc = (grade, how, extra = {}) => ({ grade, store: 'enc', how, ...extra })
 const hash = (why) => ({ grade: 'S1b', store: 'hash', why });
 const plain = (grade, why, extra = {}) => ({ grade, store: 'plain', why, ...extra });
 
+// 예민 칸(D165) — 급여·서명·연락처·초대 링크. index = 찾기용 지문 칸, norm = 지문 만들기 전 다듬기, audit = 감사 기록에서 값을 가릴 대상
+const pay = (kind = 'money', extra = {}) => enc('S2', 'attr', { group: 'money', purpose: 'pii', kind, ...extra });
+const person = (group, maxLen, extra = {}) => enc('S3', 'attr', { group, purpose: 'pii', kind: 'text', maxLen, ...extra });
+const invite = (index) => enc('S1b', 'attr', { group: 'invite', purpose: 'link', kind: 'text', maxLen: 120, index });
+
+const shareCols = ['calendar_events.share_token', 'document_shares.share_token', 'documents.share_token', 'email_threads.share_token', 'file_folders.share_token', 'files.share_token', 'invoices.share_token', 'kb_documents.share_token', 'kb_share_bundles.token', 'name_cards.public_token', 'posts.share_token', 'q_records.survey_token', 'quotes.share_token', 'report_shares.token', 'reports.share_token', 'survey_recipients.token', 'tasks.share_token', 'export_jobs.download_token'];
+
 const COLUMNS = {
+  // ── 공유 링크 열쇠(4단계) — 초대 링크와 같은 방식, 묶음만 따로 ──
+  ...Object.fromEntries(shareCols.map((k) => [k, enc('S1b', 'attr', { group: 'share', purpose: 'link', kind: 'text', maxLen: 120, index: `${k.split('.')[1]}_hash` })])),
+  ...Object.fromEntries(shareCols.map((k) => [`${k}_hash`, hash('공유 링크 찾기용 지문(열쇠 섞음)')])),
+  // 아무도 안 쓰는 옛 칸 — 값은 비웠고 다음다음 배포에서 칸을 지운다(models/User.js 주석)
+  'users.refresh_token': plain('S1b', '옛 칸 — 값은 비움, 칸은 다음다음 배포에서 지움', { phase: 1.5 }),
+  'users.reset_token': plain('S1b', '옛 칸 — 값은 비움, 칸은 다음다음 배포에서 지움', { phase: 1.5 }),
+  // ── 급여·시급 ──
+  'business_members.hourly_rate': pay(), 'business_members.monthly_salary': pay(),
+  'contract_pay_lines.amount': pay(),
+  'payroll_entries.gross_total': pay(), 'payroll_entries.taxable_total': pay(), 'payroll_entries.nontaxable_total': pay(),
+  'payroll_entries.deduction_total': pay(), 'payroll_entries.net_total': pay(),
+  'payroll_entries.statement_warnings': pay('json'), 'payroll_entries.note': pay('text', { maxLen: 500 }),
+  'payroll_entry_lines.draft_amount': pay(), 'payroll_entry_lines.statement_amount': pay(), 'payroll_entry_lines.final_amount': pay(),
+  'payroll_runs.gross_total': pay(), 'payroll_runs.deduction_total': pay(), 'payroll_runs.net_total': pay(),
+  'payroll_runs.totals_by_currency': pay('json'), 'payroll_runs.statement_extract_json': pay('json'),
+  'payroll_people.note': pay('text', { maxLen: 500 }), 'employment_contracts.note': pay('text', { maxLen: 500 }),
+  // ── 서명 이미지 ──
+  'signature_requests.signature_image_b64': enc('S2', 'attr', { group: 'sign', purpose: 'pii', kind: 'text' }),
+  'signature_requests.item_images': enc('S2', 'attr', { group: 'sign', purpose: 'pii', kind: 'json' }),
+  'documents.signature_data': enc('S2', 'attr', { group: 'sign', purpose: 'pii', kind: 'json' }),
+  // ── 고객·담당자 연락처 ──
+  'clients.phone': person('client', 40, { index: 'phone_bidx', norm: 'digits' }),
+  'clients.billing_contact_phone': person('client', 40),
+  'clients.notes': person('client', undefined),
+  'client_contacts.mobile': person('client', 40, { index: 'mobile_bidx', norm: 'digits' }),
+  'client_contacts.phone': person('client', 40, { index: 'phone_bidx', norm: 'digits' }),
+  'client_contacts.address': person('client', 300), 'client_contacts.memo': person('client', 500),
+  // ── 그 밖의 사람 전화 · 저장한 명함 ──
+  'users.phone': person('people', 20), 'workspace_inquiries.phone': person('people', 40), 'contact_inquiries.from_phone': person('people', 50),
+  'messenger_contacts.phone_e164': person('people', 20),
+  'saved_name_cards.snapshot': person('people', undefined, { kind: 'json' }), 'saved_name_cards.memo': person('people', 500),
+  // ── 초대·서명 링크 열쇠 — 지문으로 찾고, 다시 보내기·복사용 원문은 암호문으로 ──
+  'business_members.invite_token': invite('invite_token_hash'), 'clients.invite_token': invite('invite_token_hash'),
+  'project_clients.invite_token': invite('invite_token_hash'), 'signature_requests.token': invite('link_token_hash'),
+  ...Object.fromEntries(['business_members.invite_token_hash', 'clients.invite_token_hash', 'project_clients.invite_token_hash', 'signature_requests.link_token_hash']
+    .map((k) => [k, hash('초대·서명 링크 찾기용 지문(열쇠 섞음)')])),
+
   // ── S1a 외부 서비스 연결값 ──
   'email_accounts.imap_password_encrypted': enc('S1a', 'encryption'),
   'email_accounts.smtp_password_encrypted': enc('S1a', 'encryption'),
@@ -57,9 +102,6 @@ const COLUMNS = {
   // ── S2 개인 돈 ──
   'payroll_people.bank_account_enc': enc('S2', 'encryption'),
   'payments.refund_account_enc': enc('S2', 'encryption'),
-  'business_members.monthly_salary': plain('S2', '급여 → 시간당 원가 계산 경로가 읽는다', { phase: 3 }),
-  'signature_requests.signature_image_b64': plain('S2', '서명 이미지 — 서명 완료 문서·PDF 가 그린다', { phase: 3 }),
-  'documents.signature_data': plain('S2', '서명 이미지 — 문서 서명', { phase: 3 }),
 
   // ── S1b 해시 ──
   'users.password_hash': hash('bcrypt 12'),
@@ -89,13 +131,6 @@ const COLUMNS = {
   'cue_agent_launchers.pair_code_hash': hash('Cue 연결 프로그램 짝 코드 — 사람 화면에 한 번만 평문 · 10분'),
 
   // ── S1b 인데 아직 평문 — 주소에 들어가는 링크 열쇠(4단계: 해시 + 다시 보여줄 것만 암호화) ──
-  ...Object.fromEntries([
-    'business_members.invite_token', 'clients.invite_token', 'project_clients.invite_token',
-    'calendar_events.share_token', 'document_shares.share_token', 'documents.share_token', 'email_threads.share_token',
-    'file_folders.share_token', 'files.share_token', 'invoices.share_token', 'kb_documents.share_token', 'kb_share_bundles.token',
-    'name_cards.public_token', 'posts.share_token', 'q_records.survey_token', 'quotes.share_token', 'report_shares.token',
-    'reports.share_token', 'signature_requests.token', 'survey_recipients.token', 'tasks.share_token', 'export_jobs.download_token',
-  ].map((k) => [k, plain('S1b', '공개 링크 열쇠 — 주소로 찾는다', { phase: 4 })])),
   'signature_requests.view_otp': plain('S3', '켜짐/꺼짐 표시(불리언) — 비밀값 아님'),
 
   // ── 비밀이 아닌데 이름에 걸리는 칸 ──

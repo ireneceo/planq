@@ -103,7 +103,7 @@ async function run() {
       if (W.w === 390) sentEmail = email;
 
       // ④ 공개 응답 화면(개인 링크) — 각 폭에서 그 폭으로 보낸 사람의 링크
-      const tok = dbq(`SELECT r.token FROM survey_recipients r JOIN survey_issues i ON i.id=r.issue_id WHERE i.q_record_id=${Number(rid)} AND r.email='${email}'`)[0]?.token;
+      const tok = require('../lib/open-sealed').openSealed('survey_recipients.token', dbq(`SELECT r.token FROM survey_recipients r JOIN survey_issues i ON i.id=r.issue_id WHERE i.q_record_id=${Number(rid)} AND r.email='${email}'`)[0]?.token);
       const pub = await browser.createBrowserContext();
       const pp = await pub.newPage();
       await pp.setViewport({ width: W.w, height: W.h, isMobile: !!W.mobile, hasTouch: !!W.mobile });

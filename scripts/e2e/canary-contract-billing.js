@@ -73,7 +73,7 @@ async function run() {
     await api(`/posts/${ids.sign}/billing-terms`, { method: 'PUT', headers: H, body: JSON.stringify(TERMS) });
     const ss = (await api(`/posts/${ids.sign}/signatures`, { method: 'POST', headers: H, body: JSON.stringify({ signers: [{ slot: 1, party: 'us', user_id: me, email: '' }, { slot: 2, party: 'them', email: 'canary-billing@example.com', name: '카나리 고객' }], kind: 'sign', expires_in_days: 3 }) })).json?.data?.signatures || [];
     const them = ss.find((s) => s.party === 'them');
-    if (them) ids.token = (await sql('SELECT token FROM signature_requests WHERE id=?', [them.id]))[0]?.token;
+    if (them) ids.token = require('../lib/open-sealed').openSealed('signature_requests.token', (await sql('SELECT token FROM signature_requests WHERE id=?', [them.id]))[0]?.token);
   } catch (e) { P('픽스처', false, e.message); }
   await new Promise((r) => setTimeout(r, 2000));
   const inv = ids.done ? (await sql('SELECT invoice_id FROM post_billing_terms WHERE post_id=?', [ids.done]))[0]?.invoice_id : null;

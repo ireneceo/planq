@@ -169,8 +169,8 @@ router.delete('/:id/share', authenticateToken, async (req, res, next) => {
 router.get('/public/by-token/:token', async (req, res, next) => {
   try {
     // N+44 — share_expires_at WHERE 제거. 만료 토큰 410 + share_expired 통일 응답.
-    const file = await File.findOne({
-      where: { share_token: req.params.token, deleted_at: null },
+    const file = await require('../services/sealedAttrs').findByToken(File, 'share_token', req.params.token, {
+      where: { deleted_at: null },
       include: [
         { model: User, as: 'uploader', attributes: ['id', 'name'], required: false },
         { model: Business, attributes: ['id', 'name', 'brand_name'], required: false },
@@ -220,7 +220,7 @@ router.get('/public/by-token/:token', async (req, res, next) => {
 router.get('/public/by-token/:token/auth-check', authenticateToken, async (req, res, next) => {
   try {
     // N+44 — 410 통일
-    const file = await File.findOne({ where: { share_token: req.params.token, deleted_at: null } });
+    const file = await require('../services/sealedAttrs').findByToken(File, 'share_token', req.params.token, { where: { deleted_at: null }, });
     if (!file) return errorResponse(res, 'not_found', 404);
     const { checkShareExpiry } = require('../services/share_helper');
     if (checkShareExpiry(file, res)) return;
@@ -238,7 +238,7 @@ router.get('/public/by-token/:token/auth-check', authenticateToken, async (req, 
 router.get('/public/by-token/:token/download', async (req, res, next) => {
   try {
     // N+44 — 410 통일
-    const file = await File.findOne({ where: { share_token: req.params.token, deleted_at: null } });
+    const file = await require('../services/sealedAttrs').findByToken(File, 'share_token', req.params.token, { where: { deleted_at: null }, });
     if (!file) return errorResponse(res, 'not_found', 404);
     const { verifyShareSub, checkShareExpiry } = require('../services/share_helper');
     if (checkShareExpiry(file, res)) return;
@@ -347,7 +347,7 @@ router.get('/public-image/:storedName', async (req, res, next) => {
 // ⚠️ 라우트 순서 중요: /:businessId/:id/download 보다 앞에 와야 path 매치 우선됨.
 router.get('/public/:token/download', async (req, res, next) => {
   try {
-    const file = await File.findOne({ where: { share_token: req.params.token, deleted_at: null } });
+    const file = await require('../services/sealedAttrs').findByToken(File, 'share_token', req.params.token, { where: { deleted_at: null }, });
     if (!file) return errorResponse(res, 'invalid_token', 404);
     if (file.share_expires_at && new Date(file.share_expires_at) < new Date()) {
       return errorResponse(res, 'link_expired', 410);

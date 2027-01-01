@@ -8,6 +8,7 @@ const cfg = require('../agent_oauth/config');
 const { byName } = require('./registry');
 const { AgentError, err, envelope } = require('./errors');
 const store = require('../ephemeralStore');
+const secretMask = require('../secretMask');
 const grants = require('../agent_oauth/grants');
 const { linkWorkspaceUrls } = require('./linkWorkspace');
 
@@ -96,7 +97,19 @@ async function proposeTool(p, name, rawArgs) {
   }
 }
 
+/** 실행 입구 — 외부 AI 앱에 주는 결과에서 비밀번호·키를 가린다(D165). 앱 안 Cue·서버 실행은 AI 로 나가는 문(llm·agentClient)이 가린다. */
 async function runTool(p0, name, rawArgs, opts = {}) {
+  const tool = byName.get(name);
+  // 가려진 글을 통째로 되쓰면 원문의 진짜 값이 «[비밀값 가림]» 으로 지워진다 — 저장하지 않고 거절한다
+  if (tool && tool.write && secretMask.hasMask(rawArgs)) {
+    return envelope(err('VALIDATION_ERROR', 'masked_secret_in_input', { hint: `The text contains ${secretMask.MASK}, a placeholder for a password or key that PlanQ hid. Saving it would erase the real value. Nothing was saved. Send only the part you want to add (append), or ask the user to edit that part in PlanQ.` }));
+  }
+  const out = await runToolRaw(p0, name, rawArgs, opts);
+  const external = !!p0 && p0.provider !== 'cue' && !p0.serverRun;
+  return external && out && out.ok === true ? secretMask.maskDeep(out) : out;
+}
+
+async function runToolRaw(p0, name, rawArgs, opts = {}) {
   let p = p0;
   // 사람 확인 면제는 **앱 안 Cue 에만** — 카드를 누른 것이 확인이다. 외부 AI 앱은 언제나 확인 토큰 2단계.
   let humanConfirmed = !!opts.humanConfirmed && p && p.provider === 'cue';

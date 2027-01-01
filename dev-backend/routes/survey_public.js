@@ -99,7 +99,7 @@ router.post('/:token/responses', // audit-exempt: 응답 1건 원장은 q_record
         if (ctx.recipient) {
           const [n] = await SurveyRecipient.update(
             { status: 'responded', responded_at: new Date() },
-            { where: { id: ctx.recipient.id, responded_at: null, token: req.params.token }, transaction: t },
+            { where: { id: ctx.recipient.id, responded_at: null, token_hash: require('../services/sealedAttrs').tokenCandidates('survey_recipients.token', req.params.token) }, transaction: t },
           );
           if (n !== 1) throw new survey.SurveyError('already_responded', 410);
         }

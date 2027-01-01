@@ -49,4 +49,48 @@ function maskNotice(masked) {
     + ' 그 값을 추측하거나 되묻지 말고, 필요하면 사용자에게 안전한 곳(Q info 의 비밀 항목)에 두라고 안내하세요.';
 }
 
-module.exports = { maskSecrets, maskAll, maskNotice, MASK };
+// ── 모든 AI 호출의 마지막 문 (2027-01-01 · D165) ───────────────────────────
+//   services/llm.js(OpenAI 전부) · services/cueAgent/agentClient.js(Anthropic) · services/agent/execute.js(외부 AI 앱 응답)
+const { maskPrecise } = require('../utils/secretPatterns');
+const SLOT_RE = /\u27e6S(\d+)\u27e7/g;
+
+/** 결과가 같은 사람에게 그대로 돌아가는 일(번역·고쳐 쓰기)은 자리표로 보냈다가 되돌린다 — 안 그러면 번역문에서 값이 사라진다. */
+const RESTORE_PURPOSES = new Set(['translation', 'translation_long', 'doc_edit']);
+
+/** chat 메시지 배열을 가린다 — { messages, masked, restore(글) }. 모든 역할(지시문·도구 결과 포함). */
+function maskMessages(messages, { restore = false } = {}) {
+  const values = []; let masked = 0;
+  const put = restore ? (v) => { let i = values.indexOf(v); if (i < 0) { values.push(v); i = values.length - 1; } return `\u27e6S${i + 1}\u27e7`; } : undefined;
+  const one = (t) => { const r = maskPrecise(t, put); masked += r.masked; return r.text; };
+  const out = (messages || []).map((m) => {
+    if (typeof m.content === 'string') return { ...m, content: one(m.content) };
+    if (Array.isArray(m.content)) return { ...m, content: m.content.map((p) => (p && p.type === 'text' ? { ...p, text: one(p.text) } : p)) };
+    return m;
+  });
+  if (masked) {
+    const note = restore
+      ? '\n> ※ \u27e6S1\u27e7 처럼 생긴 표시는 가려 둔 값의 자리다. 글자 하나 바꾸지 말고 같은 자리에 그대로 둔다.'
+      : maskNotice(masked);
+    const i = out.findIndex((m) => m.role === 'system' && typeof m.content === 'string');
+    if (i >= 0) out[i] = { ...out[i], content: out[i].content + note }; else out.unshift({ role: 'system', content: note.trim() });
+  }
+  return { messages: out, masked, restore: (t) => (values.length && typeof t === 'string' ? t.replace(SLOT_RE, (m, i) => (values[i - 1] !== undefined ? values[i - 1] : m)) : t), values };
+}
+
+/** JSON 답을 되돌릴 때 — 값의 따옴표·역슬래시가 JSON 을 깨지 않게 */
+function restoreJson(text, values) {
+  return typeof text === 'string' ? text.replace(SLOT_RE, (m, i) => (values[i - 1] !== undefined ? JSON.stringify(values[i - 1]).slice(1, -1) : m)) : text;
+}
+
+/** 외부 AI 앱에 주는 결과 — 글자 값만. 번호·주소·다음 쪽 표시는 그대로 둔다. */
+const KEEP_KEY = /(^|_)(id|ids|url|link|href|cursor|version|at|date)$/i;
+function maskDeep(v, key = '') {
+  if (typeof v === 'string') return KEEP_KEY.test(key) ? v : maskPrecise(v).text;
+  if (Array.isArray(v)) return v.map((x) => maskDeep(x, key));
+  if (v && typeof v === 'object' && !(v instanceof Date)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, maskDeep(x, k)]));
+  return v;
+}
+/** 가린 글을 그대로 되써서 원문의 값을 지우는 것을 막는다 — 쓰기 인자에 가림 표시가 있나 */
+const hasMask = (v) => (typeof v === 'string' ? v.includes(MASK) : !!v && typeof v === 'object' && Object.values(v).some(hasMask));
+
+module.exports = { maskPrecise, maskMessages, restoreJson, maskDeep, hasMask, RESTORE_PURPOSES, maskSecrets, maskAll, maskNotice, MASK };

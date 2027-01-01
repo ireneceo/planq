@@ -31,7 +31,8 @@ NameCard.init({
   accent_color: { type: DataTypes.STRING(7), allowNull: true },
   has_photo: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   photo_ver: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
-  public_token: { type: DataTypes.STRING(32), allowNull: false, unique: true },
+  public_token: { type: DataTypes.STRING(255), allowNull: false, unique: true },
+  public_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   is_public: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
   sort_order: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
 }, {
@@ -39,7 +40,9 @@ NameCard.init({
   tableName: 'name_cards',
   timestamps: true,
   underscored: true,
-  indexes: [{ fields: ['user_id', 'sort_order'] }],
+  indexes: [
+    { unique: true, fields: ['public_token_hash'], name: 'name_cards_public_token_hash_unique' },
+    { fields: ['user_id', 'sort_order'] }],
 });
 
 module.exports = NameCard;

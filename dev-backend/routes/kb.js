@@ -1460,8 +1460,8 @@ router.put('/kb-documents/:id/security-level', authenticateToken, async (req, re
 router.get('/kb-documents/public/by-token/:token', async (req, res, next) => {
   try {
     // N+44 — 410 통일
-    const doc = await KbDocument.findOne({
-      where: { share_token: req.params.token },
+    const doc = await require('../services/sealedAttrs').findByToken(KbDocument, 'share_token', req.params.token, {
+      
       include: [
         { model: User, as: 'uploader', attributes: ['id', 'name'], required: false },
         { model: Business, attributes: ['id', 'name', 'brand_name'], required: false },
@@ -1513,8 +1513,8 @@ router.get('/kb-documents/public/by-token/:token', async (req, res, next) => {
 // PDF 다운로드 (익명 — share_token). 문서(post) PDF 템플릿 재사용 (KB body 는 HTML 문자열).
 router.get('/kb-documents/public/by-token/:token/pdf', async (req, res, next) => {
   try {
-    const doc = await KbDocument.findOne({
-      where: { share_token: req.params.token },
+    const doc = await require('../services/sealedAttrs').findByToken(KbDocument, 'share_token', req.params.token, {
+      
       include: [
         { model: User, as: 'uploader', attributes: ['id', 'name'], required: false },
         { model: Business, attributes: ['id', 'name', 'brand_name', 'legal_name'], required: false },
@@ -1556,7 +1556,7 @@ router.get('/kb-documents/public/by-token/:token/pdf', async (req, res, next) =>
 router.get('/kb-documents/public/by-token/:token/auth-check', authenticateToken, async (req, res, next) => {
   try {
     // N+44 — 410 통일
-    const doc = await KbDocument.findOne({ where: { share_token: req.params.token } });
+    const doc = await require('../services/sealedAttrs').findByToken(KbDocument, 'share_token', req.params.token);
     if (!doc) return errorResponse(res, 'not_found', 404);
     const { checkShareExpiry } = require('../services/share_helper');
     if (checkShareExpiry(doc, res)) return;
@@ -1661,7 +1661,7 @@ const BUNDLE_OPEN_WHERE = {
 // GET 공개 번들 뷰 — 인증 없음, token 기반. category 는 live 조회.
 router.get('/kb-bundle/public/by-token/:token', async (req, res, next) => {
   try {
-    const bundle = await KbShareBundle.findOne({ where: { token: req.params.token } });
+    const bundle = await require('../services/sealedAttrs').findByToken(KbShareBundle, 'token', req.params.token);
     if (!bundle) return errorResponse(res, 'not_found', 404);
     if (bundle.expires_at && new Date(bundle.expires_at) < new Date()) {
       return res.status(410).json({ success: false, code: 'share_expired', message: 'This share link has expired.', expired_at: bundle.expires_at });

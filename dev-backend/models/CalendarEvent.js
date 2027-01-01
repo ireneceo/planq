@@ -93,7 +93,8 @@ CalendarEvent.init({
   },
   created_by: { type: DataTypes.INTEGER, allowNull: false },
   // 공유 링크 (사이클 N+4 — 통합 공유 시스템)
-  share_token: { type: DataTypes.STRING(64), allowNull: true },
+  share_token: { type: DataTypes.STRING(255), allowNull: true },
+  share_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   shared_at: { type: DataTypes.DATE, allowNull: true },
   share_password_hash: { type: DataTypes.STRING(255), allowNull: true },
   share_expires_at: { type: DataTypes.DATE, allowNull: true },
@@ -124,6 +125,8 @@ CalendarEvent.init({
   timestamps: true,
   underscored: true,
   indexes: [
+    { unique: true, fields: ['share_token_hash'], name: 'calendar_events_share_token_hash_unique' },
+    
     { fields: ['business_id', 'start_at'] },
     { fields: ['business_id', 'project_id'] },
     { fields: ['created_by'] },

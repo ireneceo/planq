@@ -41,7 +41,7 @@ async function issuerScopeFor(folder, userId) {
 async function resolveFolderShare(token) {
   const t = String(token || '').trim();
   if (!t) return { reason: 'missing' };
-  const folder = await FileFolder.findOne({ where: { share_token: t } });
+  const folder = await require('./sealedAttrs').findByToken(FileFolder, 'share_token', t);
   if (!folder) return { reason: 'missing' };
   if (folder.share_expires_at && new Date(folder.share_expires_at) < new Date()) return { reason: 'expired', folder };
   const issuerScope = await issuerScopeFor(folder, folder.shared_by);

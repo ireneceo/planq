@@ -1568,7 +1568,7 @@ function defineSecretTests() {
       const send = await http('POST', `${BACKEND}/api/surveys/${rid}/issues`, { headers: H, body: { emails: ['health-survey@example.org'] }, expectStatus: 201 });
       const issueId = send.data && send.data.issue && send.data.issue.id;
       if (!issueId) throw new Error(`회차를 만들지 못했다(${JSON.stringify(send).slice(0, 160)}) — 열쇠가 없으면 "안 샌다" 를 증명할 수 없다`);
-      const out = q(`SELECT token FROM survey_recipients WHERE issue_id=${Number(issueId)}`);
+      const out = q(`SELECT token FROM survey_recipients WHERE issue_id=${Number(issueId)}`).replace(/pq1:[^"\s]+/g, (v) => require('./lib/open-sealed').openSealed('survey_recipients.token', v));   // DB 에는 암호문
       const tok = (JSON.parse((out.match(/OUT=(.*)/) || [])[1] || '[]')[0] || {}).token;
       if (!tok) throw new Error('개인 열쇠를 DB 에서 못 읽었다 — 검사 준비 실패');
       // 응답 1건(응답 줄이 생겨야 «줄에 실리는가» 를 잴 수 있다)

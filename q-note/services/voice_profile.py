@@ -100,7 +100,7 @@ async def load_profiles(db, user_ids: list[int]) -> dict[int, list[np.ndarray]]:
   )
   out: dict[int, list[np.ndarray]] = {}
   for row in await cur.fetchall():
-    out.setdefault(int(row[0]), []).append(blob_to_embedding(row[1]))
+    out.setdefault(int(row[0]), []).append(blob_to_embedding(row[1], 'voice_fingerprints'))
   return out
 
 
@@ -225,7 +225,7 @@ async def name_speakers_after_meeting(session_id: int) -> dict:
       still = await (await db.execute('SELECT name_source FROM speakers WHERE id = ?', (sid,))).fetchone()
       if not still or still[0] is not None:
         continue
-      person = decide_speaker(blob_to_embedding(blob), cands)
+      person = decide_speaker(blob_to_embedding(blob, 'speaker_embeddings'), cands)
       if person:
         tid = await apply_person(db, session_id, sid, person)
         named.append((sid, tid, person))
@@ -303,7 +303,7 @@ async def embed_upload_speakers(session_id: int, path: str) -> dict:
       await db.execute(
         '''INSERT INTO speaker_embeddings (speaker_id, embedding, sample_seconds) VALUES (?, ?, ?)
            ON CONFLICT(speaker_id) DO UPDATE SET embedding = excluded.embedding, sample_seconds = excluded.sample_seconds''',
-        (sid, embedding_to_blob(emb), len(pcm) / 32000))
+        (sid, embedding_to_blob(emb, 'speaker_embeddings'), len(pcm) / 32000))
       await db.commit()
     made += 1
   if not made:

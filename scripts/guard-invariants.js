@@ -1830,6 +1830,12 @@ function checkAdCopyGuard() {
   report('adcopy', `검색광고 문구 = plans.js·글자 수 (${n}개)`, bad.length === 0, bad);
 }
 
+// sealed — 암호화한 예민 칸을 우회해 찾거나 raw SQL 로 읽는 코드 (2027-01-01). 본문은 scripts/lib/guard-sealed.js
+function checkSealedGuard() {
+  const { bad, n } = require('./lib/guard-sealed').checkSealed(ROOT);
+  report('sealed', `예민 칸은 정해진 문으로만 찾고 읽는다 (파일 ${n}개)`, bad.length === 0, bad);
+}
+
 // landingtype — 공개 페이지 글자 크기는 components/Landing/landingType.ts 한 곳 (2026-12-30). 본문은 scripts/lib/guard-landing-type.js
 function checkLandingTypeGuard() {
   const { bad, n } = require('./lib/guard-landing-type').checkLandingType(ROOT);
@@ -5052,6 +5058,7 @@ const CATEGORIES = {
   plancopy: checkPlanCopyGuard,
   adcopy: checkAdCopyGuard,
   aiowner: checkAiOwnerGuard,
+  sealed: checkSealedGuard,
   landingtype: checkLandingTypeGuard,
   spalink: checkSpaLink,
   applinks: checkAppLinks,

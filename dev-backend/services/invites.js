@@ -30,7 +30,7 @@ const { tr } = require('./notifyCopy');
 async function resolveInviteToken(token) {
   if (!token) return null;
   // 1) 프로젝트 고객 초대
-  const pc = await ProjectClient.findOne({ where: { invite_token: token } });
+  const pc = await require('./sealedAttrs').findByToken(ProjectClient, 'invite_token', token);
   if (pc) {
     const project = await Project.findByPk(pc.project_id, {
       include: [{ model: Business, attributes: ['id', 'brand_name', 'name', 'deleted_at'] }],
@@ -57,7 +57,7 @@ async function resolveInviteToken(token) {
     };
   }
   // 2) 워크스페이스 고객 초대
-  const client = await Client.findOne({ where: { invite_token: token } });
+  const client = await require('./sealedAttrs').findByToken(Client, 'invite_token', token);
   if (client) {
     if (!(await isBizAlive(client.business_id)) || client.status === 'archived') return null;   // 보관된 고객 — 위와 같음
     const biz = await Business.findByPk(client.business_id, { attributes: ['id', 'brand_name', 'name'] });
@@ -78,7 +78,7 @@ async function resolveInviteToken(token) {
     };
   }
   // 3) 워크스페이스 멤버 초대
-  const bm = await BusinessMember.findOne({ where: { invite_token: token } });
+  const bm = await require('./sealedAttrs').findByToken(BusinessMember, 'invite_token', token);
   if (bm) {
     if (!(await isBizAlive(bm.business_id))) return null;
     const biz = await Business.findByPk(bm.business_id, { attributes: ['id', 'brand_name', 'name'] });

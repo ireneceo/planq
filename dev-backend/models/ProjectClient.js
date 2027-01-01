@@ -10,7 +10,8 @@ ProjectClient.init({
   contact_user_id: { type: DataTypes.INTEGER, allowNull: true },
   contact_name: { type: DataTypes.STRING(100), allowNull: true },
   contact_email: { type: DataTypes.STRING(255), allowNull: true },
-  invite_token: { type: DataTypes.STRING(100), allowNull: true },
+  invite_token: { type: DataTypes.STRING(255), allowNull: true },
+  invite_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   invite_token_used_at: { type: DataTypes.DATE, allowNull: true },
   invited_at: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   invited_by: { type: DataTypes.INTEGER, allowNull: true },

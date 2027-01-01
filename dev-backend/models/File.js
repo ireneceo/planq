@@ -118,9 +118,10 @@ File.init({
   // 공유 링크 — 통합 공유 시스템 (Task/KbDocument/CalendarEvent 와 일관)
   // 사이클 N+61 — column-level unique 제거. indexes 배열 명시 (sync 누적 차단)
   share_token: {
-    type: DataTypes.STRING(64),
+    type: DataTypes.STRING(255),
     allowNull: true,
   },
+  share_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   shared_at: {
     type: DataTypes.DATE,
     allowNull: true
@@ -219,6 +220,8 @@ File.init({
   timestamps: true,
   underscored: true,
   indexes: [
+    { unique: true, fields: ['share_token_hash'], name: 'files_share_token_hash_unique' },
+    
     { fields: ['business_id', 'project_id'] },
     { fields: ['business_id', 'content_hash'] },
     { unique: true, fields: ['share_token'], name: 'files_share_token_unique' },

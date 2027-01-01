@@ -5,7 +5,8 @@
 //   node scripts/seal-secrets.js --apply        # 옛 형식·평문 → pq1(현재 열쇠)   (미리보기: --apply 없이 --plan)
 //   node scripts/seal-secrets.js --rotate       # 옛 열쇠 번호의 pq1 → 현재 열쇠로 다시 잠금(열쇠 파일에 옛 열쇠가 있어야 한다)
 //   node scripts/seal-secrets.js --revert       # 되돌리기(코드 롤백 전에) — credField·비밀 칸은 평문으로, encryption 칸은 옛 형식으로
-//   --table <이름>                               # 한 표만
+//   --table <이름> · --group <묶음>               # 한 표만 · 예민 칸 한 묶음만(config/sealStage)
+//   --apply --index-only                         # 예민 칸의 찾기용 지문만 채운다(값은 그대로 — read 단계 배포)
 //
 // ★ 운영: 점검은 언제든. --apply·--rotate·--revert 는 쓰기다 — 먼저 백업, 배포 슬롯/Irene 지시로만.
 // ★ 열쇠 바꾸기 순서(열쇠 묶음은 프로세스마다 기억된다 — 순서를 어기면 도는 서버가 새 번호를 못 푼다):
@@ -26,6 +27,8 @@ const argv = process.argv.slice(2);
 const MODE = argv.includes('--apply') ? 'apply' : argv.includes('--rotate') ? 'rotate' : argv.includes('--revert') ? 'revert'
   : argv.includes('--plan') ? 'plan' : 'check';
 const ONLY = (() => { const i = argv.indexOf('--table'); return i >= 0 ? argv[i + 1] : null; })();
+const GROUP = (() => { const i = argv.indexOf('--group'); return i >= 0 ? argv[i + 1] : null; })();
+const INDEX_ONLY = argv.includes('--index-only');
 const WRITE = MODE === 'apply' || MODE === 'rotate' || MODE === 'revert';
 
 function legacyKey() {
@@ -113,10 +116,47 @@ function judgeCells(values, columns, kind, aad) {   // 자리에 안 묶인 옛 
     if (e.store !== 'enc') continue;
     const [table, col] = key.split('.');
     if (ONLY && table !== ONLY) continue;
+    if ((GROUP && e.group !== GROUP) || (INDEX_ONLY && !e.index)) continue;
     if (!have.has(key)) { console.log(`- ${key}: DB 에 칸 없음(건너뜀)`); continue; }
     const c = { sealed: 0, sealedOld: 0, legacy: 0, plain: 0, fail: 0, written: 0 };
 
-    if (e.how === 'msgSecret') {
+    if (e.how === 'attr') {
+      // 예민 칸(services/sealedAttrs) — 읽기 단계(read)의 평문은 정상이라 따로 센다. 지문이 있어야 할 칸은 지문도 잰다.
+      const A = require('../services/sealedAttrs');
+      const ent = { ...e, key };
+      const early = require('../config/sealStage').stageOf(e.group) === 'read';
+      if (MODE === 'apply' && early && !INDEX_ONLY) { console.log(`- ${key}: 아직 read 단계라 잠그지 않음(지문은 --index-only)`); continue; }
+      const json = e.kind === 'json';
+      let lastId = 0; let noIndex = 0;
+      for (;;) {   // 서명 이미지는 한 줄이 수백 KB — 나눠 읽는다
+        const [rows] = await sequelize.query(`SELECT id, \`${col}\` v${e.index ? `, \`${e.index}\` ix` : ''} FROM \`${table}\` WHERE id > :lastId AND \`${col}\` IS NOT NULL${json ? '' : ` AND \`${col}\` <> ''`} ORDER BY id LIMIT 200`, { replacements: { lastId } });
+        if (!rows.length) break;
+        lastId = rows[rows.length - 1].id;
+        for (const row of rows) {
+          const sealedNow = keyring.isSealed(row.v);
+          let plain;
+          try { plain = sealedNow ? A.openValue(row.v, ent) : row.v; } catch (err) { c.fail += 1; fails.push(`${key}#${row.id}(${err.message})`); continue; }
+          const old = sealedNow && keyring.keyIdOf(row.v) !== keyring.currentKeyId();
+          if (sealedNow) c[old ? 'sealedOld' : 'sealed'] += 1; else if (early) c.waiting = (c.waiting || 0) + 1; else c.plain += 1;
+          const ix = e.index ? A.indexValue(plain, ent) : null;
+          const ixBad = e.index && (row.ix || null) !== ix;
+          if (ixBad) noIndex += 1;
+          let next;
+          if (MODE === 'apply' && !INDEX_ONLY && !sealedNow) next = A.sealValue(plain, ent, true);
+          if (MODE === 'rotate' && old) next = A.sealValue(plain, ent, true);
+          if (MODE === 'revert' && sealedNow) next = plain;
+          const fixIx = ixBad && (MODE === 'apply' || MODE === 'rotate');
+          if (next === undefined && !fixIx) continue;
+          const set = []; const rep = { id: row.id, old: json ? JSON.stringify(row.v) : row.v };
+          if (next !== undefined) { set.push(`\`${col}\` = ${json ? 'CAST(:v AS JSON)' : ':v'}`); rep.v = json ? JSON.stringify(next) : next; }
+          if (fixIx) { set.push(`\`${e.index}\` = :ix`); rep.ix = ix; }
+          const [, meta] = await sequelize.query(`UPDATE \`${table}\` SET ${set.join(', ')} WHERE id = :id AND \`${col}\` = ${json ? 'CAST(:old AS JSON)' : ':old'}`, { replacements: rep });
+          if (affected(meta)) { c.written += 1; if (fixIx) noIndex -= 1; } else c.skipped = (c.skipped || 0) + 1;
+        }
+      }
+      total.noIndex = (total.noIndex || 0) + noIndex; total.waiting = (total.waiting || 0) + (c.waiting || 0);
+      if (c.waiting || noIndex) console.log(`- ${key}: 아직 평문(read 단계) ${c.waiting || 0} · 지문 빠짐 ${noIndex}`);
+    } else if (e.how === 'msgSecret') {
       // 채팅 비밀값(services/chatSecret) — 처음부터 pq1(vault). 평문 행은 있을 수 없다 → 세기만, 회전·되돌리기만 쓴다.
       const chatSecret = require('../services/chatSecret');
       const [rows] = await sequelize.query(`SELECT id, business_id biz, conversation_id conv, message_id msg, \`${col}\` v FROM \`${table}\` WHERE \`${col}\` IS NOT NULL`);
@@ -163,15 +203,15 @@ function judgeCells(values, columns, kind, aad) {   // 자리에 안 묶인 옛 
         }
       }
     }
-    for (const k of Object.keys(total)) total[k] += c[k];
+    for (const k of Object.keys(c)) if (k in total && k !== 'waiting') total[k] += c[k];
     const n = c.sealed + c.sealedOld + c.legacy + c.plain + c.fail;
     if (n || c.written) console.log(`- ${key}: pq1 ${c.sealed} · 옛 열쇠 pq1 ${c.sealedOld} · 옛 형식 ${c.legacy} · 평문 ${c.plain} · 못 풂 ${c.fail}${WRITE ? ` · 고침 ${c.written}` : ''}${c.skipped ? ` · 그사이 바뀌어 건너뜀 ${c.skipped}(다시 돌릴 것)` : ''}`);
   }
 
   console.log(`\n합계 pq1 ${total.sealed} · 옛 열쇠 pq1 ${total.sealedOld} · 옛 형식 ${total.legacy} · 평문 ${total.plain} · 못 풂 ${total.fail}${WRITE ? ` · 고침 ${total.written}` : ''}`);
   if (fails.length) console.log('⛔ 못 푼 값:', fails.slice(0, 30).join(', '));
-  const bad = MODE === 'check' ? (total.plain + total.legacy + total.fail) : total.fail;
-  if (MODE === 'check') console.log(bad ? '⛔ 암호화되지 않은 값이 있음 (--apply 로 옮긴다)' : '✅ 기준표의 암호화 칸이 모두 pq1');
+  const bad = MODE === 'check' ? (total.plain + total.legacy + total.fail + (total.noIndex || 0)) : total.fail;
+  if (MODE === 'check') console.log(bad ? '⛔ 암호화되지 않은 값이 있음 (--apply 로 옮긴다)' : total.waiting ? `✅ 이상 없음 — 아직 잠그기 전(read 단계) 평문 ${total.waiting}` : '✅ 기준표의 암호화 칸이 모두 pq1');
   await sequelize.close();
   process.exit(bad ? 1 : 0);
 })().catch(async (e) => { console.error(e); try { await sequelize.close(); } catch { /* */ } process.exit(2); });

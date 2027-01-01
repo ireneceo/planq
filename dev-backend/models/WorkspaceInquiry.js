@@ -21,7 +21,7 @@ WorkspaceInquiry.init({
   via: { type: DataTypes.ENUM('public_page', 'entry_link'), allowNull: false },
   name: { type: DataTypes.STRING(100), allowNull: false },
   email: { type: DataTypes.STRING(200), allowNull: false },
-  phone: { type: DataTypes.STRING(40), allowNull: true },
+  phone: { type: DataTypes.STRING(255), allowNull: true },
   company: { type: DataTypes.STRING(200), allowNull: true },
   message: { type: DataTypes.TEXT, allowNull: false },
   service_id: { type: DataTypes.STRING(24), allowNull: true },

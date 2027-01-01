@@ -626,7 +626,8 @@ async function listConsults(businessId, opts = {}) {
   }
   if (q) {
     const like = { [Op.like]: `%${String(q).replace(/[\\%_]/g, (m) => `\\${m}`)}%` };
-    and.push({ [Op.or]: [{ display_name: like }, { company_name: like }, { phone: like }, { invite_email: like }] });
+    and.push({ [Op.or]: [{ display_name: like }, { company_name: like }, { invite_email: like },
+      { id: { [Op.in]: await require('./clientPhone').idsByPhoneFragment(businessId, q) } }] });
   }
   const rows = await Client.findAll({
     where,

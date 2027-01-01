@@ -67,7 +67,7 @@ async function resolveSurveyToken(token) {
   if (t.length < 16 || t.length > 64 || !/^[A-Za-z0-9_-]+$/.test(t)) throw new SurveyError('not_found', 404);
 
   let recipient = null; let issue = null; let record = null;
-  const rc = await SurveyRecipient.findOne({ where: { token: t } });
+  const rc = await require('./sealedAttrs').findByToken(SurveyRecipient, 'token', t);
   if (rc && rc.token === t) {
     // 회차가 «보냄» 이 아니면(확인 대기·건너뜀·만료 — Phase 2) 열쇠가 있어도 닫혀 있다
     issue = await SurveyIssue.findByPk(rc.issue_id);
@@ -76,7 +76,7 @@ async function resolveSurveyToken(token) {
     if (!record || record.business_id !== rc.business_id) throw new SurveyError('not_found', 404);
     recipient = rc;
   } else {
-    record = await QRecord.findOne({ where: { survey_token: t } });
+    record = await require('./sealedAttrs').findByToken(QRecord, 'survey_token', t);
     // 컬럼 collation 이 대소문자를 안 가려 변형 열쇠도 찾힌다 — 정확히 같을 때만(레이트리밋 버킷이 갈라지지 않게, Fable 비차단 a)
     if (!record || record.survey_token !== t) throw new SurveyError('not_found', 404);
   }

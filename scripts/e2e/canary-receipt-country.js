@@ -97,7 +97,7 @@ async function run() {
 
       // ④ 공개 화면 · 상세 — 해외 → 국내(대조군)
       const pf = await pub('public-overseas'); push(`④ ${key} 해외 고객 — 증빙 신청 없음`, /나라 시험 청구/.test(pf) && !/현금영수증/.test(pf), pf.slice(0, 80));
-      await go(`/bills?tab=invoices&invoice=${inv.id}`); await page.waitForFunction(() => /발송 이메일/.test(document.body.innerText), { timeout: 20000 }).catch(() => null); await b.sleep(500); const df = await body(); await shot('detail-overseas');
+      await go(`/bills?tab=invoices&invoice=${inv.id}`); await page.waitForFunction(() => /발송 이메일/.test(document.body.innerText) && /일본/.test(document.body.innerText), { timeout: 20000 }).catch(() => null); await b.sleep(500); const df = await body(); await shot('detail-overseas');
       push(`④ ${key} 상세 — 나라가 보이고 증빙 칸 없음`, /일본/.test(df) && !/발행 대상 아님/.test(df), '');
       await cl.update({ country: 'KR' });
       

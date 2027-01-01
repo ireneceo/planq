@@ -186,7 +186,7 @@ async function resolvePublicCard(token) {
   const t = String(token || '');
   if (!TOKEN_RE.test(t)) return null;
   const { NameCard, User } = require('../models');
-  const card = await NameCard.findOne({ where: { public_token: t } });
+  const card = await require('./sealedAttrs').findByToken(NameCard, 'public_token', t);
   if (!card) return null;
   const owner = await User.findByPk(card.user_id, { attributes: OWNER_ATTRS });
   return closedReason(card, owner) ? null : card;

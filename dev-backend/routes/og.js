@@ -119,8 +119,8 @@ router.get('/public/posts/:token', async (req, res, next) => {
     const { Post } = require('../models');
     const token = String(req.params.token || '').slice(0, 100);
     if (!token) return sendHtml(res, null, next);
-    const p = await Post.findOne({
-      where: { share_token: token },
+    const p = await require('../services/sealedAttrs').findByToken(Post, 'share_token', token, {
+      
       attributes: ['id', 'title', 'share_token'],
     });
     if (!p) return sendHtml(res, null, next);
@@ -138,8 +138,8 @@ router.get('/public/docs/:token', async (req, res, next) => {
     const { Document } = require('../models');
     const token = String(req.params.token || '').slice(0, 100);
     if (!token) return sendHtml(res, null, next);
-    const d = await Document.findOne({
-      where: { share_token: token },
+    const d = await require('../services/sealedAttrs').findByToken(Document, 'share_token', token, {
+      
       attributes: ['id', 'title', 'share_token'],
     });
     if (!d) return sendHtml(res, null, next);

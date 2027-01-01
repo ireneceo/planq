@@ -15,7 +15,7 @@ SavedNameCard.init({
   snapshot: { type: DataTypes.JSON, allowNull: false },
   source_updated_at: { type: DataTypes.DATE, allowNull: true },
   has_photo: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
-  memo: { type: DataTypes.STRING(500), allowNull: true },
+  memo: { type: DataTypes.TEXT, allowNull: true },
 }, {
   sequelize,
   tableName: 'saved_name_cards',

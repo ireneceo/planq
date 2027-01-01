@@ -185,14 +185,8 @@ async function clientIdByContactEmails(businessId, addresses) {
 
 /** 중복 판정 보조 — 전화(휴대폰·전화) 숫자가 같은 담당자의 고객 id. 여럿이면 null */
 async function clientIdByContactPhone(businessId, phone) {
-  const d = digits(phone);
-  if (d.length < 8) return null;
-  const { ClientContact } = require('../models');
-  const rows = await ClientContact.findAll({
-    where: { business_id: businessId, [Op.or]: [{ mobile: { [Op.ne]: null } }, { phone: { [Op.ne]: null } }] },
-    attributes: ['client_id', 'mobile', 'phone'], raw: true, limit: 5000,
-  });
-  const ids = [...new Set(rows.filter((r) => digits(r.mobile) === d || digits(r.phone) === d).map((r) => Number(r.client_id)))];
+  if (digits(phone).length < 8) return null;
+  const ids = await require('./clientPhone').clientIdsByContactPhone(businessId, phone);
   return ids.length === 1 ? ids[0] : null;
 }
 

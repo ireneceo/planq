@@ -829,8 +829,8 @@ router.get('/documents/:id/revisions', authenticateToken, async (req, res, next)
 // ============================================
 router.get('/public/:token', async (req, res, next) => {
   try {
-    const doc = await Document.findOne({
-      where: { share_token: req.params.token, archived_at: null },
+    const doc = await require('../services/sealedAttrs').findByToken(Document, 'share_token', req.params.token, {
+      where: { archived_at: null },
       include: [{ model: DocumentTemplate, attributes: ['id', 'name', 'mode', 'schema_json'] }],
     });
     if (!doc) return errorResponse(res, 'not_found', 404);
@@ -881,7 +881,7 @@ router.get('/public/:token', async (req, res, next) => {
 // GET /api/docs/public/:token/pdf — 공유 링크로 받은 사람 PDF 다운로드 (인증 없음)
 router.get('/public/:token/pdf', async (req, res, next) => {
   try {
-    const doc = await Document.findOne({ where: { share_token: req.params.token, archived_at: null } });
+    const doc = await require('../services/sealedAttrs').findByToken(Document, 'share_token', req.params.token, { where: { archived_at: null }, });
     if (!doc) return errorResponse(res, 'not_found', 404);
     if (doc.share_expires_at && new Date(doc.share_expires_at) < new Date()) {
       return res.status(410).json({ success: false, code: 'share_expired', message: 'This share link has expired.' });

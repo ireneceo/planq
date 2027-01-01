@@ -2880,8 +2880,8 @@ router.delete('/:id/share', authenticateToken, async (req, res, next) => {
 router.get('/public/by-token/:token', async (req, res, next) => {
   try {
     // N+44 — share_expires_at WHERE 조건 제거. 만료된 token 도 일단 가져와서 410 + share_expired 응답 통일.
-    const task = await Task.findOne({
-      where: { share_token: req.params.token, security_level: 'general' },   // 보안등급이 일반이 아니면 링크로 안 열린다(토큰이 남아 있어도 — 문서 공개 첨부와 같은 선)
+    const task = await require('../services/sealedAttrs').findByToken(Task, 'share_token', req.params.token, {
+      where: { security_level: 'general' },   // 보안등급이 일반이 아니면 링크로 안 열린다(토큰이 남아 있어도 — 문서 공개 첨부와 같은 선)
       include: [
         { model: User, as: 'assignee', attributes: ['id', 'name'], required: false },
         { model: User, as: 'creator', attributes: ['id', 'name'], required: false },
@@ -2932,7 +2932,7 @@ router.get('/public/by-token/:token', async (req, res, next) => {
 router.get('/public/by-token/:token/auth-check', authenticateToken, async (req, res, next) => {
   try {
     // N+44 — 410 통일 패턴
-    const task = await Task.findOne({ where: { share_token: req.params.token } });
+    const task = await require('../services/sealedAttrs').findByToken(Task, 'share_token', req.params.token);
     if (!task) return errorResponse(res, 'not_found', 404);
     const { checkShareExpiry } = require('../services/share_helper');
     if (checkShareExpiry(task, res)) return;
@@ -2953,8 +2953,8 @@ router.get('/public/by-token/:token/auth-check', authenticateToken, async (req, 
 // ============================================
 router.get('/public/by-token/:token/attachments/:attId/download', async (req, res, next) => {
   try {
-    const task = await Task.findOne({
-      where: { share_token: req.params.token, security_level: 'general' },   // 보안등급이 일반이 아니면 링크로 안 열린다(토큰이 남아 있어도 — 문서 공개 첨부와 같은 선)
+    const task = await require('../services/sealedAttrs').findByToken(Task, 'share_token', req.params.token, {
+      where: { security_level: 'general' },   // 보안등급이 일반이 아니면 링크로 안 열린다(토큰이 남아 있어도 — 문서 공개 첨부와 같은 선)
       attributes: ['id', 'business_id', 'share_token', 'share_expires_at', 'share_password_hash'],
     });
     if (!task) return errorResponse(res, 'not_found', 404);

@@ -10,7 +10,8 @@ class KbShareBundle extends Model {}
 KbShareBundle.init({
   id: { type: DataTypes.BIGINT, primaryKey: true, autoIncrement: true },
   business_id: { type: DataTypes.BIGINT, allowNull: false },
-  token: { type: DataTypes.STRING(64), allowNull: false, unique: true },
+  token: { type: DataTypes.STRING(255), allowNull: false, unique: true },
+  token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   kind: { type: DataTypes.ENUM('selection', 'category'), allowNull: false },
   doc_ids: { type: DataTypes.JSON, allowNull: true },        // kind='selection'
   category: { type: DataTypes.STRING(80), allowNull: true }, // kind='category'
@@ -21,6 +22,7 @@ KbShareBundle.init({
 }, {
   sequelize,
   tableName: 'kb_share_bundles',
+  indexes: [{ unique: true, fields: ['token_hash'], name: 'kb_share_bundles_token_hash_unique' }],
   timestamps: true,
   underscored: true,
 });

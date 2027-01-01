@@ -69,7 +69,8 @@ EmailThread.init({
   vlevel: { type: DataTypes.ENUM('L1', 'L2', 'L3', 'L4'), allowNull: true, defaultValue: 'L3' },
   target_member_ids: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
   // 공유
-  share_token: { type: DataTypes.STRING(64), allowNull: true },
+  share_token: { type: DataTypes.STRING(255), allowNull: true },
+  share_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   shared_at: { type: DataTypes.DATE, allowNull: true },
   share_expires_at: { type: DataTypes.DATE, allowNull: true },
   // 업체 스팸함에서 가져온 스레드면 'provider'. 사용자가 받은편지함에서 스팸 표시한 것은 NULL.
@@ -83,6 +84,8 @@ EmailThread.init({
 }, {
   sequelize, tableName: 'email_threads', timestamps: true, underscored: true,
   indexes: [
+    { unique: true, fields: ['share_token_hash'], name: 'email_threads_share_token_hash_unique' },
+    
     { fields: ['business_id', 'status', 'last_message_at'], name: 'email_threads_biz_status_time' },
     { fields: ['business_id', 'reply_needed', 'last_message_at'], name: 'email_threads_biz_reply' },
     { fields: ['business_id', 'triage', 'last_message_at'], name: 'email_threads_biz_triage' },

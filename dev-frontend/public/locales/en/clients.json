@@ -162,7 +162,8 @@
     "projectRemoved": "Project unlinked",
     "createdManaged": "Added as managed",
     "registeredManaged": "Inquiry → managed client",
-    "reinvited": "Invite resent"
+    "reinvited": "Invite resent",
+    "valueHidden": "changed (value not kept)"
   },
   "invitePending": {
     "title": "Invitation pending",

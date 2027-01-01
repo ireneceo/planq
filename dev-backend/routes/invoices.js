@@ -108,8 +108,8 @@ const { taxMarksOf, issuerIssueView, publicIssueView, receiptTimingLockOf, issue
 // GET /api/invoices/public/:token — 익명 청구서 조회 (계좌 + 분할 + 발신/고객 + 알림 상태)
 router.get('/public/:token', optionalAuth, async (req, res, next) => {
   try {
-    const invoice = await Invoice.findOne({
-      where: { share_token: req.params.token },
+    const invoice = await require('../services/sealedAttrs').findByToken(Invoice, 'share_token', req.params.token, {
+      
       include: [
         { model: InvoiceItem, as: 'items' },
         { model: InvoiceInstallment, as: 'installments', separate: true, order: [['installment_no', 'ASC']] },
@@ -282,7 +282,7 @@ router.get('/public/:token', optionalAuth, async (req, res, next) => {
 // 인증 = share_token (공개 청구서와 동일). kind=tax|cash, installId 있으면 회차별.
 router.get('/public/:token/receipt-file', async (req, res, next) => {
   try {
-    const invoice = await Invoice.findOne({ where: { share_token: req.params.token } });
+    const invoice = await require('../services/sealedAttrs').findByToken(Invoice, 'share_token', req.params.token);
     if (!invoice || invoice.status === 'draft' || invoice.status === 'canceled') {
       return errorResponse(res, 'not_found', 404);
     }
@@ -345,7 +345,7 @@ async function notifyOwnerPaymentNotified(invoice, { label, payerName, ioApp }) 
 // body: { installment_id?, payer_name?, payer_memo? }
 router.post('/public/:token/notify-paid', async (req, res, next) => { // audit-exempt: 고객 입금 통보는 bill_events(payment_notified) 가 원장 — 확정은 mark-paid 가 기록
   try {
-    const invoice = await Invoice.findOne({ where: { share_token: req.params.token } });
+    const invoice = await require('../services/sealedAttrs').findByToken(Invoice, 'share_token', req.params.token);
     if (!invoice) return errorResponse(res, 'not_found', 404);
     if (invoice.status === 'draft' || invoice.status === 'canceled' || invoice.status === 'paid') {
       return errorResponse(res, 'not_available', 400);
@@ -432,7 +432,7 @@ const publicStripeLimiter = rateLimit({
 });
 router.post('/public/:token/stripe-checkout', publicStripeLimiter, async (req, res, next) => { // audit-exempt: 세션 시작은 bill_events(stripe_checkout_started) 가 원장 — 확정은 webhook 이 기록
   try {
-    const invoice = await Invoice.findOne({ where: { share_token: req.params.token } });
+    const invoice = await require('../services/sealedAttrs').findByToken(Invoice, 'share_token', req.params.token);
     if (!invoice) return errorResponse(res, 'not_found', 404);
     if (invoice.status === 'draft' || invoice.status === 'canceled' || invoice.status === 'paid') {
       return errorResponse(res, 'not_available', 400);
@@ -516,7 +516,7 @@ const publicReceiptLimiter = rateLimit({
 });
 router.post('/public/:token/receipt-request', publicReceiptLimiter, async (req, res, next) => {
   try {
-    const invoice = await Invoice.findOne({ where: { share_token: req.params.token } });
+    const invoice = await require('../services/sealedAttrs').findByToken(Invoice, 'share_token', req.params.token);
     if (!invoice) return errorResponse(res, 'not_found', 404);
     if (invoice.status === 'draft' || invoice.status === 'canceled') {
       return errorResponse(res, 'not_available', 400);
@@ -644,7 +644,7 @@ router.post('/public/:token/receipt-request', publicReceiptLimiter, async (req, 
 // /:businessId 매칭보다 먼저
 router.get('/public/:token/pdf', async (req, res, next) => {
   try {
-    const inv = await Invoice.findOne({ where: { share_token: req.params.token } });
+    const inv = await require('../services/sealedAttrs').findByToken(Invoice, 'share_token', req.params.token);
     if (!inv) return errorResponse(res, 'not_found', 404);
     {
       const { shareOpenReason } = require('../services/shareOpenable');
@@ -670,7 +670,7 @@ router.get('/public/:token/pdf', async (req, res, next) => {
 //   «찾을 수 없음» 이었다. 화면(utils/workspaceLink.openAppLink)이 먼저 그 워크스페이스로 전환하고 연다. 다른 auth-check 도 같다.
 router.get('/public/:token/auth-check', authenticateToken, async (req, res, next) => {
   try {
-    const invoice = await Invoice.findOne({ where: { share_token: req.params.token } });
+    const invoice = await require('../services/sealedAttrs').findByToken(Invoice, 'share_token', req.params.token);
     if (!invoice) return errorResponse(res, 'not_found', 404);
     const { checkShareExpiry } = require('../services/share_helper');
     if (checkShareExpiry(invoice, res)) return;

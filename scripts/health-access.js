@@ -584,7 +584,7 @@ const cases = {
     assert(inv.user, '초대 모드 가입 사용자가 없다');
     assert(inv.delta === 0, `초대 모드 가입이 워크스페이스를 ${inv.delta}개 만들었다`);
     assert(inv.target === `/invite/${tok}`, `착지 ${inv.target}`);
-    const bm = await M.BusinessMember.findOne({ where: { invite_token: tok } });
+    const bm = await require('/opt/planq/dev-backend/services/sealedAttrs').findByToken(M.BusinessMember, 'invite_token', tok);
     assert(bm && bm.user_id === inv.user.id, '초대 멤버십에 새 사용자가 안 붙었다');
     const u = await M.User.findByPk(inv.user.id);
     assert(u.active_business_id === Y.biz.id, `active ${u.active_business_id} (기대 ${Y.biz.id})`);

@@ -20,7 +20,8 @@ Post.init({
   visibility: { type: DataTypes.ENUM('internal', 'public'), allowNull: false, defaultValue: 'internal' },
   is_pinned: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   view_count: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
-  share_token: { type: DataTypes.STRING(64), allowNull: true },
+  share_token: { type: DataTypes.STRING(255), allowNull: true },
+  share_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   shared_at: { type: DataTypes.DATE, allowNull: true },
   // N+43 — share_token 만료. NULL = 무제한 (legacy). 만료된 token 은 공개 endpoint 가 410 응답 + 친절한 만료 페이지.
   // 철회 (revoke) 는 share_token = NULL 로 통일 (File 패턴, 별도 컬럼 불필요).
@@ -101,6 +102,8 @@ Post.init({
   paranoid: true,
   deletedAt: 'deleted_at',
   indexes: [
+    { unique: true, fields: ['share_token_hash'], name: 'posts_share_token_hash_unique' },
+    
     { fields: ['business_id', 'project_id', 'created_at'] },
     { fields: ['business_id', 'is_pinned'] },
     { fields: ['business_id', 'conversation_id'] },

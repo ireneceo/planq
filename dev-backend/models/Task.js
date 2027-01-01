@@ -285,7 +285,8 @@ Task.init({
   },
   // 공유 링크 (사이클 N+4 — 통합 공유 시스템)
   // share_token NOT NULL 이면 /public/tasks/:token 미리보기 가능. NULL 이면 공유 비활성.
-  share_token: { type: DataTypes.STRING(64), allowNull: true },
+  share_token: { type: DataTypes.STRING(255), allowNull: true },
+  share_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   shared_at: { type: DataTypes.DATE, allowNull: true },
   share_password_hash: { type: DataTypes.STRING(255), allowNull: true },
   share_expires_at: { type: DataTypes.DATE, allowNull: true },
@@ -321,6 +322,8 @@ Task.init({
   timestamps: true,
   underscored: true,
   indexes: [
+    { unique: true, fields: ['share_token_hash'], name: 'tasks_share_token_hash_unique' },
+    
     { unique: true, fields: ['share_token'], name: 'tasks_share_token_unique' },
     { fields: ['reminder_minutes', 'reminder_sent_at', 'due_date'], name: 'idx_tasks_reminder' },
   ],

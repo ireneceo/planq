@@ -40,7 +40,8 @@ Document.init({
   quote_id: { type: DataTypes.BIGINT, allowNull: true, references: { model: 'quotes', key: 'id' } },
   invoice_id: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'invoices', key: 'id' } },
   // 공유
-  share_token: { type: DataTypes.STRING(64), allowNull: true },
+  share_token: { type: DataTypes.STRING(255), allowNull: true },
+  share_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   shared_at: { type: DataTypes.DATE, allowNull: true },
   // N+43 — share_token 만료. NULL = 무제한. 만료 시 공개 endpoint 410 + 친절한 만료 페이지. revoke = share_token=NULL.
   share_expires_at: { type: DataTypes.DATE, allowNull: true },
@@ -70,6 +71,8 @@ Document.init({
   timestamps: true,
   underscored: true,
   indexes: [
+    { unique: true, fields: ['share_token_hash'], name: 'documents_share_token_hash_unique' },
+    
     { fields: ['business_id', 'kind', 'status'] },
     { fields: ['client_id'] },
     { fields: ['project_id'] },

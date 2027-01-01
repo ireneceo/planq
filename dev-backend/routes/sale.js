@@ -69,7 +69,8 @@ router.get('/:businessId/clients', ...readChain, async (req, res, next) => {
     if (q) {
       const like = { [Op.like]: `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%` };
       and.push({ [Op.or]: [
-        { display_name: like }, { company_name: like }, { phone: like }, { invite_email: like },
+        { display_name: like }, { company_name: like }, { invite_email: like },
+        { id: { [Op.in]: await require('../services/clientPhone').idsByPhoneFragment(businessId, q) } },   // 전화는 암호화 칸
       ] });
     }
 

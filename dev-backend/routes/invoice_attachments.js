@@ -166,7 +166,7 @@ router.get('/public/:token/attachments/:attId/download', publicAttachLimiter, as
   try {
     const { Invoice, InvoiceAttachment, File } = require('../models');
     const { shareOpenReason } = require('../services/shareOpenable');
-    const invoice = await Invoice.findOne({ where: { share_token: req.params.token } });
+    const invoice = await require('../services/sealedAttrs').findByToken(Invoice, 'share_token', req.params.token);
     const why = shareOpenReason('invoice', invoice);
     if (why === 'expired') return errorResponse(res, 'share_expired', 410);
     if (why) return errorResponse(res, 'not_found', 404);

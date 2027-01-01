@@ -9,7 +9,7 @@ ContractPayLine.init({
   business_id: { type: DataTypes.INTEGER, allowNull: false },
   contract_id: { type: DataTypes.INTEGER, allowNull: false },
   pay_item_id: { type: DataTypes.INTEGER, allowNull: false },
-  amount: { type: DataTypes.DECIMAL(14, 2), allowNull: false, defaultValue: 0 },
+  amount: { type: DataTypes.STRING(128), allowNull: false, defaultValue: 0 },
 }, { sequelize, tableName: 'contract_pay_lines', timestamps: true, underscored: true });
 
 module.exports = ContractPayLine;

@@ -64,7 +64,7 @@ async function searchClients(p, a) {
     attributes: ['id', 'display_name', 'company_name', 'invite_email', 'phone', 'status', 'sales_stage', 'last_touch_at'],
     order: [['last_touch_at', 'DESC'], ['id', 'DESC']], limit: pg.pageSize, offset: pg.offset,
   });
-  return pageOf(rows.map(clientItem), count, pg);
+  return pageOf(rows.map((c) => { const { phone: _p, ...rest } = clientItem(c); return rest; }), count, pg);   // 전화는 한 명을 열 때만(D165)
 }
 
 // ── get_client ─────────────────────────────────────────────

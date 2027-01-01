@@ -27,7 +27,8 @@ Quote.init({
   notes: { type: DataTypes.TEXT, allowNull: true },
   signature_url: { type: DataTypes.STRING(500), allowNull: true },
   // 공개 공유 토큰 (로그인 없이 고객이 승인 가능)
-  share_token: { type: DataTypes.STRING(64), allowNull: true },
+  share_token: { type: DataTypes.STRING(255), allowNull: true },
+  share_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   viewed_at: { type: DataTypes.DATE, allowNull: true },
   accepted_at: { type: DataTypes.DATE, allowNull: true },
   // 전환된 Invoice 참조 (Q Bill §4.2)
@@ -39,6 +40,8 @@ Quote.init({
   timestamps: true,
   underscored: true,
   indexes: [
+    { unique: true, fields: ['share_token_hash'], name: 'quotes_share_token_hash_unique' },
+    
     { fields: ['business_id', 'status'] },
     { fields: ['client_id'] },
     { fields: ['project_id'] },

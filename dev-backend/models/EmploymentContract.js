@@ -19,7 +19,7 @@ EmploymentContract.init({
   post_id: { type: DataTypes.BIGINT, allowNull: true },
   signed_at: { type: DataTypes.DATE, allowNull: true },
   status: { type: DataTypes.ENUM('draft', 'active', 'ended', 'superseded'), allowNull: false, defaultValue: 'draft' },
-  note: { type: DataTypes.STRING(500), allowNull: true },
+  note: { type: DataTypes.TEXT, allowNull: true },
   created_by: { type: DataTypes.INTEGER, allowNull: true },
 }, { sequelize, tableName: 'employment_contracts', timestamps: true, underscored: true });
 

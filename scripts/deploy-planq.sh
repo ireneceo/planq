@@ -1382,6 +1382,12 @@ sync_database() {
   #   백필 없음 · 롤백 코드만(docs/ATTENDANCE_MIDNIGHT_SPLIT_DESIGN.md §2-8).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-attendance-midnight.js 2>&1 | tail -5"
 
+  # 2027-01-01 개인정보 3단계 — 예민 칸 넓히기 + 찾기용 지문 칸. ★ 코드보다 먼저(모델이 지문 칸을 읽는다). 넓히기만 하므로 옛 코드도 그대로. 멱등.
+  log "Widening private columns for encryption..."
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-privacy-seal.js 2>&1 | tail -3"
+  # Q note 목소리 지문용 열쇠 파일(계산된 목소리용 열쇠만 · 600 · 값 출력 안 함). Q note 재시작 전. 멱등.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/qnote-bio-key.js --write 2>&1 | tail -1"
+
   # 운영 #257 — 결과물 회차의 승인/수정요청이 **남의 라운드**에 붙어 있었다(버전 번호 ≠ 컨펌 라운드).
   #   제출 시점의 컨펌 라운드를 회차 행에 적어 두고(review_round), 백필로 옛 행도 잇는다.
   #   ★ **코드보다 먼저 돈다** — 모델이 컬럼을 선언하므로 없으면 회차 목록 조회가 500 이 된다. 멱등.
@@ -1682,6 +1688,15 @@ post_restart_backfills() {
   # 2027-01-01 개인정보 2단계 — users 옛 토큰 칸 3개의 값을 비운다. 새 코드가 뜬 뒤(옛 코드는 탈퇴 때만 이 칸에 NULL 을 쓴다). 멱등.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-clear-old-user-tokens.js 2>&1 | tail -2" \
     || warn "옛 토큰 칸 비우기 실패 — node scripts/migrate-clear-old-user-tokens.js 수동 재실행"
+  # 2027-01-01 개인정보 3단계 — 찾기용 지문 채우기(새 코드가 뜬 뒤: 그 사이 옛 코드가 만든 행까지). 멱등. 실패해도 링크는 평문 일치로 열린다.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/seal-secrets.js --apply --index-only 2>&1 | tail -2" \
+    || warn "지문 채우기 실패 — node scripts/seal-secrets.js --apply --index-only 수동 재실행"
+  # write 단계인 묶음만 잠근다(config/sealStage — read 단계 묶음은 이 명령이 건너뛴다). 멱등.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/seal-secrets.js --apply 2>&1 | grep -v 'read 단계라' | tail -12" \
+    || warn "예민 칸 잠그기 실패 — 새 코드는 평문도 읽는다. node scripts/seal-secrets.js 로 확인 후 --apply 재실행"
+  # 목소리 지문도 같은 규칙 — 단계는 q-note/services/sealed_blob.py STAGE(read 면 아무것도 안 함). 멱등.
+  prod_run "set -o pipefail; cd $PROD_QNOTE && [ ! -x venv/bin/python ] || venv/bin/python scripts/seal_voice.py apply 2>&1 | tail -4" \
+    || warn "목소리 지문 잠그기 실패 — q-note 에서 venv/bin/python scripts/seal_voice.py check"
   log "Re-encoding all-day events as UTC dates..."
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-allday-utc-date.js 2>&1 | tail -8" \
     || warn "종일 재부호화 실패 — 새 코드는 옛 행도 맞게 읽는다. 원인 확인 후 수동 재실행"
@@ -2210,7 +2225,7 @@ show_summary() {
   echo "  Rollback:"
   echo "    ★ pq1 암호화(2026-12-14) 이전 코드로 되돌릴 때는 먼저 — 옛 코드는 pq1 을 못 읽는다(메일·토큰·계좌 끊김):"
   echo "      ssh $PROD_HOST 'cd $PROD_BE && NODE_ENV=production node scripts/seal-secrets.js --revert'"
-  echo "    ssh $PROD_HOST 'tar -xzf $BACKUP_DIR/backend.tar.gz -C /opt/planq && pm2 reload $PM2_BACKEND'"
+  echo "    ssh $PROD_HOST 'tar -xzf $BACKUP_DIR/backend.tar.gz -C /opt/planq --exclude=backend/.env* --exclude=backend/secrets && pm2 reload $PM2_BACKEND'"
   echo ""
 }
 

@@ -13,6 +13,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pcmOf = (wav) => fs.readFileSync(F + wav).subarray(44);
 let H, tok; const made = [];
 async function newSession(biz, mode = 'microphone', title = 'voice test') {
+  await new Promise((r) => setTimeout(r, 300));   // 앞의 동기 작업(fixture) 동안 서버가 닫은 연결을 비운다
   const r = await (await fetch(`${QN}/api/sessions`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ business_id: biz, title: '[검증] ' + title, meeting_languages: ['en'], capture_mode: mode }) })).json();
   const id = r.data && r.data.id; made.push(id); return id;
 }

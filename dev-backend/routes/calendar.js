@@ -1326,8 +1326,8 @@ router.delete('/:id/share', authenticateToken, async (req, res, next) => {
 router.get('/public/by-token/:token', async (req, res, next) => {
   try {
     // N+44 — 410 통일
-    const ev = await CalendarEvent.findOne({
-      where: { share_token: req.params.token },
+    const ev = await require('../services/sealedAttrs').findByToken(CalendarEvent, 'share_token', req.params.token, {
+      
       include: [
         { model: User, as: 'creator', attributes: ['id', 'name'], required: false },
         { model: Project, attributes: ['id', 'name'], required: false },
@@ -1378,7 +1378,7 @@ router.get('/public/by-token/:token', async (req, res, next) => {
 router.get('/public/by-token/:token/auth-check', authenticateToken, async (req, res, next) => {
   try {
     // N+44 — 410 통일
-    const ev = await CalendarEvent.findOne({ where: { share_token: req.params.token } });
+    const ev = await require('../services/sealedAttrs').findByToken(CalendarEvent, 'share_token', req.params.token);
     if (!ev) return errorResponse(res, 'not_found', 404);
     const { checkShareExpiry } = require('../services/share_helper');
     if (checkShareExpiry(ev, res)) return;

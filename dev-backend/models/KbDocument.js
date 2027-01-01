@@ -214,7 +214,8 @@ KbDocument.init({
     defaultValue: null,
   },
   // 공유 링크 (사이클 N+4 — 통합 공유 시스템)
-  share_token: { type: DataTypes.STRING(64), allowNull: true },
+  share_token: { type: DataTypes.STRING(255), allowNull: true },
+  share_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   shared_at: { type: DataTypes.DATE, allowNull: true },
   share_password_hash: { type: DataTypes.STRING(255), allowNull: true },
   share_expires_at: { type: DataTypes.DATE, allowNull: true },
@@ -239,6 +240,8 @@ KbDocument.init({
   deletedAt: 'deleted_at',
   underscored: true,
   indexes: [
+    { unique: true, fields: ['share_token_hash'], name: 'kb_documents_share_token_hash_unique' },
+    
     { fields: ['business_id', 'status'] },
     { fields: ['business_id', 'category'] },
     { fields: ['business_id', 'scope', 'project_id'] },

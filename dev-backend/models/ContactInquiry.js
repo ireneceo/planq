@@ -25,7 +25,7 @@ ContactInquiry.init({
   from_name: { type: DataTypes.STRING(100), allowNull: false },
   from_email: { type: DataTypes.STRING(200), allowNull: false },
   from_company: { type: DataTypes.STRING(200), allowNull: true },
-  from_phone: { type: DataTypes.STRING(50), allowNull: true },
+  from_phone: { type: DataTypes.STRING(255), allowNull: true },
   message: { type: DataTypes.TEXT, allowNull: false },
   // 문의자 워크스페이스 timezone — admin 페이지에서 양쪽 시간 동시 표시.
   // 로그인 사용자는 활성 워크스페이스의 Business.timezone. 비로그인 화상 안내 신청은 브라우저 시간대(검사한 IANA 이름), 그 외 게스트는 null.

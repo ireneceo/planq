@@ -11,7 +11,8 @@ DocumentShare.init({
   share_method: { type: DataTypes.ENUM('link', 'email', 'qtalk'), allowNull: false },
   recipient_email: { type: DataTypes.STRING(200), allowNull: true },
   recipient_name: { type: DataTypes.STRING(100), allowNull: true },
-  share_token: { type: DataTypes.STRING(64), allowNull: false },
+  share_token: { type: DataTypes.STRING(255), allowNull: false },
+  share_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   expires_at: { type: DataTypes.DATE, allowNull: true },
   viewed_at: { type: DataTypes.DATE, allowNull: true },
   viewed_count: { type: DataTypes.INTEGER, defaultValue: 0 },
@@ -24,6 +25,8 @@ DocumentShare.init({
   updatedAt: false,
   underscored: true,
   indexes: [
+    { fields: ['share_token_hash'], name: 'document_shares_share_token_hash' },
+    
     { fields: ['document_id'] },
     { fields: ['share_token'] },
   ],

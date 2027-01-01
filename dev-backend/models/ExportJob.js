@@ -40,7 +40,8 @@ ExportJob.init({
   error: { type: DataTypes.TEXT, allowNull: true },
   // export 전용: 생성된 zip 물리 경로 + 다운로드 토큰 + 만료
   download_path: { type: DataTypes.STRING(500), allowNull: true },
-  download_token: { type: DataTypes.STRING(64), allowNull: true },
+  download_token: { type: DataTypes.STRING(255), allowNull: true },
+  download_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   expires_at: { type: DataTypes.DATE, allowNull: true },
   started_at: { type: DataTypes.DATE, allowNull: true },
   done_at: { type: DataTypes.DATE, allowNull: true },
@@ -51,6 +52,8 @@ ExportJob.init({
   timestamps: true,
   underscored: true,
   indexes: [
+    { unique: true, fields: ['download_token_hash'], name: 'export_jobs_download_token_hash_unique' },
+    
     { fields: ['status'] },              // cron 드레인
     { fields: ['business_id', 'user_id'] }, // 본인 목록
     { fields: ['download_token'] },      // 다운로드 조회

@@ -114,7 +114,7 @@ async def register_fingerprint(
     logger.exception('embed_pcm16 failed')
     raise HTTPException(status_code=500, detail=f'임베딩 계산 실패: {type(e).__name__}')
 
-  blob = embedding_to_blob(emb)
+  blob = embedding_to_blob(emb, 'voice_fingerprints')
 
   async with db_connect() as db:
     await db.execute(
@@ -266,7 +266,7 @@ async def test_fingerprint(
   best_sim = -1.0
   best_lang = None
   for r in rows:
-    stored = blob_to_embedding(r['embedding'])
+    stored = blob_to_embedding(r['embedding'], 'voice_fingerprints')
     sim = float(cosine_similarity(stored, test_emb))
     per_language.append({'language': r['language'], 'similarity': round(sim, 3)})
     if sim > best_sim:

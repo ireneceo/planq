@@ -20,9 +20,10 @@ BusinessMember.init({
     references: { model: 'users', key: 'id' }
   },
   invite_token: {
-    type: DataTypes.STRING(100),
+    type: DataTypes.STRING(255),
     allowNull: true,
   },
+  invite_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   invite_email: {
     type: DataTypes.STRING(200),
     allowNull: true,
@@ -153,8 +154,8 @@ BusinessMember.init({
   },
   // ─── Q Bill (Phase 0) — 단가·급여 (민감정보, owner 만 조회/편집) ───
   // 본인 단가 조회는 허용. 동료 단가는 owner 만.
-  hourly_rate: { type: DataTypes.DECIMAL(10, 2), allowNull: true, comment: '시간당 단가 (청구/수익성 계산용)' },
-  monthly_salary: { type: DataTypes.DECIMAL(12, 2), allowNull: true, comment: '월급 (내부 원가 계산용)' },
+  hourly_rate: { type: DataTypes.STRING(128), allowNull: true, comment: '시간당 단가 (청구/수익성 계산용)' },
+  monthly_salary: { type: DataTypes.STRING(128), allowNull: true, comment: '월급 (내부 원가 계산용)' },
   // ─── Q Note 답변 생성용 프로필 (워크스페이스 단위) ───
   // 워크스페이스마다 다른 역할/전문성을 가질 수 있어 BusinessMember 단위로 저장.
   // null 이면 User 의 같은 필드 fallback.
@@ -186,6 +187,7 @@ BusinessMember.init({
   indexes: [
     { unique: true, fields: ['business_id', 'user_id'] },
     { unique: true, fields: ['invite_token'], name: 'business_members_invite_token_unique' },
+    { unique: true, fields: ['invite_token_hash'], name: 'business_members_invite_token_hash_unique' },
   ]
 });
 

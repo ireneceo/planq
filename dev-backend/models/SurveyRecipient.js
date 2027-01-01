@@ -14,7 +14,8 @@ SurveyRecipient.init({
   client_id: { type: DataTypes.INTEGER, allowNull: true },
   email: { type: DataTypes.STRING(254), allowNull: false },
   display_name: { type: DataTypes.STRING(100), allowNull: true },
-  token: { type: DataTypes.STRING(64), allowNull: true, unique: true },
+  token: { type: DataTypes.STRING(255), allowNull: true, unique: true },
+  token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   status: { type: DataTypes.ENUM('queued', 'sent', 'failed', 'responded'), allowNull: false, defaultValue: 'queued' },
   sent_at: { type: DataTypes.DATE, allowNull: true },
   opened_at: { type: DataTypes.DATE, allowNull: true },
@@ -24,7 +25,9 @@ SurveyRecipient.init({
   email_log_id: { type: DataTypes.INTEGER, allowNull: true },
 }, {
   sequelize, tableName: 'survey_recipients', timestamps: true, underscored: true,
-  indexes: [{ fields: ['issue_id'] }, { fields: ['client_id', 'created_at'] }, { fields: ['business_id', 'sent_at'] }],
+  indexes: [
+    { unique: true, fields: ['token_hash'], name: 'survey_recipients_token_hash_unique' },
+    { fields: ['issue_id'] }, { fields: ['client_id', 'created_at'] }, { fields: ['business_id', 'sent_at'] }],
 });
 
 // 개인 열쇠는 응답 직렬화에서 항상 뺀다 — 담당자가 쥐면 «고객인 척 응답» 이 된다(설계 §5.2).

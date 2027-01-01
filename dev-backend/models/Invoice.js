@@ -168,7 +168,8 @@ Invoice.init({
   paid_amount: { type: DataTypes.DECIMAL(14, 2), defaultValue: 0 },
   payment_terms: { type: DataTypes.TEXT, allowNull: true },
   // 공개 공유 링크 토큰 (고객이 로그인 없이 청구서 조회·결제)
-  share_token: { type: DataTypes.STRING(64), allowNull: true },
+  share_token: { type: DataTypes.STRING(255), allowNull: true },
+  share_token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   // N+43 — share_token 만료. NULL = 무제한 (legacy). 만료 시 공개 endpoint 410 + 친절한 만료 페이지. revoke = share_token=NULL.
   share_expires_at: { type: DataTypes.DATE, allowNull: true },
   viewed_at: { type: DataTypes.DATE, allowNull: true, comment: '첫 열람 시각' },
@@ -215,6 +216,8 @@ Invoice.init({
   timestamps: true,
   underscored: true,
   indexes: [
+    { unique: true, fields: ['share_token_hash'], name: 'invoices_share_token_hash_unique' },
+    
     // 번호는 워크스페이스 축이다(FIX_0AB B-②) — UNIQUE 는 (business_id, invoice_number). 단일 UNIQUE 는
     //   migrate-invoice-money.js 가 지운다(sync 는 인덱스를 지우지 않는다). 여기서 다시 선언하면 다음 sync 가 되살린다.
     { unique: true, fields: ['business_id', 'invoice_number'], name: 'invoices_biz_invoice_number_unique' },

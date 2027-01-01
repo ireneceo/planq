@@ -25,7 +25,7 @@ function db() {
 async function tokenOf(id) {
   if (!id) return null;
   const r = (await db().query(`SELECT token FROM signature_requests WHERE id=${Number(id)}`))[0][0];
-  return r ? r.token : null;
+  return r ? require('../lib/open-sealed').openSealed('signature_requests.token', r?.token) : null;
 }
 const results = [];
 const P = (name, ok, msg) => results.push({ name, fail: ok ? 0 : 1, details: [msg], hasCanary: true });

@@ -18,11 +18,11 @@ PayrollEntry.init({
   department_name: { type: DataTypes.STRING(100), allowNull: true },
   unpaid_leave_days: { type: DataTypes.DECIMAL(4, 1), allowNull: true },
   unpaid_leave_source: { type: DataTypes.ENUM('leave', 'manual'), allowNull: true },
-  gross_total: { type: DataTypes.DECIMAL(14, 2), allowNull: true },
-  taxable_total: { type: DataTypes.DECIMAL(14, 2), allowNull: true },
-  nontaxable_total: { type: DataTypes.DECIMAL(14, 2), allowNull: true },
-  deduction_total: { type: DataTypes.DECIMAL(14, 2), allowNull: true },
-  net_total: { type: DataTypes.DECIMAL(14, 2), allowNull: true },
+  gross_total: { type: DataTypes.STRING(128), allowNull: true },
+  taxable_total: { type: DataTypes.STRING(128), allowNull: true },
+  nontaxable_total: { type: DataTypes.STRING(128), allowNull: true },
+  deduction_total: { type: DataTypes.STRING(128), allowNull: true },
+  net_total: { type: DataTypes.STRING(128), allowNull: true },
   currency: { type: DataTypes.STRING(3), allowNull: false, defaultValue: 'KRW' },
   bank_name_snapshot: { type: DataTypes.STRING(60), allowNull: true },
   bank_last4: { type: DataTypes.STRING(4), allowNull: true },
@@ -30,7 +30,7 @@ PayrollEntry.init({
   statement_warnings: { type: DataTypes.JSON, allowNull: true },
   transfer_task_id: { type: DataTypes.INTEGER, allowNull: true },
   payslip_viewed_at: { type: DataTypes.DATE, allowNull: true },
-  note: { type: DataTypes.STRING(500), allowNull: true },
+  note: { type: DataTypes.TEXT, allowNull: true },
 }, { sequelize, tableName: 'payroll_entries', timestamps: true, underscored: true });
 
 module.exports = PayrollEntry;

@@ -16,11 +16,13 @@ ClientContact.init({
   job_title: { type: DataTypes.STRING(100), allowNull: true },
   department: { type: DataTypes.STRING(100), allowNull: true },
   email: { type: DataTypes.STRING(200), allowNull: true },
-  mobile: { type: DataTypes.STRING(40), allowNull: true },
-  phone: { type: DataTypes.STRING(40), allowNull: true },
+  mobile: { type: DataTypes.STRING(255), allowNull: true },
+  mobile_bidx: { type: DataTypes.STRING(80), allowNull: true },   // 같은 번호 찾기용 지문(services/sealedAttrs)
+  phone: { type: DataTypes.STRING(255), allowNull: true },
+  phone_bidx: { type: DataTypes.STRING(80), allowNull: true },   // 같은 번호 찾기용 지문(services/sealedAttrs)
   fax: { type: DataTypes.STRING(40), allowNull: true },
-  address: { type: DataTypes.STRING(300), allowNull: true },
-  memo: { type: DataTypes.STRING(500), allowNull: true },
+  address: { type: DataTypes.TEXT, allowNull: true },
+  memo: { type: DataTypes.TEXT, allowNull: true },
   photo_file_id: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'files', key: 'id' }, onDelete: 'SET NULL' },
   source: { type: DataTypes.ENUM('manual', 'name_card', 'photo', 'mail', 'chat'), allowNull: false, defaultValue: 'manual' },
   source_card_id: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'name_cards', key: 'id' }, onDelete: 'SET NULL' },
@@ -34,6 +36,8 @@ ClientContact.init({
   indexes: [
     { fields: ['business_id', 'email'], name: 'client_contacts_biz_email' },
     { fields: ['client_id'], name: 'client_contacts_client' },
+    { fields: ['business_id', 'mobile_bidx'], name: 'client_contacts_biz_mobile_bidx' },
+    { fields: ['business_id', 'phone_bidx'], name: 'client_contacts_biz_phone_bidx' },
   ],
 });
 

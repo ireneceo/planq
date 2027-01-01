@@ -60,7 +60,7 @@ async def persist_speaker_embeddings(session_id: int, collector: SpeakerAudioCol
            ON CONFLICT(speaker_id) DO UPDATE SET
              embedding = excluded.embedding,
              sample_seconds = excluded.sample_seconds''',
-        (speaker_row_id, embedding_to_blob(emb), len(pcm) / (2 * 16000))
+        (speaker_row_id, embedding_to_blob(emb, 'speaker_embeddings'), len(pcm) / (2 * 16000))
       )
     await db.commit()
 
@@ -86,7 +86,7 @@ async def cluster_and_merge_speakers(session_id: int) -> dict:
       return {'merged': [], 'remaining': len(rows), 'reason': 'insufficient_embeddings'}
 
     speaker_ids = [r['speaker_id'] for r in rows]
-    embeddings = np.stack([blob_to_embedding(r['embedding']) for r in rows])
+    embeddings = np.stack([blob_to_embedding(r['embedding'], 'speaker_embeddings') for r in rows])
     is_self_flags = {r['speaker_id']: bool(r['is_self']) for r in rows}
     # 2026-10-05 — 이름이 붙은 화자의 «정체». 다른 정체끼리는 절대 합치지 않는다.
     #   병합 기준(0.60)은 다른 사람끼리도 넘는다(실측 0.75~0.81 — VOICE_PROFILE_DESIGN §6-1).

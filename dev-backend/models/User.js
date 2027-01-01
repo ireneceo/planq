@@ -85,7 +85,7 @@ User.init({
     defaultValue: null,
   },
   phone: {
-    type: DataTypes.STRING(20),
+    type: DataTypes.STRING(255),
     allowNull: true
   },
   avatar_url: {
@@ -107,6 +107,21 @@ User.init({
   // 이 시각까지 나간 접속 토큰은 받지 않는다(모두 끊기 · services/accessToken)
   sessions_valid_from: { type: DataTypes.DATE, allowNull: true },
   last_login_at: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  // 옛 토큰 칸 3개 — 아무도 안 쓴다. 값만 비운다(scripts/migrate-clear-old-user-tokens.js).
+  //   ★ 모델에서 빼면 배포의 sync-database(alter)가 **그 자리에서 칸을 지운다** — 도는 옛 코드와 롤백한 코드의 로그인이 500 이 된다.
+  //     값 비운 코드가 운영에서 한 배포 주기를 지난 뒤, 그때 모델에서 뺀다.
+  refresh_token: {
+    type: DataTypes.STRING(500),
+    allowNull: true
+  },
+  reset_token: {
+    type: DataTypes.STRING(255),
+    allowNull: true
+  },
+  reset_token_expires: {
     type: DataTypes.DATE,
     allowNull: true
   },

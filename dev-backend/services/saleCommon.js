@@ -237,12 +237,8 @@ async function findExistingByContact(businessId, { email, phone }) {
   }
   const digits = normPhoneDigits(phone);
   if (digits.length >= 8) {
-    const rows = await Client.findAll({
-      where: { business_id: businessId, phone: { [Op.ne]: null } },
-      attributes: ['id', 'phone'], limit: 2000,
-    });
-    const hit = rows.find((r) => normPhoneDigits(r.phone) === digits);
-    if (hit) return Client.findOne({ where: { id: hit.id, business_id: businessId } });
+    const hit = await require('./clientPhone').findClientByPhone(businessId, phone);
+    if (hit) return hit;
     // 담당자 휴대폰·전화(고객 아래 주소록) — 같은 사람의 명함을 두 번 들일 때 새 고객이 생기지 않게
     const byContact = await require('./clientContacts').clientIdByContactPhone(businessId, phone);
     if (byContact) return Client.findOne({ where: { id: byContact, business_id: businessId } });

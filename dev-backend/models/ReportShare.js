@@ -12,7 +12,8 @@ ReportShare.init({
     type: DataTypes.INTEGER, allowNull: false,
     references: { model: 'businesses', key: 'id' },
   },
-  token: { type: DataTypes.STRING(64), allowNull: false, unique: true },
+  token: { type: DataTypes.STRING(255), allowNull: false, unique: true },
+  token_hash: { type: DataTypes.STRING(80), allowNull: true },   // 링크 찾기용 지문(services/sealedAttrs)
   period_type: { type: DataTypes.ENUM('weekly', 'monthly'), allowNull: false },
   period_start: { type: DataTypes.STRING(10), allowNull: false }, // YYYY-MM-DD
   dim: { type: DataTypes.ENUM('project', 'member'), allowNull: false, defaultValue: 'project' },
@@ -24,6 +25,8 @@ ReportShare.init({
   timestamps: true,
   underscored: true,
   indexes: [
+    { unique: true, fields: ['token_hash'], name: 'report_shares_token_hash_unique' },
+    
     { fields: ['business_id'] },
     { unique: true, fields: ['business_id', 'period_type', 'period_start', 'dim'] },
   ],

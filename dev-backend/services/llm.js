@@ -16,6 +16,7 @@
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const API_BASE = process.env.OPENAI_API_BASE || 'https://api.openai.com/v1';
 // 실비 장부·일일 브레이크(services/aiBudget) + «누구 몫»(services/aiUsageContext) — 모든 호출이 여기를 지나므로 장부에서 빠지는 호출이 없다.
+const secretMask = require('./secretMask');
 const aiBudget = require('./aiBudget');
 // 우리 쪽 문제(선불 잔액 소진·키 오류)로 멈춘 것을 관리자에게 긴급으로 — 실제 거절을 여기서 본다(services/aiOutage)
 const aiOutage = require('./aiOutage');
@@ -260,6 +261,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * @param {*} [p.fallback]     실패 시 content 로 돌려줄 값 (LLM 은 없으면 못 쓰는 게 아니라 덜 똑똑해질 뿐)
  * @returns {{content, tool_calls, input_tokens, output_tokens, fallback, model, ms, attempts, truncated}}
  */
+/** 흘려 받을 때 자리표(⟦S1⟧)가 조각 사이에 걸리면 모았다가 되돌려 보낸다 */
+function slotStream(restore, onDelta) {
+  let hold = '';
+  return (d) => {
+    hold += d;
+    const i = hold.lastIndexOf('\u27e6');
+    const cut = i >= 0 && !hold.slice(i).includes('\u27e7') && hold.length - i < 8 ? i : hold.length;
+    const out = restore(hold.slice(0, cut)); hold = hold.slice(cut);
+    if (out) onDelta(out);
+  };
+}
+
 async function callLLM({ purpose = 'generic', messages, json = false, tools = null, toolChoice = undefined, cacheKey = null, fallback = '', onDelta = null, onToolStart = null, ctx = null, ...opts }) {
   const cfg = resolve(purpose, opts);
   const started = Date.now();
@@ -284,7 +297,9 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
     return { content: fallback, tool_calls: [], finish_reason: null, input_tokens: 0, output_tokens: 0, fallback: true, blocked: 'budget', model: cfg.model, ms: 0, attempts: 0, truncated: false };
   }
 
-  const capped = capMessages(messages || [], cfg.maxInputChars);
+  // 비밀번호·키는 밖으로 내보내지 않는다 — 모든 OpenAI 호출이 지나는 한 곳(services/secretMask · D165). 자르기 전에 가린다(반만 남은 값 방지).
+  const guard = secretMask.maskMessages(messages, { restore: secretMask.RESTORE_PURPOSES.has(purpose) });
+  const capped = capMessages(guard.messages, cfg.maxInputChars);
   if (capped.truncated) console.warn(`[llm] ${purpose} 입력 상한 초과 → 잘라서 호출 (max ${cfg.maxInputChars}자)`);
   const caps = modelCaps(cfg.model);
 
@@ -332,7 +347,7 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
 
       // ★ 분기는 이 한 줄 — readSseBody 는 r.json() 과 같은 모양을 돌려줘 아래 통계·경고·반환이 그대로다.
       aiOutage.reportOk('openai', aiOutage.OPENAI_FP);
-      const data = onDelta ? await readSseBody(r, { onDelta, onToolStart }) : await r.json();
+      const data = onDelta ? await readSseBody(r, { onDelta: guard.values.length ? slotStream(guard.restore, onDelta) : onDelta, onToolStart }) : await r.json();
       const ms = Date.now() - started;
       const inTok = data.usage?.prompt_tokens || 0;
       const outTok = data.usage?.completion_tokens || 0;
@@ -343,7 +358,8 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
       //   "답이 안 나온다" 로만 보인다. (실측: gpt-5-mini maxTokens=16 → finish=length,
       //   reasoning=16/16, 본문 0자. gpt-5.1 은 우리 호출에선 reasoning=0 이라 해당 없음.)
       //   상한을 올리라고 로그와 stats.last_error 에 남긴다.
-      const _content = data.choices?.[0]?.message?.content || '';
+      const _raw = data.choices?.[0]?.message?.content || '';
+      const _content = json ? secretMask.restoreJson(_raw, guard.values) : guard.restore(_raw);
       const _tools = data.choices?.[0]?.message?.tool_calls || [];
       if (!_content && !_tools.length) {
         const reasoned = data.usage?.completion_tokens_details?.reasoning_tokens || 0;
@@ -476,7 +492,7 @@ async function callLLMImage({ purpose = 'card_read', system, text = '', imageJpe
 
 /** 임베딩 — 실패 시 null (호출부가 키워드 검색으로 폴백한다) */
 async function embed(text, { model = EMBED_MODEL, ctx = null } = {}) {
-  const t = String(text || '').slice(0, EMBED_MAX_CHARS).trim();
+  const t = secretMask.maskPrecise(String(text || '')).text.slice(0, EMBED_MAX_CHARS).trim();
   if (!t || !isEnabled()) return null;
   // 일일 브레이크 — 요청 문맥 없는 임베딩(색인 작업·cron)은 뒷일, 사람이 검색할 때는 사람이 누른 일(Fable 12). 막히면 null(호출부가 키워드 검색으로 폴백).
   const owner = currentOwner(ctx);
