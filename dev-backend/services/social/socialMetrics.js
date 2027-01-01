@@ -38,6 +38,7 @@ async function collect(now = new Date()) {
         res.read += 1;
       } catch (e) {
         res.failed += 1; res.why = scrub(e.message);
+        if (/^.{0,40}Unsupported get request/i.test(e.message)) continue;   // 스레드에서 지운 글(문구에 «missing permissions» 가 섞여 온다 — 운영 4번 글 실측 2027-01-01). 다음 글은 읽는다
         if (e.tokenInvalid || e.status === 403 || /permission|scope/i.test(e.message)) break;   // 권한이 없으면 나머지도 같다
       }
     }

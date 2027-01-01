@@ -107,7 +107,7 @@ async function checkPage(now) {
 /** 이 토큰의 권한 목록 — Threads debug_token (읽기). 못 읽으면 null
  *  출처: https://developers.facebook.com/documentation/threads/reference/debug (GET /debug_token · input_token · access_token = 앱 토큰 · data.is_valid·scopes)
  *        https://developers.facebook.com/documentation/threads/get-started/app-access-tokens (앱 토큰 = TH|앱 ID|시크릿)
- *  문서에 호스트·버전이 없어 다른 Threads 호출과 같은 자리(graph.threads.com/v1.0)로 부른다 — 실계정으로는 아직 확인 못 함(안 통하면 닫힘). */
+ *  문서에 호스트·버전이 없어 다른 Threads 호출과 같은 자리(graph.threads.com/v1.0)로 부른다 — 실계정으로 확인함(2027-01-01). */
 async function tokenScopes(account, now) {
   const enc = String(account.getDataValue('access_token_enc') || '');
   const key = `${account.id}:${crypto.createHash('sha256').update(enc).digest('hex').slice(0, 8)}`;

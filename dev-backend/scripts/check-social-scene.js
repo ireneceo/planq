@@ -21,6 +21,7 @@ const CONTROLS = {
   slots: ['services/social/socialScene.js', "release({ lang: 'ko', kind: 'video', provider: cadence.CADENCE_PROVIDERS }", 'release({ [Op.and]: [NOT_SCENE], provider: cadence.CADENCE_PROVIDERS }', 8],
   video: ['services/social/socialSender.js', "account.provider === 'youtube' ? {} : { kind: { [Op.ne]: 'video' } }", '{}', 9],
   hash: ['services/social/socialScene.js', 'if (same) next.quality', 'if (false) next.quality', 10],
+  gone: ['services/social/socialMetrics.js', 'if (/^.{0,40}Unsupported', 'if (false && /^.{0,40}Unsupported', 12],
   text: ['services/social/socialScene.js', 'if (KAKAO_AUTO.test(s))', 'if (false)', 11],
 };
 const arg = process.argv.find((x) => x.startsWith('--control'));
@@ -116,6 +117,7 @@ const server = http.createServer((req, res) => {
       const id = `thp${++seq}`; S.sent.push({ id, ...c }); return send(200, { id });
     }
     if (/^\/th\/v1\.0\/thc/.test(p)) return send(200, { status: 'FINISHED' });
+    if (p.endsWith('/gone/insights')) return send(400, { error: { message: "Unsupported get request. Object with ID 'gone' does not exist, cannot be loaded due to missing permissions", code: 100 } });
     if (/^\/th\/v1\.0\/[^/]+\/insights$/.test(p)) return S.insights === 200 ? send(200, { data: [{ name: 'views', values: [{ value: 120 }] }, { name: 'likes', values: [{ value: 7 }] }, { name: 'replies', values: [{ value: 0 }] }] }) : send(S.insights, { error: { message: 'permission', code: 10 } });
     if (/^\/th\/v1\.0\/thp/.test(p)) return send(200, { permalink: `https://www.threads.net/@planq/post/${p.split('/').pop()}` });
     if (/^\/fb\/.*\/feed$/.test(p)) { S.other.push('facebook'); return send(200, { id: `fb_${++seq}` }); }
@@ -334,6 +336,11 @@ async function main() {
   S.insights = 200; await metrics.collect(); const y12 = await get(m12.id);
   await a12.reload();
   ok(12, '권한 거절 → 아무것도 안 적음 · 받으면 받은 것만 저장(없는 칸 0 으로 안 채움) · 계정·준비됨 그대로', x12.metrics === null && x12.metrics_at === null && Object.keys(y12.metrics).sort().join() === 'likes,replies,views' && y12.metrics.views === 120 && y12.metrics.likes === 7 && y12.metrics.replies === 0 && y12.metrics_at && a12.status === 'active' && settings.readyOf((await settings.getSettings()).ready, 'threads', 'ko'), y12.metrics);
+
+  await m12.update({ metrics: null, metrics_at: null, sent_at: new Date(Date.now() - DAY) });
+  await post('threads', { status: 'sent', sent_at: new Date(), account_id: a12.id, external_post_id: 'gone' });
+  await metrics.collect();
+  ok(12, '스레드에서 지운 글이 있어도 그보다 오래된 글 숫자를 읽음', !!(await get(m12.id)).metrics);
 
   // ── 13. 화면 개요 ──
   await fresh({ canonical: 'https://planq.kr/' }); await run(at(0, 9), at(0, 10));
