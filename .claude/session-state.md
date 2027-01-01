@@ -1,8 +1,25 @@
+### 나중에 — Q note 화면 꺼도 이어지는 음성 기록(단계 2/3) · 운영 배포 뒤 아이폰 새 앱이 나오면 · 그때 할 일 (방 bce3254e · 2027-01-01 · D164 · [Fable] 설계 · [Opus] 구현·에뮬레이터 실측)
+- 코드 끝(b7b5b0b9f · 47b8b814e) · 정본·실측 표 `docs/QNOTE_BACKGROUND_RECORDING_DESIGN.md` · 규칙 rules/native-app.md · 운영 반영: 다음 배포 때(q-note 재시작 포함)
+- 순서: 운영 배포 + GitHub 올림 → Irene 카드 todomyc79kmh(위젯 방이 올린 Codemagic 빌드 — 같은 빌드) → 그 뒤 카드 «폰을 잠근 채 10분 음성 기록하기»  → 운영 q-note 로그 `stream_summary … platform=ios` 읽기 → 합격 기준(문서) 대조
+- 합격이면: `native-release-gates.json` ios.measured="pass" → Fable 완료 검증 1회(아직 안 받음) → 단계 3/3(«휴대폰으로 녹음할까요?») 대기열
+- 불합격이면: iOS 판·숫자 들고 Fable — 네이티브 캡처로 갈지
+- 안드로이드: 실기기 미측정(에뮬레이터 14 합격 · 16 은 말소리 주입 안 됨). android-play 빌드는 측정·Play 신고·영상 전까지 AAB 를 안 만든다 — **다른 안드로이드 출시도 같이 막힌다**(카드 155 는 이미 만든 빌드라 무관)
+
+### 나중에 — 아이폰 위젯 «완료 체크» 새 앱 빌드 · 운영 배포가 끝나면 · 그때 할 일 (방 e31d11f1 · 2026-12-31 · D163 · [Opus] 구현 · [Fable] 설계·완료 PASS)
+- 서버·화면 코드 끝(커밋 52f7f849d · 000e6a8b3, 개발서버 반영) · 운영 반영: 다음 배포 때(배포 슬롯 migrate-widget-token-act.js)
+- 순서: 운영 배포 → Irene 카드 «Codemagic 아이폰 빌드» → 빌드 결과 확인(Swift 첫 컴파일 — 깨지면 고침) → 폰에서 확인 → 도움말 `phone-share-widget` 에 완료 체크 한 줄(ko/en)
+- 설계·한 것 `docs/IOS_WIDGET_DESIGN.md` «2차» · 규칙 rules/native-app.md · 회귀 check-widget-act.js 39 · native-widget-check.js 6
+
 ### ✅ 알림 피로 2단계 — 종류 6·자물쇠·중요 공지·PlanQ 푸시 상한 (방 73ac730b · 2026-12-31 · D54~D56 · [Opus] 구현 · [Fable] 1차 FAIL → 고침 → PASS) · 운영 반영: 다음 배포 때
 - 한 것·숫자 `docs/NOTICE_FATIGUE_DESIGN.md` §5 · 규칙 rules/ops-backend.md «새 알림을 만들 때» · DB rules/db-schema.md · 배포 슬롯 `migrate-notice-kinds.js`(백필 한 번)
 - D76 그대로: 사람이 쓴 안내방 글은 5분 메일이 간다(막는 것은 안내·소식·광고 종류만)
 - 도움말 «알림 메일 끄기» 한·영 갱신(개발 DB 반영, 운영은 배포가 `--sync`)
 - 3단계(광고 동의)는 광고 계획이 설 때
+
+### ⏸ 답 기다림: 전자서명 요건 점검 — 고칠 첫 묶음을 어디까지 할지 (방 17882c20 · 2026-12-31 · [Opus] 조사·시험 · [Fable] 검토 PASS) · 코드·운영 변경 0
+- 보고 `docs/ESIGN_LEGAL_AUDIT_2026-12-31.md`(4절이 고칠 표). 급한 것: 기본 링크는 본인 인증 뒤 다른 사람이 번호 없이 서명 가능 · 증명서 시각이 표준시인데 표시 없음 · 받는 쪽 동의 문구에 전자서명 합의 없음
+- 답이 오면: 고른 번호까지 구현. 1(공개 길)·3(DB 칸)은 Fable 완료 검증 1회. 5·6 은 Fable 설계 먼저. 운영 배포는 따로
+- 확인 못 함: 운영에서 손님 실제 IP 가 찍히는지 · 운영 시간대 · 법 조문 원문
 
 ### ⏸ 답 기다림: 개인정보 전수 점검 — 권고대로 1→4단계 진행할지 (방 c551b1ae · 2026-12-31 · [Opus] 조사 · [Fable] 검토 — 지적 8개 반영) · 코드·DB·운영 변경 0
 - 조사표·제안·문구 `docs/PRIVACY_DATA_AUDIT_2026-12-31.md`. 급한 것: 운영 «비밀» 칸 4개 평문 · 운영 DB 백업 평문 + 배포 백업에 열쇠 나란히 · Q note 로그에 로그인 토큰
@@ -78,9 +95,9 @@
 - 운영 읽기: «봤지만 0건» 메일 11통 — 배포 뒤 다시 뽑을 수 있다
 - 개발 서버 메모리 한도가 512M 로 되돌아가 08:25~09:12Z 36번 재시작(첫 e2e 헛빨강) → 설정 파일대로 768M 다시 적용, 뒤 0번. `pm2 save` 안 함 — 재부팅하면 또 512M: `cd dev-backend && pm2 restart ecosystem.config.js --only planq-dev-backend`
 
-### 나중에 — 스레드 장면 글 8편 시작 (방 7878e1fe · 2026-12-31 · D150 2/2 · [Opus] 구현 · [Fable] 설계 READY·완료 PASS) — 다음 배포 뒤 · Irene 할 일 2건 뒤
+### 나중에 — 스레드 장면 글 8편 시작 (방 7878e1fe · 2026-12-31 · D150 2/2 · [Opus] 구현 · [Fable] 설계 READY·완료 PASS) — 다음 배포 뒤 · 스레드 다시 연결 뒤
 - 커밋 735537eb5 · 4885bf9bb. 규칙 rules/social.md 끝 절 · 설계 docs/marketing/scene/STAGE2_DESIGN.md · 검사 `cd dev-backend && node scripts/check-social-scene.js`(끊지 않는다)
-- Irene 할 일: todomybhslom(배포 뒤 Meta 권한 2개 → 스레드 다시 연결) · todomybhsm5w(유튜브 설명 2편)
+- 남은 Irene 할 일: todomybhslom(배포 뒤 Meta 권한 2개 → 스레드 다시 연결) · 유튜브 설명 2편은 끝남(2027-01-01 확인)
 - 그때 할 일: 운영 읽기 — 자동 운영 화면의 막힌 까닭 · 1번 예정일 · 1/7 글(164·165·168·163·169) 자리 그대로인지. reply_scope_unknown 이면 socialScene.tokenScopes 의 주소·버전부터
 - 옛 검사를 짧은 timeout 으로 끊어 dev 설정(platform_settings content_supply·social_ready·social_daily_quota)이 시험값으로 남았던 것을 되돌림. social_daily_quota 는 원래 값을 못 읽어 기본값 1
 
@@ -311,6 +328,15 @@
 
 ### ✅ 1월 제품 순서 확정 (D145 · Irene 12-30 «권고대로») — 상담 길·가입 첫날 먼저 · Cue 는 비용 실측만 · Thinking Studio 3월 이후 (방 3c502ee8)
 - 대기열에 Cue 새 개발·Thinking Studio 일은 없음(29건 확인). my8c6iyi(방 eb5147a6 · 3/5 단계 커밋) · my8ph9xw(방 38421213 · 커밋, 운영 값 넣기 남음) 둘 다 시작됨 — 12-30 확인, 이 방 할 일 끝
+
+### 답 기다림 — 운영에 남은 옛 인증 메일 6건 정리를 어느 방이 할지 (2027-01-01 · 방 c5b11fc5)
+- 무엇을: Irene 지시(11:17) «Fable 판단 → 지워도 되면 백업 → 삭제 → 0건 확인». 아직 아무것도 안 함 — Fable 안 부름 · 백업 0 · 삭제 0. 같은 지시가 대기열 mybxfvdu 에도 있음
+- 왜: 허락 창에서 90초 넘게 멈춰 상황판이 이 방을 비켜 세움. 두 방이 같이 지우면 안 됨
+- 답이 오면: «대기열» 이면 이 방은 끝 · «이 방» 이면 mybxfvdu 가 시작 안 됐는지 먼저 보고 Fable 부터. 지금 대상 537·4850·5334·6170·12237·14800 — 14800 은 12-29 승인 명단에 없던 것, 명단의 10689 는 대상에서 빠짐(까닭 미확인)
+
+### ✅ 메일함 안내 보충 메일 — 고객 3명 발송 (2027-01-01 · [Opus] · Irene 승인 10:57)
+- «지금처럼 쓰셔도 됩니다» 를 기율법률 2명·withMIN lab 1명에게 한 번 보냄(email_logs 3779·3780·3781 sent, 10:58 KST · 종류 `mailbox_notice_2027_01_fix`). 더 보낼 것 없음. 배포 단계 `send_mailbox_notice` 는 뺐다(b3a90d731)
+- 따로 발견: 운영 저장분 정리(`purge_stored_secret_mail`)는 승인 번호 중 메일 10689 가 대상에서 빠져 «승인 때와 다르다» 로 아무것도 안 지웠다(6건 남음, 14800 은 승인에 없던 새 것)
 
 ### ✅ 메일함 보안을 강화했습니다 (방 ceeb9616 · 2026-12-29 · [Opus] · f9f057efc · e4542107f · Fable 완료 검증 PASS)
 - 규칙 `.claude/rules/qmail.md` 끝 절 · 결정 D143 · 가드 `--category=mailsecret` · 검사 `dev-backend/scripts/checks/mail-secret-redact.js`(55항목)
