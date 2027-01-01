@@ -1,4 +1,4 @@
-// /security-not-me/:token · /security-undo-email/:token — 보안 메일의 한 번 쓰는 링크.
+// /security-not-me/:token · /security-undo-email/:token · /security-stop-recovery/:token — 보안 메일의 한 번 쓰는 링크.
 //   여는 것만으로는 아무 일도 하지 않는다(메일 검사 프로그램이 미리 열어 본다). 버튼을 눌러야 실행된다.
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
@@ -8,14 +8,14 @@ import ActionButton from '../../components/Common/ActionButton';
 
 type State = 'loading' | 'ready' | 'busy' | 'done' | 'expired' | 'taken' | 'error';
 
-const SecurityLinkPage: React.FC<{ kind: 'not-me' | 'undo-email' }> = ({ kind }) => {
+const SecurityLinkPage: React.FC<{ kind: 'not-me' | 'undo-email' | 'stop-recovery' }> = ({ kind }) => {
   const { t } = useTranslation('auth');
   const { token } = useParams<{ token: string }>();
   const [state, setState] = useState<State>('loading');
   const [email, setEmail] = useState('');
   const [first, setFirst] = useState('');   // 먼저 바꿀 바깥 비밀번호 — google·apple·oauth(앱에서 둘 중 하나)·mailbox
   const url = `/api/auth/security-link/${kind}/${encodeURIComponent(token || '')}`;
-  const k = kind === 'not-me' ? 'notMe' : 'undoEmail';
+  const k = kind === 'not-me' ? 'notMe' : kind === 'undo-email' ? 'undoEmail' : 'stopRecovery';
 
   useEffect(() => {
     let off = false;
@@ -45,12 +45,12 @@ const SecurityLinkPage: React.FC<{ kind: 'not-me' | 'undo-email' }> = ({ kind })
           <>
             <Text>{t(`securityLink.${k}.lead`, { email })}</Text>
             {first && <Warn data-testid="security-link-first">{t(`securityLink.first.${first}`)}</Warn>}
-            <List>
+            {kind !== 'stop-recovery' && <List>
               <li>{t('securityLink.effectSignOut')}</li>
               <li>{t('securityLink.effectPassword')}</li>
               {kind === 'not-me' && <li>{t('securityLink.effectConnections')}</li>}
               <li>{t(`securityLink.${k}.effect`, { email })}</li>
-            </List>
+            </List>}
             <ActionButton tone="danger" size="md" fullWidth loading={state === 'busy'} onClick={() => { void run(); }} data-testid="security-link-run">
               {t(`securityLink.${k}.cta`)}
             </ActionButton>
@@ -62,7 +62,7 @@ const SecurityLinkPage: React.FC<{ kind: 'not-me' | 'undo-email' }> = ({ kind })
         {state === 'expired' && <Text>{t('securityLink.expired')}</Text>}
         {state === 'taken' && <Text>{t('securityLink.taken')}</Text>}
         {state === 'error' && <Text role="alert">{t('securityLink.error')}</Text>}
-        {!['ready', 'busy', 'loading'].includes(state) && <Foot><Link to={state === 'expired' ? '/forgot-password' : '/login'}>{t(state === 'expired' ? 'securityLink.toReset' : 'verify.toLogin')}</Link></Foot>}
+        {!['ready', 'busy', 'loading'].includes(state) && <Foot><Link to={state === 'expired' || (state === 'done' && kind === 'stop-recovery') ? '/forgot-password' : '/login'}>{t(state === 'expired' || (state === 'done' && kind === 'stop-recovery') ? 'securityLink.toReset' : 'verify.toLogin')}</Link></Foot>}
       </Card>
     </Page>
   );

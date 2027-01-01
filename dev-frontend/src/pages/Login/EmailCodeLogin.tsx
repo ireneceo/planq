@@ -18,11 +18,13 @@ interface Props {
   beforeVerify: (email: string) => Promise<boolean>;
   /** 비밀번호 로그인으로 돌아가기 — 입력한 이메일을 넘긴다 */
   onBack: (email: string) => void;
+  /** 로그인 요청이 던진 것을 부모가 처리했으면 true */
+  onThrown: (e: unknown) => boolean;
   /** 부모가 보일 오류(계정 추가 막힘 등) */
   outerError?: string;
 }
 
-const EmailCodeLogin: React.FC<Props> = ({ initialEmail, remember, beforeVerify, onBack, outerError }) => {
+const EmailCodeLogin: React.FC<Props> = ({ initialEmail, remember, beforeVerify, onBack, onThrown, outerError }) => {
   const { t } = useTranslation('auth');
   const { loginWithCode } = useAuth();
   const [email, setEmail] = useState(initialEmail.includes('@') ? initialEmail : '');
@@ -76,7 +78,8 @@ const EmailCodeLogin: React.FC<Props> = ({ initialEmail, remember, beforeVerify,
       setError(n >= MAX_TRIES
         ? t('login.code.getNew', '여러 번 틀려서 이 코드는 쓸 수 없어요. 새 코드를 받아 주세요.')
         : t('login.code.wrong', '코드가 맞지 않거나 시간이 지났어요. 메일의 6자리를 다시 확인해 주세요.'));
-    } catch {
+    } catch (e) {
+      if (onThrown(e)) return;   // 2단계 인증 — 부모가 두 번째 확인을 연다
       setError(t('login.code.tooManyTries', '시도가 너무 많아요. 잠시 뒤에 다시 해 주세요.'));
     } finally { setBusy(false); }
   };

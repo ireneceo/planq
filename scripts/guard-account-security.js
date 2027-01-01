@@ -22,6 +22,13 @@ function loginFunnel({ ROOT, walk, read, rel, report }) {
     if (/RefreshToken\.update\(\s*\{[^}]*revoked_at/.test(src)) { seen += 1; if (!CLOSE_OK.includes(r)) bad.push(`${r} — 로그인을 직접 끊는다. services/deviceRevoke 를 부를 것(접속 토큰·음성 노트·푸시가 남는다)`); }
     if (/jwt'?\)?\.(verify|sign)\([\s\S]{0,300}?process\.env\.JWT_SECRET\b/.test(src)) { seen += 1; if (!SECRET_OK[r]) bad.push(`${r} — 접속 토큰을 직접 확인·발급한다. services/accessToken 의 verifyAccess·signAccess 를 쓸 것(끊긴 기기가 통과한다)`); }
   }
+  // 두 번째 확인 — 로그인을 여는 한 곳이 문(gate)을 먼저 지나고, «통과했다» 증표(mint)는 두 파일만 만든다
+  const ls = strip(read(`${ROOT}/dev-backend/services/loginSession.js`)); const g = ls.search(/secondFactor\.gate\(/); const o = ls.search(/(?<!function )\bcreateRefreshTokenRow\(/);
+  if (g < 0 || o < 0 || g > o) bad.push('services/loginSession.js — 로그인을 열기 전에 secondFactor.gate 를 지나지 않는다(2단계 인증을 켠 사람이 비밀번호만으로 들어간다)');
+  for (const f of ['routes', 'services', 'middleware'].flatMap((d) => walk(`${ROOT}/dev-backend/${d}`, ['.js']))) {
+    const r = rel(f).replace(/^dev-backend\//, '');
+    if (/\bmint\(/.test(strip(read(f))) && !['services/secondFactor.js', 'routes/second_factor.js'].includes(r)) bad.push(`${r} — 두 번째 확인 증표(mint)를 만든다. 확인한 곳(services/secondFactor)만 만들 수 있다`);
+  }
   if (seen < 6) bad.push(`찾은 곳 ${seen} — 검사 패턴이 낡았다`);
   report('loginfunnel', `로그인을 여는·끊는·확인하는 문이 한 곳씩 (하드 게이트 · ${seen}곳)`, bad.length === 0, bad);
 }
@@ -35,6 +42,8 @@ const GATES = [
   ['routes/users.js', "router.post('/:id/email-change-request',"], ['routes/users.js', "router.post('/:id/email-change-verify',"], ['routes/users.js', "router.post('/:id/secondary-email-verify-request',"],
   ['routes/users.js', "router.post('/:id/secondary-email-verify-confirm',"], ['routes/users.js', "router.post('/:id/secondary-email-change-request',"], ['routes/users.js', "router.post('/:id/secondary-email-change-verify',"], ['routes/users.js', "router.delete('/:id/secondary-email',"],
   ['routes/account_security.js', "router.post('/password/change',"],
+  ...['post(\'/security/passkeys/options\'', 'post(\'/security/passkeys\'', 'delete(\'/security/passkeys/:id\'', 'post(\'/security/totp/start\'', 'post(\'/security/totp/confirm\'', 'delete(\'/security/totp\'', 'post(\'/security/recovery-codes\'', 'post(\'/security/recovery-codes/saved\'',
+    'post(\'/security/two-factor/on\'', 'post(\'/security/two-factor/off\'', 'post(\'/security/backup-emails\'', 'post(\'/security/backup-emails/confirm\'', 'delete(\'/security/backup-emails/:id\'', 'post(\'/security/recovery-asks/:id/approve\''].map((h) => ['routes/account_second_factor.js', `router.${h},`]),
   ['routes/oauth/connections.js', "router.post('/oauth-connections/google/initiate',"], ['routes/oauth/connections.js', "router.delete('/oauth-connections/:id',"],
   ['routes/agent_oauth.js', "router.post('/oauth/consent',"], ['routes/agent_oauth.js', "router.patch('/grants/:id/permissions',"], ['routes/api_tokens.js', "router.post('/',"], ['routes/agent_service_key.js', "router.post('/service-key/:id',"],
   ['routes/email_account_viewers.js', "router.put('/:businessId/email-accounts/:id/viewers',"],

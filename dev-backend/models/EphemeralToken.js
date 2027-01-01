@@ -43,7 +43,9 @@ EphemeralToken.init({
       // chat_meeting — 채팅 «+ 화상 미팅» 한 번 요청 원장(중복 클릭 멱등 · 30분). 운영 migrate-event-invite.js
       'chat_meeting',
       // oauth_pending_signup — 아무 계정과도 안 맞는 외부 로그인을 새로 만들기 전에 묻는 1회용 토큰(15분 · routes/oauth/pending.js). 운영 migrate-oauth-pending.js
-      'oauth_pending_signup'),
+      'oauth_pending_signup',
+      // 2단계 인증(docs/ACCOUNT_SECURITY_DESIGN.md 3절) — 패스키 요청 번호 · 두 번째 확인 표식 · 되찾기 코드/보낸 수 · 예비 이메일 코드. 운영 migrate-account-security-2.js
+      'webauthn_challenge', 'second_factor', 'recovery_code', 'recovery_sends', 'backup_email_code'),
     allowNull: false,
   },
   // 조회 키. pairId · jti · confirm token 등. **비밀이 아닌 것만** 여기 온다.

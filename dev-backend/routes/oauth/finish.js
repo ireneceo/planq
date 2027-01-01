@@ -66,7 +66,7 @@ async function findOauthProspect(email) {
   const user = await User.findOne({ where: { ...people, email } });
   if (user) return { user, blocked: false };
   const second = await User.findOne({ where: { ...people, secondary_email: email, secondary_email_verified_at: { [Op.ne]: null } }, attributes: ['id'] });
-  return { user: null, blocked: !!second || await require('../../services/securityLinks').isHeldEmail(email) };
+  return { user: null, blocked: !!second || await require('../../services/backupEmails').isBackupOf(email) || await require('../../services/securityLinks').isHeldEmail(email) };
 }
 
 /**
@@ -144,6 +144,7 @@ async function finishOauthLogin(req, res, { provider, profile, native, pairId, l
 
   let user = null;
   let isNewUser = false;
+  let seen = null;   // 이미 연결된 계정 — «마지막 사용» 갱신은 로그인이 열릴 때(두 번째 확인 뒤) 저장한다
 
   // [분기 1] oauth_connections subject 매칭 → 그 사용자 즉시 로그인
   const existingConn = await OauthConnection.findOne({
@@ -152,7 +153,7 @@ async function finishOauthLogin(req, res, { provider, profile, native, pairId, l
   });
   if (existingConn && existingConn.User) {
     user = await User.findByPk(existingConn.User.id);
-    await existingConn.update({ last_used_at: new Date() });
+    seen = { kind: 'oauth_seen', conn_id: existingConn.id, picture: profile.picture || null };
   } else {
     // 연결이 없는데 이메일도 없으면 어디에도 붙일 수 없다(애플은 첫 동의 뒤로 이메일을 안 줄 수 있다).
     if (!profile.email) return fail('email_missing');
@@ -241,11 +242,6 @@ async function finishOauthLogin(req, res, { provider, profile, native, pairId, l
         });
       } catch (e) { console.warn('[oauth invite accept]', e.code || e.message); }
     }
-  } else {
-    const patch = { last_login_at: new Date() };
-    if (!user.avatar_url && profile.picture) patch.avatar_url = profile.picture;
-    if (!user.email_verified_at) patch.email_verified_at = new Date();
-    await user.update(patch);
   }
 
   if (user.status !== 'active') return fail('account_suspended');
@@ -253,7 +249,7 @@ async function finishOauthLogin(req, res, { provider, profile, native, pairId, l
   // 네이티브 앱: 시스템 브라우저에 쿠키를 심지 말고, 일회용 code 를 딥링크로 앱에 전달 (H-2).
   if (native) {
     res.clearCookie('oauth_native', { path: '/api/auth' });
-    const code = issueNativeOAuthCode(user);
+    const code = issueNativeOAuthCode(user, seen ? seen.conn_id : null);
     logOauthFailure(logTag, 'native_return(정상)', { ...logCtx, note: '네이티브 복귀 페이지를 냄' });
     const origin = `${req.protocol}://${req.get('host')}`;
     // ★ 앱에 입력할 6자리 — **이 브라우저 화면에서만** 생겨난다(공격자가 가져갈 수 없다).
@@ -267,7 +263,13 @@ async function finishOauthLogin(req, res, { provider, profile, native, pairId, l
     });
   }
 
-  await issueSessionCookie(req, res, user, { method: provider, browserId, created: isNewUser });
+  try {
+    await issueSessionCookie(req, res, user, { method: provider, browserId, created: isNewUser, then: seen });
+  } catch (e) {
+    const second = require('../../services/secondFactor');
+    if (!second.isRequired(e)) throw e;
+    return res.redirect(303, second.pageUrl(e, redirect));
+  }
   // 303 — 애플 콜백은 POST 라 302 면 일부 브라우저가 POST 를 다시 보낸다. GET 콜백에도 무해하다.
   // 새로 가입한 사람(초대 아님·돌아갈 곳 없음)은 «가입 완료» 착지를 한 번 지난다 — 이메일 가입과 같은 자리에서
   //   가입 전환(pq_sign_up)을 한 번 재고 앱으로 간다(docs/MARKETING_TRACKING_DESIGN.md §3-3, Fable D).

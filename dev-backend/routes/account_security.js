@@ -9,7 +9,7 @@
 //   GET  /security/log                               최근 보안 기록 90일
 //   GET·POST /security-link/:kind/:token             보안 메일 링크(로그인 없이 — 여는 것은 아무 일도 안 한다)
 //
-//   ★ 스위치가 꺼진 사람에게는 404 — 기능이 있다는 것을 알리지 않는다. 메일 링크만 예외(이미 받은 메일은 끝까지 듣는다).
+//   ★ 스위치가 꺼진 사람에게는 404 — 기능이 있다는 것을 알리지 않는다(이미 2단계·패스키를 쓰거나 확인할 되찾기 요청이 있으면 열린다 · twoFactor.manages). 메일 링크만 예외(이미 받은 메일은 끝까지 듣는다).
 'use strict';
 const express = require('express');
 const router = express.Router();
@@ -19,7 +19,7 @@ const { authenticateToken } = require('../middleware/auth');
 const { successResponse, errorResponse, parsePagination, paginatedResponse } = require('../middleware/errorHandler');
 const { perUserLimiter } = require('../middleware/costGuard');
 const { logAudit } = require('../services/auditService');
-const flag = require('../services/accountSecurityFlag');
+const twoFactor = require('../services/twoFactor');
 const stepUp = require('../services/stepUp');
 const deviceRevoke = require('../services/deviceRevoke');
 const loginDevice = require('../services/loginDevice');
@@ -31,7 +31,7 @@ const limit = (name, max, min = 1) => perUserLimiter(name, { windowMs: min * 60 
 /** 켜진 사람만. */
 async function onlyOn(req, res, next) {
   try {
-    if (req.user.impersonator || !(await flag.isOnFor(req.user.id))) return errorResponse(res, 'not_found', 404);
+    if (req.user.impersonator || !(await twoFactor.manages(req.user.id))) return errorResponse(res, 'not_found', 404);
     res.set('Cache-Control', 'no-store');
     return next();
   } catch (e) { return next(e); }
@@ -42,8 +42,8 @@ const mine = [authenticateToken, onlyOn];
 // audit-exempt: services/stepUp.attempt 가 auth.step_up / auth.step_up_failed 를 남긴다
 router.post('/step-up', ...mine, limit('step-up', 20), async (req, res, next) => {
   try {
-    const { method, password, challenge, code } = req.body || {};
-    const r = await stepUp.attempt(req, { method, password, challenge, code });
+    const { method, password, challenge, code, response } = req.body || {};
+    const r = await stepUp.attempt(req, { method, password, challenge, code, response });
     if (!r.ok) return res.status(r.status).json({ success: false, message: r.code, code: r.code });
     return successResponse(res, { valid_for_sec: r.valid_for_sec });
   } catch (e) { return next(e); }
@@ -54,6 +54,15 @@ router.post('/step-up/code', ...mine, limit('step-up-code', 3), async (req, res,
     const r = await stepUp.requestCode(req);
     if (!r.ok) return res.status(r.status).json({ success: false, message: r.code, code: r.code });
     return successResponse(res, { challenge: r.challenge, ttl_minutes: r.ttl_minutes, email: r.email });
+  } catch (e) { return next(e); }
+});
+
+// audit-exempt: 패스키 요청 번호만 — 확인이 감사를 남긴다
+router.post('/step-up/passkey', ...mine, limit('step-up-passkey', 20), async (req, res, next) => {
+  try {
+    const r = await stepUp.passkeyOptions(req);
+    if (!r.ok) return res.status(r.status).json({ success: false, message: r.code, code: r.code });
+    return successResponse(res, { options: r.options });
   } catch (e) { return next(e); }
 });
 
@@ -79,21 +88,24 @@ router.post('/password/change', ...mine, limit('password-change', 10), stepUp.re
 // ─── 한눈에 ───
 router.get('/security', ...mine, async (req, res, next) => {
   try {
-    const [user, oauth] = await Promise.all([
+    const [user, oauth, two, backups, asks, mineAsk] = await Promise.all([
       User.findByPk(req.user.id, { attributes: ['id', 'email', 'email_verified_at', 'secondary_email', 'secondary_email_verified_at', 'password_hash'] }),
       OauthConnection.findAll({ where: { user_id: req.user.id }, attributes: ['id', 'provider', 'email', 'connected_at', 'last_used_at'], order: [['id', 'ASC']] }),
+      twoFactor.summary(req.user.id), require('../services/backupEmails').list(req.user.id), require('../services/accountRecovery').inbox(req.user.id), require('../services/accountRecovery').active(req.user.id),
     ]);
     return successResponse(res, {
       email: user.email, email_verified: !!user.email_verified_at,
       secondary_email: user.secondary_email || null, secondary_email_verified: !!user.secondary_email_verified_at,
-      has_password: stepUp.hasPassword(user), step_up_method: stepUp.methodFor(user),
+      has_password: stepUp.hasPassword(user), step_up_method: stepUp.methodFor(user), step_up_methods: await stepUp.methodsFor(user),
+      two_factor: two, backup_emails: backups.map((b) => ({ id: b.id, email: b.email, usable_at: b.usable_at })),
+      recovery_asks: asks, recovery: mineAsk ? { id: mineAsk.id, status: mineAsk.status, ready_at: mineAsk.ready_at, asked_at: mineAsk.get('createdAt') } : null,
       oauth: oauth.map((c) => ({ id: c.id, provider: c.provider, email: c.email, connected_at: c.connected_at, last_used_at: c.last_used_at })),
     });
   } catch (e) { return next(e); }
 });
 
 // ─── 로그인된 기기 ───
-// pagination-exempt: 살아 있는 로그인만 — 한 사람의 기기 수(최대 200)
+// pagination-exempt: 살아 있는 로그인만(사람 단위 표라 business_id 가 없다 · user_id 로 거른다) — 한 사람의 기기 수(최대 200)
 router.get('/security/devices', ...mine, async (req, res, next) => {
   try {
     const live = await RefreshToken.findAll({
@@ -155,6 +167,8 @@ const LOG_ACTIONS = [
   'user.email_change', 'user.email_change_undo', 'user.secondary_email_change', 'user.secondary_email_verified', 'user.secondary_email_remove',
   'oauth_connection.connect', 'oauth_connection.disconnect', 'api_token.create', 'agent_grant.create',
   'security.device_revoke', 'security.device_revoke_others', 'security.not_me',
+  'auth.second_factor_failed', 'security.two_factor_on', 'security.two_factor_off', 'security.passkey_add', 'security.passkey_remove', 'security.totp_set', 'security.totp_remove',
+  'security.recovery_codes_new', 'security.backup_email_add', 'security.backup_email_remove', 'security.recovery_start', 'security.recovery_cancel', 'security.recovery_done',
 ];
 router.get('/security/log', ...mine, async (req, res, next) => {
   try {
@@ -174,7 +188,7 @@ router.get('/security/log', ...mine, async (req, res, next) => {
 });
 
 // ─── 보안 메일 링크(로그인 없이) ───
-const KINDS = { 'not-me': 'not_me', 'undo-email': 'email_undo' };
+const KINDS = { 'not-me': 'not_me', 'undo-email': 'email_undo', 'stop-recovery': 'recovery_cancel' };
 const linkLimit = require('express-rate-limit')({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'too_many_requests' } });
 router.get('/security-link/:kind/:token', linkLimit, async (req, res, next) => {
   try {
@@ -192,7 +206,8 @@ router.post('/security-link/:kind/:token', linkLimit, async (req, res, next) => 
     res.set('Cache-Control', 'no-store');
     const kind = KINDS[req.params.kind];
     const r = kind === 'not_me' ? await links.runNotMe(req, req.params.token)
-      : kind === 'email_undo' ? await links.runEmailUndo(req, req.params.token) : { ok: false, code: 'invalid_or_expired_token' };
+      : kind === 'email_undo' ? await links.runEmailUndo(req, req.params.token)
+        : kind === 'recovery_cancel' ? await links.runRecoveryCancel(req, req.params.token) : { ok: false, code: 'invalid_or_expired_token' };
     if (!r.ok) return errorResponse(res, r.code, r.code === 'email_already_used' ? 409 : 404);
     return successResponse(res, { done: true });
   } catch (e) { return next(e); }

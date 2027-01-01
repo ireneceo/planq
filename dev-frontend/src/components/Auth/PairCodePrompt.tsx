@@ -92,7 +92,7 @@ const PairCodePrompt: React.FC<{ authed: boolean }> = ({ authed }) => {
     setBusy(true); setErr(null);
     const r = await claimWithCode(code);
     setBusy(false);
-    if (r.ok) { window.location.replace('/inbox'); return; }
+    if (r.ok) { window.location.replace(r.next || '/inbox'); return; }
     // 사유별로 다르게 말한다 — "틀렸다" 와 "만료됐다" 는 사용자가 할 일이 다르다.
     const msg: Record<string, string> = {
       bad_code: t('pair.errBad', { defaultValue: '코드가 맞지 않습니다. 다시 확인해 주세요.' }) as string,

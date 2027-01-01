@@ -24,7 +24,7 @@ async function linkGoogleToSignedInUser(req, res, link, profile) {
   //   로그인 3분기로 계속 흘러가 이미 보낸 응답에 쿠키를 또 쓴다(ERR_HTTP_HEADERS_SENT · 남는 세션 행 · 거절된 시도가 남의 계정 갱신
   //   — Fable 완료 검증 1차 FAIL 2026-12-15). 호출부도 res.headersSent 로 한 번 더 끊는다.
   // 돌아갈 화면 — «보안» 이 켜진 사람은 보안, 아니면 종전 연결 화면
-  const page = (await require('../../services/accountSecurityFlag').isOnFor(link.user_id)) ? '/profile/security' : '/profile/integrations';
+  const page = (await require('../../services/twoFactor').manages(link.user_id)) ? '/profile/security' : '/profile/integrations';
   const back = (q) => { res.redirect(303, `${page}?${q}`); return true; };
   const user = await User.findByPk(link.user_id);
   if (!user || user.status !== 'active' || user.is_ai || user.is_guest) return back('oauth_link_error=account_unavailable');
@@ -171,9 +171,11 @@ router.get('/google/web-return', async (req, res) => {
     const user = await User.findByPk(payload.uid);
     if (!user || user.status !== 'active') return fail('account_unavailable');
 
-    await issueSessionCookie(req, res, user);
+    await issueSessionCookie(req, res, user, { then: payload.conn ? { kind: 'oauth_seen', conn_id: payload.conn } : null });
     return res.redirect(302, buildRedirectTarget({ ok: true }));
   } catch (e) {
+    const second = require('../../services/secondFactor');
+    if (second.isRequired(e)) return res.redirect(302, second.pageUrl(e));
     console.error('[auth_oauth/web-return]', e);
     return fail('exchange_failed');
   }

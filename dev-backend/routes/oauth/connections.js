@@ -47,6 +47,7 @@ router.get('/google/connect-confirm/info', async (req, res) => {
 });
 
 // POST /api/auth/google/connect-confirm  body: { token, action: 'connect' | 'cancel' }
+// audit-exempt: 감사 oauth_connection.connect 는 services/oauthLink 가 저장할 때 남긴다
 router.post('/google/connect-confirm', async (req, res) => {
   try {
     const { token, action } = req.body || {};
@@ -64,39 +65,16 @@ router.post('/google/connect-confirm', async (req, res) => {
     }
     // ★ 공급자는 stash 가 정한다 — 여기서 'google' 로 적으면 애플 연결이 구글 행으로 붙는다.
     const provider = stash.provider === 'apple' ? 'apple' : 'google';
-    // OauthConnection 생성 (이미 다른 sub 가 user_id+provider 에 있으면 교체)
-    const existing = await OauthConnection.findOne({ where: { user_id: user.id, provider } });
-    const prevEmail = existing ? existing.email : null;   // 감사용 — 교체면 옛 연결 주소
-    if (existing) {
-      await existing.update({
-        subject: stash.subject,
-        email: stash.email,
-        display_name: stash.display_name,
-        picture: stash.picture,
-        last_used_at: new Date(),
-      });
-    } else {
-      await OauthConnection.create({
-        user_id: user.id,
-        provider,
-        subject: stash.subject,
-        email: stash.email,
-        display_name: stash.display_name,
-        picture: stash.picture,
-        connected_at: new Date(),
-        last_used_at: new Date(),
-      });
-    }
-    // 감사 — 로그인 수단(신원)이 계정에 붙었다. 무인증 라우트라 userId 를 명시한다. 로그인 행은 issueSessionCookie 가 따로 남긴다.
-    require('../../services/auditService').logAudit(req, { action: 'oauth_connection.connect', targetType: 'User', targetId: user.id, userId: user.id, businessId: null,
-      oldValue: existing ? { provider, email: prevEmail } : null, newValue: { provider, email: stash.email, replaced: !!existing } });
-    securityNotice.changedLater(req, user, { change: 'oauth_connected' });
-    // 즉시 로그인 (refresh_token cookie set)
-    await issueSessionCookie(req, res, user, { method: provider });
+    // 붙이는 저장은 로그인이 열릴 때 한다(services/oauthLink) — 2단계를 켠 사람이면 두 번째 확인을 통과한 뒤에만 붙는다.
     // 시작할 때 실어 온 돌아갈 곳(초대 링크 등, 0-F F-2) — 같은 출처 상대경로만
     const next = require('./core').safeRedirectPath(stash.redirect) || '/inbox';
+    await issueSessionCookie(req, res, user, { method: provider, then: {
+      kind: 'oauth_link', provider, subject: stash.subject, email: stash.email, display_name: stash.display_name || null, picture: stash.picture || null, next,
+    } });
     res.json({ success: true, data: { action: 'connected', user_id: user.id, next } });
   } catch (e) {
+    const second = require('../../services/secondFactor');
+    if (second.isRequired(e)) return second.sendJson(res, e);
     console.error('[connect-confirm POST]', e);
     res.status(500).json({ success: false, message: e.message });
   }

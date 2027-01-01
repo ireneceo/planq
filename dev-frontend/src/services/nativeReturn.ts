@@ -8,6 +8,7 @@
 //  (앱 안에서 끝나는 흐름이라 코드 입력창이 뜰 까닭이 없다). 나머지는 그대로.)
 import { detectClientKind } from './native';
 import { clearPair } from './oauth';
+import { secondFactorPath, secondFactorToken } from '../utils/secondFactor';
 
 /** 이 주소가 OAuth 복귀인지. https 는 같은 출처만 — 경로만 보고 받으면 남의 도메인 링크로도 교환이 트리거된다(로그인 CSRF). */
 export function isNativeReturnUrl(u: URL): boolean {
@@ -73,6 +74,8 @@ export async function handleNativeReturnUrl(u: URL): Promise<boolean> {
         credentials: 'include',
         body: JSON.stringify({ code, client_kind: detectClientKind() }),   // ios·android·desktop — 세션 기한(365일)을 정한다
       });
+      const sf = secondFactorToken(await r.clone().json().catch(() => null));   // 2단계 인증을 켠 사람 — 앱 안에서 한 번 더 확인한다
+      if (sf) { window.location.href = secondFactorPath(sf); return true; }
       if (r.ok) { window.location.href = '/inbox'; return true; }
     } catch { /* 아래 실패 착지 */ }
     window.location.href = '/login?oauth_error=native_exchange';

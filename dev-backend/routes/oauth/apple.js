@@ -16,7 +16,7 @@ module.exports = function registerAppleRoutes(router) {
 router.get('/oauth-providers', async (req, res) => {
   const apple = !!(await appleOauthLogin.getAppleConfig());
   res.set('Cache-Control', 'no-store');
-  return res.json({ success: true, data: { google: true, apple } });
+  return res.json({ success: true, data: { google: true, apple, passkey: await require('../../services/passkey').offered().catch(() => false) } });
 });
 
 router.get('/apple/initiate', async (req, res) => {

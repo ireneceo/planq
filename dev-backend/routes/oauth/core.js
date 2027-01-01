@@ -132,9 +132,9 @@ function isNativeOAuth(req) {
 //   앱이 안 열려 복귀 페이지에 남으면 사람이 화면을 읽고 버튼을 누르는 데 그보다 오래 걸린다.
 //   Irene 실사례: "이걸 누르면 로그인 링크 만료래" → 로그 `web-return 실패 invalid_or_expired_code`.
 //   일회용(usedNativeCodes)이라 수명이 길어도 재사용은 못 한다 — 위험은 늘지 않는다.
-function issueNativeOAuthCode(user) {
+function issueNativeOAuthCode(user, connId = null) {
   const jti = `${user.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  return jwt.sign({ uid: user.id, purpose: 'native_oauth', jti }, process.env.JWT_SECRET, { expiresIn: '10m' });
+  return jwt.sign({ uid: user.id, purpose: 'native_oauth', jti, ...(connId ? { conn: connId } : {}) }, process.env.JWT_SECRET, { expiresIn: '10m' });
 }
 
 /** 돌아갈 앱 경로 — 열린 리다이렉트 차단. 같은 출처 상대경로만 (0-F F-2).
@@ -168,7 +168,8 @@ function buildRedirectTarget({ ok, error, redirect }) {
 // refresh_token cookie 발급 — 옛 login 라우트와 동일
 // ★ 외부 로그인의 세션은 **전부 이 함수**로 나간다(OAuth 완료 · 앱 페어링 2곳 · 웹 복귀 · 계정 연결 확인).
 //   그래서 로그인 감사(docs/AUDIT_GAPS_DECISIONS.md §A)도 여기 한 곳에서 쓴다 — 호출부마다 쓰면 앱 로그인만 빠진다.
-async function issueSessionCookie(req, res, user, { method = 'oauth', browserId = null, created = false } = {}) {
+async function issueSessionCookie(req, res, user, { method = 'oauth', browserId = null, created = false, then = null } = {}) {
+  // ★ 2단계를 켠 사람이면 여기서 SecondFactorRequired 가 던져진다 — JSON 길은 secondFactor.sendJson, 주소를 옮기는 길은 secondFactor.pageUrl 로 답한다.
   // 기기·행·쿠키·계정 묶음·감사·새 기기 알림은 비밀번호 로그인과 같은 함수 하나(services/loginSession).
   //   애플 form_post 처럼 쿠키가 안 실려 오면 browserId(state 에 실어 온 표식)를 쓴다.
   //   앱(시스템 브라우저 → 앱 복귀)으로 방금 가입한 사람은 계정을 만든 요청과 세션을 여는 요청이 다르다 —
@@ -176,7 +177,7 @@ async function issueSessionCookie(req, res, user, { method = 'oauth', browserId 
   if (!created && Date.now() - new Date(user.createdAt || user.created_at || 0).getTime() < 15 * 60 * 1000) {
     created = (await require('../../models').LoginDevice.count({ where: { user_id: user.id } })) === 0;
   }
-  await require('../../services/loginSession').openSession(req, res, user, { method, remember: true, browserId, created });
+  await require('../../services/loginSession').openSession(req, res, user, { method, remember: true, browserId, created, then });
 }
 
 module.exports = {

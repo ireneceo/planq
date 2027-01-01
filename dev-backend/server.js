@@ -451,6 +451,9 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/auth', require('./routes/auth_accounts'));
 // 내 계정 > 보안 — 본인 확인·기기·비밀번호 바꾸기·보안 메일 링크(docs/ACCOUNT_SECURITY_DESIGN.md)
 app.use('/api/auth', require('./routes/account_security'));
+// 두 번째 확인·계정 되찾기(로그인 전) + 패스키·인증 앱·복구 코드·예비 이메일(로그인 뒤)
+app.use('/api/auth', require('./routes/second_factor'));
+app.use('/api/auth', require('./routes/account_second_factor'));
 // 이메일 6자리 코드 로그인(2026-12-16 · docs/EMAIL_CODE_LOGIN_DESIGN.md) — 한도는 middleware/security.js
 app.use('/api/auth', require('./routes/auth_login_code'));
 // dev-login(상황판 «시험 계정으로 열기») — 개발서버에서만 마운트. 꺼지면 라우트가 없다(404). 계약 ~/dev-server/kit/DEV-LOGIN.md
@@ -1032,6 +1035,8 @@ const { initCalendarReminderCron } = require('./services/calendarReminderCron');
 initCalendarReminderCron();
 // 업무 마감 알림(2026-12-15 · docs/TASK_REMINDER_DESIGN.md) — 일정 알림과 같은 5분 주기
 require('./services/taskReminderCron').initTaskReminderCron();
+// 계정 되찾기(2단계 인증을 잃은 사람) — 72시간이 지나면 한 번 알리고, 기간이 지난 요청을 닫는다(한 시간마다 · 푸는 일은 하지 않는다)
+require('./services/accountRecovery').initAccountRecoveryCron();
 // 창구 P2 — 끝난 상담 예약을 상담 원장(client_interactions)에 1행씩(멱등, 15분 단위)
 require('./services/booking').initBookingCron();
 // AI 비용 한 화면(2026-12-25 · docs/AI_COST_UNIFIED_DESIGN.md) — 개발: 10분마다 합계 보내기 · 운영: 12시간 넘게 안 오면 알림. 각자 .env 가 있을 때만

@@ -103,6 +103,9 @@ async function anonymizeUser(user) {
     await require('../models').WidgetToken.destroy({ where: { user_id: uid }, transaction: t });
     await PushSubscription.destroy({ where: { user_id: uid }, transaction: t });
     await OauthConnection.destroy({ where: { user_id: uid }, transaction: t });
+    // 2단계 인증·예비 이메일·되찾기 기록
+    await require('./twoFactor').wipe(uid, t);
+    for (const X of ['UserBackupEmail', 'AccountRecoveryRequest', 'SecondFactorAttempt']) await require('../models')[X].destroy({ where: { user_id: uid }, transaction: t });
     await ExternalConnection.destroy({ where: { user_id: uid }, transaction: t });
     await EmailAccount.destroy({ where: { owner_user_id: uid }, transaction: t });
     await NotificationPref.destroy({ where: { user_id: uid }, transaction: t });

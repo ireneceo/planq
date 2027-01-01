@@ -1176,6 +1176,10 @@ sync_database() {
   #   ★ PM2 reload 앞(모델이 칸을 SELECT 한다 — 없으면 로그인·새로고침이 500). 되돌리기 = 코드만. docs/ACCOUNT_SECURITY_DESIGN.md FIX-13
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-account-security-1.js 2>&1 | grep -E 'migrate-account-security-1' | tail -12" \
     || error "계정 보안 1단계 마이그레이션 실패 — node scripts/migrate-account-security-1.js"
+  # 2027-01-01 계정 보안 2단계 — 패스키·인증 앱·복구 코드·예비 이메일·계정 되찾기 표 + users.two_factor_on_at(멱등·더하기만 · 예비 이메일 첫째 칸 옮겨 적기).
+  #   ★ PM2 reload 앞(User 모델이 칸을 SELECT 한다). 되돌리기 = 코드만. docs/ACCOUNT_SECURITY_DESIGN.md 3절
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-account-security-2.js 2>&1 | grep -E 'migrate-account-security-2' | tail -12" \
+    || error "계정 보안 2단계 마이그레이션 실패 — node scripts/migrate-account-security-2.js"
   # 2026-09-23 「지금 결제하면 1개월 추가」 — subscriptions.bonus_months INT NOT NULL DEFAULT 0.
   #   ★ 반드시 PM2 reload **앞**. 모델이 이 컬럼을 선언하므로 컬럼 없이 새 백엔드가 뜨면
   #     markPaymentPaid / createPendingSubscription 이 ER_BAD_FIELD_ERROR 로 죽는다(결제 전멸).

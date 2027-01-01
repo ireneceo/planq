@@ -18,6 +18,21 @@
       "created_at",
       "updated_at"
     ],
+    "account_recovery_requests": [
+      "id",
+      "user_id",
+      "path",
+      "status",
+      "ready_at",
+      "ready_noticed_at",
+      "expires_at",
+      "approvals",
+      "closed_at",
+      "closed_by",
+      "closed_how",
+      "created_at",
+      "updated_at"
+    ],
     "account_security_tokens": [
       "id",
       "kind",
@@ -3875,6 +3890,13 @@
       "created_at",
       "updated_at"
     ],
+    "second_factor_attempts": [
+      "id",
+      "user_id",
+      "kind",
+      "ok",
+      "created_at"
+    ],
     "signature_requests": [
       "id",
       "entity_type",
@@ -4605,6 +4627,16 @@
       "created_by",
       "created_at"
     ],
+    "user_backup_emails": [
+      "id",
+      "user_id",
+      "slot",
+      "email",
+      "verified_at",
+      "usable_at",
+      "created_at",
+      "updated_at"
+    ],
     "user_dismissals": [
       "id",
       "user_id",
@@ -4623,6 +4655,39 @@
       "entity_id",
       "pinned_at",
       "sort_order",
+      "created_at",
+      "updated_at"
+    ],
+    "user_passkeys": [
+      "id",
+      "user_id",
+      "credential_id",
+      "public_key",
+      "counter",
+      "rp_id",
+      "transports",
+      "name",
+      "last_used_at",
+      "created_at",
+      "updated_at"
+    ],
+    "user_recovery_codes": [
+      "id",
+      "user_id",
+      "batch_id",
+      "code_hmac",
+      "active_at",
+      "used_at",
+      "created_at"
+    ],
+    "user_totp": [
+      "id",
+      "user_id",
+      "secret_enc",
+      "confirmed_at",
+      "last_step",
+      "pending_secret_enc",
+      "pending_at",
       "created_at",
       "updated_at"
     ],
@@ -4695,7 +4760,8 @@
       "signup_country",
       "attendance_prompt_on",
       "attendance_auto_office",
-      "sessions_valid_from"
+      "sessions_valid_from",
+      "two_factor_on_at"
     ],
     "video_jobs": [
       "id",

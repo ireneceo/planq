@@ -625,6 +625,7 @@ router.post('/:id/secondary-email-verify-confirm', authenticateToken, requireSte
       secondary_email_otp_expires_at: null,
       secondary_email_otp_attempts: 0,
     });
+    await require('../services/backupEmails').put(user.id, user.secondary_email, { slot: 1 });   // 정본 = user_backup_emails 첫째 칸
     require('../services/auditService').logAudit(req, { action: 'user.secondary_email_verified', targetType: 'User', targetId: user.id, businessId: null, newValue: { secondary_email: user.secondary_email } });
     securityNotice.changedLater(req, user, { change: 'secondary_set' });
     return successResponse(res, { email: user.secondary_email, verified: true });
@@ -654,6 +655,8 @@ router.post('/:id/secondary-email-change-request', authenticateToken, requireSte
     if (newEmail === user.email) return errorResponse(res, 'same_as_primary', 400);
     if (newEmail === user.secondary_email) return errorResponse(res, 'same_as_current', 400);
     if (/^cue\+\d+@system\.planq\.kr$/.test(newEmail)) return errorResponse(res, 'reserved_email', 400);
+    const refused = await require('../services/backupEmails').refuse(user, newEmail);
+    if (refused === 'connected_mailbox') return errorResponse(res, refused, 400);
 
     // primary email 로 다른 사용자에게 잡혀있으면 충돌
     const dupPrimary = await User.findOne({ where: { email: newEmail } });
@@ -747,6 +750,7 @@ router.post('/:id/secondary-email-change-verify', authenticateToken, requireStep
       secondary_email_otp_expires_at: null,
       secondary_email_otp_attempts: 0,
     });
+    await require('../services/backupEmails').put(user.id, newEmail, { slot: 1 });   // 정본 = user_backup_emails 첫째 칸(7일 뒤부터 계정 되찾기에 쓸 수 있다)
     // 사이클 N+51 — audit. 보조 이메일 변경 = 계정 복구 채널 변경 (보안 critical)
     require('../services/auditService').logAudit(req, {
       action: 'user.secondary_email_change',
@@ -782,6 +786,7 @@ router.delete('/:id/secondary-email', authenticateToken, requireStepUp('secondar
       secondary_email_otp_expires_at: null,
       secondary_email_otp_attempts: 0,
     });
+    await require('../services/backupEmails').remove(user.id, { slot: 1 });   // 둘째가 있으면 첫째로 올라온다
     // 사이클 N+51 — audit. 보조 이메일 제거 (보안 critical)
     require('../services/auditService').logAudit(req, {
       action: 'user.secondary_email_remove',

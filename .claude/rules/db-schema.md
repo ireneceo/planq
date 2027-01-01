@@ -222,6 +222,7 @@ surface `drawer`(Q helper) / `talk`·`mail`(우측 패널 — 대상마다 1개,
 
 ## 계정 보안 (2026-12-30 · `docs/ACCOUNT_SECURITY_DESIGN.md`)
 - `login_devices` 로그인한 기기(user_id × browser_id × client_kind · revoked_at · step_up_at · alerted_at). 접속 주소는 넣지 않는다. `account_security_tokens` 보안 메일의 한 번 쓰는 링크(token_hash 만). `step_up_attempts` 본인 확인 오답 세기. `refresh_tokens`·푸시·위젯 행에 `login_device_id`.
+- 2단계(2027-01-01 · `migrate-account-security-2.js`): `users.two_factor_on_at`(켜짐의 유일한 근거) · `user_passkeys`(공개 열쇠) · `user_totp`(한 사람 하나 · 비밀값은 keyring · `last_step` = 쓴 숫자 다시 못 씀) · `user_recovery_codes`(확인값만) · `user_backup_emails`(정본, `users.secondary_email` 은 첫째의 거울) · `account_recovery_requests` · `second_factor_attempts` · `ephemeral_tokens.kind` 에 5종.
 
 ## 알림 종류 6 · 중요 공지 · PlanQ 푸시 상한 (2026-12-31 · `docs/NOTICE_FATIGUE_DESIGN.md` §5 · `migrate-notice-kinds.js`)
 - `notifications`·`notification_prefs` 의 `event_kind` ENUM 끝에 `workspace_notice·planq_support·planq_guide·planq_news·planq_promo·digest_report`(두 표는 값 순서가 다르다 — 맞추지 않는다). 종류별 있는 칸·못 끄는 칸·기본 꺼진 칸은 `services/notificationPrefs.js` 한 곳.

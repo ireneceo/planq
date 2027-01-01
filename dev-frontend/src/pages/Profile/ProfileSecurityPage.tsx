@@ -1,5 +1,5 @@
 // /profile/security — 내 계정 > 보안 (docs/ACCOUNT_SECURITY_DESIGN.md 2-6)
-//   로그인 방법(이메일·비밀번호·구글·애플) · 예비 이메일 · 로그인된 기기 · 최근 보안 기록. 켜진 사람만 메뉴가 보이고 서버가 404 로 다시 막는다.
+//   로그인 방법(이메일·비밀번호·구글·애플) · 2단계 인증 · 예비 이메일 둘 · 계정 되찾기 확인 · 로그인된 기기 · 최근 보안 기록. 켜진 사람만 메뉴가 보이고 서버가 404 로 다시 막는다.
 import React, { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -12,14 +12,17 @@ import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { Section, SectionTitle, SectionSub, Empty, ConnList, ConnRow, ConnInfo, ConnTitle, ConnMeta, ConnActions, DangerBtn } from './integrationStyles';
 import OauthLoginSection from './OauthLoginSection';
-import SecondaryEmailManager from './SecondaryEmailManager';
+import TwoFactorSection from './TwoFactorSection';
+import BackupEmailsSection from './BackupEmailsSection';
+import RecoveryAsksSection from './RecoveryAsksSection';
+import type { BackupEmail, OwnRecovery, RecoveryAsk, TwoFactor } from './securityApi';
 import EmailChangeModal from './EmailChangeModal';
 import PasswordChangeModal from './PasswordChangeModal';
 
 interface DeviceLabel { kind: string; os: string | null; browser: string | null }
 interface Device extends DeviceLabel { id: number; country: string | null; login_method: string | null; first_seen_at: string; last_seen_at: string; current: boolean }
 interface Legacy { client_kind: string; count: number; last_seen_at: string }
-interface Overview { email: string; has_password: boolean }
+interface Overview { email: string; email_verified: boolean; has_password: boolean; two_factor: TwoFactor; backup_emails: BackupEmail[]; recovery_asks: RecoveryAsk[]; recovery: OwnRecovery | null }
 interface LogRow { id: number; action: string; at: string; method: string | null; new_device: boolean; device: DeviceLabel | null }
 type Ask = { kind: 'device'; device: Device } | { kind: 'legacy'; legacy: Legacy } | { kind: 'others' };
 
@@ -82,6 +85,8 @@ const ProfileSecurityPage: React.FC = () => {
   };
 
   if (user && !on) return <Navigate to="/profile" replace />;
+  const say = (ok: boolean, text: string) => setMsg({ ok, text });
+  const reload = () => { void load(); };
   const others = devices.filter((d) => !d.current).length + legacy.length;
 
   return (
@@ -89,6 +94,8 @@ const ProfileSecurityPage: React.FC = () => {
       <Wrap data-testid="security-page">
         {msg && <Msg $ok={msg.ok} role={msg.ok ? 'status' : 'alert'}>{msg.text}</Msg>}
         {failed && <Msg $ok={false} role="alert">{t('security.loadFailed')} <ActionButton tone="secondary" size="sm" onClick={() => { void load(); }}>{t('security.retry')}</ActionButton></Msg>}
+
+        {ov && <RecoveryAsksSection own={ov.recovery} asks={ov.recovery_asks} onChanged={reload} say={say} />}
 
         <Section data-testid="security-login">
           <SectionTitle>{t('security.loginTitle')}</SectionTitle>
@@ -107,11 +114,9 @@ const ProfileSecurityPage: React.FC = () => {
 
         <OauthLoginSection title={t('security.oauthTitle') as string} />
 
-        <Section data-testid="security-backup-email">
-          <SectionTitle>{t('security.backupTitle')}</SectionTitle>
-          <SectionSub>{t('security.backupSub')}</SectionSub>
-          <SecondaryEmailManager user={user as unknown as React.ComponentProps<typeof SecondaryEmailManager>['user']} updateUser={updateUser} />
-        </Section>
+        {ov && (ov.two_factor.can_set_up || ov.two_factor.on || ov.two_factor.passkeys.length > 0) && <TwoFactorSection two={ov.two_factor} emailVerified={ov.email_verified} onChanged={reload} say={say} />}
+
+        {ov && <BackupEmailsSection emails={ov.backup_emails} onChanged={reload} say={say} />}
 
         <Section data-testid="security-devices">
           <Head>

@@ -3279,7 +3279,24 @@
       "delete_workspace": "Confirm it’s you before deleting the workspace.",
       "delete_account": "Confirm it’s you before deleting your account.",
       "devices": "Confirm it’s you before signing out devices.",
-      "other": "Confirm it’s you to continue."
+      "other": "Confirm it’s you to continue.",
+      "second_factor": "Confirm it’s you before changing two-step verification.",
+      "recovery": "Confirm it’s you before handling an account recovery."
+    },
+    "totpLabel": "6-digit code from your authenticator app",
+    "recoveryLabel": "Recovery code",
+    "passkeyLead": "Confirm with this device’s fingerprint, face or screen lock.",
+    "usePasskey": "Use passkey",
+    "errPasskey": "We could not confirm that passkey.",
+    "errTotp": "That code is wrong or already used. Enter the next one when it appears.",
+    "errRecovery": "That recovery code is wrong or already used.",
+    "errCancelled": "The check was cancelled.",
+    "to": {
+      "passkey": "Use a passkey",
+      "totp": "Use authenticator app",
+      "recovery_code": "Use a recovery code",
+      "password": "Use password",
+      "email_code": "Use email code"
     }
   }
 }

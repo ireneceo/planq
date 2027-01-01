@@ -106,6 +106,7 @@ User.init({
   anonymized_at: { type: DataTypes.DATE, allowNull: true },
   // 이 시각까지 나간 접속 토큰은 받지 않는다(모두 끊기 · services/accessToken)
   sessions_valid_from: { type: DataTypes.DATE, allowNull: true },
+  two_factor_on_at: { type: DataTypes.DATE, allowNull: true },   // 2단계 인증을 켠 시각(끄면 NULL) — 판정은 services/twoFactor 한 곳. 응답에 싣지 않는다
   last_login_at: {
     type: DataTypes.DATE,
     allowNull: true

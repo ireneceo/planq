@@ -13,6 +13,8 @@ import { foreignWorkspaceOf, enterWorkspaceLink, splitWorkspaceParam } from '../
 import { isAppSurface } from '../../utils/popout';
 import { Form, InputGroup, Input, Button, ErrorMessage, ModeSwitch } from './loginFormParts';
 import EmailCodeLogin from './EmailCodeLogin';
+import { useSecondFactorEntry } from './useSecondFactorEntry';
+import { secondFactorToken } from '../../utils/secondFactor';
 
 const Container = styled.div`
   /* dvh (dynamic viewport height) — iOS Safari 의 가변 주소창 포함 정확한 화면 높이.
@@ -371,6 +373,8 @@ const LoginPage: React.FC = () => {
   const [recovering, setRecovering] = useState(false);
   // 이메일 6자리 코드 로그인 모드(docs/EMAIL_CODE_LOGIN_DESIGN.md) — 비밀번호·구글·애플은 그대로
   const [codeMode, setCodeMode] = useState(false);
+  // 2단계 인증 — 두 번째 확인·패스키 로그인·켜기 권하기(useSecondFactorEntry)
+  const second = useSecondFactorEntry({ before: () => addGate(), setError, error, remember, adding: add.active });
 
   // ★ OAuth 실패 사유를 **화면이 말한다** (2026-09-06).
   //   서버는 실패하면 `/login?oauth_error=…` 로 보내고, 프론트도 세 곳(no_token·storage_failed·
@@ -453,6 +457,8 @@ const LoginPage: React.FC = () => {
         const body = await res.json().catch(() => ({}));
         throw new Error(body?.message || `HTTP ${res.status}`);
       }
+      const sf = secondFactorToken(await res.clone().json().catch(() => null));
+      if (sf) { second.open(sf); setIsLoading(false); return; }
       // full page nav — SPA state 전부 리셋 (세션 쿠키는 그대로 유지)
       //   돌아갈 곳(redirectParam)이 있으면 그리로 — 아래 착지 effect 와 같은 검증. 늘 /dashboard 로 가면
       //   폰 폭(셸 모드)에서는 AI 앱 연결 동의(/connect/agent)로 돌아오지 못했다(탭 모드만 ModeGate 가 딥링크를 다시 열었다, 2026-12-10).
@@ -469,6 +475,7 @@ const LoginPage: React.FC = () => {
   };
 
   useEffect(() => {
+    if (second.holding()) return;   // 2단계 인증을 권하는 중 — 고르면 이어서 간다
     if (add.active) return;   // 계정 추가 — 머무르고, 새 계정으로 들어오면 useAddAccountMode 가 다시 부팅한다
     if (!authLoading && isAuthenticated && user) {
       // 사이클 N+52 — state.from 의 pathname + search + hash 모두 보존.
@@ -501,7 +508,7 @@ const LoginPage: React.FC = () => {
         navigate(user.business_role === 'client' ? '/home' : '/dashboard', { replace: true });
       }
     }
-  }, [authLoading, isAuthenticated, user, navigate, location, redirectParam, switchWorkspace, add.active]);
+  }, [authLoading, isAuthenticated, user, navigate, location, redirectParam, switchWorkspace, add.active, second.nudging]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -510,8 +517,10 @@ const LoginPage: React.FC = () => {
 
     try {
       if (!(await addGate(email))) return;
+      second.arm();
       const success = await login(email, password, remember);
       if (!success) {
+        second.disarm();
         // 탈퇴 유예 중인지 확인 — 맞으면 복구 안내 (login 은 boolean 만 반환하므로 직접 조회)
         try {
           const res = await fetch('/api/auth/login', {
@@ -528,7 +537,8 @@ const LoginPage: React.FC = () => {
         setError(t('login.errorInvalid'));
       }
     } catch (err: unknown) {
-      setError(mapApiError(err, tErr));
+      second.disarm();
+      if (!second.caught(err)) setError(mapApiError(err, tErr));
     } finally {
       setIsLoading(false);
     }
@@ -546,8 +556,8 @@ const LoginPage: React.FC = () => {
       // 복구 성공 → 정상 로그인
       const success = await login(email, password, remember);
       if (!success) setError(t('login.errorInvalid'));
-    } catch {
-      setError(t('login.recoverFailed', '복구하지 못했습니다. 이메일·비밀번호를 확인하세요.'));
+    } catch (err: unknown) {
+      if (!second.caught(err)) setError(t('login.recoverFailed', '복구하지 못했습니다. 이메일·비밀번호를 확인하세요.'));
     } finally { setRecovering(false); }
   };
 
@@ -567,16 +577,18 @@ const LoginPage: React.FC = () => {
         </LeftSection>
 
         <RightSection>
-          <FormTitle>{add.active ? t('login.addTitle', '계정 추가') : t('login.title')}</FormTitle>
-          <FormSubtitle>{add.active ? t('login.addSubtitle', { name: add.fromName, defaultValue: '{{name}} 계정은 그대로 두고 다른 계정으로 로그인해요. 프로필 메뉴에서 눌러 바꿀 수 있어요.' }) : t('login.subtitle')}</FormSubtitle>
+          <FormTitle>{second.title || (add.active ? t('login.addTitle', '계정 추가') : t('login.title'))}</FormTitle>
+          {second.title ? null : <FormSubtitle>{add.active ? t('login.addSubtitle', { name: add.fromName, defaultValue: '{{name}} 계정은 그대로 두고 다른 계정으로 로그인해요. 프로필 메뉴에서 눌러 바꿀 수 있어요.' }) : t('login.subtitle')}</FormSubtitle>}
           {add.active && <AddAccountCancel />}
 
+          {second.screen || (<>
           {codeMode ? (
             <EmailCodeLogin
               initialEmail={email}
               remember={remember}
-              beforeVerify={(em) => addGate(em)}
+              beforeVerify={async (em) => { const ok = await addGate(em); if (ok) second.arm(); return ok; }}
               onBack={(em) => { if (em) setEmail(em); setError(''); setCodeMode(false); }}
+              onThrown={second.caught}
               outerError={error}
             />
           ) : (<>
@@ -652,14 +664,16 @@ const LoginPage: React.FC = () => {
             {t('login.code.useCode', '이메일로 코드 받아 로그인')}
           </ModeSwitch>
           </>)}
+          {second.passkeyButton}
 
           {/* OAuth 로그인 (Google) — N+70.
               네이티브 앱: initiate 에 ?client=native → callback 이 일회용 code-exchange 딥링크로 분기(H-2).
               시스템 브라우저(SFSafariViewController)로 로그인 후 앱 복귀 시 세션이 WebView 에 심긴다. */}
           {/* 로그인·회원가입 공용 버튼 — components/Auth/GoogleAuthButton */}
           <GoogleAuthButton onStart={(u) => { void startOauth(u); }} disabled={isLoading} redirect={redirectParam} />
+          </>)}
 
-          {isDev && (
+          {isDev && !second.screen && (
             <DevPanel>
               <DevPanelTitle>{t('login.devPanel.title', '개발 테스트 계정')}</DevPanelTitle>
               <DevPanelHint>{t('login.devPanel.hint', '클릭하면 즉시 로그인됩니다 · 비밀번호: Test1234!')}</DevPanelHint>
@@ -679,7 +693,7 @@ const LoginPage: React.FC = () => {
             </DevPanel>
           )}
 
-          <Divider />
+          {!second.screen && <><Divider />
 
           <BottomLinks>
             {/* App Store 3.1.3(f) — 앱은 조직 계정용 로그인 전용이다. 앱에서는 공개 가입 길을 두지 않는다
@@ -690,7 +704,7 @@ const LoginPage: React.FC = () => {
             <span><Link to="/forgot-password">{t('login.forgotPassword', '비밀번호를 잊으셨나요?')}</Link></span>
             {/* 좁은 화면에서는 왼쪽 브랜드 패널이 숨는다 — 홈으로 가는 길을 여기에도 둔다(앱에는 홈이 없다 — 로그인으로 돌아온다). */}
             {!isNativeApp() && !isDesktopApp() && <span><Link to="/">{t('login.backHome', { defaultValue: '← PlanQ 홈으로' }) as string}</Link></span>}
-          </BottomLinks>
+          </BottomLinks></>}
         </RightSection>
       </LoginBox>
     </Container>

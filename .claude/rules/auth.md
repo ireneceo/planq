@@ -49,6 +49,17 @@ paths:
 - 켜진 사람 판정은 서버 `accountSecurityFlag.isOnFor` · 화면 `user.account_security`.
 - 회귀 `node dev-backend/scripts/check-account-security.js` · `--suite accountsecurity`(둘 다 따로 띄운 서버).
 
+## 계정 보안 2단계 — 두 번째 확인 (2027-01-01 · 정본 같은 문서 3-3)
+- **새 로그인 길도 `openSession` 만 부르면 저절로 두 번째 확인을 지난다.** 답은 200 `second_factor_required` 다 — 로그인 요청을 직접 `fetch` 하는 화면은 `utils/secondFactor.secondFactorToken` 으로 먼저 본다(빠뜨리면 «성공했는데 로그인이 안 됨»).
+- 통과 증표 `secondFactor.mint` 는 `services/secondFactor`·`routes/second_factor` 만(가드 `loginfunnel`). 로그인 전에 저장하던 일은 `then` 으로 넘겨 통과 뒤에 한다.
+- 켜짐 = `users.two_factor_on_at` 하나(`twoFactor.isOn`). 스위치(`canSetUp`)는 **새로 켜기**만 막는다. 켠 사람의 확인·끄기·되찾기에 스위치를 걸지 않는다.
+- 이메일은 2단계가 아니다. 예비 이메일로 로그인·비밀번호 재설정이 되게 만들지 않는다. 비밀번호 재설정은 2단계를 풀지 않고 지금 기기 기억만 지운다.
+- 2단계를 푸는 문은 본인이 끄기(`turnOff`)와 `accountRecovery.release` 둘뿐. 관리자·대표가 바로 푸는 문을 만들지 않는다.
+- 두 번째 확인에 쓰는 값(표식·숫자·코드)은 주소 `?` 에 싣지 않는다(본문 또는 `#`).
+- 패스키 단추 판정은 `utils/passkey.canUsePasskey` 하나(앱에서는 숨김).
+- `ephemeral_tokens.kind` 는 ENUM — 새 종류를 쓰면 모델과 마이그레이션을 같이 고친다.
+- 회귀 `node dev-backend/scripts/check-second-factor.js`(98) · `--suite secondfactor`. 1단계 검사와 **동시에 돌리지 않는다**.
+
 ## 이메일 6자리 코드 로그인 (2026-12-16 · 설계 `docs/EMAIL_CODE_LOGIN_DESIGN.md` · Fable 설계 FIX 6건)
 > Irene: *"비번 쓰는 방식 말고 이메일로 … 코드를 보내는 방식"* → «권고대로»(코드 방식 · 추가만 · 비번·구글·애플 유지 · 링크 아님 · 패스키는 다음).
 - 판정은 `services/loginCode.js` 한 곳, 라우트 `routes/auth_login_code.js`(`/api/auth/login-code/request|verify`), 세션은 `issueLoginSession(method:'email_code')`. 표 `login_codes`(원문 저장 0).

@@ -5,6 +5,7 @@
 // 2. 이 page 가 token 으로 info fetch (기존 user + Google 프로필)
 // 3. 사용자 "연결" 클릭 → POST → OauthConnection 생성 + 로그인 cookie 발급 → /inbox
 // 4. 사용자 "취소" 클릭 → /login
+import { secondFactorPath, secondFactorToken } from '../../utils/secondFactor';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -58,6 +59,8 @@ const OauthConnectConfirmPage: React.FC = () => {
         body: JSON.stringify({ token, action: 'connect', client_kind: clientKind }),
       });
       const j = await r.json();
+      const sf = secondFactorToken(j);   // 2단계 인증을 켠 사람 — 확인을 마친 뒤에만 연결이 저장된다
+      if (sf) { window.location.replace(secondFactorPath(sf)); return; }
       if (j.success && j.data.action === 'connected') {
         // refresh_token cookie set 됨 — AuthContext mount 시 자동 로그인
         window.location.replace(j.data.next || '/inbox');

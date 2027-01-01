@@ -96,6 +96,8 @@ async function revokeOthers(userId, keepDid, reason = 'user') {
   const at = new Date(access.nowSec() * 1000);
   const notMe = { [Op.or]: [{ [Op.ne]: Number(keepDid) }, { [Op.is]: null }] };
   await closeDevices({ user_id: userId, id: { [Op.ne]: Number(keepDid) } }, reason, at);
+  // 비밀번호·로그인 이메일을 바꿨으면 지금 기기도 «기억» 은 사라진다 — 다음 로그인에서 두 번째 확인을 다시 묻는다(2단계를 켠 사람)
+  if (reason !== 'user') await require('../models').LoginDevice.update({ trusted_until: null }, { where: { id: Number(keepDid), user_id: userId } });
   const [n] = await closeTokens({ user_id: userId, login_device_id: notMe }, at);
   await User.update({ sessions_valid_from: at }, { where: { id: userId } });
   const cut = access.nowSec();

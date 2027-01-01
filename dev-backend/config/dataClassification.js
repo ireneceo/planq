@@ -91,6 +91,7 @@ const COLUMNS = {
   'businesses.portone_api_secret': enc('S1a', 'credField', { legacyPlain: true }),
   'businesses.portone_webhook_secret': enc('S1a', 'credField', { legacyPlain: true }),
   'businesses.popbill_secret_key': enc('S1a', 'credField', { legacyPlain: true }),
+  'user_totp.secret_enc': enc('S1a', 'credField'), 'user_totp.pending_secret_enc': enc('S1a', 'credField'),   // 인증 앱 비밀값(2단계 인증)
   'platform_settings.portone_webhook_secret': enc('S1a', 'credField', { legacyPlain: true }),
 
   // ── S1a 고객이 넣은 «비밀» 칸 (JSON 안) ──
@@ -114,6 +115,7 @@ const COLUMNS = {
   'api_tokens.token_hash': hash('API 토큰'),
   'refresh_tokens.token_hash': hash('로그인 유지'),
   'account_security_tokens.token_hash': hash('sha256 — 보안 메일 링크(내가 아닙니다·이메일 되돌리기)와 대조 · 7일'),
+  'user_recovery_codes.code_hmac': hash('복구 코드 — 열쇠 섞은 지문(keyring) · 한 번'),
   'widget_tokens.token_hash': hash('아이폰 위젯·폰 도착 확인'),
   'machine_keys.token_hash': hash('상황판 콘텐츠 공급 열쇠'),
   'guest_links.token_hash': hash('게스트 링크'),
@@ -146,6 +148,7 @@ const COLUMNS = {
   'business_cloud_tokens.gcal_sync_token': plain('S3', '구글 동기화 위치 표시 — 그것만으로 접속 불가'),
   'business_cloud_tokens.watch_page_token': plain('S3', '구글 변경 감시 위치 표시'),
   'external_connections.gcal_sync_token': plain('S3', '구글 동기화 위치 표시'),
+  'user_passkeys.credential_id': plain('S3', '패스키 번호 — 비밀값은 사람 기기에만 있어 이것만으로 로그인 불가'),
   'push_subscriptions.device_token': plain('S3', '푸시 주소 — 우리 발송 열쇠 없이는 쓸 수 없다'),
 
   // ── S3 청구서에 찍어 내보내는 사업자 정보 (설계 2-2: 밖으로 내보내려고 받는 값) ──

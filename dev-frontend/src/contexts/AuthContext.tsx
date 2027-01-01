@@ -1,4 +1,5 @@
 import { noteClientScope } from '../services/clientScope';
+import { SecondFactorNeeded, secondFactorToken } from '../utils/secondFactor';
 import { resolveStepUp, stepUpCancelled, type StepUpStage } from '../utils/stepUp';
 import { holdForFirstScreen } from '../utils/firstScreen';
 import { signalLimitReached, MEMBER_CAP_HEADER } from '../utils/limitSignal';
@@ -85,7 +86,7 @@ export interface User {
   modules?: { payroll: boolean; attendance?: boolean; doc_billing_terms?: boolean } | null;
   /** Cue 에이전트(내 PC) — 켜진 워크스페이스의 직원에게만 서버가 true 를 싣는다. 꺼지면 키 자체가 없다(4단계 B1). */
   cue_agent?: boolean;
-  account_security?: boolean;   // «보안» 메뉴·본인 확인이 켜진 사람 — 서버 services/accountSecurityFlag
+  account_security?: boolean;   // «보안» 메뉴·본인 확인이 켜진 사람 — 서버 services/twoFactor.manages
   /** 지금 워크스페이스에서 출퇴근을 기록하는가 — false = 대표·관리자가 «출퇴근 안 함» 으로 정함(utils/workspaceModules.attendanceTrackedHere) */
   attendance_tracked?: boolean;
   setup_prompt?: 'pending' | 'done' | 'skipped' | null;
@@ -143,6 +144,9 @@ export interface User {
   } | null;
 }
 
+/** 로그인이 열렸을 때 서버가 주는 것 */
+export interface SignInData { token: string; user: Record<string, unknown>; next?: string | null }
+
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
@@ -150,6 +154,7 @@ interface AuthContextType {
   login: (email: string, password: string, remember?: boolean) => Promise<boolean>;
   // 이메일 6자리 코드 로그인(docs/EMAIL_CODE_LOGIN_DESIGN.md) — 실패는 한 가지(false)
   loginWithCode: (challenge: string, code: string, remember?: boolean) => Promise<boolean>;
+  completeSignIn: (data: SignInData) => Promise<void>;
   register: (name: string, email: string, password: string, businessName: string, opts?: { terms_accepted?: boolean; privacy_accepted?: boolean; invite_token?: string; plan_code?: string }) => Promise<boolean>;
   /** flush:false — 계정 삭제 뒤처럼 대기 중인 자동저장을 보내면 안 되는 경우(확인도 건너뛴다)
    *  discardUnsaved — 로그아웃 확인창에서 "버리고 로그아웃" 을 고른 경우 */
@@ -1035,6 +1040,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     return () => window.removeEventListener('planq:session-expired', onSessionExpired);
   }, [user]);
 
+  /** 서버가 로그인을 열어 준 뒤 — 비밀번호·이메일 코드·두 번째 확인·패스키가 같이 쓴다. next = 연결 확인 화면이 넘겨준 돌아갈 곳 */
+  const completeSignIn = async (data: SignInData): Promise<void> => {
+    if (data.next && data.next.startsWith('/') && !data.next.startsWith('//')) { window.location.replace(data.next); return; }
+    setAccessToken(data.token);
+    setUser(normalizeUser(getPinnedWorkspace() ? data.user : await sessionUserFrom(data.user)));
+    scheduleRefresh();
+  };
+
   // remember 기본값 true (기존 동작 호환). false 면 백엔드가 session cookie 설정 → 브라우저
   // 닫으면 refresh_token 사라져 자동 로그아웃. 공용 PC 사용자가 명시적 OFF 시 안전.
   const login = async (email: string, password: string, remember: boolean = true): Promise<boolean> => {
@@ -1049,11 +1062,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     if (res.ok) {
       const result = await res.json();
       if (result.success && result.data) {
-        setAccessToken(result.data.token);
-        setUser(normalizeUser(getPinnedWorkspace() ? result.data.user : await sessionUserFrom(result.data.user)));
-        scheduleRefresh();
+        await completeSignIn(result.data);
         return true;
       }
+      // 비밀번호는 맞다 — 2단계 인증을 켠 사람이라 한 번 더 확인한다(화면이 잡아 두 번째 확인을 연다)
+      const sf = secondFactorToken(result);
+      if (sf) throw new SecondFactorNeeded(sf);
     }
 
     const errorResult = await res.json().catch(() => null);
@@ -1075,10 +1089,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     if (res.status === 429) throw new Error('too_many_code_attempts');
     if (!res.ok) return false;
     const result = await res.json().catch(() => null);
+    const sf = secondFactorToken(result);
+    if (sf) throw new SecondFactorNeeded(sf);
     if (!result?.success || !result.data) return false;
-    setAccessToken(result.data.token);
-    setUser(normalizeUser(getPinnedWorkspace() ? result.data.user : await sessionUserFrom(result.data.user)));
-    scheduleRefresh();
+    await completeSignIn(result.data);
     return true;
   };
 
@@ -1299,7 +1313,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const isAuthenticated = !!user;
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated, isLoading, login, loginWithCode, register, logout, updateUser, refreshUser, hasRole, switchWorkspace }}>
+    <AuthContext.Provider value={{ user, isAuthenticated, isLoading, login, loginWithCode, completeSignIn, register, logout, updateUser, refreshUser, hasRole, switchWorkspace }}>
       {children}
     </AuthContext.Provider>
   );

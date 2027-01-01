@@ -7,6 +7,7 @@
 //
 // 웹(브라우저/PWA)에서는 기존 동작 그대로 — redirect 는 location.href, popup 은 window.open.
 // 웹 회귀 0: 모든 분기는 isNativeApp() 이 true 인 쪽이 새 길.
+import { secondFactorPath, secondFactorToken } from '../utils/secondFactor';
 import { isNativeApp, isDesktopApp, openSystemBrowser } from './native';
 
 function toAbsolute(url: string): string {
@@ -115,7 +116,7 @@ export async function pairReadyForCode(): Promise<boolean> {
 }
 
 /** 사용자가 입력한 6자리로 세션을 받아온다. */
-export async function claimWithCode(code: string): Promise<{ ok: boolean; reason?: string }> {
+export async function claimWithCode(code: string): Promise<{ ok: boolean; reason?: string; next?: string }> {
   const pairId = pendingPairId();
   if (!pairId) return { ok: false, reason: 'no_pair' };
   const { apiFetch } = await import('../contexts/AuthContext');
@@ -125,7 +126,11 @@ export async function claimWithCode(code: string): Promise<{ ok: boolean; reason
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ pair_id: pairId, code: String(code).replace(/\D/g, ''), client_kind: detectClientKind() }),
   });
-  if (r.ok) { clearPair(); return { ok: true }; }
+  if (r.ok) {
+    clearPair();
+    const sf = secondFactorToken(await r.clone().json().catch(() => null));   // 2단계 인증을 켠 사람 — 앱 안에서 한 번 더 확인한다
+    return { ok: true, next: sf ? secondFactorPath(sf) : undefined };
+  }
   let reason = 'failed';
   try { reason = (await r.json())?.message || reason; } catch { /* 본문 없음 */ }
   // 되돌릴 수 없는 실패는 흐름을 정리한다 — 계속 물어보면 사용자가 갇힌다.

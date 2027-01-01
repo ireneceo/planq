@@ -267,6 +267,12 @@ const LoginCode = require('./LoginCode');
 const LoginDevice = require('./LoginDevice');
 const AccountSecurityToken = require('./AccountSecurityToken');
 const StepUpAttempt = require('./StepUpAttempt');
+const UserPasskey = require('./UserPasskey');
+const UserTotp = require('./UserTotp');
+const UserRecoveryCode = require('./UserRecoveryCode');
+const UserBackupEmail = require('./UserBackupEmail');
+const AccountRecoveryRequest = require('./AccountRecoveryRequest');
+const SecondFactorAttempt = require('./SecondFactorAttempt');
 const MessageSecret = require('./MessageSecret');   // 채팅 비밀값 금고(2026-12-17)
 const ApiToken = require('./ApiToken');
 const WidgetToken = require('./WidgetToken');
@@ -293,6 +299,8 @@ const SECRET_HASH_KEYS = new Set([
   'token_hash',
   // 브라우저 표식(login_devices · 2026-12-30) — 쿠키 pq_dev 의 값. 화면은 기기 행 id 만 쓴다
   'browser_id',
+  // 2단계 인증(2027-01-01) — 누가 2단계를 안 켰는지도 공격자에게는 정보다. 본인 화면은 services/twoFactor.summary 가 따로 만든다
+  'credential_id', 'public_key', 'code_hmac', 'two_factor_on_at',
   'portone_api_secret', 'portone_webhook_secret', 'popbill_secret_key',
   // 워크스페이스 참여 코드 — 알면 참여 신청을 낼 수 있는 열쇠. 읽는 문은 GET …/join-settings(대표) 하나(2026-11-06)
   'join_code',
@@ -1006,6 +1014,12 @@ module.exports = {
   LoginDevice,
   AccountSecurityToken,
   StepUpAttempt,
+  UserPasskey,
+  UserTotp,
+  UserRecoveryCode,
+  UserBackupEmail,
+  AccountRecoveryRequest,
+  SecondFactorAttempt,
   MessageSecret,
   ApiToken,
   WidgetToken,

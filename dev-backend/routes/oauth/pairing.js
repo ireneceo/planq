@@ -61,6 +61,8 @@ router.post('/google/claim', limit('google-claim', 10), async (req, res) => {
     await issueSessionCookie(req, res, user);
     return res.json({ success: true, data: { claimed: true } });
   } catch (e) {
+    const second = require('../../services/secondFactor');
+    if (second.isRequired(e)) return second.sendJson(res, e);
     console.error('[auth_oauth/claim]', e);
     return res.status(500).json({ success: false, message: 'claim_failed' });
   }
@@ -92,9 +94,11 @@ router.post('/google/native-exchange', async (req, res) => {
     }
     // client_kind 를 body 로 전달받아 issueSessionCookie(resolveClientKind) 가 ios/android 365일 세션 발급.
     if (client_kind) req.body.client_kind = client_kind;
-    await issueSessionCookie(req, res, user);
+    await issueSessionCookie(req, res, user, { then: payload.conn ? { kind: 'oauth_seen', conn_id: payload.conn } : null });
     return res.json({ success: true, data: { new_user: false } });
   } catch (e) {
+    const second = require('../../services/secondFactor');
+    if (second.isRequired(e)) return second.sendJson(res, e);
     console.error('[auth_oauth/native-exchange]', e);
     return res.status(500).json({ success: false, message: 'exchange_failed' });
   }

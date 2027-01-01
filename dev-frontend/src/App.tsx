@@ -370,6 +370,7 @@ function ShellApp() {
         {/* 보안 메일의 한 번 쓰는 링크 — 여는 것만으로는 아무 일도 하지 않는다 */}
         <Route path="/security-not-me/:token" element={<SecurityLinkPage kind="not-me" />} />
         <Route path="/security-undo-email/:token" element={<SecurityLinkPage kind="undo-email" />} />
+        <Route path="/security-stop-recovery/:token" element={<SecurityLinkPage kind="stop-recovery" />} />
         <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
         {/* 앱 베타 받기 — 공개. 네이티브 앱 안에서는 의미가 없으므로(이미 앱이다) 마케팅 리다이렉트. */}
         {/* ★ 2026-09-07 — `/beta` 와 `/app` 이 **같은 일을 하는 두 페이지**였다.

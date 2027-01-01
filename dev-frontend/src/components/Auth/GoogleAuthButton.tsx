@@ -22,13 +22,13 @@ export const GOOGLE_AUTH_ENABLED = true;
 //   **같은 컴포넌트에 둔다** — 로그인·회원가입이 이 파일 하나를 쓰므로 한 곳만 붙이면 둘 다 생긴다.
 //   노출은 서버가 정한다(플랫폼 관리자에 애플 자격이 다 들어 있을 때만 `apple: true`).
 //   자격이 없는데 버튼을 보이면 누르는 순간 실패한다 — 그래서 묻고 나서 그린다. 한 번만 묻는다.
-let providersPromise: Promise<{ apple: boolean }> | null = null;
-function fetchProviders(): Promise<{ apple: boolean }> {
+let providersPromise: Promise<{ apple: boolean; passkey: boolean }> | null = null;
+export function fetchProviders(): Promise<{ apple: boolean; passkey: boolean }> {
   if (!providersPromise) {
     providersPromise = fetch('/api/auth/oauth-providers', { credentials: 'same-origin' })
       .then((r) => r.json())
-      .then((j) => ({ apple: !!(j && j.data && j.data.apple) }))
-      .catch(() => { providersPromise = null; return { apple: false }; });
+      .then((j) => ({ apple: !!(j && j.data && j.data.apple), passkey: !!(j && j.data && j.data.passkey) }))
+      .catch(() => { providersPromise = null; return { apple: false, passkey: false }; });
   }
   return providersPromise;
 }

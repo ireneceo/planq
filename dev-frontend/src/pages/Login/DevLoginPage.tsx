@@ -11,6 +11,7 @@ import styled from 'styled-components';
 import { useAuth } from '../../contexts/AuthContext';
 import { flushPendingSaves } from '../../services/pendingSaves';
 import { writeDeviceWorkspace } from '../../utils/popout';
+import { secondFactorPath, secondFactorToken } from '../../utils/secondFactor';
 
 const DEV_HOSTS = ['dev.planq.kr', 'localhost', '127.0.0.1'];
 export const isDevLoginHost = () => DEV_HOSTS.includes(window.location.hostname);
@@ -48,6 +49,8 @@ async function run(isAuthenticated: boolean) {
       body: JSON.stringify({ code }),
     });
     const j = await r.json().catch(() => ({} as Record<string, unknown>));
+    const sf = secondFactorToken(j);
+    if (sf) { window.location.replace(secondFactorPath(sf)); return; }
     const next = j?.data?.dev_login?.next;
     if (!r.ok || typeof next !== 'string' || !/^\/(?!\/)/.test(next)) {
       fail(String(j?.error || r.status));

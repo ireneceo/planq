@@ -46,7 +46,7 @@ async function check(businessId, userId, target) {
   if (lv && lv.role === 'ai') return 'hidden';
   const role = lv ? lv.role : 'client';   // 여기까지 온 비멤버는 고객뿐이다(/help 가 워크스페이스 접근을 이미 봤다)
   if (pop) return lv && lv.menus[POPOUTS[target]] !== 'none' ? 'ok' : 'hidden';
-  if (target === 'me-security' && !(await require('./accountSecurityFlag').isOnFor(userId))) return 'unknown';   // 메뉴도 켜진 사람에게만 있다
+  if (target === 'me-security' && !(await require('./twoFactor').manages(userId))) return 'unknown';   // 메뉴도 켜진 사람에게만 있다
   const [roles, perm] = SCREENS[target];
   if (roles !== 'any' && !roles.includes(role) && !(role === 'admin' && roles.includes('member'))) return 'hidden';
   return perm && lv && lv.menus[perm] === 'none' ? 'hidden' : 'ok';

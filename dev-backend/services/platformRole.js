@@ -109,4 +109,7 @@ function restoreForPlatformSurface(req) {
   if (req && req.user && req.user.platform_staff === true) req.user.platform_role = 'platform_admin';
 }
 
-module.exports = { strictBusinessId, requestBusinessIds, pathBusinessIds, isPlatformSurface, isPlatformStaff, realPlatformRole, bypass, settleRequestRole, restoreForPlatformSurface };
+/** 계정 자체가 운영자인가 — DB 에서 읽은 User 행에만 쓴다(요청의 req.user 는 워크스페이스 안에서 역할이 내려가 있다). */
+const isStaffAccount = (user) => !!user && user.platform_role === 'platform_admin';
+
+module.exports = { isStaffAccount, strictBusinessId, requestBusinessIds, pathBusinessIds, isPlatformSurface, isPlatformStaff, realPlatformRole, bypass, settleRequestRole, restoreForPlatformSurface };

@@ -192,7 +192,7 @@ const getUserWithBusiness = async (userId, opts = {}) => {
 
   const userData = user.toJSON();
   userData.workspaces = workspaces;
-  if (await require('../services/accountSecurityFlag').isOnFor(user.id)) userData.account_security = true;   // «보안» 메뉴 — 꺼진 사람에게는 키가 없다
+  if (await require('../services/twoFactor').manages(user.id)) userData.account_security = true;   // «보안» 메뉴 — 꺼진 사람에게는 키가 없다
   if (deviceScope) userData.view_scope = 'device';
   else if (opts.viewBusinessId != null) {
     userData.view_pinned = true;

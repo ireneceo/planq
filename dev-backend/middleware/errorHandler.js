@@ -70,6 +70,8 @@ function paginatedResponse(res, data, total, { limit, page, offset, ...extra }, 
 }
 
 const errorHandler = (err, req, res, next) => {
+  // 두 번째 확인이 필요하다(오류가 아니다) — 로그인 길이 따로 처리하지 않아도 여기서 같은 답이 나간다(services/secondFactor)
+  if (err.code === 'SECOND_FACTOR_REQUIRED' && err.info && !res.headersSent) return require('../services/secondFactor').sendJson(res, err);
   let statusCode = err.statusCode || 500;
   let message = err.message || 'Internal server error';
   let code = err.code || null;
