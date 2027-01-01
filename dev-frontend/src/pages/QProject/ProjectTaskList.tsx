@@ -69,7 +69,7 @@ import {
   TRow,
   TaskCheck,
   TaskTitle,
-  TitleInput, PhoneBreak, PhoneLine2,
+  TitleInput, PhoneBreak, PhoneLine2, PT_PAD_X, PT_SETTINGS_RIGHT,
 } from './ProjectTaskList.styles';
 
 import TaskRowActionMenu from '../../components/QTask/TaskRowActionMenu';
@@ -357,7 +357,7 @@ const ProjectTaskList: React.FC<Props> = ({
   const ptDefs = useMemo(() => projectTaskColumnDefs(!!showTimeline), [showTimeline]);
   const ptActive = (k: PtColKey) => (k === 'desc' ? !showTimeline : k === 'gantt' ? !!(showTimeline && range) : true);
   const tablePrefsStore = useTablePrefsStore();   // 계정별 저장(사람 × 워크스페이스)
-  const ptColumns = useTableColumns(showTimeline ? 'project-tasks-timeline' : 'project-tasks', ptDefs, { titleMinW: 240, padX: 24, gap: 6, active: ptActive, store: tablePrefsStore });
+  const ptColumns = useTableColumns(showTimeline ? 'project-tasks-timeline' : 'project-tasks', ptDefs, { titleMinW: 240, padX: PT_PAD_X, gap: 6, active: ptActive, store: tablePrefsStore });
 
   const [assigneeColShown, datesColShown] = (['assignee', 'dates'] as const).map(k => !ptColumns.phone && ptColumns.columns.some(c => c.key === k));
   // ─── 단일 업무 행 렌더 (그룹/플랫 공용) ───
@@ -652,7 +652,7 @@ const ProjectTaskList: React.FC<Props> = ({
           </Col>
         );
       })}
-      <ColumnSettingsButton api={ptColumns} testId="project-task-columns" />
+      <ColumnSettingsButton api={ptColumns} right={PT_SETTINGS_RIGHT} testId="project-task-columns" />
     </ColRow>
   );
 

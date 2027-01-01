@@ -15,8 +15,8 @@ export function ColumnResizeHandle<K extends string>({ api, colKey }: { api: Tab
   return <Handle {...api.resizeProps(colKey, t('tableColumns.resize', '열 폭 조절') as string)} />;
 }
 
-/** 머리줄 오른쪽 끝(겹침) «열 설정» 버튼 */
-export function ColumnSettingsButton<K extends string>({ api, testId }: { api: TableColumnsApi<K>; testId?: string }) {
+/** 머리줄 오른쪽 끝(겹침) «열 설정» 버튼. right = 머리줄 끝에서 띄우는 px — 표가 단추 자리를 따로 비워 뒀을 때만 준다 */
+export function ColumnSettingsButton<K extends string>({ api, testId, right = 24 }: { api: TableColumnsApi<K>; testId?: string; right?: number }) {
   const { t } = useTranslation('common');
   const { open, toggle, pos, style, wrapRef, panelRef } = usePopoverAnchor();
   if (api.phone) return null;
@@ -24,7 +24,7 @@ export function ColumnSettingsButton<K extends string>({ api, testId }: { api: T
   const list = api.prefs.order.map(k => api.defs.find(d => d.key === k)!).filter(d => d && api.isActive(d.key));
   const label = t('tableColumns.settings', '열 설정') as string;
   return (
-    <Wrap ref={wrapRef}>
+    <Wrap ref={wrapRef} style={{ right }}>
       <Trigger type="button" onClick={(e) => { e.stopPropagation(); toggle(); }} aria-label={label} title={label}
         aria-haspopup="dialog" aria-expanded={open} $on={api.isCustomized} data-testid={testId}>
         <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="20"/></svg></span>
@@ -73,7 +73,7 @@ const Handle = styled.span`
   &:focus-visible{outline:none;}
 `;
 // 오른쪽 끝 24px 는 Q task 우측 패널 접기 손잡이(FloatingPanelToggle)의 누르는 자리다 — 겹치면 버튼이 안 눌린다(실측 1440: 손잡이 996~1020)
-const Wrap = styled.div`position:absolute;right:24px;top:50%;transform:translateY(-50%);display:flex;z-index:3;`;
+const Wrap = styled.div`position:absolute;top:50%;transform:translateY(-50%);display:flex;z-index:3;`;
 // 누르는 자리는 규격 32px, 보이는 칸은 아이콘 14 + 여백 4 = 22px(머리줄 높이 안) — 배경은 안쪽 TriggerFace 에만 칠한다
 const Trigger = styled.button<{ $on: boolean }>`
   width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;padding:0;

@@ -2,8 +2,15 @@
 // Q Mail(MailPage.styles.ts)과 같은 패턴. 스타일 값은 Q Task 리스트와 동일해야 한다 — 한쪽만 바꾸지 말 것.
 import styled, { css } from 'styled-components';
 
+// 오른쪽 44px = «열 설정» 단추 자리(끝 여백 8 + 단추 32 + 틈 4). 머리줄·행이 같이 비운다 — 마지막 칸이 간트면 날짜 눈금이 단추 밑에 깔렸다(2027-01-01).
+//   머리 칸만 줄이면 머리·행 간트의 스크롤 폭이 달라져 날짜와 막대가 어긋난다.
+export const PT_SETTINGS_RIGHT = 8;
+const PT_PAD_LEFT = 12;
+const PT_PAD_RIGHT = 44;
+export const PT_PAD_X = PT_PAD_LEFT + PT_PAD_RIGHT;
+const ROW_PAD = `6px ${PT_PAD_RIGHT}px 6px ${PT_PAD_LEFT}px`;
 // 좌우 패딩은 TRow(본문 행)와 같아야 한다 — 2px 만 달라도 라벨이 컬럼과 어긋난다 (#236 후속)
-export const ColRow = styled.div`display:flex;align-items:center;gap:6px;padding:6px 12px;border-bottom:1px solid #E2E8F0;background:#F8FAFC;position:sticky;top:0;z-index:1;min-width:520px;@media(max-width:640px){display:none;}`;
+export const ColRow = styled.div`display:flex;align-items:center;gap:6px;padding:${ROW_PAD};border-bottom:1px solid #E2E8F0;background:#F8FAFC;position:sticky;top:0;z-index:1;min-width:520px;@media(max-width:640px){display:none;}`;
 // 폭·숨김은 cellStyle()(인라인, projectTaskColumns + useTableColumns)이 머리·행에 같이 준다 — 여기에 폭 prop 을 되살리지 말 것.
 export const Col = styled.span<{$center?:boolean}>`
   box-sizing:border-box;min-width:0;
@@ -13,7 +20,7 @@ export const Col = styled.span<{$center?:boolean}>`
   &:hover{color:#475569;}
 `;
 export const TRow = styled.div<{$done?:boolean;$delayed?:boolean;$selected?:boolean;$dragging?:boolean}>`
-  display:flex;align-items:center;gap:6px;padding:6px 12px;border-bottom:1px solid #F8FAFC;
+  display:flex;align-items:center;gap:6px;padding:${ROW_PAD};border-bottom:1px solid #F8FAFC;
   /* 폰에서는 최소폭을 풀어 화면 안에 들어오게 한다 — 담당자(900)·진행률(1024)·설명(768) 열이
      이미 숨겨지므로 남는 것은 체크박스·제목뿐이다. 520px 을 고집하면 가로로 삐져나가
      "레이아웃이 나가버린다"(2026-08-25 실측). */

@@ -10,6 +10,8 @@
 //     ④ 1024 + 패널 열림 + 모든 폭 최대 저장 → 업무 칸 ≥ 최소폭 · 자동으로 빠진 열이 열 설정에 «좁아서 숨겨짐» · 제목이 실제로 보임(elementFromPoint)
 //     ⑤ 폰 390: 머리줄 없음 · 문서 가로 넘침 0 · 저장값 무시(폰 행 제목 data-row-title 이 보인다)
 //     ⑥ 깨진 저장값(쓰레기 JSON·모르는 키·폭 99999·업무 칸 숨김) → 화면이 그려지고 업무 칸 보임
+//     ⑧ 프로젝트 표 머리줄 글자(날짜 눈금 포함) ↔ «열 설정» 단추 겹침 0 — 6폭 × 기본/리스트 × 칸 숨김·타임라인 맨 왼쪽 × 가로로 민 자리 셋 (2027-01-01)
+//   TABLECOLS_PART=settings 면 ⑧ 만 · TABLECOLS_W=1920,1440 로 폭을 나눠 따로 돌릴 수 있다(순서대로 — 표 설정이 계정 하나라 동시에 돌리면 서로 덮는다).
 const b = require('./lib/browser');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const OWNER = { email: 'owner@test.planq.kr', password: 'Test1234!' };
@@ -51,7 +53,7 @@ async function go(page, path, clearPrefs = true) {
 
 // 머리 칸과 행 칸 정렬 — 머리줄을 품은 목록 안에서
 const alignment = (page) => page.evaluate(() => {
-  const head = document.querySelector('[data-col-key]')?.parentElement;
+  const head = [...document.querySelectorAll('[data-col-key]')].find((e) => e.getClientRects().length)?.parentElement; // 앞서 연 탭이 숨은 채 남는다 — 보이는 표
   if (!head) return { err: 'no-header' };
   const heads = Array.from(head.querySelectorAll('[data-col-key]')).filter(e => e.getBoundingClientRect().width > 0);
   const rows = Array.from(document.querySelectorAll('[data-task-row]')).filter(r => r.getBoundingClientRect().height > 0 && r.querySelector('[data-col]'));
@@ -89,8 +91,72 @@ async function togglePanel(page) {
   await btn.click(); await sleep(900); return true;
 }
 
+// ⑧ 머리줄의 보이는 글자와 «열 설정» 단추가 겹치는 것 — 스크롤 상자에 잘린 부분은 뺀다
+const settingsHits = (page) => page.evaluate(() => {
+  const btn = [...document.querySelectorAll('[data-testid="project-task-columns"]')].find((e) => e.getClientRects().length); // 앞서 연 탭이 숨은 채 남는다 — 보이는 것만
+  const head = [...document.querySelectorAll('[data-col-key]')].find((e) => e.getClientRects().length)?.parentElement;
+  if (!btn || !head || !btn.getClientRects().length) return null;
+  const B = btn.getBoundingClientRect(); const hits = []; let texts = 0;
+  const w = document.createTreeWalker(head, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (!n.textContent.trim() || btn.contains(n)) continue;
+    const g = document.createRange(); g.selectNodeContents(n); const r = g.getBoundingClientRect();
+    let L = r.left, R = r.right;
+    for (let p = n.parentElement; p && p !== head; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') { const q = p.getBoundingClientRect(); L = Math.max(L, q.left); R = Math.min(R, q.right); }
+    if (R - L < 1) continue;
+    texts++;
+    if (L < B.right && R > B.left && r.top < B.bottom && r.bottom > B.top) hits.push(`${n.textContent.trim()} ${Math.round(L)}~${Math.round(R)} / 단추 ${Math.round(B.left)}~${Math.round(B.right)}`);
+  }
+  const H = head.getBoundingClientRect();
+  return { texts, hits, inside: B.right <= H.right + 1 && B.left >= H.left };
+});
+async function settingsOverlap() {
+  const pick = async (page, label) => { const ok = await page.evaluate((re) => { const e = [...document.querySelectorAll('button,[role="tab"]')].find((x) => x.getClientRects().length && new RegExp(re).test(x.textContent.trim())); e?.click(); return !!e; }, label); await sleep(1200); return ok; };
+  for (const w of (process.env.TABLECOLS_W || '1920,1440,1280,1024,834,800').split(',').map(Number)) {
+    const { browser, page } = await openPage(w);
+    try {
+      for (const id of [5441, 5442]) for (const [view, prefs] of [
+        ['기본', null],
+        ['기본·칸 숨김', { order: [], hidden: ['assignee', 'progress', 'dates'], widths: {} }],
+        ['기본·타임라인 맨 왼쪽', { order: ['gantt', 'title', 'assignee', 'status', 'progress', 'dates'], hidden: [], widths: {} }],
+        ['리스트', null],
+      ]) {
+        await resetAll(); if (prefs) await api('project-tasks-timeline', prefs);
+        await go(page, `/projects/p/${id}?tab=tasks`, false);
+        const sw = await pick(page, view === '리스트' ? '^(리스트|List)$' : '^(기본|Default)$');
+        const seen = []; const bad = []; let inside = true;
+        for (const at of [0, 0.5, 1]) {
+          await page.evaluate((k) => { for (const e of document.querySelectorAll('[data-col-key="gantt"] *')) if (e.scrollWidth > e.clientWidth + 1) e.scrollLeft = (e.scrollWidth - e.clientWidth) * k; }, at);
+          await sleep(200);
+          const m = await settingsHits(page); if (!m) { bad.push('미측정 — 단추·머리줄 없음'); break; }
+          seen.push(m.texts); bad.push(...m.hits); inside = inside && m.inside;
+        }
+        const a = await alignment(page);
+        const gantt = a.heads?.includes?.('gantt');
+        push(`⑧ 프로젝트 ${id} ${w} ${view} — 머리줄 글자 ↔ 열 설정 단추 겹침 0 (글자 ${seen.join('/')} · 어긋남 ${a.worst ?? '-'} · 열 ${a.heads})`, sw && !bad.length && inside && !a.err && a.worst <= 1 && !!gantt === (view !== '리스트'), bad.slice(0, 3).join(' ; ') || a.err || a.bad?.join(';') || `보기 단추 ${sw}`);
+        if (process.env.TC_SHOTS && [1280, 834].includes(w)) await page.screenshot({ path: `${process.env.TC_SHOTS}/col-${id}-${w}-${view.replace(/\W/g, '') || view}.png` });
+      }
+      if (w === 1280) {
+        await resetAll(); await go(page, '/projects/p/5441?tab=tasks', false); await pick(page, '^(기본|Default)$');
+        await page.evaluate(() => { const x = [...document.querySelectorAll('[data-testid="project-task-columns"]')].find((e) => e.getClientRects().length); x.parentElement.style.right = '24px'; for (const r of [[...document.querySelectorAll('[data-col-key]')].find((e) => e.getClientRects().length).parentElement, ...document.querySelectorAll('[data-task-row]')]) r.style.paddingRight = '12px'; for (const e of document.querySelectorAll('[data-col-key="gantt"] *')) e.scrollLeft = 99999; });
+        await sleep(300);
+        const m = await settingsHits(page);
+        push('⑧ 양성 대조군: 단추 자리를 안 비우면(옛 배치) 겹침을 잡는다', !!m && m.hits.length > 0, JSON.stringify(m));
+      }
+    } finally { await browser.close().catch(() => {}); }
+  }
+  const { browser, page } = await openPage(390, 844);
+  try {
+    await resetAll(); await page.goto(`${b.BASE}/projects/p/5441?tab=tasks`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('[data-task-row]', { timeout: 20000 }).catch(() => null); await sleep(1500);
+    const r = await page.evaluate(() => ({ rows: document.querySelectorAll('[data-task-row]').length, over: document.documentElement.scrollWidth - innerWidth, pad: getComputedStyle(document.querySelector('[data-task-row]')).padding }));
+    push(`⑧ 폰 390: 행 여백 그대로(${r.pad}) · 가로 넘침 ${r.over}`, r.rows > 0 && r.over <= 0 && r.pad === '8px 10px', JSON.stringify(r));
+  } finally { await browser.close().catch(() => {}); }
+}
+
 async function run() {
   await resetAll();
+  if (process.env.TABLECOLS_PART === 'settings') { await settingsOverlap(); await resetAll(); return results; }
   // ① 정렬 — Q task
   for (const w of [1440, 1280, 1024, 800]) {
     const { browser, page } = await openPage(w);
@@ -275,6 +341,7 @@ async function run() {
       await resetAll();
     } finally { await browser.close().catch(() => {}); }
   }
+  await settingsOverlap();
   await resetAll();
   return results;
 }
