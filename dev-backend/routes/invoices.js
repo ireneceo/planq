@@ -76,8 +76,9 @@ async function resolveReceiptFileId(fileId, businessId) {
   const { File } = require('../models');
   const f = await File.findOne({
     where: { id: Number(fileId), business_id: businessId, deleted_at: null },
-    attributes: ['id'],
+    attributes: ['id', 'storage_provider'],
   });
+  if (require('../services/fileOrigin').isDriveLink(f)) throw Object.assign(new Error('drive_link_not_allowed'), { statusCode: 400, code: 'drive_link_not_allowed' });
   return f ? f.id : undefined; // 유효치 않으면 무시(첨부 없이 발행 마킹은 정상)
 }
 

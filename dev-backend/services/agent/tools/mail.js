@@ -398,6 +398,7 @@ async function createMailReplyDraft(p, a) {
     const files = await File.findAll({ where: { id: ids, business_id: p.businessId, deleted_at: null } });
     if (files.length !== ids.length) throw err('NOT_FOUND', 'file_not_found');
     for (const f of files) if (!(await canUserSeeFile(p.userId, p.platformRole, f))) throw err('NOT_FOUND', 'file_not_found');
+    await require('./files_attach').assertNoDriveLinks(ids);
     attachIds = ids;
   }
   const d = await upsertDraft({
@@ -460,6 +461,7 @@ async function createMailDraft(p, a) {
     const files = await File.findAll({ where: { id: ids, business_id: p.businessId, deleted_at: null } });
     if (files.length !== ids.length) throw err('NOT_FOUND', 'file_not_found');
     for (const f of files) if (!(await canUserSeeFile(p.userId, p.platformRole, f))) throw err('NOT_FOUND', 'file_not_found');
+    await require('./files_attach').assertNoDriveLinks(ids);
     attachIds = ids;
   }
   const r = await createComposeDraft({ businessId: p.businessId, userId: p.userId }, {

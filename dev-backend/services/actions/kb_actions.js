@@ -58,6 +58,7 @@ async function createDocument(actor, params = {}) {
   for (const f of (fileIds.length ? await FileModel.findAll({ where: { id: fileIds, business_id: businessId } }) : [])) {
     if (!(await canUserSeeFile(user.id, user.platform_role, f))) return fail('file_not_found', 404);
   }
+  if (await require('../driveLink').rejectLinks(fileIds, 'kb')) return fail('drive_link_not_allowed', 400);
   for (const p of (postIds.length ? await Post.findAll({ where: { id: postIds, business_id: businessId } }) : [])) {
     if (!(await canReadPost(user, p))) return fail('post_not_found', 404);
   }

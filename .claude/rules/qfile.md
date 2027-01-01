@@ -254,3 +254,15 @@ Q file(`ProjectGroups`)과 프로젝트>파일(`FolderTree`)은 **같은 행**�
 - **고르기는 3시간까지 기다린다**(2026-12-26 — 88분 뒤에 고른 것이 버려졌다). 6자리 숫자는 10분 그대로. 지나면 큰 버튼이 «다시 고르기» 가 되어 한 번에 새 창이 다시 열린다. 화면이 따로 시간을 재지 않는다(서버 404 가 정본).
 - **첨부 칸은 파일 번호를 보이지 않는다**(Irene «무슨 번호냐») — 가져온 파일 이름은 `DriveImportSection.onImported(id, meta)` → `AttachmentField` → `FilePicker.existingFileMeta` 로 같이 넘긴다. 모르면 «파일». 더할 때는 누른 순간이 아니라 **들어온 순간의 목록**에 더한다(안 그러면 여러 개 골라도 마지막만 남는다).
 - **폰·앱 확인 답은 어느 서버의 답인지 기록부터 읽는다** — 앱은 운영만 연다. `drive_picker_token_issued` = 옛 화면 안 창 · `drive_pick_started` = 새 창. «폰 확인 전 배포 금지» 로 두면 앱 사용자는 영영 확인할 수 없다(12-23~26 두 번 헛돌았다).
+
+## 드라이브 «원본 연결» (`storage_provider='gdrive_link'` · D159 · 2027-01-01 · 설계 `docs/DRIVE_LINK_DESIGN.md`)
+PlanQ 안에 바이트가 없다 — 구글 원본을 가리키는 행이다. 그래서 **기본이 거절**이다.
+- **내용은 허가 객체가 있어야 나간다.** 허가는 `services/driveLink.authorize` 만 만든다. 새 읽기 길이 허가 없이 `readAttachmentBody` 를 부르면 409 — 통과시키려고 분기를 빼지 않는다. 구글 주소로 302 하지 않는다.
+- 보는 사람 = **지금** 그 자리 팀원 ∧ 연결 설정. 고객·게스트·공유 링크·zip·공개 그림은 어떤 설정에서도 0. 개인 연결의 내용은 붙인 본인이 «나만 보기» 자리에서만 — 팀 자리의 개인 연결은 늘 «구글에서만».
+- **만드는 길은 `driveLinkAttach.attach` 하나.** 한 번 붙이기 = 행 하나. PlanQ 가 올려 둔 파일을 고르면 연결하지 않고 그 파일을 돌려준다.
+- **원본을 지우지 않는다** — `gdrive.deleteFile` 은 연결이 가리키거나 «PlanQ 가 올렸다» 는 행이 없으면 지우지 않고 false. 부르는 쪽은 `{ ownRow }`(폴더는 `{ folder: true }`)를 넘긴다. 구글 공유 설정도 바꾸지 않는다(`permissions.create` 금지). `thumbnailLink` 를 화면에 넘기지 않는다(로그인 없이 열린다).
+- 저장공간에 더하지도 빼지도 않는다. 구글 쪽 변화는 이름·날짜·`link_status` 만 바꾸고 PlanQ 휴지통으로 보내지 않는다.
+- 내용을 못 보여 주게 되는 순간 받아 둔 내용과 색인을 같이 걷는다 — `driveLink.clearContent`, 연결이 끊기거나 계정이 바뀌면 `onAccountGone`.
+- 복사·전달·복제·AI 붙이기는 연결을 **건너뛰고 수를 알린다**(`splitLinks`). 메일·청구서·서명·Q info·Q Note 처럼 보낸 그대로 남아야 하는 자리는 400 `drive_link_not_allowed`(`rejectLinks`).
+- «구글에 있는 바이트인가» 는 `fileOrigin.readsFromDrive`/`isDriveLink` — `storage_provider === 'gdrive'` 직접 비교를 새로 늘리지 않는다(가드 `drivelink` 래칫).
+- 회귀 `node dev-backend/scripts/check-drive-link.js`(실제 구글 파일 3개를 만들고 지운다 · 20초).

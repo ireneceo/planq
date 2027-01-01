@@ -17,6 +17,8 @@
 //     (상속·옮기기 승계·스크립트·수동 수정). 등급 칸이 있는 종류는 칸을 안 읽었으면 닫는다(fail-closed —
 //     attributes 로 좁혀 읽는 호출부는 security_level 을 같이 읽는다). 서명 링크(/sign/:token)는 이 함수를 쓰지 않는다(서명은 막지 않음).
 
+const { isDriveLink } = require('./fileOrigin');
+
 /**
  * 자원 종류별 "발행/유효" 규칙.
  *
@@ -67,6 +69,7 @@ function isPublicFile(f) {
   if (!f) return false;
   // 휴지통에 넣은 파일은 어느 공개 문으로도 나가지 않는다(2026-11-25 — L4 인 채 지운 첨부가 공개 문서 링크로 이름·내려받기가 남았다)
   if (f.deleted_at || f.purged_at) return false;
+  if (isDriveLink(f)) return false;   // 드라이브 원본 연결은 어느 공개 문으로도 나가지 않는다
   // 보안등급(internal·confidential)은 L4 여도 밖으로 내보내지 않는다 — L4 인 채로 등급만 올린 파일이
   //   문서·업무 공개 첨부로 무인증 다운로드되던 구멍(2026-09-27 점검).
   if (f.security_level && f.security_level !== 'general') return false;
@@ -76,6 +79,7 @@ function isPublicFile(f) {
 /**
  * 폴더 공유 링크(#469)에서 이 파일이 **빠지는 이유** — null 이면 실린다. 발급자 기준
  * (Fable 설계 판정 1 + 정정 2026-10-29, docs/FOLDER_SHARE_DESIGN.md §4).
+ *   'drive_link'   — 드라이브 원본 연결(바이트가 PlanQ 것이 아니다).
  *   'confidential' — 보안등급 internal·confidential(규칙 4).
  *   'private'      — L1(나만 보기). 발급자 본인 것도 빠진다: «나만 보기는 owner/admin 에게도 닫힌다»(10-09 D2) 보다
  *                    살아 있는 공개 링크가 넓어지면 안 된다 — 뒤에 L3→L1 로 좁혀도 링크에서 계속 보이게 된다.
@@ -90,6 +94,7 @@ function isPublicFile(f) {
  */
 async function folderLinkExcludeReason(f, issuerScope) {
   if (!f || f.deleted_at) return 'no_access';
+  if (isDriveLink(f)) return 'drive_link';
   if (f.security_level && f.security_level !== 'general') return 'confidential';
   const lv = f.vlevel || f.visibility || null;
   if (lv === 'L1') return 'private';

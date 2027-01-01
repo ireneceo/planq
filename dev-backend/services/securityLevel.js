@@ -15,6 +15,8 @@ function isValidLevel(level) {
 // 외부 공유(share_token) 발급을 차단해야 하는가? (general 외 전부 차단)
 //   security_level 컬럼이 없는 엔티티(task/calendar_event 등) 는 undefined → false (영향 없음).
 function blocksExternalShare(entity) {
+  // 드라이브 «원본 연결» 은 등급과 무관하게 밖으로 나가지 않는다 — 남의 원본이고 고객에게는 이름만 보인다(docs/DRIVE_LINK_DESIGN.md 결정 3)
+  if (require('./fileOrigin').isDriveLink(entity)) return true;
   const lv = entity && entity.security_level;
   return !!lv && lv !== 'general';
 }

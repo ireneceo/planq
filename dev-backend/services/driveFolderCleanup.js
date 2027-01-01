@@ -66,7 +66,7 @@ async function cleanupDriveFolders(drive, gdrive, driveFolderIds, destId) {
         supportsAllDrives: true, includeItemsFromAllDrives: true,
       });
       if ((kids.data.files || []).length > 0) { out.kept.push(fid); continue; }
-      await gdrive.deleteFile(drive, fid);
+      await gdrive.deleteFile(drive, fid, { folder: true });
       out.deleted.push(fid);
     } catch (e) {
       if (gdrive.isNotFoundError && gdrive.isNotFoundError(e)) { out.deleted.push(fid); continue; }

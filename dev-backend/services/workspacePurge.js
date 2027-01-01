@@ -165,6 +165,7 @@ async function runWorkspacePurge(opts = {}) {
       if (!(await purgeQNoteBusiness(b.id))) { out.deferred += 1; continue; }   // 회의 기록이 남은 채 «정리됨» 으로 찍지 않는다
       if (!(await purgeFiles(b.id))) { out.deferred += 1; continue; }
       await purgeRest(b.id);
+      require('./driveLinkCache').dropAll(b.id);
       out.purged += 1;
       require('./auditService').logAudit(null, {
         action: 'business.purge', targetType: 'business', targetId: b.id, businessId: null, userId: null,   // 플랫폼 행 — 지운 워크스페이스는 플랜 보관기간이 없다(삭제 기록과 같은 이유)

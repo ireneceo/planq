@@ -14,6 +14,8 @@
 // 조합이 뜻하는 것
 //   planq / NULL    — 평범한 업로드 파일. Drive 사본은 미러일 뿐(gdrive_mirror_id).
 //   gdrive / gdrive — 원격 참조 파일(현행 v1). 바이트도 Drive 에 있다.
+//   gdrive_link / gdrive — **원본 연결**(2027-01-01). 바이트가 남의 드라이브에 있고 PlanQ 것이 아니다 — 지우지도,
+//                     저장공간에 세지도, 밖으로 내보내지도 않는다. 만들기·내용 허가는 services/driveLink 한 곳.
 //   planq / gdrive  — **v2 인제스트**. Drive 가 정본인데 바이트는 내려받아 우리가 서빙한다.
 const { Op } = require('sequelize');
 
@@ -25,6 +27,17 @@ function isDriveMaster(file) {
 /** 바이트를 우리가 직접 서빙하는가. (다운로드·미리보기 경로 판단) */
 function servesLocalBytes(file) {
   return !!file && file.storage_provider === 'planq';
+}
+
+/** 드라이브 «원본 연결» 인가 — 첨부 행·파일 행 둘 다 같은 칸을 쓴다. */
+function isDriveLink(row) {
+  return !!row && row.storage_provider === 'gdrive_link';
+}
+
+/** 바이트를 읽으려면 드라이브에 가야 하는가 — 우리 저장분('gdrive')과 원본 연결 둘 다.
+ *  ★ «지워도 되는가» 가 아니다 — 그건 fileRefs.remoteKey(연결은 null). */
+function readsFromDrive(row) {
+  return !!row && (row.storage_provider === 'gdrive' || isDriveLink(row));
 }
 
 /** v2 인제스트로 들어온 파일인가 — Drive 가 정본인데 바이트는 우리가 가진 것. */
@@ -47,4 +60,4 @@ async function countUnmigrated(FileModel) {
   return FileModel.count({ where: { storage_provider: 'gdrive', origin_provider: { [Op.is]: null } } });
 }
 
-module.exports = { isDriveMaster, servesLocalBytes, isIngested, detachFromDrivePatch, countUnmigrated };
+module.exports = { isDriveLink, readsFromDrive, isDriveMaster, servesLocalBytes, isIngested, detachFromDrivePatch, countUnmigrated };

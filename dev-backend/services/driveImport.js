@@ -8,6 +8,7 @@
 // 여기가 책임지는 것: 확장자·네이티브 문서 차단 · 쿼터(사전 + 커밋 시점 재검증) ·
 //   내려받기 · sha256 dedup · File 행 생성 · 사용량 갱신 · 실시간 브로드캐스트 · 감사 로그.
 // 여기가 **책임지지 않는** 것: 어느 폴더에 넣을지(호출자가 정한다), 범위 판정(미러의 root 게이트).
+const { Op } = require('sequelize');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -206,6 +207,7 @@ async function importDriveFile(ctx, meta, opts = {}) {
   const already = await File.findOne({
     where: {
       business_id: businessId, external_id: driveId, deleted_at: null,
+      storage_provider: { [Op.ne]: 'gdrive_link' },   // 원본 연결은 «들인 것» 이 아니다 — 바이트가 없다
       ...(visibility === 'L1' ? { uploader_id: uploaderId } : {}),
       ...(opts.matchPlacement ? { project_id: projectId, folder_id: folderId, vlevel: visibility } : {}),
     },

@@ -271,6 +271,7 @@ function parseMaybeJson(v) {
 //   - 연결 문서(«관련 문서», 양방향): **요청자가 읽을 수 있는 것만** 목록에 오른다(못 보는 문서는 제목도 정보다).
 //     보안등급이 general 이 아니면 목록에는 «보내지 않음» 으로만 남는다. 보내는 것은 본문을 그 시점으로 동결한다.
 //   user 가 없으면(서명 시점 해시 대조) 연결 문서는 계산하지 않는다 — 그 경로는 content_hash 만 쓴다.
+const { isDriveLink } = require('./fileOrigin');
 async function planOutboundScope(post, { user = null, transaction = null } = {}) {
   const tx = transaction ? { transaction } : {};
   const rows = await PostAttachment.findAll({
@@ -288,7 +289,8 @@ async function planOutboundScope(post, { user = null, transaction = null } = {})
       mime: a.file.mime_type || null,
       content_hash: a.file.content_hash || null,
       security_level: lv,
-      included: lv === 'general',
+      included: lv === 'general' && !isDriveLink(a.file),
+      ...(isDriveLink(a.file) ? { drive_link: true } : {}),
     };
   });
   const docs = [];
@@ -321,6 +323,8 @@ async function buildEntitySnapshot(entityType, entity, t, opts = {}) {
     // 무엇이 나가는지는 planOutboundScope 한 곳이 정한다. 파일 행 모양은 옛 요청과 같다(kind 없음 = 파일).
     //   연결 문서는 kind:'post' 행 — 제목·본문을 지금 값으로 동결한다(이후 원본이 바뀌어도 서명 대상은 불변).
     const scope = await planOutboundScope(entity, { user: opts.user || null, transaction: t || null });
+    // 드라이브 «원본 연결» 첨부가 있으면 새 요청을 만들지 않는다 — 서명 대상은 그 시점 그대로 남아야 한다(user 있음 = 요청 만들기)
+    if (opts.user && scope.files.some((f) => f.drive_link)) throw Object.assign(new Error('drive_link_not_allowed'), { statusCode: 400, code: 'drive_link_not_allowed' });
     attachments_snapshot = [
       ...scope.files.filter((f) => f.included).map((f) => ({
         file_id: f.file_id, name: f.name, size: f.size, mime: f.mime, content_hash: f.content_hash,

@@ -63,6 +63,7 @@ async function buildCueFileContext({ businessId, userId, scope, currentIds, hist
     const f = byId.get(id);
     const ok = f && await canAccessFileByLevel(userId, f, scope)
       && await require('./mailAttachmentFiles').mailGateOk(businessId, { id: userId, platform_role: scope.isPlatformAdmin ? 'platform_admin' : null }, f.id);   // 메일 첨부면 Q mail 메뉴도(D102)
+    if (ok && require('./fileOrigin').isDriveLink(f)) { lines.push(`#${id} «${scrub(f.file_name)}» — 구글 드라이브 원본 연결이라 내용을 읽지 않는다. 내용을 추측하지 말고, 파일을 PlanQ 에 올리면 읽을 수 있다고 말한다.`); continue; }
     if (!ok) { lines.push(`#${id} — 열 수 없는 파일(없거나 볼 권한이 없음). 내용을 추측하지 말고 열 수 없었다고 말한다.`); continue; }
     readable += 1;
     readableDocs.push(f);

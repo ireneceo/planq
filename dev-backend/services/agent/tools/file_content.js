@@ -31,6 +31,7 @@ async function readFile(p, a) {
   const ft = require('../../fileText');
   const head = { file_id: Number(file.id), name: scrubName(file.file_name), kind: file.mime_type || null };
   const no = (reason) => ({ file: head, readable: false, reason, note: 'The content could not be read. Tell the user why and never answer from a different file or guess.' });
+  if (require('../../fileOrigin').isDriveLink(file)) return no('linked_google_original');   // 내용은 허가된 사람이 PlanQ 화면에서만 본다
   const can = ft.extractability(file);
   if (!can.ok) return no('unsupported_type');
   if (Number(file.file_size || 0) > 20 * 1024 * 1024) return no('too_large');

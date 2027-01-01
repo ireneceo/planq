@@ -918,6 +918,9 @@ sync_database() {
   #   ★ 순서: PM2 reload 보다 먼저 — 첫 체크아웃 청구 내역이 이 표를 읽으므로 없으면 체크아웃 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-signup-survey.js 2>&1 | tail -4"
   # 2026-12-21 세팅 초안(docs/WORKSPACE_SETUP_DRAFT_DESIGN.md §3) — workspace_setup_runs·items·template_picks 표 + businesses.setup_prompt
+  # 2027-01-01 드라이브 «원본 연결» 1단계(docs/DRIVE_LINK_DESIGN.md §4-1) — storage_provider 값 gdrive_link(표 3개) + files.link_* 5칸 + task_attachments.file_id. 멱등·더하기만.
+  #   ★ 순서: PM2 reload 보다 먼저 — File·TaskAttachment 모델이 새 칸을 SELECT 하므로 없으면 파일함·업무 첨부 조회가 전부 500. 되돌리기 = 코드만.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-drive-link.js 2>&1 | tail -13"
   #   + task_templates·document_templates.seed_key. 멱등. ★ 순서: PM2 reload 보다 먼저 — Business·틀 모델이 이 칸을 SELECT 한다.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-setup-draft.js 2>&1 | tail -6"
   # 2026-12-09 해외 워크스페이스 청구서 기본값(services/invoiceDefaults · Fable 설계) — businesses.invoice_defaults_set_at + 이미 손댄 곳 표시. 멱등.

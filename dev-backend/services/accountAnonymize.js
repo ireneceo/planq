@@ -129,6 +129,7 @@ async function anonymizeUser(user) {
     await NameCard.destroy({ where: { user_id: uid }, transaction: t });
 
     await t.commit();
+    require('./driveLink').dropPersonCache(uid);
     for (const f of cardFiles) nc.unlinkQuiet(f);
     await flushAnonymizeRecalls(anonymizeRecalls);   // ★ 커밋 뒤에 Drive 사본을 거둔다
     return true;

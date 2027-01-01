@@ -17,6 +17,7 @@ const path = require('path');
 const { BusinessCloudToken } = require('../models');
 const gdrive = require('./gdrive');
 const driveCache = require('./driveCache');
+const { isDriveLink } = require('./fileOrigin');
 
 // 워크스페이스별 "Drive 인증이 죽어 있는 동안" 창 — 같은 실패를 구글까지 반복해서 묻지 않는다.
 const driveDownUntil = new Map();
@@ -33,7 +34,13 @@ function localBody(abs, size) {
   };
 }
 
-async function readAttachmentBody(att) {
+/**
+ * @param permit 드라이브 «원본 연결» 만 — services/driveLink.authorize 가 준 허가 객체. 없으면 연결은 409(내용 0).
+ *   그 밖의 저장소는 종전대로 호출부가 권한을 먼저 본다.
+ */
+async function readAttachmentBody(att, permit = null) {
+  // 원본 연결 — 맨 위에서 가른다. 맨 아래 external_url 갈래로 떨어지면 남의 구글 문서 주소로 넘겨 버린다.
+  if (isDriveLink(att)) return require('./driveLink').readBody(att, permit);
   // 자체 저장(planq) — 로컬 파일
   if (!att.storage_provider || att.storage_provider === 'planq') {
     const abs = path.isAbsolute(att.file_path)
@@ -131,4 +138,4 @@ function sendAttachmentBody(res, body, tag = 'attachment') {
   });
 }
 
-module.exports = { readAttachmentBody, sendAttachmentBody };
+module.exports = { readAttachmentBody, sendAttachmentBody, localBody };

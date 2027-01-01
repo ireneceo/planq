@@ -6,7 +6,8 @@ const { TaskAttachment } = require('../models');
 
 async function linkFilesToTask(task, files, userId, { context = 'task', commentId = null, dedupe = false, skipped = null } = {}) {
   const created = [];
-  for (const f of files) {
+  // 드라이브 «원본 연결» 은 따라가지 않는다 — 사본이 생기면 «이 자리 사람만» 이라는 약속 밖으로 나간다(docs/DRIVE_LINK_DESIGN.md B3)
+  for (const f of require('./driveLink').splitLinks(files).files) {
     // dedupe — 같은 자리(업무·context·같은 물리 파일·이름)에 이미 붙어 있으면 건너뛴다(AI 재시도가 사본을 늘리지 않게, 2026-11-19 Fable 차단 5).
     //   화면 기본값은 종전대로(false).
     if (dedupe) {
@@ -84,7 +85,7 @@ function canRemoveTaskAttachment(att, userId, scope) {
  *   판정: 같은 워크스페이스·지우지 않은 파일 · 하나라도 못 보면(canUserSeeFile) 통째 거절.
  *   strict(AI): 못 찾은 id 가 하나라도 있으면 거절(화면은 종전대로 건너뜀). dedupe(AI): 이미 붙은 것은 건너뛰고 skipped 로.
  *   호출자 책임: 업무 접근 판정(canAccessTask) — 업무는 business_id 로 묶어 찾은 것을 넘긴다.
- * @returns {{ ok:true, created, skipped } | { ok:false, code, missing? }}
+ * @returns {{ ok:true, created, skipped, skippedLinks:number } | { ok:false, code, missing? }}
  */
 async function linkExistingFilesToTask(task, fileIds, { userId, platformRole = null, context = 'task', commentId = null, strict = false, dedupe = false, via = 'user', req = null } = {}) {
   const { File } = require('../models');
@@ -97,12 +98,13 @@ async function linkExistingFilesToTask(task, fileIds, { userId, platformRole = n
   const { canUserSeeFile } = require('../middleware/imageViewer');
   for (const f of files) if (!(await canUserSeeFile(userId, platformRole, f))) return { ok: false, code: 'file_not_found', missing: [Number(f.id)] }; // ★ 남의 L1 이 사본으로 퍼진다 — 통째로 거절
   const skipped = [];
-  const created = await linkFilesToTask(task, files, userId, { context, commentId, dedupe, skipped });
+  const links = require('./driveLink').splitLinks(files);
+  const created = await linkFilesToTask(task, links.files, userId, { context, commentId, dedupe, skipped });
   if (created.length) {
     require('./auditService').logAudit(req, { userId, action: 'task.attachment_link', targetType: 'task', targetId: task.id, businessId: task.business_id,
-      newValue: { file_ids: files.filter((f) => !skipped.includes(f)).slice(0, 50).map((f) => f.id), count: created.length, context, via } });
+      newValue: { file_ids: links.files.filter((f) => !skipped.includes(f)).slice(0, 50).map((f) => f.id), count: created.length, context, via } });
   }
-  return { ok: true, created, skipped, files };
+  return { ok: true, created, skipped, files: links.files, skippedLinks: links.skipped };
 }
 
 module.exports = { linkFilesToTask, linkExistingFilesToTask, linkPostsToTask, canRemoveTaskAttachment, POST_MIME };

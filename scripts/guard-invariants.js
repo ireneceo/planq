@@ -4067,12 +4067,13 @@ function checkLeaveTypes() {
   walk(`${ROOT}/dev-frontend/src`, (fp, name) => {
     if (!/\.(tsx?|jsx?)$/.test(name)) return;
     files += 1;
-    read(fp).split('\n').forEach((l, i) => {
+    const src = read(fp);   // 줄마다 다시 읽으면 이 검사 하나가 80초를 쓴다
+    src.split('\n').forEach((l, i) => {
       const t = l.trim();
       if (isComment(t)) return;
       const at = `${fp.replace(`${ROOT}/`, '')}:${i + 1}`;
       if (/\bLEAVE_CATEGORY_KEYS\b|from '\.\/leaveCategory'/.test(l)) bad.push(`${at} — 휴가 종류 목록을 화면에 적음 (useLeaveTypes)`);
-      if (/\/api\/leave\/requests/.test(read(fp)) && /\bleave_type\s*:\s*leaveType\b/.test(l)) bad.push(`${at} — 신청 본문에 leave_type (유급/무급은 종류가 정한다)`);
+      if (/\/api\/leave\/requests/.test(src) && /\bleave_type\s*:\s*leaveType\b/.test(l)) bad.push(`${at} — 신청 본문에 leave_type (유급/무급은 종류가 정한다)`);
     });
   });
   report('leavetypes', `휴가 종류는 leave_types 한 곳 — 목록 리터럴·옛 category 읽기 0 (${files}개 파일)`, bad.length === 0, bad);
@@ -4990,6 +4991,18 @@ function checkRawStorage() {
     rt.fails.length === 0, rt.fails.length ? [...rt.fails, ...samples] : (opts.verbose ? samples : []));
 }
 
+// 드라이브 «원본 연결» — 삭제·만들기·공유 설정의 새 길과 'gdrive' 직접 비교 래칫. 규칙·대조군은 scripts/guard-drive-link.js
+function checkDriveLink() {
+  const { scan, controlOk } = require('./guard-drive-link');
+  const files = {};
+  for (const d of ['routes', 'services', 'middleware', 'utils']) for (const f of walk(`${ROOT}/dev-backend/${d}`, ['.js'])) files[rel(f).replace(/^dev-backend\//, '')] = read(f);
+  const { bad, compare } = scan(files);
+  const rt = ratchet('drivelink', compare, []);
+  const control = controlOk();
+  report('drivelink', `드라이브 원본 연결 — 삭제·만들기 한 길 · 'gdrive' 직접 비교 래칫 (현재 ${rt.curTotal} / 베이스 ${rt.baseTotal} · 대조군 ${control ? 'ok' : '실패'})`,
+    bad.length === 0 && rt.fails.length === 0 && control && Object.keys(files).length > 300, [...bad, ...rt.fails]);
+}
+
 // 로그인 없이 열리는 화면이 앱 셸 밖으로 판정되는가 (2026-12-29 — /w/ 가 빠져 로그인한 사람에게 빈 화면)
 function checkPublicRoutes() {
   const { unjudged } = require('./check-public-routes');
@@ -5001,6 +5014,7 @@ function checkPublicRoutes() {
 }
 
 const CATEGORIES = {
+  drivelink: checkDriveLink,
   rawstorage: checkRawStorage,
   datefmt: checkDateFmt,
   draft: checkDraft,

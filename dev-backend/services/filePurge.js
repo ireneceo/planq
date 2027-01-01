@@ -44,8 +44,7 @@ async function deleteRemoteIfUnused(row, { wholeWorkspace = false } = {}) {
     }
     const cloudToken = await BusinessCloudToken.findOne({ where: { business_id: row.business_id, provider: 'gdrive' } });
     if (!cloudToken) return 'no_connection';
-    await gdrive.deleteFile(await gdrive.getDriveClient(cloudToken), key);
-    return 'deleted';
+    return await gdrive.deleteFile(await gdrive.getDriveClient(cloudToken), key, { ownRow: row }) ? 'deleted' : 'kept';
   } catch (e) {
     if (row.storage_provider === 'gdrive' && gdrive.isNotFoundError(e)) return 'gone';
     console.error('[filePurge] remote delete failed:', row.storage_provider, key, e.message);

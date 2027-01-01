@@ -3,14 +3,15 @@
 //   server.js 에서 같은 접두(/api/projects)로 projects 라우터 **바로 앞**에 붙는다. projects.js 에는 이 두 경로를 가로챌
 //   경로(`/:id/:x` · `/workspace/:b/:x`)가 없었으므로 앞에 붙여도 응답이 바뀌지 않는다.
 const express = require('express');
-const path = require('path');
 const { Op } = require('sequelize');
 const router = express.Router();
 const {
   Business, BusinessMember, Conversation, File, FileFolder, Message, MessageAttachment, Post, Project, Task, TaskAttachment, User,
 } = require('../models');
 const { successResponse, errorResponse, parsePagination, paginatedResponse } = require('../middleware/errorHandler');
-const { previewUrlForFile, isRenderableImage } = require('../services/filePreview');
+const { previewUrlForFile, previewUrlForMessageAttachment, isRenderableImage } = require('../services/filePreview');
+const { isDriveLink } = require('../services/fileOrigin');
+const driveLink = require('../services/driveLink');
 const { dedupeFileRows } = require('../utils/dedupeFileRows');
 const { CLIENT_VISIBLE_MESSAGE_WHERE } = require('../utils/messageVisibility');
 const { authenticateToken } = require('../middleware/auth');
@@ -113,7 +114,7 @@ router.get('/workspace/:bizId/all-files', authenticateToken, async (req, res, ne
         source: 'direct',
         // 메일에서 들어온 첨부는 «메일» 칸에도 선다 — 출처는 배타적 폴더가 아니라 **태그**다.
         ...(mailIds.has(f.id) ? { sources: ['direct', 'mail'] } : {}),
-        file_path_key: f.file_path || null,   // 중복 접기 기준(실제 파일)
+        file_path_key: driveLink.listKey(f),   // 중복 접기 기준(실제 파일)
         file_name: f.file_name,
         file_size: Number(f.file_size),
         mime_type: f.mime_type,
@@ -175,15 +176,11 @@ router.get('/workspace/:bizId/all-files', authenticateToken, async (req, res, ne
         //   ★ 순차 정수 id 경로(`/:id/raw`)는 쓰지 않는다 — 무인증 + 1,2,3… 열거가 가능하다(Fable 실측).
         //   둘 다 `/public/:token` 한 경로로 보낸다(추측 불가능한 토큰 계약).
         // 판정은 services/filePreview 단일 원천 — 파일명까지 본다(mime 을 모르고 올라온 PNG 구제).
-        const isImage = isRenderableImage(a.mime_type, a.file_name);
-        const chatToken = a.storage_provider === 'gdrive' ? (a.external_id || a.file_path)
-          : a.file_path ? path.basename(a.file_path) : null;
-        const previewUrl = (isImage && chatToken)
-          ? `/api/message-attachments/public/${chatToken}` : undefined;
+        const previewUrl = previewUrlForMessageAttachment(a);
         results.push({
           id: `chat-${a.id}`,
           source: 'chat',
-          file_path_key: a.file_path || null,   // 중복 접기 기준(실제 파일)
+          file_path_key: driveLink.listKey(a),   // 중복 접기 기준(실제 파일)
           file_name: a.file_name,
           file_size: Number(a.file_size),
           mime_type: a.mime_type,
@@ -197,7 +194,7 @@ router.get('/workspace/:bizId/all-files', authenticateToken, async (req, res, ne
           project_context: proj ? { id: proj.id, name: proj.name, color: proj.color } : null,
           folder_id: null,
           deletable: false,
-          storage_provider: 'planq'
+          storage_provider: isDriveLink(a) ? 'gdrive_link' : 'planq'
         });
       }
     }
@@ -219,7 +216,7 @@ router.get('/workspace/:bizId/all-files', authenticateToken, async (req, res, ne
         const task = taskMap.get(a.task_id);
         const proj = task ? projMap.get(task.project_id) : null;
         // 이미지면 task 첨부 public 엔드포인트로 썸네일 노출 (direct/chat 소스와 동일 규칙)
-        const previewUrl = (isRenderableImage(a.mime_type, a.original_name) && a.stored_name)
+        const previewUrl = (isRenderableImage(a.mime_type, a.original_name) && a.stored_name && !isDriveLink(a))
           ? `/api/tasks/public/attach/${a.stored_name}`
           : undefined;
         results.push({
@@ -243,7 +240,7 @@ router.get('/workspace/:bizId/all-files', authenticateToken, async (req, res, ne
           project_context: proj ? { id: proj.id, name: proj.name, color: proj.color } : null,
           folder_id: null,
           deletable: false,
-          storage_provider: 'planq'
+          storage_provider: isDriveLink(a) ? 'gdrive_link' : 'planq'
         });
       }
     }
@@ -301,7 +298,7 @@ router.get('/workspace/:bizId/all-files', authenticateToken, async (req, res, ne
     // 업로더/발신자 이름 = 워크스페이스 표시명 (flat uploader_name 은 helper 대상 밖이라 계정명 누출 → 표시명 맵으로 후처리. 카나리 크롤 검출 2026-07-06)
     const nameMap = await getMemberNameMap(bizId, sliced.map((r) => r.uploader_id));
     for (const r of sliced) { const dn = r.uploader_id && nameMap.get(Number(r.uploader_id)); if (dn && dn.name) r.uploader_name = dn.name; }
-    return paginatedResponse(res, sliced, total, { limit, page, offset });
+    return paginatedResponse(res, sliced.map((r) => driveLink.forViewer(r, fileScope.isClient)), total, { limit, page, offset });
   } catch (error) {
     next(error);
   }

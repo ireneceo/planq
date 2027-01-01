@@ -17,6 +17,7 @@
 //             화면에는 "연동" 임을 같이 표기해야 "내가 안 올린 파일이 내 이름으로" 신고를 막는다.
 // ⑧ Google 네이티브 문서(문서/시트/슬라이드)는 제외 — 바이트 다운로드가 불가하다(export 필요).
 const path = require('path');
+const { Op } = require('sequelize');
 const { File, GdriveSyncLog } = require('../models');
 const gdrive = require('./gdrive');
 // 확장자·네이티브 판정은 공용 모듈이 정본을 갖는다(목록이 두 벌이면 반드시 갈라진다).
@@ -55,7 +56,7 @@ async function ingestOne(ctx, meta, cache) {
     return { action: 'skip', reason: 'extension_not_allowed' };
   }
   // 이미 들인 것 — 멱등
-  const already = await File.findOne({ where: { business_id: businessId, external_id: driveId } });
+  const already = await File.findOne({ where: { business_id: businessId, external_id: driveId, storage_provider: { [Op.ne]: 'gdrive_link' } } });
   if (already) return { action: 'skip', reason: 'already_ingested' };
 
   // ① 범위 판정 — 이것이 격리 장치다. 밖이면 사유를 그대로 남긴다(대기와 고장을 구별).

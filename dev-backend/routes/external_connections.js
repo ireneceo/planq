@@ -191,6 +191,7 @@ router.delete('/me/external-connections/:id', authenticateToken, async (req, res
       await CalendarEventGcalLink.destroy({ where: { connection_id: conn.id, target: 'personal' } });
     } catch (e) { console.warn('[ext-conn delete] 캘린더 링크 정리 실패:', e.message); }
     await conn.destroy();
+    if (conn.provider === 'google_drive' && conn.business_id) await require('../services/driveLink').onAccountGone(conn.business_id, { userId: req.user.id });
     require('../services/auditService').logAudit(req, { action: 'external_connection.disconnect', targetType: 'external_connection', targetId: conn.id, businessId: conn.business_id ?? null, oldValue: { provider: conn.provider, account_email: conn.account_email, owner_scope: 'user' } });
     successResponse(res, null, 'disconnected');
   } catch (err) { next(err); }
@@ -363,6 +364,7 @@ router.get('/me/oauth/google/callback', async (req, res) => {
       },
     });
     if (!created) await conn.update(baseFields);
+    if (parsed.provider === 'google_drive') await require('../services/driveLink').onAccountGone(parsed.businessId, { userId: parsed.userId });   // 계정이 바뀌었을 수 있다 — 다음에 열 때 다시 확인
     // 개인 구글 캘린더를 (다시) 연결했다 — 연결 전에 만든 내 일정을 올린다(응답을 막지 않는다 · 설계 2단계 4번).
     if (parsed.provider === 'google_calendar') {
       try { require('../services/calendarPersonalBackfill').triggerAfterConnect(conn, { trigger: 'connect', io: req.app.get('io') }); }

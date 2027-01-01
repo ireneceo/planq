@@ -256,6 +256,7 @@ router.get('/:id/download', authenticateToken, async (req, res, next) => {
     // 권한 검증 — access_scope 위임 (member OR participant OR matching client_id) + 고객에게 보이는 메시지인가
     if (!(await canReadAttachment(req.user.id, conv, msg))) return errorResponse(res, 'forbidden', 403);
 
+    if (require('../services/fileOrigin').isDriveLink(att)) return require('../services/driveLink').serve(req, res, att);
     // ★ 2026-09-07 — 여기는 **로컬 디스크만** 봤다. 그런데 Drive 에 저장된 채팅 첨부는
     //   `file_path` 에 Drive 파일 ID 가 들어 있어서 `fs.existsSync` 가 항상 거짓이 되고
     //   모든 요청이 404 `file_missing` 이 됐다(운영 실측: PDF 첨부 3건 전부 404).

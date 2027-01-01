@@ -17,6 +17,7 @@ const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 const { Op } = require('sequelize');
 const { Post, PostAttachment, PostCategory, File, User, Project, BusinessMember, Business, Conversation } = require('../models');
+const { isDriveLink } = require('../services/fileOrigin');
 const { sequelize } = require('../config/database');   // 카테고리 이름변경·삭제는 문서 값과 한 트랜잭션이어야 한다
 const { decodeOriginalName, buildContentDisposition } = require('../services/filename');
 const { authenticateToken } = require('../middleware/auth');
@@ -610,9 +611,11 @@ router.post('/:id/duplicate', authenticateToken, async (req, res, next) => {
 
     // 첨부는 **같은 파일을 가리키게** 한다(바이트를 두 번 쓰지 않는다 — dedup 과 같은 생각).
     let attached = 0;
+    let skippedLinks = 0;   // 드라이브 «원본 연결» 은 복제본으로 따라가지 않는다
     try {
-      const atts = await PostAttachment.findAll({ where: { post_id: src.id }, order: [['sort_order', 'ASC']] });
+      const atts = await PostAttachment.findAll({ where: { post_id: src.id }, order: [['sort_order', 'ASC']], include: [{ model: File, as: 'file', attributes: ['id', 'storage_provider'] }] });
       for (const a of atts) {
+        if (isDriveLink(a.file)) { skippedLinks += 1; continue; }
         await PostAttachment.create({ post_id: copy.id, file_id: a.file_id, sort_order: a.sort_order || 0 });
         attached += 1;
       }
@@ -634,6 +637,7 @@ router.post('/:id/duplicate', authenticateToken, async (req, res, next) => {
       newValue: { from_post_id: src.id, title: copy.title, attachments: attached },
     });
     broadcastPost(req, full, 'post:new');
+    if (skippedLinks) res.setHeader('X-Drive-Links-Skipped', String(skippedLinks));
     return successResponse(res, await require('../services/postAttachmentView').applyViewerAttachments(serialize(full, true), full, req.user), 'Post duplicated', 201);
   } catch (err) { next(err); }
 });
@@ -800,6 +804,7 @@ router.post('/brief', authenticateToken, async (req, res, next) => {
     for (const sp of (postIds.length ? await Post.findAll({ where: { id: postIds, business_id: Number(business_id) } }) : [])) {
       if (!(await canReadPost(req.user, sp))) return errorResponse(res, 'post_not_found', 404);
     }
+    if (await require('../services/driveLink').rejectLinks(fileIds, 'brief')) return errorResponse(res, 'drive_link_not_allowed', 400, 'drive_link_not_allowed');
     const briefSvc = require('../services/brief_service');
     let result;
     try {

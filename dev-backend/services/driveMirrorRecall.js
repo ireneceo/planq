@@ -92,7 +92,7 @@ async function recallDriveMirror(file, patch = {}, opts = {}) {
     if (!token) return 'failed';
     const drive = await gdrive.getDriveClient(token);
     const mirrorId = file.gdrive_mirror_id;
-    await gdrive.deleteFile(drive, mirrorId);
+    if (!(await gdrive.deleteFile(drive, mirrorId, { ownRow: file }))) return 'failed';   // 그물이 막음 — 사본도 포인터도 그대로 둔다
     // ★★ **사본을 지웠으면 그것을 가리키던 포인터를 전부 비운다** (2026-09-17, Fable 5차 FAIL).
     //   삭제 경로가 포인터를 남기는 설계라(위) 휴지통 형제들이 같은 미러 id 를 들고 있다.
     //   여기서 안 비우면 그 행들은 **죽은 포인터**를 든 채가 되고 — Fable 실측 두 가지가 그것이다:

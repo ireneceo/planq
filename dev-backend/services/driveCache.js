@@ -69,9 +69,11 @@ function lookup(businessId, externalId, expectedSize) {
  * Drive 스트림을 받아 **같은 바이트를 흘리는 새 스트림**을 돌려준다. 다 흐르면 캐시 파일이 생긴다.
  * @param src         Drive 응답 스트림
  * @param opts.expectedLen 정확히 이 길이일 때만 캐시한다(모르면 null — 끝까지 흐른 것만으로 인정)
+ * @param opts.finalPath   다른 자리에 둘 때(원본 연결 캐시 services/driveLinkCache)
+ * @param opts.stillValid  다 받은 순간 false 면 남기지 않는다(받는 동안 연결이 끊기거나 지워졌다)
  */
 function teeIntoCache(src, businessId, externalId, opts = {}) {
-  const finalPath = cachePathOf(businessId, externalId);
+  const finalPath = opts.finalPath || cachePathOf(businessId, externalId);
   const expectedLen = Number(opts.expectedLen) || null;
   if (!finalPath || (expectedLen && expectedLen > MAX_ONE)) return src;
 
@@ -129,6 +131,7 @@ function teeIntoCache(src, businessId, externalId, opts = {}) {
     if (!diskOk || settled) return;
     ws.end(() => {
       if (settled) return;
+      if (opts.stillValid && !opts.stillValid()) { discard(); return; }
       if (expectedLen && written !== expectedLen) {
         console.warn('[driveCache] 길이 불일치 — 캐시하지 않는다', { expectedLen, written });
         discard();
@@ -239,6 +242,8 @@ function initDriveCacheSweep() {
     try {
       const s = sweepDriveCache();
       if (s.removedTtl || s.removedLru || s.removedTmp) console.log('[driveCache] sweep', s);
+      const n = require('./driveLinkCache').sweep();
+      if (n) console.log('[driveLinkCache] sweep', n);
     } catch (e) { console.warn('[driveCache] sweep 실패', e.message); }
   };
   const t = setTimeout(run, 60 * 1000);

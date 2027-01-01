@@ -255,7 +255,7 @@ async function run() {
       const { purgeFile, deleteRemoteIfUnused, flushPurgeExternals } = require('/opt/planq/dev-backend/services/filePurge');
       const fileRefs = require('/opt/planq/dev-backend/services/fileRefs');
       const real = { del: gd.deleteFile, cli: gd.getDriveClient, tok: db.BusinessCloudToken.findOne };
-      const gone = []; gd.deleteFile = async (_d, id) => { gone.push(id); }; gd.getDriveClient = async () => ({});
+      const gone = []; gd.deleteFile = async (_d, id) => { gone.push(id); return true; }; gd.getDriveClient = async () => ({});
       db.BusinessCloudToken.findOne = async () => ({});
       const key = (n) => `CANREMOTE${n}${Date.now()}`;
       const mkR = (id, over = {}) => mk({ storage_provider: 'gdrive', external_id: id, file_path: id, gdrive_mirror_id: null, ...over });
@@ -340,7 +340,7 @@ async function run() {
         push('Drive왕복/빈 폴더는 지워진다', cr.deleted.includes(folder.id), `deleted=${cr.deleted.length}`);
 
         // 정리 — 남의 드라이브다. 시작 상태로 되돌린다.
-        await gdrive.deleteFile(dr, inner.id).catch(() => {});
+        await dr.files.delete({ fileId: inner.id, supportsAllDrives: true }).catch(() => {});
         try { fs.unlinkSync(fp); } catch { /* 이미 없음 */ }
         const end = await kids(wsf);
         push('Drive왕복/정리 — 시작 상태로 돌아왔다', end.length === base, `시작 ${base} · 끝 ${end.length}`);

@@ -62,6 +62,7 @@ async function findLocal(businessId, driveFileId) {
   const rows = await File.findAll({
     where: {
       business_id: businessId,
+      storage_provider: { [Op.ne]: 'gdrive_link' },   // 원본 연결은 applyChange 맨 앞에서 따로 반영했다
       [Op.or]: [{ external_id: driveFileId }, { gdrive_mirror_id: driveFileId }],
     },
     order: [['deleted_at', 'ASC'], ['id', 'ASC']],   // NULL(산 행) 먼저
@@ -93,7 +94,13 @@ async function applyChange(businessId, change, ctx = null, mctx = null) {
   const driveId = change.fileId || change.file?.id;
   if (!driveId) return { action: 'skip', reason: 'no_file_id' };
 
+  // 원본 연결 행 전부 — 이름·날짜·상태만 바꾼다(휴지통으로 보내지 않는다). findLocal 은 한 행만 집으므로 그 앞에서 한다.
+  const links = await require('./driveLink').onDriveChange(businessId, change);
   const local = await findLocal(businessId, driveId);
+  if (!local && links && (change.removed || change.file?.trashed)) {
+    await log(businessId, { gdrive_file_id: driveId, action: 'skip', reason: 'drive_link' });
+    return { action: 'skip', reason: 'drive_link', links };
+  }
   if (!local) {
     // ── 모르는 파일 = **인제스트 후보** (v2) ────────────────────────────────
     //   v1 에서는 여기가 종점이었다. 이제는 워크스페이스 폴더 하위면 들여온다.

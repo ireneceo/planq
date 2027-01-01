@@ -33,6 +33,9 @@ const INDEX_MAX_CHARS = 40_000;
 function indexability(file) {
   if (!file) return { ok: false, reason: 'not_found' };
   if (file.deleted_at) return { ok: false, reason: 'deleted' };
+  // 드라이브 «원본 연결» — 지금은 색인하지 않는다. 여는 조건(회사 연결 · 이 자리 팀원이 봄 · 프로젝트/공용 자리 · 상태 ok)은
+  //   원본이 바뀌면 다시 읽는 길과 같이 넣는다(docs/DRIVE_LINK_DESIGN.md §3-7). 걷기는 driveLink.clearContent.
+  if (require('./fileOrigin').isDriveLink(file)) return { ok: false, reason: 'drive_link' };
   // 기밀·대외비는 AI 컨텍스트에 넣지 않는다 (Drive 미러와 같은 정책 — services/gdriveMirror.isEligible)
   if (file.security_level && file.security_level !== 'general') return { ok: false, reason: 'restricted' };
   if (Number(file.file_size || 0) > INDEX_MAX_BYTES) return { ok: false, reason: 'too_large' };

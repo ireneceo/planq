@@ -46,7 +46,8 @@ function serialize(p, withContent = false) {
           file_size: Number(a.file.file_size),
           mime_type: a.file.mime_type,
           storage_provider: a.file.storage_provider,
-          external_url: a.file.external_url,
+          // 원본 연결의 구글 주소는 싣지 않는다 — 이 응답은 고객·공개 링크도 받는다
+          external_url: require('./fileOrigin').isDriveLink(a.file) ? null : a.file.external_url,
           // 공유 모달이 "이 첨부가 공개 링크로 나가는가" 를 표시하는 근거(#378 후속).
           //   이 화이트리스트에 없어서 프론트가 늘 undefined 를 읽었고, 그래서 **이미 공개된
           //   첨부까지 "링크로 안 나감" 으로 표시**됐다 — 소유자에게 노출을 과소보고하는 거짓 안내였다.

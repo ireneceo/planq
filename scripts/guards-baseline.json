@@ -1,6 +1,6 @@
 {
   "_comment": "래칫 베이스라인 — guard-invariants.js --update-baseline 으로만 갱신. 수동 편집 금지.",
-  "_updated": "2026-12-19",
+  "_updated": "2027-01-01",
   "i18n": {
     "dev-frontend/src/components/Common/CalendarPicker.tsx": 1,
     "dev-frontend/src/components/Common/CueHelpDrawer.tsx": 1,
@@ -505,5 +505,19 @@
     "dev-backend/middleware/visibility.js": 1,
     "dev-backend/middleware/workspaceAlive.js": 1,
     "dev-backend/utils/moneyOwner.js": 1
+  },
+  "drivelink": {
+    "dev-backend/routes/files.js": 3,
+    "dev-backend/routes/folder_share.js": 2,
+    "dev-backend/routes/message_attachments.js": 2,
+    "dev-backend/routes/task_attachments_public.js": 2,
+    "dev-backend/services/attachmentStorage.js": 1,
+    "dev-backend/services/driveMirrorRecall.js": 1,
+    "dev-backend/services/fileOrigin.js": 1,
+    "dev-backend/services/filePreview.js": 1,
+    "dev-backend/services/filePurge.js": 1,
+    "dev-backend/services/fileRefs.js": 1,
+    "dev-backend/services/gdrive.js": 1,
+    "dev-backend/services/taskPublicShare.js": 1
   }
 }

@@ -31,17 +31,20 @@ function parseFromAliasId(body) {
 
 // 첨부 — ★ 2026-09-27 보내는 사람이 볼 수 있고 밖으로 내보내도 되는 파일만. 하나라도 안 되면 denied(발송 전체 거절).
 //   trustedIds 는 전달할 때 **원본 메일의 첨부**(호출부가 그 메일 접근을 이미 확인했다).
+const deniedHttp = (code) => (code === 'drive_link_not_allowed' ? 400 : 403);
 async function resolveAttachments(fileIds, businessId, user, trustedIds = []) {
   if (!Array.isArray(fileIds) || !fileIds.length) return { atts: [], files: [] };
   const files = await File.findAll({
     where: { id: { [Op.in]: fileIds.map(Number) }, business_id: businessId, deleted_at: null },
   });
+  // 드라이브 «원본 연결» — 보낸 그대로 남아야 하는 자리라 거절한다(원본이 바뀌거나 사라지면 무엇을 보냈는지 모르게 된다)
+  if (files.some(require('../fileOrigin').isDriveLink)) return { atts: [], files: [], denied: 'drive_link_not_allowed' };
   const trusted = new Set(trustedIds.map(Number));
   const { canUserSeeFile } = require('../../middleware/imageViewer');
   const { blocksExternalShare } = require('../securityLevel');
   for (const f of files) {
     if (trusted.has(Number(f.id))) continue;
-    if (!user || !(await canUserSeeFile(user.id, user.platform_role, f)) || blocksExternalShare(f)) return { atts: [], files: [], denied: true };
+    if (!user || !(await canUserSeeFile(user.id, user.platform_role, f)) || blocksExternalShare(f)) return { atts: [], files: [], denied: 'attachment_not_allowed' };
   }
   const atts = files
     .map(f => {
@@ -119,7 +122,7 @@ async function sendReply(actor, opts = {}) {
   const references = msgs.map(m => m.message_id).filter(Boolean);
 
   const { atts, files, denied: attDenied } = await resolveAttachments(attachment_file_ids, businessId, actor);
-  if (attDenied) return fail('attachment_not_allowed', 403, 'attachment_not_allowed');
+  if (attDenied) return fail(attDenied, deniedHttp(attDenied), attDenied);
 
   // 이 스레드가 "어느 주소로" 왔는지 — 그 주소로 답한다 (별칭 자동 선택의 근거)
   //   미리보기(services/mailIdentity)와 **같은 함수** — To 먼저, 그다음 Cc.
@@ -317,7 +320,7 @@ async function sendCompose(actor, opts = {}) {
   if (opts.requireActive && account.is_active === false) return fail('account_inactive', 403);
 
   const { atts, files, denied: attDenied } = await resolveAttachments(attachment_file_ids, businessId, actor);
-  if (attDenied) return fail('attachment_not_allowed', 403, 'attachment_not_allowed');
+  if (attDenied) return fail(attDenied, deniedHttp(attDenied), attDenied);
   const subj = String(subject || '').trim() || '(제목 없음)';
   const bodyHtmlOut2 = inlineMailTableStyles(inlineMailTextStyles(body_html));
 

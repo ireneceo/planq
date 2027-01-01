@@ -26,7 +26,8 @@ if (!fs.existsSync(UPLOAD_ROOT)) fs.mkdirSync(UPLOAD_ROOT, { recursive: true });
 // 운영 #267 — 허용 확장자는 services/uploadPolicy 한 곳이 정본이다.
 //   여기 사본을 두면 화면마다 되는 형식이 달라진다(업무 첨부만 영상이 막혀 있던 것이 그 사례).
 const { ATTACHMENT_EXT: ALLOWED_EXT } = require('../services/uploadPolicy');
-const { isRenderableImage, isServableImage } = require('../services/filePreview'); // 미리보기 판정 단일 원천
+const { isRenderableImage, isServableImage, effectiveMimeType } = require('../services/filePreview'); // 미리보기 판정 단일 원천
+const { isDriveLink } = require('../services/fileOrigin');
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
@@ -266,6 +267,7 @@ router.post('/:taskId/attachments/link', authenticateToken, async (req, res, nex
     //   AI 도구(attach_files_to_task · create_task.file_ids)가 같은 함수를 쓴다. 화면은 strict·dedupe 끔(종전 동작).
     const lr = await require('../services/taskAttachmentLink').linkExistingFilesToTask(req._task, fileIds, { userId: req.user.id, platformRole: req.user.platform_role, context, commentId, req });
     if (!lr.ok) return errorResponse(res, 'file_not_found', 404);
+    if (lr.skippedLinks) res.setHeader('X-Drive-Links-Skipped', String(lr.skippedLinks));   // 연결 파일은 따라가지 않는다
     for (const att of lr.created) {
       created.push({
         id: att.id,
@@ -352,7 +354,7 @@ router.get('/:taskId/attachments', authenticateToken, async (req, res, next) => 
       post_id: r.post_id || null,
       uploader: r.uploader ? { id: r.uploader.id, name: r.uploader.name } : null,
       download_url: `/api/tasks/attachments/${r.id}/download`,
-      preview_url: isRenderableImage(r.mime_type, r.original_name) ? `/api/tasks/public/attach/${r.stored_name}` : null,
+      preview_url: !isDriveLink(r) && isRenderableImage(r.mime_type, r.original_name) ? `/api/tasks/public/attach/${r.stored_name}` : null,
       created_at: r.created_at,
     }));
     await applyMemberDisplayName(items, req._task.business_id, ['uploader']);
@@ -375,6 +377,7 @@ async function serveAttachment(req, res, next, asDownload) {
     const access = await attachmentAccess(req.user.id, att, task, scope);
     if (access === 'forbidden') return errorResponse(res, 'forbidden', 403);
     if (access !== 'ok') return errorResponse(res, 'attachment_not_found', 404);
+    if (isDriveLink(att)) return require('../services/driveLink').serve(req, res, att);
     const body = await readAttachmentBody(att);
     if (!body.ok) return errorResponse(res, body.msg, body.code);
     if (body.redirect) return res.redirect(body.redirect);
@@ -439,8 +442,10 @@ router.delete('/attachments/:id', authenticateToken, async (req, res, next) => {
     }
 
     // 원격(Drive·S3) 원본은 행을 없앤 **뒤에** 판정·삭제한다(아래 deleteRemoteIfUnused). 외부 저장이라 planq 쿼터 미차감.
+    //   ★ 드라이브 «원본 연결» 은 세 번째 갈래 — 원본도 안 지우고 저장공간 숫자도 안 깎는다(붙일 때 더하지 않았다).
+    const isLink = isDriveLink(att);
     const isRemote = !!require('../services/fileRefs').remoteKey(att);
-    if (!isRemote) {
+    if (!isRemote && !isLink) {
       // 비용폭탄 재게이트(2026-07-03) — 자체(planq) 저장분. 같은 물리 파일을 참조하는 다른 행이
       //   없을 때만(단독 소유) 물리 삭제 + 쿼터 반환한다. files.js 의 siblings 정책과 동일.
       //   · Q File 링크 첨부(/attachments/link)는 File 행이 물리파일·쿼터를 소유 → 여기서 차감하면
@@ -460,6 +465,7 @@ router.delete('/attachments/:id', authenticateToken, async (req, res, next) => {
       }
     }
     await att.destroy();
+    if (isLink) await require('../services/driveLink').onDetached(att, req.user.id);
     const remote = isRemote ? await require('../services/filePurge').deleteRemoteIfUnused(att) : undefined;
     // 그 첨부를 가리키던 «결과물 액션» 은 pending 으로 — «완료인데 결과물에 없는» 상태를 남기지 않는다
     await require('../services/taskActionItems').onAttachmentDeleted(att, req.user.id);

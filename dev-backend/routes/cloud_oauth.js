@@ -115,6 +115,7 @@ router.get('/callback/gdrive', async (req, res) => {
     //   권한이 빠진 재연결을 "여전히 권한 있음" 으로 보이게 했다. 위 가드를 통과했으므로
     //   tokens.scope 는 반드시 존재한다.
     record.scope = tokens.scope;
+    const prevAccount = record.account_email;
     record.account_email = accountEmail || record.account_email;
     record.connected_by = parsed.userId;
     record.connected_at = new Date();
@@ -134,6 +135,8 @@ router.get('/callback/gdrive', async (req, res) => {
       await gdrive.ensureRootFolder(drive, record, biz ? biz.name : 'workspace');
     }
     await record.save();
+    // 다른 구글 계정으로 바꿔 연결했다 — 옛 계정으로 읽어 둔 원본 연결 내용을 걷고, 다음에 열 때 새 계정으로 다시 확인한다
+    if (prevAccount && record.account_email !== prevAccount) await require('../services/driveLink').onAccountGone(parsed.businessId);
     // 감사 — 연결이 실제로 생기는 곳은 여기다(POST /connect/gdrive 는 동의 화면 주소만 만든다). 토큰 값은 싣지 않는다.
     require('../services/auditService').logAudit(req, { action: 'cloud.connect', targetType: 'business_cloud_token', targetId: record.id, userId: parsed.userId, businessId: parsed.businessId, newValue: { provider: 'gdrive', account_email: record.account_email } });
 

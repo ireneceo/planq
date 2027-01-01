@@ -36,6 +36,12 @@ function assertFilesReadScope(p) {
   if (!(p.scopes || []).includes('projects:read')) throw err('PERMISSION_DENIED', 'scope', { missing_scopes: ['projects:read'], hint: 'Attaching existing PlanQ files needs read access to files. The user reconnects PlanQ with read access.' });
 }
 
+/** 드라이브 «원본 연결» 은 AI 가 다른 자리에 붙이지 못한다 — 0건으로 끝내고 무엇이 안 되는지 알린다(docs/DRIVE_LINK_DESIGN.md §3-9). */
+async function assertNoDriveLinks(ids) {
+  const bad = await require('../../driveLink').rejectLinks(ids, 'agent_attach');
+  if (bad) throw err('VALIDATION_ERROR', 'drive_link_not_allowed', { file_ids: bad.file_ids, hint: 'These are links to Google Drive originals. PlanQ does not copy them to another place or send them out. Nothing was attached. The user can attach the file itself in PlanQ instead.' });
+}
+
 /** 파일 전부 판정 — 같은 워크스페이스·안 지움·볼 수 있음. 하나라도 아니면 통째 거절(무엇이 문제인지 id 로). */
 async function loadFilesStrict(p, fileIds) {
   const ids = [...new Set((fileIds || []).map(Number).filter(Boolean))];
@@ -49,6 +55,7 @@ async function loadFilesStrict(p, fileIds) {
   const ok = new Set(seen.map((f) => Number(f.id)));
   const missing = ids.filter((x) => !ok.has(x));
   if (missing.length) throw err('NOT_FOUND', 'file_not_found', { file_ids: missing, hint: 'Use file_id values from list_files (or a mail attachment) that the user can see in this workspace. Nothing was attached.' });
+  await assertNoDriveLinks(ids);
   return ids.map((x) => seen.find((f) => Number(f.id) === x));
 }
 

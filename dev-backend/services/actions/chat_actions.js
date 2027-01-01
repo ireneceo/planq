@@ -361,13 +361,16 @@ async function attachExistingFiles(actor, o) {
     const bad = files.filter((f) => (f.security_level || 'general') !== 'general');
     if (bad.length) return { ...fail('file_security_level_blocks_client', 403), detail: { file_ids: bad.map((f) => Number(f.id)) } };
   }
+  // 드라이브 «원본 연결» 은 건너뛴다 — 다른 자리로 따라가지 않는다. 전부 연결뿐이면 0건이라고 알린다.
+  const links = require('../driveLink').splitLinks(files);
+  if (!links.files.length) return { ...fail('drive_link_not_allowed', 400), detail: { skipped_links: links.skipped } };
   const { serializeMessageAttachment } = require('../filePreview');
   const { isVisibleToClient } = require('../../utils/messageVisibility');
   const { logAudit } = require('../auditService');
   // file_path 를 항상 backend 루트 기준 상대경로로 정규화 — routes/files.js 는 절대경로로 저장한다(/raw·/public 의 path.join 이 깨진다).
   const backendRoot = path.join(__dirname, '..', '..');
   const attached = [];
-  for (const file of files) {
+  for (const file of links.files) {
     const relPath = path.isAbsolute(file.file_path) ? path.relative(backendRoot, file.file_path) : file.file_path;
     const created = await MessageAttachment.create({
       message_id: msg.id,
@@ -394,7 +397,7 @@ async function attachExistingFiles(actor, o) {
     const room = isVisibleToClient(msg) ? `conv:${conv.id}` : `conv:${conv.id}:staff`;
     for (const created of attached) o.io.to(room).emit('message:attachment', { message_id: msg.id, attachment: serializeMessageAttachment(created) });
   }
-  return done({ attached: attached.map((c) => serializeMessageAttachment(c)) });
+  return done({ attached: attached.map((c) => serializeMessageAttachment(c)), skipped_links: links.skipped });
 }
 
 module.exports = { prepareChatPost, postChatMessage, agentPostTarget, resolveVisibleMentions, withoutVia, viaForRoom, attachExistingFiles, done };

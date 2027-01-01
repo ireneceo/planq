@@ -3,14 +3,15 @@
 //   server.js 에서 같은 접두(/api/projects)로 projects 라우터 **바로 앞**에 붙는다. projects.js 에는 이 두 경로를 가로챌
 //   경로(`/:id/:x` · `/workspace/:b/:x`)가 없었으므로 앞에 붙여도 응답이 바뀌지 않는다.
 const express = require('express');
-const path = require('path');
 const { Op } = require('sequelize');
 const router = express.Router();
 const {
   Business, BusinessMember, Conversation, File, FileFolder, Message, MessageAttachment, Post, Project, Task, TaskAttachment, User,
 } = require('../models');
 const { successResponse, errorResponse, parsePagination, paginatedResponse } = require('../middleware/errorHandler');
-const { previewUrlForFile, isRenderableImage } = require('../services/filePreview');
+const { previewUrlForFile, previewUrlForMessageAttachment, isRenderableImage } = require('../services/filePreview');
+const { isDriveLink } = require('../services/fileOrigin');
+const driveLink = require('../services/driveLink');
 const { dedupeFileRows } = require('../utils/dedupeFileRows');
 const { CLIENT_VISIBLE_MESSAGE_WHERE } = require('../utils/messageVisibility');
 const { authenticateToken } = require('../middleware/auth');
@@ -77,7 +78,7 @@ router.get('/:id/files', authenticateToken, async (req, res, next) => {
         source: 'direct',
         // 메일에서 들어온 첨부는 «메일» 칸에도 선다 — 출처는 배타적 폴더가 아니라 **태그**다.
         ...(mailIds.has(f.id) ? { sources: ['direct', 'mail'] } : {}),
-        file_path_key: f.file_path || null,   // 중복 접기 기준(실제 파일)
+        file_path_key: driveLink.listKey(f),   // 중복 접기 기준(실제 파일)
         file_name: f.file_name,
         file_size: Number(f.file_size),
         mime_type: f.mime_type,
@@ -142,7 +143,7 @@ router.get('/:id/files', authenticateToken, async (req, res, next) => {
         results.push({
           id: `chat-${a.id}`,
           source: 'chat',
-          file_path_key: a.file_path || null,   // 중복 접기 기준(실제 파일)
+          file_path_key: driveLink.listKey(a),   // 중복 접기 기준(실제 파일)
           file_name: a.file_name,
           file_size: Number(a.file_size),
           mime_type: a.mime_type,
@@ -152,13 +153,11 @@ router.get('/:id/files', authenticateToken, async (req, res, next) => {
           // download_url 은 인증 내려받기 라우트 — `/uploads/` 는 서빙되지 않는다(nginx 가 앱 index.html 을 줘 «열 수 없는 형식»·html 내려받기, Irene 10-29)
           download_url: `/api/message-attachments/${a.id}/download`,
           // 판정은 services/filePreview 단일 원천 — 파일명까지 본다(mime 을 모르고 올라온 PNG 구제).
-          preview_url: (isRenderableImage(a.mime_type, a.file_name) && a.file_path)
-            ? `/api/message-attachments/public/${a.storage_provider === 'gdrive' ? (a.external_id || a.file_path) : path.basename(a.file_path)}`
-            : undefined,
+          preview_url: previewUrlForMessageAttachment(a),
           context: conv ? { kind: 'conversation', id: conv.id, label: conv.title || '대화방' } : undefined,
           folder_id: null,
           deletable: false,
-          storage_provider: 'planq'
+          storage_provider: isDriveLink(a) ? 'gdrive_link' : 'planq'
         });
       }
     }
@@ -198,7 +197,7 @@ router.get('/:id/files', authenticateToken, async (req, res, next) => {
           //   external_url 로 직행시키면 수신자가 구글 401 을 만난다 (2026-09-03).
           // 공개 attach 문은 이미지 전용(403) — 문서·PDF 는 인증 라우트로. 문서 연결(post_id)은 내려받을 바이트가 없다
           download_url: a.post_id ? null : `/api/tasks/attachments/${a.id}/download`,
-          preview_url: (isRenderableImage(a.mime_type, a.original_name) && a.stored_name)
+          preview_url: (isRenderableImage(a.mime_type, a.original_name) && a.stored_name && !isDriveLink(a))
             ? `/api/tasks/public/attach/${a.stored_name}`
             : undefined,
           external_id: a.external_id || null,
@@ -206,7 +205,7 @@ router.get('/:id/files', authenticateToken, async (req, res, next) => {
           context: task ? { kind: 'task', id: task.id, label: task.title } : undefined,
           folder_id: null,
           deletable: false,
-          storage_provider: 'planq'
+          storage_provider: isDriveLink(a) ? 'gdrive_link' : 'planq'
         });
       }
     }
@@ -290,7 +289,7 @@ router.get('/:id/files', authenticateToken, async (req, res, next) => {
         results.push({
           id: `linked-${f.id}`,
           source: 'linked',
-          file_path_key: f.file_path || null,
+          file_path_key: driveLink.listKey(f),
           file_name: f.file_name,
           file_size: Number(f.file_size),
           mime_type: f.mime_type,
@@ -321,7 +320,7 @@ router.get('/:id/files', authenticateToken, async (req, res, next) => {
     // 업로더/발신자 이름 = 워크스페이스 표시명 (flat uploader_name 계정명 누출 fix, 2026-07-06)
     const nameMap = await getMemberNameMap(bizId, merged.map((r) => r.uploader_id));
     for (const r of merged) { const dn = r.uploader_id && nameMap.get(Number(r.uploader_id)); if (dn && dn.name) r.uploader_name = dn.name; }
-    successResponse(res, merged);
+    successResponse(res, merged.map((r) => driveLink.forViewer(r, scope.isClient)));
   } catch (error) {
     next(error);
   }

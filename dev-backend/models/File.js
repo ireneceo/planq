@@ -60,10 +60,21 @@ File.init({
     allowNull: true
   },
   storage_provider: {
-    type: DataTypes.ENUM('planq', 'gdrive', 's3'),
+    // 'gdrive_link' = 드라이브 «원본 연결» — 바이트는 남의 드라이브에 있고 PlanQ 것이 아니다(지우지 않는다 · 저장공간에 안 센다).
+    //   만드는 길·내용 허가는 services/driveLink 한 곳, 판정은 services/fileOrigin.isDriveLink (docs/DRIVE_LINK_DESIGN.md).
+    type: DataTypes.ENUM('planq', 'gdrive', 's3', 'gdrive_link'),
     allowNull: false,
     defaultValue: 'planq'
   },
+  // ─── 원본 연결 행에만 값이 있다 (2027-01-01 · 그 밖의 행은 전부 NULL) ───
+  // 누가 내용을 보나: planq = 이 자리 팀원이 PlanQ 안에서 · google = 아무에게도 안 보여 줌(구글에서 연다)
+  link_audience: { type: DataTypes.ENUM('planq', 'google'), allowNull: true },
+  // 어느 계정 토큰으로 읽나: workspace = 회사 Drive 연결 · personal = 붙인 사람 본인 연결
+  link_account: { type: DataTypes.ENUM('workspace', 'personal'), allowNull: true },
+  // ok 가 아니면 내용을 내주지 않는다. no_access = 지워졌거나 공유가 풀림(구글은 둘 다 404)
+  link_status: { type: DataTypes.ENUM('ok', 'trashed', 'no_access', 'reconnect'), allowNull: true },
+  link_modified_at: { type: DataTypes.DATE, allowNull: true },   // 구글에서 고친 때 — 캐시 키
+  link_checked_at: { type: DataTypes.DATE, allowNull: true },    // 마지막으로 구글에 확인한 때. NULL = 다음에 열 때 꼭 확인
   external_id: {
     type: DataTypes.STRING(255),
     allowNull: true
@@ -224,6 +235,7 @@ File.init({
     
     { fields: ['business_id', 'project_id'] },
     { fields: ['business_id', 'content_hash'] },
+    { fields: ['external_id'], name: 'files_external_id' },   // Drive 변경 반영·삭제 그물이 Drive id 로 찾는다
     { unique: true, fields: ['share_token'], name: 'files_share_token_unique' },
     { fields: ['deleted_at'] },
     { fields: ['business_id', 'visibility', 'uploader_id'] },

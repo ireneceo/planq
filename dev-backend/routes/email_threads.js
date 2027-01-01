@@ -1302,7 +1302,7 @@ router.post('/:businessId/email-threads/:id/forward',
       const userFileIds = Array.isArray(attachment_file_ids) ? attachment_file_ids : [];
       // 원본 첨부 + 사용자 추가분의 **합집합** — 사용자가 원본 첨부를 다시 고르면 이중 첨부되던 것을 막는다.
       const { atts, files, denied: attDenied } = await resolveAttachments([...new Set([...origFileIds, ...userFileIds])], businessId, req.user, origFileIds);
-      if (attDenied) return errorResponse(res, 'attachment_not_allowed', 403, 'attachment_not_allowed');
+      if (attDenied) return errorResponse(res, attDenied, attDenied === 'drive_link_not_allowed' ? 400 : 403, attDenied);
       const subj = String(subject || '').trim() || `Fwd: ${srcMsg.subject || ''}`;
       // 상세 응답이 base64 이미지를 `cid:planq-embed-N` 자리표시자로 바꿔 내려주므로 원본에서 되채운다.
       let composedHtml = inlineMailTextStyles(body_html);   // 내가 쓴 글만 — 원문은 아래에서 손대지 않고 붙는다

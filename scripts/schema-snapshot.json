@@ -2051,7 +2051,12 @@
       "drive_sync_issue",
       "purge_after",
       "hide_existence",
-      "source_key"
+      "source_key",
+      "link_audience",
+      "link_account",
+      "link_status",
+      "link_modified_at",
+      "link_checked_at"
     ],
     "focus_sessions": [
       "id",
@@ -4258,7 +4263,8 @@
       "storage_provider",
       "external_id",
       "external_url",
-      "post_id"
+      "post_id",
+      "file_id"
     ],
     "task_baton_links": [
       "id",

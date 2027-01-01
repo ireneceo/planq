@@ -24,6 +24,8 @@ TaskAttachment.init({
   //     original_name = 문서 제목 · stored_name/file_path = '' · file_size = 0 ·
   //     mime_type = POST_MIME. 판별은 post_id 로 한다.
   post_id: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'posts', key: 'id' } },
+  // 드라이브 «원본 연결» 첨부만 — 설정·상태가 있는 files 행(services/driveLink). 보통 첨부는 NULL.
+  file_id: { type: DataTypes.INTEGER, allowNull: true },
   original_name: { type: DataTypes.STRING(500), allowNull: false },
   stored_name: { type: DataTypes.STRING(255), allowNull: false },
   file_path: { type: DataTypes.STRING(500), allowNull: false },
@@ -32,7 +34,7 @@ TaskAttachment.init({
   uploaded_by: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'users', key: 'id' } },
   // 's3' 누락 잠복버그 — link 라우트가 File.storage_provider 를 그대로 복사하는데 File 은 s3 를 쓸 수 있다.
   // ENUM 에 없으면 S3 파일을 업무에 연결하는 순간 저장이 깨진다. (모델=SSOT, sync 가 다시 벗기지 않게 append)
-  storage_provider: { type: DataTypes.ENUM('planq', 'gdrive', 's3'), allowNull: false, defaultValue: 'planq' },
+  storage_provider: { type: DataTypes.ENUM('planq', 'gdrive', 's3', 'gdrive_link'), allowNull: false, defaultValue: 'planq' },
   external_id: { type: DataTypes.STRING(255), allowNull: true },
   external_url: { type: DataTypes.STRING(500), allowNull: true },
 }, {

@@ -88,7 +88,12 @@ async function forwardMessages(req) {
   if (msgs.some((m) => !isForwardableMessage(m))) throw new ForwardError(400, 'not_forwardable');
 
   // 6. 첨부 — 파일 연결 첨부는 ① 내가 볼 수 있는 파일 ② 보안등급 general 만. 하나라도 걸리면 전체를 안 보낸다.
-  const allAtts = msgs.flatMap((m) => m.attachments || []);
+  //   드라이브 «원본 연결» 첨부는 전달되지 않는다 — 건너뛰고 몇 개인지 알린다(splitLinks).
+  const { splitLinks } = require('./driveLink');
+  const links = splitLinks(msgs.flatMap((m) => m.attachments || []));
+  const allAtts = links.files;
+  // 연결뿐인 메시지는 옮기면 빈 말풍선이 된다
+  if (msgs.some((m) => !String(m.content || '').trim() && (m.attachments || []).length && !splitLinks(m.attachments).files.length)) throw new ForwardError(400, 'drive_link_not_allowed');
   if (allAtts.length > MAX_ATTACHMENTS) throw new ForwardError(400, 'too_many_attachments');
   const fileIds = [...new Set(allAtts.map((a) => a.file_id).filter(Boolean))];
   if (fileIds.length) {
@@ -117,7 +122,7 @@ async function forwardMessages(req) {
         is_ai: false,
         is_internal: false,
       }, { transaction: t });
-      for (const a of (m.attachments || [])) {
+      for (const a of splitLinks(m.attachments).files) {
         await MessageAttachment.create({
           message_id: nm.id,
           file_name: a.file_name,
@@ -149,7 +154,7 @@ async function forwardMessages(req) {
 
   const first = msgs[0];
   const firstText = String(first.content || '').trim();
-  const firstAtt = (first.attachments || []).length;
+  const firstAtt = splitLinks(first.attachments).files.length;
   const body = firstText
     ? firstText.slice(0, 140)
     : (firstAtt ? tr(`[첨부 ${firstAtt}개]`, `[${firstAtt} attachment${firstAtt === 1 ? '' : 's'}]`) : '');
@@ -160,7 +165,7 @@ async function forwardMessages(req) {
     action: 'message.forward', targetType: 'conversation', targetId: target.id, businessId,
     newValue: { source_conversation_id: source.id, source_message_ids: msgs.map((m) => m.id), new_message_ids: created, attachment_count: allAtts.length },
   };
-  return { data: { target_conversation_id: target.id, messages: payloads }, audit };
+  return { data: { target_conversation_id: target.id, messages: payloads, skipped_links: links.skipped }, audit };
 }
 
 // 일반 메시지와 같은 모양 — 표시명·첨부 직렬화·읽음 분모.

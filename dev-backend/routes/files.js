@@ -28,6 +28,7 @@ const { successResponse, errorResponse, parsePagination, paginatedResponse } = r
 const { purgeFile } = require('../services/filePurge');
 const { applyMemberDisplayName, applyMemberDisplayNameOne } = require('../services/displayName');
 const { perUserLimiter, perUserDaily } = require('../middleware/costGuard');
+const { isDriveLink } = require('../services/fileOrigin');
 
 // ─── #228 파일 드래그 아웃 — 5분 서명 URL ───
 //
@@ -123,6 +124,7 @@ router.post('/:id/share', authenticateToken, async (req, res, next) => {
     if (!(await require('../middleware/access_scope').canShareFile(scope, req.user.id, file))) {   // 공유 문 = 원래 권한(열람 요청 승인은 읽기 전용)
       return errorResponse(res, 'forbidden', 403);
     }
+    if (isDriveLink(file)) return errorResponse(res, 'drive_link_not_shareable', 400, 'drive_link_not_shareable');
     // 보안등급 — share-link 경로에는 있고 이 경로에만 없었다(대외비 파일도 공개 링크가 나갔다).
     if (require('../services/securityLevel').blocksExternalShare(file)) {
       return errorResponse(res, 'security_level_blocks_share', 403, 'security_level_blocks_share');
@@ -530,6 +532,7 @@ router.get('/:businessId', authenticateToken, attachWorkspaceScope(), async (req
       //   두 곳이 다른 것은 **의도**다 — 보이는 목록과 고르는 목록은 다른 화면이다.
       const excl = await require('../services/mailAttachmentFiles').excludeMailAttachmentsWhere(req.params.businessId);
       if (excl) where[Op.and] = [...(where[Op.and] || []), excl];
+      where.storage_provider = { [Op.ne]: 'gdrive_link' };   // 원본 연결은 다른 자리로 따라가지 않으므로 고르는 목록에도 없다
     }
 
     // 사이클 N+50 — pagination. include 가 1:1 (uploader/client) 라 distinct 안전.
@@ -547,7 +550,7 @@ router.get('/:businessId', authenticateToken, attachWorkspaceScope(), async (req
     });
     const items = rows.map(r => r.toJSON());
     await applyMemberDisplayName(items, req.params.businessId, ['uploader']);
-    return paginatedResponse(res, items, count, { limit, page, offset });
+    return paginatedResponse(res, items.map((i) => require('../services/driveLink').forViewer(i, req.scope.isClient)), count, { limit, page, offset });
   } catch (error) {
     next(error);
   }
@@ -1160,6 +1163,7 @@ router.put('/:businessId/:id/visibility', authenticateToken, attachWorkspaceScop
       if (fo && String(fo.project_id || '') !== String(nextProjectId || '')) visPatch.folder_id = null;
     }
     // 외부 공개(L4)는 보안등급을 본다 — 대외비 파일이 L4 가 되면 문서·업무 공개 첨부로 무인증 다운로드된다.
+    if (level === 'L4' && isDriveLink(file)) return errorResponse(res, 'drive_link_not_shareable', 400, 'drive_link_not_shareable');
     if (level === 'L4' && require('../services/securityLevel').blocksExternalShare(file)) {
       return errorResponse(res, 'security_level_blocks_share', 403, 'security_level_blocks_share');
     }
@@ -1544,6 +1548,7 @@ async function trashFile(file, req, transaction, mirrorQueue) {
   // 색인 회수 — 목록에서 지운 파일이 **Cue 답변에는 남아 있으면** 지운 것이 아니다
   //   (memory: feedback_delete_needs_all_surfaces). 복구하면 다시 색인된다.
   setImmediate(() => { require('../services/fileIndex').removeFileIndex(file.id, file.business_id).catch(() => {}); });
+  if (isDriveLink(file)) setImmediate(() => { require('../services/driveLink').clearContent(file).catch(() => {}); });   // 원본 연결 — 받아 둔 내용도 같이
 
   // 채팅 첨부도 따라 숨긴다 (2026-12-08, Fable 설계 qmxee0csz — «채팅 첨부 = 사본» 을 채팅만 뒤집음).
   //   ★ 순서 계약: **숨김이 쿼터 판정보다 먼저**다 — 숨긴 첨부는 바이트를 붙잡지 않으므로 그 뒤의 isLastLiveRef 가
@@ -1656,6 +1661,7 @@ router.get('/:businessId/:id/download', authenticateToken, attachWorkspaceScope(
       where: { id: req.params.id, business_id: req.params.businessId, deleted_at: null }
     });
     if (!file) return errorResponse(res, 'File not found', 404);
+    if (isDriveLink(file)) return require('../services/driveLink').serve(req, res, file);   // 원본 연결 — 허가·읽기 모두 그쪽
     // 사이클 N+9: 옵션 A — visibility 단계별 권한 (L1 본인만 / L2 프로젝트 멤버 / L3 워크스페이스)
     // Client 분기 포함 판정은 canDownloadFile 단일 원천 (#228 에서 추출 — 동작 무변경)
     if (!(await canDownloadFile(req.scope, req.user.id, file))) {
@@ -1828,6 +1834,7 @@ router.post('/:businessId/:id/share-link', authenticateToken, checkBusinessAcces
       if (!(await as.canShareFile(sc, req.user.id, file))) return errorResponse(res, 'forbidden', 403);
     }
 
+    if (isDriveLink(file)) return errorResponse(res, 'drive_link_not_shareable', 400, 'drive_link_not_shareable');
     // D4 #62 — 보안등급 게이트: 일반(general) 외 외부 공유 링크 발급 차단
     if (file.security_level && file.security_level !== 'general') {
       return errorResponse(res, 'security_level_blocks_share', 403, 'security_level_blocks_share');
@@ -1934,6 +1941,7 @@ router.post('/:businessId/bulk-download', authenticateToken, checkBusinessAccess
     //   Drive 에 있는 첨부(운영 업무 첨부 대부분)가 묶음에서 **말없이 빠졌다.**
     const items = []; // { name, src: {storage_provider, file_path, external_id, business_id} }
     let confidentialSkipped = 0;
+    let linksSkipped = 0;   // 드라이브 원본 연결은 묶음에 넣지 않는다 — 몇 개 빠졌는지 머리글로 알린다
     const { canAccessConversation, canAccessTask } = require('../middleware/access_scope');
     const { clientHiddenCommentIds } = require('../services/taskAttachmentAccess');
 
@@ -1943,6 +1951,7 @@ router.post('/:businessId/bulk-download', authenticateToken, checkBusinessAccess
       for (const f of direct) {
         if (f.security_level === 'confidential' && !canExportConfidential) { confidentialSkipped++; continue; }
         if (!(await canDownloadFile(dlScope, req.user.id, f))) continue;
+        if (isDriveLink(f)) { linksSkipped++; continue; }
         items.push({ name: f.file_name, src: { storage_provider: f.storage_provider, file_path: f.file_path, external_id: f.external_id, business_id: f.business_id } });
       }
     }
@@ -1963,6 +1972,7 @@ router.post('/:businessId/bulk-download', authenticateToken, checkBusinessAccess
         if (!convOk.get(conv.id)) continue;
         // 고객에게는 고객에게 보이는 메시지의 첨부만 — 단건 내려받기(message_attachments)와 같은 술어
         if (dlScope.isClient && !isVisibleToClient(a.Message)) continue;
+        if (isDriveLink(a)) { linksSkipped++; continue; }
         items.push({ name: a.file_name, src: { storage_provider: a.storage_provider, file_path: a.file_path, external_id: a.external_id || a.file_path, business_id: businessId } });
       }
     }
@@ -1983,13 +1993,16 @@ router.post('/:businessId/bulk-download', authenticateToken, checkBusinessAccess
           if (!hiddenByTask.has(a.task_id)) hiddenByTask.set(a.task_id, await clientHiddenCommentIds(a.task_id));
           if (hiddenByTask.get(a.task_id).has(a.comment_id)) continue;
         }
+        if (isDriveLink(a)) { linksSkipped++; continue; }
         items.push({ name: a.original_name, src: { storage_provider: a.storage_provider, file_path: a.file_path, external_id: a.external_id, business_id: a.business_id } });
       }
     }
 
     // 기밀만 요청했는데 권한 없어 전부 제외된 경우 — 명시적 차단
     if (items.length === 0 && confidentialSkipped > 0) return errorResponse(res, 'confidential_export_admin_only', 403, 'confidential_export_admin_only');
+    if (items.length === 0 && linksSkipped > 0) return errorResponse(res, 'drive_link_not_downloadable', 400, 'drive_link_not_downloadable');
     if (items.length === 0) return errorResponse(res, 'no_files', 404);
+    if (linksSkipped > 0) res.setHeader('X-Drive-Links-Skipped', String(linksSkipped));
     if (confidentialSkipped > 0) res.setHeader('X-Confidential-Skipped', String(confidentialSkipped));
 
     const archiver = require('archiver');
@@ -2054,6 +2067,7 @@ router.get('/internal/:fileId', requireInternalKey, async (req, res, next) => {
     if (!user || user.status !== 'active') return errorResponse(res, 'forbidden', 403);
     const scope = await getUserScope(userId, businessId, user.platform_role);
     if (!(await canDownloadFile(scope, userId, file))) return errorResponse(res, 'forbidden', 403);
+    if (isDriveLink(file)) return errorResponse(res, 'drive_link_not_allowed', 400, 'drive_link_not_allowed');   // 회의 자료는 늘 보관본
 
     // file_path 가 상대 경로면 uploadDir 기준 절대 경로로 정규화
     let absPath = file.file_path;

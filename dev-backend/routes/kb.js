@@ -292,6 +292,7 @@ router.post('/businesses/:businessId/kb/documents/import-from-file', authenticat
     const file = await FileModel.findOne({ where: { id: file_id, business_id: businessId } });
     if (!file) return errorResponse(res, 'file_not_found', 404);
     if (!(await canSeeSourceFile(req, file))) return errorResponse(res, 'file_not_found', 404);
+    if (await require('../services/driveLink').rejectLinks(file.id, 'kb')) return errorResponse(res, 'drive_link_not_allowed', 400, 'drive_link_not_allowed');
 
     // 텍스트 추출 가능한 mime/extension 만 허용
     const ext = path.extname(file.file_name || '').toLowerCase();
@@ -676,6 +677,7 @@ router.put('/businesses/:businessId/kb/documents/:docId', authenticateToken, che
       for (const f of (addF.length ? await FileModel.findAll({ where: { id: addF, business_id: doc.business_id } }) : [])) {
         if (!(await canSeeSourceFile(req, f))) return errorResponse(res, 'file_not_found', 404);
       }
+      if (await require('../services/driveLink').rejectLinks(addF, 'kb')) return errorResponse(res, 'drive_link_not_allowed', 400, 'drive_link_not_allowed');
     }
     if (req.body.attached_post_ids !== undefined) {
       patch.attached_post_ids = Array.isArray(req.body.attached_post_ids)
@@ -1215,6 +1217,7 @@ router.post('/businesses/:businessId/kb/documents/batch', authenticateToken, che
       if (p) srcLevels.push(p.security_level || 'general');
     }
     if (req.body?.source_file_id) {
+      if (await require('../services/driveLink').rejectLinks(req.body.source_file_id, 'kb')) return errorResponse(res, 'drive_link_not_allowed', 400, 'drive_link_not_allowed');
       const f = await FileModel.findOne({
         where: { id: parseInt(req.body.source_file_id, 10) || 0, business_id: businessId, deleted_at: null },
         attributes: ['id', 'security_level'],

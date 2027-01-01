@@ -9,6 +9,7 @@
 //   개인 Drive(scope=personal)는 본인 토큰이라 여기를 타지 않는다.
 const { Op } = require('sequelize');
 const { File } = require('../models');
+const { isDriveLink } = require('./fileOrigin');
 const { getUserScope, canShareFile } = require('../middleware/access_scope');
 
 /**
@@ -32,8 +33,9 @@ async function companyDriveAccess(userId, businessId, token) {
       const graded = new Set(rows.filter((f) => (f.security_level || 'general') !== 'general').map((f) => f.external_id));
       // 내가 들여온 행도 뺀다 — 자기 구글 계정으로 골라 «나만 보기» 로 만든 행이 회사 토큰으로 같은 문서를 여는 근거가 되면 안 된다.
       //   (그 파일은 이미 PlanQ 에 있어 «기존 파일» 로 붙이면 된다.)
+      // 원본 연결 행도 근거가 아니다 — 연결은 «PlanQ 안에서 보여 주기» 까지고, 가져오면 회사 토큰으로 사본이 생긴다.
       // canShareFile = 원래 권한만. 열람 승인(읽기만)으로는 새 사본을 만들지 않는다(access_scope 머리말).
-      for (const f of rows) if (!graded.has(f.external_id) && Number(f.uploader_id) !== Number(userId) && !out.has(f.external_id) && await canShareFile(scope, userId, f)) out.add(f.external_id);
+      for (const f of rows) if (!graded.has(f.external_id) && !isDriveLink(f) && Number(f.uploader_id) !== Number(userId) && !out.has(f.external_id) && await canShareFile(scope, userId, f)) out.add(f.external_id);
       return out;
     },
   };

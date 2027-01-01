@@ -74,7 +74,7 @@ async function run() {
     const again = await gdriveApply.applyChanges(BIZ, changes);
     push('echo-absorbed', again.applied === 0, JSON.stringify(again.byAction));
 
-    await gdrive.deleteFile(drive, driveFileId);
+    await drive.files.delete({ fileId: driveFileId });   // «사람이 구글에서 지웠다» 흉내 — PlanQ 의 삭제 문(deleteFile)을 쓰지 않는다
     driveFileId = null;
     await new Promise((r) => setTimeout(r, 3000));
     const d2 = await gdrive.listChanges(drive, token.watch_page_token);
@@ -87,7 +87,7 @@ async function run() {
   } catch (e) {
     push('error', false, 'ERROR: ' + String(e.message).slice(0, 160));
   } finally {
-    try { if (driveFileId && drive) await gdrive.deleteFile(drive, driveFileId); } catch { /* noop */ }
+    try { if (driveFileId && drive) await drive.files.delete({ fileId: driveFileId }); } catch { /* noop */ }
     try { if (localId) await File.destroy({ where: { id: localId }, force: true }); } catch { /* noop */ }
   }
   return rows;

@@ -11,6 +11,7 @@
 //   경로에 들어가는 값이 추측 불가능한 토큰이라는 전제. 로컬은 UUID 파일명, Drive 는 Drive 파일 ID.
 //   task 첨부의 `/api/tasks/public/attach/:storedName`(UUID) 과 같은 계약이다.
 const path = require('path');
+const { isDriveLink } = require('./fileOrigin');
 
 /** 브라우저가 직접 렌더하지 못하는 이미지 — 미리보기를 주면 깨진 아이콘이 뜬다 (프론트 files.ts 와 같은 목록) */
 const NON_RENDERABLE = new Set([
@@ -119,6 +120,7 @@ function previewUrlForFile(f, opts = {}) {
  */
 function messageAttachmentToken(att) {
   if (!att) return null;
+  if (isDriveLink(att)) return null;   // 원본 연결은 그림 주소가 없다
   const provider = att.storage_provider || 'planq';
   if (provider === 'gdrive') return att.external_id || att.file_path || null;
   return att.file_path ? path.basename(att.file_path) : null;
@@ -142,6 +144,7 @@ function serializeMessageAttachment(att) {
   //   실제 권한은 여는 순간 `POST /api/files/:biz/:id/drive-edit` 가 다시 본다(canDownloadFile 단일 술어).
   //   저장 경로(external_id)는 그대로 감춘 채 불리언만 내보낸다.
   const drive_editable = a.storage_provider === 'gdrive' && !!(a.external_id || a.file_path) && !!a.file_id;
+  if (isDriveLink(a)) delete a.external_url;   // 이 응답은 고객도 받는다 — 구글 주소를 싣지 않는다
   delete a.file_path;
   delete a.external_id;
   delete a.storage_provider;

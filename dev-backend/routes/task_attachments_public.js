@@ -25,7 +25,7 @@ router.get('/public/attach/:storedName', async (req, res, next) => {
     // 같은 저장 파일을 가리키는 사본이 여럿일 수 있다(파일함에서 붙이기·업무 복사) — 권한은 **모든 사본**으로 본다
     const copies = await copiesByStoredName(req.params.storedName);
     const att = copies[0];
-    if (!att) return errorResponse(res, 'not_found', 404);
+    if (!att || require('../services/fileOrigin').isDriveLink(att)) return errorResponse(res, 'not_found', 404);
     // octet-stream 을 그대로 내보내면 판정만 통과하고 <img> 는 안 그린다 — Content-Type 도 되살린다.
     const serveMime = effectiveMimeType(att.mime_type, att.original_name);
     if (!isServableImage(att.mime_type, att.original_name)) {

@@ -415,13 +415,36 @@ async function uploadFile(drive, { name, mimeType, body, parentId }) {
   return res.data;
 }
 
+/** 이 Drive 파일을 PlanQ 가 지워도 되나 — 지우기 직전의 마지막 그물(2027-01-01 · docs/DRIVE_LINK_DESIGN.md §4-2). */
+async function mayDelete(fileId, ownRow) {
+  const { File, TaskAttachment, MessageAttachment } = require('../models');
+  const at = { external_id: fileId };
+  const messages = MessageAttachment.unscoped();
+  // 누군가 «원본 연결» 로 가리키고 있으면 남의 원본이다 — 부르는 쪽이 뭐라고 하든 지우지 않는다
+  const linked = { ...at, storage_provider: 'gdrive_link' };
+  if (await File.count({ where: { ...linked, purged_at: null } }) || await TaskAttachment.count({ where: linked }) || await messages.count({ where: linked })) return false;
+  // 우리 것이라는 증거 — PlanQ 가 올린 저장분('gdrive') 이거나 우리가 만든 미러 사본
+  if (ownRow && ((ownRow.storage_provider === 'gdrive' && ownRow.external_id === fileId) || ownRow.gdrive_mirror_id === fileId)) return true;
+  const stored = { ...at, storage_provider: 'gdrive' };
+  return !!(await File.count({ where: stored }) || await File.count({ where: { gdrive_mirror_id: fileId } })
+    || await TaskAttachment.count({ where: stored }) || await messages.count({ where: stored }));
+}
+
 /**
- * 파일 삭제
+ * 파일 삭제 — Drive 삭제는 휴지통을 안 거쳐 **되돌릴 수 없다**.
+ * @param opts.ownRow 방금 없앤 행(업무 첨부 떼기처럼 지울 때는 이미 DB 에 증거가 없는 경우)
+ * @param opts.folder PlanQ 가 만든 빈 폴더 정리 — 파일 증거를 묻지 않는다(연결은 폴더를 가리키지 않는다)
+ * @returns {boolean} false = 우리 것이라는 증거가 없어 지우지 않았다
  */
-async function deleteFile(drive, fileId) {
+async function deleteFile(drive, fileId, { ownRow = null, folder = false } = {}) {
+  if (!folder && !(await mayDelete(fileId, ownRow))) {
+    console.error('[gdrive] 지우지 않음 — 원본 연결이거나 PlanQ 가 올린 파일이라는 기록이 없다', fileId);
+    return false;
+  }
   await drive.files.delete({ fileId, supportsAllDrives: true, });
   // 원본이 없어졌으면 내려받기 캐시본도 없앤다 — 삭제 경로가 여럿이라 **여기 한 곳**에서 한다.
   try { require('./driveCache').dropByExternalId(fileId); } catch { /* 캐시 정리 실패는 삭제를 막지 않는다 */ }
+  return true;
 }
 
 /**

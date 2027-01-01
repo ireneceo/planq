@@ -119,6 +119,7 @@ async function attachableRows({ list, businessId, invoiceId, user, existing = []
     if (fid) {
       file = await File.findOne({ where: { id: fid, business_id: businessId, deleted_at: null }, transaction });
       if (!file || !(await as.canAccessFileByLevel(user.id, file, scope))) throw new AttachError('attachment_target_not_found', 404);
+      if (require('./fileOrigin').isDriveLink(file)) throw new AttachError('drive_link_not_allowed', 400);   // 보낸 그대로 남아야 하는 자리
     } else {
       post = await Post.findOne({ where: { id: pid, business_id: businessId }, transaction });
       if (!post || !(await canReadPost(user, post))) throw new AttachError('attachment_target_not_found', 404);

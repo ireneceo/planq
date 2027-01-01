@@ -31,7 +31,8 @@ async function attachableRows({ atts, businessId, userId, eventId, existing, sta
   const scope = await as.getUserScope(userId, businessId);
   const okFiles = new Set();
   for (const f of (wantFiles.length ? await File.findAll({ where: { business_id: businessId, id: wantFiles, deleted_at: null }, transaction }) : [])) {
-    if (await as.canDownloadFile(scope, userId, f)) okFiles.add(f.id);
+    // 드라이브 «원본 연결» 은 다른 자리에서 데려오지 않는다 — 일정에 연결을 붙이는 길은 driveLink.attach 가 만든 새 행뿐이다
+    if (!require('./fileOrigin').isDriveLink(f) && await as.canDownloadFile(scope, userId, f)) okFiles.add(f.id);
   }
   const okPosts = new Set();
   for (const p of (wantPosts.length ? await Post.findAll({ where: { business_id: businessId, id: wantPosts }, transaction }) : [])) {
