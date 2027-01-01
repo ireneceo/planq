@@ -449,6 +449,13 @@ function sendSpaIndex(res) {
 // Express middleware — 봇이면 dynamic OG HTML, 사람이 공유 경로로 오면 SPA index.html.
 // 그 외에는 next() 로 통과 (정적 서빙에 맡긴다).
 async function ogMetaMiddleware(req, res, next) {
+  // ★ 봇이 이미지 같은 정적 파일을 달라고 하면 파일을 그대로 준다 (2027-01-01 Irene «올린 글들에 썸네일이 안 나와»).
+  //   웹서버가 봇 요청을 **모든 경로**에서 여기로 넘기므로(scripts/apply-nginx-share-bot.sh) og-default.png 까지
+  //   OG HTML 로 답해 Threads·페이스북 미리보기 카드의 그림 칸이 비었다. HEAD 는 404 였다.
+  if ((req.method === 'GET' || req.method === 'HEAD') && isShareBot(req)) {
+    const sf = staticFile((req.originalUrl || req.url).split('?')[0]);
+    if (sf) { res.set('Cache-Control', 'public, max-age=86400'); return res.sendFile(sf); }
+  }
   if (req.method !== 'GET') return next();
   if (!isShareBot(req)) {
     // 사람 — 공유 경로일 때만 SPA 를 직접 돌려준다 (웹서버가 이 경로를 백엔드로 넘기는 구성 대비).
@@ -575,6 +582,27 @@ async function ogMetaMiddleware(req, res, next) {
   setNoIndex(res);
   res.set('Content-Type', 'text/html; charset=utf-8');
   return res.send(buildHtml({ url: `https://planq.kr${pathOnly}`, ...data }));
+}
+
+// 빌드 폴더의 정적 파일(확장자가 있는 주소) — 없거나 폴더 밖이면 null(호출부가 기존 흐름대로).
+const STATIC_EXT = /\.(png|jpe?g|gif|webp|svg|ico|avif|mp4|webm|txt|xml|webmanifest|css|js|pdf|woff2?)$/i;
+function staticFile(pathOnly) {
+  let p;
+  try { p = decodeURIComponent(pathOnly); } catch { return null; }
+  if (!STATIC_EXT.test(p) || p.includes('..') || p.includes('\0')) return null;
+  const rel = p.replace(/^\/+/, '');
+  if (!rel) return null;
+  const roots = [
+    process.env.FRONTEND_INDEX_HTML && path.dirname(process.env.FRONTEND_INDEX_HTML),
+    path.resolve(__dirname, '..', '..', 'frontend-build'),
+    path.resolve(__dirname, '..', '..', 'dev-frontend-build'),
+  ].filter(Boolean);
+  for (const root of roots) {
+    const fp = path.resolve(root, rel);
+    if (!fp.startsWith(root + path.sep)) continue;
+    try { if (fs.statSync(fp).isFile()) return fp; } catch { /* 다음 */ }
+  }
+  return null;
 }
 
 // 미리 만든 공개 페이지 찾기 — 주소 → <빌드>/<주소>/index.html. 루트(/)는 앱 껍데기와 같은 파일이라 제외(기본 OG 와 같은 내용).
