@@ -1,3 +1,7 @@
+### ✅ 작은 일 2건 — 업무 상세 여는 순간 칸 흔들림 · 프로젝트 표 날짜 눈금 겹침 (방 4ba4c4bd · 2027-01-01 · [Opus] · Fable 미검증(자체 검증)) · 운영 반영: 다음 배포 때(DB 변경 없음)
+- 상세(f836e0f1e): 추진과제 목록을 상세 응답 `project_workstreams` 로 같이 받음(`services/taskDetailWorkstreams.js` · 고객에게는 안 감). 3폭 × 3종 × 주소/목록 모두 처음=끝 모양. 회귀 `--suite tasktwocol`(TC_PART=steady)
+- 표(354efd3ec): 머리줄·행 오른쪽 44px 비움. 6폭 × 4상태 × 2프로젝트 겹침 0. 회귀 `--suite tablecols` ⑧(TABLECOLS_PART=settings)
+
 ### ✅ 폰 아이콘 숫자 — PC 에서 읽으면 아이폰도 내려간다 · 단계 2/3 (방 e8e32b5c · 2027-01-02 · fb#484 뒷일 · [Opus] 구현 · [Fable] 완료 PASS) · 운영 반영: 다음 배포 때(DB 더하기 `migrate-push-badge-scope.js` 배포 슬롯)
 - 커밋 1a17f8a6c. `services/appBadge`(숫자 한 공식) · `services/badgeSync`(읽음 신호 → 조용한 숫자 푸시, 내리기만) · 앱이 보는 워크스페이스 알림 `PUT /api/push/native-scope`. 끄기 `PUSH_BADGE_SYNC=0`. 규칙 rules/badges.md «폰 아이콘 숫자»
 - 검사 `dev-backend/scripts/checks/badge-sync.js` 32 · traysync ⑥ 더함. 못 돌림: check-attendance-arrival(시험 계정에 오늘 기록이 있음)
