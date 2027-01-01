@@ -133,5 +133,8 @@ paths:
 - 답이 어디에 붙는지로 재료를 가른다 — 고객 방(`client_facing`)에는 우리끼리 적은 칸을 누가 물었든 싣지 않는다. 결과를 여럿이 보는 글로 저장하면 `getClientTimeline({ shared: true })`.
 - **메뉴를 숨긴 멤버에게는 Cue·고객 타임라인도 그 메뉴 자료를 싣지 않는다** — `services/cueMenuGate.menuReader` 한 곳(통합 검색과 같은 원천). 재료를 모으는 새 칸을 만들면 그 화면의 메뉴 키로 같이 막는다. 예외: «내 현황» 의 본인 담당·요청받은 업무(확인 필요 화면이 메뉴와 무관하게 보여 준다) · 보고 있는 프로젝트의 진행 중 업무(프로젝트 화면 업무 탭이 메뉴를 보지 않는다 — 그 탭에 메뉴를 걸면 `getProjectSnapshot` 도 같이). 메일 첨부를 번호로 받아 AI 에 넣는 문은 파일 판정 + `mailAttachmentFiles.mailGateOk`.
 - **고객 AI 요약은 두 판이다(D104)** — `clients.summary`·`summary_json` 을 직접 읽지 않는다. 읽는 문은 `saleSummary.summaryFor`(내보내기는 `teamText`) 하나. 고객 행 응답·감사에도 싣지 않는다.
+- **AI 가 정리한 글은 재료보다 넓게 저장하지 않는다(D167)** — 브리프 범위는 `services/briefAudience.audienceFor` 한 곳(재료를 다 읽는 사람까지만 · 고객이 못 읽는 재료가 섞이면 보안등급 «내부»), 후속 문서는 `inheritFrom`(범위·명단·등급). 후속을 만드는 문도 원본 읽기(`canReadPost`)를 본다.
+- **쓰기 문이 받는 프로젝트 번호는 `services/projectGate.findVisibleProject`** — 못 보는 프로젝트와 없는 프로젝트를 같은 404 `project_not_found` 로. 회사 소속(`business_id`)만 보면 번호를 찍어 숨은 프로젝트에 넣을 수 있다. 고객 상세·AI 도구에 프로젝트 이름을 실을 때는 `canSeeProject` 로 거른다.
+- 회귀(D167) `node dev-backend/scripts/check-permission-gaps3.js`(38장면 · 실제 라우트 · AI 호출 0 · 양성 대조 `ROOT=<옛 dev-backend>`). 시험 워크스페이스 6 을 같이 쓰는 아래 셋은 **동시에 돌리지 않는다**(메뉴 권한을 서로 바꿔 헛빨강).
 - 회귀 `node dev-backend/scripts/check-cue-scope.js` · `check-cue-scope-menus.js` · `check-sale-summary-scope.js`(셋 다 AI 호출 0).
 - **워크스페이스 Cue·AI 는 직원만(D124 · 2026-12-28)** — 서버 술어 `services/cueWorkspaceAccess.workspaceUsable`(고객 제외), 거절은 403 `cue_staff_only`. **범위를 못 정했으면 null 로 두고 넘어가지 말고 거절한다** — 한도 확인을 건너뛴 채 AI 를 부른다. 화면은 `hooks/useWorkspaceCue`(`useWorkspaceCue`·`useIsClientHere`) 한 곳으로 숨긴다. AI 단추·AI 라우트를 새로 만들면 둘 다 건다. 회귀 `--suite clienthome`.

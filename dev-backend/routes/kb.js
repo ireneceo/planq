@@ -16,6 +16,8 @@ router.param('token', (req, res, next, token) => {
 //   문서는 services/postAccess.canReadPost — 각 원본의 읽기 술어 한 벌.
 const canSeeSourceFile = (req, f) => require('../middleware/imageViewer').canUserSeeFile(req.user.id, req.user.platform_role, f);
 const canSeeSourcePost = (req, p) => require('../services/postAccess').canReadPost(req.user, p);
+// 저장 문이 받는 프로젝트 번호 — 볼 수 있는 것만(없는 것과 같은 404 · services/projectGate 한 곳)
+const projectOk = async (req, businessId, pid) => !pid || !!(await require('../services/projectGate').findVisibleProject(businessId, pid, req.user));
 const { KbDocument, KbChunk, KbPinnedFaq, KbCategory, File: FileModel, Post, KbShareBundle } = require('../models');
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
 const { isMemberOrAbove, getUserScope, canAccessKbDocumentByLevel, kbDocumentsListWhereByLevel } = require('../middleware/access_scope');
@@ -234,6 +236,7 @@ router.post('/businesses/:businessId/kb/documents/upload', // audit-exempt: 감�
         }
       }
 
+      if (!(await projectOk(req, businessId, finalProjectId))) return errorResponse(res, 'project_not_found', 404);
       const decodedName = decodeOriginalName(req.file.originalname);
       const doc = await KbDocument.create({
         business_id: businessId,
@@ -332,6 +335,8 @@ router.post('/businesses/:businessId/kb/documents/import-from-file', authenticat
       finalClientId = parseInt(client_id, 10) || null;
       if (!finalClientId) return errorResponse(res, 'client_id_required_for_client_scope', 400);
     }
+
+    if (!(await projectOk(req, businessId, finalProjectId))) return errorResponse(res, 'project_not_found', 404);
 
     const doc = await KbDocument.create({
       business_id: businessId,
@@ -434,6 +439,8 @@ router.post('/businesses/:businessId/kb/documents/import-from-post', authenticat
       finalClientId = parseInt(client_id, 10) || null;
       if (!finalClientId) return errorResponse(res, 'client_id_required_for_client_scope', 400);
     }
+
+    if (!(await projectOk(req, businessId, finalProjectId))) return errorResponse(res, 'project_not_found', 404);
 
     // ★ #234 — KbDocument.body 는 프론트에서 **RichEditor(HTML)** 로 렌더된다. 평문을 그대로 넣으면
     //   Tiptap 이 개행을 무시하고 한 문단으로 합쳐 "내용이 다닥다닥 붙는다"(사용자 보고).
@@ -622,6 +629,8 @@ router.put('/businesses/:businessId/kb/documents/:docId', authenticateToken, che
       if (req.body.project_id !== undefined) patch.project_id = req.body.project_id ? Number(req.body.project_id) : null;
       if (req.body.client_id !== undefined) patch.client_id = req.body.client_id ? Number(req.body.client_id) : null;
     }
+    // 다른 프로젝트로 옮길 때만 본다 — 지금 값을 그대로 다시 싣는 저장은 막지 않는다
+    if (patch.project_id && Number(patch.project_id) !== Number(doc.project_id) && !(await projectOk(req, doc.business_id, patch.project_id))) return errorResponse(res, 'project_not_found', 404);
     if (req.body.custom_columns !== undefined) {
       patch.custom_columns = Array.isArray(req.body.custom_columns) ? req.body.custom_columns : null;
     }
@@ -1220,6 +1229,7 @@ router.post('/businesses/:businessId/kb/documents/batch', authenticateToken, che
     const ALLOWED_SCOPE = ['private','workspace','project','client'];
     const ALLOWED_VIS = ['translate','show_original','hide_other'];
     const finalScope = ALLOWED_SCOPE.includes(scope) ? scope : (project_id ? 'project' : (client_id ? 'client' : 'private'));
+    if (finalScope === 'project' && !(await projectOk(req, businessId, parseInt(project_id, 10)))) return errorResponse(res, 'project_not_found', 404);
     const finalAutoTranslate = auto_translate !== false;
     const finalVisibility = ALLOWED_VIS.includes(translation_visibility) ? translation_visibility : 'translate';
 

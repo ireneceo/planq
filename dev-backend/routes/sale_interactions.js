@@ -17,6 +17,7 @@ router.post('/:businessId/clients/:clientId/interactions', ...writeChain, async 
     const client = await findClient(businessId, req.params.clientId);
     if (!client) return errorResponse(res, 'Client not found', 404);
     const out = await createInteraction({ businessId, client, body: req.body || {}, userId: req.user.id, req });
+    if (out.error === 'invalid_project') return errorResponse(res, 'project_not_found', 404);
     if (out.error) return errorResponse(res, out.error, 400);
     return successResponse(res, out.row, 'created', 201);
   } catch (err) { next(err); }

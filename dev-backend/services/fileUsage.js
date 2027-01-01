@@ -168,6 +168,34 @@ function makeResolver(viewer, businessId, scope) {
   };
 }
 
+/**
+ * 이 사람이 **읽을 수 있는 자리**에 이미 붙어 있나 — 메일 첨부의 메뉴 문(mailAttachmentFiles.mailGateOk)이 쓴다(2027-01-01).
+ *   Q info 는 사람이 붙인 attached_file_ids 만 본다 — 자동 색인(source_file_id)은 나눠 준 것이 아니다.
+ *   청구서는 화면(Q bill 메뉴 ∧ canAccessInvoice)과 같은 선. 본문 그림은 파일이 아니라 글의 일부라 뺀다.
+ */
+async function placedWhereReadable(file, viewer) {
+  const as = require('../middleware/access_scope');
+  const scope = await viewerScope(viewer, file.business_id);
+  if (file.project_id && as.canSeeProject(scope, file.project_id)) return true;   // 수집기는 프로젝트를 안 넣는다 — 있으면 사람이 옮겨 둔 것
+  const resolve = makeResolver(viewer, file.business_id, scope);
+  for (const r of (await collectRaw([file])).get(file.id) || []) {
+    if (r.kind === 'post_image') continue;
+    if (r.kind === 'invoice') {
+      const inv = await require('../models').Invoice.findOne({ where: { id: r.id, business_id: file.business_id } });
+      if (inv && await require('../middleware/menu_permission').menuAllows(file.business_id, viewer, 'qbill', 'read') && await as.canAccessInvoice(viewer.id, inv, scope)) return true;
+      continue;
+    }
+    if (await resolve(r.kind, r.id)) return true;
+  }
+  const { KbDocument } = require('../models');
+  const kbs = await KbDocument.findAll({
+    where: { [Op.and]: [{ business_id: file.business_id }, sequelize.literal(`JSON_CONTAINS(\`KbDocument\`.\`attached_file_ids\`, '${Number(file.id)}')`)] },
+    attributes: { exclude: ['body'] },
+  });
+  for (const k of kbs) if (await as.canAccessKbDocumentByLevel(viewer.id, k, scope)) return true;
+  return false;
+}
+
 async function viewerScope(viewer, businessId) {
   const { getUserScope } = require('../middleware/access_scope');
   return getUserScope(viewer.id, businessId, viewer.platform_role);
@@ -233,4 +261,4 @@ async function summarize(files, viewer, scope) {
   return out;
 }
 
-module.exports = { listUsage, summarize, collectRaw, LIVE_KINDS, COPY_KINDS, MAX_FILES };
+module.exports = { placedWhereReadable, listUsage, summarize, collectRaw, LIVE_KINDS, COPY_KINDS, MAX_FILES };

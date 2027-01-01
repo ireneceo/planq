@@ -245,8 +245,10 @@ router.get('/:businessId/clients/:clientId', ...readChain, async (req, res, next
     });
     const seen = new Set();
     out.projects = [];
+    const { getUserScope, canSeeProject } = require('../middleware/access_scope');
+    const prjScope = await getUserScope(req.user.id, businessId, req.user.platform_role);
     for (const pc of pcs) {
-      if (!pc.Project || seen.has(pc.Project.id)) continue;
+      if (!pc.Project || seen.has(pc.Project.id) || !canSeeProject(prjScope, pc.Project.id)) continue;   // 숨은 프로젝트 이름은 목록과 같은 선(2027-01-01)
       seen.add(pc.Project.id);
       // link_id = project_clients 행 id. 연결을 **푸는** 문(DELETE /api/projects/:id/clients/:linkId)이
       //   고객 id 가 아니라 이 행 id 를 받는다(이름이 :clientId 라 헷갈리지만 where 는 id 로 찾는다).

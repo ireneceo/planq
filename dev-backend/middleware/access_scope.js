@@ -1018,6 +1018,8 @@ async function fileLevelAllows(userId, file, scope) {
   }
   // 숨은 프로젝트의 파일 — 올린 사람만(2026-10-16 프로젝트 가시성)
   if (!canSeeProject(scope, file.project_id)) return false;
+  // 회사 메일 첨부 — Q mail 메뉴를 숨긴 멤버에게는 닫는다(읽을 수 있는 자리에 이미 붙어 있으면 연다 · 2027-01-01). 판정 services/mailAttachmentFiles 한 곳.
+  if (!fullView && scope.isMember && !(await require('../services/mailAttachmentFiles').mailGateOk(file.business_id, { id: userId }, file.id))) return false;
   // L4 도 워크스페이스 멤버는 보여야 (N+72 fix)
   if (v === 'L4') return fullView || scope.isMember;
   if (v === 'L3') return fullView || scope.isMember;

@@ -4,7 +4,7 @@
 // 같이 남기려면 그 10줄(검증 → create → touch → 감사 → broadcast)을 복사해야 했는데,
 // 복사하면 한쪽만 고쳐진다(감사 누락·실시간 누락은 둘 다 "조용히" 난다 — CLAUDE.md 16번·감사 규칙).
 // 그래서 **검증(interactionPatchFrom)과 생성(createInteraction)을 여기 한 곳**에 두고 둘이 부른다.
-const { ClientInteraction, Project } = require('../models');
+const { ClientInteraction } = require('../models');
 const { createAuditLog } = require('./auditService');
 const { broadcast, trimOrNull, touchClient, INTERACTION_KINDS } = require('./saleCommon');
 const { verifyQnoteSession } = require('./qnoteOwnership');
@@ -77,7 +77,7 @@ async function createInteraction({ businessId, client, body, userId, req, channe
 
   let projectId = null;
   if (body.project_id) {
-    const p = await Project.findOne({ where: { id: Number(body.project_id), business_id: businessId }, attributes: ['id'] });
+    const p = await require('./projectGate').findVisibleProject(businessId, body.project_id, { id: userId, platform_role: req?.user?.platform_role });   // 못 보는 프로젝트 = 없는 프로젝트
     if (!p) return { error: 'invalid_project' };
     projectId = p.id;
   }

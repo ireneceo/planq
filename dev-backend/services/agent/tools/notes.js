@@ -90,8 +90,8 @@ async function addProjectNote(p, a, actor) {
 //   프로젝트·고객 연결은 q-note 가 화면 생성과 같은 술어(_belongs_to_business)로 다시 본다.
 async function createMemo(p, a) {
   await menuLevel(p, 'qnote', 'write');
-  const { Project } = require('../../../models');
-  if (a.project_id && !(await Project.findOne({ where: { id: a.project_id, business_id: p.businessId }, attributes: ['id'] }))) throw err('NOT_FOUND', 'project_not_found');
+  const { findVisibleProject } = require('../../projectGate');
+  if (a.project_id && !(await findVisibleProject(p.businessId, a.project_id, { id: p.userId, platform_role: p.platformRole }))) throw err('NOT_FOUND', 'project_not_found');
   if (a.client_id) {
     const { findClient } = require('../../saleCommon');
     if (!(await findClient(p.businessId, a.client_id))) throw err('NOT_FOUND', 'client_not_found');

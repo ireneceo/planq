@@ -357,7 +357,7 @@ async function canViewMailFile(fileId, userId) {
        JOIN email_accounts ga ON ga.id = et.account_id
       WHERE ea.file_id = :fid AND ga.owner_user_id IS NULL AND ga.viewer_mode = 'list'`,
     { replacements: { fid: Number(fileId) }, type: sequelize.QueryTypes.SELECT });
-  for (const a of accts) if (!(await canViewAccount(a, userId, { menu: false }))) return false;   // 메뉴는 첨부(Q file) 판정에 넣지 않는다
+  for (const a of accts) if (!(await canViewAccount(a, userId, { menu: false }))) return false;   // 메뉴는 여기서 안 본다 — 들어온 첨부의 메뉴 문은 mailAttachmentFiles.mailGateOk(D167)
   return true;
 }
 

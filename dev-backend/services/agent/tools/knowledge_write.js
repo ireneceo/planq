@@ -21,8 +21,8 @@ async function createKnowledgeItem(p, a, actor) {
   const scope = a.scope || (a.project_id ? 'project' : (a.client_id ? 'client' : 'private'));
   if (scope === 'project' && !a.project_id) throw err('VALIDATION_ERROR', 'project_id_required_for_project_scope');
   if (scope === 'client' && !a.client_id) throw err('VALIDATION_ERROR', 'client_id_required_for_client_scope');
-  const { Project } = require('../../../models');
-  if (a.project_id && !(await Project.findOne({ where: { id: a.project_id, business_id: p.businessId }, attributes: ['id'] }))) throw err('NOT_FOUND', 'project_not_found');
+  const { findVisibleProject } = require('../../projectGate');
+  if (a.project_id && !(await findVisibleProject(p.businessId, a.project_id, { id: p.userId, platform_role: p.platformRole }))) throw err('NOT_FOUND', 'project_not_found');
   if (a.client_id) {
     const { findClient } = require('../../saleCommon');
     if (!(await findClient(p.businessId, a.client_id))) throw err('NOT_FOUND', 'client_not_found');

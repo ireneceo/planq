@@ -97,6 +97,7 @@ async function createDocument(actor, params = {}) {
   }
   if (finalVlevel === 'L2' && finalScope === 'project' && !finalProjectId) return fail('project_id_required_for_L2_project', 400);
   if (finalVlevel === 'L4' && !finalClientId) return fail('client_id_required_for_L4', 400);
+  if (finalProjectId && !(await require('../projectGate').findVisibleProject(businessId, finalProjectId, user))) return fail('project_not_found', 404);   // 못 보는 프로젝트에 넣지 않는다
 
   // 첨부 텍스트 합치기(txt/md/html/json/csv) + 문서 본문
   let mergedBody = String(body || '');

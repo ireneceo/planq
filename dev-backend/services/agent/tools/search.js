@@ -173,7 +173,8 @@ async function searchAll(p, a) {
   // 연결된 고객·프로젝트 — 이 워크스페이스 것이 아니면 «없다»(남의 id 를 필터로 넣어 존재를 떠보지 못하게)
   const { Client, Project } = require('../../../models');
   if (a.client_id && !(await Client.findOne({ where: { id: a.client_id, business_id: p.businessId }, attributes: ['id'] }))) throw err('NOT_FOUND', 'client_not_found');
-  if (a.project_id && !(await Project.findOne({ where: { id: a.project_id, business_id: p.businessId }, attributes: ['id'] }))) throw err('NOT_FOUND', 'project_not_found');
+  const { findVisibleProject } = require('../../projectGate');
+  if (a.project_id && !(await findVisibleProject(p.businessId, a.project_id, { id: p.userId, platform_role: p.platformRole }))) throw err('NOT_FOUND', 'project_not_found');
   const filters = { clientId: a.client_id || null, projectId: a.project_id || null, since, until };
 
   const ctx = await S.buildScopedWheres(p.userId, p.businessId, p.platformRole);
@@ -209,7 +210,8 @@ async function searchAll(p, a) {
   const cl = cids.length ? await Client.findAll({ where: { id: cids, business_id: p.businessId }, attributes: ['id', 'display_name', 'company_name'] }) : [];
   const pr = pids.length ? await Project.findAll({ where: { id: pids, business_id: p.businessId }, attributes: ['id', 'name'] }) : [];
   const cm = new Map(cl.map((c) => [c.id, { client_id: c.id, name: c.display_name || c.company_name || null }]));
-  const pm = new Map(pr.map((x) => [x.id, { project_id: x.id, name: x.name }]));
+  const { canSeeProject } = require('../../../middleware/access_scope');
+  const pm = new Map(pr.filter((x) => canSeeProject(ctx.scope, x.id)).map((x) => [x.id, { project_id: x.id, name: x.name }]));
   for (const g of groups) {
     g.items = g.items.map(({ client_id: c, project_id: pj, ...rest }) => ({ ...rest, client: cm.get(c) || null, project: pm.get(pj) || null }));
   }

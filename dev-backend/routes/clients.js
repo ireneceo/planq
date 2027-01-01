@@ -138,12 +138,15 @@ router.get('/:businessId/:id', authenticateToken, checkBusinessAccess, requireMe
       include: [{ model: Project, attributes: ['id', 'name', 'status', 'color', 'project_type', 'start_date', 'end_date'], where: { business_id: req.params.businessId } }],
       where: projectLinkWhere(client),
     });
+    // 숨은 프로젝트·못 보는 대화는 이름도 싣지 않는다 — 프로젝트·대화 목록과 같은 술어(2027-01-01)
+    const AS = require('../middleware/access_scope');
+    const scope = await AS.getUserScope(req.user.id, client.business_id, req.user.platform_role);
     // 중복 프로젝트 id 제거
     const seenProjects = new Set();
     const projects = [];
     for (const pc of pcRows) {
       const p = pc.Project;
-      if (!p || seenProjects.has(p.id)) continue;
+      if (!p || seenProjects.has(p.id) || !AS.canSeeProject(scope, p.id)) continue;
       seenProjects.add(p.id);
       projects.push({
         id: p.id, name: p.name, status: p.status, color: p.color,
@@ -160,7 +163,9 @@ router.get('/:businessId/:id', authenticateToken, checkBusinessAccess, requireMe
           order: [['last_message_at', 'DESC']],
         })
       : [];
-    const conversations = convs.map((c) => ({
+    const openConvs = [];
+    for (const c of convs) if (await AS.canAccessConversation(req.user.id, c, scope)) openConvs.push(c);
+    const conversations = openConvs.map((c) => ({
       id: c.id, title: c.title, channel_type: c.channel_type, status: c.status,
       project_id: c.project_id, last_message_at: c.last_message_at,
     }));

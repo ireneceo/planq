@@ -107,6 +107,7 @@ async function getClient(p, a) {
     eventCount = cbase && evIds.length ? await CalendarEvent.count({ where: { [Op.and]: [cbase, { business_id: p.businessId }, { id: { [Op.in]: evIds } }] } }) : 0;
   }
   const { mailThreadCount } = require('./mail');
+  const { canSeeProject } = require('../../../middleware/access_scope');   // 숨은 프로젝트 이름은 목록과 같은 선
   return {
     client: clientItem(c),
     summary: (await require('../../saleSummary').summaryFor(c, p.userId, scope))?.text || null,   // 이 사람이 볼 수 있는 판(D104)
@@ -115,7 +116,7 @@ async function getClient(p, a) {
       billing_contact_email: c.billing_contact_email || null,
       phone: c.phone || null,
     },
-    projects: pcs.map((x) => ({ project_id: x.Project.id, name: x.Project.name, status: x.Project.status, url: `${cfg.APP_URL}/projects/p/${x.Project.id}` })),
+    projects: pcs.filter((x) => canSeeProject(scope, x.Project.id)).map((x) => ({ project_id: x.Project.id, name: x.Project.name, status: x.Project.status, url: `${cfg.APP_URL}/projects/p/${x.Project.id}` })),
     counts: {
       open_tasks: openCount,
       interactions: interactionCount,
@@ -307,6 +308,9 @@ async function listClientInteractions(p, a) {
   if (!c) throw err('NOT_FOUND', 'client_not_found');
   const conds = [{ business_id: p.businessId }, { client_id: c.id }, { deleted_at: null }];
   if (a.kind) conds.push({ kind: a.kind });
+  const { getUserScope, canSeeProject } = require('../../../middleware/access_scope');
+  const scope = await getUserScope(p.userId, p.businessId, p.platformRole);
+  if (a.project_id && !canSeeProject(scope, a.project_id)) throw err('NOT_FOUND', 'project_not_found');   // 숨은 프로젝트로 걸러 존재를 떠보지 못하게
   if (a.project_id) conds.push({ project_id: a.project_id });
   const { userTz, parseAgentTime } = require('../datetime');   // 오프셋 없는 값·날짜만 = 사용자 시간대(2026-11-05)
   for (const [k, op] of [['since', Op.gte], ['until', Op.lte]]) {
@@ -325,7 +329,7 @@ async function listClientInteractions(p, a) {
   await applyMemberDisplayName(js, p.businessId, ['creator']);
   // 상담 ↔ 프로젝트는 연관이 선언돼 있지 않다 — 이 워크스페이스 프로젝트만 이름을 붙인다.
   const pids = [...new Set(js.map((r) => r.project_id).filter(Boolean))];
-  const prMap = new Map(pids.length ? (await Project.findAll({ where: { id: pids, business_id: p.businessId }, attributes: ['id', 'name'] })).map((x) => [x.id, x]) : []);
+  const prMap = new Map(pids.length ? (await Project.findAll({ where: { id: pids, business_id: p.businessId }, attributes: ['id', 'name'] })).filter((x) => canSeeProject(scope, x.id)).map((x) => [x.id, x]) : []);
   for (const r of js) r.Project = prMap.get(r.project_id) || null;
   const items = js.map((r) => {
     const b = clip(r.body, NOTE_BODY_MAX);

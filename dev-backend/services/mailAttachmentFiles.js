@@ -69,10 +69,25 @@ async function mailFilesAllowed(businessId, user, isClient) {
   return require('../middleware/menu_permission').menuAllows(businessId, user, 'qmail', 'read');
 }
 
-/** 이 파일을 AI 재료로 읽혀도 되나 — 메일 첨부 보관분이면 Q mail 메뉴도 있어야 한다(파일 읽기 판정과 **함께** 쓴다, D102). */
+/** 회사 메일에서 **들어온** 첨부인가 — 받은 메일 · 보낸편지함 수집분(아웃룩·폰에서 보낸 것).
+ *  ★ PlanQ 에서 보낸 메일의 첨부는 원래 있던 Q file 행을 그대로 건다 — 그것까지 메일 파일로 보면 메뉴 «없음» 멤버가
+ *    멀쩡한 회사 자료를 못 연다(2026-12-21 Fable 게이트 FAIL 과 같은 자리). */
+async function isReceivedMailFile(fileId) {
+  const [rows] = await sequelize.query(
+    `SELECT 1 FROM email_attachments ea JOIN email_messages em ON em.id = ea.message_id
+      WHERE ea.file_id = :id AND (em.direction = 'inbound' OR (em.source_folder = 'sent' AND em.sent_by_user_id IS NULL)) LIMIT 1`,
+    { replacements: { id: Number(fileId) } });
+  return rows.length > 0;
+}
+
+/** 메일 첨부 파일의 메뉴 문 — Q mail 메뉴가 없으면 닫는다. 단 이 사람이 읽을 수 있는 자리(업무·문서·채팅·일정·프로젝트·Q info·청구서·
+ *  연락처 사진)에 **이미** 붙어 있으면 연다: 누군가 꺼내 나눠 준 것이다(2027-01-01 · services/fileUsage.placedWhereReadable).
+ *  access_scope.fileLevelAllows 가 부른다 — 내려받기·붙이기·공유·AI 재료가 모두 그 문을 지난다. 올린 사람·대표·관리자는 거기서 먼저 통과한다. */
 async function mailGateOk(businessId, user, fileId) {
-  if (!(await mailThreadOfFiles(businessId, [fileId])).has(Number(fileId))) return true;
-  return mailFilesAllowed(businessId, user, false);
+  if (await mailFilesAllowed(businessId, user, false)) return true;
+  if (!(await isReceivedMailFile(fileId))) return true;
+  const file = await require('../models').File.findOne({ where: { id: Number(fileId), business_id: Number(businessId) } });
+  return !!file && require('./fileUsage').placedWhereReadable(file, user);
 }
 
 /** 첨부 파일 id → 그 메일 스레드 id (검색 결과를 누르면 원 메일로 간다). 파일 하나가 여러 메일에 걸리면 가장 최근 것. */
@@ -94,5 +109,5 @@ async function mailThreadOfFiles(businessId, fileIds) {
 module.exports = {
   mailAttachmentFileIds, excludeMailAttachmentsWhere,
   mailAttachmentLiteral, notMailAttachmentLiteral, notMailNoiseLiteral, isMailNoise, MAIL_NOISE_MAX_BYTES,
-  mailFilesAllowed, mailGateOk, mailThreadOfFiles,
+  mailFilesAllowed, isReceivedMailFile, mailGateOk, mailThreadOfFiles,
 };

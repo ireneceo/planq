@@ -651,6 +651,7 @@ router.post('/:id/follow-up', authenticateToken, async (req, res, next) => {
     if (!(await assertMember(req.user.id, parent.business_id, req.user.platform_role === 'platform_admin'))) {
       return errorResponse(res, 'forbidden', 403);
     }
+    if (!(await canReadPost(req.user, parent))) return errorResponse(res, 'parent_not_found', 404);   // 못 보는 브리프의 내용으로 만들지 않는다
     const { mode = 'manual', kind: rawKind, title: rawTitle } = req.body || {};
     const VALID_KINDS = ['meeting_note', 'proposal', 'quote', 'contract', 'nda', 'sop', 'custom'];
     const kind = VALID_KINDS.includes(rawKind) ? rawKind : 'custom';
@@ -697,8 +698,7 @@ router.post('/:id/follow-up', authenticateToken, async (req, res, next) => {
       category: kind,
       author_id: req.user.id,
       parent_post_id: parent.id,
-      vlevel: parent.vlevel || (parent.project_id ? 'L2' : 'L1'),  // 부모 visibility 상속
-      security_level: parent.security_level || 'general',            // 부모 보안등급도 상속(2026-12-01 — 기밀 브리프의 후속이 일반이 되던 것)
+      ...require('../services/briefAudience').inheritFrom(parent),   // 범위·명단·보안등급 상속
     });
 
     require('../services/auditService').logAudit(req, {
@@ -775,10 +775,7 @@ router.post('/brief', authenticateToken, async (req, res, next) => {
     if (!(await assertMember(req.user.id, Number(business_id), req.user.platform_role === 'platform_admin'))) {
       return errorResponse(res, 'forbidden', 403);
     }
-    if (project_id) {
-      const p = await Project.findOne({ where: { id: project_id, business_id } });
-      if (!p) return errorResponse(res, 'invalid project_id', 400);
-    }
+    if (project_id && !(await require('../services/projectGate').findVisibleProject(business_id, project_id, req.user))) return errorResponse(res, 'project_not_found', 404);
     // 대화방도 같은 워크스페이스 것만 — 문서 생성(post_actions)과 같은 검사(2026-10-09 보안점검).
     if (conversation_id) {
       const { Conversation } = require('../models');
