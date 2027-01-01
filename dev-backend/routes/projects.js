@@ -55,7 +55,7 @@ const { fetchProjectStats } = require('../services/weeklyReviewSnapshot');
 //   새 라우트가 export 를 못 써서 손으로 다시 쓸 수밖에 없는 상태였다(2026-09-10).
 //   호출부 64곳은 그대로 이 이름을 쓴다.
 const { isExternalPartner, keptKind } = require('../services/clientAccess');
-const { loadProjectOrForbidden, requireBusinessMember, visibleProjectWhere, projectForClient, loadStandaloneConvOrForbidden } = require('../services/projectAccess');
+const { loadProjectOrForbidden, requireBusinessMember, visibleGuestLinks, visibleProjectWhere, projectForClient, loadStandaloneConvOrForbidden } = require('../services/projectAccess');
 const { serializeTasksForClient } = require('../utils/taskClientView');
 // 고객용 업무 목록 — 내부 칸·공유 열쇠는 taskClientView 한 곳이 뺀다.
 const clientTasks = (rows) => serializeTasksForClient(rows);
@@ -1279,11 +1279,8 @@ router.get('/:id/guest-links', authenticateToken, async (req, res, next) => {
       if (!cv) return successResponse(res, []);
       linkWhere.conversation_id = cv.id;
     }
-    const rows = await GuestLink.findAll({
-      where: linkWhere,
-      order: [['id', 'DESC']],
-      limit: 50,
-    });
+    // 못 보는 방의 주소는 싣지 않는다(projectAccess.visibleGuestLinks — 대화방 문과 같은 판정)
+    const rows = await visibleGuestLinks(await GuestLink.findAll({ where: linkWhere, order: [['id', 'DESC']], limit: 50 }), project.business_id, req.user.id);
     // 알림 신청자는 **링크가 아니라 사람**으로 따로 싣는다(대화방 경로와 동형).
     //   안 실으면 화면의 "답글 알림을 신청한 사람" 칸이 프로젝트에서는 영영 비어 있다.
     const kids = rows.length
@@ -1363,7 +1360,7 @@ router.post('/:id/guest-links', authenticateToken, async (req, res, next) => {
       ? await ensureClientChannel(project, pick.clientId, req.user.id)
       : await ensureProjectCustomerChannel(project, req.user.id);
     if (!conv) return errorResponse(res, 'client_not_found', 404);
-
+    if (!roomCreated && !(await visibleGuestLinks([{ conversation_id: conv.id }], project.business_id, req.user.id)).length) return errorResponse(res, 'room_not_visible', 403);
     // 발급 가능 판정은 대화방 발급과 **같은 함수**다(services/guest_link.js). 복사본을 두지 않는다.
     const blocked = await assertGuestLinkIssuable(conv, project.business_id);
     if (blocked) return errorResponse(res, blocked.code, blocked.status);
@@ -1425,6 +1422,7 @@ router.delete('/:id/guest-links/:linkId', authenticateToken, async (req, res, ne
       where: { id: Number(req.params.linkId), project_id: project.id, business_id: project.business_id },
     });
     if (!link) return errorResponse(res, 'not_found', 404);
+    if (!(await visibleGuestLinks([link], project.business_id, req.user.id)).length) return errorResponse(res, 'room_not_visible', 403);
     // ★ 회수는 services/guest_link.js 의 **한 함수**가 한다 — 여기서 다시 쓰면 갈라진다.
     //   실제로 갈라져 있었다: revoked_by 미기록 · 자식(개인) 링크 동반 회수 누락 · 캐시 무효화 누락 ·
     //   감사 action 이 'delete'(대화방 경로는 'guest_link.revoke').

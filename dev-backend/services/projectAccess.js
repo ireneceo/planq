@@ -39,6 +39,19 @@ async function loadProjectOrForbidden(projectId, userId) {
   return { error: { code: 403, message: 'not_project_member' } };
 }
 
+// 고객 링크의 주소를 주고·끊는 것은 그 방을 볼 수 있는 사람만 — 대화방 문(routes/guest_admin.js)과 같은 판정(2027-01-01).
+//   프로젝트는 워크스페이스에 열려 있어도 고객 방은 참여자만 본다. 방이 없는 링크(«보기 전용» project_view)는 프로젝트 접근으로 충분하다.
+async function visibleGuestLinks(links, businessId, userId) {
+  const ids = [...new Set(links.map((l) => l.conversation_id).filter(Boolean))];
+  if (!ids.length) return links;
+  const { getUserScope, canAccessConversation } = require('../middleware/access_scope');
+  const scope = await getUserScope(userId, businessId);
+  const open = new Set();
+  // platformroom-exempt: 링크가 가리키는 방을 id 로만 찾는다(세지 않는다)
+  for (const c of await require('../models').Conversation.findAll({ where: { id: ids, business_id: businessId } })) if (await canAccessConversation(userId, c, scope)) open.add(c.id);
+  return links.filter((l) => !l.conversation_id || open.has(l.conversation_id));
+}
+
 // 이 사람이 이 워크스페이스에서 볼 수 있는 프로젝트 id — 프로젝트 목록(GET /api/projects)과 **같은 술어 한 벌**.
 //   멤버 이상: access_scope.projectScopeWhere(owner/admin 은 제한 없음) · 고객: project_clients.contact_user_id = 나.
 //   돌려주는 것: { where, isMember } — where 는 Project.findAll 에 그대로 쓴다(business_id 포함).
@@ -119,4 +132,4 @@ async function loadStandaloneConvOrForbidden(convId, userId) {
   return { conversation: conv, role: bm.role };
 }
 
-module.exports = { canManageProjectMembers, loadProjectOrForbidden, requireBusinessMember, visibleProjectWhere, projectForClient, PROJECT_CLIENT_HIDDEN, loadStandaloneConvOrForbidden };
+module.exports = { visibleGuestLinks, canManageProjectMembers, loadProjectOrForbidden, requireBusinessMember, visibleProjectWhere, projectForClient, PROJECT_CLIENT_HIDDEN, loadStandaloneConvOrForbidden };

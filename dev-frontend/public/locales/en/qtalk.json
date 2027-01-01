@@ -786,6 +786,7 @@
     "closeBody": "Anyone using this address loses access immediately. It cannot be reopened — you would have to create a new link. Messages and files stay.",
     "cutPersonTitle": "Cut off this person's access?",
     "cutPersonBody": "They lose access immediately and notifications stop. It cannot be undone — you would have to invite them again. Messages and files stay.",
+    "errNotInRoom": "Only people in this client's chat can create the link. Ask a teammate in the chat to add you.",
     "revokeFailed": "Could not close it. Please try again in a moment.",
     "ownLabel": "Current link",
     "freshLabel2": "Link created",

@@ -191,6 +191,9 @@ router.delete('/:businessId/:id/guest-links/:linkId', authenticateToken, attachW
     if (!(await assertMemberOrAbove(req.user.id, businessId, req.user.platform_role))) {
       return errorResponse(res, 'forbidden', 403);
     }
+    // 끊기도 그 방을 볼 수 있는 사람만(2027-01-01 — 네 문 중 여기만 비어 있었다). 지워진 방의 링크는 그대로 끊을 수 있다.
+    const conv = await Conversation.findOne({ where: { id: Number(req.params.id), business_id: businessId } });
+    if (conv && !(await canAccessConversation(req.user.id, conv, req.scope))) return errorResponse(res, 'forbidden', 403);
     const link = await GuestLink.findOne({
       where: { id: Number(req.params.linkId), business_id: businessId, conversation_id: Number(req.params.id) },
     });

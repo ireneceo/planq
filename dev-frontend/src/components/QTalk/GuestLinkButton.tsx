@@ -105,6 +105,7 @@ export default function GuestLinkButton({ businessId, conversationId, clientName
           code === 'guest_links_disabled' ? t('guestLink.errDisabled', { defaultValue: '게스트 링크 기능이 꺼져 있습니다. 관리자에게 문의해 주세요.' }) as string
           : code === 'not_customer_channel' ? t('guestLink.errNotCustomer', { defaultValue: '고객 대화방에서만 만들 수 있습니다.' }) as string
           : code === 'conversation_archived' ? t('guestLink.errArchived', { defaultValue: '보관된 대화방에는 만들 수 없습니다.' }) as string
+          : code === 'room_not_visible' || code === 'forbidden' ? t('guestLink.errNotInRoom') as string
           : code === 'project_closed' ? t('guestLink.errProjectClosed', { defaultValue: '완료된 프로젝트에는 만들 수 없습니다.' }) as string
           : t('guestLink.errGeneric', { defaultValue: '링크를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.' }) as string,
         );

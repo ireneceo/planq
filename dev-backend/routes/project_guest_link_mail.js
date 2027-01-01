@@ -9,7 +9,7 @@ const router = express.Router();
 const { GuestLink, Conversation } = require('../models');
 const { authenticateToken } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
-const { loadProjectOrForbidden } = require('../services/projectAccess');
+const { loadProjectOrForbidden, visibleGuestLinks } = require('../services/projectAccess');
 const { urlForSharedLink } = require('../services/guest_link');
 const { sendGuestLinkMail, guestLinkMailLimit } = require('../services/guestLinkMail');
 
@@ -25,6 +25,7 @@ router.post('/:id/guest-links/:linkId/email', authenticateToken, // audit-exempt
         where: { id: Number(req.params.linkId), project_id: project.id, business_id: project.business_id, kind: 'shared' },
       });
       if (!link || !link.conversation_id) return errorResponse(res, 'not_found', 404);
+      if (!(await visibleGuestLinks([link], project.business_id, req.user.id)).length) return errorResponse(res, 'room_not_visible', 403);
       const conv = await Conversation.findOne({ where: { id: link.conversation_id, business_id: project.business_id } });
       if (!conv) return errorResponse(res, 'not_found', 404);
       const r = await sendGuestLinkMail({
