@@ -1,0 +1,122 @@
+{
+  "version": "1.70.43",
+  "date": "2026-12-31",
+  "_auto": true,
+  "_range": "325e213b..38c16a37",
+  "summary": {
+    "ko": "입력·첫날·고객 화면을 손보고 Cue·Q bill·Q mail 기능을 키웠어요",
+    "en": "Improved input and onboarding screens, customer view, and upgraded Cue, Q bill, and Q mail features"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "업무·일정 입력 화면에서 자주 쓰는 칸만 먼저 보여요",
+        "body": "업무 추가·고객응대·새 정보·새 일정·청구서 첨부 화면에서 자주 쓰지 않는 칸은 접어 두고, 글칸을 위로 올렸어요. 폰에서도 스크롤을 덜 하고 빠르게 적을 수 있습니다."
+      },
+      "en": {
+        "title": "Input forms now focus on the fields you use most",
+        "body": "In Add task, Customer reply, New info, New schedule, and Attach invoice screens, rarely used fields are folded and text fields are moved up. You can type faster with less scrolling, especially on mobile."
+      }
+    },
+    {
+      "ko": {
+        "title": "첫날 화면을 정리해 새로 합류한 직원이 길을 잃지 않아요",
+        "body": "가입 첫날에 폰 붙여넣기 카드, Cue 창 붙여넣기 탭, 맡은 일 먼저 보기, 막힌 곳 한 줄 안내 등을 한 화면에서 볼 수 있게 정리했어요. 합류한 날에는 출근 창을 다시 묻지 않습니다."
+      },
+      "en": {
+        "title": "Cleaner first‑day experience so new teammates don’t get lost",
+        "body": "On the first day, new users now see phone paste tips, a Cue paste tab, “my tasks first,” and a short “stuck?” guide on one screen. The check‑in screen is no longer asked again on the joining day."
+      }
+    },
+    {
+      "ko": {
+        "title": "고객 회사 «홈»을 소개 페이지처럼 보여줘요",
+        "body": "고객 «홈» 화면을 그 회사 소개 페이지처럼 바꿨어요. 머리 카드와 자동 소개를 정리하고, 링크를 공유해 고객에게도 보기 좋은 화면으로 보여줄 수 있습니다."
+      },
+      "en": {
+        "title": "Customer “Home” now works as a clean company profile page",
+        "body": "The customer “Home” screen now acts as a company profile page, with a clearer header card and automatic overview. You can share the link so customers see a tidy, customer‑friendly view."
+      }
+    },
+    {
+      "ko": {
+        "title": "외부 파트너를 고객과 나눠 보고 프로젝트에서 바로 추가",
+        "body": "프리랜서·협력사를 «외부 파트너»로 묶어 고객과 함께 볼 수 있고, 프로젝트 화면에서 바로 추가할 수 있게 했어요. 초대 문구와 유형 안내도 외부 파트너에 맞게 정리했습니다."
+      },
+      "en": {
+        "title": "Manage external partners with customers and add them from projects",
+        "body": "Freelancers and vendors are grouped as “External partners” and shown together with customers. You can add them directly from the project screen, with invitation text and type hints tailored to external partners."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q bill에서 비용·고정비·매입 자료·통장 입금을 한곳에서",
+        "body": "Q bill에 비용 탭을 열고 고정비, 매입 자료 가져오기, 통장 내역 입금 확인을 모았어요. 같은 날 발행한 청구서 순서와 날짜 표기도 고쳐 통계·PDF에서 날짜가 어긋나지 않습니다."
+      },
+      "en": {
+        "title": "Q bill now groups expenses, fixed costs, and bank deposits in one place",
+        "body": "Q bill has a new Expenses tab with fixed costs, purchase imports, and bank deposit checks in one view. We also fixed invoice ordering and date handling so lists, PDFs, and stats show the correct dates."
+      }
+    },
+    {
+      "ko": {
+        "title": "세금계산서에 회사·고객 나라를 나눠 증빙을 더 정확히",
+        "body": "세금계산서에서 회사가 사업자등록한 나라와 고객이 국내 사업자·국내 개인·해외인지 고를 수 있어요. 해외 고객이면 불필요한 증빙 화면을 숨겨, 상황에 맞는 안내만 보입니다."
+      },
+      "en": {
+        "title": "More accurate tax invoices with company and customer country fields",
+        "body": "In tax invoices, you can now set your company’s registration country and whether the customer is a domestic business, domestic individual, or overseas. For overseas customers, unnecessary proof sections are hidden."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q mail 메일함을 끄거나 다시 켜고 책임자도 지정할 수 있어요",
+        "body": "Q mail에서 메일함을 끄면 «확인 필요·답변 필요·답장 없음» 목록에서 빠지지만, 지난 메일은 그대로 남습니다. 끌 때 책임자를 지정할 수 있고, 알림만 끄는 방법도 함께 안내합니다."
+      },
+      "en": {
+        "title": "Turn Q mail inboxes off/on and assign an owner when disabling",
+        "body": "In Q mail, you can turn an inbox off so it no longer appears in “Needs review,” “Needs reply,” or “No reply yet,” while past emails remain. When turning it off, you can assign a responsible person and see how to mute only notifications."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q sales에서 메일 내용을 Cue 요약으로 바로 확인",
+        "body": "Q sales 메일 목록과 오른쪽 패널에서 메일 내용을 Cue 요약으로 볼 수 있어요. 저장된 요약이 있으면 첫 줄을 바로 보여주고, 없으면 [Cue 요약]을 눌러 최근 메일 본문을 펼쳐 볼 수 있습니다."
+      },
+      "en": {
+        "title": "See Cue summaries of emails directly in Q sales",
+        "body": "In Q sales, you can view Cue summaries from the email list and right‑hand panel. If a summary is already saved, its first line appears immediately; if not, you can use [Cue summary] and expand the latest email body."
+      }
+    },
+    {
+      "ko": {
+        "title": "고객이 보는 청구서·문서·메일 화면을 고객 입장에서 정리",
+        "body": "고객 화면에서 받은 청구서를 고객 모양으로 보여주고, 직원용 칸과 주소는 빼 두었어요. 고객 메일 화면도 누구 이름으로 나갔고 답장은 어디로 가는지 사실대로 보여주도록 손봤습니다."
+      },
+      "en": {
+        "title": "Cleaner customer‑side views for invoices, documents, and emails",
+        "body": "On customer views, received invoices now look like customer‑facing documents, without internal fields or staff‑only addresses. Customer email views also clearly show who sent the email and where replies go."
+      }
+    },
+    {
+      "ko": {
+        "title": "그 밖의 개선: 알림·언어·첨부·Q note 사용성이 더 좋아졌어요",
+        "body": "앱에서 읽은 알림이 휴대폰 알림창에서도 지워지도록 맞췄고, 알림·메일은 받는 사람 언어로 보내요. html 등 더 많은 파일 형식을 첨부할 수 있고, Q note 음성 기록·질문·번역 동작도 여러 군데에서 매끄럽게 다듬었습니다."
+      },
+      "en": {
+        "title": "Other improvements: better notifications, languages, attachments, and Q note",
+        "body": "Notifications read in the app now clear from the phone tray, and alerts/emails use the recipient’s language. You can attach more common file types like HTML, and Q note voice records, questions, and translations now behave more smoothly across screens."
+      }
+    },
+    {
+      "ko": {
+        "title": "보안과 안정성 강화",
+        "body": "데이터를 더 안전하게 지키도록 보안과 안정성을 강화했습니다."
+      },
+      "en": {
+        "title": "Security and stability improvements",
+        "body": "We strengthened security and stability to keep your data safer."
+      }
+    }
+  ]
+}

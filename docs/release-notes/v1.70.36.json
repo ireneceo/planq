@@ -1,0 +1,92 @@
+{
+  "version": "1.70.36",
+  "date": "2026-12-17",
+  "_auto": true,
+  "_range": "a88dec47..31576c54",
+  "summary": {
+    "ko": "구독 갱신 안내와 알림 피로 줄이기, 대화에서 바로 업무 찾기까지 개선했어요",
+    "en": "Improved renewal notices, reduced notification fatigue, and easier task creation from chat exports"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "구독 끝나기 전에 미리 갱신 청구서 안내",
+        "body": "이제 구독 기간이 끝나기 7일 전(연간은 14일 전)에 갱신 청구서를 미리 만들어 안내해 드립니다. 자동 결제가 아니라, 청구서를 보고 직접 결제하실 수 있어요."
+      },
+      "en": {
+        "title": "Get renewal invoices before your subscription ends",
+        "body": "PlanQ now creates and shows your renewal invoice 7 days before your subscription ends (14 days for yearly plans). This is not auto‑billing—you can review the invoice and pay it yourself in time."
+      }
+    },
+    {
+      "ko": {
+        "title": "알림 피로 줄이기 1단계 적용",
+        "body": "알림 켜기 안내 띠를 두 번 닫으면 더 이상 보이지 않고, 화면에는 한 번에 하나만 떠요. 권유 카드를 닫으면 계정에 저장되고, «공지» 는 이제 전체 방 공지만 모아 보여줍니다."
+      },
+      "en": {
+        "title": "First step to reducing notification fatigue",
+        "body": "If you close the “turn on notifications” banner twice, it won’t appear again, and only one banner is shown at a time. Dismissed suggestion cards are remembered per account, and “Notices” now only shows room‑wide announcements."
+      }
+    },
+    {
+      "ko": {
+        "title": "카카오톡·WhatsApp 대화에서 바로 업무 후보 찾기",
+        "body": "카카오톡·WhatsApp 대화를 파일로 내보낸 뒤 올리면, 그 안에서 업무로 만들기 좋은 내용들을 후보로 뽑아 보여줍니다. 채팅 정리 시간을 줄이고 바로 업무로 이어갈 수 있어요."
+      },
+      "en": {
+        "title": "Turn KakaoTalk and WhatsApp chats into task candidates",
+        "body": "When you upload exported KakaoTalk or WhatsApp chat files, PlanQ now suggests potential tasks from the conversation. This helps you quickly turn important chat messages into actionable work items."
+      }
+    },
+    {
+      "ko": {
+        "title": "Cue 업무 바에서 사람 배정 안내 강화",
+        "body": "Cue 업무 바에 사람을 지목해 업무를 맡길 수 있다는 안내가 추가됐어요. 입력 중에 바로 보여서, 누구에게 맡길지 정하고 배정하기가 더 쉬워졌습니다."
+      },
+      "en": {
+        "title": "Clearer guidance for assigning people in Cue",
+        "body": "The Cue task bar now shows a clearer hint that you can point to someone and assign the task to them. You can see this while typing, so it’s easier to decide who should own the task and assign it right away."
+      }
+    },
+    {
+      "ko": {
+        "title": "Cue에서 지목한 사람에게 정확히 업무 배정",
+        "body": "Cue에서 특정 사람을 지목해 요청하면, 그 사람에게 업무가 배정되도록 동작을 다듬었습니다. 이름을 놓쳐 요청한 사람에게 잘못 배정되던 경우를 줄였습니다."
+      },
+      "en": {
+        "title": "More accurate task assignment to the person you indicate in Cue",
+        "body": "When you indicate a specific person in Cue while creating a task, it is now assigned to that person more reliably. This reduces cases where tasks were mistakenly assigned back to the requester."
+      }
+    },
+    {
+      "ko": {
+        "title": "모바일에서 검색 후 키보드 자동 닫힘",
+        "body": "모바일에서 검색칸에 입력 후 엔터를 누르면 화면 키보드가 자동으로 내려갑니다. 검색 결과를 더 넓게 보면서 바로 다음 작업을 이어갈 수 있어요."
+      },
+      "en": {
+        "title": "On mobile, keyboard hides automatically after search",
+        "body": "On mobile, pressing Enter in a search field now closes the on‑screen keyboard. This lets you see more of your search results and continue working without extra taps."
+      }
+    },
+    {
+      "ko": {
+        "title": "그 밖의 개선",
+        "body": "랜딩 모바일에서 펼침 메뉴와 팝업이 겹쳐 뜨지 않도록 정리했습니다. 한 줄 업무 등록 미리보기의 제목 줄 높이를 다듬어, 글자가 눌려 보이지 않도록 했어요."
+      },
+      "en": {
+        "title": "Other improvements",
+        "body": "On mobile landing pages, dropdown menus and popups no longer overlap awkwardly. We also adjusted the title line in one‑line task previews so text no longer looks squashed."
+      }
+    },
+    {
+      "ko": {
+        "title": "보안과 안정성 강화",
+        "body": "데이터를 더 안전하게 지키도록 보안과 안정성을 강화했습니다."
+      },
+      "en": {
+        "title": "Security and stability improvements",
+        "body": "We strengthened security and stability to keep your data safer."
+      }
+    }
+  ]
+}
