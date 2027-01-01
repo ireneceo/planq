@@ -110,7 +110,13 @@ async function run() {
       // 프로젝트 문서 탭은 좌측 분류 + 카드다 — «연결됨» 칸을 누르면 카드가 전부 연결 문서여야 한다(대조: «전체» 는 소속 카드도 섞임)
       const cardCount = () => page.evaluate(() => { const c = Array.from(document.querySelectorAll('[data-testid="docs-card"]')); return { n: c.length, linked: c.filter((r) => r.querySelector('[data-testid="docs-row-linked"]')).length }; });
       const all = await cardCount();
-      push(`① ${label} 좌측 «연결됨» 칸 보임`, await visible(page, '[data-testid="docs-filter-linked"]'));
+      const filterShown = await visible(page, '[data-testid="docs-filter-linked"]');
+      // 빨가면 무엇이 덮었는지 남긴다 — 이름 없이는 늦음인지 가림인지 못 가린다
+      push(`① ${label} 좌측 «연결됨» 칸 보임`, filterShown, filterShown ? '' : await page.evaluate(() => {
+        const el = document.querySelector('[data-testid="docs-filter-linked"]'); if (!el) return '칸 없음';
+        const r = el.getBoundingClientRect(); const h = document.elementFromPoint(r.left + Math.min(r.width / 2, 20), r.top + r.height / 2);
+        return `칸 ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)} · 그 자리 ${h ? h.tagName + ' ' + (h.closest('[data-testid]')?.getAttribute('data-testid') || '') + ' ' + (h.textContent || '').trim().slice(0, 30) : '없음'}`;
+      }));
       await page.click('[data-testid="docs-filter-linked"]').catch(() => null); await sleep(500);
       const onlyLinked = await cardCount();
       push(`① ${label} «연결됨» 칸 → 전부 연결 카드 (${onlyLinked.linked}/${onlyLinked.n}) · 전체였을 때 ${all.linked}/${all.n}`, onlyLinked.n > 0 && onlyLinked.n === onlyLinked.linked && all.n > all.linked);
@@ -140,7 +146,10 @@ async function run() {
       if (width === 390) await page.screenshot({ path: '/home/irene/.claude/jobs/9c1f0313/tmp/refs-edit-390.png' }).catch(() => null);
       // ③ 파일 탭 — 편집을 떠나도 바뀐 것이 없으니 확인창이 없다
       await page.goto(`${b.BASE}/projects/p/${P2}?tab=files`, { waitUntil: 'domcontentloaded' });
-      await sleep(2500); await b.dismissBlockers(page).catch(() => {});
+      await sleep(1000); await b.dismissBlockers(page).catch(() => {});
+      // 좌측 칸이 늦게 뜨면 못 눌러 헛빨강이 났다 — 정해진 시간이 아니라 뜰 때까지 (2027-01-01)
+      await page.waitForFunction(() => Array.from(document.querySelectorAll('*')).some((e) => e.children.length < 4 && /^(연결됨|Linked)$/.test((e.textContent || '').trim()) && e.getBoundingClientRect().width > 0), { timeout: 20000 }).catch(() => null);
+      await sleep(500);
       const clicked = await page.evaluate(() => {
         const rows = Array.from(document.querySelectorAll('*')).filter((e) => e.children.length < 4 && /^(연결됨|Linked)$/.test((e.textContent || '').trim()));
         const t = rows.find((e) => e.getBoundingClientRect().width > 0);

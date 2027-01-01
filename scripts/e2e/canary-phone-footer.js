@@ -46,6 +46,9 @@ async function whiteBelow(page, y0) {
   }
   return { n, nonWhite };
 }
+// 넘친 만큼 버튼 줄이 패널 바닥 아래로 내려가 있어야 한다 = 내용을 따라 흐름. 고정이면 바닥에 붙어 차이가 0 이다.
+//   «통째로 화면 밖» 으로 재면 4px 만 넘치는 화면(폰360 · AI 업무추가)이 헛빨강이 된다 (2027-01-01)
+const flowsAfterContent = (m) => m.footPos === 'static' && Math.abs((m.foot.b - m.dlg.b) - (m.sh - m.ch - m.st)) <= 2;
 async function run() {
   const results = [];
   const ok = (name, cond, info) => results.push({ name, fail: cond ? 0 : 1, details: [info ? JSON.stringify(info) : ''] });
@@ -66,7 +69,7 @@ async function run() {
       const overflow = m.sh > m.ch + 2;
       if (v.phone) {
         // ① 처음: 내용이 넘치면 버튼 줄은 화면 밖(내용 뒤) · 안 넘치면 바닥
-        ok(`${tag} ① 버튼 줄 고정 안 됨(넘침=${overflow})`, overflow ? m.foot.t >= m.dlg.b - 1 : Math.abs(m.foot.b - m.dlg.b) <= 1, m);
+        ok(`${tag} ① 버튼 줄 고정 안 됨(넘침=${overflow})`, overflow ? flowsAfterContent(m) : Math.abs(m.foot.b - m.dlg.b) <= 1, m);
         await scrollEnd(page); let e = await measure(page);
         // 늦게 온 칸(프로젝트·분류)이 내용을 늘리면 바닥이 멀어진다 — 높이가 그대로일 때까지 다시 내린다(최대 5번)
         for (let i = 0; i < 5; i++) { await sleep(400); const n = await measure(page); if (n.sh === e.sh && n.st + n.ch >= n.sh - 2) { e = n; break; } await scrollEnd(page); e = await measure(page); }
