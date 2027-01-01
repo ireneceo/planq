@@ -126,6 +126,9 @@ if (fs.existsSync(VARS)) {
 
 // 뒤에서 하는 사무실 도착 확인 — 등록·예약·와이파이 조건·위치 안 읽음
 for (const f of require('./native-presence-check').run().bad) fail.push(f);
+// 화면이 꺼져도 음성 기록 유지 — 권한·등록·문구 짝. 스토어 제출 조건은 알림만(TestFlight·직접 설치 빌드는 막지 않는다)
+for (const f of require('./native-rec-keep-check').run().bad) fail.push(f);
+{ const miss = require('./native-rec-keep-check').store('android'); if (miss.length) warn.push(`스토어 제출 금지 — 음성 기록 유지: ${miss.join(' · ')}`); }
 
 // 버전 — Play 는 같은 versionCode 재업로드를 거부한다. 사람이 눈으로 보게 찍어준다.
 if (fs.existsSync(GRADLE)) {

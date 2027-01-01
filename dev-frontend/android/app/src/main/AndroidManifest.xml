@@ -101,6 +101,13 @@
 
         </activity>
 
+        <!-- Q note 음성 기록 유지 (2026-12-31 · docs/QNOTE_BACKGROUND_RECORDING_DESIGN.md) — 앱을 밀어 종료하면 같이 끝난다 -->
+        <service
+            android:name=".RecordingKeepService"
+            android:exported="false"
+            android:foregroundServiceType="microphone"
+            android:stopWithTask="true" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -128,4 +135,8 @@
     <!-- Q Note 마이크 녹음 (Phase 4 대비 — §8.1) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- 화면이 꺼지거나 앱을 내려도 음성 기록이 이어지게 (RecordingKeepService) — Play 신고·영상이 있어야 올릴 수 있다(native-release-gates.json) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 </manifest>

@@ -22,6 +22,7 @@ from services.database import DB_PATH, connect as db_connect
 from services import live_registry as reg
 from services import quota_grace
 from services import stt_shadow
+from services.stream_stats import StreamStats
 from services.llm_service import (
   translate_and_detect_question, detect_question_fast, guard_core_question, is_incomplete_question,
   question_head, question_still_open,
@@ -1441,6 +1442,8 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
   silent_warned = False
   last_log_time = asyncio.get_event_loop().time()
   stream_start = last_log_time
+  stats = None   # 소리 유입 측정(services/stream_stats) — 채널 수가 정해진 뒤 만든다
+  close_code = None
   # 비용폭탄 C1 — 과금 flush 상태. stream_id 는 연결마다 UUID(재연결 시 새 키 → 유실·이중집계 0).
   stream_id = str(uuid.uuid4())
   segment_seq = 0
@@ -1768,6 +1771,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
     time_base = max(reg.audio_so_far(session_id), float((_row and _row[0]) or 0.0))
     shadow = stt_shadow.open_tap(session_id, session_business_id, user['user_id'], stt_langs or [dg_language], is_multichannel)
 
+    stats = StreamStats(asyncio.get_event_loop().time(), 32000 * (2 if is_multichannel else 1), SILENT_PEAK)
     # 'ready' 는 예약·연결 확정 후 최초 신호 — 이 try 안이라 전송 중 클라이언트 이탈도 finally 가 커버.
     await websocket.send_json({'type': 'ready', 'language': dg_language})
     if await _warn_quota(_quota):
@@ -1793,6 +1797,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
       message = await websocket.receive()
 
       if message.get('type') == 'websocket.disconnect':
+        close_code = message.get('code')
         break
 
       if 'bytes' in message and message['bytes'] is not None:
@@ -1836,6 +1841,12 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
         #   (일시정지 → 재개는 연결을 새로 맺으므로 stream_start 가 이미 새로 잡힌다.)
         _audio_sec = bytes_received / (32000 * (2 if is_multichannel else 1))
         reg.note_audio(session_id, time_base + _audio_sec)
+        if stats.chunk(len(chunk), _pk, now):
+          # 연속 10분 무음 — 화면이 꺼진 채 주머니에서 계속 도는 기록을 화면 엔진이 멈춘다(보이는 화면은 그대로)
+          try:
+            await websocket.send_json({'type': 'warning', 'code': 'long_silence'})
+          except Exception:
+            pass
         if not heard_sound and not silent_warned and _audio_sec >= SILENT_WARN_SEC:
           silent_warned = True
           logger.info(f'session={session_id} audio: silent input for {SILENT_WARN_SEC}s (peak<={SILENT_PEAK})')
@@ -1876,6 +1887,9 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
           #   설정은 연결 시 1회 캐시라 이게 없으면 "켰는데 안 나온다" 가 된다.
           if control.get('action') == 'settings:reload':
             await _reload_settings()
+          # 화면이 꺼짐·앱 내림·돌아옴 — 측정에만 쓴다(판정·과금에 안 씀)
+          if control.get('action') == 'client_state':
+            stats.client_state(control, asyncio.get_event_loop().time())
         except json.JSONDecodeError:
           pass
   except WebSocketDisconnect:
@@ -1883,6 +1897,9 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
   except Exception as e:
     logger.error(f'WS error: {e}')
   finally:
+    if stats is not None:
+      logger.info(f'session={session_id} {stats.summary(asyncio.get_event_loop().time())} '
+                  f'platform={rec_platform or "-"} device_kind={rec_device_kind or "-"} close={close_code}')
     # 등록부에서 빼고(내가 지금 주인일 때만) 내 토큰이면 잠금을 반납한다 — 화면이 반납을 못 하고 사라져도(앱 종료·망 끊김) 풀린다.
     _was_owner = reg.unregister(session_id, raw_ws) if registered else True
     if lock_token and _was_owner:

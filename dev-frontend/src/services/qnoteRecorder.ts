@@ -10,12 +10,16 @@
 //   - 정리는 teardown() 한 곳(마이크·잠금 반납·기억한 토큰·화면 켜 두기·녹음 보호 등록).
 //   - 예기치 않게 끊기면 **보이는 화면에서만** 다시 잇는다(1·3·8초, 끊김 1건당 3번, 30분 안) — 숨은 화면에서는 절대 열지 않는다.
 //   - 녹음 중 폰·태블릿은 화면을 켜 둔다(wakeLock — 없으면 조용히 건너뜀).
+//   - 새 앱에서는 화면이 꺼져도 이어진다(2026-12-31 · services/nativeRecKeep · docs/QNOTE_BACKGROUND_RECORDING_DESIGN.md) — 그때는 화면을 켜 두지 않는다.
+//     숨은 화면에서 끊기면 다시 잇지 않고 앱이 «멈췄습니다» 를 알린다. 숨은 채 10분 무음이면 멈춘다.
 import { LiveSession, RecorderCancelledError } from './qnoteLive';
 import type { LiveEvent } from './qnoteLive';
 import type { CaptureMode } from './audio';
 import { acquireRecorderLock, releaseRecorderLock, takeoverRecorderLock } from './qnote';
 import { registerRecording, unregisterRecording } from './recordingGuard';
 import { getDeviceKind } from './recorderDevice';
+import { bindKeepEvents, keepBeat, keepOsLabel, keepStart, keepStop } from './nativeRecKeep';
+import type { KeepAlert } from './nativeRecKeep';
 
 export interface RecorderState {
   sessionId: number;
@@ -105,6 +109,66 @@ export function setRecorderListener(sessionId: number | null, fn: Listener | nul
 export function reloadRecorderSettings() { try { live?.reloadSettings(); } catch { /* noop */ } }
 export function isRecorderLive(): boolean { return !!live && state?.status === 'recording'; }
 
+// ── 화면이 꺼져도 이어 듣기(새 앱만) ─────────────────────────────
+/** 앱이 마이크를 붙잡아 주는 중 — 화면이 꺼져도 이어진다 */
+let keepActive = false;
+let lastChunkAt = 0;
+let lastBeatAt = 0;
+const BEAT_MS = 10_000;
+const STALE_CHUNK_MS = 5000;
+
+export function isKeptInBackground(): boolean { return keepActive; }
+
+async function tellServer(ls: LiveSession | null) {
+  if (!ls) return;
+  const os = await keepOsLabel();
+  if (ls === live) ls.sendClientState({ hidden: document.visibilityState !== 'visible', keep: keepActive, os });
+}
+
+/** 연결이 열린 뒤 — 앱에 알리고, 앱이 붙잡아 주면 화면은 꺼져도 된다. 못 하면 옛 방식(화면 켜 두기) */
+async function holdBackground() {
+  const s = state;
+  const ls = live;
+  if (s && s.captureMode === 'microphone' && document.visibilityState === 'visible') {
+    lastChunkAt = Date.now();
+    const ok = await keepStart(s.sessionId, s.startedAt);
+    if (!state || live !== ls) { if (!state) keepStop(); return; }   // 그 사이 멈췄다 — 알림만 남기지 않는다
+    keepActive = ok;
+  }
+  if (keepActive) dropWake(); else void holdWake();
+  void tellServer(ls);
+}
+
+function dropKeep(alert?: KeepAlert) {
+  if (!keepActive) return;
+  keepActive = false;
+  keepStop(alert);
+}
+
+function onChunk(from: LiveSession) {
+  if (from !== live) return;
+  const now = Date.now();
+  lastChunkAt = now;
+  // 음소거된 동안(전화 등)에는 맥박을 내지 않는다 — 앱이 1분 뒤 «멈췄습니다» 를 알린다
+  if (!keepActive || now - lastBeatAt < BEAT_MS || !from.isMicLive()) return;
+  lastBeatAt = now;
+  keepBeat();
+}
+
+/** 보이는 화면에서 — 소리가 끊겨 있으면 새로 잇는다. 막 돌아온 순간에는 OS 가 마이크를 푸는 데 잠깐 걸려 조금 뒤에 본다 */
+function checkCapture() {
+  const ls = live;
+  if (!keepActive || !ls) return;
+  window.setTimeout(() => {
+    if (ls !== live || !state || state.status !== 'recording' || opening || document.visibilityState !== 'visible') return;
+    if (ls.isMicLive() && Date.now() - lastChunkAt <= STALE_CHUNK_MS) { void holdBackground(); return; }   // 앱이 알림을 내렸을 수 있다 — 다시 건다
+    const since = lastChunkAt;
+    dropLive(state.sessionId);
+    beginReconnect(false);
+    droppedAt = Math.min(droppedAt, since || droppedAt);   // 놓친 시간은 마지막 소리부터
+  }, 1500);
+}
+
 // ── 화면 켜 두기 ──────────────────────────────────────────────
 async function holdWake() {
   if (!state) return;
@@ -126,8 +190,10 @@ function dropWake() {
 }
 
 function onVisibility() {
+  if (state?.status === 'recording') void tellServer(live);
   if (document.visibilityState !== 'visible') return;
-  if (state) void holdWake();   // 화면이 다시 보이면 켜 두기를 다시 요청(OS 가 숨길 때 풀었다)
+  checkCapture();
+  if (state && !keepActive) void holdWake();   // 화면이 다시 보이면 켜 두기를 다시 요청(OS 가 숨길 때 풀었다)
   if (waitingVisible) { waitingVisible = false; scheduleRetry(); }
 }
 // ★ 창이 사라질 때(pagehide) 따로 반납하지 않는다 — 녹음 연결이 닫히면 서버가 반납한다(U1).
@@ -137,6 +203,7 @@ function install() {
   if (installed || typeof window === 'undefined') return;
   installed = true;
   document.addEventListener('visibilitychange', onVisibility);
+  bindKeepEvents({ onStop: stopRecorder, onInterrupted: checkCapture });
   // 실브라우저 시험 손잡이(scripts/e2e/canary-rec-multidevice.js) — 자기 녹음 연결을 «끊긴 것처럼» 만들 뿐, 다른 것을 못 건드린다
   //   개발서버·로컬에서만 싣는다(Fable 비차단 지적 — 운영 번들 창에 두지 않는다)
   if (/^(dev\.|localhost$|127\.)/.test(window.location.hostname)) {
@@ -168,6 +235,13 @@ function clearRetry() {
   waitingVisible = false;
 }
 
+/** 숨은 화면에서 저절로 멈춘 것만 알림으로 말한다 — 사용자가 멈춘 것·보고 있는 화면은 화면이 말한다 */
+let autoStop: KeepAlert | null = null;
+function keepAlertOnTeardown(): KeepAlert | undefined {
+  const a = autoStop; autoStop = null;
+  return a && document.visibilityState !== 'visible' ? a : undefined;
+}
+
 /** 정리 한 곳 — 마이크·연결·잠금·기억한 토큰·화면 켜 두기·녹음 보호 등록 */
 function teardown(opts: { release: boolean }) {
   clearRetry();
@@ -184,12 +258,13 @@ function teardown(opts: { release: boolean }) {
   settingsSwap = false;
   fatalSeen = false;
   dropWake();
+  dropKeep(keepAlertOnTeardown());
   syncGuard();
   notify();
 }
 
 async function openLive(sessionId: number, captureMode: CaptureMode, tok: string) {
-  const ls = new LiveSession({ sessionId, captureMode, lockToken: tok, onEvent: (ev) => onLiveEvent(ls, ev) });
+  const ls = new LiveSession({ sessionId, captureMode, lockToken: tok, onEvent: (ev) => onLiveEvent(ls, ev), onChunk: () => onChunk(ls) });
   live = ls;
   try {
     await ls.start();
@@ -204,12 +279,22 @@ function onLiveEvent(from: LiveSession, ev: LiveEvent) {
   if (from !== live) return;   // 옛 연결의 늦은 사건
   if (ev.type === 'error' && FATAL_ERRORS.has(ev.message)) fatalSeen = true;
   if (ev.type === 'closed') { onClosed(ev.code); return; }
+  if (ev.type === 'warning' && ev.code === 'long_silence') {
+    // 화면이 꺼진 채 10분 무음 — 주머니에서 시간만 닳는 기록. 보고 있는 화면은 그대로 둔다
+    if (!keepActive || !state || document.visibilityState === 'visible') return;
+    const sid = state.sessionId;
+    autoStop = 'silence';
+    teardown({ release: true });
+    emitFor(sid, { type: 'recorder_needs_tap', gapSec: 0, reason: 'silence' });
+    return;
+  }
   emit(ev);
 }
 
 function onClosed(code?: number) {
   if (!state) return;
   const sid = state.sessionId;
+  autoStop = 'lost';
   if (code === 4009) {
     // 다른 기기로 옮겨졌다 — 잠금은 이미 그쪽 것. 반납하지 않고(토큰이 달라 서버가 무시하지만) 자동 재개 금지
     teardown({ release: false });
@@ -248,6 +333,7 @@ function dropLive(sid: number) {
 }
 
 function beginReconnect(forSettings: boolean) {
+  autoStop = null;
   if (!state) return;
   settingsSwap = forSettings;
   state = { ...state, status: 'reconnecting' };
@@ -282,14 +368,14 @@ function scheduleRetry(firstDelay?: number) {
   if (Date.now() - droppedAt > RESUME_WINDOW_MS) { giveUp(); return; }
   if (attempts >= RETRY_DELAYS.length) { giveUp(); return; }
   // ★ 숨은 화면에서는 절대 다시 열지 않는다(과금 연결을 사용자가 못 보는 곳에서 열지 않는다) — 보이면 그때
-  if (document.visibilityState !== 'visible') { waitingVisible = true; return; }
+  if (document.visibilityState !== 'visible') { waitingVisible = true; dropKeep('lost'); return; }
   retryTimer = window.setTimeout(() => { void tryResume(); }, firstDelay ?? RETRY_DELAYS[attempts]);
 }
 
 async function tryResume() {
   retryTimer = null;
   if (!state || state.status !== 'reconnecting') return;
-  if (document.visibilityState !== 'visible') { waitingVisible = true; return; }
+  if (document.visibilityState !== 'visible') { waitingVisible = true; dropKeep('lost'); return; }
   if (Date.now() - droppedAt > RESUME_WINDOW_MS) { giveUp(); return; }
   attempts += 1;
   const { sessionId, captureMode } = state;
@@ -326,7 +412,7 @@ async function tryResume() {
   }
   const gapSec = Math.round((Date.now() - droppedAt) / 1000);
   state = { ...state, status: 'recording' };
-  void holdWake();
+  void holdBackground();
   notify();
   emit({ type: 'recorder_resumed', gapSec, settings: settingsSwap });
   settingsSwap = false;
@@ -389,7 +475,7 @@ async function openRecorder(opts: StartOpts, seq: number): Promise<void> {
   opening = false;
   state = { ...state, startedAt: Date.now() };   // 실제로 열린 시각 — 화면이 «막 켜졌다» 를 이것으로 안다
   syncGuard();
-  void holdWake();
+  await holdBackground();   // 화면이 «꺼져도 이어져요» 를 말할지 이 결과로 정한다
   notify();
 }
 

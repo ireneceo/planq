@@ -60,7 +60,7 @@ import {
 } from '../../services/qnote';
 import type { QNoteSession, QNoteUtterance, QNoteSpeaker, SpeakerCandidate } from '../../services/qnote';
 import { startRecorder, stopRecorder, getRecorderState, reloadRecorderSettings, isRecorderLive, recallLockToken, cancelRecorderStart } from '../../services/qnoteRecorder';
-import { useRecorderBinding, recorderStopText, shouldShowPhoneTip } from './useRecorderBinding';
+import { useRecorderBinding, recorderStopText, phoneTipText } from './useRecorderBinding';
 import { useSettingsRestart } from './useSettingsRestart';
 import RecorderLockBar from './RecorderLockBar';
 import RecordControls, { RecordStartFailedBar, RecordPreparing, HeaderIconBtn, IconBtn } from './RecordControls';
@@ -1463,7 +1463,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       await startRecorder({ sessionId: sess.id, captureMode, tabId, takeover: opts?.takeover });
       setOtherLock(null);
       setPhase('recording');
-      if (shouldShowPhoneTip()) setLiveNotice(t('page.errors.phoneTip', '화면을 끄거나 앱을 내리면 음성 기록이 멈춰요. 기록하는 동안 화면을 켜 둘게요.') as string);
+      const phoneTip = phoneTipText(t); if (phoneTip) setLiveNotice(phoneTip);
     } catch (err: any) {
       if (err instanceof RecorderCancelledError) return;   // 여는 중에 멈췄거나 서버가 까닭을 이미 말했다
       if (err?.status === 409) { setOtherLock(err.lock || { active: true, heartbeat_at: err.heartbeat_at ?? null }); return; }

@@ -52,9 +52,9 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
-	<!-- 권한 사용 문구 (MOBILE_APP_DESIGN §6.1). en 은 InfoPlist.strings 로 병기 예정. -->
+	<!-- 권한 사용 문구 (MOBILE_APP_DESIGN §6.1). en 은 en.lproj/InfoPlist.strings. -->
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Q Note 회의 녹음과 실시간 자막에 마이크를 사용합니다.</string>
+	<string>Q note 회의 음성 기록과 실시간 자막에 마이크를 사용합니다. 기록을 시작하면 멈출 때까지 화면이 꺼지거나 다른 앱으로 이동해도 이어집니다.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>파일 첨부 시 사진 촬영에 카메라를 사용합니다.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
@@ -84,6 +84,8 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
+		<!-- Q note 음성 기록이 화면이 꺼져도 이어지게 — 이 값이 없으면 WebKit 이 마이크를 음소거한다(docs/QNOTE_BACKGROUND_RECORDING_DESIGN.md) -->
+		<string>audio</string>
 	</array>
 	<!-- 표준 HTTPS/TLS 만 사용 — 업로드마다 뜨는 수출규정 문답 생략 (App Store Connect) -->
 	<key>ITSAppUsesNonExemptEncryption</key>

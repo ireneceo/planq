@@ -12,6 +12,7 @@ import { foreignWorkspaceOf, enterWorkspaceLink, splitWorkspaceParam } from '../
 import { useChromeNav } from '../hooks/useChromeNav';
 import { isNativeApp } from '../services/native';
 import { bindNativeShare } from '../services/nativeShare';
+import { bindKeepOpen } from '../services/nativeRecKeep';
 import { handleNativeReturnUrl } from '../services/nativeReturn';
 import { markDeepLinkInflight, markDeepLinkArrived } from '../services/nativePush';
 import { installNativeLinkRouting } from '../services/nativeLinks';
@@ -228,7 +229,8 @@ export default function NativeBridge() {
           });
           // #434 — 다른 앱의 «공유» 로 들어온 파일 → 웹 공유와 같은 /share-receive 화면(services/nativeShare)
           const unbindShare = await bindNativeShare((path) => deepLinkNav(path));
-          cleanupNative = () => { urlHandle.remove(); backHandle.remove(); browserHandle.remove(); unbindShare(); };
+          const unbindRec = await bindKeepOpen((path) => deepLinkNav(path));   // 음성 기록 알림을 눌러 열었다
+          cleanupNative = () => { unbindRec(); urlHandle.remove(); backHandle.remove(); browserHandle.remove(); unbindShare(); };
         } catch { /* 플러그인 미가용 — 무시 */ }
       })();
     }

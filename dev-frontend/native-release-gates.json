@@ -1,0 +1,7 @@
+{
+  "recKeep": {
+    "_": "화면이 꺼져도 음성 기록 유지 — 스토어에 내기 전에 채운다. measured = 실기기 화면 끈 10분 합격(pass) · 검사 scripts/native-rec-keep-check.js --store ios|android",
+    "ios": { "measured": null, "reviewNote": false },
+    "android": { "measured": null, "playDeclared": false, "videoUrl": null }
+  }
+}

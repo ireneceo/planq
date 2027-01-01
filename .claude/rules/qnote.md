@@ -52,7 +52,7 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 - 다른 기기가 녹음 중이면 `RecorderLockBar` 한 곳(어느 기기·경과 시간·[이 기기로 옮겨 기록] 확인창) + `/ws/watch`(생성자만·과금 없음·2개 상한에 안 셈·사건 화이트리스트)로 받아쓰기를 실시간으로. 오류 줄에 같은 안내를 또 띄우지 않는다.
 - 옮겨 녹음 = 이 기기 마이크 먼저 → `POST /recorder/takeover` → 옛 연결 4009(옛 기기는 다시 잇지 않음).
 - 끊김 자동 재개는 **보이는 화면에서만**(1·3·8초 3번 · 30분 창) — 숨은 화면에서 과금 연결을 열지 않는다. 다 실패하면 «n분 동안 받아쓰지 못했어요» + [받아쓰기 이어하기].
-- 폰은 화면이 꺼지거나 앱을 내리면 녹음이 멈춘다(백그라운드 오디오 권한 없음 — 네이티브 단계는 별도 설계). 녹음 중 화면 켜 둠(wakeLock).
+- 폰 브라우저·옛 앱은 화면이 꺼지거나 앱을 내리면 기록이 멈춘다(기록 중 화면 켜 둠 = wakeLock). **새 앱(`RecordingKeep` 있음)은 이어진다** — 판정은 `services/nativeRecKeep.ts` `canKeep` 한 곳(아이폰 iOS 17+), 규칙 `native-app.md` «화면이 꺼져도 음성 기록 유지» · 정본 `docs/QNOTE_BACKGROUND_RECORDING_DESIGN.md`. 숨은 화면에서 끊기면 다시 잇지 않고 폰 알림만(과금 연결을 몰래 열지 않는다). 서버는 연결마다 `stream_summary` 한 줄로 숨은 동안 받은 소리를 남긴다.
 - 목록 «녹음 중» 배지는 `recorder_live`(살아 있는 연결)로 판정한다 — 상태값만 보면 끊긴 녹음이 두 기기에서 «녹음 중».
 - 회귀: `node scripts/e2e/voice/recorder-lock.js`(서버 실연결 22) · `--suite recmulti`(두 브라우저 · 보기·옮기기·다시 잇기) · `--suite recleave`(미러 모드 기대값 바뀜).
 

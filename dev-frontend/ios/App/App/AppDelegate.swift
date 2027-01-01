@@ -148,5 +148,6 @@ class PlanqBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(ShareReceivePlugin())   // 공유 받기(#434 ② iOS) — ShareReceivePlugin.swift
         bridge?.registerPluginInstance(WidgetBridgePlugin())   // 아이폰 위젯 열쇠(2026-12-08) — WidgetBridgePlugin.swift
         bridge?.registerPluginInstance(PresenceCheckPlugin())  // 뒤에서 하는 사무실 도착 확인(2026-12-23) — PresenceCheck.swift
+        bridge?.registerPluginInstance(RecordingKeepPlugin())  // 화면이 꺼져도 음성 기록 유지(2026-12-31) — RecordingKeep.swift
     }
 }

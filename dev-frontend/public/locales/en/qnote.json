@@ -245,7 +245,9 @@
       "recorderReconnecting": "Connection dropped — reconnecting…",
       "recorderResumed": "Transcription resumed — the last {{sec}} seconds were missed.",
       "recorderNeedsTapGap": "Transcription stopped — {{min}} min were missed. Press [Resume Transcribing].",
-      "phoneTip": "Transcription stops if you turn off the screen or leave the app. We'll keep the screen on while transcribing."
+      "phoneTip": "Transcription stops if you turn off the screen or leave the app. We'll keep the screen on while transcribing.",
+      "recorderSilence": "Transcription stopped after 10 minutes without sound. Press [Resume Transcribing] to continue.",
+      "keepTip": "Transcription continues when the screen is off or you switch apps. It stops if you close the app."
     },
     "tasks": {
       "title": "Tasks",
@@ -833,6 +835,18 @@
       "windows": "Windows",
       "mac": "Mac"
     }
+  },
+  "keep": {
+    "title": "Transcribing",
+    "body": "Keeps going with the screen off. Tap to open",
+    "stop": "Stop",
+    "stoppedTitle": "Transcription stopped",
+    "stoppedLost": "The connection was lost. Tap to resume",
+    "stoppedSilence": "No sound for 10 minutes. Tap to resume",
+    "remindTitle": "Still transcribing",
+    "remindBody": "Tap to stop if you're done",
+    "channelKeep": "Transcription in progress",
+    "channelAlert": "Transcription stopped"
   },
   "recorderBar": {
     "recordingOn": "Transcribing on {{where}}",

@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
     // 앱 안 플러그인은 super.onCreate 전에 등록한다(Capacitor 규약) — #434 다른 앱의 «공유» 받기
     registerPlugin(ShareReceivePlugin.class);
     registerPlugin(PresenceCheckPlugin.class);   // 뒤에서 하는 사무실 도착 확인(2026-12-23)
+    registerPlugin(RecordingKeepPlugin.class);   // 화면이 꺼져도 음성 기록 유지(2026-12-31)
     super.onCreate(savedInstanceState);
   }
 

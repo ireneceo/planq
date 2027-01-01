@@ -1,0 +1,4 @@
+/* 권한 창 문구(영어) — 한국어는 Info.plist */
+"NSMicrophoneUsageDescription" = "PlanQ uses the microphone for Q note meeting transcription and live captions. Once you start, it continues until you stop it, even when the screen is off or you switch apps.";
+"NSCameraUsageDescription" = "PlanQ uses the camera to take photos you attach.";
+"NSPhotoLibraryUsageDescription" = "PlanQ uses your photo library to choose photos you attach.";

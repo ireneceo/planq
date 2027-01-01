@@ -97,7 +97,7 @@ export type LiveEvent =
   | { type: 'recorder_reconnecting'; attempt: number; settings?: boolean }   // settings = 끊긴 게 아니라 바꾼 설정을 먹이는 중
   | { type: 'recorder_resumed'; gapSec: number; settings?: boolean }
   | { type: 'recorder_moved' }
-  | { type: 'recorder_needs_tap'; gapSec: number; code?: number }
+  | { type: 'recorder_needs_tap'; gapSec: number; code?: number; reason?: 'silence' }   // silence = 화면이 꺼진 채 10분 무음이라 멈췄다
   // 보는 기기(/ws/watch) — 지금 녹음 중인 기기
   | { type: 'recorder_state'; recording: boolean; device_kind?: string | null; platform?: string | null; started_at?: string | null }
   // 소리가 한 조각도 안 들어옴 — "녹음 중" 인데 아무것도 안 담기는 상태를 사용자에게 알리기 위한 신호.
@@ -119,6 +119,8 @@ export interface LiveSessionOptions {
   /** 이 연결이 쥔 녹음 잠금 토큰 — 서버가 잠금과 연결을 묶는다(2026-12-08 Fable U1) */
   lockToken?: string | null;
   onEvent: (event: LiveEvent) => void;
+  /** 소리 조각이 연결로 나갈 때마다 — 화면이 꺼진 동안 «정말 듣고 있나» 의 근거(타이머는 숨은 화면에서 늘어진다) */
+  onChunk?: () => void;
 }
 
 /** 여는 중에 멈춤이 불렸다 — 오류가 아니다. 화면은 아무 말도 하지 않는다 */
@@ -140,6 +142,7 @@ export class LiveSession {
   private ws: WebSocket | null = null;
   private capture: AudioCaptureSource | null = null;
   private pcm: PCMStreamer | null = null;
+  private track: MediaStreamTrack | null = null;
   private readonly opts: LiveSessionOptions;
   private stopped = false;
 
@@ -154,6 +157,7 @@ export class LiveSession {
     this.capture = capture;
     const stream = await capture.start();
     if (this.stopped) { void capture.stop(); throw new RecorderCancelledError(); }
+    this.track = stream.getAudioTracks()[0] ?? null;
     const isStereo = capture instanceof WebConferenceCapture;
 
     const url = buildLiveSocketUrl(this.opts.sessionId, this.opts.lockToken);
@@ -188,6 +192,7 @@ export class LiveSession {
       if (this.ws && this.ws.readyState === WebSocket.OPEN) {
         const buf = chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength) as ArrayBuffer;
         this.ws.send(buf);
+        this.opts.onChunk?.();
       }
     }, isStereo).catch((e: unknown) => { throw this.stopped ? new RecorderCancelledError() : e; });
     if (this.stopped) { pcm.stop(); throw new RecorderCancelledError(); }
@@ -211,6 +216,18 @@ export class LiveSession {
     } catch { /* 녹음이 안 돌고 있으면 무시 — 다음 연결 때 새 설정으로 읽는다 */ }
   }
 
+  /** 마이크가 지금 소리를 주는 상태인가 — OS 가 음소거했거나(전화 등) 끝났으면 false */
+  isMicLive(): boolean {
+    return !!this.track && this.track.readyState === 'live' && !this.track.muted;
+  }
+
+  /** 화면이 꺼짐·돌아옴 — 서버가 그 동안 소리가 왔는지 잰다(stream_summary) */
+  sendClientState(st: { hidden: boolean; keep: boolean; os: string | null }): void {
+    try {
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ action: 'client_state', ...st }));
+    } catch { /* 측정일 뿐 — 녹음을 막지 않는다 */ }
+  }
+
   stop(): void {
     this.stopped = true;
     try {
@@ -232,6 +249,7 @@ export class LiveSession {
     try { this.ws?.close(); } catch { /* ignore */ }
     this.pcm = null;
     this.capture = null;
+    this.track = null;
     this.ws = null;
   }
 }

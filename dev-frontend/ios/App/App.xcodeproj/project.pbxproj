@@ -15,6 +15,8 @@
 		PQ0000000000000000000613 /* PlanQWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = PQ0000000000000000000603 /* PlanQWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		PQ0000000000000000000702 /* WidgetBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = PQ0000000000000000000701 /* WidgetBridgePlugin.swift */; };
 		PQ0000000000000000000802 /* PresenceCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = PQ0000000000000000000801 /* PresenceCheck.swift */; };
+		PQ0000000000000000000902 /* RecordingKeep.swift in Sources */ = {isa = PBXBuildFile; fileRef = PQ0000000000000000000901 /* RecordingKeep.swift */; };
+		PQ0000000000000000000904 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = PQ0000000000000000000903 /* InfoPlist.strings */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
@@ -73,6 +75,8 @@
 		PQ0000000000000000000619 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		PQ0000000000000000000701 /* WidgetBridgePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetBridgePlugin.swift; sourceTree = "<group>"; };
 		PQ0000000000000000000801 /* PresenceCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresenceCheck.swift; sourceTree = "<group>"; };
+		PQ0000000000000000000901 /* RecordingKeep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingKeep.swift; sourceTree = "<group>"; };
+		PQ0000000000000000000905 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -158,10 +162,12 @@
 				PQ0000000000000000000501 /* ShareReceivePlugin.swift */,
 				PQ0000000000000000000701 /* WidgetBridgePlugin.swift */,
 				PQ0000000000000000000801 /* PresenceCheck.swift */,
+				PQ0000000000000000000901 /* RecordingKeep.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
+				PQ0000000000000000000903 /* InfoPlist.strings */,
 				PQ0000000000000000000A01 /* App.entitlements */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
@@ -320,6 +326,7 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				PQ0000000000000000000904 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -387,6 +394,7 @@
 				PQ0000000000000000000502 /* ShareReceivePlugin.swift in Sources */,
 				PQ0000000000000000000702 /* WidgetBridgePlugin.swift in Sources */,
 				PQ0000000000000000000802 /* PresenceCheck.swift in Sources */,
+				PQ0000000000000000000902 /* RecordingKeep.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -447,6 +455,14 @@
 				PQ0000000000000000000619 /* en */,
 			);
 			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		PQ0000000000000000000903 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				PQ0000000000000000000905 /* en */,
+			);
+			name = InfoPlist.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */

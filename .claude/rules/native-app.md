@@ -10,6 +10,8 @@ paths:
   - "scripts/*-beta-check.js"
   - "dev-frontend/src/services/nativePresence.ts"
   - "dev-frontend/src/services/nativeWidget.ts"
+  - "dev-frontend/src/services/nativeRecKeep.ts"
+  - "scripts/native-rec-keep-*.js"
 ---
 
 <!-- CLAUDE.md 에서 옮긴 규칙 (2026-10-23). 이 경로의 파일을 읽거나 고칠 때 자동으로 실린다. 문장은 옮기기만 했다. -->
@@ -84,3 +86,11 @@ Capacitor 가 `errorPath`(번들 안 로컬 파일)로 갈아끼우기 때문이
 - iOS 작업 등록은 `didFinishLaunching` 안 **한 번만**(두 번이면 앱이 죽는다) · id 는 Info.plist 와 같아야 한다. 정적 검사 `node scripts/native-presence-check.js`(두 beta-check 가 부름).
 - 앱 번들 안의 것이라 **새 앱 빌드로만** 간다. 관리자 문구는 스토어에 나간 뒤 `ARRIVAL_BG_RELEASED=1`.
 - 회귀 `node dev-backend/scripts/check-attendance-arrival.js`(D 절).
+
+## 화면이 꺼져도 음성 기록 유지 — `RecordingKeep` (2026-12-31 · `docs/QNOTE_BACKGROUND_RECORDING_DESIGN.md` · Fable DESIGN-READY)
+- **소리는 지금 웹 기록 그대로**다. 앱은 «살려 두기» 만 한다 — 아이폰 `UIBackgroundModes audio`, 안드로이드 마이크 전경 서비스(`RecordingKeepService`, 알림 상시 표시 + [기록 멈추기]). 앱이 `AVAudioSession` 을 만지거나 무음을 틀지 않는다(심사 2.5.4).
+- 플러그인 메서드 `getInfo/start/beat/stop`·사건 `openPath` 는 두 플랫폼이 같다. 쓸 수 있는가는 웹 `nativeRecKeep.ts` 한 곳. 끄는 스위치 `localStorage planq_reckeep_off=1`(측정 대조군).
+- **안드로이드는 전경 서비스만으로 모자란다** — 크롬 엔진이 숨은 페이지를 348초에 얼린다(실측). 기록 중에는 `KeepWebView`(레이아웃 `capacitor_bridge_layout_main.xml` 이 씀)가 엔진에 «보임» 을 유지하고, 페이지에는 `screenHidden` 으로 알려 `document.visibilityState` 를 덮는다. 이 둘은 한 벌이다 — 한쪽만 빼면 기록이 멎거나 «사람이 보고 있다» 로 푸시가 막힌다. 측정은 6분보다 길게.
+- 서비스는 **기록을 시작한 순간(앱이 보일 때)** 만 켠다. 화면 맥박이 60초 끊기면 앱이 스스로 «멈췄습니다» 알림. 밀어 종료하면 서비스·알림·서버 연결이 같이 끝난다. 알림에 노트 제목·내용을 싣지 않는다.
+- **스토어 제출 조건** `dev-frontend/native-release-gates.json` — 실기기 «화면 끈 10분» 합격·Play 전경 서비스 신고·시연 영상(안드로이드)·심사 메모(아이폰)가 끝나기 전에는 Codemagic android-play 가 **AAB 를 만들지 않는다**(APK 만). 측정 없이 값을 채우지 않는다.
+- 검사 `native-rec-keep-check.js`(beta-check 두 개가 부름) · 에뮬레이터 실측 `native-rec-keep-emulator.js`(진짜 받아쓰기 비용이 든다 · 에뮬레이터 합격은 실기기 합격이 아니다).

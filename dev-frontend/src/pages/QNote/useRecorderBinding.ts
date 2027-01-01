@@ -11,7 +11,7 @@ import { getDeviceKind } from '../../services/recorderDevice';
 import type { RecorderLockInfo } from '../../services/qnote';
 import type { LiveEvent } from '../../services/qnoteLive';
 import {
-  getRecorderState, subscribeRecorder, setRecorderListener, recallLockToken, rememberLockToken,
+  getRecorderState, isKeptInBackground, subscribeRecorder, setRecorderListener, recallLockToken, rememberLockToken,
 } from '../../services/qnoteRecorder';
 
 type Phase = 'empty' | 'prepared' | 'recording' | 'paused' | 'review';
@@ -129,6 +129,7 @@ export function recorderStopText(ev: LiveEvent, t: (k: string, o?: any) => unkno
   };
   const code = (ev as { code?: number }).code;
   if (code && codeKey[code]) return t(codeKey[code]) as string;
+  if (ev.type === 'recorder_needs_tap' && ev.reason === 'silence') return t('page.errors.recorderSilence', '10분 동안 소리가 없어 음성 기록을 멈췄어요. [기록 이어하기]를 누르면 이어서 기록해요.') as string;
   if (ev.type === 'recorder_needs_tap') {
     const min = Math.round(ev.gapSec / 60);
     return (min >= 1
@@ -138,13 +139,21 @@ export function recorderStopText(ev: LiveEvent, t: (k: string, o?: any) => unkno
   return t('page.errors.connectionClosed', '연결이 끊겨 음성 기록이 멈췄어요. [기록 이어하기]를 누르면 이어서 기록해요.') as string;
 }
 
-/** 폰·태블릿에서 처음 녹음할 때 한 번 — «화면을 끄거나 앱을 내리면 멈춰요» */
-export function shouldShowPhoneTip(): boolean {
+/** 폰·태블릿에서 처음 녹음할 때 한 번 — 새 앱이면 «화면을 꺼도 이어져요», 아니면 «화면을 끄거나 앱을 내리면 멈춰요» */
+export function phoneTipText(t: (k: string, o?: any) => unknown): string | null {
+  const kept = isKeptInBackground();
+  if (!shouldShowOnce(kept ? 'planq_qnote_keep_tip' : 'planq_qnote_phone_tip')) return null;
+  return (kept
+    ? t('page.errors.keepTip', '화면을 끄거나 다른 앱으로 가도 음성 기록이 이어져요. 앱을 종료하면 멈춰요.')
+    : t('page.errors.phoneTip', '화면을 끄거나 앱을 내리면 음성 기록이 멈춰요. 기록하는 동안 화면을 켜 둘게요.')) as string;
+}
+
+function shouldShowOnce(key: string): boolean {
   const k = getDeviceKind();
   if (k !== 'phone' && k !== 'tablet') return false;
   try {
-    if (localStorage.getItem('planq_qnote_phone_tip')) return false;   // storage-ok: 기기 단위 안내 1회·잠금 토큰 — 사람 뜻 아님
-    localStorage.setItem('planq_qnote_phone_tip', '1');   // storage-ok: 기기 단위 안내 1회·잠금 토큰 — 사람 뜻 아님
+    if (localStorage.getItem(key)) return false;   // storage-ok: 기기 단위 안내 1회·잠금 토큰 — 사람 뜻 아님
+    localStorage.setItem(key, '1');   // storage-ok: 기기 단위 안내 1회·잠금 토큰 — 사람 뜻 아님
   } catch { /* 저장 못 하면 매번 보인다 — 해롭지 않다 */ }
   return true;
 }
