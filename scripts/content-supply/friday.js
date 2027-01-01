@@ -12,8 +12,11 @@ const SUM = ['likes', 'replies', 'reposts', 'quotes', 'shares'];
 function rank(posts) {
   const got = posts.filter((p) => p.metrics && typeof p.metrics === 'object' && SUM.some((k) => Number.isFinite(p.metrics[k])));
   if (got.length < 3) return `아직 못 읽음(48시간 지난 글 ${posts.length}편 중 숫자 있는 글 ${got.length}편 — 3편부터 고른다)`;
-  const score = (p) => SUM.reduce((n, k) => n + (Number(p.metrics[k]) || 0), 0);
-  return got.map((p) => ({ ...p, sum: score(p) })).sort((a, b) => b.sum - a.sum || (Number(b.metrics.views) || 0) - (Number(a.metrics.views) || 0)).slice(0, 3);
+  // 우리가 단 링크 답글 1개는 반응이 아니다 · 반응도 조회도 0 인 글은 «좋았던 글» 로 뽑지 않는다
+  const score = (p) => SUM.reduce((n, k) => n + (Number(p.metrics[k]) || 0), 0) - (p.own_reply && Number(p.metrics.replies) > 0 ? 1 : 0);
+  const live = got.map((p) => ({ ...p, sum: score(p) })).filter((p) => p.sum > 0 || Number(p.metrics.views) > 0);
+  if (!live.length) return `반응 없음(숫자 있는 글 ${got.length}편 모두 0)`;
+  return live.sort((a, b) => b.sum - a.sum || (Number(b.metrics.views) || 0) - (Number(a.metrics.views) || 0)).slice(0, 3);
 }
 module.exports = { rank };
 
@@ -41,8 +44,8 @@ const q = async (s, replacements) => (await sequelize.query(s, { replacements, l
   out.visits = await q("SELECT source, SUM(views) views FROM landing_visits WHERE visit_date>=:day AND source REGEXP 'threads|instagram|facebook|linkedin|youtube|naver|lab' GROUP BY source ORDER BY views DESC", { day });
   const posts = await q("SELECT id, provider, sent_at, metrics, body FROM social_posts WHERE lang='ko' AND provider<>'youtube' AND status='sent' AND sent_at>=:mon ORDER BY sent_at", { mon });
   out.posts = posts.map((p) => ({ id: p.id, provider: p.provider, sent_at: p.sent_at, first_line: String(p.body || '').split('\\n')[0].slice(0, 120), metrics: p.metrics || '아직 못 읽음' }));
-  const ripe = await q("SELECT id, provider, sent_at, metrics, metrics_at, body FROM social_posts WHERE lang='ko' AND provider='threads' AND status='sent' AND sent_at >= :from AND sent_at < :to ORDER BY sent_at", { from: new Date(mon.getTime() - 3 * DAY), to: new Date(Date.now() - 2 * DAY) });
-  out.ripe = ripe.map((p) => ({ id: p.id, sent_at: p.sent_at, first_line: String(p.body || '').split('\\n')[0].slice(0, 120), metrics: p.metrics, metrics_at: p.metrics_at }));
+  const ripe = await q("SELECT id, provider, sent_at, metrics, metrics_at, reply_state, body FROM social_posts WHERE lang='ko' AND provider='threads' AND status='sent' AND sent_at >= :from AND sent_at < :to ORDER BY sent_at", { from: new Date(mon.getTime() - 3 * DAY), to: new Date(Date.now() - 2 * DAY) });
+  out.ripe = ripe.map((p) => ({ id: p.id, sent_at: p.sent_at, first_line: String(p.body || '').split('\\n')[0].slice(0, 120), metrics: p.metrics, metrics_at: p.metrics_at, own_reply: p.reply_state === 'done' }));
   // 다음 주 글 — 아직 안 나간 장면 글 앞 3편(뺀 것 제외). 서버에 장면 글 길이 나가기 전이면 파일의 앞 3편
   let scenes = null;
   try { scenes = require('./services/social/socialScene').SCENES; } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; }
