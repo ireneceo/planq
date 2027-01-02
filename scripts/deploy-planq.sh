@@ -108,8 +108,21 @@ DEPLOY_WAIT_MAX="${PLANQ_DEPLOY_WAIT_MAX:-1800}"
 wait_left() { echo $(( PLANQ_DEPLOY_T0 + DEPLOY_WAIT_MAX - $(date +%s) )); }
 
 SELF_FILES="scripts/deploy-planq.sh scripts/make-deploy-snapshot.sh"
+# ★ 2027-01-02 — DEPLOY_PIN_COMMIT(40자): 상황판이 «배포를 누른 때의 커밋» 을 넘기면 HEAD 대신 그 커밋을 내보낸다
+#   (누른 뒤 들어온 커밋은 다음 배포 — ~/dev-server/DEPLOY_SCOPE_PLAN.md 1·2절). 없으면 전과 같이 HEAD. 틀린 값이면 HEAD 로
+#   대신하지 않고 멈춘다. 실제로 나갈 커밋은 아래 «[pin] <40자>» 한 줄로 적는다 — 상황판이 이 줄로 나간 커밋을 확인한다.
 if [ -z "${PLANQ_DEPLOY_PIN:-}" ]; then
-  DEPLOY_PIN=$(git -C "$REPO" rev-parse --verify 'HEAD^{commit}') || { echo "[ERROR] HEAD 커밋을 읽지 못함 — 배포 중단"; exit 1; }
+  if [ -n "${DEPLOY_PIN_COMMIT+x}" ]; then
+    DEPLOY_PIN="$DEPLOY_PIN_COMMIT"
+    [[ "$DEPLOY_PIN" =~ ^[0-9a-f]{40}$ ]] || { echo "[ERROR] DEPLOY_PIN_COMMIT 이 40자 커밋이 아님: '$DEPLOY_PIN' — 배포 중단"; exit 1; }
+    [ "$(git -C "$REPO" cat-file -t "$DEPLOY_PIN" 2>/dev/null)" = commit ] || { echo "[ERROR] 고정한 커밋 $DEPLOY_PIN 이 없음 — 배포 중단"; exit 1; }
+    git -C "$REPO" merge-base --is-ancestor "$DEPLOY_PIN" HEAD || { echo "[ERROR] 고정한 커밋 ${DEPLOY_PIN:0:8} 이 지금 역사(HEAD)에 없음 — 배포 중단"; exit 1; }
+    PIN_SUBJECT=$(git -C "$REPO" log -1 --format=%s "$DEPLOY_PIN")
+    if [[ "${PIN_SUBJECT,,}" =~ ^wip:\ ?auto-?save ]]; then echo "[ERROR] 고정한 커밋 ${DEPLOY_PIN:0:8} 이 자동 저장(wip) 커밋 — 배포 중단"; exit 1; fi
+    echo "[$(date +%H:%M:%S)] 커밋 고정 — ${DEPLOY_PIN:0:8} 까지만 나간다(그 뒤 커밋 $(git -C "$REPO" rev-list --count "$DEPLOY_PIN..HEAD")개는 다음 배포)"
+  else
+    DEPLOY_PIN=$(git -C "$REPO" rev-parse --verify 'HEAD^{commit}') || { echo "[ERROR] HEAD 커밋을 읽지 못함 — 배포 중단"; exit 1; }
+  fi
   # 지난 배포가 강제 종료로 남긴 절차 폴더(하루 넘은 것만 — 지금 도는 다른 배포의 것을 지우지 않게)
   find /tmp -maxdepth 1 -name 'planq-deploy-self.*' -mmin +1440 -exec rm -rf {} + 2>/dev/null || true
   SELF_TMP=$(mktemp -d /tmp/planq-deploy-self.XXXXXX)
@@ -139,6 +152,10 @@ for f in $SELF_FILES; do
     echo "[ERROR] 도는 배포 절차($f)가 커밋 ${DEPLOY_PIN:0:8} 의 것과 다름 — 배포 중단"; exit 1
   fi
 done
+if [ -n "${DEPLOY_PIN_COMMIT+x}" ] && [ "$DEPLOY_PIN_COMMIT" != "$DEPLOY_PIN" ]; then
+  echo "[ERROR] 고정한 커밋($DEPLOY_PIN_COMMIT)과 도는 절차의 커밋(${DEPLOY_PIN:0:8})이 다름 — 배포 중단"; rm -rf "$SELF_DIR"; exit 1
+fi
+echo "[pin] $DEPLOY_PIN"   # 상황판이 읽는 줄 — 모양을 바꾸거나 뒤에 글을 붙이지 않는다
 # 배포가 도는 동안의 표시 — 밤 검사·전체 검사·e2e 러너가 scripts/deploy-busy.sh 로 보고 배포가 끝날 때까지 기다린다
 #   (2026-10-22 배포 빌드가 도중에 시작한 밤 검사와 겹쳐 earlyoom 에 죽었다). 같은 표시로 배포 두 개가 겹치는 것도 막는다.
 #   exec 뒤라 $$ 는 바깥에서 부른 그 프로세스 그대로다.
@@ -220,7 +237,7 @@ make_snapshot() {
   [ -n "$DEPLOY_COMMIT" ] || { error "사본 커밋을 읽지 못함 — 배포 중단"; exit 1; }
   [ "$DEPLOY_COMMIT" = "$DEPLOY_PIN" ] || { error "사본 커밋(${DEPLOY_COMMIT:0:8})이 절차 커밋(${DEPLOY_PIN:0:8})과 다름 — 배포 중단"; exit 1; }
   if [ "$(git rev-parse HEAD)" != "$DEPLOY_PIN" ]; then
-    warn "시작 뒤 새 커밋이 생김 — 이번 배포는 시작 때 커밋 ${DEPLOY_PIN:0:8} 그대로 나간다(새 커밋은 다음 배포)"
+    warn "나갈 커밋 ${DEPLOY_PIN:0:8} 뒤에 커밋이 더 있음 — 이번 배포는 ${DEPLOY_PIN:0:8} 그대로 나간다(뒤 커밋은 다음 배포)"
   fi
   DEV_BE="$SNAP/dev-backend"
   DEV_FE="$SNAP/dev-frontend"
@@ -2045,6 +2062,19 @@ prepare_release_note() {
   success "새 소식 v${RN_VER} 준비 (커밋 ${COUNT}개 · ${FROM:0:7}..${DEPLOY_COMMIT:0:7}) — 배포 뒤 발행"
 }
 
+# 작업 폴더 package.json 의 **버전 줄만** 올린다 (2027-01-02). 나간 커밋의 파일을 통째로 덮으면, 그 커밋 뒤에 부품을
+#   더한 커밋이 조용히 되돌려진다(커밋 고정 배포에서는 늘 생길 수 있다). 이미 같거나 더 높으면(사람이 minor 를 올림) 그대로 둔다.
+#   출력: changed | kept · 못 바꾸면 종료 코드 1
+bump_version_line() {   # $1 = package.json · $2 = 버전
+  node -e '
+    const fs=require("fs"),[f,v]=process.argv.slice(1),s=fs.readFileSync(f,"utf8"),cur=JSON.parse(s).version;
+    const n=(x)=>String(x).split(".").map(Number),a=n(cur),b=n(v),d=a[0]-b[0]||a[1]-b[1]||a[2]-b[2];
+    if(d>=0){console.log("kept");process.exit(0)}
+    const t=s.replace(/^(\s*"version":\s*")[^"]+(")/m,`$1${v}$2`);
+    if(JSON.parse(t).version!==v)process.exit(1);
+    fs.writeFileSync(f,t);console.log("changed")' "$1" "$2"
+}
+
 publish_release_note() {
   if [ -z "$RN_VER" ]; then dim "▶ 새 소식 발행할 것 없음"; return 0; fi
   log "새 소식 v${RN_VER} 발행..."
@@ -2072,7 +2102,11 @@ publish_release_note() {
     if cp "$RN_NOTE" "$REPO/docs/release-notes/v${RN_VER}.json"; then MOVED="docs/release-notes/v${RN_VER}.json"; else warn "  노트 파일을 작업 폴더에 못 옮김"; fi
     for F in dev-backend/package.json dev-frontend/package.json; do
       if git -C "$REPO" diff --quiet HEAD -- "$F"; then
-        if cp "$SNAP/$F" "$REPO/$F"; then MOVED="$MOVED $F"; else warn "  $F 버전 못 옮김"; fi
+        case "$(bump_version_line "$REPO/$F" "$RN_VER" || true)" in
+          changed) MOVED="$MOVED $F" ;;
+          kept)    dim "  $F — 이미 v${RN_VER} 이상, 그대로" ;;
+          *)       warn "  $F 버전 못 옮김" ;;
+        esac
       else warn "  $F 에 다른 방 미커밋 변경 — 버전 안 옮김(다음 배포도 운영 발행 버전으로 세므로 괜찮다)"; fi
     done
     if [ -n "$MOVED" ]; then echo "  배포 방 커밋: git commit -m \"chore: v${RN_VER} 새 소식\" -- ${MOVED# }"; fi

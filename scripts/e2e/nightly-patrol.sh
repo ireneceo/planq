@@ -6,6 +6,9 @@ set -o pipefail
 cd /opt/planq || exit 1
 mkdir -p logs/patrol
 D=$(date -u +%F)
+# 묶음 검증이 도는 중이면 끝날 때까지 기다린다(최대 3시간 · 넘으면 오늘 밤은 안 돌고 75) — 예약 실행일 때만(lib/wait-verify.sh · 2027-01-02)
+. scripts/e2e/lib/wait-verify.sh
+wait_verify "${VERIFY_WAIT:-10800}" nightly-patrol logs/patrol/cron.log || { echo "$(date -u +%FT%TZ) skip: batch verify still running" >> logs/patrol/cron.log; exit 75; }
 # 다른 순찰이 아직 돌고 있으면 겹치지 않는다
 exec 9>"${PATROL_LOCK:-/opt/planq/logs/patrol/patrol-lock.log}"   # PATROL_LOCK = 시험용(밤 검사가 잠금을 쥔 낮에 짧은 순찰 확인)
 flock -n 9 || { echo "$(date -u +%FT%TZ) skip: previous patrol still running" >> logs/patrol/cron.log; exit 0; }
@@ -51,6 +54,8 @@ skip_rest() {   # $1 = 이유 · 남은 덩어리 전부를 보고서에 «미�
 LEFT=$CHUNKS
 for c in $CHUNKS; do
   N=$((N+1))
+  # 도는 사이 시작한 묶음 검증도 덩어리 앞마다 본다 — 순찰 예산 안에서만 기다린다
+  if ! wait_verify $(( DEADLINE - $(date +%s) - 600 )) "patrol:$c" logs/patrol/cron.log; then skip_rest "묶음 검증이 안 끝남(75)"; RC=75; break; fi
   left=$(( DEADLINE - $(date +%s) ))
   if [ "$left" -le 600 ]; then skip_rest "순찰 예산 $((BUDGET/60))분 넘음"; break; fi
   echo "━━━ 덩어리 $c — $(date -u +%FT%TZ) (남은 예산 ${left}s)" >> "$RUNLOG"
@@ -86,5 +91,7 @@ find logs/sweep -mindepth 1 -maxdepth 1 -type d -mtime +30 -exec rm -rf {} + 2>/
 # 순찰이 끝나면 전체 검사(등록된 스위트 전부) — 잠금을 풀고 넘긴다(full-sweep 도 같은 잠금을 잡는다).
 #   아침 00:00 UTC «/개발시작» 방이 두 결과를 읽고 실패부터 처리한다(.claude/commands/개발시작.md 1-C).
 exec 9>&-
-[ "${PATROL_ONLY:-0}" = "1" ] || /opt/planq/scripts/e2e/full-sweep.sh >/dev/null 2>&1
+[ "${PATROL_ONLY:-0}" = "1" ] && exit 0
+/opt/planq/scripts/e2e/full-sweep.sh >/dev/null 2>&1
+[ $? = 75 ] && exit 75   # 묶음 검증이 안 끝나 전체 검사를 못 마침
 exit 0

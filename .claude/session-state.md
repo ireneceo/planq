@@ -1,3 +1,8 @@
+### ✅ 배포 커밋 고정(`DEPLOY_PIN_COMMIT` · `[pin]`) · 새 소식 뒤 버전 줄만 · 밤 검사가 묶음 검증을 기다림 (방 97c2c1a4 · 2027-01-02 · [Opus] · 설계 Fable «수정 후 PASS» 는 ~/dev-server/DEPLOY_SCOPE_PLAN.md · 완료는 Fable 미검증(자체 검증))
+- `scripts/deploy-planq.sh`: 고정 커밋은 40자·존재·HEAD 조상·wip 아님 아니면 멈춤. 없으면 전과 같이 HEAD. 규칙 `.claude/commands/배포.md` «누른 때의 커밋».
+- `scripts/e2e/lib/wait-verify.sh`: 예약 실행(cron)만 기다림(3시간 · 75) · 기다리는 동안 순찰 잠금을 내놓음(쥔 채 기다리면 검증 방의 전체 검사와 서로 막힘).
+- 상황판은 커밋된 배포 스크립트에 `DEPLOY_PIN_COMMIT` 이 있으면 다음 배포 누름부터 스스로 고정을 켠다. 첫 고정 배포 기록에서 `[pin]` 줄과 나간 커밋이 같은지 볼 것.
+
 ### ✅ 고객 청구서 «분할 일정» 회차 상태를 고객 말로 (방 f85d2908 · 2027-01-02 · D130 · [Opus] · Fable 미검증(자체 검증) — 문구만) · 운영 반영: 다음 배포 때(DB 변경 없음)
 - `InvoiceDetailDrawer` 회차 줄이 고객이면 `invoices.statusClient` 를 쓴다(대기·발송 → «결제 대기»). 직원 말·번역 파일 그대로
 - 회귀 `--suite clientfit` 에 회차 검사(3폭) + 대표 대조군 추가

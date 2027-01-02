@@ -20,7 +20,11 @@ D=${SWEEP_DATE:-$(date -u +%F)}
 OUT=logs/sweep/$D
 mkdir -p "$OUT"
 LOCK=/opt/planq/logs/patrol/patrol-lock.log
-mkdir -p logs/patrol
+mkdir -p logs/patrol logs/sweep
+# 묶음 검증과 겹치지 않게(2027-01-02 · lib/wait-verify.sh) — 예약 실행일 때만. 시작 전(배포 게이트 미리보기도 요청 한도를 쓴다)과 스위트마다 본다.
+. scripts/e2e/lib/wait-verify.sh
+VERIFY_WAIT=${VERIFY_WAIT:-10800}
+wait_verify "$VERIFY_WAIT" sweep logs/sweep/cron.log || { echo "$(date -u +%FT%TZ) sweep $D skip: batch verify still running" >> logs/sweep/cron.log; exit 75; }
 exec 9>"$LOCK"
 # 순찰이 돌고 있으면 끝날 때까지 기다린다(겹치면 둘 다 메모리 부족으로 죽는다)
 flock 9
@@ -76,8 +80,18 @@ run_suite() {   # $1 스위트 · 결과 → rc tf sec rebooted
   tf=$(grep -a '총 실패' "$OUT/$1.log" | tail -1 | grep -oE '[0-9]+' | head -1)
   rebooted=0; [ "$(boot_at)" != "$b0" ] && rebooted=1
 }
+# 기다리는 동안 잠금을 내놓으므로 방이 부른 전체 검사가 같은 날짜 폴더의 progress.txt 를 새로 쓸 수 있다 → 내 기록을 들고 있다가 되돌린다
+VSTOP=0
+hold_verify() {   # $1 스위트 · 75 = 그만둔다
+  local keep rc; keep=$(cat "$OUT/progress.txt")
+  wait_verify "$VERIFY_WAIT" "sweep:$1" logs/sweep/cron.log; rc=$?
+  [ "$(cat "$OUT/progress.txt")" = "$keep" ] || printf '%s\n' "$keep" > "$OUT/progress.txt"
+  [ "$rc" = 0 ] || { echo "$1 verify-wait-timeout (나머지 건너뜀)" >> "$OUT/progress.txt"; VSTOP=1; }
+  return $rc
+}
 AGAIN=""
 for k in $LIST; do
+  hold_verify "$k" || break
   # 운영 배포가 도는 동안은 다음 스위트를 띄우지 않는다(배포 빌드와 겹치면 earlyoom 이 빌드를 죽인다 — 2026-10-22).
   #   시작 때만 보면 검사 도중 시작한 배포를 못 본다 → 스위트마다 본다. 90분 넘게 배포 중이면 나머지는 건너뛴다.
   if ! /opt/planq/scripts/deploy-busy.sh --wait 5400 "sweep:$k" 2>> "$OUT/progress.txt"; then
@@ -99,6 +113,8 @@ done
 #   첫 기록은 <이름>.1.log 로 남고 summary 에 «다시 돌림» 으로 적힌다 — 가려지지 않는다.
 for e in $AGAIN; do
   IFS=: read -r k rc1 why <<< "$e"
+  [ "$VSTOP" = 0 ] || break
+  hold_verify "$k" || break
   /opt/planq/scripts/deploy-busy.sh --wait 5400 "sweep:$k" 2>> "$OUT/progress.txt" || break
   wait_mem || true
   mv "$OUT/$k.log" "$OUT/$k.1.log"
@@ -109,4 +125,5 @@ done
 
 node scripts/e2e/sweep-summary.js "$OUT" > /dev/null 2>&1
 echo "$(date -u +%FT%TZ) sweep $D done $(wc -l < "$OUT/progress.txt") suites" >> logs/sweep/cron.log
+[ "$VSTOP" = 1 ] && exit 75
 exit 0
