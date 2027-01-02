@@ -1,3 +1,7 @@
+### ✅ 고객 청구서 «분할 일정» 회차 상태를 고객 말로 (방 f85d2908 · 2027-01-02 · D130 · [Opus] · Fable 미검증(자체 검증) — 문구만) · 운영 반영: 다음 배포 때(DB 변경 없음)
+- `InvoiceDetailDrawer` 회차 줄이 고객이면 `invoices.statusClient` 를 쓴다(대기·발송 → «결제 대기»). 직원 말·번역 파일 그대로
+- 회귀 `--suite clientfit` 에 회차 검사(3폭) + 대표 대조군 추가
+
 ### ✅ 드라이브 «원본 연결» 1단계 뼈대·안전 · 단계 1/4 (방 db5b8e23 · 2027-01-02 · D159 · [Opus] · Fable 완료 PASS) · 운영 반영: 다음 배포 때(DB 변경 있음 — 배포 슬롯 등록)
 - 커밋 48418d4a3 + 비차단 고침 · 화면 변화 없음 · 연결을 만드는 길은 `driveLinkAttach.attach` 뿐(HTTP 라우트는 2단계)
 - 규칙 `.claude/rules/qfile.md` «원본 연결» · 회귀 `node dev-backend/scripts/check-drive-link.js` 93/93(실제 구글 파일 · 20초)

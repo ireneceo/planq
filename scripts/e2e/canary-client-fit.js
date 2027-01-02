@@ -25,6 +25,16 @@ const BAD_TEXT = /No access|권한이 없|불러오지 못|Failed to load/i;
 // 고객 화면에서 아직 나는 거절 — 이유와 함께만 적는다(지우면 바로 실패로 잡힌다)
 const KNOWN_403 = [];
 
+const CLIENT_INST = /(결제 대기|결제 완료|기한 지남|취소됨|Awaiting payment|Paid|Past due|Canceled)$/;
+// 분할 청구서(26975) 상세의 회차 줄 글
+async function instStatuses(page) {
+  await page.goto(`${BASE}/bills?tab=invoices&invoice=26975`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-testid="invoice-installment-1"]', { timeout: 15000 }).catch(() => null);
+  return page.evaluate(() => [...document.querySelectorAll('[data-testid^="invoice-installment-"]')]
+    .filter((e) => /^invoice-installment-\d+$/.test(e.dataset.testid))
+    .map((e) => (e.children[2]?.innerText || '').trim().replace(/\s+/g, ' ')));
+}
+
 async function run() {
   const out = [];
   const push = (id, pass, detail) => { out.push({ name: `cfit:${id}`, fail: pass ? 0 : 1, details: pass ? [] : [detail || ''], hasCanary: true }); console.log(pass ? '  ✓' : '  ✗', id, pass ? '' : detail || ''); };
@@ -84,6 +94,10 @@ async function run() {
       await sleep(800);
       const bill = await page.evaluate(() => ({ text: document.body.innerText, q: location.search }));
       push(`${v.w}:bills`, !/결제 추적|Payment tracking|열람|발행기한|발송됨/.test(bill.text) && !/payments/.test(bill.q), bill.q + ' ' + bill.text.slice(0, 200));
+
+      // 분할 회차 상태도 고객 말(2027-01-02) — 안 낸 회차가 «발송됨» 으로 남아 있었다
+      const inst = await instStatuses(page);
+      push(`${v.w}:installments`, inst.length >= 2 && inst.every((x) => CLIENT_INST.test(x)) && inst.some((x) => /결제 대기|Awaiting payment/.test(x)), `고객 말이 아니거나 회차가 안 보임: ${JSON.stringify(inst)}`);
       if (limited.length) push(`${v.w}:no-429`, false, `요청 한도에 ${limited.length}번 걸렸다 — 결과를 믿지 말 것: ${[...new Set(limited)].slice(0, 5).join(' ')}`);
     } finally { await browser.close(); }
   }
@@ -95,6 +109,8 @@ async function run() {
     await sleep(1500);
     const text = ok ? await page.evaluate(() => document.body.innerText) : '';
     push('control:owner-tabs', /결제 추적|Payment tracking/.test(text), '대표 화면에서 결제 추적 탭이 사라졌다');
+    const inst = ok ? await instStatuses(page) : [];
+    push('control:owner-installments', inst.some((x) => /발송됨|Sent$/.test(x)), `대표 화면 회차 말이 바뀌었다: ${JSON.stringify(inst)}`);
   } finally { await browser.close(); }
   return out;
 }

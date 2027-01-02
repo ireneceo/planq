@@ -832,7 +832,7 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                   onCancel={handleCancelInst}
                   // #274 — 회차 ⋮ 메뉴(결제완료·발행 마킹·결제취소·회차취소)는 전부 발행자 액션이다.
                   //   분할 청구서를 받은 고객에게 "결제 완료로 표시" 가 보이면 안 된다.
-                  canManage={caps.canMarkPaid}
+                  canManage={caps.canMarkPaid} forClient={viewer === 'recipient'}
                 />
               ))}
             </InstallmentList>
@@ -1203,11 +1203,12 @@ interface InstallmentRowProps {
   onCancel: (id: number) => void;
   /** #274 — 발행자 액션을 그릴지. 고객·member 는 false. 없으면 **안 그리는 쪽**이 기본(fail-closed). */
   canManage?: boolean;
+  forClient?: boolean;
 }
 // 2026-12-15 — 결제 완료·발행번호 입력은 회차 줄에 **버튼으로 바로** 보인다(Irene «버튼들이 나와야 일처리를 하지»).
 //   옛 ⋮ 메뉴는 뒤 막(z 1000)이 메뉴(z 51)를 덮어 항목을 눌러도 닫히기만 했다(«분할 청구에서 결제 마킹이 안돼»).
 //   드물게 쓰는 결제 취소·회차 취소만 공용 OverflowMenu(화면 위에 띄워 잘리지 않는다)에 둔다.
-function InstallmentRow({ ins, currency, busy, onMarkPaid, onUnmarkPaid, onMarkTax, onCancel, canManage = false, taxOpen = false, invoiceOpen = false }: InstallmentRowProps) {
+function InstallmentRow({ ins, currency, busy, onMarkPaid, onUnmarkPaid, onMarkTax, onCancel, canManage = false, forClient = false, taxOpen = false, invoiceOpen = false }: InstallmentRowProps) {
   const { t } = useTranslation('qbill');
   const sc = installmentStatusColor(ins.status);
   const canPay = invoiceOpen && ins.status !== 'paid' && ins.status !== 'canceled';
@@ -1246,7 +1247,8 @@ function InstallmentRow({ ins, currency, busy, onMarkPaid, onUnmarkPaid, onMarkT
         <InstAmt>{formatMoney(ins.amount, currency)}</InstAmt>
         <InstStatus $bg={sc.bg} $fg={sc.fg}>
           <StatusDot $color={sc.dot} />
-          {t(`detail.installments.status.${ins.status}`)}
+          {/* 고객에게는 청구서 상태와 같은 말(D130) — 안 낸 회차는 보냈든 아니든 «결제 대기» */}
+          {t(forClient ? `invoices.statusClient.${ins.status === 'pending' ? 'sent' : ins.status}` : `detail.installments.status.${ins.status}`)}
         </InstStatus>
       </InstRight>
       {/* #274 — 회차 버튼 전체가 발행자 액션이다. 고객에게는 그리지 않는다. */}
