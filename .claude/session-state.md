@@ -1,3 +1,7 @@
+### ✅ AI 금액에 캐시 쓰기 요금 반영 · 시스템 틀 비교 값은 «PlanQ 자체 작업» 으로 (방 a60e8e27 · 2027-01-02 · 커밋 3e054e621 · [Opus] · [Fable] 완료 PASS) · 운영 반영: 다음 배포 때(DB 변경 없음)
+- 식은 `llmPricing.costOf` 한 곳 · 사실과 범위 `docs/AI_COST_UNIFIED_DESIGN.md` §11 · 검사 `node dev-backend/scripts/check-ai-cost-calc.js [--live]`
+- 12월 luna 차이 중 약 $0.31(12-24 하루)은 쓰기 요금이 아니라 장부를 안 거친 호출로 추정 — 모델 비교 시험 날
+
 ### ✅ Q mail 메뉴 «없음» 이면 설정 «회사 메일함» 도 없음 (방 48ecb9d5 · 2027-01-02 · D71 · [Opus] · Fable 안 씀: 정해진 결정을 기존 문에 연결 · 403/보임으로 기계가 가름) · 운영 반영: 다음 배포 때(DB 변경 없음)
 - 메뉴 표 `ws-company-mail` 에 `permKey: 'qmail'` → 사이드바·검색·주소 직접 진입 같이 닫힘 · 내 메일 계정(`?scope=personal`)은 그대로 · 서버 읽기 3개(우리 도메인·인증 진단)도 403
 - 멤버에게 회사 쪽 «첫 계정 등록» 단추 안 보임(대표·관리자만) · 회귀 `MV_PART=menu node scripts/e2e/run.js --suite mailviewers`(33초)
