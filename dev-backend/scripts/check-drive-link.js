@@ -96,6 +96,11 @@ const dl = (tok, id, q = '') => req(tok, 'GET', `/api/files/${WS}/${id}/download
     check('3 두 번째는 받아 둔 것(hit)', r.s === 200 && r.text === SECRET_TEXT && r.h.get('x-storage-cache') === 'hit', [r.s, r.h.get('x-storage-cache')]);
     for (const [who, tok] of [['프로젝트 밖 팀원', T.member2], ['고객', T.client], ['워크스페이스 밖 플랫폼 관리자', T.admin]]) { r = await dl(tok, L.id); check(`3 ${who} 403 · 구글 주소 없음`, r.s === 403 && !leaks(r), [r.s, r.code]); }
     r = await dl(T.client, kept.id); check('3 대조: 같은 요청을 보관 파일에 = 고객 200', r.s === 200 && r.text === '보관 파일', r.s);
+    const grants = [L.id, kept.id].map((entity_id) => ({ business_id: WS, entity_type: 'file', entity_id, requester_id: OUTSIDER, approver_id: OWNER, status: 'approved', decided_by: OWNER, decided_at: new Date() }));
+    await M.AccessRequest.bulkCreate(grants);
+    r = await dl(T.member2, L.id); check('3 열람 요청을 승인받아도 자리 밖 팀원에게 연결 내용은 403', r.s === 403 && !leaks(r), r.s);
+    r = await dl(T.member2, kept.id); check('3 대조: 같은 승인이 보관 파일은 연다', r.s === 200, r.s);
+    await M.AccessRequest.destroy({ where: { business_id: WS, entity_type: 'file', entity_id: [L.id, kept.id] } });
     for (const [n, p, b] of [['share', `/api/files/${L.id}/share`, {}], ['share-link', `/api/files/${WS}/${L.id}/share-link`, {}]]) { r = await req(T.owner, 'POST', p, b); check(`3 공유 링크(${n}) 거절`, r.s === 400 && r.code === 'drive_link_not_shareable', [r.s, r.code]); }
     r = await req(T.owner, 'POST', `/api/files/${kept.id}/share`, {}); check('3 대조: 보관 파일은 공유 링크가 나온다', r.s === 200, r.s);
     await req(T.owner, 'DELETE', `/api/files/${kept.id}/share`);
@@ -135,8 +140,8 @@ const dl = (tok, id, q = '') => req(tok, 'GET', `/api/files/${WS}/${id}/download
     await M.ConversationParticipant.destroy({ where: { conversation_id: room.id, user_id: MEMBER } });
     r = await dl(T.member, cf.id); check('3 방에서 나가면 403(명단에 남아 있어도)', r.s === 403, r.s);
     await M.ConversationParticipant.create({ conversation_id: room.id, user_id: MEMBER, role: 'member' });
-    r = await req(T.owner, 'GET', `/api/conversations/${room.id}/messages`);
-    check('메시지 응답에 구글 주소 없음', r.s !== 200 || !leaks(r), r.s);
+    r = await req(T.owner, 'GET', `/api/conversations/${WS}/${room.id}`);
+    check('대화방 응답 200 · 첨부는 있고 구글 주소 없음', r.s === 200 && r.text.includes('원본 연결 1') && !leaks(r), [r.s, r.text.slice(0, 200)]);
 
     // ── 2·1 · 저장공간과 삭제
     const t1 = await mkTask('연결 업무'); const att = await taskAtt(t1, (await attach({ driveId: G1, place: { ...place, kind: 'task' } })).file);

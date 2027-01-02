@@ -63,7 +63,8 @@ async function placeAllows(row, userId, scope) {
     if (!post || !(await require('./postAccess').canReadPost({ id: userId }, post))) return false;
   }
   // 그 밖의 자리(프로젝트·공용·내 파일·업무·문서)는 파일 등급이 곧 자리다
-  return live || as.canDownloadFile(scope, userId, row);
+  //   열람 요청 승인은 섞지 않는다 — «이 자리 팀원» 에게만 보인다고 약속하고 붙인 남의 드라이브 원본이다.
+  return live || as.fileLevelAllows(userId, row, scope);
 }
 
 // 허가 객체 — 이 표에 든 것만 진짜다. 같은 모양으로 지어낸 객체는 통하지 않는다.

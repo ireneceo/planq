@@ -465,7 +465,7 @@ router.delete('/attachments/:id', authenticateToken, async (req, res, next) => {
       }
     }
     await att.destroy();
-    if (isLink) await require('../services/driveLink').onDetached(att, req.user.id);
+    if (isLink) await require('../services/driveLink').onDetached(att, req.user.id).catch((e) => console.warn('[task-attach] 연결 행 정리 실패', e.message));   // 첨부는 이미 떼였다
     const remote = isRemote ? await require('../services/filePurge').deleteRemoteIfUnused(att) : undefined;
     // 그 첨부를 가리키던 «결과물 액션» 은 pending 으로 — «완료인데 결과물에 없는» 상태를 남기지 않는다
     await require('../services/taskActionItems').onAttachmentDeleted(att, req.user.id);

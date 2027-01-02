@@ -1,3 +1,11 @@
+### ✅ 드라이브 «원본 연결» 1단계 뼈대·안전 · 단계 1/4 (방 db5b8e23 · 2027-01-02 · D159 · [Opus] · Fable 완료 PASS) · 운영 반영: 다음 배포 때(DB 변경 있음 — 배포 슬롯 등록)
+- 커밋 48418d4a3 + 비차단 고침 · 화면 변화 없음 · 연결을 만드는 길은 `driveLinkAttach.attach` 뿐(HTTP 라우트는 2단계)
+- 규칙 `.claude/rules/qfile.md` «원본 연결» · 회귀 `node dev-backend/scripts/check-drive-link.js` 93/93(실제 구글 파일 · 20초)
+- 같이 고침: bc1b6b03e 뒤 업무에 새 파일 올리기 500 · leavetypes 가드 80초 → 1초 미만
+- PASS 뒤 고친 것(Fable 재확인 안 함 · 자체 검증): 열람 요청 승인은 연결 내용에 안 섞임 · 헛통과 검사 1개 · 가드 빈틈 2개 · 떼기 뒤 정리 실패가 500 이 되던 것 · 배포 슬롯 줄 위치
+- 2단계가 이어받을 것: `POST /api/drive/link` · 화면 · `drive_link_*` 문구 ko/en · 건너뛴 수 안내 · **대화방·일정 연결 행의 이름이 밖에 보이는지 먼저 정하기**(자리 밖 팀원 검색의 잠긴 파일 · project_id 를 주면 고객 검색·게스트 목록에 이름)
+- 못 잰 것: 실제 개인 구글 계정 · 운영
+
 ### ✅ 첨부 그림이 모든 자리에서 그 자리에 보인다 (방 f73d7be8 · 2027-01-01 · D169 · [Opus] 구현 · [Fable] 완료 PASS — 1차 FAIL 1건 고친 뒤) · 운영 반영: 다음 배포 때(DB 변경 없음)
 - 원인: 채팅은 D135(12-29)로 운영에서 이미 풀림 · 나머지는 문서·일정·청구서·Q info·공개 화면에 미리보기 주소가 없었고, 업무 첨부는 받을 수 있는 사람도 그림만 막혔다
 - 그림 내보내는 문 `services/imageInline` 한 곳(바이트로 형식 확인 · SVG 제외) · 화면 `AttachThumb`·`AttachmentList` · 업무 첨부 권한 = 받기(`taskAttachmentAccess`) · 일정 자료 거르기 `eventAttachments.stripMaterials`(붙이기·떼기 응답에 숨은 파일 이름이 실리던 것도 닫음)
