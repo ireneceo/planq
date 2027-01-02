@@ -20,9 +20,11 @@ const run = (fn) => async (req, res, next) => {
   }
 };
 
-// audit-exempt: 읽어 보기만 — 아무것도 안 바꾼다(확정은 /bank-match/apply 가 적는다)
+// audit-exempt: 결제 상태는 안 바꾼다(확정은 /bank-match/apply 가 적는다). 입금 후보로 나온 청구서만 7일 동안 자동 독촉을 멈춘다 — 번호만 적고 통장 내용은 남기지 않는다
 router.post('/:businessId/bank-match/preview', ...guard, receiveTable, run(async (req, res, businessId) => {
-  successResponse(res, await bankMatch.preview(businessId, tableInput(req)));
+  const out = await bankMatch.preview(businessId, tableInput(req));
+  if (out.units && out.units.length) await require('../services/autoDunningRules').holdForBank(businessId, out.units.map((u) => u.invoice_id));
+  successResponse(res, out);
 }));
 
 router.post('/:businessId/bank-match/apply', ...guard, run(async (req, res, businessId) => {

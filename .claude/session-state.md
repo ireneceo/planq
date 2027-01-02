@@ -1,3 +1,8 @@
+### ✅ 자동 결제 메일 — 공휴일 쉬기 · 자동 독촉(기본 꺼짐) · 다정한 문구 · «자동 메일» 관리 화면 (방 818337b3 · 2027-01-02 · D171 · [Opus] · 설계·완료 [Fable]) · 운영 반영: 다음 배포 때(새 표 7개 · 배포 슬롯 있음)
+- 설계 `docs/PAYMENT_AUTO_MAIL_DESIGN.md` §7 · 규칙 `.claude/rules/qbill.md` 마지막 절
+- 검사 `node dev-backend/scripts/checks/auto-dunning.js`(62) · `checks/planq-holiday-notice.js`(6) · `--suite automail`(3폭)
+- 못 잰 것: 실제 메일 발송(개발서버 발송 꺼짐) · 실제 카드 결제 진행 중
+
 ### ✅ 메일 첨부 [저장] 이 저장 안 하고 «저장됨» 이라 하던 것 · 낡은 검사 새로 씀 (방 6fb569b2 · 2027-01-02 · [Opus] · Fable 안 씀: 기계로 갈림) · 운영 반영: 다음 배포 때(DB 변경 없음)
 - «이미 저장됨» 판정은 `mailAttachmentFiles.savedCopyFor` 한 곳 — 누른 사람 목록에 «직접» 으로 보이는 것만(옛: 같은 첨부가 온 다른 메일·남의 나만 보기·지문 없는 남남 파일도 저장본으로 침)
 - 검사 `node dev-backend/scripts/checks/mail-attachment-library.js`(14 · 1회용 워크스페이스 · 양성 대조 `--mutate=notag|hide|menu|twin` 은 빨강이어야 함)

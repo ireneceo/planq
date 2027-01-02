@@ -103,7 +103,8 @@ async function ensureAdvancedAfterBilling(subId, billedPeriod, today) {
   return true;
 }
 
-async function billOneSubscription(sub, today = new Date()) {
+// deferred = 공휴일에 미뤘던 줄을 지금 내보내는 중(services/autoMailDefer) — today 는 «원래 청구일», now 가 실제 지금이다.
+async function billOneSubscription(sub, today = new Date(), { deferred = false, now = new Date() } = {}) {
   const client = await Client.findByPk(sub.client_id);
   if (!client) return { subscription_id: sub.id, skipped: 'client_not_found' };
   const business = await Business.findByPk(sub.business_id);
@@ -121,6 +122,13 @@ async function billOneSubscription(sub, today = new Date()) {
   }
 
   const isAuto = sub.auto_mode === 'auto';
+  if (!deferred && isAuto) {
+    // 공휴일이면 다음 «공휴일 아닌 날» 오전 9시로. 이미 미룬 줄이 있으면 그 줄이 낸다(연휴 둘째 날 cron 이 또 만들지 않게)
+    const defer = require('./autoMailDefer');
+    const row = (await defer.pendingOf('client_subscription', sub.id))
+      || (await defer.deferIfHoliday({ businessId: sub.business_id, kind: 'client_subscription', refId: sub.id, originalDate: todayStr(today), now }));
+    if (row) return { subscription_id: sub.id, skipped: 'holiday_deferred', send_at: row.send_at };
+  }
   const fee = Number(sub.amount || 0);
   if (fee <= 0) return { subscription_id: sub.id, skipped: 'no_amount' };
   const curForRound = sub.currency || business.default_currency || 'KRW';
@@ -132,6 +140,10 @@ async function billOneSubscription(sub, today = new Date()) {
 
   const dueDate = new Date(today);
   dueDate.setDate(dueDate.getDate() + Number(sub.due_days || 14));
+
+  let dueStr = dueDate.toISOString().slice(0, 10);
+  let dueMoved = false;
+  if (deferred) ({ due: dueStr, moved: dueMoved } = require('./autoMailDefer').dueAfterDefer(dueStr, require('./payHoliday').localDay(business, now)));
 
   const bankSnapshot = {
     bank_name: business.bank_name || null,
@@ -162,13 +174,13 @@ async function billOneSubscription(sub, today = new Date()) {
     invoice_number: number,
     idempotency_key: idemKey,
     title,
-    due_date: dueDate.toISOString().slice(0, 10),
+    due_date: dueStr,
     notes: invLang === 'en' ? 'Recurring subscription invoice' : '정기 구독 자동 청구',
     created_by: creatorId,
     owner_user_id: creatorId,
     installment_mode: 'single',
     bank_snapshot: bankSnapshot,
-    meta: recurringMetaForSub(sub),   // #92 — 정기 발송 기준 표시용 스냅샷
+    meta: { ...recurringMetaForSub(sub), ...(deferred ? { holiday_deferred_from: todayStr(today), holiday_due_moved: dueMoved } : {}) },   // #92 — 정기 발송 기준 표시용 스냅샷
     ...line.invoice,   // vat_rate(분수)·tax_mode·subtotal·tax_amount·grand_total·total_amount
     currency: sub.currency || business.default_currency || 'KRW',
     share_token: shareToken,

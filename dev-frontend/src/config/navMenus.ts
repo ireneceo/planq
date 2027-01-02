@@ -106,7 +106,8 @@ export const WORKSPACE_MENUS: NavMenuEntry[] = [
   // 공개 페이지 — 고객에게 주는 우리 회사 페이지(2026-11-20 · 권한 탭 안 카드에서 이사). 멤버는 보기·주소 복사
   { key: 'ws-public-page', to: '/business/settings/public-page', labelKey: 'nav.publicPage', section: 'settings', roles: ['owner', 'member'] },
   { key: 'ws-permissions', to: '/business/settings/permissions', labelKey: 'nav.permissions', section: 'settings', roles: ['owner', 'member'] },
-  { key: 'ws-billing', to: '/business/settings/billing', labelKey: 'nav.billing', section: 'settings', roles: ['owner'] },
+  // 관리자에게는 «자동 메일» 칸만 보인다 — 청구 설정(계좌·카드·세금)은 대표 고정 그대로(PERMISSION_MATRIX · 2027-01-01 Irene)
+  { key: 'ws-billing', to: '/business/settings/billing', labelKey: 'nav.billing', section: 'settings', roles: ['owner', 'admin'] },
   { key: 'ws-org', to: '/business/org', labelKey: 'nav.org', section: 'settings', roles: ['owner'] },
   { key: 'ws-members', to: '/business/members', labelKey: 'nav.members', section: 'settings', roles: ['owner'] },
   // 급여·계약 — 메뉴 하나(2026-10-20 Irene «합쳐야 할 것 같은데 왜 나눠?»). 기능이 켜져 있으면 직원 누구나 —

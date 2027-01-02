@@ -22,7 +22,6 @@ import {
   cancelInstallment, updateInvoiceStatus, setReceiptIssueMode, type ReceiptIssueMode, setReceiptTiming, type ReceiptTiming,
   findConversationForClient, deleteInvoice, sendInvoiceReminder, sendInvoicePreview, resendInvoice, downloadInvoicePdf,
   sendInvoice, duplicateInvoice,
-  setInvoiceOverdueNotify,
   listInvoiceCorrections, getInvoiceStatusHistory, getInvoiceTimeline,
   type ApiInvoice, type ApiInstallment, type ApiReceiptCorrection, type ApiInvoiceStatusEvent, type ApiBillEvent,
 } from '../../services/invoices';
@@ -33,6 +32,7 @@ import InvoiceDatesSection from './InvoiceDatesSection';
 import CardPayLinkSection, { cardPayLinkVisible } from './CardPayLinkSection';
 import PayerCodeEditor from './PayerCodeEditor';
 import InvoiceAttachmentsField from '../../components/QBill/InvoiceAttachmentsField';
+import InvoiceReminderRow from './autoMail/InvoiceReminderRow';
 import InvoiceCcLine from '../../components/QBill/InvoiceCcLine';
 import InvoiceIssuerActions from './InvoiceIssuerActions';
 import { kstDay } from '../../utils/receiptDay';
@@ -82,6 +82,7 @@ function billEventMeta(type: ApiBillEvent['event_type'], detail: Record<string, 
     }
     case 'commented':
       if (kind === 'payment_notified') return { key: 'payment_alert', fallback: '송금 완료 알림', color: '#F59E0B' };
+      if (kind === 'auto_reminder') return { key: 'auto_reminder', fallback: 'Automatic reminder', color: '#14B8A6' };
       if (kind === 'correction') return { key: 'correction', fallback: '증빙 정정', color: '#DC2626' };
       return { key: 'commented', fallback: '코멘트', color: '#94A3B8' };
     default: return { key: type, fallback: type, color: '#94A3B8' };
@@ -159,7 +160,6 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
   const [resendBusy, setResendBusy] = useState(false);
   const [resendNote, setResendNote] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
-  const [overdueNotifyBusy, setOverdueNotifyBusy] = useState(false);
   // 발송 진행을 실시간으로 받는다 — 발송은 백그라운드로 도는데 드로어가 구독을 안 하면
   //   사용자는 드로어를 닫았다 열어야 결과를 본다(그때까지는 "보내는 중" 그대로).
   //   ★ 이 청구서 것만 반영한다. 남의 청구서 이벤트로 화면을 다시 그리면
@@ -454,18 +454,6 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
       setRemindBusy(false);
     }
   };
-  const handleToggleOverdueNotify = async () => {
-    if (!invoice || overdueNotifyBusy) return;
-    setOverdueNotifyBusy(true);
-    try {
-      await setInvoiceOverdueNotify(invoice.business_id, invoice.id, Boolean(invoice.meta?.overdue_notify_off));
-      await refresh();
-    } catch {
-      setRemindNote({ tone: 'warn', text: t('detail.overdueNotify.failed', { defaultValue: '알림 설정을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요' }) as string });
-    } finally {
-      setOverdueNotifyBusy(false);
-    }
-  };
   const handleResend = async (ccConfirmed?: string[]) => {
     if (!invoice || resendBusy) return;
     setResendBusy(true);
@@ -604,20 +592,7 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
         {remindNote && <RemindNote $tone={remindNote.tone}>{remindNote.text}</RemindNote>}
         {resendNote && <RemindNote $tone={resendNote.tone}>{resendNote.text}</RemindNote>}
         {previewNote && <RemindNote $tone={previewNote.tone}>{previewNote.text}</RemindNote>}
-        {(invoice.status === 'sent' || invoice.status === 'partially_paid' || invoice.status === 'overdue') && (
-          <OverdueNotifyRow>
-            <span>
-              {invoice.meta?.overdue_notify_off
-                ? t('detail.overdueNotify.offHint', { defaultValue: '마감이 지나도 알리지 않습니다. 독촉 메일은 위 버튼으로만 나갑니다.' })
-                : t('detail.overdueNotify.onHint', { defaultValue: '마감이 지나면 독촉 메일을 보낼지 알림으로 물어봅니다. 자동 발송은 하지 않습니다.' })}
-            </span>
-            <LinkBtn type="button" onClick={handleToggleOverdueNotify} disabled={overdueNotifyBusy}>
-              {invoice.meta?.overdue_notify_off
-                ? t('detail.overdueNotify.turnOn', { defaultValue: '알림 다시 받기' })
-                : t('detail.overdueNotify.turnOff', { defaultValue: '알림 끄기' })}
-            </LinkBtn>
-          </OverdueNotifyRow>
-        )}
+        <InvoiceReminderRow invoice={invoice} onChanged={async () => { await refresh(); }} />
         </>)}
 
         {/* 운영 #274 — 수신자(고객) 액션바. 발행자 액션과 **다른 블록**이라 서로 섞이지 않는다. */}
@@ -1416,17 +1391,6 @@ const TinySpinner = styled.span`
 const RemindNote = styled.div<{ $tone: 'ok' | 'warn' }>`
   margin-top: 8px; font-size: 0.75rem; font-weight: 600;
   color: ${p => p.$tone === 'ok' ? '#0F766E' : '#B45309'};
-`;
-const OverdueNotifyRow = styled.div`
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  margin-top: 10px; font-size: 0.75rem; line-height: 1.5; color: #64748B;
-`;
-const LinkBtn = styled.button`
-  background: none; border: none; padding: 0;
-  font-size: 0.75rem; font-weight: 600; color: #475569;
-  text-decoration: underline; cursor: pointer;
-  &:hover:not(:disabled) { color: #0F766E; }
-  &:disabled { opacity: 0.5; cursor: default; }
 `;
 const Body = styled.div`
   flex: 1; overflow-y: auto; padding: 18px 22px 32px;

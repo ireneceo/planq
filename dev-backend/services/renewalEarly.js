@@ -201,6 +201,8 @@ async function runEarlyStep(now = new Date(), stats = {}) {
     try {
       const end = new Date(s.current_period_end);
       if (end.getTime() > now.getTime() + earlyDaysFor(s.cycle) * DAY) continue;
+      // 공휴일이면 청구 만들기부터 내일로 — 하루 안에 끝나는 것은 미루지 않는다
+      if (await require('./payHoliday').restsUnlessUrgent(s.business_id, end, now)) { stats.renewal_holiday_waited = (stats.renewal_holiday_waited || 0) + 1; continue; }
       const r = await billing.ensureRenewalPayment(s, { early: true });
       if (r.created) stats.renewal_early_created += 1;
       if (r.skipped === 'scheduled_change_deferred') {

@@ -124,6 +124,8 @@ export interface ApiInvoice {
     last_reminder_at?: string; reminder_count?: number;
     last_overdue_notify_stage?: string; last_overdue_notify_at?: string; overdue_notify_count?: number;
     overdue_notify_off?: boolean;
+    /** 공휴일이라 늦게 나간 정기 청구서 — 원래 날짜 · 그래서 기한을 발행일로 올렸나 */
+    holiday_deferred_from?: string; holiday_due_moved?: boolean;
     /** 입금 코드 번호 뒤 이름을 발행자가 직접 고친 값(빈 값 = 자동: 회사 이름 → 사람 이름) */
     payer_label?: string;
     last_resent_at?: string; resend_count?: number;

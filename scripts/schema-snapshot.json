@@ -405,6 +405,64 @@
       "created_at",
       "retain_until"
     ],
+    "auto_dunning_overrides": [
+      "id",
+      "business_id",
+      "scope",
+      "ref_id",
+      "mode",
+      "enabled_at",
+      "updated_by",
+      "created_at",
+      "updated_at"
+    ],
+    "auto_mail_deferrals": [
+      "id",
+      "business_id",
+      "kind",
+      "ref_id",
+      "original_date",
+      "send_at",
+      "status",
+      "note",
+      "created_at",
+      "updated_at"
+    ],
+    "auto_mail_settings": [
+      "business_id",
+      "holiday_pause",
+      "dunning_enabled",
+      "dunning_enabled_at",
+      "dunning_steps",
+      "dunning_max",
+      "updated_by",
+      "created_at",
+      "updated_at"
+    ],
+    "auto_mail_template_logs": [
+      "id",
+      "business_id",
+      "kind",
+      "lang",
+      "action",
+      "copy_json",
+      "user_id",
+      "created_at",
+      "updated_at"
+    ],
+    "auto_mail_templates": [
+      "id",
+      "business_id",
+      "kind",
+      "lang",
+      "subject",
+      "heading",
+      "intro",
+      "outro",
+      "updated_by",
+      "created_at",
+      "updated_at"
+    ],
     "bill_events": [
       "id",
       "entity_type",
@@ -1579,6 +1637,33 @@
       "share_expires_at",
       "security_level",
       "created_via"
+    ],
+    "dunning_holds": [
+      "invoice_id",
+      "business_id",
+      "bank_until",
+      "reply_ok_at",
+      "created_at",
+      "updated_at"
+    ],
+    "dunning_sends": [
+      "id",
+      "business_id",
+      "invoice_id",
+      "unit",
+      "due_date",
+      "step",
+      "source",
+      "send_at",
+      "notice_at",
+      "claimed_at",
+      "held_at",
+      "sent_at",
+      "status",
+      "reason",
+      "actor_user_id",
+      "created_at",
+      "updated_at"
     ],
     "email_account_aliases": [
       "id",

@@ -9,6 +9,7 @@ import InvoicesTab from './InvoicesTab';
 import PaymentsTab from './PaymentsTab';
 import TaxInvoicesTab from './TaxInvoicesTab';
 import ExpensesTab from './ExpensesTab';
+import { UpcomingRemindersModal } from './autoMail/UpcomingReminders';
 import { useReceiptScope } from './useReceiptScope';
 import { invoiceViewerOf } from './invoiceCaps';
 import { apiFetch } from '../../contexts/AuthContext';
@@ -102,6 +103,13 @@ export default function QBillPage() {
 
   useEffect(() => { setTab(readTab(location.search, TABS)); }, [location.search, TABS]);
 
+  // 전날 알림(«내일 독촉 메일 N건이 나갑니다»)이 여는 창 — 멤버도 여기서 뺄 수 있다(설정은 대표·관리자만)
+  const showReminders = !isClient && new URLSearchParams(location.search).get('reminders') === '1';
+  const closeReminders = () => {
+    const sp = new URLSearchParams(location.search); sp.delete('reminders');
+    navigate(`${location.pathname}${sp.toString() ? `?${sp.toString()}` : ''}`, { replace: true });
+  };
+
   const switchTab = (next: Tab) => {
     const sp = new URLSearchParams(location.search);
     if (next === TABS[0]) sp.delete('tab'); else sp.set('tab', next);
@@ -133,6 +141,7 @@ export default function QBillPage() {
         {tab === 'tax-invoices' && <TaxInvoicesTab scope={receiptScope} />}
         {tab === 'expenses' && <ExpensesTab />}
       </Body>
+      {showReminders && user?.business_id && <UpcomingRemindersModal businessId={Number(user.business_id)} onClose={closeReminders} />}
     </PageShell>
   );
 }

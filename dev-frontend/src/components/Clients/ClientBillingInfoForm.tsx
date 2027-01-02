@@ -8,6 +8,7 @@ import CountrySelect from '../Common/CountrySelect';
 import { Seg, SegBtn } from '../../pages/Settings/planSegStyles';
 import { useReceiptImpact } from '../../hooks/useReceiptImpact';
 import InvoiceCcLine from '../QBill/InvoiceCcLine';
+import DunningControl from '../../pages/QBill/autoMail/DunningControl';
 import styled from 'styled-components';
 import { putClientFields, type BizRegRead, type ClientBilling } from '../../services/sale';
 import BizRegReadButton from './BizRegReadButton';
@@ -175,6 +176,7 @@ export default function ClientBillingInfoForm({ businessId, clientId, billing, c
         <BizLabel>{t('billing.invoiceCc', { defaultValue: '청구서 메일 참조' }) as string}</BizLabel>
         <InvoiceCcLine target={{ kind: 'client', businessId, clientId }} canEdit={canEdit} onChanged={onSaved} />
       </BizRow>
+      <DunningControl businessId={businessId} scope="client" refId={clientId} canEdit={canEdit} />
       <Helper>{t(sellerForeign ? 'billing.helperSellerForeign' : domestic ? 'billing.helper' : 'billing.helperOverseas') as string}</Helper>
     </Section>
   );

@@ -1044,6 +1044,7 @@ async function notifyExemptExpiring() {
         attributes: ['id'],
       });
       if (sent) continue;
+      if (await require('./payHoliday').restsUnlessUrgent(biz.id, biz.billing_exempt_until, now)) continue;   // 공휴일 — 내일 다시 본다
 
       const owners = await BusinessMember.findAll({
         where: { business_id: biz.id, role: 'owner', removed_at: null },

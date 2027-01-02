@@ -194,6 +194,7 @@ async function queueTrialEndAlerts(now = new Date()) {
       if (await isBillingExempt(b.id)) continue;
       const end = new Date(b.trial_ends_at);
       const stage = end.getTime() - now.getTime() <= 86400000 ? 'd1' : 'd7';
+      if (stage === 'd7' && await require('../payHoliday').restsUnlessUrgent(b.id, end, now)) continue;   // 공휴일 — 내일 다시 본다
       const iso = end.toISOString();
       made += await queueAccountAlert({
         businessId: b.id, type: 'trial_end', eventKey: `trial_end:b${b.id}:${iso.slice(0, 10)}:${stage}`, now,

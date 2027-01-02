@@ -1,5 +1,6 @@
 // 프로젝트 거래 통합 뷰 (Phase D3)
 // 계약/견적/SOW posts + invoices + installments + tax invoices 한 번에
+import { HolidaySend } from '../QBill/autoMail/ui';
 import { useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -68,6 +69,8 @@ interface SubscriptionInfo {
   mode?: 'auto' | 'draft_review';
   last_billed_at: string | null;
   next_due_at: string | null;
+  /** 자동 발행인데 그날이 공휴일이라 실제로 나가는 시각(공휴일이 아니면 null) */
+  holiday_send_at?: string | null;
   currency: string;
   // 세금 (2026-10-24) — 엔진과 같은 값: 세율(분수)·기준·한 달 청구 금액 나눔
   vat_rate?: number; tax_mode?: TaxMode; charge?: { subtotal: number; tax: number; total: number };
@@ -483,7 +486,7 @@ const TransactionsTab: React.FC<Props> = ({ projectId }) => {
               {/* 월 청구액 = 세금 반영한 실제 청구 금액 + 꼬리표 — 공급가만 보여 주면 별도인지 포함인지 몰랐다(2026-10-24) */}
               <SubItem><SubK>{t('tx.sub.monthly', '월 청구액')}</SubK><SubV data-testid="tx-sub-monthly">{fmtMoney(subscription.charge?.total ?? subscription.monthly_fee)} <SubTag>({tBill(`tax.tag.${(subscription.charge?.tax ?? 0) > 0 ? 'included' : 'none'}`, { label: taxName })})</SubTag></SubV></SubItem>
               <SubItem><SubK>{t('tx.sub.day', '청구일')}</SubK><SubV>{subscription.billing_day ? t('tx.sub.dayVal', { defaultValue: '매월 {{d}}일', d: subscription.billing_day }) : '—'}</SubV></SubItem>
-              <SubItem><SubK>{t('tx.sub.next', '다음 청구 예정')}</SubK><SubV>{subscription.next_due_at ? formatDate(subscription.next_due_at) : '—'}</SubV></SubItem>
+              <SubItem><SubK>{t('tx.sub.next', '다음 청구 예정')}</SubK><SubV>{subscription.next_due_at ? formatDate(subscription.next_due_at) : '—'}{subscription.holiday_send_at && <HolidaySend at={subscription.holiday_send_at} />}</SubV></SubItem>
               <SubItem><SubK>{t('tx.sub.last', '최근 청구')}</SubK><SubV>{subscription.last_billed_at ? formatDate(subscription.last_billed_at) : t('tx.sub.none', '없음')}</SubV></SubItem>
             </SubGrid>
           ) : (

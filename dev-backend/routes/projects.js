@@ -2705,6 +2705,7 @@ router.get('/:id/transactions', authenticateToken, async (req, res, next) => {
         mode: project.auto_invoice_mode,  // 'auto'=자동 발행+발송 / 'draft_review'=초안+검토 후 수동 발행
         last_billed_at: project.last_auto_invoice_at || null,
         next_due_at: nextDue,
+        holiday_send_at: project.auto_invoice_enabled && project.auto_invoice_mode === 'auto' ? await require('../services/autoMailDefer').holidaySendAt(project.business_id, 'project_invoice', project.id, nextDue) : null,
         currency,
         vat_rate: monthlyRate, tax_mode: monthlyMode, charge: monthlyCharge,
       };

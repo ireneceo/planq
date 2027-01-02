@@ -106,6 +106,8 @@ async function runDailyTrialCron() {
         },
       });
       if (existing) continue;
+      // 공휴일이면 청구 만들기와 안내를 통째로 내일로(메일만 건너뛰면 내일은 «이미 있음» 이 되어 안내가 사라진다)
+      if (await require('./payHoliday').restsUnlessUrgent(biz.id, biz.trial_ends_at, now)) { stats.holiday_waited = (stats.holiday_waited || 0) + 1; continue; }
       // 통화는 판정 한 곳(옛 'KRW' 고정 — 해외 워크스페이스에 원화 청구서가 갔다). 달러인데 카드가 꺼져 있으면 낼 길이 없어 만들지 않는다.
       const bill = await require('./billingCurrency').resolveBilling(biz.id);
       if (bill.methods.length === 0) continue;
@@ -154,7 +156,9 @@ async function runDailyTrialCron() {
       if (r.recovered) { stats.recovered += 1; continue; }
       if (!r.changed) continue;
       stats.expired += 1;
-      await safeNotify(biz, 'expired');
+      // 플랜은 지금 바꾸고, 안내 메일만 공휴일이면 다음 날로
+      const waited = await require('./autoMailDefer').deferIfHoliday({ businessId: biz.id, kind: 'trial_expired', refId: biz.id, originalDate: now.toISOString().slice(0, 10), now });
+      if (!waited) await safeNotify(biz, 'expired');
       // 플랫폼 관리자에게 — 누가 체험 만료됐는지 운영 모니터링용
       try {
         const { notifyPlatformAdmins, APP_URL } = require('./platformNotify');
@@ -223,4 +227,4 @@ async function expireTrialToFree(businessId, { note = null } = {}) {
   }
 }
 
-module.exports = { trialMailText, runDailyTrialCron, expireTrialToFree, GRACE_DAYS, TRIAL_PRE_BILL_DAYS_BEFORE };
+module.exports = { trialMailText, safeNotify, runDailyTrialCron, expireTrialToFree, GRACE_DAYS, TRIAL_PRE_BILL_DAYS_BEFORE };

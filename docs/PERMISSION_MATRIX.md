@@ -259,6 +259,7 @@ async function canFinancialAction(user, businessId, projectId) {
 | 월간/분기/연간 경영 보고서 | ● | ● | - | - | - |
 | 고정비 (overhead_items) CRUD | ● | ● | - | - | - |
 | 직접비 (project_expenses) CRUD | ● | ● | ● | ● | - |
+| 자동 결제 메일 — 켜기·일정·글 고치기(워크스페이스) — **admin 도 ●** (2027-01-02 D171, `/api/auto-mail`). 고객별·청구서별 켬/끔·이번만 빼기는 qbill 쓰기 권한(수동 독촉과 같음) | ● | ● | - | - | - |
 
 > 직접비는 프로젝트 원가 기록이라 member·PM 도 등록 가능 (증빙). 조회도 동일.
 

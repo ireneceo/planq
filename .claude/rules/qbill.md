@@ -126,3 +126,15 @@ paths:
 - 증빙 의향(`receipt_type`)을 저장하는 새 문은 `storableReceiptType` 을 거친다(화면 값을 믿지 않는다).
 - 나라를 바꾸면 지난 청구서 판정까지 바뀐다 — `receiptCountryChange.changeBlock`(홈택스 파일에 담긴 건 409 · 빠지고 오르는 건수 확인) 없이 저장하지 않는다.
 - 고치면 `node scripts/check-receipt-country.js` · `node scripts/check-hometax-bulk.js`.
+
+## 자동 결제 메일 — 공휴일 쉬기·자동 독촉·글 고치기 (2027-01-02 · `docs/PAYMENT_AUTO_MAIL_DESIGN.md` · D171)
+- **쉬는 날 판정은 `services/payHoliday` 한 곳** — 공휴일만(주말 아님). 고객·워크스페이스에 저절로 나가는 새 결제 메일을 만들면 `deferIfHoliday`(줄로 미룸) 또는 `restsUnlessUrgent`(내일 cron 이 다시 봄) 중 하나를 거친다. 하루 안에 끝나는 안내와 사람이 누른 발송은 미루지 않는다. 회차·멱등키·마감일은 원래 날짜로 만든다.
+- **독촉을 보내는 문은 `services/invoiceReminderSend.deliverReminder` 하나**(수동·자동 공통 — 금액은 `overdueAmount`, 글은 `autoMailCopy`, 기록은 청구서 meta + `dunning_sends`). `invoices.meta` 는 행을 잠그는 `changeMeta` 로만 고친다(통째로 덮으면 동시에 쓴 기록이 사라진다).
+- **멈춤 조건은 `autoDunningRules.blockOf` 한 곳**(결제·부분 입금·입금 알림·통장 대조 후보·카드 결제 중·고객 답장·주소 없음). 조건을 줄이거나 바꾸는 것은 Fable. 확인하지 못하면 보내지 않는다.
+- 자동이 맡은 청구서는 연체 cron 이 «독촉할까요» 를 묻지 않는다(`willHandle`) — 멈췄거나 실패하면 다시 묻는다.
+- **결제 완료를 취소하는 문은 `autoDunning.stopAfterUnpaid` 를 같은 트랜잭션에서 부른다** — 그 청구서만 «끄기». 빠지면 이미 낸 고객에게 독촉이 저절로 되살아난다(Fable 1차 FAIL).
+- 켜는 문 셋(워크스페이스·고객·청구서)은 모두 `confirmed` 없으면 409 `confirm_required`. 끄기는 묻지 않는다.
+- **고친 글은 제목·큰 줄·본문·맺음말뿐** — 금액·기한·번호·버튼은 메일 틀이 그려 지울 수 없다. 고객에게 나가는 자동 메일을 새로 만들면 `autoMailList` 목록에 한 줄 더한다.
+- 독촉 글에 «연체»·«N일 경과»·빨간색을 쓰지 않는다(Irene 01-01).
+- 설정 칸은 대표·관리자 — 관리자에게는 청구 설정 화면에 «자동 메일» 칸만 보인다(계좌·카드·세금은 대표 고정). 멤버는 전날 알림이 여는 `/bills?tab=invoices&reminders=1` 에서 뺀다.
+- 검사 `node dev-backend/scripts/checks/auto-dunning.js`(`--mutate=block` 은 빨강이어야 함) · `checks/planq-holiday-notice.js` · `check-mail-lang.js` · `--suite automail`(3폭).

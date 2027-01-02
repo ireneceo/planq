@@ -239,6 +239,7 @@ const EmailThreadParticipant = require('./EmailThreadParticipant');
 const EmailDraft = require('./EmailDraft');
 const EmailFaqSuggestion = require('./EmailFaqSuggestion'); // Q Mail M4
 const EmailAccountFolder = require('./EmailAccountFolder'); // 업체 보낸편지함·스팸함 커서 (2026-10-07)
+const AutoMail = require('./AutoMail'); // 자동 결제 메일 — 공휴일 미루기·자동 독촉·문구 (2027-01-02)
 const MailAutoAck = require('./MailAutoAck'); // 받은 메일 «접수 확인» 자동 회신 장부 (2026-12-11)
 const DailyBriefSend = require('./DailyBriefSend'); // 매일 아침 요약 알림 장부 (2026-12-14)
 const OnboardingEvent = require('./OnboardingEvent'); // 첫날 기록 (2026-12-29)
@@ -974,6 +975,7 @@ module.exports = {
   EmailFaqSuggestion,
   EmailAccountFolder,
   MailAutoAck,
+  ...AutoMail,
   DailyBriefSend,
   WorkCheckSnapshot, OnboardingEvent, ImportJob, ImportItem, TaskSource, TaskPendingAssign,
   // Q docs

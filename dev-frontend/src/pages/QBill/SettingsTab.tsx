@@ -14,6 +14,7 @@ import PlanQSelect, { type PlanQSelectOption } from '../../components/Common/Pla
 import { TaxRateInput, TaxModeSelect } from './TaxFields';
 import { Switch, Knob } from './InvoiceLinesEditor';
 import { isTaxEnabled, type TaxMode } from '../../utils/taxCalc';
+import AutoMailSection from './autoMail/AutoMailSection';
 import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 // 통화: 한국 계좌 1개로 외화 송금받으면 은행에서 자동 KRW 환전. 견적/청구서는 해당 통화로 표기.
@@ -144,6 +145,9 @@ export default function SettingsTab({ inWorkspaceSettings = false }: SettingsTab
   if (!info.tax_id) issuerMissing.push(t('settings.issuer.taxId') as string);
   if (!info.representative) issuerMissing.push(t('settings.issuer.representative') as string);
   if (!info.address) issuerMissing.push(t('settings.issuer.address') as string);
+
+  // 관리자(admin)에게는 «자동 메일» 만 — 계좌·카드·세금은 대표 고정(docs/PERMISSION_MATRIX.md)
+  if (user?.business_role === 'admin' && businessId) return <Wrap><AutoMailSection businessId={businessId} /></Wrap>;
 
   return (
     <Wrap>
@@ -531,6 +535,7 @@ export default function SettingsTab({ inWorkspaceSettings = false }: SettingsTab
           </EditField>
         </EditGrid>
       </Section>
+      {canManageMoney && businessId && <AutoMailSection businessId={businessId} />}
     </Wrap>
   );
 }

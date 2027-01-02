@@ -777,6 +777,7 @@ app.use('/api/invoices', require('./routes/invoice_receipt_settings')); // 꼬�
 app.use('/api/invoices', require('./routes/invoice_exports'));       // /exports/… 만(회계용 엑셀·홈택스 일괄발급 파일) — invoices.js 보다 먼저
 app.use('/api/invoices', require('./routes/invoice_bank_match'));    // /bank-match/… 만(통장 입금 대조) — invoices.js 보다 먼저
 app.use('/api/invoices', require('./routes/invoices'));
+app.use('/api/auto-mail', require('./routes/auto_mail'));   // 자동 결제 메일 설정·문구·자동 독촉 (docs/PAYMENT_AUTO_MAIL_DESIGN.md)
 app.use('/api/expenses', require('./routes/expenses'));              // 비용·고정비·매입 가져오기(대표 전용)
 app.use('/api/client-subscriptions', require('./routes/client_subscriptions'));
 app.use('/api/docs', require('./routes/docs'));
@@ -1129,6 +1130,8 @@ require('./services/mindWeather/cityWeather').initCityWeatherCron();
 
 // SNS 자동 발송 cron (2분 단위) — .env SOCIAL_PUBLISH_ENABLED=1 일 때만 건다. 채널별 «자동 발송 준비됨» 이 켜진 계정만 집는다.
 require('./services/social/socialSender').initSocialSendCron();
+// 자동 결제 메일 — 공휴일에 미룬 발행 · 자동 독촉(전날 알림·발송). 10분마다 (docs/PAYMENT_AUTO_MAIL_DESIGN.md)
+require('./services/autoMailCron').initAutoMailCron(io);
 // 월요일 09:00(한국) 상담·가입 깔때기 요약 → 플랫폼 관리자
 require('./services/funnelWeeklyCron').initFunnelWeeklyCron();
 }   // if (CRON_ENABLED)

@@ -3,7 +3,9 @@
 // 정책 (2026-07-11, Irene 확정):
 //   결제 마킹이 수동이라 "고객은 입금했는데 아직 마킹 안 된" 상태가 정상적으로 존재한다.
 //   그 상태에서 시스템이 스스로 독촉 메일을 보내면 이미 낸 고객을 재촉하는 사고가 난다.
-//   → 고객에게 나가는 것(독촉 메일)은 전부 사람이 청구서에서 "결제 독촉 보내기"를 눌렀을 때만.
+//   → 고객에게 나가는 것(독촉 메일)은 사람이 "결제 독촉 보내기"를 눌렀을 때만 — 이 cron 은 지금도 그렇다.
+//     2027-01-01 Irene: 워크스페이스가 «자동 독촉» 을 켜면 services/autoDunning 이 전날 알리고 다시 확인한 뒤 보낸다(기본 꺼짐).
+//     그쪽이 맡고 있는 청구서는 여기서 묻지 않는다(willHandle). 멈췄거나 실패한 것은 여기서 다시 묻는다.
 //   → cron 은 담당자에게 "마감 지났습니다. 독촉 보낼까요?" 알림만 보낸다.
 //   (옛 동작: 마감 다음날 자동 독촉 메일 + 유예 도달 시 project.paused_at 자동 설정 + "정지되었습니다"
 //    고객 메일. 자동 정지도 제거 — 결제 마킹이 수동이라 "입금했는데 마킹 전" 고객의 프로젝트를
@@ -58,11 +60,9 @@ async function clearStaleOverdue(invoice, installments, today) {
   const next = openStatusOf(invoice, installments, today);
   // 풀어서 가는 곳은 «보냄·부분 결제» 뿐 — 완납(paid)은 결제 표시(원장·감사)만 만든다
   if (!['sent', 'partially_paid'].includes(next) || next === invoice.status) return null;
-  const meta = (invoice.meta && typeof invoice.meta === 'object') ? { ...invoice.meta } : {};
-  delete meta.last_overdue_notify_at;
-  delete meta.overdue_notify_count;
   const prev = invoice.status;
-  await invoice.update({ status: next, meta });
+  await require('./invoiceReminderSend').changeMeta(invoice.id, (m) => { delete m.last_overdue_notify_at; delete m.overdue_notify_count; }, { status: next });
+  invoice.set({ status: next });
   const { recordInvoiceStatusChange, updateInvoiceChatCards } = require('./invoicePayments');
   await recordInvoiceStatusChange(invoice, prev, next, null, 'overdue cron — not past due');
   await updateInvoiceChatCards(invoice.id, { status: next });
@@ -107,6 +107,8 @@ async function handleOverdueInvoice(invoice, today = new Date(), ioApp = null) {
     return { invoice_id: invoice.id, skipped: 'recently_asked', days_overdue: daysOverdue };
   }
 
+  if (await require('./autoDunning').willHandle(invoice.id, today)) return { invoice_id: invoice.id, skipped: 'auto_dunning', days_overdue: daysOverdue };
+
   const { userIds, business, workspaceName } = await resolveBillingRecipients(invoice);
   if (!business) return { invoice_id: invoice.id, skipped: 'business_not_found' };
   if (userIds.length === 0) return { invoice_id: invoice.id, skipped: 'no_recipient' };
@@ -149,9 +151,10 @@ async function handleOverdueInvoice(invoice, today = new Date(), ioApp = null) {
     ioApp,
   });
 
-  meta.last_overdue_notify_at = today.toISOString();
-  meta.overdue_notify_count = (Number(meta.overdue_notify_count) || 0) + 1;
-  await invoice.update({ meta });
+  await require('./invoiceReminderSend').changeMeta(invoice.id, (m) => {
+    m.last_overdue_notify_at = today.toISOString();
+    m.overdue_notify_count = (Number(m.overdue_notify_count) || 0) + 1;
+  });
 
   return {
     invoice_id: invoice.id,

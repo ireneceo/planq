@@ -998,7 +998,7 @@ export default function WorkspaceSettingsPage() {
       {error && <ErrorBanner>{error}</ErrorBanner>}
       {/* mail-accounts 탭은 멤버도 개인 메일을 관리할 수 있어 admin 안내 배너 숨김 */}
       {/* 근태 관리·활동 기록은 owner/admin 이 관리한다(서버 isManager) — admin 에게 «관리자만» 배너를 띄우면 거짓이다(#424). */}
-      {!isAdmin && tab !== 'mail-accounts' && tab !== 'cue' && tab !== 'cue-agent' && !(isWsAdmin && (tab === 'attendance' || tab === 'activity' || tab === 'signatures' || tab === 'permissions'))
+      {!isAdmin && tab !== 'mail-accounts' && tab !== 'cue' && tab !== 'cue-agent' && !(isWsAdmin && (tab === 'attendance' || tab === 'activity' || tab === 'signatures' || tab === 'permissions' || tab === 'billing'))
         && <InfoBanner>{t('messages.adminRequired')}</InfoBanner>}
 
       {/* 탭 UI 완전 제거 — 사이드바 설정 Secondary 에서 직접 섹션 접근.

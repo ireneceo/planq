@@ -15,7 +15,7 @@ const SECRET_TEMPLATES = ['login_code', 'password_reset', 'signup_verify', 'emai
   'account_recovery_code', 'security_recovery'];
 // 코드·로그인 링크가 없는 종류(초대·공유·서명 요청은 «받는 메일함이 보는 것» 이 원래 뜻이다). 뒤가 바뀌는 이름은 `앞부분*`.
 const OPEN_TEMPLATES = ['login_code_claim', 'security_changed', 'security_recovery_ask', 'invite', 'post_share', 'entity_share', 'signature_request', 'guest_reply_notify', 'guest_link_send', 'guest_booking_*',
-  'event_*', 'workspace_inquiry_ack', 'survey_invite', 'invoice', 'payment_reminder', 'receipt_issued', 'receipt_correction', '*_request', 'plan_renewal_*', 'plan_request',
+  'event_*', 'workspace_inquiry_ack', 'survey_invite', 'invoice', 'payment_reminder', 'auto_mail_test', 'receipt_issued', 'receipt_correction', '*_request', 'plan_renewal_*', 'plan_request',
   'trial_refund_done', 'inquiry_received', 'inquiry_reply', 'diagnosis_result', 'notify:*', 'unread_escalation', 'policy_notice_2026_10', 'terms_notice_*', 'client_notice', 'welcome_back', 'start_call_*'];
 
 const MARK = 'x-planq-redacted';   // triage_headers 안의 표시: 'verified' | 'unverified' | 'partial'

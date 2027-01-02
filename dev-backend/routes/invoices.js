@@ -24,7 +24,7 @@ const { requireMenu } = require('../middleware/menu_permission');
 // 회차 결제 확정(단일 착지점) + 상태 전이 history + 채팅 카드 동기 — 서비스로 이관(Stripe webhook 공용).
 //   호출부는 아래 이름 그대로 사용(무변경). 정의는 services/invoicePayments.js.
 const { markInstallmentPaid, markInvoicePaid, recordInvoiceStatusChange, updateInvoiceChatCards } = require('../services/invoicePayments');
-const { openStatusOf, overdueDueDate, nextDueDate, overdueAmount } = require('../services/invoiceOverdue');
+const { openStatusOf, overdueDueDate, nextDueDate } = require('../services/invoiceOverdue');
 const { invoiceForViewer } = require('../services/invoiceClientView');
 const { attachWorkspaceScope, invoiceListWhere, canAccessInvoice, isMemberOrAbove } = require('../middleware/access_scope');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
@@ -1623,56 +1623,25 @@ router.post('/:businessId/:id/send-reminder', authenticateToken, reminderLimiter
       }
     }
 
-    // share_token 보장 (없으면 발급)
-    let shareToken = invoice.share_token;
-    if (!shareToken) {
-      shareToken = require('crypto').randomBytes(32).toString('hex');
+    // 자동 독촉이 바로 지금 나가는 중이면 겹치지 않게 막는다
+    if (await require('../models').DunningSend.count({ where: { invoice_id: invoice.id, status: 'sending' } })) {
+      return res.status(429).json({ success: false, message: 'reminder_cooldown', retry_after_minutes: 5 });
     }
 
-    const business = await Business.findByPk(businessId);
-    const wsSender = require('../services/workspaceSender').workspaceSender(business);
-    // 기한·금액은 연체 판정과 같은 곳(services/invoiceOverdue) — 분할이면 회차 기준.
-    //   옛 줄은 청구서 전체 기한·총액을 적어, 선금을 낸 분할 청구서에도 «총액 · N일 지남» 이 나갔다(2026-12-19).
-    const remInsts = invoice.installment_mode === 'split'
-      ? await InvoiceInstallment.findAll({ where: { invoice_id: invoice.id }, order: [['installment_no', 'ASC']] })
-      : [];
-    const overdueOn = overdueDueDate(invoice, remInsts);
-    const remDue = overdueOn || nextDueDate(invoice, remInsts) || (remInsts.length ? null : invoice.due_date);
-    const daysOverdue = overdueOn
-      ? Math.max(0, Math.floor((Date.now() - new Date(`${overdueOn}T00:00:00Z`).getTime()) / 86400000))
-      : 0;
-    const remAmount = overdueAmount(invoice, remInsts);
-    const remAmountIsTotal = Math.abs(remAmount - Number(invoice.grand_total || 0)) < 0.005;
-    const shareUrl = `${appUrl()}/public/invoices/${shareToken}`;
-    const customMsg = req.body?.message ? String(req.body.message).slice(0, 1000) : '';
-
-    const { sendPaymentReminderEmail } = require('../services/emailService');
-    // #274 — 독촉 메일이야말로 입금자명 코드가 필요하다(Fable 재게이트 지적).
-    //   이 라우트는 client 를 이미 로드해 두므로 폴백 불요.
-    const sent = await sendPaymentReminderEmail({
-      lang: await require('../services/invoiceLang').invoiceLangOf(invoice),
-      // ★ 2026-12-03 고침 — 옛 줄 `invoice.Client || client` 의 client 가 어디에도 없어 독촉이 늘 500(ReferenceError)이었다
-      payerCode: payerCodeOf(invoice, await Client.findOne({ where: { id: invoice.client_id, business_id: businessId } })),
-      to: recipient,
-      cc: targets.cc,
-      invoiceNumber: invoice.invoice_number,
-      title: invoice.title,
-      total: remAmountIsTotal ? invoice.grand_total : remAmount,
-      amountKind: remAmountIsTotal ? 'total' : 'due',
-      currency: invoice.currency || 'KRW',
-      dueDate: remDue,
-      daysOverdue,
-      ...wsSender,
-      message: customMsg,
-      shareUrl,
-      businessId,
-      invoiceId: invoice.id,
+    // 금액·기한·글·발송은 자동 독촉과 같은 함수(services/invoiceReminderSend)
+    const { deliverReminder, markReminder, installmentsOf } = require('../services/invoiceReminderSend');
+    const { sent, shareToken, daysOverdue } = await deliverReminder(invoice, {
+      targets, stage: (Number(meta.reminder_count) || 0) + 1, message: req.body?.message ? String(req.body.message).slice(0, 1000) : '',
     });
     if (sent.status !== 'sent') return errorResponse(res, 'email_send_failed', 502);
 
-    meta.last_reminder_at = new Date().toISOString();
-    meta.reminder_count = (Number(meta.reminder_count) || 0) + 1;
-    await invoice.update({ meta, share_token: shareToken });
+    const marked = await markReminder(invoice.id, { by: 'manual', shareToken });
+    Object.assign(meta, marked.meta);
+    // 장부에도 적는다 — 자동 독촉이 켜져 있으면 다음 차례가 그만큼 밀린다
+    const autoDunning = require('../services/autoDunning');
+    await autoDunning.recordSent(invoice, await installmentsOf(invoice), { actorUserId: req.user.id })
+      .then(() => autoDunning.replanInvoice(businessId, invoice.id))
+      .catch((e) => console.warn('[send-reminder ledger]', invoice.id, e.message));
 
     require('../services/auditService').logAudit(req, {
       action: 'invoice.send_reminder',
@@ -1696,15 +1665,13 @@ router.post('/:businessId/:id/overdue-notify', authenticateToken, checkBusinessA
     if (!invoice) return errorResponse(res, 'Invoice not found', 404);
 
     const enabled = req.body?.enabled !== false;
-    const meta = (invoice.meta && typeof invoice.meta === 'object') ? { ...invoice.meta } : {};
-    if (enabled) {
-      delete meta.overdue_notify_off;
-      // 다시 켜면 즉시 물어볼 수 있게 최근 알림 시각도 비운다.
-      delete meta.last_overdue_notify_at;
-    } else {
-      meta.overdue_notify_off = true;
-    }
-    await invoice.update({ meta });
+    await require('../services/invoiceReminderSend').changeMeta(invoice.id, (meta) => {
+      if (enabled) {
+        delete meta.overdue_notify_off;
+        // 다시 켜면 즉시 물어볼 수 있게 최근 알림 시각도 비운다.
+        delete meta.last_overdue_notify_at;
+      } else meta.overdue_notify_off = true;
+    });
 
     require('../services/auditService').logAudit(req, {
       action: 'invoice.overdue_notify',
@@ -1827,6 +1794,7 @@ router.post('/:businessId/:id/installments/:installId/unmark-paid', authenticate
     // 열린 상태는 services/invoiceOverdue 한 곳(남은 회차 기한이 지났으면 «연체», 아니면 부분 결제·보냄)
     const newStatus = paidSum >= totalSum ? 'paid' : openStatusOf({ ...invoice.get({ plain: true }), status: 'sent' }, all);
     await invoice.update({ paid_amount: paidSum, status: newStatus, paid_at: newStatus === 'paid' ? invoice.paid_at : null }, { transaction: t });
+    await require('../services/autoDunning').stopAfterUnpaid(invoice, req.user.id, t);
     await t.commit();
     // 사이클 N+21 — status history
     setImmediate(() => recordInvoiceStatusChange(invoice, prevStatus, newStatus, req.user.id, 'installment unmark-paid'));
@@ -1877,6 +1845,7 @@ router.post('/:businessId/:id/unmark-paid', authenticateToken, checkBusinessAcce
     // 기한이 이미 지났으면 «연체» 로 돌아간다(services/invoiceOverdue 한 곳 — cron 이 다음 날 바꾸던 것을 바로)
     const backTo = openStatusOf({ ...invoice.get({ plain: true }), status: 'sent', paid_amount: 0 }, []);
     await invoice.update({ status: backTo, paid_at: null, paid_amount: 0 }, { transaction: t });
+    await require('../services/autoDunning').stopAfterUnpaid(invoice, req.user.id, t);
     await t.commit();
 
     setImmediate(() => recordInvoiceStatusChange(invoice, prevStatus, backTo, req.user.id, 'invoice unmark-paid'));

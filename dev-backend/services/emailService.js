@@ -1274,22 +1274,13 @@ const INVOICE_MAIL_TEXT = {
   ko: {
     sentBy: (sender, ws) => `<b>${sender}</b>${ws ? ` · ${ws}` : ''} 님이 청구서를 보냈습니다.`,
     total: '총액',
-    amountDue: '결제할 금액',
     due: (d) => `결제 기한 ${d}`,
-    dueOver: (d, n) => `결제 기한 ${d} · ${n}일 경과`,
     payer: (code) => `입금자명(보내는 분 표시)에 <b style="font-family:ui-monospace,monospace;">${code}</b> 를 적어 주시면 확인이 빠릅니다.<br><span style="font-size:12px;color:#64748B;">은행에 따라 글자 수가 제한되어 짧게 만들었습니다. 번호만 그대로면 이름은 보내는 분 이름으로 바꿔 써도 됩니다.</span>`,
     willTax: '입금이 확인되면 세금계산서를 발행해 드립니다.',
     ctaInvoice: '청구서 보기 · 입금 안내',
     invTitle: (t) => `청구서 — ${t}`,
     invPre: (no, amt, d) => `청구서 ${no} — ${amt}${d ? `, 결제 기한 ${d}` : ''}`,
     invSubject: (no, t) => `청구서 — ${no} ${t}`,
-    remOverdue: '결제 기한이 지났습니다',
-    remHead: '결제 안내드립니다',
-    remIntro: (ws) => `${ws ? ws + ' 님이 ' : ''}아래 청구서의 결제를 안내드립니다.`,
-    ctaPay: '청구서 보기 · 입금하기',
-    remTitle: (t) => `결제 안내 — ${t}`,
-    remPre: (no, amt, n, d) => `청구서 ${no} — ${amt}${n > 0 ? `, ${n}일 연체` : d ? `, 결제 기한 ${d}` : ''}`,
-    remSubject: (over, no, t) => `${over ? '결제 기한 안내' : '결제 안내'} — ${no} ${t}`,
     rcptHead: (cash) => `${cash ? '현금영수증' : '세금계산서'}가 발행되었습니다`,
     rcptIntro: (cash, ws) => `요청하신 ${cash ? '현금영수증을' : '세금계산서를'} ${ws ? ws + '에서 ' : ''}발행했습니다. 등록하신 정보로 발행 완료되었습니다.`,
     rcptNo: (cash) => `${cash ? '현금영수증' : '세금계산서'} ${cash ? '승인번호' : '발행번호'}`,
@@ -1309,22 +1300,13 @@ const INVOICE_MAIL_TEXT = {
   en: {
     sentBy: (sender, ws) => `<b>${sender}</b>${ws ? ` · ${ws}` : ''} sent you an invoice.`,
     total: 'Total',
-    amountDue: 'Amount due',
     due: (d) => `Due ${d}`,
-    dueOver: (d, n) => `Due ${d} · ${n} day${n === 1 ? '' : 's'} overdue`,
     payer: (code) => `Please put <b style="font-family:ui-monospace,monospace;">${code}</b> in the transfer reference (sender name) so the payment can be matched quickly.<br><span style="font-size:12px;color:#64748B;">It is kept short because some banks limit the length. Keep the number; the name part can be your own.</span>`,
     willTax: 'A Korean tax invoice will be issued once your payment is confirmed.',
     ctaInvoice: 'View invoice · How to pay',
     invTitle: (t) => `Invoice — ${t}`,
     invPre: (no, amt, d) => `Invoice ${no} — ${amt}${d ? `, due ${d}` : ''}`,
     invSubject: (no, t) => `Invoice — ${no} ${t}`,
-    remOverdue: 'Your payment is overdue',
-    remHead: 'Payment reminder',
-    remIntro: (ws) => `${ws ? ws + ' is sending you' : 'Here is'} a payment reminder for the invoice below.`,
-    ctaPay: 'View invoice · Pay',
-    remTitle: (t) => `Payment reminder — ${t}`,
-    remPre: (no, amt, n, d) => `Invoice ${no} — ${amt}${n > 0 ? `, ${n} day${n === 1 ? '' : 's'} overdue` : d ? `, due ${d}` : ''}`,
-    remSubject: (over, no, t) => `${over ? 'Payment overdue' : 'Payment reminder'} — ${no} ${t}`,
     rcptHead: (cash) => `Your ${cash ? 'Korean cash receipt' : 'Korean tax invoice'} has been issued`,
     rcptIntro: (cash, ws) => `${ws ? ws + ' has' : 'We have'} issued the ${cash ? 'cash receipt' : 'tax invoice'} you requested, using the details you registered.`,
     rcptNo: (cash) => (cash ? 'Cash receipt approval no.' : 'Tax invoice no.'),
@@ -1344,14 +1326,14 @@ const INVOICE_MAIL_TEXT = {
 };
 function invoiceTotalStr(total, currency, L) { return require('./money').formatMoney(Number(total) || 0, currency || 'KRW', L); }
 
-function invoiceEmailHtml({ invoiceNumber, title, total, currency, dueDate, senderName, workspaceName, workspaceContact, message, shareUrl, payerCode, willIssueTax, lang }) {
+function invoiceEmailHtml({ invoiceNumber, title, total, currency, dueDate, senderName, workspaceName, workspaceContact, message, shareUrl, payerCode, willIssueTax, lang, copy }) {
   const L = mailLang(lang); const T = INVOICE_MAIL_TEXT[L];
   const totalStr = invoiceTotalStr(total, currency, L);
   const dueStr = dueDate ? String(dueDate).slice(0, 10) : '';
   const body = `
-    <div style="font-size:14px;color:#64748B;margin-bottom:6px;">
+    ${copy ? copyHead(copy) : `<div style="font-size:14px;color:#64748B;margin-bottom:6px;">
       ${T.sentBy(escapeHtml(senderName || ''), workspaceName ? escapeHtml(workspaceName) : '')}
-    </div>
+    </div>`}
     <div style="font-size:11px;font-weight:700;color:#64748B;letter-spacing:0.4px;font-family:ui-monospace,monospace;margin-top:12px;">${escapeHtml(invoiceNumber)}</div>
     <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;margin-top:4px;">${escapeHtml(title)}</div>
     <div style="margin-top:16px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:14px 16px;">
@@ -1364,9 +1346,9 @@ function invoiceEmailHtml({ invoiceNumber, title, total, currency, dueDate, send
     ${quoteBlock(message)}
     <div style="margin-top:20px;text-align:center;">
       ${ctaButton(shareUrl, T.ctaInvoice)}
-    </div>
+    </div>${copyTail(copy)}
     ${fallbackLink(shareUrl, L)}`;
-  return emailWrap({ title: T.invTitle(title), body, preheader: T.invPre(invoiceNumber, totalStr, dueStr), footerOptions: { workspaceName, workspaceContact }, lang: L });
+  return emailWrap({ title: copy ? copy.subject : T.invTitle(title), body, preheader: T.invPre(invoiceNumber, totalStr, dueStr), footerOptions: { workspaceName, workspaceContact }, lang: L });
 }
 
 // 청구서 메일의 참조(cc)는 **필수 인자**다 — 빠뜨린 새 발송 길이 조용히 참조 없이 나가지 않게 여기서 멈춘다
@@ -1392,12 +1374,14 @@ async function sendInvoiceEmail({ to, cc, invoiceNumber, title, total, currency,
   requireCc(cc, 'sendInvoiceEmail');
   if (!to) return { status: 'failed', error: 'no_recipient', cc: [], cc_dropped: [] };
   const L = mailLang(lang);
-  const subject = INVOICE_MAIL_TEXT[L].invSubject(invoiceNumber, title);
+  // 워크스페이스가 고친 글이 있으면 그 글로(설정 «자동 메일» · services/autoMailTemplates). 없으면 종전과 같은 메일
+  const copy = await customCopy('invoice', { businessId, invoiceId, L, title, number: invoiceNumber, company: workspaceName, amount: invoiceTotalStr(total, currency, L), due: dueDate });
+  const subject = copy ? copy.subject : INVOICE_MAIL_TEXT[L].invSubject(invoiceNumber, title);
   // 워크스페이스 회신처(mail_reply_to) 가 있으면 푸터에 "문의·회신" 으로 노출 — 보낸 주체의 기본 연락처
   const workspaceContact = contactOf(replyTo);
   return deliverEmail({
     to, cc, subject,
-    html: invoiceEmailHtml({ invoiceNumber, title, total, currency, dueDate, senderName, workspaceName, workspaceContact, message, shareUrl, payerCode, willIssueTax, lang: L }),
+    html: invoiceEmailHtml({ invoiceNumber, title, total, currency, dueDate, senderName, workspaceName, workspaceContact, message, shareUrl, payerCode, willIssueTax, lang: L, copy }),
     attachments, fromName, replyTo,
     // 워크스페이스·청구서를 로그에 남긴다 — 여태 비어 있어 «어느 워크스페이스의 청구서 메일인가» 를 못 셌다(Fable ④)
     template: 'invoice', relatedEntityType: 'invoice', relatedEntityId: invoiceId || null,
@@ -1407,61 +1391,26 @@ async function sendInvoiceEmail({ to, cc, invoiceNumber, title, total, currency,
 
 // 결제 독촉(리마인더) — 운영자가 미결제 청구서에 수동으로 발송. overdue_handler 자동 단계와 별개.
 // amountKind 'due' = 남은(연체) 회차 금액 — 분할 청구서에서 이미 낸 회차를 빼고 적는다(2026-12-19). 기본은 총액.
-function paymentReminderEmailHtml({ invoiceNumber, title, total, amountKind, currency, dueDate, daysOverdue, workspaceName, message, shareUrl, payerCode, workspaceContact, lang }) {
-  const L = mailLang(lang); const T = INVOICE_MAIL_TEXT[L];
-  const totalStr = invoiceTotalStr(total, currency, L);
-  const dueStr = dueDate ? String(dueDate).slice(0, 10) : '';
-  const overdue = Number(daysOverdue) > 0;
-  const headline = overdue ? T.remOverdue : T.remHead;
-  const dueLine = dueStr
-    ? (overdue
-      ? `<div style="font-size:12px;color:#B91C1C;margin-top:6px;font-weight:600;">${T.dueOver(dueStr, Number(daysOverdue))}</div>`
-      : `<div style="font-size:12px;color:#92400E;margin-top:6px;font-weight:500;">${T.due(dueStr)}</div>`)
-    : '';
-  const body = `
-    <div style="font-size:15px;font-weight:700;color:${overdue ? '#B91C1C' : '#0F172A'};margin-bottom:6px;">${headline}</div>
-    <div style="font-size:14px;color:#64748B;line-height:1.6;">${T.remIntro(workspaceName ? escapeHtml(workspaceName) : '')}</div>
-    <div style="font-size:11px;font-weight:700;color:#64748B;letter-spacing:0.4px;font-family:ui-monospace,monospace;margin-top:12px;">${escapeHtml(invoiceNumber)}</div>
-    <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;margin-top:4px;">${escapeHtml(title)}</div>
-    <div style="margin-top:16px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:14px 16px;">
-      <div style="font-size:11px;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;font-weight:700;">${amountKind === 'due' ? T.amountDue : T.total}</div>
-      <div style="font-size:24px;font-weight:800;color:#0F172A;letter-spacing:-0.3px;margin-top:2px;">${totalStr}</div>
-      ${dueLine}
-    </div>
-    ${payerCode ? `<div style="margin-top:10px;font-size:13px;color:#334155;line-height:1.6;">${T.payer(escapeHtml(payerCode))}</div>` : ''}
-    ${quoteBlock(message)}
-    <div style="margin-top:20px;text-align:center;">
-      ${ctaButton(shareUrl, T.ctaPay)}
-    </div>
-    ${fallbackLink(shareUrl, L)}`;
-  return emailWrap({ title: T.remTitle(title), body, preheader: T.remPre(invoiceNumber, totalStr, Number(daysOverdue) || 0, dueStr), footerOptions: { workspaceName, workspaceContact }, lang: L });
-}
-
-// 돌려주는 값: sendInvoiceEmail 과 같은 결과 객체
-async function sendPaymentReminderEmail({ to, cc, invoiceNumber, title, total, amountKind, currency, dueDate, daysOverdue, workspaceName, message, shareUrl, fromName, replyTo, businessId, invoiceId, payerCode, lang }) {
-  requireCc(cc, 'sendPaymentReminderEmail');
-  if (!to) return { status: 'failed', error: 'no_recipient', cc: [], cc_dropped: [] };
-  const overdue = Number(daysOverdue) > 0;
-  const L = mailLang(lang);
-  const subject = INVOICE_MAIL_TEXT[L].remSubject(overdue, invoiceNumber, title);
-  return deliverEmail({
-    to, cc, subject,
-    html: paymentReminderEmailHtml({ invoiceNumber, title, total, amountKind, currency, dueDate, daysOverdue, workspaceName, message, shareUrl, payerCode, workspaceContact: contactOf(replyTo), lang: L }),
-    fromName, replyTo,
-    template: 'payment_reminder', relatedEntityType: 'invoice', relatedEntityId: invoiceId,
-    businessId,
-  });
-}
+// 결제 안내(독촉) 메일은 services/invoiceReminderMail — 글은 services/autoMailCopy(다정한 문구 · 워크스페이스가 고칠 수 있음).
+const payerCodeLine = (code, L) => INVOICE_MAIL_TEXT[mailLang(L)].payer(escapeHtml(code));
+const deliverInvoiceMail = (opts) => deliverEmail(opts);   // 결과 객체가 필요한 청구 메일 모듈용
 
 // 증빙(세금계산서/현금영수증) 발행 완료 — 고객 통지. 발행자가 외부 발행 후 마킹하면 고객에게 자동 안내.
 //   고객 신뢰 루프 완성 (이전에는 공개 링크 재방문해야만 확인 가능했음).
-function receiptIssuedEmailHtml({ kind, invoiceNumber, title, receiptNo, issuedAt, workspaceName, shareUrl, workspaceContact, lang }) {
+// 워크스페이스가 고친 글 — 머리(큰 줄 + 본문)와 꼬리(맺음). 안 고친 곳은 부르지 않는다(기본 메일은 종전과 글자까지 같다).
+const copyPara = (s) => String(s || '').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
+  .map((p) => `<div style="font-size:14px;color:#475569;line-height:1.7;margin-top:10px;">${escapeHtml(p).replace(/\n/g, '<br>')}</div>`).join('');
+const copyHead = (c) => `<div style="font-size:16px;font-weight:700;color:#0F172A;line-height:1.5;">${escapeHtml(c.heading)}</div>${copyPara(c.intro)}`;
+const copyTail = (c) => (c ? copyPara(c.outro) : '');
+const customCopy = (kind, a) => require('./autoMailTemplates').resolvedCustom(kind, a);
+
+function receiptIssuedEmailHtml({ kind, invoiceNumber, title, receiptNo, issuedAt, workspaceName, shareUrl, workspaceContact, lang, copy }) {
   const L = mailLang(lang); const T = INVOICE_MAIL_TEXT[L];
   const isCash = kind === 'cash';
   const issuedStr = issuedAt ? require('../utils/datetime').dateStrInTz(issuedAt, 'Asia/Seoul') : '';   // 화면·홈택스 파일과 같은 한국 날짜
   const body = `
-    <div style="font-size:15px;font-weight:700;color:#0F172A;margin-bottom:6px;">${T.rcptHead(isCash)}</div>
-    <div style="font-size:14px;color:#64748B;line-height:1.6;">${T.rcptIntro(isCash, workspaceName ? escapeHtml(workspaceName) : '')}</div>
+    ${copy ? copyHead(copy) : `<div style="font-size:15px;font-weight:700;color:#0F172A;margin-bottom:6px;">${T.rcptHead(isCash)}</div>
+    <div style="font-size:14px;color:#64748B;line-height:1.6;">${T.rcptIntro(isCash, workspaceName ? escapeHtml(workspaceName) : '')}</div>`}
     <div style="font-size:11px;font-weight:700;color:#64748B;letter-spacing:0.4px;font-family:ui-monospace,monospace;margin-top:12px;">${escapeHtml(invoiceNumber)}</div>
     <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;margin-top:4px;">${escapeHtml(title)}</div>
     <div style="margin-top:16px;background:#F0FDFA;border:1px solid #99F6E4;border-radius:10px;padding:14px 16px;">
@@ -1470,16 +1419,17 @@ function receiptIssuedEmailHtml({ kind, invoiceNumber, title, receiptNo, issuedA
       ${issuedStr ? `<div style="font-size:12px;color:#0F766E;margin-top:6px;font-weight:500;">${T.issued(issuedStr)}</div>` : ''}
     </div>
     ${shareUrl ? `<div style="margin-top:20px;text-align:center;">${ctaButton(shareUrl, T.ctaReceipt)}</div>${fallbackLink(shareUrl, L)}` : ''}`;
-  return emailWrap({ title: T.rcptTitle(isCash, title), body, preheader: T.rcptPre(isCash, invoiceNumber, receiptNo), footerOptions: { workspaceName, workspaceContact }, lang: L });
+  return emailWrap({ title: copy ? copy.subject : T.rcptTitle(isCash, title), body: body + copyTail(copy), preheader: T.rcptPre(isCash, invoiceNumber, receiptNo), footerOptions: { workspaceName, workspaceContact }, lang: L });
 }
 
 async function sendReceiptIssuedEmail({ to, kind, invoiceNumber, title, receiptNo, issuedAt, workspaceName, shareUrl, fromName, replyTo, businessId, invoiceId, lang }) {
   if (!to) return false;
   const L = mailLang(lang);
-  const subject = INVOICE_MAIL_TEXT[L].rcptSubject(kind === 'cash', invoiceNumber, title);
+  const copy = await customCopy(kind === 'cash' ? 'receipt_cash' : 'receipt_tax', { businessId, invoiceId, L, title, number: invoiceNumber, company: workspaceName });
+  const subject = copy ? copy.subject : INVOICE_MAIL_TEXT[L].rcptSubject(kind === 'cash', invoiceNumber, title);
   return sendEmail({
     to, subject,
-    html: receiptIssuedEmailHtml({ kind, invoiceNumber, title, receiptNo, issuedAt, workspaceName, shareUrl, workspaceContact: contactOf(replyTo), lang: L }),
+    html: receiptIssuedEmailHtml({ kind, invoiceNumber, title, receiptNo, issuedAt, workspaceName, shareUrl, workspaceContact: contactOf(replyTo), lang: L, copy }),
     fromName, replyTo,
     template: 'receipt_issued', relatedEntityType: 'invoice', relatedEntityId: invoiceId,
     businessId,
@@ -1487,14 +1437,14 @@ async function sendReceiptIssuedEmail({ to, kind, invoiceNumber, title, receiptN
 }
 
 // 증빙 수정·취소 통지 (수정세금계산서 발행 / 현금영수증 취소) — 고객 통지.
-function receiptCorrectionEmailHtml({ kind, reason, invoiceNumber, title, correctedNo, writtenAt, workspaceName, shareUrl, customerNote, workspaceContact, lang }) {
+function receiptCorrectionEmailHtml({ kind, reason, invoiceNumber, title, correctedNo, writtenAt, workspaceName, shareUrl, customerNote, workspaceContact, lang, copy }) {
   const L = mailLang(lang); const T = INVOICE_MAIL_TEXT[L];
   const isCash = kind === 'cash';
   const isCancel = reason === 'cancel' || reason === 'duplicate';
   const dateStr = writtenAt ? String(writtenAt).slice(0, 10) : '';
   const body = `
-    <div style="font-size:15px;font-weight:700;color:#0F172A;margin-bottom:6px;">${T.corrHead(isCash, isCancel)}</div>
-    <div style="font-size:14px;color:#64748B;line-height:1.6;">${T.corrIntro(workspaceName ? escapeHtml(workspaceName) : '')}</div>
+    ${copy ? copyHead(copy) : `<div style="font-size:15px;font-weight:700;color:#0F172A;margin-bottom:6px;">${T.corrHead(isCash, isCancel)}</div>
+    <div style="font-size:14px;color:#64748B;line-height:1.6;">${T.corrIntro(workspaceName ? escapeHtml(workspaceName) : '')}</div>`}
     <div style="font-size:11px;font-weight:700;color:#64748B;letter-spacing:0.4px;font-family:ui-monospace,monospace;margin-top:12px;">${escapeHtml(invoiceNumber)}</div>
     <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;margin-top:4px;">${escapeHtml(title)}</div>
     <div style="margin-top:16px;background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;padding:14px 16px;">
@@ -1504,16 +1454,17 @@ function receiptCorrectionEmailHtml({ kind, reason, invoiceNumber, title, correc
     </div>
     ${customerNote ? quoteBlock(customerNote) : ''}
     ${shareUrl ? `<div style="margin-top:20px;text-align:center;">${ctaButton(shareUrl, T.ctaReceipt)}</div>${fallbackLink(shareUrl, L)}` : ''}`;
-  return emailWrap({ title: T.corrTitle(title), body, preheader: T.corrPre(invoiceNumber, correctedNo), footerOptions: { workspaceName, workspaceContact }, lang: L });
+  return emailWrap({ title: copy ? copy.subject : T.corrTitle(title), body: body + copyTail(copy), preheader: T.corrPre(invoiceNumber, correctedNo), footerOptions: { workspaceName, workspaceContact }, lang: L });
 }
 
 async function sendReceiptCorrectionEmail({ to, kind, reason, invoiceNumber, title, correctedNo, writtenAt, workspaceName, shareUrl, customerNote, fromName, replyTo, businessId, invoiceId, lang }) {
   if (!to) return false;
   const L = mailLang(lang);
-  const subject = INVOICE_MAIL_TEXT[L].corrSubject(kind === 'cash', invoiceNumber, title);
+  const copy = await customCopy(kind === 'cash' ? 'correction_cash' : (reason === 'cancel' || reason === 'duplicate' ? 'correction_cancel' : 'correction_tax'), { businessId, invoiceId, L, title, number: invoiceNumber, company: workspaceName });
+  const subject = copy ? copy.subject : INVOICE_MAIL_TEXT[L].corrSubject(kind === 'cash', invoiceNumber, title);
   return sendEmail({
     to, subject,
-    html: receiptCorrectionEmailHtml({ kind, reason, invoiceNumber, title, correctedNo, writtenAt, workspaceName, shareUrl, customerNote, workspaceContact: contactOf(replyTo), lang: L }),
+    html: receiptCorrectionEmailHtml({ kind, reason, invoiceNumber, title, correctedNo, writtenAt, workspaceName, shareUrl, customerNote, workspaceContact: contactOf(replyTo), lang: L, copy }),
     fromName, replyTo,
     template: 'receipt_correction', relatedEntityType: 'invoice', relatedEntityId: invoiceId,
     businessId,
@@ -2292,10 +2243,11 @@ module.exports = {
   MAIL_FONT_STACK, emailWrap, escapeHtml, mailLang,   // 따로 둔 메일 모듈(loginCodeMail)이 같은 껍데기를 쓴다
   sendEmail, getPlatform, emailSendingDisabled, mailSendingOff, systemFromAddress, isSingleAddress,
   deliverClientNotice, ctaButton,
+  quoteBlock, fallbackLink, contactOf, requireCc, payerCodeLine, deliverInvoiceMail, INVOICE_MAIL_TEXT,   // services/invoiceReminderMail
   sendEventInviteEmail,
   sendInviteEmail, normalizeInviteMessage, sendPostShareEmail, sendEntityShareEmail, buildSignatureRequestEmail, sendSignatureRequestEmail, sendSignatureOtpEmail,
   sendSurveyInviteEmail,
-  sendInvoiceEmail, sendPaymentReminderEmail, sendReceiptIssuedEmail, sendReceiptCorrectionEmail, sendVerificationCodeEmail,
+  sendInvoiceEmail, sendPaymentReminderEmail: (a) => require('./invoiceReminderMail').sendPaymentReminderEmail(a), sendReceiptIssuedEmail, sendReceiptCorrectionEmail, sendVerificationCodeEmail,
   sendUnreadNotificationEmail,
   resolveRecipientLang, sendGuestVerifyCodeEmail, sendGuestReplyNotifyEmail, sendGuestBookingEmail, sendGuestLinkEmail,
   sendWorkspaceInquiryAckEmail,
@@ -2315,5 +2267,5 @@ module.exports = {
   getLogoAttachment,        // #370 — 수신 첨부가 '우리 로고인지' 판정할 때 바이트 수 원천으로 쓴다
   LOGO_CID,
   // 회귀 검사용(scripts/check-mail-lang.js) — 본문 HTML 만 만든다, 보내지 않는다
-  _mailLangTest: { mailLang, billingInstructionEmailHtml, passwordResetEmailHtml, signupVerifyEmailHtml, verificationCodeEmailHtml, inviteEmailHtml, unreadNotificationEmailHtml, notificationEmailHtml, invoiceEmailHtml, paymentReminderEmailHtml, receiptIssuedEmailHtml, receiptCorrectionEmailHtml },
+  _mailLangTest: { mailLang, billingInstructionEmailHtml, passwordResetEmailHtml, signupVerifyEmailHtml, verificationCodeEmailHtml, inviteEmailHtml, unreadNotificationEmailHtml, notificationEmailHtml, invoiceEmailHtml, paymentReminderEmailHtml: (a) => require('./invoiceReminderMail').paymentReminderEmailHtml(a), receiptIssuedEmailHtml, receiptCorrectionEmailHtml },
 };

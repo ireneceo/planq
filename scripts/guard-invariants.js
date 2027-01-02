@@ -752,7 +752,8 @@ function checkAppUrl() {
 }
 
 function checkMailSender() {
-  const src = read(`${ROOT}/dev-backend/services/emailService.js`);
+  // 결제 안내(독촉) 메일은 2027-01-02 에 invoiceReminderMail 로 나갔다 — 같은 규칙으로 같이 잰다
+  const src = ['emailService', 'invoiceReminderMail'].map((f) => read(`${ROOT}/dev-backend/services/${f}.js`)).join('\n');
   const bad = [];
   // 함수 단위로 자른다 — 최상위 «(async) function 이름(» 부터 다음 것까지
   const body = {};
