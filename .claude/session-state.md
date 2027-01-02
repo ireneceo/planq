@@ -1,3 +1,7 @@
+### ✅ 작은 일 2건 — Cue 영어 질문은 영어로 · 시험 데이터 청소 빨강 (방 3363f6f0 · 2027-01-02 · [Opus] · Fable 안 씀: 기계로 갈림) · 운영 반영: 다음 배포 때(DB 변경 없음)
+- Cue(df97a3076): 질문 언어 판정은 `cueOutputGuard.langOf` 한 곳(따옴표·주소·파일 이름 빼고 문장만) · 영어 답 지시는 질문 바로 앞(`routes/cue.js` splice — 파일 글 뒤). «Show 이디자 tasks» 처럼 아주 짧은 말은 일부러 한국어로 둠 — 규칙을 더 늘리지 않는다. 회귀 `node dev-backend/scripts/check-cue-output-guard.js`
+- 청소(f7be64e22): `lib/purge-fixture.js` `purgeResult`·`seedBlocker` — 새 카나리도 손 목록 대신 이것. 개발 DB 의 whn·macsw·onb·apn 시험 것 계정 351·워크스페이스 37 치움(로그인 감사 행 420 은 남김)
+
 ### ✅ 메일 한국 중계 끝냄 — 운영·개발에서 설정 삭제 (방 7178154b · 2027-01-02 · [Opus] · Irene 승인 2027-01-01) · 운영 반영: 끝남(.env + 재시작)
 - 운영 계정 11개는 이미 전부 direct(gmate #10 은 12-03 에 직접으로 돌아옴) → 운영 DB 쓰기 0. 개발 시험 계정 #647 만 relay → direct.
 - 운영·개발 .env MAIL_RELAY_URL 줄 삭제(백업 `.env.bak-relay-off-20270102`) → 재시작 → health 200 · 운영 IDLE 11/11 · 수신 11/11 오류 0 · 중계 서버에 붙은 연결 0.
