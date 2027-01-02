@@ -73,15 +73,33 @@ function knownNames() {
   return known;
 }
 
-const hasHangul = (s) => /[가-힣]/.test(String(s || ''));
-/** 질문의 언어 — 한글이 없고 영어 낱말이 있으면 영어(cueHelpHints.englishAnswerMessages 와 같은 기준) */
-const langOf = (s) => (!hasHangul(s) && /[A-Za-z]{3,}/.test(String(s || '')) ? 'en' : 'ko');
+/* ── 질문의 언어 — 판정은 여기 하나(영어 답 지시 cueHelpHints · 이름표 · 서버가 쓰는 문장이 다 이것을 쓴다) ──
+ *   2027-01-02: «Turn the attached file «홈페이지 계약서.pdf» …» 처럼 한글 이름이 섞인 영어 질문에 한국어가 섞였다.
+ *   따옴표·주소·파일 이름은 빼고 질문 문장만 본다. 가를 수 없게 짧은 말(«Show 이디자 tasks»·«Create 버튼 문구»)은 ko 로 둔다. */
+const FILE_EXTS = 'pdf|docx?|xlsx?|pptx?|hwpx?|txt|md|csv|tsv|json|ya?ml|xml|html?|css|sql|log|zip|png|jpe?g|gif|webp|svg|mp[34]|m4a|wav|mov|jsx?|tsx?|py|rb|go|java|sh|php';
+const QUOTED_RE = /```[\s\S]*?```|`[^`\n]*`|«[^»]*»|“[^”]*”|‘[^’]*’|「[^」]*」|『[^』]*』|"[^"\n]*"|(?<![A-Za-z가-힣0-9])'[^'\n]*'(?![A-Za-z])/g;
+const LINK_RE = /https?:\/\/\S+|\S+@\S+\.\S+/g;
+const FILE_NAME_RE = new RegExp(`[^\\s"«»()]+\\.(?:${FILE_EXTS})(?![A-Za-z0-9])`, 'gi');
+const EN_FUNC_RE = /^(?:the|a|an|to|is|are|was|were|be|what|who|when|where|which|why|how|please|this|that|these|those|my|me|i|we|our|you|your|it|in|on|at|for|from|of|and|or|with|by|about|into|can|could|would|should|do|does|did|don|doesn|didn|isn|has|have|not|if|any|all|there)$/i;
+const EN_START_RE = /^(?:what|who|when|where|which|why|how|please|can|could|would|is|are|do|does|did|show|tell|find|assign|create|make|add|send|summari[sz]e|draft|write|turn|translate|ask|move|schedule|list|give|explain|remind|check|convert|attach|reply)$/i;
+// ★ «나·지·이·은·가·해» 는 넣지 않는다 — 사람 이름 끝 글자다(«Assign it to 김유나»)
+const KO_END_RE = /(?:줘|주라|세요|까|[가-힣]요|뭐야|이야|거야|니다|한다|된다|있어|없어|했어|됐어|알려|어때|맞아|답해|는|을|를|좀|뭐)[\s.?!~…)]*$/;
+function langOf(text) {
+  const raw = String(text || '');
+  const bare = raw.replace(QUOTED_RE, ' ').replace(LINK_RE, ' ').replace(FILE_NAME_RE, ' ');
+  const s = /[A-Za-z가-힣]/.test(bare) ? bare : raw;   // 파일 이름만 친 경우
+  if (!/[가-힣]/.test(s)) return /[A-Za-z]{3,}/.test(s) ? 'en' : 'ko';
+  if (KO_END_RE.test(s)) return 'ko';
+  const en = (s.match(/[A-Za-z]+(?:['’][A-Za-z]+)?/g) || []).map((w) => w.split(/['’]/)[0]);
+  const score = en.filter((w) => EN_FUNC_RE.test(w)).length + (/^\s*[A-Za-z]/.test(s) && EN_START_RE.test(en[0]) ? 1 : 0);
+  return score >= 2 && en.length > (s.match(/[가-힣]+/g) || []).length ? 'en' : 'ko';
+}
 function toolLabel(name, lang = 'ko') {
   return (LABELS[name] || ANY_TOOL)[lang === 'en' ? 1 : 0];
 }
 
 const IDENT_RE = /[A-Za-z][A-Za-z0-9]*(?:\\?_[A-Za-z0-9]+)+/g;
-const FILE_EXT_RE = /^\.(?:pdf|docx?|xlsx?|pptx?|hwpx?|txt|md|csv|tsv|json|ya?ml|xml|html?|css|sql|log|zip|png|jpe?g|gif|webp|svg|mp[34]|m4a|wav|mov|jsx?|tsx?|py|rb|go|java|sh|php)(?![A-Za-z0-9])/i;
+const FILE_EXT_RE = new RegExp(`^\\.(?:${FILE_EXTS})(?![A-Za-z0-9])`, 'i');
 const CODE_ASK_RE = /코드|함수|스크립트|쿼리|스키마|정규식|\b(?:code|function|script|sql|query|schema|api|json|python|javascript|typescript|regex)\b/i;
 const tokensOf = (s) => (String(s || '').match(IDENT_RE) || []).map((x) => x.replace(/\\/g, '').toLowerCase());
 

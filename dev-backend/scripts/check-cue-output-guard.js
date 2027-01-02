@@ -76,6 +76,23 @@ for (const [q, a] of KEEP) {
   ok('읽은 파일에 있던 이름은 유지', g2.clean('assign_task 예요') === 'assign_task 예요');
 }
 
+// 질문의 언어 — 한글 파일·사람 이름이 섞인 영어는 영어, 영어 낱말이 섞인 한국어는 한국어(2027-01-02)
+const REPORTED = 'Turn the attached file «홈페이지 유지보수 계약서_스캔.pdf» in this email into a document I can get signed.';
+const LANGS = {
+  en: [REPORTED, 'What is 박개발 working on this week?', 'Assign it to 김유나', 'Assign this task to 김지은', 'Summarize 홈페이지 유지보수 계약서.pdf for me please', 'Translate «안녕하세요» into English',
+    'Who is the owner of the 홈페이지 리뉴얼 project?', 'Please send the 견적서 to 최고객 by Friday', "Don't move 이디자's tasks to the next week", 'What are my tasks today?', 'Is there any mail from 브랜드 파트너스?',
+    'Create a task for 박개발 to review the contract', 'Summarize "3분기 보고서" please'],
+  ko: ['SQL 쿼리 짜줘', '«Turn this file into a document» 번역해줘', 'What is the plan 이 문장 번역해줘', 'API 연동은 어떻게 해?', 'PlanQ 에서 Google Calendar 연결하는 법 알려줘', 'Create 버튼 문구', 'report_final.pdf 요약해줘',
+    '이번 주 할 일 뭐야', 'Website renewal project 진행 상황 어때', '계약서.pdf', 'Notion 에서 옮기는 방법', 'the 와 a 의 차이', '12', '',
+    'Show 이디자 tasks', 'Find 견적서'],   // 마지막 둘은 너무 짧아 «Create 버튼 문구» 와 가를 수 없다 — ko 로 둔다
+};
+const { englishAnswerMessages } = require('../services/cueHelpHints');
+for (const [want, list] of Object.entries(LANGS)) for (const q of list) {
+  ok(`언어 ${want}: ${q}`, G.langOf(q) === want, G.langOf(q));
+  ok(`영어 답 지시 = 같은 판정: ${q}`, englishAnswerMessages(q).length === (want === 'en' ? 1 : 0));
+}
+ok('영어 질문이면 이름표도 영어', G.cleanText('I can use convert_file_to_document here.', REPORTED).includes('Turn a file into a document'));
+
 // 저장된 지난 답 · 다음 턴 문맥
 ok('지난 답', !H.serializeTurn({ id: 1, q: '문서로', a: 'convert_file_to_document 로 안 돼요', created_at: new Date() }).a.includes('convert_file'));
 const ha = P.historyAnswer({ q: '업무 만들어', a: 'create_task 카드예요', actions: [{ tool: 'create_task', entity_type: 'task', entity_id: 12, title: 'A' }] });

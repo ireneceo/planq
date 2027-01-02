@@ -358,10 +358,10 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
     const messages = cueFiles.withFileMessages([
       { role: 'system', content: systemPrompt + cueQA.CLASSIFY_INSTRUCTION + (toolRulesInPrefix ? `\n\n${cueTools.toolRulesText()}` : '') },
       ...(ctxBlock ? [{ role: 'system', content: `[컨텍스트]\n${ctxBlock}` }] : []),
-      ...require('../services/cueHelpHints').englishAnswerMessages(q),   // 영어 질문 = 영어 답 한 줄 더 (2026-12-20 L1-11)
       ...history.flatMap((h) => [{ role: 'user', content: h.q }, { role: 'assistant', content: historyAnswer(h) }]),
       ...cueTaskList.draftMessages(taskDraft), { role: 'user', content: q },
     ], fileCtx);   // 붙인 파일: 블록은 [컨텍스트] 뒤 별도 몫(Fable B3) · 이미지는 질문 바로 앞 · 질문은 문자열 그대로
+    messages.splice(-1, 0, ...require('../services/cueHelpHints').englishAnswerMessages(q));   // 영어 질문 = 영어 답 한 줄 더 — 파일 글·지난 대화까지 다 끼운 뒤 질문 바로 앞(2027-01-02)
 
     // #81 — workspace 모드 + 킬스위치 on 이면 도구를 쓴다. 2026-10-12: 에이전트 카탈로그 위로 접었다(docs/CUE_REGISTRY_FOLD_DESIGN.md) —
     //   읽기는 루프가 실행(상한 라운드 4·읽기 6·12초), 쓰기는 **제안만**(카드). 실행은 execute-action 하나.
