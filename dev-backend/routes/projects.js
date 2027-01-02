@@ -2222,7 +2222,7 @@ router.put('/:id/success-metrics', authenticateToken, async (req, res, next) => 
       // 사용량 기록 (cue_usage) — 만든 순간 1회. [적용] 은 세지 않는다.
       try {
         const u = draft.usage || {};
-        await require('../services/cue_orchestrator').recordUsage(businessId, 'canvas_draft', u.model, u.input_tokens || 0, u.output_tokens || 0, { cachedTokens: u.cached_tokens || 0 });
+        await require('../services/cue_orchestrator').recordUsage(businessId, 'canvas_draft', u.model, u.input_tokens || 0, u.output_tokens || 0, { cachedTokens: u.cached_tokens || 0, cacheWriteTokens: u.cache_write_tokens || 0 });
       } catch (e) { console.warn('[canvas-draft] usage', e.message); }
 
       const fit = draftSvc.fitDraft(draft, slots);

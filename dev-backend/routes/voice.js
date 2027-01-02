@@ -47,7 +47,7 @@ const voiceGuards = perUserDaily('voice', { perMin: 5, perDay: 100 });
 // 사용량 기록 — 다른 AI 기능과 같은 한 곳(recordUsage)이 횟수·실비를 적는다.
 //   여태 여기서 직접 더하며 cost_usd 를 0 으로 적어, 쓴 돈이 워크스페이스 장부에 안 보였다(2026-12-23 비용 점검).
 async function recordVoiceUsage(businessId, u) {
-  await recordUsage(businessId, 'voice_capture', u.model, u.input_tokens || 0, u.output_tokens || 0, { cachedTokens: u.cached_tokens || 0 });
+  await recordUsage(businessId, 'voice_capture', u.model, u.input_tokens || 0, u.output_tokens || 0, { cachedTokens: u.cached_tokens || 0, cacheWriteTokens: u.cache_write_tokens || 0 });
 }
 
 // ── STT (Deepgram prerecorded) — 짧은 발화는 실시간 WS 보다 싸고 단순하다
@@ -235,7 +235,7 @@ ${ctx}`;
       { role: 'user', content: text.slice(0, 1000) },
     ],
   });
-  const tokens = { usage: { model: r.model, input_tokens: r.input_tokens || 0, output_tokens: r.output_tokens || 0, cached_tokens: r.cached_tokens || 0 } };
+  const tokens = { usage: { model: r.model, input_tokens: r.input_tokens || 0, output_tokens: r.output_tokens || 0, cached_tokens: r.cached_tokens || 0, cache_write_tokens: r.cache_write_tokens || 0 } };
   if (r.fallback) return { failed: true, ...tokens };
   let rawCalls = (Array.isArray(r.tool_calls) ? r.tool_calls : []).filter((tc) => VOICE_TOOLS.has(tc?.function?.name));
   // «OO님께 ~ 요청해줘» 는 업무다(프롬프트에 적었지만 모델이 가끔 메모로 답한다 — 실측 10문장 중 2). 코드가 업무로 되돌린다.
@@ -333,7 +333,7 @@ async function classifyIntent(text, opts = {}) {
     fallback: JSON.stringify({ kind: 'memo', title: text.slice(0, 80), detail: '', assignee_name: null, when: null, when_start: null, when_all_day: false, confidence: 0.3 }),
   });
   // 사용량 원장(cue_usage)이 여태 0 으로만 기록되던 원인 — 이 반환에 토큰이 안 실려 있었다.
-  const tokens = { usage: { model: r.model, input_tokens: r.input_tokens || 0, output_tokens: r.output_tokens || 0, cached_tokens: r.cached_tokens || 0 } };
+  const tokens = { usage: { model: r.model, input_tokens: r.input_tokens || 0, output_tokens: r.output_tokens || 0, cached_tokens: r.cached_tokens || 0, cache_write_tokens: r.cache_write_tokens || 0 } };
   try {
     const j = JSON.parse(r.content);
     const kind = ['task', 'event', 'memo', 'mail'].includes(j.kind) ? j.kind : 'memo';

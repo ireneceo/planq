@@ -87,7 +87,7 @@ async function run(text, today) {
       if (!r.blocked) { extra.usd += RESERVE_USD; hour.usd += RESERVE_USD; }
       return { example: true, reason: r.blocked ? 'limit' : 'busy' };
     }
-    hour.usd += costOf(modelFor(PURPOSE), r.input_tokens, 0, r.output_tokens);
+    hour.usd += costOf(modelFor(PURPOSE), r.input_tokens, 0, r.output_tokens, { cacheWriteTokens: r.cache_write_tokens });
     // 밖으로 나가는 칸은 셋 — 원문 조각(source_excerpt)은 싣지 않는다
     const tasks = r.items.slice(0, MAX_TASKS).map((t) => ({ title: cleanTitle(t.title), due_date: t.due_offset_days === null ? null : t.due, due_in: t.due_offset_days })).filter((t) => t.title);
     return { tasks };

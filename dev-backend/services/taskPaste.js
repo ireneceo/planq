@@ -89,7 +89,7 @@ async function readRequests({ text, todayLocal, language, ctx, purpose = PURPOSE
       const off = due ? dayDiff(todayLocal, due) : null;
       return { title: String(t.title).trim().slice(0, 200), source_excerpt, due, due_offset_days: off !== null && off >= 0 && off <= 730 ? off : null };
     });
-  return { items, failed, blocked: r.blocked || null, fallback: !!r.fallback, input_tokens: r.input_tokens, output_tokens: r.output_tokens };
+  return { items, failed, blocked: r.blocked || null, fallback: !!r.fallback, input_tokens: r.input_tokens, cache_write_tokens: r.cache_write_tokens || 0, output_tokens: r.output_tokens };
 }
 
 async function planFromPaste({ text, businessId, userId, members, todayLocal, language }) {

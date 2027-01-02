@@ -697,7 +697,7 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
   const accepted = [];            // 이 답에 낼 카드(제안) — 라운드를 건너 모인다
   const seen = new Set();
   // round_ms — 라운드(LLM 왕복)마다 걸린 시간. 로그에만 쓴다(운영에서 «어디가 느린지» 를 재는 유일한 숫자).
-  let usage = { input_tokens: 0, cached_tokens: 0, output_tokens: 0, model: null, rounds: 0, round_ms: [] };
+  let usage = { input_tokens: 0, cached_tokens: 0, cache_write_tokens: 0, output_tokens: 0, model: null, rounds: 0, round_ms: [] };
   let last = null;
   // 읽은 파일만큼 입력 한도를 늘린다 — llm.capMessages 는 넘치면 뒤에서부터(파일 결과·질문) 말없이 자른다
   let fileChars = 0; const baseMax = llmOpts.maxInputChars || require('./llm').PURPOSES[llmOpts.purpose]?.maxInputChars || 0;
@@ -745,6 +745,7 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
     const r = await callLLM({ ...llmOpts, ...(fileChars && baseMax ? { maxInputChars: baseMax + fileChars } : {}), ...streamOpts, messages: msgs, tools: TOOL_SCHEMAS, ...(choice ? { toolChoice: choice } : {}) });
     last = r;
     usage = { input_tokens: usage.input_tokens + (r.input_tokens || 0), cached_tokens: usage.cached_tokens + (r.cached_tokens || 0),
+      cache_write_tokens: usage.cache_write_tokens + (r.cache_write_tokens || 0),
       output_tokens: usage.output_tokens + (r.output_tokens || 0), model: r.model || usage.model, rounds: usage.rounds + 1,
       round_ms: [...usage.round_ms, Date.now() - roundStarted] };
     if (r.fallback) return accepted.length || opened ? await done(r.content) : { fallback: true, blocked: r.blocked, usage, reads };

@@ -23,7 +23,7 @@ const MODEL_MINI = 'gpt-6-luna';
 
 // 비용 단가표 — services/llmPricing.js 한 곳(실비 장부 ai_usage_daily·일일 브레이크와 같은 표). 여기서는 다시 내보내기만.
 //   ★ 여기에 없는 모델을 쓰면 원장이 거짓이 된다 — 아래 recordUsage 참조.
-const { PRICING, cachedRate } = require('./llmPricing');
+const { PRICING, costOf } = require('./llmPricing');
 
 // 플랜 한도 — services/plan.js + config/plans.js 경유로 통합 (이 상수는 DEPRECATED, 제거 예정)
 // 하위 호환을 위해 한 곳 남겨두되 실제 조회는 plan engine 사용
@@ -67,6 +67,7 @@ async function checkUsageLimit(businessId, { automatic = false } = {}) {
 //                    한도 합산(getCueActionsThisMonth)은 action_count 를 더하므로 0 행은 구조적으로 한도에 안 든다 — 제외 목록이 필요 없다.
 // opts.userId — 시킨 사람(멤버별 집계). 안 주면 요청 문맥의 사람, 그것도 없으면 «자동 처리». opts.automatic = 사람이 시키지 않은 일.
 // opts.cachedTokens — inputTokens 중 공급자 프롬프트 캐시 적중분(단가 1/10). 안 주면 0(정가 — 실비보다 작게 적지 않는다).
+// opts.cacheWriteTokens — inputTokens 중 캐시에 새로 쓴 몫(gpt-6 계열 1.25배).
 async function recordUsage(businessId, actionType, model, inputTokens, outputTokens, opts = {}) {
   // 기본 count = 그 기능의 무게(config/plans.cueWeight — 2026-12-06 · 사전 검사와 같은 표). 호출부가 count 를 주면 그 값(0 = 실비만).
   let count = Number.isInteger(opts.count) && opts.count >= 0 ? opts.count : require('../config/plans').cueWeight(actionType);
@@ -77,7 +78,6 @@ async function recordUsage(businessId, actionType, model, inputTokens, outputTok
     const ctx = require('./aiUsageContext');
     if (ctx.wasBudgetBlocked() || require('./aiBudget').hardBlocked()) count = 0;
   }
-  const cachedTokens = Math.min(Math.max(0, Number(opts.cachedTokens) || 0), inputTokens || 0);
   const ym = currentYearMonth();
   // ★ 모르는 모델을 **가장 싼 단가로 조용히 기록하지 않는다.** 옛 코드는 PRICING[MODEL_NANO] 로
   //   떨어뜨려서, 모델을 올린 뒤에도 원장에는 nano 값이 찍혔다 — 숫자가 있는데 거짓인 쪽이
@@ -87,9 +87,7 @@ async function recordUsage(businessId, actionType, model, inputTokens, outputTok
   if (!pricing) {
     console.warn(`[cue] 단가 미등록 모델 '${model}' — cost_usd 0 으로 기록한다. services/llmPricing.js PRICING 에 추가할 것`);
   }
-  const cost = pricing
-    ? ((inputTokens - cachedTokens) / 1e6) * pricing.input + (cachedTokens / 1e6) * cachedRate(pricing) + (outputTokens / 1e6) * pricing.output
-    : 0;
+  const cost = costOf(model, inputTokens, opts.cachedTokens, outputTokens, { unknown: 'zero', cacheWriteTokens: opts.cacheWriteTokens });
 
   const [row, created] = await CueUsage.findOrCreate({
     where: { business_id: businessId, year_month: ym, action_type: actionType },

@@ -367,16 +367,16 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
     //   읽기는 루프가 실행(상한 라운드 4·읽기 6·12초), 쓰기는 **제안만**(카드). 실행은 execute-action 하나.
     const useTools = CUE_TOOLS_ENABLED && finalMode === 'workspace' && !!workspaceBizId;
     const purpose = finalMode === 'qhelper' ? 'kb_help' : 'kb_answer'; const llmOpts = { ctx: { businessId: workspaceBizId || req.workspaceId }, purpose, temperature: 0.3, fallback: '', cacheKey: `planq-cue-${finalMode}${inApp ? '-app' : ''}`, ...cueFiles.llmOptsFor(fileCtx, purpose) };   // maxTokens 는 덮지 않는다(services/llm.js kb_answer 단일 원천)
-    let content; let fallback; let blocked; let usedModel; let input_tokens; let output_tokens; let cached_tokens = 0; let proposedAction = null; let proposedActions = []; let supersedes = null;
+    let content; let fallback; let blocked; let usedModel; let input_tokens; let output_tokens; let cached_tokens = 0; let cache_write_tokens = 0; let proposedAction = null; let proposedActions = []; let supersedes = null;
     if (useTools) {
       const conv = await cueTools.converse({ p: await cueTools.principalOf(req.user.id, workspaceBizId, req.user.platform_role), messages, callLLM, llmOpts, guard, draft: taskDraft, canOpen: !!req.body?.can_open,
         ...(sse ? { onEvent: sse.onEvent, isCanceled: sse.gone } : {}) });
       ({ content = '', fallback = false, blocked } = conv); supersedes = conv.supersedes || null; proposedAction = conv.proposal || null; proposedActions = conv.proposals || (proposedAction ? [proposedAction] : []);
-      ({ model: usedModel, input_tokens, output_tokens, cached_tokens = 0 } = conv.usage || {});
+      ({ model: usedModel, input_tokens, output_tokens, cached_tokens = 0, cache_write_tokens = 0 } = conv.usage || {});
       console.info(`[cue/help usage] rounds=${conv.usage?.rounds || 0} in=${input_tokens || 0} cached=${conv.usage?.cached_tokens || 0} out=${output_tokens || 0} reads=${conv.reads?.length || 0} cards=${proposedActions.length} ${cueFiles.usageLog(fileCtx)} ctx_ms=${ctxMs} round_ms=${(conv.usage?.round_ms || []).join('/')} total_ms=${Date.now() - reqStarted}`);
       if (conv.reads?.length) require('../services/auditService').logAudit(req, { action: 'cue.help_reads', targetType: 'business', targetId: workspaceBizId, businessId: workspaceBizId, newValue: { reads: conv.reads } });
     } else {
-      ({ content, fallback, blocked, model: usedModel, input_tokens, output_tokens, cached_tokens = 0 } = await callLLM({ ...llmOpts, messages,
+      ({ content, fallback, blocked, model: usedModel, input_tokens, output_tokens, cached_tokens = 0, cache_write_tokens = 0 } = await callLLM({ ...llmOpts, messages,
         ...(sse ? { onDelta: (t) => sse.onEvent('delta', t) } : {}) }));
     }
     if (fallback) {
@@ -403,7 +403,7 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
     //   보통 흐름(질문→카드→실행)은 1회 그대로 · 카드 여러 장·업무 묶음도 1회. 캐시 적중분은 단가 1/10 로 적는다.
     if (finalMode === 'workspace' && workspaceBizId) {
       const { recordUsage } = require('../services/cue_orchestrator');
-      recordUsage(workspaceBizId, 'help', usedModel, input_tokens || 0, output_tokens || 0, { cachedTokens: cached_tokens || 0 }).catch((e) => console.warn('[cue/help usage]', e.message));
+      recordUsage(workspaceBizId, 'help', usedModel, input_tokens || 0, output_tokens || 0, { cachedTokens: cached_tokens || 0, cacheWriteTokens: cache_write_tokens || 0 }).catch((e) => console.warn('[cue/help usage]', e.message));
     }
     // KNOWLEDGE_LOOP 축2 — qhelper 질문 로그 (workspace 모드는 위키 개선 대상 아님)
     let logId = null;

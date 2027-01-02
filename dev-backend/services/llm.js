@@ -372,7 +372,8 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
       // 실비 장부 — 성공한 호출만 금액이 생긴다(실패는 OpenAI 가 과금하지 않음). 기다리지 않는다.
       aiBudget.record({
         source: 'backend', businessId: owner.businessId, userId: owner.userId, purpose: owner.ledgerName(purpose), model: cfg.model,
-        tokensIn: inTok, tokensCached: data.usage?.prompt_tokens_details?.cached_tokens || 0, tokensOut: outTok,
+        tokensIn: inTok, tokensCached: data.usage?.prompt_tokens_details?.cached_tokens || 0,
+        tokensCacheWrite: data.usage?.prompt_tokens_details?.cache_write_tokens || 0, tokensOut: outTok,
       });
       return {
         content: _content,
@@ -383,6 +384,8 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
         input_tokens: inTok,
         // 입력 중 공급자 프롬프트 캐시에서 읽은 몫(단가 1/10) — 원장이 실비를 셀 때 쓴다
         cached_tokens: data.usage?.prompt_tokens_details?.cached_tokens || 0,
+        // 입력 중 캐시에 새로 쓴 몫(gpt-6 계열 단가 1.25배)
+        cache_write_tokens: data.usage?.prompt_tokens_details?.cache_write_tokens || 0,
         output_tokens: outTok,
         fallback: false,
         model: cfg.model,

@@ -228,7 +228,7 @@ router.post('/:biz/unit/:id/generate-narrative', authenticateToken, narrativeLim
     const planCan = await planEngine.can(businessId, 'use_cue', { actions: 1 });
     if (!planCan.ok) return res.status(422).json(planEngine.buildQuotaError(planCan, businessId));
     const recordNarrative = (u, opts = {}) => require('../services/cue_orchestrator')
-      .recordUsage(businessId, 'report_summary', u.model, u.input, u.output, { cachedTokens: u.cached, ...opts })
+      .recordUsage(businessId, 'report_summary', u.model, u.input, u.output, { cachedTokens: u.cached, cacheWriteTokens: u.cacheWrite, ...opts })
       .catch((e) => console.warn('[report narrative] 사용량 기록 실패', e.message));
 
     const lang = (req.body?.lang === 'en') ? 'en' : 'ko';

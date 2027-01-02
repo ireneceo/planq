@@ -90,7 +90,7 @@ async function generateScrNarrative({ input, scopeLabel, periodLabel, lang = 'ko
 Data meaning: kpi.completed_in_period = completed this period, in_progress(_count) = in progress, overdue(_count) = overdue, open_issues = issues / highlights = completed tasks, risks = overdue tasks, blockers = blocked or waiting tasks, next = planned for the next period.
 Rules: only facts present in the data, no exaggeration or speculation. Take counts only from kpi (lists are partial samples, do not count them). Do not write raw data key names. No markdown symbols (**, #). English. Respond as JSON only: {"headline","situation","complication","resolution"}`;
 
-  const { content, fallback, model, input_tokens, output_tokens, cached_tokens } = await callLLM({
+  const { content, fallback, model, input_tokens, output_tokens, cached_tokens, cache_write_tokens } = await callLLM({
     ctx: { businessId },
     purpose: 'report',
     messages: [
@@ -110,7 +110,7 @@ Rules: only facts present in the data, no exaggeration or speculation. Take coun
   const complication = plain(parsed.complication);
   const resolution = plain(parsed.resolution);
   // 사용량은 호출부(라우트)가 적는다 — 돈은 이미 나갔으므로 빈 답이어도 토큰을 들고 나간다.
-  const usage = { model, input: input_tokens, output: output_tokens, cached: cached_tokens };
+  const usage = { model, input: input_tokens, output: output_tokens, cached: cached_tokens, cacheWrite: cache_write_tokens };
   // 읽을 수 없는 답이면 실패다 — 제목 줄만 있는 빈 요약이 사람이 쓴 코멘트를 덮지 않게.
   if (!headline && !situation && !complication && !resolution) {
     throw Object.assign(new Error('빈 요약'), { usage });

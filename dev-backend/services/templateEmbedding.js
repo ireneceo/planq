@@ -23,7 +23,8 @@ async function recomputeTemplateEmbedding(templateId) {
     if (!tpl) return false;
     const text = buildTemplateText(tpl, tpl.items || []);
     if (!text.trim()) return false;
-    const blob = await embedText(text, { businessId: tpl.business_id });         // OPENAI 없거나 실패 시 null, 성공 시 BLOB
+    // 시스템 틀(business_id 없음)은 PlanQ 자체 작업 — 장부에 pf_embed 로 적힌다(«회사 확인 안 됨» 이 아니라)
+    const blob = await embedText(text, tpl.business_id ? { businessId: tpl.business_id } : { platform: true });         // OPENAI 없거나 실패 시 null, 성공 시 BLOB
     if (!blob) return false;
     await tpl.update({ embedding: blob });
     return true;

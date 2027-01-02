@@ -39,7 +39,7 @@ _owner: contextvars.ContextVar = contextvars.ContextVar('planq_ai_owner', defaul
 # 시험 이름(개발에서만 장부에 남는다 — 운영은 백엔드가 버린다)
 _test: contextvars.ContextVar = contextvars.ContextVar('planq_ai_test', default='')
 
-# (purpose, model, business_id, user_id, test) → [calls, tokens_in, tokens_cached, tokens_out, blocked_calls]
+# (purpose, model, business_id, user_id, test) → [calls, tokens_in, tokens_cached, tokens_out, blocked_calls, tokens_cache_write]
 _pending: dict = {}
 _hard_blocked = False
 _last_flush = 0.0
@@ -86,24 +86,26 @@ def set_test(name=None) -> None:
   _test.set(s if re.fullmatch(r'[a-z0-9_-]{1,30}', s) else '')
 
 
-def _add(purpose: str, model: str, calls=0, tin=0, tcached=0, tout=0, blocked=0, owner=None, test=None):
+def _add(purpose: str, model: str, calls=0, tin=0, tcached=0, tout=0, blocked=0, twrite=0, owner=None, test=None):
   biz, uid = owner if owner is not None else _owner.get()
   k = (purpose or 'qnote', model or 'unknown', biz, uid, _test.get() if test is None else test)
   if k not in _pending and len(_pending) >= _MAX_KEYS:
     k = ('qnote_overflow', model or 'unknown', 0, 0, '')
-  row = _pending.setdefault(k, [0, 0, 0, 0, 0])
-  row[0] += calls; row[1] += tin; row[2] += tcached; row[3] += tout; row[4] += blocked
+  row = _pending.setdefault(k, [0, 0, 0, 0, 0, 0])
+  row[0] += calls; row[1] += tin; row[2] += tcached; row[3] += tout; row[4] += blocked; row[5] += twrite
 
 
 def _usage_numbers(resp):
   u = getattr(resp, 'usage', None)
   if u is None:
-    return 0, 0, 0
+    return 0, 0, 0, 0
   tin = int(getattr(u, 'prompt_tokens', 0) or 0)
   tout = int(getattr(u, 'completion_tokens', 0) or 0)
   details = getattr(u, 'prompt_tokens_details', None)
   tcached = int(getattr(details, 'cached_tokens', 0) or 0) if details is not None else 0
-  return tin, tcached, tout
+  # 캐시에 새로 쓴 몫(gpt-6 계열 1.25배) — SDK 1.54 에 없는 칸이지만 응답 그대로 달려 온다. 옛 모델은 칸이 없어 0.
+  twrite = int(getattr(details, 'cache_write_tokens', 0) or 0) if details is not None else 0
+  return tin, tcached, tout, twrite
 
 
 def _caller_purpose() -> str:
@@ -135,7 +137,7 @@ async def flush():
         part = rows[sent:sent + _SEND_MAX]
         items = [
           {'purpose': p, 'model': m, 'business_id': b, 'user_id': u, 'test': t or None,
-           'calls': v[0], 'tokens_in': v[1], 'tokens_cached': v[2], 'tokens_out': v[3], 'blocked_calls': v[4]}
+           'calls': v[0], 'tokens_in': v[1], 'tokens_cached': v[2], 'tokens_cache_write': v[5], 'tokens_out': v[3], 'blocked_calls': v[4]}
           for (p, m, b, u, t), v in part
         ]
         r = await client.post(f'{_node_base()}/api/internal/ai-usage', headers={'x-internal-api-key': key}, json={'items': items})
@@ -217,8 +219,8 @@ def wrap_client(client):
       if kwargs.get('stream'):
         _add(purpose, model, calls=1)   # 흘려 받기는 usage 가 조각 끝에 온다 — 지금 Q note 에는 없다. 횟수만.
       else:
-        tin, tcached, tout = _usage_numbers(resp)
-        _add(purpose, model, calls=1, tin=tin, tcached=tcached, tout=tout)
+        tin, tcached, tout, twrite = _usage_numbers(resp)
+        _add(purpose, model, calls=1, tin=tin, tcached=tcached, tout=tout, twrite=twrite)
       return resp
     return wrapped
 

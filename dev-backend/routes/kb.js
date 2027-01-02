@@ -1070,7 +1070,7 @@ router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusi
     // 사용량 — 여태 없는 함수(planEngine.consume)를 부르고 오류를 삼켜 한 번도 안 적혔다(2026-12-24).
     //   읽을 수 있는 답이 온 뒤에만 1회. 깨진 답이면 횟수는 안 깎고 실비만 남긴다(count 0).
     const recordIngest = (opts = {}) => require('../services/cue_orchestrator')
-      .recordUsage(businessId, 'kb_ingest', usage.model, usage.input, usage.output, { cachedTokens: usage.cached, ...opts })
+      .recordUsage(businessId, 'kb_ingest', usage.model, usage.input, usage.output, { cachedTokens: usage.cached, cacheWriteTokens: usage.cacheWrite, ...opts })
       .catch((e) => console.warn('[kb/ai-ingest] 사용량 기록 실패', e.message));
     if (!candidates) {
       console.error('[kb/ai-ingest] JSON parse failed — 답 길이', answerChars);   // 답에 비밀값이 있을 수 있어 내용은 안 남긴다

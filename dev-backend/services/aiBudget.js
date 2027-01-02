@@ -111,7 +111,7 @@ const toInt = (v) => { const n = Math.round(Number(v) || 0); return n > 0 ? n : 
  * @param {object} p
  */
 function record({ source = 'backend', provider = 'openai', businessId = 0, userId = 0, purpose = 'generic', model = 'unknown',
-  calls = 1, blockedCalls = 0, tokensIn = 0, tokensCached = 0, tokensOut = 0, testName } = {}) {
+  calls = 1, blockedCalls = 0, tokensIn = 0, tokensCached = 0, tokensCacheWrite = 0, tokensOut = 0, testName } = {}) {
   rollDay();
   const tin = toInt(tokensIn);
   const tcached = Math.min(toInt(tokensCached), tin);
@@ -119,7 +119,7 @@ function record({ source = 'backend', provider = 'openai', businessId = 0, userI
   // 시험 이름은 여기서만 붙인다(용도@이름). 운영에서는 버린다 — 고객이 머리글을 실어도 장부 이름이 바뀌지 않는다.
   const test = IS_PROD ? null : (testName !== undefined ? testNameOf(testName) : currentTest());
   const name = `${String(purpose).split('@')[0].slice(0, 48)}${test ? `@${test}` : ''}`;
-  const cost = costOf(String(model), tin, tcached, tout, { unknown: 'max' });
+  const cost = costOf(String(model), tin, tcached, tout, { unknown: 'max', cacheWriteTokens: toInt(tokensCacheWrite) });
   state.local += cost;
   const day = state.day;
   sequelize.query(

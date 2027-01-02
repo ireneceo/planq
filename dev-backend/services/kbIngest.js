@@ -200,7 +200,7 @@ async function askIngest({ businessId, text, language, titleHint, categoryNames 
     fallback: answers.some((r) => r.fallback),
     candidates: read.some((c) => !c) ? null : read.flat(),
     answerChars: answers.reduce((n, r) => n + (r.content || '').length, 0),
-    usage: { model: answers[0].model, input: sum('input_tokens'), output: sum('output_tokens'), cached: sum('cached_tokens') },
+    usage: { model: answers[0].model, input: sum('input_tokens'), output: sum('output_tokens'), cached: sum('cached_tokens'), cacheWrite: sum('cache_write_tokens') },
   };
 }
 
