@@ -1,3 +1,7 @@
+### ✅ 나머지 쓰기 문이 못 보는 프로젝트 번호·원본을 받던 것 막음 — Cue 재료 권한 4차 (방 b135105e · 2027-01-02 · D172 · [Opus] · 완료 검증 [Fable] 1차 FAIL → PASS) · 운영 반영: 다음 배포 때(DB 변경 없음 · 백엔드와 Q note 를 같이 올려야 함 — 내부 문 이름이 바뀜)
+- 판정 `services/projectGate.canUseProject` 한 곳 · 규칙 `.claude/rules/security-detail.md` · Q info 묶음 덮어쓰기는 내용만 바꾸고 공개 범위는 그대로
+- 검사 `node dev-backend/scripts/check-permission-gaps3.js`(82 · 옛 코드면 25 실패)
+
 ### ✅ 자동 결제 메일 — 공휴일 쉬기 · 자동 독촉(기본 꺼짐) · 다정한 문구 · «자동 메일» 관리 화면 (방 818337b3 · 2027-01-02 · D171 · [Opus] · 설계·완료 [Fable]) · 운영 반영: 다음 배포 때(새 표 7개 · 배포 슬롯 있음)
 - 설계 `docs/PAYMENT_AUTO_MAIL_DESIGN.md` §7 · 규칙 `.claude/rules/qbill.md` 마지막 절
 - 검사 `node dev-backend/scripts/checks/auto-dunning.js`(62) · `checks/planq-holiday-notice.js`(6) · `--suite automail`(3폭)

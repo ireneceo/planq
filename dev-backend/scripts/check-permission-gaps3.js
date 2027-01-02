@@ -19,6 +19,7 @@ const { generateAccessToken } = require(at('services/authTokens'));
 let bad = 0; let n = 0;
 const eq = (name, got, want) => { n += 1; const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad += 1; console.log(`${ok ? '✅' : '❌'} ${name}${ok ? '' : ` — ${JSON.stringify(got)} (기대 ${JSON.stringify(want)})`}`); };
 const dir = path.join(ROOT, 'uploads', `gap3-${process.pid}`);   // 파일마다 경로가 달라야 한다 — 업무·채팅 첨부는 경로로 이어진다
+const ups = [];   // 올리기 장면이 만든 1회용 워크스페이스 폴더 — 끝나면 지운다
 let fno = 0; const newPath = () => { fno += 1; const p = path.join(dir, `gap3-body-${fno}.txt`); fs.writeFileSync(p, `견적 본문 ${fno}`); return p; };
 const memoSvc = require(at('services/qnoteContext')); memoSvc.createMemo = async () => ({ status: 'ok', memo: { id: 0, title: 't' } });   // 받아쓰기 서버에 행을 남기지 않는다
 
@@ -213,6 +214,7 @@ async function main() {
       eq('④ 이미 든 프로젝트를 그대로 다시 싣는 저장은 된다', (await call(m1, 'PUT', `${kb}/${myKb.id}`, { title: 'z', vlevel: 'L2', project_id: hid.id })).s, 200);
 
       // ── ⑤ 나머지 쓰기 문 (4차) ──
+      ups.push(path.join(ROOT, 'uploads', String(B)));
       const other = await make({ plan: 'pro' }); const foreign = await M.Project.create({ business_id: other.id, name: 'GAPFOREIGN', status: 'active', owner_user_id: owner.id, visibility: 'workspace' });
       const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
       const form = (o, name = 'a.txt', body = `f${Math.random()}`, type = 'text/plain') => { const f = new FormData(); f.append('file', new Blob([body], { type }), name); for (const [k, v] of Object.entries(o)) f.append(k, String(v)); return f; };
@@ -339,7 +341,7 @@ async function main() {
       for (const k of ['hid', 'none', 'foreign']) eq(`⑦ ${{ hid: '숨은', none: '없는', foreign: '다른 회사' }[k]} 번호 — 다섯 문이 같은 404`, Q[k], { create: qn, update: qn, memo: qn, share: qn, upload: qn });
       eq('⑦ 지금 값을 그대로 다시 싣는 저장은 된다', Q.same, { update: 'ok', share: 'ok' });
     });
-  } finally { srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { srv.close(); for (const d of [dir, ...ups]) fs.rmSync(d, { recursive: true, force: true }); }
 }
 main().catch((e) => { bad += 1; console.error('❌ 멈춤', e); })
   .finally(() => { console.log(`\n장면 ${n} · 실패 ${bad}`); process.exit(bad ? 1 : 0); });

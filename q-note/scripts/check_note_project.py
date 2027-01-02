@@ -1,7 +1,7 @@
 """숨은 프로젝트 번호로 회의록·메모를 붙일 수 있나 (2027-01-02 · D172).
 dev-backend/scripts/check-permission-gaps3.js 가 부른다 — 사람·프로젝트는 그쪽이 만든 1회용, 판정은 그쪽 서버의 내부 문.
 DB 는 사본만 쓴다. 마지막 줄에 결과 JSON."""
-import argparse, asyncio, json, os, sqlite3, sys, tempfile
+import argparse, asyncio, json, os, shutil, sqlite3, sys, tempfile
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--root', default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -56,7 +56,7 @@ async def main():
       out[k] = o
     out['same'] = {'update': say(await cl.put(f'/api/sessions/{note(A.hid)}', json={'title': 'n', 'project_id': A.hid})),
                    'share': say(await cl.put(f'/api/sessions/{note(A.hid)}/visibility', json={'visibility': 'L3', 'project_id': A.hid}))}
-  os.remove(TMP)
+  shutil.rmtree(os.path.dirname(TMP), ignore_errors=True)
   print(json.dumps(out, ensure_ascii=False))
 
 asyncio.run(main())
