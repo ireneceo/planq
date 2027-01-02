@@ -342,7 +342,9 @@ router.get('/meta', authenticateToken, async (req, res, next) => {
       where: catWhere,
       order: [['sort_order', 'ASC'], ['name', 'ASC']],
     });
+    const { canSeeProject } = require('../middleware/access_scope');
     for (const mc of masterCats) {
+      if (!canSeeProject(auth.scope, mc.project_id)) continue;   // 숨은 프로젝트의 분류 이름도 싣지 않는다(D172)
       if (!catMap.has(mc.name)) catMap.set(mc.name, 0);
     }
     // 운영 #401 — "카테고리를 추가했는데 수정 및 삭제가 안돼."
@@ -1430,6 +1432,7 @@ router.post('/categories', authenticateToken, async (req, res, next) => {
     const name = String(req.body?.name || '').trim().slice(0, 40);
     if (!name) return errorResponse(res, 'name required', 400);
     const project_id = req.body?.project_id ? Number(req.body.project_id) : null;
+    if (!(await canUseProject(businessId, project_id, req.user))) return errorResponse(res, 'project_not_found', 404);
     const [row, created] = await PostCategory.findOrCreate({
       where: { business_id: businessId, project_id, name },
       defaults: { business_id: businessId, project_id, name, sort_order: 0 }
@@ -1450,6 +1453,7 @@ router.put('/categories/:id', authenticateToken, async (req, res, next) => {
     if (!(await assertMember(req.user.id, row.business_id, req.user.platform_role === 'platform_admin'))) {
       return errorResponse(res, 'forbidden', 403);
     }
+    if (!(await canUseProject(row.business_id, row.project_id, req.user))) return errorResponse(res, 'not_found', 404);   // 못 보는 프로젝트의 분류 = 없는 분류(D172)
     const name = String(req.body?.name || '').trim().slice(0, 40);
     if (!name) return errorResponse(res, 'name required', 400);
     if (name === row.name) return successResponse(res, { id: row.id, name: row.name, moved: 0 });
@@ -1483,6 +1487,7 @@ router.delete('/categories/:id', authenticateToken, async (req, res, next) => {
     if (!(await assertMember(req.user.id, row.business_id, req.user.platform_role === 'platform_admin'))) {
       return errorResponse(res, 'forbidden', 403);
     }
+    if (!(await canUseProject(row.business_id, row.project_id, req.user))) return errorResponse(res, 'not_found', 404);   // 못 보는 프로젝트의 분류 = 없는 분류(D172)
     const scope = { business_id: row.business_id, category: row.name };
     if (row.project_id === null) scope.project_id = null; else scope.project_id = row.project_id;
     const t = await sequelize.transaction();

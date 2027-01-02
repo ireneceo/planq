@@ -140,6 +140,6 @@ paths:
 - **새 쓰기 문·수정 문은 `projectGate.canUseProject(회사, 받은 번호, 사람, 지금 번호)`**(D172 · 2027-01-02) — 수정은 지금 저장된 번호를 꼭 넘긴다(편집 화면은 안 바꾼 값도 같이 보내서, 못 보게 된 프로젝트에 남은 자기 글을 못 고치게 된다). 표·폴더·영역을 먼저 만드는 문은 **만들기 전에** 부른다. 갈래가 나뉘는 수정(반복 일정 «이 회차만»)은 갈라지기 전에 부른다.
   폴더가 곧 소속이라 못 보는 프로젝트의 폴더도 «없는 폴더» 다(목록·올리기·옮기기·이름·순서·삭제). 청구서만 옛 답(400 `project_not_in_workspace`)을 숨은 번호·없는 번호에 똑같이 쓴다. Q note 는 내부 문 `/api/internal/project-visible/:프로젝트/:회사/:사람`.
 - **제목으로 찾아 덮어쓰는 문(`/kb/documents/batch`)은 그 사람이 볼 수 있는 것만 «이미 있음»** — 못 보는 같은 제목은 없는 것이라 새로 만든다. 덮어써도 공개 범위·프로젝트·고객은 그대로 둔다. 원본 번호(`source_*_id`)도 읽을 수 있을 때만 잇는다.
-- 회귀(D167·D172) `node dev-backend/scripts/check-permission-gaps3.js`(78장면 · 실제 라우트 · AI 호출 0 · 양성 대조 `ROOT=<옛 dev-backend>`). 시험 워크스페이스 6 을 같이 쓰는 아래 셋은 **동시에 돌리지 않는다**(메뉴 권한을 서로 바꿔 헛빨강).
+- 회귀(D167·D172) `node dev-backend/scripts/check-permission-gaps3.js`(82장면 · 실제 라우트 · AI 호출 0 · 양성 대조 `ROOT=<옛 dev-backend>`). 시험 워크스페이스 6 을 같이 쓰는 아래 셋은 **동시에 돌리지 않는다**(메뉴 권한을 서로 바꿔 헛빨강).
 - 회귀 `node dev-backend/scripts/check-cue-scope.js` · `check-cue-scope-menus.js` · `check-sale-summary-scope.js`(셋 다 AI 호출 0).
 - **워크스페이스 Cue·AI 는 직원만(D124 · 2026-12-28)** — 서버 술어 `services/cueWorkspaceAccess.workspaceUsable`(고객 제외), 거절은 403 `cue_staff_only`. **범위를 못 정했으면 null 로 두고 넘어가지 말고 거절한다** — 한도 확인을 건너뛴 채 AI 를 부른다. 화면은 `hooks/useWorkspaceCue`(`useWorkspaceCue`·`useIsClientHere`) 한 곳으로 숨긴다. AI 단추·AI 라우트를 새로 만들면 둘 다 건다. 회귀 `--suite clienthome`.

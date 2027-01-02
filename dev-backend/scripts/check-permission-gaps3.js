@@ -223,7 +223,7 @@ async function main() {
       await M.EmailAccount.update({ is_active: true }, { where: { id: acct.id } });
       const dw = require(at('services/agent/tools/docs_write')); const TA = require(at('services/actions/task_actions')); const EA = require(at('services/actions/event_actions'));
       const act = async (f) => { const r = await f(); return r.ok ? 'ok' : `${r.http || 400} ${r.code}`; };
-      const PROJ = ['문서', '표', '설문', '문서 옮기기', '본문 그림', '기록', '파일 올리기', '파일 범위', '일정', '일정 수정', '이 회차만', '이후 전부', '대화', '메일', '업무', '업무 확정', '업무 AI', '옛 문서', '청구서', '청구서 수정', '프로젝트 연결', 'AI 일정', 'AI 업무', 'AI 문서 옮기기'];
+      const PROJ = ['문서', '표', '설문', '문서 옮기기', '본문 그림', '기록', '파일 올리기', '파일 범위', '일정', '일정 수정', '이 회차만', '이후 전부', '대화', '메일', '업무', '업무 확정', '업무 AI', '옛 문서', '옛 문서 수정', '문서 분류', '청구서', '청구서 수정', '프로젝트 연결', 'AI 일정', 'AI 업무', 'AI 문서 옮기기'];
       const save4 = async (pid) => {
         const o = {};
         const http = async (k, ...a) => { const r = await call(m1, ...a); o[k] = r.s < 300 ? 'ok' : `${r.s} ${r.m}`; return r; };
@@ -242,6 +242,8 @@ async function main() {
         await http('업무 확정', 'POST', '/api/tasks/ai-create/confirm', { business_id: B, project_id: pid, mode: 'routine', areas: [{ idx: 0, title: `영역${Math.random()}` }], candidates: [{ title: 't', area_idx: 0 }] });
         await http('업무 AI', 'POST', '/api/tasks/ai-create', { business_id: B, project_id: pid, prompt: '회의 준비' });
         await http('옛 문서', 'POST', '/api/docs/documents', { business_id: B, kind: 'custom', title: 'd', project_id: pid });
+        await http('옛 문서 수정', 'PUT', `/api/docs/documents/${oldDoc.id}`, { project_id: pid }); await oldDoc.update({ project_id: null });
+        await http('문서 분류', 'POST', '/api/posts/categories', { business_id: B, project_id: pid, name: `c${Math.random()}` });
         await http('청구서', 'POST', `/api/invoices/${B}`, { title: 'i', items: [{ description: 'x', quantity: 1, unit_price: 1000 }], project_id: pid });
         await http('청구서 수정', 'PUT', `/api/invoices/${B}/${draft.id}`, { title: 'i', items: [{ description: 'x', quantity: 1, unit_price: 1000 }], project_id: pid });
         await http('프로젝트 연결', 'POST', `/api/projects/${mine.id}/links`, { target_project_id: pid === mine.id ? open.id : pid });
@@ -253,7 +255,8 @@ async function main() {
       };
       const mkInv = (pid) => M.Invoice.create({ business_id: B, invoice_number: `D${Math.floor(Math.random() * 1e9)}`, title: 'd', created_by: m1.id, status: 'draft', project_id: pid });
       const draft = await mkInv(null);
-      const counts = async (ids) => { const o = {}; for (const k of ['Post', 'QRecord', 'File', 'CalendarEvent', 'Conversation', 'Task', 'Document', 'Invoice', 'ProjectWorkstream', 'EmailThread']) o[k] = await M[k].count({ where: { project_id: ids } }); return o; };
+      const oldDoc = await M.Document.create({ business_id: B, kind: 'custom', title: 'd', created_by: m1.id });
+      const counts = async (ids) => { const o = {}; for (const k of ['Post', 'QRecord', 'File', 'CalendarEvent', 'Conversation', 'Task', 'Document', 'Invoice', 'PostCategory', 'ProjectWorkstream', 'EmailThread']) o[k] = await M[k].count({ where: { project_id: ids } }); return o; };
       const MONEY = '400 project_not_in_workspace';   // 청구서만 옛 답을 지킨다 — 못 보는 것도 없는 것도 같은 400
       const closed = (o) => Object.entries(o).filter(([k, v]) => v !== (k.startsWith('청구서') ? MONEY : NF)).map(([k, v]) => `${k}: ${v}`);
       const okAll = await save4(mine.id);
@@ -281,6 +284,15 @@ async function main() {
       eq('⑤ 비용 — 대표만 쓰는 문이라 멤버는 번호와 무관하게 닫힌다', (await call(m1, 'POST', `/api/expenses/${B}`, { category: 'other', incurred_on: '2027-01-01', total_amount: 1000, project_id: hid.id })).s, 403);
       const ext = async (pid) => JSON.stringify((await call(m1, 'GET', `/api/tasks/by-business/${B}/assignable-externals?project_id=${pid}`)).d);
       eq('⑤ 프로젝트 고객 후보 — 숨은 프로젝트는 빈 목록', [await ext(hid.id), (await ext(mine.id)).includes(`"client_id":${c.id}`)], ['[]', true]);
+      const cat = {}; for (const [k, p] of [['mine', mine], ['hid', hid]]) cat[k] = await M.PostCategory.create({ business_id: B, project_id: p.id, name: `분류-${k}` });
+      const cats = async (u) => JSON.stringify((await call(u, 'GET', `/api/posts/meta?business_id=${B}`)).d);
+      const mc = await cats(m1); eq('⑤ 문서 분류 목록 — 숨은 프로젝트 분류 이름은 안 나오고 대표에게는 나온다', [mc.includes('분류-hid'), mc.includes('분류-mine'), (await cats(owner)).includes('분류-hid')], [false, true, true]);
+      const cop = async (id) => [(await call(m1, 'PUT', `/api/posts/categories/${id}`, { name: '바뀜' })).s, (await call(m1, 'DELETE', `/api/posts/categories/${id}`)).s];
+      eq('⑤ 숨은 프로젝트 분류 이름·삭제 = 없는 분류(대조는 된다)', [await cop(cat.hid.id), await cop(999999999), await cop(cat.mine.id)], [[404, 404], [404, 404], [200, 200]]);
+      await hid.update({ description: 'HIDDESC' }); await mine.update({ description: 'MINEDESC' }); const tp = await M.DocumentTemplate.create({ business_id: B, kind: 'custom', name: 't', mode: 'editor', locale: 'ko', created_by: owner.id, schema_json: [] });
+      const fill = async (pid) => JSON.stringify((await call(m1, 'GET', `/api/docs/templates/${tp.id}/context?business_id=${B}&project_id=${pid}`)).d);
+      const [fh, fm] = [await fill(hid.id), await fill(mine.id)]; eq('⑤ 템플릿 채우기 — 숨은 프로젝트 설명은 안 실린다', [fh.includes('HIDDESC'), fm.includes('MINEDESC')], [false, true]);
+      await oldDoc.update({ project_id: hid.id }); eq('⑤ 옛 문서 — 지금 값 그대로 저장은 된다', (await call(m1, 'PUT', `/api/docs/documents/${oldDoc.id}`, { title: 'n', project_id: hid.id })).s, 200);
       // 지금 값을 그대로 다시 싣는 저장 — 못 보게 된 프로젝트에 남은 내 것도 고칠 수 있어야 한다
       await mvPost.update({ project_id: hid.id }); await plainEv.update({ project_id: hid.id }); await th.update({ project_id: hid.id }); await mvFile.update({ project_id: hid.id }); await draft.update({ project_id: hid.id });
       const rec = await ev({ rrule: 'FREQ=DAILY;COUNT=9', project_id: hid.id });

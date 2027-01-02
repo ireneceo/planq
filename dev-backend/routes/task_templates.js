@@ -269,7 +269,7 @@ router.post('/:id/ai-refine', authenticateToken, ...refineLimiter, async (req, r
     if (!planCan.ok) return res.status(422).json(planEngine.buildQuotaError(planCan, business_id));
     // 그룹 이름 — 템플릿 그룹 + (프로젝트면) 그 프로젝트 그룹. 이 워크스페이스 프로젝트만.
     const groups = (Array.isArray(tpl.workstreams) ? tpl.workstreams : []).map((g) => g && g.title).filter(Boolean);
-    if (project_id) {
+    if (project_id && await require('../services/projectGate').canUseProject(business_id, project_id, req.user)) {   // 못 보는 프로젝트의 그룹 이름은 안 싣는다(D172)
       const { ProjectWorkstream } = require('../models');
       const rows = await ProjectWorkstream.findAll({ where: { project_id, business_id }, attributes: ['title'], limit: 30 });
       for (const w of rows) if (w.title && !groups.includes(w.title)) groups.push(w.title);

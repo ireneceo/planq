@@ -132,10 +132,11 @@ router.get('/templates/:id/context', authenticateToken, async (req, res, next) =
         && !(await assertBusinessAccess(req.user.id, tplOwner.business_id, req.user.platform_role))) {
       return errorResponse(res, 'forbidden', 403);
     }
+    const pid = parseInt(req.query.project_id, 10) || null;
     const result = await getTemplateContext({
       templateId: req.params.id,
       businessId,
-      projectId: parseInt(req.query.project_id, 10) || null,
+      projectId: (await require('../services/projectGate').canUseProject(businessId, pid, req.user)) ? pid : null,   // 못 보는 프로젝트 이름·설명은 안 채운다(D172)
       clientId: parseInt(req.query.client_id, 10) || null,
       userId: req.user.id,
     });
@@ -307,7 +308,9 @@ router.post('/ai-generate', authenticateToken, async (req, res, next) => { // au
       return errorResponse(res, 'forbidden', 403);
     }
 
-    const ctx = await buildTemplateContext(business_id, client_id, title, project_id);
+    // 못 보는 프로젝트는 없는 번호처럼 재료에서 뺀다 — 이름·설명이 초안에 실렸다(D172)
+    const seenProject = (await require('../services/projectGate').canUseProject(business_id, project_id, req.user)) ? project_id : null;
+    const ctx = await buildTemplateContext(business_id, client_id, title, seenProject);
     // client/project 연결은 선택 — 없으면 LLM 이 placeholder 그대로 두고 사용자가 나중에 채움.
     // 템플릿별 필수 필드는 슬롯 시스템 (Phase F) 에서 처리.
 
@@ -646,6 +649,7 @@ router.put('/documents/:id', authenticateToken, async (req, res, next) => {
         && await Client.findOne({ where: { id: cid, business_id: doc.business_id }, attributes: ['id'] });
       if (!ok) return errorResponse(res, 'invalid_client', 400, 'invalid_client');
     }
+    if (!(await require('../services/projectGate').canUseProject(doc.business_id, req.body.project_id, req.user, doc.project_id))) return errorResponse(res, 'project_not_found', 404);   // D172
     const updates = {};
     const changes = {};
     for (const k of allowed) {
