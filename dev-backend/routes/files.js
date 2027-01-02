@@ -491,11 +491,7 @@ async function getPlanQuota(businessId) {
 // 해시는 utils/fileHash 단일 원천 (posts editor-image · gdrive 인제스트와 같은 규칙).
 const { sha256OfFile } = require('../utils/fileHash');
 
-async function verifyProjectOwnership(projectId, businessId) {
-  if (!projectId) return true;
-  const project = await Project.findOne({ where: { id: projectId, business_id: businessId } });
-  return !!project;
-}
+const { canUseProject } = require('../services/projectGate');   // 못 보는 프로젝트 = 없는 프로젝트(D172)
 
 async function verifyFolderOwnership(folderId, businessId, projectId) {
   if (!folderId) return true;
@@ -652,7 +648,7 @@ router.post('/:businessId', authenticateToken, ...perUserDaily('file-upload', { 
     //   (올린 사람만 Q file 에서 본다). 같은 폴더에 프로젝트 탭에서 올리면 L2 프로젝트 파일이 되는데,
     //   들어온 문에 따라 같은 폴더의 파일이 둘로 갈렸다. 폴더가 곧 소속이다 — 폴더의 프로젝트를 쓴다.
     //   가시성은 L1 → L2(프로젝트 멤버)로 넓어진다. 프로젝트 탭에서 올린 것과 **같은 결과**라서
-    //   새 권한이 생기는 것은 아니다(그 문도 워크스페이스 멤버면 누구나 연다 — verifyProjectOwnership 는 소속만 본다).
+    //   새 권한이 생기는 것은 아니다(그 문과 같은 판정 canUseProject 를 지난다).
     //   ★ 본문 인라인 이미지(inline=1|private)는 폴더를 보내지 않으므로 이 분기를 타지 않는다.
     let projectId = req.body.project_id ? Number(req.body.project_id) : null;
     if (!projectId && folderId) {
@@ -702,9 +698,10 @@ router.post('/:businessId', authenticateToken, ...perUserDaily('file-upload', { 
     }
 
     // 소유권 검증
-    if (projectId && !(await verifyProjectOwnership(projectId, businessId))) {
+    if (projectId && !(await canUseProject(businessId, projectId, req.user))) {
       fs.unlinkSync(tempPath);
-      return errorResponse(res, 'Invalid project_id', 400);
+      // 폴더만 보냈으면 «그런 폴더 없음» 과 같은 답 — 못 보는 프로젝트의 폴더가 있다는 것도 알리지 않는다
+      return req.body.project_id ? errorResponse(res, 'project_not_found', 404) : errorResponse(res, 'Invalid folder_id', 400);
     }
     if (folderId && !(await verifyFolderOwnership(folderId, businessId, projectId))) {
       fs.unlinkSync(tempPath);
@@ -1128,8 +1125,7 @@ router.put('/:businessId/:id/visibility', authenticateToken, attachWorkspaceScop
       if (nextProjectId !== null && !(Number.isInteger(nextProjectId) && nextProjectId > 0)) return errorResponse(res, 'invalid_project_id', 400);
       if (nextProjectId && String(nextProjectId) !== String(file.project_id)) {
         // 다른 워크스페이스·볼 수 없는 프로젝트에 붙이지 않는다(쓰기 문 규칙 — 업로드·Drive 가져오기와 같은 판정)
-        if (!(await require('../services/fileScope').isProjectInBusiness(nextProjectId, file.business_id))) return errorResponse(res, 'invalid_project_id', 400);
-        if (!(await require('../middleware/access_scope').userCanSeeProject(req.user.id, file.business_id, nextProjectId, req.user.platform_role))) return errorResponse(res, 'forbidden', 403);
+        if (!(await canUseProject(file.business_id, nextProjectId, req.user))) return errorResponse(res, 'project_not_found', 404);
       }
     }
     if (level === 'L2' && !(project_id !== undefined && nextProjectId) && Array.isArray(target_member_ids) && target_member_ids.length > 0) {

@@ -796,10 +796,8 @@ async function createTask(actor, params = {}, opts = {}) {
   //   여태 workstream 분기에서만 project 소속을 봤고 일반 경로는 무검증이라, 다른 워크스페이스의
   //   project/client id 를 자기 task 에 붙일 수 있었다(Fable F1). 모든 createTask 진입점 공통 봉합.
   if (projectId) {
-    const prj = await Project.findOne({ where: { id: projectId, business_id: businessId }, attributes: ['id'] });
-    if (!prj) return fail('invalid_project', 400);
-    // 볼 수 없는 프로젝트에 붙이지 않는다(2026-10-16 프로젝트 가시성 — access_scope 한 곳)
-    if (!(await require('../../middleware/access_scope').userCanSeeProject(subjectId, businessId, prj.id, subj.platformRole))) return fail('not_project_member', 403);
+    // 볼 수 없는 프로젝트에 붙이지 않는다(2026-10-16) — 없는 번호와 같은 답(D172)
+    if (!(await require('../projectGate').canUseProject(businessId, projectId, { id: subjectId, platform_role: subj.platformRole }))) return fail('project_not_found', 404);
   }
   if (params.clientId) {
     const cl = await Client.findOne({ where: { id: params.clientId, business_id: businessId }, attributes: ['id'] });

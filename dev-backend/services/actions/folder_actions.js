@@ -160,7 +160,8 @@ async function moveFiles(actor, params = {}) {
   let folder = null;
   if (folderId) {
     folder = await FileFolder.findOne({ where: { id: folderId, business_id: businessId } });
-    if (!folder) return fail(strict ? 'folder_not_found' : 'Invalid folder_id', strict ? 404 : 400);
+    // 못 보는 프로젝트의 폴더 = 없는 폴더(D172)
+    if (!folder || !require('../../middleware/access_scope').canSeeProject(scope, folder.project_id)) return fail(strict ? 'folder_not_found' : 'Invalid folder_id', strict ? 404 : 400);
   }
 
   const files = await File.findAll({ where: { id: { [Op.in]: ids }, business_id: businessId, deleted_at: null } });

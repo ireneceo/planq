@@ -127,13 +127,13 @@ router.get('/:businessId', ...guard, run(async (req, res, businessId) => {
 }));
 
 /** 몸통 → 저장할 값. 가져온 줄(row.source ≠ manual)은 금액·날짜·거래처를 못 고친다 — 증빙과 같아야 한다. */
-async function expenseOf(businessId, body, row, home) {
+async function expenseOf(businessId, body, row, home, user) {
   const value = {};
   if (!ledger.CATEGORIES.includes(body.category)) return { error: 'invalid_category' };
   value.category = body.category;
   value.description = text(body.description, 300);
   value.project_id = body.project_id ? Number(body.project_id) : null;
-  if (value.project_id && !(await Project.count({ where: { id: value.project_id, business_id: businessId } }))) return { error: 'invalid_project' };
+  if (!(await require('../services/projectGate').canUseProject(businessId, value.project_id, user, row && row.project_id))) return { error: 'invalid_project' };
   if (row && row.source !== 'manual') {
     value.counted = body.counted !== false;
     value.exclude_reason = value.counted ? null : (body.exclude_reason === 'overhead' ? 'overhead' : 'not_expense');
@@ -149,7 +149,7 @@ async function expenseOf(businessId, body, row, home) {
 
 router.post('/:businessId', ...guard, run(async (req, res, businessId) => {
   const home = await homeOf(businessId);
-  const { value, error } = await expenseOf(businessId, req.body || {}, null, home);
+  const { value, error } = await expenseOf(businessId, req.body || {}, null, home, req.user);
   if (error) return errorResponse(res, error, 400);
   const row = await Expense.create({ ...value, business_id: businessId, currency: home, source: 'manual', created_by: req.user.id, updated_by: req.user.id });
   await row.reload({ include: withProject });
@@ -162,7 +162,7 @@ router.put('/:businessId/:id', ...guard, run(async (req, res, businessId) => {
   const row = await Expense.findOne({ where: { id: req.params.id, business_id: businessId }, include: withProject });
   if (!row) return errorResponse(res, 'not_found', 404);
   const old = out(row);
-  const { value, error } = await expenseOf(businessId, { ...old, ...(req.body || {}) }, row, row.currency);
+  const { value, error } = await expenseOf(businessId, { ...old, ...(req.body || {}) }, row, row.currency, req.user);
   if (error) return errorResponse(res, error, 400);
   await row.update({ ...value, updated_by: req.user.id });
   await row.reload({ include: withProject });

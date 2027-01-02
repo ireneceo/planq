@@ -1636,10 +1636,7 @@ router.put('/:businessId/email-threads/:id',
       }
       if ('project_id' in b) {
         const pid = b.project_id ? Number(b.project_id) : null;
-        if (pid) {
-          const owned = await Project.count({ where: { id: pid, business_id: businessId } });
-          if (!owned) return errorResponse(res, 'project_not_in_workspace', 400);
-        }
+        if (!(await require('../services/projectGate').canUseProject(businessId, pid, req.user, thread.project_id))) return errorResponse(res, 'project_not_found', 404);
         patch.project_id = pid;
       }
       if (!Object.keys(patch).length) return errorResponse(res, 'no_fields', 400);

@@ -186,7 +186,7 @@ async function create({ businessId, userId, platformRole, req, body }) {
   };
   const actor = { kind: 'user', userId, platformRole, req };
   let r = await createEvent(actor, params);
-  if (!r.ok && params.projectId && (r.code === 'not_project_member' || r.code === 'invalid_project')) {
+  if (!r.ok && params.projectId && r.code === 'project_not_found') {
     // 프로젝트를 못 보는 사람(초대받은 방) — 연결 없이 만든다. 초안은 아직 안 소비됐다.
     r = await createEvent(actor, { ...params, projectId: null });
   }

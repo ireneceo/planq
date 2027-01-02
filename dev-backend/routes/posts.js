@@ -87,6 +87,7 @@ async function assertWorkspaceOrClient(userId, businessId, platformRole) {
 
 // 문서 편집 권한 — services/postAccess.canEditPost 한 벌(작성자 + 공동 편집자, docs/DOC_COEDITORS_DESIGN.md). 프로젝트 옮기기는 canMovePostProject.
 const { canEditPost, canMovePostProject } = require('../services/postAccess');
+const { canUseProject } = require('../services/projectGate');
 
 // 옛 화면이 그리지 못하는 «보호 노드» — 화면 services/posts.ts EDITOR_NODES 와 짝(2026-11-16 차트 블록)
 // 페이지 블록 6개(2026-11-30, docs/DOC_PAGE_BLOCKS_DESIGN.md) — 옛 화면은 블록 안 글을 잃고 저장한다
@@ -465,10 +466,8 @@ router.post('/', authenticateToken, async (req, res, next) => { // audit-exempt:
     if (!(await assertMember(req.user.id, Number(business_id), req.user.platform_role === 'platform_admin'))) {
       return errorResponse(res, 'forbidden', 403);
     }
-    if (project_id) {
-      const p = await Project.findOne({ where: { id: project_id, business_id } });
-      if (!p) return errorResponse(res, 'invalid project_id', 400);
-    }
+    // 표·설문은 아래에서 표를 먼저 만든다 — 거절할 번호면 그 전에 끊는다(D172)
+    if (project_id && !(await canUseProject(business_id, project_id, req.user))) return errorResponse(res, 'project_not_found', 404);
     // kind='table' 이면 q_record 자동 생성 — #96: 빈 표가 아니라 기본 컬럼 3개 + 빈 행 1개 시드
     //   (옛: columns 0·rows 0 → 처음부터 설정해야 했음. Irene 결정: 즉시 쓸 수 있는 기본 테이블).
     let qRecordId = null;
@@ -1009,9 +1008,8 @@ router.put('/:id', authenticateToken, async (req, res, next) => {
       if (pid === null || pid === '') {
         patch.project_id = null;
       } else {
-        const p = await Project.findOne({ where: { id: Number(pid), business_id: post.business_id } });
-        if (!p) return errorResponse(res, 'invalid project_id', 400);
-        patch.project_id = p.id;
+        if (!(await canUseProject(post.business_id, pid, req.user, post.project_id))) return errorResponse(res, 'project_not_found', 404);
+        patch.project_id = nextPid;
       }
     }
     if (req.body.conversation_id !== undefined) {
@@ -1283,9 +1281,11 @@ router.post('/editor-image', authenticateToken, (req, res, next) => {
       //   문서가 프로젝트 안에 있으면 그 이미지도 그 프로젝트 것이어야 한다.
       const projectId = Number(req.body?.project_id || req.query?.project_id || 0) || null;
       if (projectId) {
-        // 남의 프로젝트 id 를 넘겨 파일을 심는 것 차단 — 같은 워크스페이스인지 확인.
-        const prj = await Project.findOne({ where: { id: projectId, business_id: businessId }, attributes: ['id'] });
-        if (!prj) return errorResponse(res, 'invalid_project', 400);
+        // 남의·못 보는 프로젝트 id 를 넘겨 파일을 심는 것 차단. 이미 디스크에 올라온 그림은 지운다.
+        if (!(await canUseProject(businessId, projectId, req.user))) {
+          fs.promises.unlink(req.file.path).catch(() => {});
+          return errorResponse(res, 'project_not_found', 404);
+        }
       }
       // 표준 File 등록 — 본문 인라인 이미지는 **그 문서와 동일 노출 범위**.
       //   프로젝트 문서면 L2(프로젝트 멤버), 워크스페이스 문서면 L3(워크스페이스).

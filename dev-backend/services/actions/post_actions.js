@@ -10,7 +10,7 @@
 //
 // 권한은 화면과 같은 술어를 쓴다 — 만들기는 워크스페이스 멤버(routes/posts.js assertMember), 고치기·연결은
 // canEditPost, 서명이 걸린 문서는 blockIfSigned 와 같은 판정(isPostSignatureLocked)으로 막는다.
-const { Post, Project } = require('../../models');
+const { Post } = require('../../models');
 const { resolveSubject, fail, done } = require('./_subject');
 const { CTA } = require('../notifyCopy');
 
@@ -56,10 +56,8 @@ async function createPost(actor, params = {}) {
   if (!(await assertMemberOrAbove(userId, businessId, subj.platformRole === 'platform_admin' ? 'platform_admin' : null))) return fail('forbidden', 403);
   const projectId = params.projectId ? Number(params.projectId) : null;
   if (projectId) {
-    const p = await Project.findOne({ where: { id: projectId, business_id: businessId }, attributes: ['id'] });
-    if (!p) return fail('invalid project_id', 400);
-    // 볼 수 없는 프로젝트에 붙이지 않는다(2026-10-16 프로젝트 가시성 — access_scope 한 곳)
-    if (!(await require('../../middleware/access_scope').userCanSeeProject(userId, businessId, p.id, subj.platformRole))) return fail('not_project_member', 403);
+    // 볼 수 없는 프로젝트에 붙이지 않는다(2026-10-16) — 없는 번호와 같은 답(D172)
+    if (!(await require('../projectGate').canUseProject(businessId, projectId, { id: userId, platform_role: subj.platformRole }))) return fail('project_not_found', 404);
   }
   if (params.conversationId) {
     const { Conversation } = require('../../models');
@@ -195,11 +193,8 @@ async function movePostToProject(actor, params = {}) {
   if (!(await require('../postAccess').canMovePostProject(subj.subjectId, post, subj.platformRole))) return fail('post_move_forbidden', 403);
   let projectId = null;
   if (params.projectId) {
-    const p = await Project.findOne({ where: { id: Number(params.projectId), business_id: businessId }, attributes: ['id'] });
-    if (!p) return fail('invalid project_id', 400);
-    // 볼 수 없는 프로젝트에 붙이지 않는다(2026-10-16 프로젝트 가시성 — access_scope 한 곳)
-    if (!(await require('../../middleware/access_scope').userCanSeeProject(subj.subjectId, businessId, p.id, subj.platformRole))) return fail('not_project_member', 403);
-    projectId = p.id;
+    if (!(await require('../projectGate').canUseProject(businessId, params.projectId, { id: subj.subjectId, platform_role: subj.platformRole }, post.project_id))) return fail('project_not_found', 404);
+    projectId = Number(params.projectId);
   }
   const oldProjectId = post.project_id || null;
   await post.update({ project_id: projectId, editor_id: subj.subjectId });

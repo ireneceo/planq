@@ -103,7 +103,7 @@ async function createMemo({ businessId, userId, title, bodyJson, projectId = nul
       body: JSON.stringify({ user_id: userId, business_id: businessId, title, body: bodyJson, project_id: projectId, client_id: clientId }),
       signal: ctrl.signal,
     });
-    if (r.status === 403) {
+    if (r.status === 403 || r.status === 404) {   // 404 = 못 보거나 없는 프로젝트(project_not_found)
       const j = await r.json().catch(() => ({}));
       return { status: 'forbidden', reason: String(j?.detail || 'forbidden') };
     }

@@ -2554,8 +2554,7 @@ router.post('/:id/links', authenticateToken, async (req, res, next) => {
     const targetId = Number(req.body?.target_project_id);
     if (!targetId) return errorResponse(res, 'target_project_id_required', 400);
     if (targetId === project.id) return errorResponse(res, 'cannot_link_self', 400);
-    const target = await Project.findOne({ where: { id: targetId, business_id: project.business_id }, attributes: ['id'] });
-    if (!target) return errorResponse(res, 'invalid_project', 400);  // 같은 워크스페이스만 (cross-tenant 차단)
+    if (!(await require('../services/projectGate').canUseProject(project.business_id, targetId, req.user))) return errorResponse(res, 'project_not_found', 404);  // 같은 워크스페이스 + 볼 수 있는 것만(D172)
     const [a, b] = project.id < targetId ? [project.id, targetId] : [targetId, project.id];
     const exists = await ProjectLink.findOne({ where: { project_a_id: a, project_b_id: b } });
     if (exists) return errorResponse(res, 'already_linked', 409);

@@ -28,6 +28,13 @@ async function assertProjectInBusiness(projectId, businessId, { transaction } = 
   return p.id;
 }
 
+/** 쓰기 문이 받은 프로젝트 번호 — 사람이 볼 수 있는 것만. 못 보는 것과 없는 것은 같은 400(D172). current = 지금 저장된 번호(그대로면 통과). */
+async function assertProjectUsable(projectId, businessId, user, { transaction, current = null } = {}) {
+  const id = await assertProjectInBusiness(projectId, businessId, { transaction });
+  if (id && !(await require('./projectGate').canUseProject(businessId, id, user, current))) throw refError('project_not_in_workspace');
+  return id;
+}
+
 // 고객과 프로젝트를 같이 고른 참조(청구서 등)는 «그 고객이 그 프로젝트에 연결돼 있나» 를 본다.
 //   연결 판정은 Q sale·고객 목록과 같은 술어(clientAccess.projectLinkWhere — client_id 또는 계정 contact_user_id).
 //   어긋나면 청구서가 프로젝트 «거래» 탭과 Q sale 고객 기록에 서로 다른 사람의 것으로 갈라진다.
@@ -52,4 +59,4 @@ async function assertClientInProject(clientId, projectId, businessId, { transact
   if (!link) throw refError('client_not_in_project');
 }
 
-module.exports = { assertClientInBusiness, assertProjectInBusiness, assertClientInProject, isClientInProject };
+module.exports = { assertClientInBusiness, assertProjectInBusiness, assertProjectUsable, assertClientInProject, isClientInProject };

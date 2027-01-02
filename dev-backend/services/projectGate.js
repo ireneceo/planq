@@ -12,4 +12,14 @@ async function findVisibleProject(businessId, projectId, user, attributes = ['id
   return p;
 }
 
-module.exports = { findVisibleProject };
+/**
+ * 쓰기 문이 받은 프로젝트 번호를 저장해도 되나 — 비었으면 예 · 지금 값을 그대로 다시 싣는 저장이면 예 · 아니면 볼 수 있어야.
+ *   수정 문은 current 에 지금 저장된 번호를 꼭 넘긴다(편집 화면은 안 바꾼 값도 같이 보낸다).
+ */
+async function canUseProject(businessId, projectId, user, current = null) {
+  if (projectId === null || projectId === undefined || projectId === '') return true;
+  if (current && Number(current) === Number(projectId)) return true;
+  return !!(await findVisibleProject(businessId, projectId, user));
+}
+
+module.exports = { findVisibleProject, canUseProject };

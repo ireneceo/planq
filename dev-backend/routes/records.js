@@ -141,10 +141,7 @@ router.post('/', authenticateToken, async (req, res, next) => {
     const isAdmin = req.user.platform_role === 'platform_admin';
     if (!(await assertMember(req.user.id, Number(business_id), isAdmin))) return errorResponse(res, 'forbidden', 403);
 
-    if (project_id) {
-      const p = await Project.findOne({ where: { id: project_id, business_id } });
-      if (!p) return errorResponse(res, 'invalid project_id', 400);
-    }
+    if (project_id && !(await require('../services/projectGate').canUseProject(business_id, project_id, req.user))) return errorResponse(res, 'project_not_found', 404);
     // 기본 컬럼 — 비어있으면 단순 1 컬럼 (이름)
     const defaultCols = [{ id: newColId(), name: '제목', type: 'text', order: 0 }];
     const cols = Array.isArray(columns) && columns.length > 0

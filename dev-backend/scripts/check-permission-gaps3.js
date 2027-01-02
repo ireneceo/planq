@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Cue 재료 권한 3차 (2027-01-01) — ① 회사 메일 첨부를 파일 번호로 · ② 브리프 공개 범위 · ③ 숨은 프로젝트 이름 · ④ 숨은 프로젝트 번호로 저장.
+// 4차 (2027-01-02 · D172) — ⑤ 나머지 쓰기 문의 숨은 프로젝트 번호 · ⑥ Q info 묶음 등록이 못 보는 정보·원본을 건드림 · ⑦ Q note(파이썬 앱을 사본 DB 로 띄운다).
 //   실제 라우트를 이 프로세스에 띄워 실제 HTTP 로 부른다(AI 호출·색인은 대역 — 비용 0). 1회용 워크스페이스, 끝나면 지운다. 개발 DB 전용.
 //   node scripts/check-permission-gaps3.js      옛 코드로 돌리려면(양성 대조) ROOT=<옛 dev-backend>
 'use strict';
@@ -23,7 +24,7 @@ const memoSvc = require(at('services/qnoteContext')); memoSvc.createMemo = async
 
 async function main() {
   const app = express(); app.use(express.json());
-  for (const [u, r] of [['/api/files', 'files'], ['/api/tasks', 'task_attachments'], ['/api/message-attachments', 'message_attachments'], ['/api/posts', 'posts'], ['/api/clients', 'clients'], ['/api/sale', 'sale'], ['/api/sale', 'sale_interactions'], ['/api', 'kb']]) app.use(u, require(at(`routes/${r}`)));
+  for (const [u, r] of [['/api/files', 'files'], ['/api/folders', 'file_folders'], ['/api/tasks', 'task_attachments'], ['/api/message-attachments', 'message_attachments'], ['/api/posts', 'posts'], ['/api/clients', 'clients'], ['/api/sale', 'sale'], ['/api/sale', 'sale_interactions'], ['/api/records', 'records'], ['/api/calendar', 'calendar'], ['/api/conversations', 'conversations'], ['/api/businesses', 'email_threads'], ['/api/tasks', 'tasks'], ['/api/docs', 'docs'], ['/api/invoices', 'invoices'], ['/api/projects', 'projects'], ['/api/expenses', 'expenses'], ['/api/internal', 'internal'], ['/api', 'personal_drive'], ['/api', 'kb']]) app.use(u, require(at(`routes/${r}`)));
   app.use(require(at('middleware/errorHandler')).errorHandler || ((e, _q, res, _n) => res.status(500).json({ message: e.message })));
   const srv = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const API = `http://127.0.0.1:${srv.address().port}`;
@@ -210,6 +211,121 @@ async function main() {
       eq('④ 거절된 저장은 행을 남기지 않는다', await M.KbDocument.count({ where: { business_id: B } }) - before, 0);
       await M.KbDocument.update({ project_id: hid.id, vlevel: 'L2', scope: 'project' }, { where: { id: myKb.id } });
       eq('④ 이미 든 프로젝트를 그대로 다시 싣는 저장은 된다', (await call(m1, 'PUT', `${kb}/${myKb.id}`, { title: 'z', vlevel: 'L2', project_id: hid.id })).s, 200);
+
+      // ── ⑤ 나머지 쓰기 문 (4차) ──
+      const other = await make({ plan: 'pro' }); const foreign = await M.Project.create({ business_id: other.id, name: 'GAPFOREIGN', status: 'active', owner_user_id: owner.id, visibility: 'workspace' });
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+      const form = (o, name = 'a.txt', body = `f${Math.random()}`, type = 'text/plain') => { const f = new FormData(); f.append('file', new Blob([body], { type }), name); for (const [k, v] of Object.entries(o)) f.append(k, String(v)); return f; };
+      const day = (n, h = 1) => new Date(Date.UTC(2027, 2, n, h)).toISOString();
+      const ev = (o = {}) => M.CalendarEvent.create({ business_id: B, title: 'e', start_at: day(1), end_at: day(1, 2), created_by: m1.id, visibility: 'business', vlevel: 'L3', ...o });
+      const plainEv = await ev(); const mvPost = await mkPost('옮길 문서', { author_id: m1.id }); const mvFile = await mkFile('옮길 파일', { uploader_id: m1.id });
+      const fld = {}; for (const [k, p] of [['mine', mine], ['hid', hid]]) fld[k] = await M.FileFolder.create({ business_id: B, project_id: p.id, name: `f-${k}`, created_by: owner.id });
+      await M.EmailAccount.update({ is_active: true }, { where: { id: acct.id } });
+      const dw = require(at('services/agent/tools/docs_write')); const TA = require(at('services/actions/task_actions')); const EA = require(at('services/actions/event_actions'));
+      const act = async (f) => { const r = await f(); return r.ok ? 'ok' : `${r.http || 400} ${r.code}`; };
+      const PROJ = ['문서', '표', '설문', '문서 옮기기', '본문 그림', '기록', '파일 올리기', '파일 범위', '일정', '일정 수정', '이 회차만', '이후 전부', '대화', '메일', '업무', '업무 확정', '업무 AI', '옛 문서', '청구서', '청구서 수정', '프로젝트 연결', 'AI 일정', 'AI 업무', 'AI 문서 옮기기'];
+      const save4 = async (pid) => {
+        const o = {};
+        const http = async (k, ...a) => { const r = await call(m1, ...a); o[k] = r.s < 300 ? 'ok' : `${r.s} ${r.m}`; return r; };
+        for (const [k, kind] of [['문서', 'doc'], ['표', 'table'], ['설문', 'survey']]) await http(k, 'POST', '/api/posts', { business_id: B, title: 't', kind, project_id: pid });
+        await http('문서 옮기기', 'PUT', `/api/posts/${mvPost.id}`, { project_id: pid }); await mvPost.update({ project_id: null });
+        await http('본문 그림', 'POST', '/api/posts/editor-image', null, form({ business_id: B, project_id: pid }, 'a.png', png, 'image/png'));
+        await http('기록', 'POST', '/api/records', { business_id: B, name: 'r', project_id: pid });
+        await http('파일 올리기', 'POST', `/api/files/${B}`, null, form({ project_id: pid }));
+        await http('파일 범위', 'PUT', `/api/files/${B}/${mvFile.id}/visibility`, { level: 'L2', project_id: pid }); await mvFile.update({ project_id: null, vlevel: 'L3', visibility: 'L3' });
+        await http('일정', 'POST', `/api/calendar/by-business/${B}`, { title: 'e', start_at: day(3), end_at: day(3, 2), project_id: pid });
+        await http('일정 수정', 'PUT', `/api/calendar/by-business/${B}/${plainEv.id}`, { title: 'e2', project_id: pid }); await plainEv.update({ project_id: null });
+        for (const [k, sc] of [['이 회차만', 'single'], ['이후 전부', 'future']]) { const m = await ev({ rrule: 'FREQ=DAILY;COUNT=9' }); await http(k, 'PUT', `/api/calendar/by-business/${B}/${m.id}?scope=${sc}`, { title: 'r', recurrence_id: '2027-03-04', project_id: pid }); }
+        await http('대화', 'POST', `/api/conversations/${B}`, { title: 'c', project_id: pid });
+        await http('메일', 'PUT', `/api/businesses/${B}/email-threads/${th.id}`, { project_id: pid }); await th.update({ project_id: null });
+        await http('업무', 'POST', '/api/tasks', { business_id: B, title: 't', project_id: pid });
+        await http('업무 확정', 'POST', '/api/tasks/ai-create/confirm', { business_id: B, project_id: pid, mode: 'routine', areas: [{ idx: 0, title: `영역${Math.random()}` }], candidates: [{ title: 't', area_idx: 0 }] });
+        await http('업무 AI', 'POST', '/api/tasks/ai-create', { business_id: B, project_id: pid, prompt: '회의 준비' });
+        await http('옛 문서', 'POST', '/api/docs/documents', { business_id: B, kind: 'custom', title: 'd', project_id: pid });
+        await http('청구서', 'POST', `/api/invoices/${B}`, { title: 'i', items: [{ description: 'x', quantity: 1, unit_price: 1000 }], project_id: pid });
+        await http('청구서 수정', 'PUT', `/api/invoices/${B}/${draft.id}`, { title: 'i', items: [{ description: 'x', quantity: 1, unit_price: 1000 }], project_id: pid });
+        await http('프로젝트 연결', 'POST', `/api/projects/${mine.id}/links`, { target_project_id: pid === mine.id ? open.id : pid });
+        o['AI 일정'] = await act(() => EA.createEvent(actor, { businessId: B, title: 'e', startAt: day(5), endAt: day(5, 2), projectId: pid }));
+        o['AI 업무'] = await act(() => TA.createTask(actor, { businessId: B, title: 't', projectId: pid }));
+        const r = await tool(() => require(at('services/actions/post_actions')).movePostToProject(actor, { businessId: B, postId: mvPost.id, projectId: pid }));
+        o['AI 문서 옮기기'] = r.ok?.ok ? 'ok' : `${r.ok?.http} ${r.ok?.code}`; await mvPost.update({ project_id: null });
+        return o;
+      };
+      const mkInv = (pid) => M.Invoice.create({ business_id: B, invoice_number: `D${Math.floor(Math.random() * 1e9)}`, title: 'd', created_by: m1.id, status: 'draft', project_id: pid });
+      const draft = await mkInv(null);
+      const counts = async (ids) => { const o = {}; for (const k of ['Post', 'QRecord', 'File', 'CalendarEvent', 'Conversation', 'Task', 'Document', 'Invoice', 'ProjectWorkstream', 'EmailThread']) o[k] = await M[k].count({ where: { project_id: ids } }); return o; };
+      const MONEY = '400 project_not_in_workspace';   // 청구서만 옛 답을 지킨다 — 못 보는 것도 없는 것도 같은 400
+      const closed = (o) => Object.entries(o).filter(([k, v]) => v !== (k.startsWith('청구서') ? MONEY : NF)).map(([k, v]) => `${k}: ${v}`);
+      const okAll = await save4(mine.id);
+      eq(`⑤ 대조 — 볼 수 있는 프로젝트에는 ${PROJ.length}문이 다 저장된다`, [Object.keys(okAll).length, only(okAll, 'ok')], [PROJ.length, []]);
+      const c0 = [await counts(hid.id), await M.QRecord.count({ where: { business_id: B } }), await M.ProjectLink.count({ where: { business_id: B } })];
+      eq('⑤ 숨은 프로젝트 번호 — 다 닫힌다', closed(await save4(hid.id)), []);
+      eq('⑤ 없는 번호도 똑같은 답', closed(await save4(999999999)), []);
+      eq('⑤ 다른 회사 프로젝트 번호도 똑같은 답', closed(await save4(foreign.id)), []);
+      eq('⑤ 거절된 저장은 행을 남기지 않는다(표·설문의 빈 표 · 연결 포함)', [await counts(hid.id), await M.QRecord.count({ where: { business_id: B } }), await M.ProjectLink.count({ where: { business_id: B } })], c0);
+      eq('⑤ 다른 회사 프로젝트에 남은 행 0', Object.values(await counts(foreign.id)).reduce((a, x) => a + x, 0), 0);
+      // 폴더로 들어가는 길 — 폴더가 곧 소속
+      const viaFolder = async (f) => [(await call(m1, 'POST', `/api/files/${B}`, null, form({ folder_id: f }))), (await call(m1, 'POST', `/api/files/${B}/${mvFile.id}/move`, { folder_id: f }))].map((r) => (r.s < 300 ? 'ok' : `${r.s} ${r.m}`));
+      eq('⑤ 폴더로 올리기·옮기기 — 볼 수 있는 프로젝트 폴더는 된다', await viaFolder(fld.mine.id), ['ok', 'ok']); await mvFile.update({ folder_id: null });
+      eq('⑤ 숨은 프로젝트의 폴더 = 없는 폴더', await viaFolder(fld.hid.id), await viaFolder(999999999));
+      eq('⑤ 숨은 프로젝트의 폴더에 들어간 파일 0', await M.File.count({ where: { folder_id: fld.hid.id } }), 0);
+      const tree = async (u) => (await call(u, 'GET', `/api/folders/workspace/${B}`)).d.map((f) => f.project_name).sort();
+      eq('⑤ 폴더 목록 — 숨은 프로젝트 이름이 안 나오고 대표에게는 나온다', [(await tree(m1)).includes(hid.name), (await tree(m1)).includes(mine.name), (await tree(owner)).includes(hid.name)], [false, true, true]);
+      const fops = async (f) => { const o = []; for (const a of [['PUT', `/api/folders/${f}`, { name: '바뀜' }], ['PUT', `/api/folders/${f}/reorder`, { direction: 'up' }], ['DELETE', `/api/folders/${f}`]]) { const r = await call(m1, ...a); o.push(r.s < 300 ? 'ok' : `${r.s} ${r.m}`); } return o; };
+      eq('⑤ 숨은 프로젝트 폴더 이름 바꾸기·순서·삭제 = 없는 폴더', [await fops(fld.hid.id), !!(await M.FileFolder.findByPk(fld.hid.id)), (await M.FileFolder.findByPk(fld.hid.id))?.name], [await fops(999999999), true, 'f-hid']);
+      eq('⑤ 대조 — 볼 수 있는 프로젝트 폴더는 된다', await fops(fld.mine.id), ['ok', '400 already at boundary', 'ok']);
+      const drv = async (b) => { const r = await call(m1, 'POST', '/api/drive/import', { business_id: B, file_id: 'x1234567890', ...b }); return `${r.s} ${r.m}`; };
+      eq('⑤ 드라이브 가져오기 — 숨은 번호·없는 번호 같은 404', [await drv({ project_id: hid.id }), await drv({ project_id: 999999999 }), /project_not_found/.test(await drv({ project_id: mine.id }))], [NF, NF, false]);
+      const dl2 = async (pid) => { const r = await require(at('services/driveLinkAttach')).attach({ businessId: B, userId: m1.id, driveId: 'x1234567890', account: 'workspace', audience: 'planq', place: { kind: 'library', projectId: pid, vlevel: 'L2' } }); return `${r.code} ${r.msg}`; };
+      eq('⑤ 드라이브 원본 연결 — 숨은 번호와 없는 번호가 같은 답', [await dl2(hid.id) === await dl2(999999999), await dl2(hid.id) === await dl2(mine.id)], [true, false]);
+      eq('⑤ 비용 — 대표만 쓰는 문이라 멤버는 번호와 무관하게 닫힌다', (await call(m1, 'POST', `/api/expenses/${B}`, { category: 'other', incurred_on: '2027-01-01', total_amount: 1000, project_id: hid.id })).s, 403);
+      const ext = async (pid) => JSON.stringify((await call(m1, 'GET', `/api/tasks/by-business/${B}/assignable-externals?project_id=${pid}`)).d);
+      eq('⑤ 프로젝트 고객 후보 — 숨은 프로젝트는 빈 목록', [await ext(hid.id), (await ext(mine.id)).includes(`"client_id":${c.id}`)], ['[]', true]);
+      // 지금 값을 그대로 다시 싣는 저장 — 못 보게 된 프로젝트에 남은 내 것도 고칠 수 있어야 한다
+      await mvPost.update({ project_id: hid.id }); await plainEv.update({ project_id: hid.id }); await th.update({ project_id: hid.id }); await mvFile.update({ project_id: hid.id }); await draft.update({ project_id: hid.id });
+      const rec = await ev({ rrule: 'FREQ=DAILY;COUNT=9', project_id: hid.id });
+      const same = {
+        post: (await call(m1, 'PUT', `/api/posts/${mvPost.id}`, { title: 'n', project_id: hid.id })).s, event: (await call(m1, 'PUT', `/api/calendar/by-business/${B}/${plainEv.id}`, { title: 'n', project_id: hid.id })).s,
+        once: (await call(m1, 'PUT', `/api/calendar/by-business/${B}/${rec.id}?scope=single`, { title: 'n', recurrence_id: '2027-03-04', project_id: hid.id })).s,
+        mail: (await call(m1, 'PUT', `/api/businesses/${B}/email-threads/${th.id}`, { project_id: hid.id })).s, file: (await call(m1, 'PUT', `/api/files/${B}/${mvFile.id}/visibility`, { level: 'L1', project_id: hid.id })).s,
+        bill: (await call(m1, 'PUT', `/api/invoices/${B}/${draft.id}`, { title: 'i', items: [{ description: 'x', quantity: 1, unit_price: 1000 }], project_id: hid.id })).s,
+      };
+      eq('⑤ 지금 값을 그대로 다시 싣는 저장은 된다', same, { post: 200, event: 200, once: 200, mail: 200, file: 200, bill: 200 });
+      const off = [(await call(m1, 'PUT', `/api/posts/${mvPost.id}`, { project_id: null })).s, (await call(m1, 'PUT', `/api/calendar/by-business/${B}/${plainEv.id}`, { project_id: null })).s, (await call(m1, 'PUT', `/api/businesses/${B}/email-threads/${th.id}`, { project_id: null })).s];
+      eq('⑤ 프로젝트에서 빼는 것도 된다', [off, (await mvPost.reload()).project_id, (await plainEv.reload()).project_id, (await th.reload()).project_id], [[200, 200, 200], null, null, null]);
+      const own = async () => [(await call(owner, 'POST', '/api/posts', { business_id: B, title: 't', project_id: hid.id })).s, (await call(owner, 'POST', `/api/invoices/${B}`, { title: 'i', items: [{ description: 'x', quantity: 1, unit_price: 1000 }], project_id: hid.id })).s, (await call(owner, 'POST', `/api/expenses/${B}`, { category: 'other', incurred_on: '2027-01-01', total_amount: 1000, project_id: hid.id })).s];
+      eq('⑤ 대조 — 대표는 숨은 프로젝트에도 저장한다', (await own()).every((x) => x < 300), true);
+      const cli = async (pid) => { const r = await call(cu, 'POST', '/api/tasks', { business_id: B, title: '요청', assignee_id: m1.id, project_id: pid }); return r.s < 300 ? 'ok' : `${r.s} ${r.m}`; };
+      await M.ProjectClient.destroy({ where: { project_id: hid.id, client_id: c.id } });
+      eq('⑤ 고객 — 연결된 프로젝트에는 요청하고 아닌 프로젝트는 없는 것과 같다', [await cli(mine.id), await cli(open.id), await cli(999999999)], ['ok', NF, NF]);
+
+      // ── ⑥ Q info 묶음 등록 ──
+      const kbd = (title, o = {}) => M.KbDocument.create({ business_id: B, title, body: '원래', scope: 'workspace', vlevel: 'L3', uploaded_by: owner.id, source_type: 'manual', ...o });
+      const secretKb = await kbd('비밀번호 모음', { scope: 'private', vlevel: 'L1' }); const hidKb = await kbd('숨은 단가', { scope: 'project', vlevel: 'L2', project_id: hid.id }); const teamKb = await kbd('팀 안내');
+      const mineL2 = await kbd('우리 프로젝트 단가', { scope: 'project', vlevel: 'L2', project_id: mine.id });
+      const batch = (b) => call(m1, 'POST', `${kb}/batch`, { scope: 'workspace', ...b });
+      const four = ['비밀번호 모음', '숨은 단가', '팀 안내', '우리 프로젝트 단가'].map((title) => ({ title, body: '바뀐 글' }));
+      const sk = (await batch({ items: four.slice(0, 2), on_duplicate: 'skip' })).d;
+      eq('⑥ 건너뛰기 — 못 보는 정보의 번호를 알려주지 않는다', [sk.skipped.length, sk.created.length], [0, 2]);
+      await M.KbDocument.destroy({ where: { id: sk.created.map((x) => x.id) } });
+      const ud = (await batch({ items: four, on_duplicate: 'update' })).d;
+      const body = async (d) => (await d.reload()).body;
+      eq('⑥ 덮어쓰기 — 남의 «나만 보기»·숨은 프로젝트 정보는 그대로', [await body(secretKb), await body(hidKb)], ['원래', '원래']);
+      eq('⑥ 못 보는 같은 제목은 새로 만들고, 볼 수 있는 것은 덮어쓴다', [ud.created.length, ud.updated.map((x) => x.id).sort(), await body(teamKb), await body(mineL2)], [2, [teamKb.id, mineL2.id].sort(), '바뀐 글', '바뀐 글']);
+      eq('⑥ 덮어써도 누가 보는지는 그대로', [mineL2.scope, mineL2.vlevel, Number(mineL2.project_id)], ['project', 'L2', mine.id]);
+      const src = async (b) => { const r = await batch({ items: [{ title: `s${Math.random()}`, body: 'b' }], ...b }); const d = r.d?.created?.[0] && await M.KbDocument.findByPk(r.d.created[0].id); return d ? [d.source_type, d.source_post_id || d.source_file_id || null] : [r.s, r.m]; };
+      const hp = await mkPost('대표 비밀', { vlevel: 'L1' }); const hf = await mkFile('대표 파일', { vlevel: 'L1', visibility: 'L1' });
+      eq('⑥ 못 읽는 원본은 연결하지 않는다(없는 번호와 같다)', [await src({ source_post_id: hp.id }), await src({ source_file_id: hf.id }), await src({ source_post_id: 999999999 })], [['manual', null], ['manual', null], ['manual', null]]);
+      eq('⑥ 대조 — 읽을 수 있는 원본은 연결된다', [await src({ source_post_id: op.id }), await src({ source_file_id: plain.id })], [['post', op.id], ['file', plain.id]]);
+
+      // ── ⑦ Q note — 실제 파이썬 라우트를 사본 DB 로, 판정은 이 서버의 내부 문으로 ──
+      const QN = process.env.QNOTE_ROOT || path.join(__dirname, '../../q-note');
+      const py = await new Promise((r) => require('child_process').execFile(path.join(__dirname, '../../q-note/venv/bin/python'), [path.join(__dirname, '../../q-note/scripts/check_note_project.py'), '--root', QN, '--biz', B, '--user', m1.id, '--mine', mine.id, '--open', open.id, '--hid', hid.id, '--foreign', foreign.id].map(String), { env: { ...process.env, PLANQ_NODE_BASE_URL: API }, timeout: 120000 }, (e, so, se) => r({ so, se, e })));
+      let Q = {}; try { Q = JSON.parse(py.so.trim().split('\n').pop()); } catch { console.log(py.so, py.se); }
+      const qn = '404 project_not_found';
+      eq('⑦ 대조 — 볼 수 있는 프로젝트에는 다섯 문이 다 저장된다', Q.mine, { create: 'ok', update: 'ok', memo: 'ok', share: 'ok', upload: 'pass' });
+      for (const k of ['hid', 'none', 'foreign']) eq(`⑦ ${{ hid: '숨은', none: '없는', foreign: '다른 회사' }[k]} 번호 — 다섯 문이 같은 404`, Q[k], { create: qn, update: qn, memo: qn, share: qn, upload: qn });
+      eq('⑦ 지금 값을 그대로 다시 싣는 저장은 된다', Q.same, { update: 'ok', share: 'ok' });
     });
   } finally { srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 }

@@ -429,16 +429,8 @@ router.post('/:businessId', authenticateToken, checkBusinessAccess, async (req, 
       return res.status(403).json(require('../services/plan').buildQuotaError(planCan, req.params.businessId));
     }
 
-    // project_id 가 있으면 해당 프로젝트가 같은 워크스페이스인지 검증
-    if (project_id) {
-      const proj = await Project.findOne({ where: { id: project_id, business_id: req.params.businessId } });
-      if (!proj) return errorResponse(res, 'invalid_project', 400);
-      // 볼 수 없는 프로젝트에 방을 붙이지 않는다(2026-10-16 프로젝트 가시성)
-      const { getUserScope, canSeeProject } = require('../middleware/access_scope');
-      if (!canSeeProject(await getUserScope(req.user.id, Number(req.params.businessId), req.user.platform_role), proj.id)) {
-        return errorResponse(res, 'not_project_member', 403);
-      }
-    }
+    // 볼 수 없는 프로젝트에 방을 붙이지 않는다(2026-10-16) — 없는 번호와 같은 답(D172)
+    if (project_id && !(await require('../services/projectGate').canUseProject(req.params.businessId, project_id, req.user))) return errorResponse(res, 'project_not_found', 404);
 
     // channel_type 정책:
     //  - 명시되면 그 값 ('customer' | 'internal' | 'direct' — direct 는 일반 대화)

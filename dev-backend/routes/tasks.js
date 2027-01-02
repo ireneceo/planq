@@ -9,6 +9,7 @@ router.param('token', (req, res, next, token) => {
   const M = require('../models');
   return require('../services/shareOpenable').workspaceAliveParam([[M.Task, 'share_token']])(req, res, next, token);
 });
+const { canUseProject } = require('../services/projectGate');
 const { Task, User, Project, BusinessMember, Business, TaskComment, TaskDailyProgress, TaskStatusHistory, TaskReviewer, TaskWatcher, TaskLink, Client, ProjectClient, AuditLog } = require('../models');
 const taskSnapshot = require('../services/task_snapshot');
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
@@ -502,7 +503,7 @@ router.post('/ai-create', authenticateToken, aiCreateModeLimiter, async (req, re
         where: { id: project_id, business_id },
         attributes: ['id', 'name', 'description', 'strategy_context', 'strategy_goal', 'start_date', 'end_date'],
       });
-      if (!projectRow) return errorResponse(res, 'project_not_found', 404);
+      if (!projectRow || !(await canUseProject(business_id, project_id, req.user))) return errorResponse(res, 'project_not_found', 404);
       projectContext = `${projectRow.name}${projectRow.description ? ' — ' + String(projectRow.description).slice(0, 600) : ''}`;
       // 2026-11-16 — 프로젝트 «전체 업무 일정» 은 프로젝트를 알아야 제대로 짠다(전엔 이름 + 설명 200자뿐이었다).
       //   기간·목표·배경을 같이 싣는다(읽기만 — 전략 필드를 쓰지 않는다).
@@ -786,6 +787,7 @@ router.post('/ai-create/confirm', authenticateToken, async (req, res, next) => {
     // 이름 키는 한 벌 — AI 앱 create_workstream 의 같은 이름 재사용과 같은 함수(어긋나면 같은 그룹이 두 벌 생긴다).
     const { normalizeWorkstreamTitle } = require('../services/actions/workstream_actions');
     const wsByName = new Map();
+    if (project_id && !(await canUseProject(business_id, project_id, req.user))) return errorResponse(res, 'project_not_found', 404);   // 영역·업무를 만들기 전에
     if (project_id) {
       const { ProjectWorkstream } = require('../models');
       const wsRows = await ProjectWorkstream.findAll({ where: { project_id, business_id }, attributes: ['id', 'title'] });
@@ -1197,7 +1199,7 @@ router.get('/by-business/:businessId/assignable-externals', authenticateToken, a
     if (!projectId) return successResponse(res, []);
     // 프로젝트가 이 워크스페이스 소속인지 확인 (cross-tenant 차단)
     const project = await Project.findOne({ where: { id: projectId, business_id: businessId }, attributes: ['id'] });
-    if (!project) return successResponse(res, []);
+    if (!project || !(await canUseProject(businessId, projectId, req.user))) return successResponse(res, []);
 
     // 이 워크스페이스의 active + user 계정 보유 Client 맵 (user_id / client_id 양쪽 색인)
     const clients = await Client.findAll({
@@ -2491,7 +2493,7 @@ router.get('/context', authenticateToken, async (req, res, next) => {
     let scopeKind = null;
     if (projectId) {
       const p = await Project.findOne({ where: { id: projectId, business_id: businessId }, attributes: ['id'] });
-      if (!p) return errorResponse(res, 'project_not_found', 404);
+      if (!p || !(await canUseProject(businessId, projectId, req.user))) return errorResponse(res, 'project_not_found', 404);
       scopeWhere = { project_id: projectId };
       scopeKind = 'project';
     } else if (conversationId) {

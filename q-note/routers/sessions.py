@@ -443,8 +443,8 @@ async def internal_create_memo(
   member = await check_membership(body.user_id, body.business_id)
   if member is not True:
     raise HTTPException(status_code=403, detail='not a member of this workspace')
-  if body.project_id is not None and not await _belongs_to_business('project', body.project_id, body.business_id):
-    raise HTTPException(status_code=403, detail='project_not_in_workspace')
+  if body.project_id is not None and not await _belongs_to_business('project', body.project_id, body.business_id, body.user_id):
+    raise HTTPException(status_code=404, detail='project_not_found')
   if body.client_id is not None and not await _belongs_to_business('client', body.client_id, body.business_id):
     raise HTTPException(status_code=403, detail='client_not_in_workspace')
   async with db_connect() as db:
@@ -1011,8 +1011,11 @@ async def _load_session_or_403(db, session_id: int, user_id: int, user_business_
   raise HTTPException(status_code=403, detail='Forbidden')
 
 
-async def _belongs_to_business(kind: str, entity_id: int, business_id: int) -> bool:
-  """이 프로젝트/고객이 그 워크스페이스 것인가 — Node internal API.
+async def _belongs_to_business(kind: str, entity_id: int, business_id: int, user_id: Optional[int] = None) -> bool:
+  """이 고객이 그 워크스페이스 것인가 · 이 프로젝트를 **그 사람이 볼 수 있는가** — Node internal API.
+
+  ★ 프로젝트는 user_id 가 꼭 있어야 한다(없으면 False). 소속만 보던 때는 숨은 프로젝트 번호로도 붙었다(D172).
+    못 보는 것과 없는 것은 같은 답 — 부르는 쪽이 404 project_not_found.
 
   ★ 화면이 보낸 id 를 그대로 믿으면 남의 워크스페이스 번호를 붙일 수 있다.
     그 순간 그 고객·프로젝트 히스토리에 남의 회의록이 섞인다(멀티테넌트 격리 위반).
@@ -1022,7 +1025,9 @@ async def _belongs_to_business(kind: str, entity_id: int, business_id: int) -> b
   internal_key = os.environ.get('INTERNAL_API_KEY')
   if not internal_key or not entity_id or not business_id:
     return False
-  path = 'client-in-business' if kind == 'client' else 'project-in-business'
+  if kind != 'client' and not user_id:
+    return False
+  path = f'client-in-business/{entity_id}/{business_id}' if kind == 'client' else f'project-visible/{entity_id}/{business_id}/{user_id}'
   # ★ 2026-09-11 — Node 주소는 billing_client._node_base() **한 곳**에서 정한다.
   #   여기만 PLANQ_BACKEND_URL(기본 3003)을 따로 읽어, 운영(.env 는 PLANQ_NODE_BASE_URL · Node 는 3004)에서
   #   프로젝트 멤버(L2)·프로젝트/고객 소속·내 프로젝트 목록 조회가 **늘 연결 실패 → 거부**였다. dev 는 Node 가 3003 이라 안 보였다.
@@ -1030,7 +1035,7 @@ async def _belongs_to_business(kind: str, entity_id: int, business_id: int) -> b
   try:
     async with httpx.AsyncClient(timeout=2.0) as client:
       r = await client.get(
-        f'{node_base}/api/internal/{path}/{entity_id}/{business_id}',
+        f'{node_base}/api/internal/{path}',
         headers={'x-internal-api-key': internal_key},
       )
       if r.status_code != 200:
@@ -1435,8 +1440,8 @@ async def create_session(body: CreateSessionRequest, user: dict = Depends(get_cu
   translate_enabled_int = 1 if body.translate_enabled else 0   # #241 — 미지정이면 OFF
 
   # 연결 대상 소속 검증 — PUT 과 같은 술어. 남의 워크스페이스 프로젝트/고객에 못 붙인다.
-  if body.project_id is not None and not await _belongs_to_business('project', body.project_id, body.business_id):
-    raise HTTPException(status_code=403, detail='project_not_in_workspace')
+  if body.project_id is not None and not await _belongs_to_business('project', body.project_id, body.business_id, user['user_id']):
+    raise HTTPException(status_code=404, detail='project_not_found')
   if body.client_id is not None and not await _belongs_to_business('client', body.client_id, body.business_id):
     raise HTTPException(status_code=403, detail='client_not_in_workspace')
   if body.stt_shadow:
@@ -1817,9 +1822,10 @@ async def update_session(
 
     # ★ 연결 대상이 **내 워크스페이스 것**인지 확인한다. 화면이 보낸 번호를 그대로 쓰지 않는다.
     biz_id = row['business_id'] if 'business_id' in row.keys() else None
-    if body.project_id is not None and not body.unlink_project:
-      if not await _belongs_to_business('project', body.project_id, biz_id):
-        raise HTTPException(status_code=403, detail='project_not_in_workspace')
+    #   지금 연결된 번호를 그대로 다시 싣는 저장은 막지 않는다(D172 — 그사이 못 보게 된 프로젝트여도 글은 고친다).
+    if body.project_id is not None and not body.unlink_project and body.project_id != row['project_id']:
+      if not await _belongs_to_business('project', body.project_id, biz_id, user['user_id']):
+        raise HTTPException(status_code=404, detail='project_not_found')
     if body.client_id is not None and not body.unlink_client:
       if not await _belongs_to_business('client', body.client_id, biz_id):
         raise HTTPException(status_code=403, detail='client_not_in_workspace')
@@ -1949,6 +1955,10 @@ async def change_visibility(
     #   L2 는 "그 프로젝트 팀에게만" 이라 연결이 반드시 있어야 한다 — 그것만 요구한다.
     #   연결을 푸는 문은 따로 있다(PUT /:id 의 `unlink_project`).
     cur_proj_id = row['project_id'] if 'project_id' in row.keys() else None
+    # 새로 거는 프로젝트는 볼 수 있어야 한다 — 여태 L2 가 아니면 받은 번호를 그대로 저장했다(다른 회사 것도 · D172)
+    if new_proj_id is not None and new_proj_id != cur_proj_id:
+      if not await _belongs_to_business('project', new_proj_id, row['business_id'], user['user_id']):
+        raise HTTPException(status_code=404, detail='project_not_found')
     if new_vis == 'L2':
       if not new_proj_id:
         new_proj_id = cur_proj_id

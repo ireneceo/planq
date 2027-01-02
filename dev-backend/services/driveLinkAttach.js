@@ -35,8 +35,8 @@ async function attach({ businessId, userId, driveId, account, audience, place = 
 
   const scope = await getUserScope(userId, businessId);
   if (!(scope.isOwner || scope.isAdmin || scope.isMember)) return fail(403, 'forbidden');
-  if (!(await isProjectInBusiness(projectId, businessId)) || !(await isFolderInBusiness(folderId, businessId, projectId))) return fail(400, 'drive_link_place_invalid');
-  if (projectId && !canSeeProject(scope, projectId)) return fail(403, 'forbidden');
+  // 못 보는 프로젝트 = 없는 프로젝트(같은 답 · D172)
+  if (!(await isProjectInBusiness(projectId, businessId)) || !canSeeProject(scope, projectId) || !(await isFolderInBusiness(folderId, businessId, projectId))) return fail(400, 'drive_link_place_invalid');
   // 개인 Drive 는 팀 자리에서 늘 «구글에서만» 이다(결정 2) — 화면이 다르게 보내도 여기서 정한다
   const shown = account === 'personal' && vlevel !== 'L1' ? 'google' : audience;
 

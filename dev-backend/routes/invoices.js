@@ -33,7 +33,7 @@ const { sequelize } = require('../config/database');
 const { roundMoney } = require('../services/money');
 const { splitTax, taxInputError } = require('../services/taxCalc');
 const { withInvoiceNumber } = require('../services/invoiceNumber');
-const { assertClientInBusiness, assertProjectInBusiness, assertClientInProject, isClientInProject } = require('../services/tenantRef');
+const { assertClientInBusiness, assertProjectUsable, assertClientInProject, isClientInProject } = require('../services/tenantRef');
 const { Op } = require('sequelize');
 const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = require('express-rate-limit');
@@ -949,7 +949,8 @@ router.post('/:businessId', authenticateToken, checkBusinessAccess, requireMenu(
     //   단 그 프로젝트에 고른 고객이 연결돼 있을 때만(아니면 묻지 않고 붙이지 않는다 — 사람이 고른 값이 아니다).
     const derivedProjectId = (!project_id && sourceProjectId && await isClientInProject(clientIdChecked, sourceProjectId, req.params.businessId, { transaction: t }))
       ? sourceProjectId : null;
-    const projectIdChecked = await assertProjectInBusiness(project_id || derivedProjectId, req.params.businessId, { transaction: t });
+    //   서버가 출처 문서에서 가져온 번호는 사람이 찍은 것이 아니다 — current 로 넘겨 그대로 둔다(문서 읽기 권한은 위에서 봤다)
+    const projectIdChecked = await assertProjectUsable(project_id || derivedProjectId, req.params.businessId, req.user, { transaction: t, current: derivedProjectId });
     await assertClientInProject(clientIdChecked, projectIdChecked, req.params.businessId, { transaction: t });
 
     // 초안·항목·분할 회차·번호 — services/invoiceCreate 한 곳(계좌 스냅샷·통화별 반올림·잔여 흡수 포함)
@@ -1384,7 +1385,7 @@ router.put('/:businessId/:id', authenticateToken, checkBusinessAccess, requireMe
     // 참조 칸 테넌트 검증(B-③) — 생성 라우트와 같은 함수
     const clientIdChecked = await assertClientInBusiness(client_id, req.params.businessId, { transaction: t });
     const projectIdNext = hasProject
-      ? await assertProjectInBusiness(req.body.project_id, req.params.businessId, { transaction: t })
+      ? await assertProjectUsable(req.body.project_id, req.params.businessId, req.user, { transaction: t, current: invoice.project_id })
       : invoice.project_id;
     await assertClientInProject(clientIdChecked, projectIdNext, req.params.businessId, { transaction: t });
     const receiptType = await storableReceiptType({ businessId: Number(req.params.businessId), clientId: clientIdChecked, receiptType: receiptAsked, transaction: t });

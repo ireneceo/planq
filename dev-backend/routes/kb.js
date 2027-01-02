@@ -1209,19 +1209,15 @@ router.post('/businesses/:businessId/kb/documents/batch', authenticateToken, che
     let srcFileId = null;
     const srcLevels = [];
     if (req.body?.source_post_id) {
-      const p = await Post.findOne({
-        where: { id: parseInt(req.body.source_post_id, 10) || 0, business_id: businessId },
-        attributes: ['id', 'security_level'],
-      });
+      let p = await Post.findOne({ where: { id: parseInt(req.body.source_post_id, 10) || 0, business_id: businessId } });
+      if (p && !(await canSeeSourcePost(req, p))) p = null;   // 못 읽는 원본 = 없는 원본(연결하지 않는다 · D172)
       srcPostId = p ? p.id : null;
       if (p) srcLevels.push(p.security_level || 'general');
     }
     if (req.body?.source_file_id) {
-      if (await require('../services/driveLink').rejectLinks(req.body.source_file_id, 'kb')) return errorResponse(res, 'drive_link_not_allowed', 400, 'drive_link_not_allowed');
-      const f = await FileModel.findOne({
-        where: { id: parseInt(req.body.source_file_id, 10) || 0, business_id: businessId, deleted_at: null },
-        attributes: ['id', 'security_level'],
-      });
+      let f = await FileModel.findOne({ where: { id: parseInt(req.body.source_file_id, 10) || 0, business_id: businessId, deleted_at: null } });
+      if (f && !(await canSeeSourceFile(req, f))) f = null;
+      if (f && await require('../services/driveLink').rejectLinks(f.id, 'kb')) return errorResponse(res, 'drive_link_not_allowed', 400, 'drive_link_not_allowed');
       srcFileId = f ? f.id : null;
       if (f) srcLevels.push(f.security_level || 'general');
     }
@@ -1245,11 +1241,12 @@ router.post('/businesses/:businessId/kb/documents/batch', authenticateToken, che
     if (dupMode !== 'create') {
       const titles = items.map(it => String(it?.title || '').slice(0, 300)).filter(Boolean);
       if (titles.length) {
-        const rows = await KbDocument.findAll({
-          where: { business_id: businessId, title: titles },
-          attributes: ['id', 'title'],
-        });
-        existingByTitle = new Map(rows.map(r => [r.title, r.id]));
+        // ★ 이 사람이 볼 수 있는 것만 «이미 있음» 이다 — 남의 «나만 보기» 를 제목만 맞춰 덮어쓰거나 번호를 알아냈다(D172).
+        //   고치기 문(PUT)도 «볼 수 있으면 고친다» 라 읽기 술어 하나로 충분하다. 못 보는 같은 제목은 없는 것 = 새로 만든다.
+        const kbScope = await getUserScope(req.user.id, businessId, req.user.platform_role);
+        for (const r of await KbDocument.findAll({ where: { business_id: businessId, title: titles }, order: [['id', 'ASC']] })) {
+          if (await canAccessKbDocumentByLevel(req.user.id, r, kbScope)) existingByTitle.set(r.title, r.id);
+        }
       }
     }
 
@@ -1333,7 +1330,8 @@ router.post('/businesses/:businessId/kb/documents/batch', authenticateToken, che
         if (dupId && dupMode === 'update') {
           doc = await KbDocument.findByPk(dupId);
           if (!doc) { errors.push({ index: idx, error: 'existing_not_found' }); continue; }
-          const { business_id: _b, parent_doc_id: _p, uploaded_by: _u, ...updatable } = payload;
+          // 덮어쓰기는 **내용만** — 공개 범위·프로젝트·고객 연결은 그대로 둔다. 묶음의 scope 로 바꾸면 숨은 프로젝트 정보가 팀 전체에 열린다(D172)
+          const { business_id: _b, parent_doc_id: _p, uploaded_by: _u, scope: _s, project_id: _pr, client_id: _c, ...updatable } = payload;
           // 덮어쓰기는 기존 등급을 지키되, 출처가 더 높으면 올린다(낮추지 않는다)
           if ((LV_RANK[srcLevel] || 0) > (LV_RANK[doc.security_level] || 0)) {
             updatable.security_level = srcLevel;

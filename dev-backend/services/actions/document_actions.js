@@ -115,8 +115,7 @@ async function createDocument(actor, params = {}) {
 
   // 멀티테넌트 격리 — project_id·client_id 는 반드시 이 워크스페이스 소속 (다른 워크스페이스 FK 첨부 차단).
   if (params.projectId) {
-    const prj = await Project.findOne({ where: { id: params.projectId, business_id: businessId }, attributes: ['id'] });
-    if (!prj) return fail('invalid_project', 400);
+    if (!(await require('../projectGate').canUseProject(businessId, params.projectId, { id: subjectId, platform_role: subj.platformRole }))) return fail('project_not_found', 404);
   }
   if (params.clientId) {
     const cl = await Client.findOne({ where: { id: params.clientId, business_id: businessId }, attributes: ['id'] });

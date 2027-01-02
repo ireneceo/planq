@@ -612,6 +612,8 @@ router.put('/by-business/:businessId/:id', authenticateToken, checkBusinessAcces
     const taskLink = await require('../services/eventTaskLink').resolveTaskLink(req.user.id, businessId, (req.body || {}).task_id);
     if (!taskLink.ok) { await t.rollback(); return errorResponse(res, taskLink.code, 400); }
     req._taskLink = taskLink;
+    // 프로젝트 번호도 회차 분기 **전에** 본다 — 여태 «이 회차만·이후 전부» 는 받은 번호를 그대로 저장했다(D172)
+    if (!(await require('../services/projectGate').canUseProject(businessId, (req.body || {}).project_id, req.user, event.project_id))) { await t.rollback(); return errorResponse(res, 'project_not_found', 404); }
 
     // N+63 P2a — 정기일정 scope 분기 (single|future|all). default=all (기존 동작).
     //   single: master 의 exception_dates 에 recurrence_id 추가 + 새 child event 생성 (변경된 attr)
@@ -732,17 +734,7 @@ router.put('/by-business/:businessId/:id', authenticateToken, checkBusinessAcces
       }
     }
     if (project_id !== undefined) {
-      if (project_id === null) {
-        updates.project_id = null;
-      } else {
-        const prj = await Project.findOne({ where: { id: project_id, business_id: businessId } });
-        if (!prj) { await t.rollback(); return errorResponse(res, 'invalid_project', 400); }
-        // 볼 수 없는 프로젝트로 옮기지 않는다(2026-10-16 프로젝트 가시성)
-        if (!(await require('../middleware/access_scope').userCanSeeProject(req.user.id, businessId, prj.id, req.user.platform_role))) {
-          await t.rollback(); return errorResponse(res, 'not_project_member', 403);
-        }
-        updates.project_id = prj.id;
-      }
+      updates.project_id = project_id ? Number(project_id) : null;   // 볼 수 있는지는 위에서 봤다
     }
     if (!req._taskLink.skip) updates.task_id = req._taskLink.taskId;   // 업무 연결(위에서 검증)
     // N+63 — 알림 minutes 변경. 값 바뀌면 reminder_sent_at 리셋 (재발송 가능).
@@ -768,7 +760,7 @@ router.put('/by-business/:businessId/:id', authenticateToken, checkBusinessAcces
     // (N+63 의 gcal 단방향 sync 판단 변수는 제거됐다 — 계산만 하고 아무도 안 쓰는 죽은 코드였고,
     //  실제 PlanQ → Google 반영은 아래 커밋 후의 calendarSync.reconcile 이 목적지·권한까지 보고 처리한다.)
 
-    // attendees 교체
+    // attendees 교체 — event 는 위에서 business_id 로 읽은 행이라 참석자도 그 회사 것뿐이다
     let priorAttendeeIds = new Set(); // 수정 전 멤버 참석자 — 신규 추가분만 초대 알림 보내려 캡처
     if (Array.isArray(attendees)) {
       priorAttendeeIds = new Set(

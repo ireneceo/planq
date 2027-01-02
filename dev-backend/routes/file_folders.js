@@ -4,7 +4,7 @@ const { Op } = require('sequelize');
 const { FileFolder, File, Project } = require('../models');
 const { sequelize } = require('../config/database');
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
-const { getUserScope, canAccessProject, isMemberOrAbove } = require('../middleware/access_scope');
+const { getUserScope, canAccessProject, isMemberOrAbove, canSeeProject } = require('../middleware/access_scope');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { broadcastFile } = require('../services/fileBroadcast');   // 파일 실시간 반영 단일 원천
 // 폴더 응답은 화이트리스트 한 벌 — 행을 통째로 내보내면 공유 토큰(=공개 링크)이 같이 간다(#469)
@@ -88,7 +88,8 @@ router.get('/workspace/:businessId', authenticateToken, async (req, res, next) =
     });
     // 프로젝트 이름은 **폴더가 어느 프로젝트 것인지** 화면이 묶는 데 쓴다.
     //   이름을 화면이 따로 조회하면 목록이 프로젝트 수만큼 요청을 쏘고, 이름이 갈린다.
-    successResponse(res, folders.map((f) => serializeFolder(f, { extra: { project_name: f.Project ? f.Project.name : null } })));
+    //   못 보는 프로젝트의 폴더는 뺀다 — 숨은 프로젝트 이름이 폴더와 함께 나갔다(D172).
+    successResponse(res, folders.filter((f) => canSeeProject(scope, f.project_id)).map((f) => serializeFolder(f, { extra: { project_name: f.Project ? f.Project.name : null } })));
   } catch (error) { next(error); }
 });
 
@@ -137,9 +138,9 @@ router.put('/:id/reorder', authenticateToken, async (req, res, next) => { // aud
   try {
     const folder = await FileFolder.findByPk(req.params.id);
     if (!folder) return errorResponse(res, 'Folder not found', 404);
-    if (!(await assertMemberWrite(req.user.id, folder.business_id, req.user.platform_role))) {
-      return errorResponse(res, 'forbidden', 403);
-    }
+    const scope = await assertMemberWrite(req.user.id, folder.business_id, req.user.platform_role);
+    if (!scope) return errorResponse(res, 'forbidden', 403);
+    if (!canSeeProject(scope, folder.project_id)) return errorResponse(res, 'Folder not found', 404);   // 못 보는 프로젝트의 폴더 = 없는 폴더(D172)
     const direction = req.body.direction;
     if (direction !== 'up' && direction !== 'down') {
       return errorResponse(res, 'direction must be "up" or "down"', 400);
@@ -185,9 +186,9 @@ router.put('/:id', authenticateToken, async (req, res, next) => { // audit-exemp
   try {
     const folder = await FileFolder.findByPk(req.params.id);
     if (!folder) return errorResponse(res, 'Folder not found', 404);
-    if (!(await assertMemberWrite(req.user.id, folder.business_id, req.user.platform_role))) {
-      return errorResponse(res, 'forbidden', 403);
-    }
+    const scope = await assertMemberWrite(req.user.id, folder.business_id, req.user.platform_role);
+    if (!scope) return errorResponse(res, 'forbidden', 403);
+    if (!canSeeProject(scope, folder.project_id)) return errorResponse(res, 'Folder not found', 404);   // 못 보는 프로젝트의 폴더 = 없는 폴더(D172)
     // ★ 워크스페이스 폴더(project_id = null)는 프로젝트 검사 대상이 아니다.
     //   여태 이 줄이 무조건 돌아 `requireProjectInBusiness(null, ...)` 가 항상 실패했다 —
     //   폴더가 프로젝트에만 있던 시절에는 드러나지 않던 전제다(실측: 이름 변경 403).
@@ -236,6 +237,7 @@ router.delete('/:id', authenticateToken, async (req, res, next) => {
     if (!scope) {
       return errorResponse(res, 'forbidden', 403);
     }
+    if (!canSeeProject(scope, folder.project_id)) return errorResponse(res, 'Folder not found', 404);
     const mode = String(req.query.contents || 'move').toLowerCase();
     if (mode !== 'move' && mode !== 'delete') {
       return errorResponse(res, 'contents must be "move" or "delete"', 400);

@@ -90,15 +90,17 @@ router.get('/client-in-business/:clientId/:businessId', async (req, res, next) =
   } catch (err) { next(err); }
 });
 
-// ─── 프로젝트가 이 워크스페이스 것인가 ───
-// GET /api/internal/project-in-business/:projectId/:businessId
-router.get('/project-in-business/:projectId/:businessId', async (req, res, next) => {
+// ─── 이 사람이 이 워크스페이스의 이 프로젝트를 볼 수 있는가 (2027-01-02 · D172) ───
+// GET /api/internal/project-visible/:projectId/:businessId/:userId — Q Note 가 회의록·메모에 프로젝트를 붙일 때
+//   옛 project-in-business 는 소속만 봐서 숨은 프로젝트 번호로도 붙었다. 판정은 쓰기 문 공통(services/projectGate).
+router.get('/project-visible/:projectId/:businessId/:userId', async (req, res, next) => {
   try {
     const projectId = Number(req.params.projectId);
     const businessId = Number(req.params.businessId);
-    if (!projectId || !businessId) return errorResponse(res, 'invalid_ids', 400);
-    const p = await Project.findOne({ where: { id: projectId, business_id: businessId }, attributes: ['id', 'name'] });
-    return successResponse(res, { ok: !!p, name: p?.name || null });
+    const userId = Number(req.params.userId);
+    if (!projectId || !businessId || !userId) return errorResponse(res, 'invalid_ids', 400);
+    const p = await require('../services/projectGate').findVisibleProject(businessId, projectId, { id: userId });
+    return successResponse(res, { ok: !!p });
   } catch (err) { next(err); }
 });
 

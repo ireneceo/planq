@@ -168,8 +168,8 @@ async function importHandler(req, res, next, forcedScope) {
 
     // ★ 형제 라우트(routes/files.js 업로드)와 **같은 판정**을 쓴다 — 여기만 빠져 있어
     //   남의 워크스페이스 프로젝트 id 로도 들어왔다(Fable 사후 감사 2026-09-07).
-    const { isProjectInBusiness, isFolderInBusiness } = require('../services/fileScope');
-    if (!(await isProjectInBusiness(projectId, bizId))) return errorResponse(res, 'invalid_project_id', 400);
+    const { isFolderInBusiness } = require('../services/fileScope');
+    if (!(await require('../services/projectGate').canUseProject(bizId, projectId, req.user))) return req.body.project_id ? errorResponse(res, 'project_not_found', 404) : errorResponse(res, 'invalid_folder_id', 400);
     if (!(await isFolderInBusiness(folderId, bizId, projectId))) return errorResponse(res, 'invalid_folder_id', 400);
 
     // «새 창에서 고르기» 로 고른 파일은 **그 자리에서 로그인한 구글 계정**의 권한으로 읽는다(services/drivePick).

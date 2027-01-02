@@ -20,7 +20,6 @@ function failOf(r) {
   if (r.code === 'post_edit_forbidden') return err('PERMISSION_DENIED', 'cannot_edit_document');
   if (r.code === 'post_move_forbidden') return err('PERMISSION_DENIED', 'cannot_move_document', { hint: 'Only the author or a workspace owner can move this document to another project.' });
   if (r.code === 'not_found') return err('NOT_FOUND', 'document_not_found');
-  if (r.code === 'invalid project_id') return err('NOT_FOUND', 'project_not_found');   // 남의 워크스페이스 프로젝트의 존재를 흘리지 않는다
   return fromActionFailure(r);
 }
 
@@ -176,7 +175,7 @@ async function moveDocument(p, a, actor) {
   await assertMenu(p, 'qdocs', 'write');
   await loadReadable(p, a.document_id);
   const r = await actions().movePostToProject(actor, { businessId: p.businessId, postId: a.document_id, projectId: a.project_id || null });
-  if (!r.ok) throw r.code === 'invalid project_id' ? err('NOT_FOUND', 'project_not_found') : failOf(r);
+  if (!r.ok) throw failOf(r);
   return { document: shape(r.data.post), moved: true };
 }
 

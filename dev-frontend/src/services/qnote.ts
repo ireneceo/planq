@@ -215,7 +215,7 @@ export function applySessionPatch(
 /** 노트를 프로젝트·고객에 연결/해제한다.
  *  ★ null 은 "안 건드림" 이라 해제를 표현할 수 없다 — 해제는 unlink_* 플래그로 명시한다.
  *    그렇지 않으면 한 번 연결하면 영영 못 뗀다.
- *  ★ 서버가 그 프로젝트·고객이 **내 워크스페이스 것인지** 확인한다(403 project_not_in_workspace).
+ *  ★ 서버가 그 프로젝트·고객이 **내 워크스페이스 것인지** 확인한다 — 프로젝트는 볼 수 있어야 한다(404 project_not_found).
  */
 export async function linkSessionEntities(
   sessionId: number,

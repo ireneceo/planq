@@ -104,8 +104,8 @@ async def upload_audio(
   # 연결 대상이 **내 워크스페이스 것**인지 확인한다 — 화면이 보낸 번호를 그대로 쓰지 않는다
   #   (sessions.py PUT /{id} 와 같은 술어를 쓴다. 베끼면 한쪽만 고쳐진다.)
   from .sessions import _belongs_to_business
-  if project_id is not None and not await _belongs_to_business('project', project_id, business_id):
-    raise HTTPException(status_code=403, detail='project_not_in_workspace')
+  if project_id is not None and not await _belongs_to_business('project', project_id, business_id, uid):
+    raise HTTPException(status_code=404, detail='project_not_found')
   if client_id is not None and not await _belongs_to_business('client', client_id, business_id):
     raise HTTPException(status_code=403, detail='client_not_in_workspace')
 
