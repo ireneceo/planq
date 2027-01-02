@@ -6,6 +6,9 @@
 //        → 확인 → 서버 명단 = [대표, member1]
 //     ③ 그동안 열어 둔 member2 의 Q mail 창(다른 브라우저 문맥)에서 그 메일함 주소가 새로고침 없이 사라진다(≤ 8초)
 //     ④ ko 문구가 원천(locales)과 같다
+//     ⑤ Q mail 메뉴 «없음» 멤버(2027-01-02) — 회사 메일함 설정은 메뉴에도 없고 주소로 가도 «숨겨져 있어요»(3폭) ·
+//        내 메일 계정(?scope=personal)은 그대로 열림 · 서버 읽기(우리 도메인·인증 진단) 403.
+//        켠 멤버 대조: 메뉴에 있고 화면이 열리되 «첫 계정 등록» 단추는 없다
 //   대조군: MV_CONTROL=1 — 칸을 display:none 으로 가린다. ①이 빨강으로 뒤집혀야 믿는다.
 //   끝나면 647 을 처음 상태(모든 멤버 · 책임자 member2)로 되돌린다.
 require('./lib/mem-slot'); // 메모리 자리표(planq-chrome) — 맨 위
@@ -14,6 +17,7 @@ const path = require('path');
 const b = require('./lib/browser');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CONTROL = process.env.MV_CONTROL === '1';
+const MENU_ONLY = process.env.MV_PART === 'menu';   // ⑤ 만 빨리 돌리기
 const OWNER = { email: 'owner@test.planq.kr', password: 'Test1234!' };
 const MEMBER2 = { email: 'member2@test.planq.kr', password: 'Test1234!' };
 const WS = 6; const ACC = 647;
@@ -40,6 +44,66 @@ async function openAs(browser, user, w, h, touch) {
   return { ctx, page };
 }
 
+// ⑤ — 같은 창에서 메뉴 켬 → 끔을 견준다(로그인은 폭마다 한 번 · 세 폭 동시에)
+//   «첫 계정 등록» 은 메일함이 하나도 없을 때만 나오므로 목록 응답만 이 창에서 빈 것으로 바꾼다. 대표 창 = 대조군(단추가 보여야 한다)
+async function menuOff(browser, owner, m2, push) {
+  const perm = (level) => api(owner.tok, 'PUT', `/api/businesses/${WS}/members/${m2.id}/permissions`, { menu_key: 'qmail', level });
+  const status = async (p) => (await fetch(`${b.BASE}/api/businesses/${WS}${p}`, { headers: { Authorization: `Bearer ${m2.tok}`, 'X-Workspace-Id': String(WS) } })).status;
+  const READS = ['/email-domain-rules', '/email-auth-domains', '/email-auth-diagnosis?domain=planq.kr', '/mail-rules'];
+  const emptyTitle = JSON.parse(fs.readFileSync(path.join(__dirname, '../../dev-frontend/public/locales/ko/qmail.json'), 'utf8')).settings.emptyTitle;
+  const open = async (user, [w, h, touch]) => {
+    const win = { w, empty: false, ...(await openAs(browser, user, w, h, touch)) };
+    await win.page.setRequestInterception(true);
+    win.page.on('request', (req) => {
+      if (win.empty && req.method() === 'GET' && /\/email-accounts$/.test(req.url())) req.respond({ status: 200, contentType: 'application/json', body: '{"success":true,"data":[]}' });
+      else req.continue();
+    });
+    return win;
+  };
+  const look = async (win, url, empty) => {
+    win.empty = empty;
+    await b.goto(win.page, url);
+    // 결말이 난 순간까지만 기다린다 — 숨김 안내 · 빈 목록 · 메일함 카드. 안 오면 settled=false 로 빨강
+    const settled = await win.page.waitForFunction((txt) => !!document.querySelector('[data-testid="menu-hidden-go-inbox"],[data-testid^="mail-account-card-"]') || document.body.innerText.includes(txt), { timeout: 20000 }, emptyTitle).then(() => true, () => false);
+    const r = await win.page.evaluate((txt) => {
+      const shown = (sel) => { const el = document.querySelector(sel); return !!el && el.getClientRects().length > 0; };
+      return {
+        hidden: shown('[data-testid="menu-hidden-go-inbox"]'), addFirst: shown('[data-testid="mail-account-add-first"]'),
+        card: shown('[data-testid^="mail-account-card-"]'), emptyText: document.body.innerText.includes(txt),
+        link: !!document.querySelector('a[href="/business/settings/mail-accounts"]'),
+      };
+    }, emptyTitle);
+    return { settled, ...r };
+  };
+  const TEAM = '/business/settings/mail-accounts';
+  let wins = [];
+  try {
+    wins = await Promise.all(SIZES.map((z) => open(MEMBER2, z)));
+    for (const level of ['write', 'none']) {
+      const off = level === 'none';
+      const r = await perm(level);
+      if (!r || !r.success) throw new Error(`권한 바꾸기 실패 ${JSON.stringify(r)}`);
+      const codes = await Promise.all(READS.map(status));
+      // 진단은 우리 발신 도메인이 아니면 400 — 여기서 보는 것은 메뉴 문(403)인지뿐
+      push(`⑤ 메뉴 ${level} — 서버 읽기 ${off ? '403' : '열림'}`, codes.every((c) => (off ? c === 403 : c === 200 || c === 400)), codes.join(','));
+      await Promise.all(wins.map(async (win) => {
+        const { w } = win;
+        const team = await look(win, TEAM, true);
+        push(`⑤ ${w} 메뉴 ${level} — 회사 메일함 ${off ? '«숨겨져 있어요»' : '열림(빈 목록) · 첫 계정 등록 단추 없음'}`, team.settled && team.hidden === off && team.emptyText === !off && !team.addFirst, JSON.stringify(team));
+        if (w === 1440) push(`⑤ ${w} 메뉴 ${level} — 사이드바 «회사 메일함» ${off ? '없음' : '있음'}`, team.link === !off, JSON.stringify(team));
+        const mine = await look(win, `${TEAM}?scope=personal`, false);
+        push(`⑤ ${w} 메뉴 ${level} — 내 메일 계정은 그대로 열림`, mine.settled && !mine.hidden && (mine.card || mine.addFirst), JSON.stringify(mine));
+      }));
+    }
+    const boss = await open(OWNER, SIZES[2]); wins.push(boss);
+    const own = await look(boss, TEAM, true);
+    push('⑤ 대조 — 대표에게는 첫 계정 등록 단추가 보인다', own.settled && own.addFirst, JSON.stringify(own));
+  } finally {
+    await perm('default').catch(() => null);
+    for (const x of wins) await x.ctx.close().catch(() => null);
+  }
+}
+
 async function run() {
   const results = [];
   const push = (name, ok, msg) => results.push({ name: (CONTROL ? '[대조군] ' : '') + name, fail: ok ? 0 : 1, details: [String(msg ?? '')] });
@@ -53,7 +117,7 @@ async function run() {
     // 준비: 명단 [대표, member1, member2] — member2 를 빼는 장면을 만든다
     await api(owner.tok, 'PUT', `/api/businesses/${WS}/email-accounts/${ACC}/viewers`, { mode: 'list', user_ids: [owner.id, 16, m2.id] });
     browser = await require('/opt/planq/dev-backend/node_modules/puppeteer').launch({ headless: 'new', args: ['--no-sandbox', '--disable-setuid-sandbox'], protocolTimeout: 300000 });
-    for (const [w, h, touch] of SIZES) {
+    for (const [w, h, touch] of MENU_ONLY ? [] : SIZES) {
       const { ctx, page } = await openAs(browser, OWNER, w, h, touch);
       await b.goto(page, '/business/settings/mail-accounts');
       await sleep(2000);
@@ -108,6 +172,7 @@ async function run() {
       }
       await ctx.close();
     }
+    if (!CONTROL) await menuOff(browser, owner, m2, push);
   } finally {
     if (browser) await browser.close().catch(() => {});
     await api(owner.tok, 'PUT', `/api/businesses/${WS}/email-accounts/${ACC}/viewers`, { mode: 'all' }).catch(() => null);

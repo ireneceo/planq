@@ -1153,7 +1153,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
   const refreshUserRef = useRef(refreshUser); refreshUserRef.current = refreshUser;   // 매 렌더 새 함수라 ref 로 — 구독을 다시 걸지 않는다
   useEffect(() => onSocket('workspace:modules', () => { refreshUserRef.current().catch(() => null); }), []);
   // 주소로 바로 들어온 숨긴 메뉴 — 본문 대신 안내(서버는 403 이라 빈 화면이 된다)
-  const hiddenKey = isAdminMode ? null : permKeyForPath(location.pathname);
+  const hiddenKey = isAdminMode ? null : permKeyForPath(location.pathname + location.search);
   const menuHidden = !!(hiddenKey && user?.menu_levels && user.menu_levels[hiddenKey] === 'none');
 
   const getRoleLabel = (u: typeof user) => {

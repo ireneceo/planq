@@ -8,7 +8,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../../contexts/AuthContext';
+import { apiFetch, useAuth } from '../../contexts/AuthContext';
+import { mailAccountsLink } from '../../config/navMenus';
 import AutoSaveField from '../../components/Common/AutoSaveField';
 import PlanQSelect from '../../components/Common/PlanQSelect';
 import { mediaPhone } from '../../theme/breakpoints';
@@ -43,6 +44,7 @@ export default function MailPerAccountNotifySection({ businessId, mailChannelsOf
   const { t } = useTranslation(['settings', 'qmail']);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const { user } = useAuth();
 
   useEffect(() => {
     let alive = true;
@@ -66,7 +68,7 @@ export default function MailPerAccountNotifySection({ businessId, mailChannelsOf
     return (
       <Hint>
         {t('settings:notifications.mailPerAccount.empty') as string}{' '}
-        <Link to="/business/settings/mail-accounts">{t('settings:notifications.mailPerAccount.connect') as string}</Link>
+        <Link to={mailAccountsLink(user?.menu_levels)}>{t('settings:notifications.mailPerAccount.connect') as string}</Link>
       </Hint>
     );
   }

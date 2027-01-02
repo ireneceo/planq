@@ -10,6 +10,7 @@ const { Op } = require('sequelize');
 const router = express.Router();
 const { EmailAccount, EmailAccountAlias } = require('../models');
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
+const { requireMenu } = require('../middleware/menu_permission');   // 회사 메일 설정은 Q mail 메뉴 «없음» 이면 읽기도 닫는다(D71)
 const { successResponse, errorResponse, parsePagination, paginatedResponse } = require('../middleware/errorHandler');
 const { perUserLimiter } = require('../middleware/costGuard');
 const authDiag = require('../services/emailAuthDiag');
@@ -42,7 +43,7 @@ async function sendingDomains(businessId) {
 //   목록 라우트 표준(parsePagination + paginatedResponse) 적용. 실제로는 워크스페이스의 발신
 //   도메인이라 수십 개를 넘지 않지만, 표준을 벗어난 목록 라우트를 남기지 않는다.
 router.get('/:businessId/email-auth-domains',
-  authenticateToken, checkBusinessAccess,
+  authenticateToken, checkBusinessAccess, requireMenu('qmail', 'read'),
   async (req, res, next) => {
     try {
       const { limit, page, offset } = parsePagination(req, { defaultLimit: 200, maxLimit: 500 });
@@ -53,7 +54,7 @@ router.get('/:businessId/email-auth-domains',
 
 // GET /api/businesses/:businessId/email-auth-diagnosis?domain=&selector=
 router.get('/:businessId/email-auth-diagnosis',
-  authenticateToken, checkBusinessAccess,
+  authenticateToken, checkBusinessAccess, requireMenu('qmail', 'read'),
   perUserLimiter('mail-auth-diag', { windowMs: 60 * 1000, max: 10 }),
   async (req, res, next) => {
     try {

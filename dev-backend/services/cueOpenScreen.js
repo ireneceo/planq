@@ -20,7 +20,7 @@ const SCREENS = {
   'stats-overview': [M, 'insights'], 'stats-tasks': [M, 'insights'], 'stats-weekly': [M, 'insights'], 'stats-profit': [M, 'insights'], 'stats-team': [M, 'insights'],
   'stats-attendance': [A], 'stats-finance': [M, 'insights'], 'stats-entry': [M, 'insights'], 'stats-reports': [M, 'insights'],
   'ws-settings': [M], 'ws-plan': [O], 'ws-attendance-admin': [A], 'ws-activity': [A], 'ws-signatures': [A], 'ws-work-env': [M], 'ws-public-page': [M],
-  'ws-permissions': [M], 'ws-billing': [O], 'ws-org': [O], 'ws-members': [O], 'ws-payroll': [O], 'ws-cue': [M], 'ws-company-mail': [M], 'ws-email': [O], 'ws-storage': [O], 'ws-backup': [O],
+  'ws-permissions': [M], 'ws-billing': [O], 'ws-org': [O], 'ws-members': [O], 'ws-payroll': [O], 'ws-cue': [M], 'ws-company-mail': [M, 'qmail'], 'ws-email': [O], 'ws-storage': [O], 'ws-backup': [O],
   'me-profile': ['any'], 'me-security': ['any'], 'me-cards': [M], 'me-integrations': [M], 'me-mail-accounts': [M], 'me-work-env': [M], 'me-notifications': ['any'], 'me-data': [M],
 };
 // 별도 창(팝아웃) — 우하단 버튼과 같은 창. 직원에게만(그 버튼도 고객에게는 없다)

@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
+import { mailAccountsLink } from '../../config/navMenus';
 import AutoSaveField from '../../components/Common/AutoSaveField';
 import { Switch, SwitchKnob } from '../../components/Common/switchShell';
 import { useCueCostText, type CueUnit } from '../../hooks/useCueCost';
@@ -20,6 +22,7 @@ interface Props {
 export default function CueAutomationsSection({ businessId, replyKey }: Props) {
   const { t } = useTranslation('settings');
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { search, key } = useLocation();
   const [data, setData] = useState<CueAutomations | null>(null);
   const [failed, setFailed] = useState(false);
@@ -78,7 +81,7 @@ export default function CueAutomationsSection({ businessId, replyKey }: Props) {
           <Row id="mail" action="task_extraction" extra={t('cueAuto.mail.cap', { n: data.mail.daily_cap }) as string}>
             <StateLine>
               <State>{t('cueAuto.mailOn', { count: data.mail.accounts_on })}</State>
-              <LinkBtn type="button" data-testid="cue-auto-view-mail" onClick={() => navigate('/business/settings/mail-accounts')}>{t('cueAuto.mailOpen')}</LinkBtn>
+              <LinkBtn type="button" data-testid="cue-auto-view-mail" onClick={() => navigate(mailAccountsLink(user?.menu_levels))}>{t('cueAuto.mailOpen')}</LinkBtn>
             </StateLine>
           </Row>
           <Row id="translation" action="translation" unit="each" detail={detail('translation')}>{rooms('translation')}</Row>

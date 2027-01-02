@@ -154,6 +154,8 @@ paths:
 >     ★ **첨부(Q file) 판정은 메뉴를 보지 않는다**(`attachmentGateSql`·`canViewMailFile` 은 `{ menu:false }`) — 발신 첨부는 기존 Q file 파일 id 를 그대로 걸어서, 메뉴 «없음» 멤버에게 자기가 올린 파일까지 403 이 됐다(Fable 게이트 FAIL 실측 200→403). 메일 화면 쪽 첨부는 `requireMenu` 가 막는다.
 >     ★ **2027-01-01 (D167) 바뀜 — 회사 메일로 «들어온» 첨부는 메뉴를 본다**(`services/mailAttachmentFiles.mailGateOk` ← `access_scope.fileLevelAllows`): 받은 메일·보낸편지함 수집분만(`isReceivedMailFile`), PlanQ 에서 보낸 메일에 건 기존 Q file 은 위 그대로. 올린 사람·대표·관리자 통과 · 읽을 수 있는 자리(업무·문서·채팅·일정·프로젝트·Q info·청구서·연락처)에 이미 붙어 있으면 연다(`fileUsage.placedWhereReadable`).
 >     확인필요·메뉴 배지(`mailTodoScope`)·오늘 리뷰는 메뉴 «없음» 이면 메일 0건(개인 포함 — 열 수 없는 항목).
+>   - **메뉴 «없음» 이면 «회사 메일함» 설정도 없다** (2027-01-02, D71 «설정에 권한 자체가 없어야지») — 메뉴 표 `navMenus` `ws-company-mail` 의 `permKey: 'qmail'` 한 곳이 사이드바·검색·탭 +·주소 직접 진입을 같이 닫는다(거울 `services/cueOpenScreen`). 서버 읽기(우리 도메인·인증 진단·발신자 규칙)도 `requireMenu('qmail','read')`.
+>     **내 메일 계정(`?scope=personal`)은 닫지 않는다** — 주인 것 그대로. 두 화면이 같은 경로라 `permKeyForPath` 에는 쿼리까지 넘긴다. 다른 화면의 «메일 계정» 링크는 `mailAccountsLink()`. 멤버에게 «첫 계정 등록» 은 회사 쪽에서 안 보인다(`canAddAccount`). 회귀 `MV_PART=menu --suite mailviewers` ⑤.
 >   - **설정 화면은 서버 `can.*` 만 읽는다** — `services/emailAccountView.accountCan`(라우트 게이트와 같은 값) → 목록 응답 `can`. 화면에서 `isAdmin` 으로 메일함 조작부를 따로 가르지 않는다(보기만 하는 사람에게 [편집]·서명·별칭이 눌리게 보였다가 403).
 >   - **발신자 규칙 미리보기·멤버 소급은 행위자가 볼 수 있는 메일함 안에서만** — `threadsMatchingRule({accountIds})`. 대표·관리자 소급은 전 메일함, 미리보기는 볼 수 없는 쪽 `hidden_matched`(건수만, 제목 없음).
 >   - **담당(책임자) = 그 메일함 일부만** (D71 · 2026-12-21 Irene «권고대로») — 판정·허용 칸은 `services/mailAccountSteward` 한 곳(공용 ∧ 책임자 = 나 ∧ 지금 볼 수 있음 — 메뉴 «없음»·명단 밖이면 담당 아님).

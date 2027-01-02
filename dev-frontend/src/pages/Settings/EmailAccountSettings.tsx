@@ -503,8 +503,9 @@ const EmailAccountSettings: React.FC = () => {
         <EmptyCard>
           <EmptyIcon>📬</EmptyIcon>
           <EmptyTitle>{t('settings.emptyTitle', '등록된 메일 계정이 없어요') as string}</EmptyTitle>
-          <EmptyDesc>{t('settings.emptyDesc', 'Gmail · Outlook · 회사 메일 등 IMAP/SMTP 지원 계정을 등록하세요') as string}</EmptyDesc>
-          <PrimaryBtn type="button" onClick={() => setEditing('new')}>{t('settings.addFirst', '첫 계정 등록') as string}</PrimaryBtn>
+          {canAddAccount && <EmptyDesc>{t('settings.emptyDesc', 'Gmail · Outlook · 회사 메일 등 IMAP/SMTP 지원 계정을 등록하세요') as string}</EmptyDesc>}
+          {/* 머리 [계정 추가] 와 같은 술어 — 회사 메일은 대표·관리자만(멤버에게 보이면 저장 때 403) */}
+          {canAddAccount && <PrimaryBtn type="button" data-testid="mail-account-add-first" onClick={() => setEditing('new')}>{t('settings.addFirst', '첫 계정 등록') as string}</PrimaryBtn>}
         </EmptyCard>
       ) : (
         <Group>

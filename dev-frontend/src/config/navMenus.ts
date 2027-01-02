@@ -117,7 +117,8 @@ export const WORKSPACE_MENUS: NavMenuEntry[] = [
   // (2026-10-16) 'ws-clients'(설정 > 고객) 는 없앴다 — 고객 관리는 Q sale > 고객 탭 하나다(docs/CLIENT_SCREENS_MERGE_DESIGN.md)
   // Cue — 멤버에게는 «Cue 가 알아서 하는 일» 과 본인 «내 Cue 기억» 만 그린다(2026-12-25 · docs/CUE_UNIFY_DESIGN.md 5-5). 나머지 칸은 화면이 대표에게만 그린다
   { key: 'ws-cue', to: '/business/settings/cue', labelKey: 'nav.cue', section: 'settings', roles: ['owner', 'member'] },
-  { key: 'ws-company-mail', to: '/business/settings/mail-accounts', labelKey: 'nav.companyMail', section: 'settings', roles: ['owner', 'member'] },
+  // 회사 메일함 — Q mail 메뉴 «없음» 이면 설정도 없다(D71 · rules/qmail.md ⑭). 개인 메일(me-mail-accounts)은 주인 것이라 permKey 를 달지 않는다
+  { key: 'ws-company-mail', to: '/business/settings/mail-accounts', labelKey: 'nav.companyMail', section: 'settings', roles: ['owner', 'member'], permKey: 'qmail' },
   { key: 'ws-email', to: '/business/settings/email', labelKey: 'nav.email', section: 'settings', roles: ['owner'] },
   { key: 'ws-storage', to: '/business/settings/storage', labelKey: 'nav.storage', section: 'settings', roles: ['owner'] },
   { key: 'ws-backup', to: '/business/settings/data-export', labelKey: 'nav.wsBackup', section: 'settings', roles: ['owner'] },
@@ -331,17 +332,16 @@ export function isBetaPath(path: string): boolean {
 /**
  * 경로 → 그 메뉴의 권한 키(MenuKey). navLabelKeyForPath 와 같은 «가장 긴 접두어» 규칙 (0-E E-2).
  *   주소로 바로 들어온 경우 본문 게이트가 쓴다 — 사이드바에서만 숨기면 주소창으로는 그대로 열린다.
+ *   쿼리까지 넘긴다 — «회사 메일함»(권한 있음)과 «내 메일 계정»(?scope=personal · 권한 없음)이 같은 경로다.
  */
 export function permKeyForPath(path: string): MenuKey | null {
-  const p = (path || '').split('?')[0].replace(/\/+$/, '') || '/';
-  let best: NavMenuEntry | null = null;
-  for (const m of WORKSPACE_MENUS) {
-    const base = m.to.split('?')[0];
-    if (p === base || p.startsWith(`${base}/`)) {
-      if (!best || base.length > best.to.split('?')[0].length) best = m;
-    }
-  }
-  return best && best.permKey ? best.permKey : null;
+  return bestPathMatch(path, WORKSPACE_MENUS.map((m): [string, MenuKey | null] => [m.to, m.permKey ?? null]));
+}
+
+/** 다른 설정 화면의 «메일 계정» 링크가 갈 곳 — Q mail 메뉴 «없음» 이면 회사 메일함이 닫혀 있으니 내 메일 계정으로 */
+export function mailAccountsLink(menuLevels?: MenuLevels): string {
+  const key = menuLevels?.qmail === 'none' ? 'me-mail-accounts' : 'ws-company-mail';
+  return WORKSPACE_MENUS.find((m) => m.key === key)!.to;
 }
 
 /** 경로가 속한 워크스페이스 메뉴(가장 긴 접두어). 메뉴 밖 경로면 null */

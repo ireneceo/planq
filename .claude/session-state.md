@@ -1,3 +1,7 @@
+### ✅ Q mail 메뉴 «없음» 이면 설정 «회사 메일함» 도 없음 (방 48ecb9d5 · 2027-01-02 · D71 · [Opus] · Fable 안 씀: 정해진 결정을 기존 문에 연결 · 403/보임으로 기계가 가름) · 운영 반영: 다음 배포 때(DB 변경 없음)
+- 메뉴 표 `ws-company-mail` 에 `permKey: 'qmail'` → 사이드바·검색·주소 직접 진입 같이 닫힘 · 내 메일 계정(`?scope=personal`)은 그대로 · 서버 읽기 3개(우리 도메인·인증 진단)도 403
+- 멤버에게 회사 쪽 «첫 계정 등록» 단추 안 보임(대표·관리자만) · 회귀 `MV_PART=menu node scripts/e2e/run.js --suite mailviewers`(33초)
+
 ### ✅ 작은 일 2건 — Cue 영어 질문은 영어로 · 시험 데이터 청소 빨강 (방 3363f6f0 · 2027-01-02 · [Opus] · Fable 안 씀: 기계로 갈림) · 운영 반영: 다음 배포 때(DB 변경 없음)
 - Cue(df97a3076): 질문 언어 판정은 `cueOutputGuard.langOf` 한 곳(따옴표·주소·파일 이름 빼고 문장만) · 영어 답 지시는 질문 바로 앞(`routes/cue.js` splice — 파일 글 뒤). «Show 이디자 tasks» 처럼 아주 짧은 말은 일부러 한국어로 둠 — 규칙을 더 늘리지 않는다. 회귀 `node dev-backend/scripts/check-cue-output-guard.js`
 - 청소(f7be64e22): `lib/purge-fixture.js` `purgeResult`·`seedBlocker` — 새 카나리도 손 목록 대신 이것. 개발 DB 의 whn·macsw·onb·apn 시험 것 계정 351·워크스페이스 37 치움(로그인 감사 행 420 은 남김)

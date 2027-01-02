@@ -8,6 +8,7 @@ const { Op } = require('sequelize');
 const router = express.Router();
 const { EmailAccount, EmailAccountAlias, EmailDomainRule, BusinessMember } = require('../models');
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
+const { requireMenu } = require('../middleware/menu_permission');   // 회사 메일 설정은 Q mail 메뉴 «없음» 이면 읽기도 닫는다(D71)
 const { successResponse, errorResponse, parsePagination, paginatedResponse } = require('../middleware/errorHandler');
 
 // 회사 공용 계정 편집 권한 — owner/admin
@@ -139,7 +140,7 @@ function normalizeDomain(raw) {
   return String(raw || '').trim().toLowerCase().replace(/^@/, '');
 }
 
-router.get('/:businessId/email-domain-rules', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+router.get('/:businessId/email-domain-rules', authenticateToken, checkBusinessAccess, requireMenu('qmail', 'read'), async (req, res, next) => {
   try {
     const businessId = Number(req.params.businessId);
     const { limit, page, offset } = parsePagination(req, { defaultLimit: 50, maxLimit: 100 });
