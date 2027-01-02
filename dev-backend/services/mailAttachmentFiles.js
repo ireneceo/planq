@@ -1,4 +1,5 @@
-// 메일 첨부로 들어온 `files` 행은 **Q file 목록에 넣지 않는다.**
+// 메일 첨부로 들어온 `files` 행은 Q file 에서 **직접 올린 것과 섞지 않는다** — 목록은 «메일» 칸, 검색은 기본 제외.
+//   (2026-09-20 아침엔 목록에서 아예 뺐다가, 같은 날 Irene «메일이 빠졌네» 로 «메일» 칸에 보이게 바뀌었다 — routes/workspace_files.js)
 //
 // Irene 2026-09-20: *"메일 본문에서 자료 가져올 필요없어. 첨부하는 파일들만 관리하자.
 // 메일에 첨부된것도 굳이 따로 저장할 필요 없어. 다운로드나 이 워크스페이스에 저장하기가 있으면 어때?"*
@@ -90,6 +91,22 @@ async function mailGateOk(businessId, user, fileId) {
   return !!file && require('./fileUsage').placedWhereReadable(file, user);
 }
 
+/** 이 메일 첨부를 [이 워크스페이스에 저장] 해 둔 것이 이미 있는가 — **이 사람의 Q file 목록에 «직접» 으로 보이는 것**만 친다.
+ *  2027-01-02: 같은 지문이면 아무 행이나 저장본으로 쳐서, 같은 첨부가 온 다른 메일·남의 «나만 보기» 파일을 두고 «저장됨» 이라 답했다.
+ *  지문이 없는 옛 행은 `content_hash IS NULL` 로 남남 파일과 맞았다 — 저장본은 file_path 를 물려받으므로 그때는 경로로 찾는다. */
+async function savedCopyFor(src, scope) {
+  const same = src.content_hash ? { content_hash: src.content_hash } : (src.file_path ? { file_path: src.file_path } : null);
+  if (!same) return null;
+  return require('../models').File.findOne({
+    where: { [Op.and]: [
+      require('../middleware/access_scope').fileListWhereByLevel(scope),
+      { ...same, deleted_at: null, id: { [Op.ne]: src.id } },
+      module.exports.notMailAttachmentLiteral('File'),
+    ] },
+    order: [['id', 'ASC']],
+  });
+}
+
 /** 첨부 파일 id → 그 메일 스레드 id (검색 결과를 누르면 원 메일로 간다). 파일 하나가 여러 메일에 걸리면 가장 최근 것. */
 async function mailThreadOfFiles(businessId, fileIds) {
   const ids = (fileIds || []).map(Number).filter(Boolean);
@@ -109,5 +126,5 @@ async function mailThreadOfFiles(businessId, fileIds) {
 module.exports = {
   mailAttachmentFileIds, excludeMailAttachmentsWhere,
   mailAttachmentLiteral, notMailAttachmentLiteral, notMailNoiseLiteral, isMailNoise, MAIL_NOISE_MAX_BYTES,
-  mailFilesAllowed, isReceivedMailFile, mailGateOk, mailThreadOfFiles,
+  mailFilesAllowed, isReceivedMailFile, mailGateOk, mailThreadOfFiles, savedCopyFor,
 };

@@ -225,15 +225,15 @@ router.get('/:businessId/email-threads',
 // POST /api/businesses/:businessId/email-attachments/:attachmentId/save-to-library
 //
 // Irene 2026-09-20: *"메일에 첨부된것도 굳이 따로 저장할 필요 없어. 다운로드나 이 워크스페이스에
-// 저장하기가 있으면 어때?"* — 메일 첨부는 이제 Q file 목록에 **자동으로 들어가지 않는다**.
-// 필요한 것만 사람이 올린다.
+// 저장하기가 있으면 어때?"* — 메일 첨부는 Q file 에서 «메일» 칸에만 있다(routes/workspace_files.js).
+// 우리 자료로 둘 것만 사람이 올린다.
 //
 // ★ 바이트를 다시 쓰지 않는다. 첨부의 실체인 `files` 행을 근거로 **새 File 행**을 만들되
 //   `file_path` 와 `content_hash` 를 그대로 물려받고 원본의 `ref_count` 를 올린다.
 //   (업로드 경로의 dedup 과 같은 규칙 — 삭제는 ref_count 0 일 때만 물리 파일을 지운다.)
 // ★ 그래서 스토리지 사용량도 늘지 않는다 — 같은 바이트다.
-// ★ 새 행은 `email_attachments` 에 걸리지 않으므로 목록 제외 술어에 안 잡힌다.
-//   즉 «저장했다» 가 곧 «Q file 에 보인다» 이고, 판정이 한 곳(파생)뿐이다.
+// ★ 새 행은 `email_attachments` 에 걸리지 않으므로 «메일» 표시가 붙지 않는다.
+//   즉 «저장했다» 가 곧 «Q file 에 직접 올린 것으로 보인다» 이고, 판정이 한 곳(파생)뿐이다.
 router.post('/:businessId/email-attachments/:attachmentId/save-to-library',
   authenticateToken, checkBusinessAccess, async (req, res, next) => {
     try {
@@ -251,12 +251,8 @@ router.post('/:businessId/email-attachments/:attachmentId/save-to-library',
       if (!(await canAccessFileByLevel(req.user.id, src, scope))) {
         return errorResponse(res, 'forbidden', 403);
       }
-      // 이미 저장해 둔 것이 있으면 그것을 돌려준다(누를 때마다 쌓이지 않게).
-      const existing = await File.findOne({
-        where: { business_id: businessId, content_hash: src.content_hash, deleted_at: null,
-          id: { [Op.ne]: src.id } },
-        order: [['id', 'ASC']],
-      });
+      // 이미 저장해 둔 것이 있으면 그것을 돌려준다(누를 때마다 쌓이지 않게) — 이 사람 목록에 보이는 저장본만.
+      const existing = await require('../services/mailAttachmentFiles').savedCopyFor(src, scope);
       if (existing) return successResponse(res, { id: existing.id, file_name: existing.file_name, already: true });
 
       const copy = await File.create({
