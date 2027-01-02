@@ -2750,7 +2750,7 @@
         ],
         "checkTitle": "Check first",
         "check": [
-          "You require 2FA, SSO or a third-party security certification — not available yet",
+          "You require 2FA or company sign-in — only with your own server for now (no ISMS-type certification yet)",
           "Personal or family use — PlanQ is for businesses and teams",
           "You must migrate old messenger history as is — chat starts fresh (files, mail and knowledge can be brought in)"
         ],

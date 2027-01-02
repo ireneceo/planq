@@ -288,7 +288,7 @@
 
 - ✅ [Opus] 공개 페이지 글자 기준 + 보안 문구 + 소개 «앞으로» (방 54695df2 · 2026-12-30) — [검증 전] 묶음 검증 대기 · Fable 안 씀(화면·문구, 실측) · 운영 반영: 다음 배포 때
   기준 한 곳 components/Landing/landingType.ts(LT · alignRows) · 가드 landingtype · `--suite landingtype`(3폭, 대조군 LTYPE_CONTROL=1) · 결정 D155 · 규칙 rules/seo-landing.md
-  2단계 인증이 실제로 나가는 배포에서 securityPage.notYet 문장(ko/en)을 바꾼다. lab 칼럼 «저 기다리지 마시고요» 는 아직 발행 전이라 소개 글에 링크 없음
+  2단계 인증이 실제로 나가는 배포에서 securityPage.notYet 문장(ko/en)과 소개자료 brochure.pages.p11.check[0] 을 같이 바꾼다. lab 칼럼 «저 기다리지 마시고요» 는 아직 발행 전이라 소개 글에 링크 없음
 
 - ✅ [Opus] 도움말 문 4곳 + 서명 문서 열람 안내 (방 f9867a75 · 2026-12-30) — [검증 전] 묶음 검증 대기 · Fable 안 씀(화면·문구, 권한 판정 그대로) · 운영 반영: 다음 배포 때
   도움말: 여는 함수 한 곳 utils/cueAsk openHelp · 탭 줄 «?»(관리자 범위 제외) · HelpDot variant="pill"(대시보드·확인 필요) · 통합 검색(components/Common/GlobalSearchHelp — 글자마다 서버 검색 안 부름)
