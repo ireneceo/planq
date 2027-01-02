@@ -1,3 +1,8 @@
+### ✅ 메일 한국 중계 끝냄 — 운영·개발에서 설정 삭제 (방 7178154b · 2027-01-02 · [Opus] · Irene 승인 2027-01-01) · 운영 반영: 끝남(.env + 재시작)
+- 운영 계정 11개는 이미 전부 direct(gmate #10 은 12-03 에 직접으로 돌아옴) → 운영 DB 쓰기 0. 개발 시험 계정 #647 만 relay → direct.
+- 운영·개발 .env MAIL_RELAY_URL 줄 삭제(백업 `.env.bak-relay-off-20270102`) → 재시작 → health 200 · 운영 IDLE 11/11 · 수신 11/11 오류 0 · 중계 서버에 붙은 연결 0.
+- `docs/MAIL_KR_RELAY_DESIGN.md` 11절 · RELAY-PROD-OK 표시 삭제(배포 점검이 되살아난 설정을 막음). 옛 주소를 .env 에 되살리지 않는다(삭제 뒤 남에게 배정될 수 있음).
+
 ### 나중에 — 운영 nginx 없는 글 404 · www 한 번에 (방 a48b1ec9 · 2027-01-02 · [Opus] · Fable 안 씀: 200/404 로 기계가 가르고 한 줄로 되돌림) · 다음 배포 뒤 · Irene sudo 한 번
 - 운영에 e6fa170d1 아직 없음(38c16a374). `scripts/apply-nginx-missing-page.sh` 준비 — 배포가 서버로 보냄(`sync_nginx_headers`), 배포 전에 치면 스스로 멈춤, 끝나고 12곳을 재서 틀리면 되돌림
 - 같이 고침: 새 소식 발행(`publish-release-note.js`)이 검색용 페이지를 바로 만든다 — 안 그러면 새 소식이 자정까지 404

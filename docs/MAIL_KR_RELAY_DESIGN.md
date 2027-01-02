@@ -108,4 +108,10 @@ PlanQ 서버(DE) ──SOCKS5(인증)──▶ 한국 중계(서울 VM) ──�
 ## 10. Fable 재검증 (2026-12-01) — VERDICT: PASS (차단 0)
 - 운영 7계정 전부 direct(NULL 0) · 중계 보안(ufw·sshd·계정 분리·목적지 제한·사설 대역·IPv6·bind·무인증 거절) · dante 무응답 TTLExpired → unreachable · A 수정분 · 등록 최악 약 25초(nginx 60초 안) · 되돌리기 = 운영 .env 줄 삭제 + pm2 restart.
 - 비차단: ① 수정(PUT) 경로가 3회·10분 규칙을 우회(account 없이 검사) ② 하루 재확인이 TCP 만 봄 ③ dante NotAllowed·AddressNotSupported 가 relay_unavailable 로 분류(IPv6 전용 호스트면 관리자 알림 오발) ④ 중계 서버 패키지 갱신 밀림 → 켜기 전 apt upgrade·재부팅 ⑤ SOCKS 비밀번호 평문(설계 수용) ⑥ gmate 실계정 수신·발송은 실제 고객 등록으로 확인.
-RELAY-PROD-OK: 2026-12-01 Fable 재검증 PASS (서울 중계 49.247.139.87 · 운영 켜기 허용)
+- (무효 — 2027-01-02) 12-01 의 운영 켜기 허용 표시는 서버를 없애며 지웠다. 표시가 없으므로 배포 점검이 운영 .env 의 MAIL_RELAY_URL 을 다시 막는다.
+
+## 11. 중계 끝냄 (2027-01-02 · Irene 결정 2027-01-01 — iwinv 서울 서버 삭제)
+- 운영 메일 계정 11개는 이미 전부 direct(gmate #10 은 2026-12-03 하루 재확인 때 직접으로 돌아옴 — 운영 DB 쓰기 없음) · 개발은 시험 계정 #647 하나만 relay → direct.
+- 운영·개발 .env 의 MAIL_RELAY_URL 줄 삭제(백업 `.env.bak-relay-off-20270102`) + 백엔드 재시작 → health 200 · 운영 IDLE 11/11 직접.
+- 코드(`services/mailRoute`)는 그대로 둔다 — 값이 없으면 relay 로 저장된 계정도 직접만 시도함을 실측(보내기도 직접). 다시 쓰려면 새 서버 + 새 비밀번호 + 재검증.
+- ★ 옛 주소 49.247.139.87 을 .env 에 되살리지 않는다 — 삭제 뒤 그 IP 는 남에게 배정될 수 있다.
