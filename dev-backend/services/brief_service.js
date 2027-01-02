@@ -192,6 +192,8 @@ async function buildAndCreatePost(opts) {
       timeline,
       by_file: byFile,
       generated_at: new Date().toISOString(),
+      // 재료 때문에 기본보다 좁게 저장했나 — 화면이 까닭 한 줄을 보인다('self' 나만 보기 · 'listed' 재료를 다 보는 멤버만)
+      narrowed: audience.vlevel === 'L1' ? 'self' : (audience.target_member_ids ? 'listed' : null),
     },
     author_id: created_by,
   });

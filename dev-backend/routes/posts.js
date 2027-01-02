@@ -1113,13 +1113,17 @@ router.put('/:id/visibility', authenticateToken, async (req, res, next) => {
     let nextProjectId = post.project_id, nextTargets;   // nextTargets undefined = 명단 안 바꿈
     if (level === 'L2') {
       if (project_id) nextProjectId = Number(project_id);
-      if (!nextProjectId && Array.isArray(target_member_ids) && target_member_ids.length > 0) {   // L2 «특정 멤버» — 프로젝트 없는 문서만(signatureCore.planPostL2Members, 서명자는 서버가 합친다)
+      // L2 «특정 멤버» — 소속 프로젝트는 그대로 두고 명단이 이긴다(파일 routes/files.js 와 같은 규칙 · 2027-01-02). 전엔 프로젝트 문서면 명단을 버려
+      //   «특정 멤버» 를 골라도 프로젝트 전체에 열렸다. 서명자는 서버가 합친다(signatureCore.planPostL2Members).
+      if (!project_id && Array.isArray(target_member_ids) && target_member_ids.length > 0) {
         if (!(nextTargets = await require('../services/signatureCore').planPostL2Members(post, target_member_ids))) return errorResponse(res, 'invalid_target_members', 400);
       } else if (!nextProjectId) return errorResponse(res, 'project_id_required_for_L2', 400);
     } else if (project_id !== undefined) {
       // 호출자가 명시적으로 넘긴 경우만 소속 변경 (null 을 주면 '프로젝트에서 빼기')
       nextProjectId = project_id === null ? null : Number(project_id);
     }
+    // 소속을 바꾸면 볼 수 있는 프로젝트여야 한다 — 없는 번호와 같은 답(projectGate, D167)
+    if (nextProjectId && Number(nextProjectId) !== Number(post.project_id || 0) && !(await require('../services/projectGate').findVisibleProject(post.business_id, nextProjectId, req.user))) return errorResponse(res, 'project_not_found', 404);
     if (await require('../services/signatureCore').blockIfBelowSignatureFloor(res, post, level)) return;   // 서명 바닥 — 누구도 L1 로 못 좁힌다
     // D4 #62 — 보안등급 게이트: 일반 외 문서는 L4(외부 공개) 전환 차단
     if (level === 'L4' && blocksExternalShare(post)) return errorResponse(res, 'security_level_blocks_share', 403, 'security_level_blocks_share');

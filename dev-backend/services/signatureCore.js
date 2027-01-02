@@ -203,8 +203,9 @@ async function raisePostToSignatureFloor(post, opts = {}) {
   const patch = {};
   if (belowSignatureFloor(post.vlevel, f.floor)) patch.vlevel = 'L2';
   const level = patch.vlevel || post.vlevel;
-  if (level === 'L2' && !post.project_id) {
-    const cur = Array.isArray(post.target_member_ids) ? post.target_member_ids.map(Number) : [];
+  const cur = Array.isArray(post.target_member_ids) ? post.target_member_ids.map(Number) : [];
+  // 프로젝트 문서라도 명단이 있으면 명단이 청중이다 — 우리 쪽 서명자가 빠지면 자기 서명할 문서를 못 연다.
+  if (level === 'L2' && (!post.project_id || cur.length > 0)) {
     // 옛 L2(명단 없음 = 워크스페이스 전체)는 이미 더 넓다 — 명단을 새로 만들어 좁히지 않는다.
     if (patch.vlevel || cur.length > 0) {
       const merged = [...new Set([...cur, ...f.requiredTargetIds])];
@@ -218,7 +219,7 @@ async function raisePostToSignatureFloor(post, opts = {}) {
 }
 
 /**
- * 문서 L2 «특정 멤버» 명단 — 프로젝트 없는 문서만(프로젝트 문서의 L2 는 프로젝트가 청중이라 명단을 안 본다).
+ * 문서 L2 «특정 멤버» 명단 — 프로젝트 문서도 된다(명단이 있으면 명단이 이긴다 — access_scope.postLevelAllows · 2027-01-02).
  *   2026-10-23 전엔 공개 범위 창이 «특정 멤버» 를 내놓고 서버가 project_id_required 400 으로 거절했다.
  *   이 워크스페이스 멤버 이상(내보낸 사람·고객·AI 제외)만 · 서명 바닥이면 작성자·우리 쪽 서명자를 합친다(거절하지 않음).
  *   돌려주는 값: 명단 배열, 잘못된 id 가 있으면 null.

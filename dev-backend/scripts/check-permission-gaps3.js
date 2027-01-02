@@ -133,6 +133,27 @@ async function main() {
       await M.ProjectClient.create({ project_id: mine.id, client_id: c.id, contact_user_id: cu.id });
       eq('② 대조 — 고객도 읽는 재료면 프로젝트 고객까지', await V({ project_id: mine.id, attached_post_ids: [inner.id] }), ['L2', 'o,m1,c']);
       eq('② 고객이 못 읽는 재료가 섞이면 고객은 빠진다', await V({ project_id: mine.id, attached_post_ids: [inner.id, op.id] }), ['L2', 'o,m1']);
+      // 좁게 저장된 까닭 표지 · 만든 뒤 범위 바꾸기(2027-01-02 — 자료 정리 화면의 공개 범위 창)
+      const why = async (body) => (await M.Post.findByPk((await brief(body)).id)).brief_meta.narrowed;
+      eq('② 까닭 표지 — 나만 · 명단 · 좁히지 않음', [await why({ attached_post_ids: [priv.id] }), await why({ attached_post_ids: [lp.id] }), await why({ attached_post_ids: [op.id] })], ['self', 'listed', null]);
+      const sees = async (id) => { const o = []; for (const [k, x] of [['o', owner], ['m1', m1], ['m2', m2], ['c', cu]]) if ((await call(x, 'GET', `/api/posts/${id}`)).s === 200) o.push(k); return o.join(); };
+      const setVis = (u, id, body) => call(u, 'PUT', `/api/posts/${id}/visibility`, body);
+      const wb = await brief({ attached_post_ids: [priv.id] });
+      eq('② 나만 보기 브리프 — 남은 못 넓힌다', [(await setVis(owner, wb.id, { level: 'L3' })).s, (await setVis(m2, wb.id, { level: 'L3' })).s, await sees(wb.id)], [403, 403, 'm1']);
+      eq('② 만든 사람이 팀 전체로 넓히면 팀이 본다', [(await setVis(m1, wb.id, { level: 'L3' })).s, await sees(wb.id)], [200, 'o,m1,m2']);
+      const pb = await brief({ project_id: open.id, attached_post_ids: [lp.id] });
+      for (const u of [m1, m2]) await M.ProjectMember.findOrCreate({ where: { project_id: open.id, user_id: u.id }, defaults: { role: 'member' } });
+      const keep = await setVis(m1, pb.id, { level: 'L2', target_member_ids: [owner.id, m1.id] });
+      eq('② 프로젝트 문서의 «특정 멤버» 를 그대로 적용해도 프로젝트 전체로 넓어지지 않는다', [keep.s, keep.d?.project_id === open.id, await sees(pb.id)], [200, true, 'o,m1']);
+      eq('② 대조 — «특정 프로젝트» 를 고르면 명단이 비고 프로젝트가 본다', [(await setVis(m1, pb.id, { level: 'L2', project_id: open.id })).s, await sees(pb.id)], [200, 'o,m1,m2']);
+      // 같은 프로젝트의 고객 — 프로젝트 전체면 열리고, 특정 멤버로 좁히면 상세·목록 둘 다 닫힌다
+      const cp = await mkPost('고객도 보던 문서', { project_id: mine.id, author_id: m1.id, vlevel: 'L2' });
+      const inList = async (u) => { const r = await call(u, 'GET', `/api/posts?business_id=${B}&project_id=${mine.id}`); return JSON.stringify(r.d).includes(`"id":${cp.id},`); };
+      eq('② 대조 — 프로젝트 전체면 그 고객도 본다(상세·목록)', [await sees(cp.id), await inList(cu)], ['o,m1,c', true]);
+      await setVis(m1, cp.id, { level: 'L2', target_member_ids: [m1.id] });
+      eq('② 특정 멤버로 좁히면 그 프로젝트 고객에게도 닫힌다(상세·목록)', [await sees(cp.id), await inList(cu), await inList(m1)], ['m1', false, true]);
+      eq('② 못 보는 프로젝트·없는 번호로는 옮길 수 없다', [(await setVis(m1, cp.id, { level: 'L2', project_id: hid.id })).m, (await setVis(m1, cp.id, { level: 'L2', project_id: 999999999 })).m, (await M.Post.findByPk(cp.id)).project_id === mine.id], ['project_not_found', 'project_not_found', true]);
+      eq('② 멤버가 아닌 사람은 명단에 못 넣는다', (await setVis(m1, pb.id, { level: 'L2', target_member_ids: [cu.id] })).s, 400);
       // 후속 문서
       const lb = await brief({ attached_post_ids: [lp.id] });
       const fu = await call(owner, 'POST', `/api/posts/${lb.id}/follow-up`, { mode: 'manual', kind: 'custom' });

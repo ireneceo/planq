@@ -1,5 +1,7 @@
 {
-  "signConsent": { "text": "I have reviewed this document and agree to sign it electronically." },
+  "signConsent": {
+    "text": "I have reviewed this document and agree to sign it electronically."
+  },
   "sort": {
     "recent": "Recent",
     "name": "Name"
@@ -73,7 +75,13 @@
     "attachPickerTitle": "Attach files to brief",
     "attachLabel": "Attach files · documents",
     "optional": "(optional)",
-    "textLabel": "Paste as text"
+    "textLabel": "Paste as text",
+    "audience": {
+      "listed": "Saved so only members who can open every source can see it (currently {{count}}).",
+      "change": "Change visibility",
+      "widenNotice": "If you widen this, people who can't open the sources will be able to read what this brief says about them.",
+      "self": "Saved as \"Only me\" because you're the only one who can open every source."
+    }
   },
   "received": {
     "searchPh": "Search by document title",
@@ -761,7 +769,14 @@
     "changeHint": "Change visibility — Only me / Team (project members) / Workspace / External",
     "label": "Visibility",
     "signatureFloor": "A document with a signature or confirmation request is a company record, so it can't be set to \"Only me\". Cancel all requests to choose it again.",
-    "signatureMembersHint": "Selected members, plus workspace owners and admins. A document with a signature or confirmation request is a company record, so owners and admins can see it even if not listed."
+    "signatureMembersHint": "Selected members, plus workspace owners and admins. A document with a signature or confirmation request is a company record, so owners and admins can see it even if not listed.",
+    "err": {
+      "forbidden": "You don't have permission to change this document's visibility. Please ask its author.",
+      "security_level_blocks_share": "Documents that are not at the \"General\" security level can't be shared externally.",
+      "invalid_target_members": "Someone you selected is no longer in this workspace. Please choose again.",
+      "failed": "Couldn't change visibility. Please try again in a moment.",
+      "project_not_found": "You don't have access to that project. Please choose another."
+    }
   },
   "share": {
     "button": "Share",

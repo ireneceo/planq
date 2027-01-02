@@ -54,17 +54,18 @@ import {
   fetchPosts, fetchPost, fetchPostResult, applyPostAiEdit, createPost, updatePost, deletePost, StaleEditError,
   attachToPost, detachFromPost, fetchPostsMeta,
   createCategory, renameCategory, deleteCategory,
-  updatePostVisibility, updatePostSecurityLevel, downloadPostPdf,
+  updatePostSecurityLevel, downloadPostPdf,
   downloadPostDocx, getSignedHtml, duplicatePost, saveSignedPdfToFiles,
   type PostRow, type PostDetail, type PostsMeta, type SignedDocView,
 } from '../../services/posts';
-import VisibilityChangeModal from '../Common/VisibilityChangeModal';
+import { PostVisibilityChip, PostVisibilityModal } from './PostVisibility';
+import { usePostAudienceOptions, usePostVisLabel } from '../../hooks/usePostAudience';
 import { tabStore } from '../../stores/tabStore';
 import { ToastLink } from './signedSaveNote.styles';
 import DetailFallback from '../Common/DetailFallback';
 import { isOtherWorkspace } from '../../utils/workspaceMatch';
 import type { DetailStatus } from '../../hooks/useDetailResource';
-import { listProjects, listWorkspaceClients, type ApiProject, type WorkspaceClientRow } from '../../services/qtalk';
+import { listProjects, type ApiProject } from '../../services/qtalk';
 import { listTemplates, aiGenerateDoc, type DocTemplate, type DocKind, KIND_LABELS_KO } from '../../services/docs';
 import AiRegenerateBar from '../Common/AiRegenerateBar';
 import PostEditorsChip from './PostEditorsChip';
@@ -82,7 +83,6 @@ import ListSortSelect, { sortRows, LIST_SORT_DEFAULT, type ListSortKey } from '.
 import SecurityLevelBadge, { useSecurityLevelLabel } from '../Common/SecurityLevelBadge';
 import { usePostSecurityChange } from './usePostSecurityChange';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
-import { fetchMembers } from '../../services/memberList';
 import { cacheKey, readCache, hasCache, writeCache } from '../../lib/pageCache';
 import FloatingPanelToggle from '../Common/FloatingPanelToggle';
 import PanelResizeHandle, { usePanelWidth } from '../Layout/PanelResizeHandle';
@@ -102,10 +102,8 @@ import { useDocWebView } from './DocWebView';   // 페이지 블록 문서 «웹
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { BP } from '../../theme/breakpoints';
 import {
-  PrintOnlyTitle, Layout, Sidebar, TitleGroup, HeaderBtnRow, NewBtn, NewBtnWrap, ModalBackdrop, ModalDialog, ModalHead, ModalTitle, ModalClose, ModalBody, ModalSub, TplGrid, TplCard, TplCardIcon, TplBadgeSys, TplSearchInput, PinDot, ParentLink, SaveTplField, SaveTplLabel, SaveTplError, ModalFooter, TplCardBody, TplCardName, TplCardDesc, Empty, SearchWrap, FilterSection, FilterGroupLabel, Chip, Count, ColorDot, AddCatBtn, NewCatInput, RowList, RowItem, RowPinBtn, RowTitle, RowPreview, CardPreview, CardAuthor, RowVisChip, SectionGap, AiRegenRow, KindToggle, KindBtn, ShareMini, RowMeta, Dim, Content, StickyBands, StickyPanelHeader, Body, EditBody, TitleInput, AutoSaveMark, WideOnly, PhoneOnly, AutoSaveText, DraftTag, SignTag, ViewMeta, MetaLeft, MetaRight, AiEditDoneBar, AiEditUndoBtn, AiEditCloseBtn, MetaActions, HeaderActions, PinTag, ProjectTag, CategoryTag, MetaField, MetaRow, VisibilityChip, ShareTag, CategoryMini, AttachSection, AttachTitle, AttachScopeHint, AttachList, AttachRow, RemoveBtn, CatActions, CatIconBtn, ErrorBar, DescAddBtn, DescToggleHeader, DescBoxLabel, DescChevron, PrimaryBtn, LeaveBlockedNote, SecondaryBtn, TitleRow, MobileBackBtn, KnowledgeToast, SignedBody,
+  PrintOnlyTitle, Layout, Sidebar, TitleGroup, HeaderBtnRow, NewBtn, NewBtnWrap, ModalBackdrop, ModalDialog, ModalHead, ModalTitle, ModalClose, ModalBody, ModalSub, TplGrid, TplCard, TplCardIcon, TplBadgeSys, TplSearchInput, PinDot, ParentLink, SaveTplField, SaveTplLabel, SaveTplError, ModalFooter, TplCardBody, TplCardName, TplCardDesc, Empty, SearchWrap, FilterSection, FilterGroupLabel, Chip, Count, ColorDot, AddCatBtn, NewCatInput, RowList, RowItem, RowPinBtn, RowTitle, RowPreview, CardPreview, CardAuthor, RowVisChip, SectionGap, AiRegenRow, KindToggle, KindBtn, ShareMini, RowMeta, Dim, Content, StickyBands, StickyPanelHeader, Body, EditBody, TitleInput, AutoSaveMark, WideOnly, PhoneOnly, AutoSaveText, DraftTag, SignTag, ViewMeta, MetaLeft, MetaRight, AiEditDoneBar, AiEditUndoBtn, AiEditCloseBtn, MetaActions, HeaderActions, PinTag, ProjectTag, CategoryTag, MetaField, MetaRow, ShareTag, CategoryMini, AttachSection, AttachTitle, AttachScopeHint, AttachList, AttachRow, RemoveBtn, CatActions, CatIconBtn, ErrorBar, DescAddBtn, DescToggleHeader, DescBoxLabel, DescChevron, PrimaryBtn, LeaveBlockedNote, SecondaryBtn, TitleRow, MobileBackBtn, KnowledgeToast, SignedBody,
 } from './PostsPage.styles';
-import { pickableMembers } from '../../utils/pickableMembers';
-import HideExistenceToggle from '../AccessRequest/HideExistenceToggle';
 
 // 좌측 필터: 전체(기본) / 프로젝트 그룹 / 카테고리
 // '내 문서'·'기본' 섹션은 제거. 상단 통합검색이 프로젝트명·제목·본문·카테고리를 모두 커버.
@@ -255,33 +253,12 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
   useTabTitle(detail?.title, scope.type === 'workspace');
   // N+67 — visibility 변경 모달 + fetch context
   const [visModalOpen, setVisModalOpen] = useState(false);
-  const [visProjects, setVisProjects] = useState<ApiProject[]>([]);
-  const [visClients, setVisClients] = useState<WorkspaceClientRow[]>([]);
-  const [visMembers, setVisMembers] = useState<Array<{ user_id: number; name: string; role: string }>>([]);
   // N+72 fix — 페이지 mount 시 즉시 fetch (detail null 이어도 OK).
   // 옛: deps=[detail?.business_id] 였는데 modal 열 시점에 visMembers=[] 회귀 (사용자 호소 "멤버 리스트에 안뜨던데").
   const visBizId = scope.type === 'project' ? scope.businessId : (scope.type === 'workspace' || scope.type === 'personal' ? scope.businessId : null);
-  useEffect(() => {
-    if (!visBizId) return;
-    listProjects(visBizId).then(setVisProjects).catch(() => {});
-    listWorkspaceClients(visBizId).then(c => setVisClients(c.filter(x => x.status !== 'archived'))).catch(() => {});
-    fetchMembers(visBizId).then(r => r.json()).then(j => {
-      if (j?.success && Array.isArray(j.data)) {
-        setVisMembers(pickableMembers(j.data)); // 초대 대기·Cue 제외 — utils/pickableMembers (2026-11-12: 대기 행 id 가 사람 id 로 새던 것)
-      }
-    }).catch(() => {});
-  }, [visBizId]);
-  // ★ 공개 범위는 **모르면 가장 넓은 이름을 말하면 안 된다.**
-  //   옛 코드는 값을 못 읽으면 그대로 '워크스페이스' 로 떨어졌다 — 나만 보기 문서가 화면에서만
-  //   전체 공개로 보일 수 있는 방향이다(공개 범위 표시에서 이 방향의 오답이 제일 나쁘다).
-  //   알 수 없으면 알 수 없다고 말한다 (CLAUDE.md "알 수 없는 값은 보이게 렌더").
-  const visLabel = (vl: string | null | undefined) => {
-    if (vl === 'L1') return t('vis.L1', '나만') as string;
-    if (vl === 'L2') return t('vis.L2', '팀') as string;
-    if (vl === 'L3') return t('vis.L3', '워크스페이스') as string;
-    if (vl === 'L4') return t('vis.L4', '외부') as string;
-    return t('vis.unknown', { defaultValue: '확인 필요' }) as string;
-  };
+  const visOptions = usePostAudienceOptions(visBizId);
+  const visMembers = visOptions.members;
+  const visLabel = usePostVisLabel();
   const secLabel = useSecurityLevelLabel();  // D4 #62 보안등급 라벨
   // 보안등급 바꾸기 — 고객에게 새로 보이면 되묻고, 올리면 못 보게 된 고객 수(2026-12-01 · usePostSecurityChange)
   const secChange = usePostSecurityChange(useCallback((postId: number, lv: 'general' | 'internal' | 'confidential', r: { revoked_share: boolean }) => {
@@ -2469,9 +2446,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
               {/* 편집 메타 패리티 — 상세에서 바꾸던 공개·보안을 편집 모드에서도 같은 줄에서 수정(Irene) */}
               {mode === 'edit' && detail && (
                 <>
-                  <VisibilityChip type="button" onClick={() => setVisModalOpen(true)} title={t('visibility.change', { defaultValue: '공개 범위 변경' }) as string}>
-                    {t('visibility.label', { defaultValue: '공개' }) as string}: {visLabel(detail.vlevel)}
-                  </VisibilityChip>
+                  <PostVisibilityChip vlevel={detail.vlevel} onClick={() => setVisModalOpen(true)} />
                   {detail.co_editors && (
                     <PostEditorsChip postId={detail.id} authorId={detail.author?.id} authorName={detail.author?.name || ''}
                       vlevel={detail.vlevel} coEditors={detail.co_editors} canManage={!!detail.can_manage_editors}
@@ -2763,13 +2738,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                   "이 표시만 버튼들과 높이값이 다른데 좌측 날짜 뒤로 붙이는 거 어때?").
                   우측은 36px 액션 버튼 줄이라 22px 칩 혼자 어긋나 보였다. 좌측은 작성자·날짜·
                   분류·프로젝트가 모두 작은 메타라 높이가 맞는다. */}
-              <VisibilityChip
-                type="button"
-                onClick={() => setVisModalOpen(true)}
-                title={t('visibility.change', { defaultValue: '공개 범위 변경' }) as string}
-              >
-                {t('visibility.label', { defaultValue: '공개' }) as string}: {visLabel(detail.vlevel)}
-              </VisibilityChip>
+              <PostVisibilityChip vlevel={detail.vlevel} onClick={() => setVisModalOpen(true)} />
               {/* 누가 고칠 수 있나 — «공개»(누가 보나) 바로 옆. 멤버에게만 온다(고객은 co_editors 없음) */}
               {detail.co_editors && (
                 <PostEditorsChip postId={detail.id} authorId={detail.author?.id} authorName={detail.author?.name || ''}
@@ -3130,38 +3099,10 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
         />
       )}
 
-      {/* N+67 — visibility 변경 모달 (VisibilityField wrapper) */}
+      {/* 공개 범위 창 — 자료 정리 화면(/docs/brief/:id)과 같은 부품 */}
       {detail && (
-        <VisibilityChangeModal
-          open={visModalOpen}
-          current={(detail.vlevel as 'L1'|'L2'|'L3'|'L4') || 'L3'}
-          currentProjectId={detail.project_id ?? null}
-          currentTargetMemberIds={detail.target_member_ids ?? null}
-          canChooseL2
-          // 서명 바닥 — 서명·확인 요청이 살아 있으면 «나만 보기» 를 고를 수 없다(서버도 409 signature_visibility_floor)
-          hide={detail.signature_visibility_floor ? { L1: true } : undefined} labels={detail.signature_visibility_floor ? { L2_members: { hint: t('visibility.signatureMembersHint') as string } } : undefined}
-          notice={detail.signature_visibility_floor ? t('visibility.signatureFloor', { defaultValue: '서명·확인 요청을 보낸 문서는 회사 기록이라 «나만 보기» 로 바꿀 수 없습니다. 요청을 모두 취소하면 다시 고를 수 있습니다.' }) as string : undefined}
-          projects={visProjects.map(p => ({ id: p.id, name: p.name }))}
-          members={visMembers}
-          clients={visClients.map(c => ({ id: c.id, display_name: c.display_name, biz_name: c.biz_name, company_name: c.company_name }))}
-          onConfirm={async ({ level, projectId, targetMemberIds }) => {
-            try {
-              const r = await updatePostVisibility(detail.id, {
-                level,
-                ...(projectId ? { project_id: projectId } : {}),
-                // L2 «특정 멤버» — 프로젝트 없는 문서만 서버가 받는다(서명 문서면 서명자를 서버가 명단에 합친다)
-                ...(targetMemberIds && targetMemberIds.length ? { target_member_ids: targetMemberIds } : {}),
-              });
-              setDetail(prev => prev ? { ...prev, vlevel: r.vlevel as 'L1'|'L2'|'L3'|'L4', project_id: r.project_id, share_token: r.share_token ?? prev.share_token, ...(r.target_member_ids !== undefined ? { target_member_ids: r.target_member_ids } : {}) } : prev);
-            } catch (e) { /* keep modal open on error */ throw e; }
-          }}
-          onClose={() => setVisModalOpen(false)}
-          extra={detail.vlevel === 'L2' ? (
-            <HideExistenceToggle businessId={scope.businessId} kind="post" id={detail.id} initial={!!detail.hide_existence}
-              canEdit={Number(detail.author?.id) === Number(user?.id) || ['owner', 'admin'].includes(String(user?.business_role))}
-              onChanged={(h) => setDetail(prev => prev ? { ...prev, hide_existence: h } : prev)} />
-          ) : undefined}
-        />
+        <PostVisibilityModal open={visModalOpen} post={detail} options={visOptions} onClose={() => setVisModalOpen(false)}
+          onChanged={(patch) => setDetail(prev => prev ? { ...prev, ...patch } : prev)} />
       )}
 
       {aiOpen && (

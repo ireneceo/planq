@@ -881,6 +881,8 @@ async function postListWhere(userId, businessId, scope) {
     [Op.and]: [
       { project_id: { [Op.in]: scope.projectClientProjectIds } },
       { [Op.or]: [{ vlevel: { [Op.ne]: 'L1' } }, { vlevel: null }, { author_id: userId }] },
+      // «특정 멤버»(L2 + 명단)는 그 프로젝트 고객에게도 닫힌다 — 파일과 같은 선(2027-01-02 Fable)
+      { [Op.or]: [sequelize.literal(`NOT ${hasListSql('Post')}`), { author_id: userId }] },
       // 보안등급 일반만 — 자기가 쓴 글은 예외(2026-12-01 CONFIDENTIAL_TIGHTEN_DESIGN §1.2)
       { [Op.or]: [{ ...CLIENT_LEVEL_WHERE }, { author_id: userId }] },
     ],
@@ -893,6 +895,7 @@ async function canAccessPost(userId, post, scope) {
   if (isMemberOrAbove(scope)) return true;
   if (!scope.isClient) return false;
   if (post.vlevel === 'L1' && post.author_id !== userId) return false;   // 목록과 같은 조건
+  if (post.vlevel === 'L2' && post.author_id !== userId && normIdList(post.target_member_ids).length > 0) return false;   // «특정 멤버» — 목록과 같은 조건
   if (post.author_id !== userId && !clientLevelOpen(post)) return false;   // 보안등급 일반만(자기 글 제외) — 목록과 같은 조건
   if (post.project_id && scope.projectClientProjectIds.includes(post.project_id)) return true;
   return false;
@@ -1464,6 +1467,7 @@ module.exports = {
   taskRelationOpenWhere,
   clientLevelOpen,
   CLIENT_LEVEL_WHERE,
+  hasListSql,
   canClientReadDocument,
   clientDocumentWhere,
   TASK_VIS_ATTRS,

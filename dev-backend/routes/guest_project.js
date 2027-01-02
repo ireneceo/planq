@@ -150,6 +150,8 @@ router.get('/:token/posts', guestLimiter('guest-posts', { windowMs: 60 * 1000, m
         // 보안등급 일반만 — 내부·기밀은 제목·건수도 싣지 않는다(2026-12-01 CONFIDENTIAL_TIGHTEN §1.3 B:
         //   로그인한 고객도 이제 못 여니 «로그인하면 볼 수 있어요» 잠긴 자리가 거짓이 된다).
         ...require('../middleware/access_scope').CLIENT_LEVEL_WHERE,
+        // «특정 멤버» 문서는 제목도 싣지 않는다 — 로그인한 고객도 못 연다(access_scope.postListWhere 와 같은 선 · 2027-01-02)
+        [Op.and]: [require('sequelize').literal(`NOT ${require('../middleware/access_scope').hasListSql('Post')}`)],
       },
       // ★ 나열한 키만 읽는다. 모델 전체를 읽고 지우는 방식은 컬럼이 늘 때 조용히 샌다.
       //   `content_json`·`content_text`·`share_token`·`translations` 는 **읽지도 않는다**.

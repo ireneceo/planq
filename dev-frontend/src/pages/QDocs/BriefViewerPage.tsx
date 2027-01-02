@@ -14,6 +14,8 @@ import DetailFallback from '../../components/Common/DetailFallback';
 import { useAuth } from '../../contexts/AuthContext';
 import { isOtherWorkspace } from '../../utils/workspaceMatch';
 import { fetchPost, fetchPostChildren, createFollowUp, type PostDetail, type FollowUpChild } from '../../services/posts';
+import { PostVisibilityChip, PostVisibilityModal } from '../../components/Docs/PostVisibility';
+import { usePostAudienceOptions } from '../../hooks/usePostAudience';
 import { formatDay, formatDayTime } from '../../utils/dateFormat';
 
 interface BriefMeta {
@@ -27,6 +29,8 @@ interface BriefMeta {
   timeline: Array<{ when: string; title: string; content: string; source: string }>;
   by_file: Array<{ source: string; summary: string; key_points: string[] }>;
   generated_at: string;
+  /** 원본 때문에 기본보다 좁게 저장했나 — 서버 services/brief_service 가 만들 때 적는다(옛 정리에는 없음) */
+  narrowed?: 'self' | 'listed' | null;
 }
 
 const KIND_LABEL_KO: Record<string, { tk: string; ko: string }> = {
@@ -53,6 +57,10 @@ const BriefViewerPage = () => {
   // Q6 — /api/posts/:id 는 URL 에 워크스페이스가 없어 **다른 워크스페이스 글도 200** 이다(실제로 그려지고 있었다).
   //   그 워크스페이스를 기억하고 내용 대신 전환 안내를 그린다.
   const [otherBiz, setOtherBiz] = useState<number | null>(null);
+  const [visOpen, setVisOpen] = useState(false);
+  // 공개 범위를 바꿀 수 있는 사람 = 서버 PUT /posts/:id/visibility 와 같은 선(만든 사람 · 대표 · 플랫폼 관리자)
+  const canChangeVis = !!post && !!user && (Number(post.author?.id) === Number(user.id) || user.business_role === 'owner' || user.platform_role === 'platform_admin');
+  const visOptions = usePostAudienceOptions(canChangeVis ? post.business_id : null);
 
   useEffect(() => {
     if (!id) return;
@@ -120,6 +128,11 @@ const BriefViewerPage = () => {
   const isSingleFile = meta.by_file.length <= 1;
   const hasTimeline = meta.timeline.length > 0;
   const hasFileView = meta.by_file.length > 0;
+  // 좁게 저장된 까닭 — 지금도 그 범위일 때만(넓힌 뒤에는 지난 이야기다)
+  const listed = post.vlevel === 'L2' ? (post.target_member_ids?.length || 0) : 0;
+  const narrowedNote = !post.co_editors ? null
+    : meta.narrowed === 'self' && post.vlevel === 'L1' ? t('brief.audience.self') as string
+      : meta.narrowed === 'listed' && listed > 0 ? t('brief.audience.listed', { count: listed }) as string : null;
 
   return (
     <PageShell
@@ -137,7 +150,15 @@ const BriefViewerPage = () => {
             {hasTimeline && <Chip>{t('brief.timelineCount', { count: meta.timeline.length, defaultValue: '시점 {{count}}건' })}</Chip>}
             {hasFileView && <Chip>{t('brief.sourceCount', { count: meta.by_file.length, defaultValue: '자료 {{count}}건' })}</Chip>}
             <ChipGray>{formatDayTime(meta.generated_at, { year: 'always' })}</ChipGray>
+            {/* 누가 보나 — 우리 쪽 정보라 고객에게는 안 보인다(co_editors 는 서버가 멤버에게만 준다) */}
+            {post.co_editors && <PostVisibilityChip vlevel={post.vlevel} onClick={canChangeVis ? () => setVisOpen(true) : undefined} />}
           </SummaryMeta>
+          {narrowedNote && (
+            <NarrowedNote data-testid="brief-narrowed">
+              {narrowedNote}
+              {canChangeVis && <NarrowedBtn type="button" onClick={() => setVisOpen(true)}>{t('brief.audience.change', '범위 바꾸기')}</NarrowedBtn>}
+            </NarrowedNote>
+          )}
         </SummaryCard>
 
         {/* View 토글 — 둘 다 가능할 때만 노출 */}
@@ -254,6 +275,11 @@ const BriefViewerPage = () => {
           </SourcesFoot>
         )}
       </Wrap>
+      {canChangeVis && (
+        <PostVisibilityModal open={visOpen} post={post} options={visOptions} onClose={() => setVisOpen(false)}
+          notice={t('brief.audience.widenNotice') as string}
+          onChanged={(patch) => setPost((prev) => (prev ? { ...prev, ...patch } : prev))} />
+      )}
     </PageShell>
   );
 };
@@ -308,6 +334,15 @@ const ChipGray = styled.span`
   font-size: 0.6875rem; font-weight: 500;
   background: #F1F5F9; color: #64748B;
   border-radius: 999px;
+`;
+const NarrowedNote = styled.p`
+  margin: 0; font-size: 0.75rem; line-height: 1.6; color: #475569;
+`;
+const NarrowedBtn = styled.button`
+  margin-left: 6px; padding: 4px 2px; border: 0; background: none;
+  font-size: 0.75rem; font-weight: 600; color: #0F766E; text-decoration: underline; cursor: pointer;
+  &:hover { color: #115E59; }
+  &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 1px; border-radius: 4px; }
 `;
 const ViewToggle = styled.div`
   display: inline-flex; gap: 0;

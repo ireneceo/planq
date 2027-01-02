@@ -283,6 +283,7 @@ const SUITES = {
   handoff: () => require('./canary-handoff'),
   // 첫날 앱 안 화면 — 붙여 넣기 카드·줄인 메뉴·맡은 일·막힘·고객 링크 + 옛 워크스페이스 대조군 (2026-12-31) (FDD_CONTROL=1 · 진짜 AI 3회)
   firstdayd: () => require('./canary-firstday-d'),
+  briefvis: () => require('./canary-brief-visibility'),   // 자료 정리 화면의 공개 범위 표시·바꾸기·좁게 저장된 까닭 (3폭 · AI 호출 0)
   projectlink: () => require('./canary-project-link-access'),
   // 알림 켠 직후 «근무 시간에만 받을까요?» 한 번 (2026-12-15 · Fable UX 설계)
   workhoursnudge: () => require('./canary-workhours-nudge'),

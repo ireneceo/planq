@@ -78,6 +78,8 @@ const VisibilityChangeModal: React.FC<Props> = ({ open, current, canChooseL2 = t
         targetClientIds: vis.variant === 'L4' ? ser.client_ids : undefined,
       });
       onClose();
+    } catch {
+      // 실패하면 창을 그대로 둔다 — 까닭은 부른 쪽이 notice 로 보인다
     } finally {
       setBusy(false);
     }

@@ -1,3 +1,9 @@
+### ✅ 자료 정리(브리프) 화면에 공개 범위 표시·바꾸기 · 좁게 저장된 까닭 한 줄 (방 55a94c0f · 2027-01-02 · D167 이어서 · [Opus]) · 운영 반영: 다음 배포 때(DB 변경 없음)
+- 칩·창은 `components/Docs/PostVisibility` 한 벌(문서 상세와 공용) · 까닭은 `brief_meta.narrowed`(오늘 전에 만든 정리에는 없음 → 줄이 안 나옴)
+- 같이 막음: 프로젝트 문서의 «특정 멤버» 를 적용하면 서버가 명단을 버려 프로젝트 전체로 열리던 것 · 그 프로젝트 고객·게스트 링크 목록에는 계속 보이던 것 · 못 보는 프로젝트 번호로 옮기기(404)
+- Fable 1차 FAIL(고객에게 안 닫힘) → 고침 → 2차 PASS. 게이트 마커는 안 씀(다른 방 커밋 454건은 이 판정에 안 들어감)
+- 검사 `--suite briefvis`(3폭) · `node dev-backend/scripts/check-permission-gaps3.js`(47)
+
 ### ✅ 메일 서버가 막혔을 때 — 안내 · 허용 요청 메일 · 알림 · 노란 줄 · 관리자 목록 (방 997122dc · 2027-01-02 · D170 · [Opus] · 완료 검증 [Fable]) · 운영 반영: 다음 배포 때
 - 판정·알림·풀림 `services/mailBlocks` 한 곳 · 새 표 `mail_server_blocks`(배포 슬롯 있음) · 설계 `docs/MAIL_BLOCK_GUIDE_DESIGN.md`
 - 검사 `node dev-backend/scripts/checks/mail-blocks.js`(39) · `--suite mailblocked`(48 · 연달아 돌리면 429 헛빨강 — 1분 띄운다) · 확인용 데이터 ws6 `blocked-check@example.com`·`blocked-new@example.com`

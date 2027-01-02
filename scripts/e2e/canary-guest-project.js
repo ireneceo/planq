@@ -99,6 +99,7 @@ async function run() {
     const pInternal = await P('내부문서', 'internal', 'L3', 'zz-spec');
     await P('기밀문서', 'confidential', 'L3', 'zz-spec');
     await P('개인문서', 'general', 'L1', 'zz-spec');
+    await (await P('명단문서', 'general', 'L2', 'zz-spec')).update({ target_member_ids: [uid] });   // «특정 멤버» — 고객·게스트에게는 제목도 없다
     const up = async (name, patch, bytes = Buffer.concat([PNG, Buffer.from(RUN + name)]), type = 'image/png') => {
       const fd = new FormData();
       fd.append('file', new Blob([bytes], { type }), name);
@@ -408,7 +409,7 @@ async function run() {
     await open('docs');
     const genOpen = await page.evaluate((id) => !!document.querySelector(`[data-testid="guest-doc-${id}"]`), pGeneral.id);
     const inCard = await page.evaluate((id) => !!document.querySelector(`[data-testid="guest-doc-${id}"]`), pInternal.id);
-    push('⑦ 공개 문서 카드가 있다 · 내부/기밀/개인은 카드가 없다', genOpen && !inCard && !(await page.evaluate(() => /내부문서|기밀문서|개인문서/.test(document.body.innerText))),
+    push('⑦ 공개 문서 카드가 있다 · 내부/기밀/개인/명단은 카드가 없다', genOpen && !inCard && !(await page.evaluate(() => /내부문서|기밀문서|개인문서|명단문서/.test(document.body.innerText))),
       `일반 ${genOpen} · 내부 카드 ${inCard}`);
     await open('files');
     await page.click(`[data-testid="guest-file-${fIn}"]`).catch(() => null); await sleep(600);
