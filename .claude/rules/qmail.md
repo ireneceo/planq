@@ -216,3 +216,13 @@ paths:
 >   커서(`last_extracted_email_message_id`)는 «봤다» 일 뿐이라 0건이던 메일이 «이미 뽑았어요» 로 영영 막혔다. 판정은 `task_extractor.hasExtractedFromLatest` 한 곳(후보·업무가 마지막 받은 메일을 근거로 있는가).
 >   AI 를 못 부른 것(한도·불가·깨진 답)은 커서를 남기지 않는다. 안내는 셋으로 가른다 — 아래에 있음 · 이미 등록하거나 버림 · 못 찾음.
 >   사람이 보낸 «바뀐 점» 안내(서버 이전·새 포털)에서 우리가 할 단계는 결과물이 없어도 업무다(메일 전용 규칙) — 자동 비밀번호 재설정·로그인 알림은 그대로 뺀다.
+
+---
+
+## 메일 서버가 막혔을 때 — 안내는 한 벌, 판정은 한 곳 (2027-01-02 박제)
+
+- 막힘 = 우리 연결에 **아무 답도 없음**뿐(비밀번호·거절·주소 없음 아님). 판정·기록·알림·풀림은 `services/mailBlocks` 한 곳, 표 `mail_server_blocks`. 설계 `docs/MAIL_BLOCK_GUIDE_DESIGN.md`.
+- 안내 문구·주소·요청 메일은 `Settings/MailAllowlistRequest` 한 벌. 우리 서버 주소는 `services/mailEgress` — 화면에 적지 않는다.
+- **PlanQ 가 호스팅 업체에 보내지 않는다** — 임시저장·복사까지만. 개인 메일 막힘은 주인에게만 알린다.
+- 공개 메일 목록은 서버 `isPublicMail` · 화면 `isPublicMailHost` 둘이 짝이다.
+- 회귀 `node dev-backend/scripts/checks/mail-blocks.js` · `--suite mailblocked`. 시험에 고객 메일 서버를 쓰지 않는다(`example.com:993`).

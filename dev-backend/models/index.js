@@ -230,6 +230,7 @@ const EmailAccount = require('./EmailAccount');
 const EmailAccountAlias = require('./EmailAccountAlias');
 const EmailAccountNotifyPref = require('./EmailAccountNotifyPref');
 const EmailAccountViewer = require('./EmailAccountViewer');
+const MailServerBlock = require('./MailServerBlock'); // 메일 서버 «막힘» 기록 (2027-01-02)
 const EmailDomainRule = require('./EmailDomainRule');
 const EmailThread = require('./EmailThread');
 const EmailMessage = require('./EmailMessage');
@@ -831,7 +832,7 @@ module.exports = {
   TaskDeliverableVersion,
   EmailAccountAlias,
   EmailAccountNotifyPref,
-  EmailAccountViewer,
+  EmailAccountViewer, MailServerBlock,
   EmailDomainRule,
   MessageReaction,
   MailSenderRule,

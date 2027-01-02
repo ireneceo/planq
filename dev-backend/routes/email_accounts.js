@@ -81,7 +81,7 @@ const { deriveSmtpHost } = require('../services/emailSend');
 const { serializeAccount } = require('../services/emailAccountView'); const { applyPower, afterPower } = require('../services/mailAccountPower');
 const { sentCounts: autoAckSentCounts, patchFromBody: autoAckPatch, offWithAccount: autoAckOffWithAccount } = require('../services/mailAutoAck');
 
-const { serializeExtraFolders, extraFoldersByAccount } = require('../services/mailExtraFolders');
+const { serializeExtraFolders, extraFoldersByAccount } = require('../services/mailExtraFolders'); const mailBlocks = require('../services/mailBlocks');
 
 // GET — 계정 목록 (회사 공용 + 본인 개인. 멤버도 접근 가능 — 개인 메일 관리 위해)
 router.get('/:businessId/email-accounts', authenticateToken, checkBusinessAccess, async (req, res, next) => {
@@ -136,9 +136,10 @@ router.post('/:businessId/email-accounts', authenticateToken, checkBusinessAcces
       username: b.imap_username, password: imapPassword, folder: b.imap_folder || 'INBOX',
     });
     Object.assign(b, { imap_host: ep.host, imap_port: ep.port, imap_tls: ep.tls });
+    const blocked = (code) => mailBlocks.registrationBlocked({ businessId, userId: req.user.id, scope, email, body: b, code });   // 서버가 응답 없음일 때만 적힌다
     //   ★ `detail`(연결 에러 원문)은 돌려주지 않는다 — ECONNREFUSED/timeout/TLS 실패의 차이가
     //     그대로 **내부망 포트 오라클**이 된다(보안감사 H-5). 사용자에겐 code 로 충분하다.
-    if (!verify.ok) return res.status(400).json({ success: false, message: verify.code });
+    if (!verify.ok) { await blocked(verify.code); return res.status(400).json({ success: false, message: verify.code }); }
     // 보내기도 **저장 전에** 확인한다 — 받기만 되고 보내기가 막힌 계정이 «연결됨» 으로 남지 않게.
     //   규칙은 발송(emailSend.buildTransport)과 같다: smtp_* 가 없으면 imap_* 로 대신한다.
     const smtpVerify = await verifySmtpCredentials({
@@ -149,7 +150,7 @@ router.post('/:businessId/email-accounts', authenticateToken, checkBusinessAcces
       tls: b.smtp_tls !== false,
       preferRoute: verify.route,
     });
-    if (!smtpVerify.ok) return res.status(400).json({ success: false, message: smtpVerify.code });
+    if (!smtpVerify.ok) { await blocked(smtpVerify.code); return res.status(400).json({ success: false, message: smtpVerify.code }); }
     // 첫 공용 계정이면 is_default 자동 (개인 계정은 공용 default 후보 아님)
     const teamCount = await EmailAccount.count({ where: { business_id: businessId, owner_user_id: null } });
     const acc = await EmailAccount.create({
@@ -174,7 +175,7 @@ router.post('/:businessId/email-accounts', authenticateToken, checkBusinessAcces
       // 새 공용 메일함은 «고른 사람만 = 연결한 사람» 으로 시작한다(2026-12-19 · docs/MAIL_VIEWER_LIST_DESIGN.md §2)
       ...(scope === 'team' ? { viewer_mode: 'list' } : {}),
     });
-    if (scope === 'team') await require('../services/mailViewers').startAsList(acc, req.user.id);
+    if (scope === 'team') await require('../services/mailViewers').startAsList(acc, req.user.id); await mailBlocks.registrationDone(businessId, email);
     await createAuditLog({
       userId: req.user.id, businessId,
       action: 'email_account.create',
@@ -283,7 +284,6 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
       patch.last_sync_error = null;
       patch.fail_count = 0;
       if (verify.route) { patch.connect_route = verify.route; patch.connect_route_checked_at = new Date(); }
-
       Object.assign(patch, oauthToPasswordPatch(acc, b, patch));  // OAuth → 앱 비밀번호 전환 (검증 통과 후에만)
     }
     // 보내기 자격이 바뀌거나(받기 자격에서 대신 쓰는 경우 포함) — 저장 전 실제 로그인 검사.
@@ -324,6 +324,7 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
       else await MV.clearForPersonal(acc);
     }
     if (ackOffAudit) await ackOffAudit(); afterPower(req, acc, wasActive);
+    if (smtpTouched) await mailBlocks.report(acc, { imap: imapTouched ? 'ok' : null, smtp: willBePassword ? 'ok' : null });   // 위 검사를 통과했다
     await createAuditLog({
       userId: req.user.id, businessId: req.params.businessId,
       // 관리자가 남의 개인 계정을 교정한 경우는 별도 action — 감사에서 구분되어야 한다
@@ -377,8 +378,7 @@ router.delete('/:businessId/email-accounts/:id', authenticateToken, checkBusines
   } catch (err) { next(err); }
 });
 
-// POST /test — IMAP 연결 테스트
-// audit-exempt: 읽기 전용 연결 시험 — 저장하는 것이 없다
+// audit-exempt: POST /test IMAP 연결 시험 — 설정은 바꾸지 않는다(막힘 기록·실패 횟수만 services/mailBlocks)
 router.post('/:businessId/email-accounts/:id/test', authenticateToken, checkBusinessAccess, async (req, res, next) => {
   try {
     const acc = await EmailAccount.findOne({
@@ -419,6 +419,7 @@ router.post('/:businessId/email-accounts/:id/test', authenticateToken, checkBusi
       });
       smtpOk = sv.ok; smtpCode = sv.ok ? null : sv.code;
     }
+    await mailBlocks.tested(acc, { imapOk: connOk, imapCode: errCode || (accountHealth({ last_sync_error: errMsg }).needs_reconnect ? 'auth' : null), smtpOk, smtpCode });
     successResponse(res, { ok: connOk && smtpOk !== false, imap_ok: connOk, smtp_ok: smtpOk, error: errMsg, error_code: errCode, smtp_error: smtpCode });
   } catch (err) { next(err); }
 });

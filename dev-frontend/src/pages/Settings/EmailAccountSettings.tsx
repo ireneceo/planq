@@ -1,7 +1,7 @@
 // EmailAccountSettings — Q mail M1 사용자 등록 UI
 // 워크스페이스 설정 → 메일 계정. admin 전용.
 // PageShell + 계정 목록 + 등록/수정 모달 (DetailDrawer) + 서비스 preset + 연결 테스트.
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { startAuthRedirect } from '../../services/oauth';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -32,7 +32,9 @@ import { displayName, type NameLocalizable } from '../../utils/displayName';
 import { useSettingsHeaderAction } from './settingsHeaderAction';
 import { formatDay } from '../../utils/dateFormat';
 import { IMAP_ERROR_GUIDE } from './MailConnectGuide';
-import MailAllowlistRequest, { ALLOWLIST_CODES } from './MailAllowlistRequest';
+import MailAllowlistRequest, { ALLOWLIST_CODES, isPublicMailHost } from './MailAllowlistRequest';
+import MailBlockedRegistrations from './MailBlockedRegistrations';
+import { useMailBlocks } from '../../hooks/useMailBlocks';
 import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 // Gmail 원클릭(OAuth) 연결 버튼 — Google 앱 심사(mail.google.com 제한 scope) 통과 전까지 숨긴다.
@@ -73,6 +75,12 @@ const EmailAccountSettings: React.FC = () => {
   const [testingId, setTestingId] = useState<number | null>(null);
   const [testResult, setTestResult] = useState<Record<number, { ok: boolean; error: string | null; error_code?: string | null; imap_ok?: boolean; smtp_ok?: boolean | null; smtp_error?: string | null }>>({});
 
+  // ── 메일 서버 막힘 안내 (docs/MAIL_BLOCK_GUIDE_DESIGN.md) ── ?blocked=<번호> = 알림·Q mail 안내줄이 연 그 안내로
+  const { rows: blocks, ready: blocksReady, reload: reloadBlocks } = useMailBlocks(businessId);
+  const blockedId = Number(searchParams.get('blocked')) || null;
+  const blockedRow = blockedId ? blocks.find(b => b.id === blockedId) : undefined;
+  const pendingBlocks = blocks.filter(b => !b.account_id && (b.scope === 'personal') === personalView);
+  const [retrying, setRetrying] = useState<{ email: string; host: string } | null>(null);
   const load = useCallback(async () => {
     if (!businessId) return;
     setLoading(true);
@@ -114,6 +122,29 @@ const EmailAccountSettings: React.FC = () => {
     if (st.fromSave && businessId) void listEmailAccounts(businessId).then(setAccounts).catch(() => null);
   }, [businessId]);
 
+  // 막힘·풀림 신호가 오면 카드의 오류 줄도 같이 다시 읽는다(스피너 없이) · 풀린 계정의 옛 테스트 실패 줄은 거둔다
+  const blockSig = blocks.map(b => `${b.id}:${b.account_id}`).join(',');
+  const blockSeen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!blocksReady || !businessId) return;
+    if (blockSeen.current !== null && blockSeen.current !== blockSig) {
+      const gone = blockSeen.current.split(',').map(x => x.split(':')).filter(([id]) => id && !blocks.some(b => String(b.id) === id)).map(([, acc]) => Number(acc));
+      if (gone.length) setTestResult(prev => Object.fromEntries(Object.entries(prev).filter(([k, v]) => v.ok || !gone.includes(Number(k)))));
+      void listEmailAccounts(businessId).then(setAccounts).catch(() => null);
+    }
+    blockSeen.current = blockSig;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blockSig, blocksReady, businessId]);
+  useEffect(() => {
+    if (!blockedRow || loading) return undefined;
+    const go = () => {   // 안내 내용·위쪽 칸이 늦게 차면 처음 맞춘 자리가 어긋난다 → 벗어났을 때만 한 번 더
+      const el = document.getElementById(`mail-block-${blockedRow.id}`); const top = el?.getBoundingClientRect().top ?? 0;
+      if (el && (top < 0 || top > window.innerHeight * 0.4)) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    };
+    const ids = [150, 1300].map((ms) => window.setTimeout(go, ms));
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [blockedRow?.id, loading]);   // eslint-disable-line react-hooks/exhaustive-deps
+
   // ★ 훅은 전부 early return **위**에. 아래에 두면 businessId 가 늦게 잡히는 렌더(새로고침 직후)
   //   다음에 훅이 7→8 개로 늘어 React 가 "Rendered more hooks than during the previous render"
   //   (프로덕션 React #310) 로 페이지를 통째로 죽인다. AiTaskCreateModal 과 같은 종류 —
@@ -134,6 +165,7 @@ const EmailAccountSettings: React.FC = () => {
     try {
       const r = await testEmailAccount(businessId, id);
       setTestResult(prev => ({ ...prev, [id]: r }));
+      void reloadBlocks();
     } catch (e) {
       setTestResult(prev => ({ ...prev, [id]: { ok: false, error: (e as Error).message } }));
     } finally {
@@ -200,7 +232,12 @@ const EmailAccountSettings: React.FC = () => {
   //   isAdmin 으로 따로 판정하지 않는다: 보기만 하는 사람에게 [편집]·서명·별칭이 눌리게 보였다가 저장 때 403 이 났다(2026-12-21 Irene 신고).
   const canDo = (acc: EmailAccountRow, k: keyof NonNullable<EmailAccountRow['can']>) => !!acc.can?.[k];
 
-  const renderCard = (acc: EmailAccountRow) => (
+  const renderCard = (acc: EmailAccountRow) => {
+    // 막힘 = 서버 기록(받다가 끊김·지난 테스트) 또는 방금 한 연결 테스트 — 어느 쪽이든 같은 안내 하나
+    const block = acc.is_active ? blocks.find(b => b.account_id === acc.id) : undefined;
+    const tr = testResult[acc.id];
+    const showBlock = !!block || (!!tr && !tr.ok && !isPublicMailHost(acc.imap_host) && ALLOWLIST_CODES.some(c => c === tr.error_code || c === tr.smtp_error));
+    return (
     <AccountCard key={acc.id} data-testid={`mail-account-card-${acc.id}`}>
       <CardHeader>
         <EmailInfo>
@@ -235,7 +272,7 @@ const EmailAccountSettings: React.FC = () => {
             <MetaItem>{t('settings.lastSync', '마지막 동기화') as string}: {formatLastSync(acc.last_sync_at)}</MetaItem>
             {acc.fail_count > 0 && <ErrorBadge>{t('settings.failCount', '{{n}}회 실패', { n: acc.fail_count }) as string}</ErrorBadge>}
           </MetaRow>
-          {acc.is_active && acc.last_sync_error && <ErrorMsg>⚠️ {acc.last_sync_error}</ErrorMsg>}
+          {acc.is_active && acc.last_sync_error && !showBlock && <ErrorMsg>⚠️ {acc.last_sync_error}</ErrorMsg>}
           {/* 재인증 안내 — 판정은 서버(needs_reconnect) 단일 원천. 근거: services/emailAccountHealth.js */}
           {acc.is_active && acc.needs_reconnect && (
             <FixHint>
@@ -261,7 +298,7 @@ const EmailAccountSettings: React.FC = () => {
               </ReconnectRow>
             </FixHint>
           )}
-          {testResult[acc.id] && (
+          {testResult[acc.id] && !showBlock && (
             testResult[acc.id].ok ? (
               <TestSuccess>✓ {t('settings.testOk', '연결 성공') as string}</TestSuccess>
             ) : (
@@ -271,15 +308,16 @@ const EmailAccountSettings: React.FC = () => {
                 : (smtpErrorText(testResult[acc.id].error_code) || testResult[acc.id].error || t('settings.testFail', '연결 실패') as string)}</TestError>
             )
           )}
-          {/* 받기·보내기 중 하나라도 «응답 없음» — 관리자에게 보낼 허용 요청서 + [다시 확인](= 연결 테스트) */}
-          {testResult[acc.id] && !testResult[acc.id].ok
-            && (ALLOWLIST_CODES.includes(testResult[acc.id].error_code || '') || ALLOWLIST_CODES.includes(testResult[acc.id].smtp_error || '')) && (
+          {/* 받기·보내기 중 하나라도 «응답 없음» — 허용 요청 안내 + [다시 확인](= 연결 테스트) */}
+          {showBlock && (
+            <BlockAnchor id={block ? `mail-block-${block.id}` : undefined}>
             <MailAllowlistRequest
-              businessId={businessId} email={acc.email} testId={`mail-allowlist-request-${acc.id}`}
+              businessId={businessId} email={acc.email} testId={`mail-allowlist-request-${acc.id}`} connected
               imap={{ host: acc.imap_host, port: Number(acc.imap_port) || 993 }}
               smtp={{ host: acc.smtp_host || acc.imap_host.replace(/^imap\./, 'smtp.'), port: Number(acc.smtp_port) || 587 }}
-              onRecheck={() => handleTest(acc.id)} rechecking={testingId === acc.id}
+              onRecheck={canDo(acc, 'test') ? () => handleTest(acc.id) : undefined} rechecking={testingId === acc.id}
             />
+            </BlockAnchor>
           )}
         </EmailInfo>
         <CardActions data-testid={`mail-account-actions-${acc.id}`}>
@@ -442,7 +480,8 @@ const EmailAccountSettings: React.FC = () => {
         )}
         </>)}
     </AccountCard>
-  );
+    );
+  };
 
   const teamAccounts = accounts.filter(a => !a.is_personal);
   const personalAccounts = accounts.filter(a => a.is_personal);
@@ -497,6 +536,10 @@ const EmailAccountSettings: React.FC = () => {
         </ConnErr>
       )}
 
+      {blockedId && blocksReady && !blockedRow && <Hint role="status" data-testid="mail-block-cleared">{t('blocked.cleared') as string}</Hint>}
+      <MailBlockedRegistrations businessId={businessId} rows={pendingBlocks} onChanged={() => { void reloadBlocks(); }}
+        onRetry={(r) => { setRetrying({ email: r.email, host: r.imap_host || '' }); setEditing('new'); }} />
+
       {loading ? (
         <Loading>{t('settings.loading', '로드 중...') as string}</Loading>
       ) : visibleAccounts.length === 0 ? (
@@ -521,7 +564,7 @@ const EmailAccountSettings: React.FC = () => {
       {/* 등록/편집 모달 */}
       <DetailDrawer
         open={editing !== null}
-        onClose={() => setEditing(null)}
+        onClose={() => { setEditing(null); setRetrying(null); }}
         ariaLabel={editing === 'new' ? t('settings.addTitle', '메일 계정 등록') as string : t('settings.editTitle', '메일 계정 편집') as string}
       >
         {editing !== null && (
@@ -529,8 +572,9 @@ const EmailAccountSettings: React.FC = () => {
             initial={editing === 'new' ? null : editing}
             businessId={businessId}
             scope={editing === 'new' ? addScope : (editing.is_personal ? 'personal' : 'team')}
-            onSaved={async () => { setEditing(null); await load(); }}
-            onClose={() => setEditing(null)}
+            {...(editing === 'new' && retrying ? { initialPreset: 'custom', initialEmail: retrying.email, initialImapHost: retrying.host } : {})}
+            onSaved={async () => { setEditing(null); setRetrying(null); await load(); void reloadBlocks(); }}
+            onClose={() => { setEditing(null); setRetrying(null); }}
           />
         )}
       </DetailDrawer>
@@ -589,6 +633,7 @@ const PersonalBadge = styled.span`
   font-size: 0.6875rem; font-weight: 700; padding: 2px 8px;
   background: #F1F5F9; color: #475569; border-radius: 12px;
 `;
+const BlockAnchor = styled.div`scroll-margin-top: 16px; min-width: 0;`;
 const Hint = styled.p`font-size: 0.8125rem; color: #64748B; margin: 0 0 20px; line-height: 1.6;`;
 const ConnErr = styled.p`font-size: 0.8125rem; color: #B91C1C; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; padding: 10px 12px; margin: 0 0 16px; line-height: 1.5;`;
 const DismissBtn = styled.button`all: unset; cursor: pointer; float: right; font-size: 0.9375rem; line-height: 1; color: #B91C1C; padding: 0 2px; &:hover { opacity: 0.7; }`;

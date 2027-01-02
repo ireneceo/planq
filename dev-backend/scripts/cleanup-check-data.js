@@ -25,6 +25,7 @@ const TARGETS = [
   { table: 'marketing_videos', col: 'title_ko', mode: 'hard' },
   { table: 'expenses', col: 'vendor_name', mode: 'hard' },
   { table: 'overhead_items', col: 'name', mode: 'hard' },
+  { table: 'email_accounts', col: 'display_name', mode: 'hard' },   // 막힌 메일함 확인용 — 막힘 기록은 같이 지워진다
   { table: 'video_projects', col: 'title', mode: 'soft' },
 ];
 

@@ -10,9 +10,11 @@ import EmptyState from '../../components/Common/EmptyState';
 import { useAdminPagedList } from '../../hooks/useAdminPagedList';
 import AdminMoreRow from '../../components/Admin/AdminMoreRow';
 import { apiFetch } from '../../contexts/AuthContext';
+import AdminMailBlocksTab from './AdminMailBlocksTab';
 
 type Status = 'sent' | 'failed' | 'skipped';
 type StatusFilter = Status | 'all';
+type View = StatusFilter | 'blocks';   // blocks = 막힌 메일 서버(고객 메일함이 우리 접속을 막음) — 발송 기록과 다른 목록
 
 interface EmailLogRow {
   id: number;
@@ -40,7 +42,8 @@ const STATUS_TONE: Record<Status, { bg: string; fg: string }> = {
 
 const AdminEmailLogsPage = () => {
   const { t } = useTranslation('admin');
-  const [activeStatus, setActiveStatus] = useState<StatusFilter>('all');
+  const [view, setView] = useState<View>('all');
+  const activeStatus: StatusFilter = view === 'blocks' ? 'all' : view;
   const [retrying, setRetrying] = useState<number | null>(null);
 
   const { items, raw, remaining, loading, loadingMore, reload: load, loadMore } = useAdminPagedList<EmailLogRow>({
@@ -69,14 +72,15 @@ const AdminEmailLogsPage = () => {
     <PageShell title={t('emailLogs.title', '메일 발송 모니터링') as string}>
       <Tabs>
         {STATUS_FILTERS.map((s) => (
-          <Tab key={s} active={activeStatus === s} onClick={() => setActiveStatus(s)}>
+          <Tab key={s} active={view === s} onClick={() => setView(s)}>
             {t(`emailLogs.tab.${s}`, s)}
             {counts[s] > 0 && <Badge count={counts[s]} />}
           </Tab>
         ))}
+        <Tab active={view === 'blocks'} onClick={() => setView('blocks')}>{t('emailLogs.blocks.tab')}</Tab>
       </Tabs>
 
-      {loading ? (
+      {view === 'blocks' ? <AdminMailBlocksTab /> : loading ? (
         <Hint>{t('emailLogs.loading', '로드 중...')}</Hint>
       ) : items.length === 0 ? (
         <EmptyState
@@ -127,7 +131,7 @@ const AdminEmailLogsPage = () => {
           </tbody>
         </Table>
       )}
-      {!loading && <AdminMoreRow remaining={remaining} loading={loadingMore} onMore={() => { void loadMore(); }} testId="admin-email-more" />}
+      {view !== 'blocks' && !loading && <AdminMoreRow remaining={remaining} loading={loadingMore} onMore={() => { void loadMore(); }} testId="admin-email-more" />}
     </PageShell>
   );
 };

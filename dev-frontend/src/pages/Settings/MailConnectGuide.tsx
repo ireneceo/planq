@@ -110,7 +110,7 @@ export const IMAP_ERROR_GUIDE: Record<string, { key: string; def: string; preset
   smtp_auth_failed: { key: 'settings.err.smtpAuth', def: '', field: 'smtp_username' },
   smtp_host_not_found: { key: 'settings.err.smtpHost', def: '', field: 'smtp_host' },
   smtp_connect_failed: { key: 'settings.err.smtpConnect', def: '', field: 'smtp_host' },
-  smtp_unreachable: { key: 'settings.err.smtpUnreachable', def: '', field: 'smtp_host' },
+  smtp_unreachable: { key: 'settings.err.unreachable', def: '', field: 'smtp_host' },
   // 한국 중계(2026-11-17, services/mailRoute) — 중계까지 거쳐도 무응답 · 중계 경로 인증서 불량 · 중계 고장
   imap_unreachable_relay: { key: 'settings.err.unreachableRelay', def: '', field: 'imap_host' },
   smtp_unreachable_relay: { key: 'settings.err.smtpUnreachableRelay', def: '', field: 'smtp_host' },

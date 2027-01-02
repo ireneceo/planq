@@ -10,7 +10,7 @@ import { useLocalDraft, useDraftKey } from '../../hooks/useLocalDraft';
 import FormDraftNote from '../../components/Common/FormDraftNote';
 import DetailDrawer from '../../components/Common/DetailDrawer';
 import TrustNote from '../../components/Common/TrustNote';
-import MailAllowlistRequest, { ALLOWLIST_CODES } from './MailAllowlistRequest';
+import MailAllowlistRequest, { ALLOWLIST_CODES, isPublicMailHost } from './MailAllowlistRequest';
 import PlanQSelect, { type PlanQSelectOption } from '../../components/Common/PlanQSelect';
 import {
   createEmailAccount, updateEmailAccount, MAIL_PRESETS,
@@ -274,7 +274,8 @@ const MailAccountEditForm: React.FC<FormProps> = ({ initial, businessId, scope, 
       draft.clear();
       await onSaved();
     } catch (e) {
-      const code = (e as Error).message;
+      let code = (e as Error).message;
+      if (ALLOWLIST_CODES.includes(code) && isPublicMailHost(form.imap_host)) code = 'imap_connect_failed';   // Gmail 등이 답하지 않는 것은 막힘이 아니다
       const guide = IMAP_ERROR_GUIDE[code];
       if (guide?.preset && guide.preset !== preset) setPreset(guide.preset); // 해당 provider 안내 박스 표시
       if (guide?.twoStepOff) setTwoStep('off');   // 구글이 거절 = 2단계 인증부터 의심 → 그 안내를 펼친다
@@ -312,9 +313,9 @@ const MailAccountEditForm: React.FC<FormProps> = ({ initial, businessId, scope, 
             </ErrorBox>
           )}
           {/* 응답 없음 = 해외 접속 차단 의심 → 관리자에게 보낼 허용 요청서 + [다시 확인](= 같은 저장 검사 다시) */}
-          {error?.server && error.code && ALLOWLIST_CODES.includes(error.code) && (
+          {error?.server && error.code && ALLOWLIST_CODES.includes(error.code) && !isPublicMailHost(form.imap_host) && (
             <MailAllowlistRequest
-              businessId={businessId} email={form.email}
+              businessId={businessId} email={form.email} connected={isEdit} watched={!isEdit}
               imap={form.imap_host ? { host: form.imap_host, port: Number(form.imap_port) || 993 } : null}
               smtp={{ host: form.smtp_host || form.imap_host.replace(/^imap\./, 'smtp.'), port: Number(form.smtp_port) || 587 }}
               onRecheck={onSubmit} rechecking={submitting}

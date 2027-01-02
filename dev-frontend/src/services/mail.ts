@@ -170,11 +170,29 @@ export async function testEmailAccount(businessId: number, id: number): Promise<
   return handle(r);
 }
 
-// 메일 서버가 PlanQ 서버 접속을 막을 때 관리자에게 알려 줄 출구 IP — 값은 서버 services/mailEgress 한 곳
-export async function getMailEgressIps(businessId: number): Promise<string[]> {
-  const r = await apiFetch(`/api/businesses/${businessId}/email-accounts/egress`);
-  const d = await handle<{ ips: string[] }>(r);
-  return Array.isArray(d?.ips) ? d.ips : [];
+// 메일 서버 «막힘»(우리 서버 접속에 응답 없음) — 판정·기록은 서버 services/mailBlocks 한 곳 (docs/MAIL_BLOCK_GUIDE_DESIGN.md)
+//   ips = 업체에 허용해 달라고 할 우리 서버 주소(services/mailEgress) · account_id 가 null 이면 내가 등록하다 막힌 주소
+export interface MailBlockRow {
+  id: number; account_id: number | null; email: string; scope: 'team' | 'personal';
+  imap_host: string | null; imap_port: number | null; smtp_host: string | null; smtp_port: number | null;
+  imap_blocked: boolean; smtp_blocked: boolean; can_view: boolean;
+  first_detected_at: string; last_tried_at: string;
+}
+export async function listMailBlocks(businessId: number): Promise<{ ips: string[]; rows: MailBlockRow[] }> {
+  const get = async () => handle<{ ips: string[]; rows: MailBlockRow[] }>(await apiFetch(`/api/businesses/${businessId}/email-accounts/blocks`));
+  // 한 번 실패로 허용할 주소가 빈 안내가 굳지 않게 — 잠깐 뒤 한 번 더(요청 한도·순간 끊김)
+  try { return await get(); } catch { await new Promise((r) => window.setTimeout(r, 4000)); return get(); }
+}
+export async function dismissMailBlock(businessId: number, id: number): Promise<void> {
+  await handle(await apiFetch(`/api/businesses/${businessId}/email-accounts/blocks/${id}`, { method: 'DELETE' }));
+}
+/** 안내 화면 주소 — 서버 알림(mailBlocks.linkOf)과 같은 모양 */
+export const mailBlockLink = (b: MailBlockRow) => `/business/settings/mail-accounts?${b.scope === 'personal' ? 'scope=personal&' : ''}blocked=${b.id}`;
+/** 새 메일 임시저장 하나 만들기(보내지 않는다) */
+export async function saveNewMailDraft(businessId: number, body: { account_id: number; to_emails: string[]; subject: string; body_html: string }): Promise<{ id: number }> {
+  return handle(await apiFetch(`/api/businesses/${businessId}/compose-drafts/k-${crypto.randomUUID()}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  }));
 }
 
 export async function setDefaultEmailAccount(businessId: number, id: number): Promise<EmailAccountRow> {

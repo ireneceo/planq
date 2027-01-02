@@ -534,6 +534,7 @@ app.use('/api/businesses', require('./routes/cue_knowledge'));
 // Q Mail (Phase 9 — M1)
 app.use('/api/businesses', require('./routes/email_account_notify'));   // 내 메일 알림 주소별 — email_accounts 보다 앞
 app.use('/api/businesses', require('./routes/email_account_viewers'));   // 공용 메일함 «볼 수 있는 사람» — /:id/viewers 꼬리만 (2026-12-19)
+app.use('/api/businesses', require('./routes/mail_blocks'));   // 메일 서버 막힘 안내 — /email-accounts/blocks (2027-01-02)
 app.use('/api/businesses', require('./routes/email_accounts'));
 // N+75-D — Q Mail M2 인박스 read-only API (email_threads list/detail/mark-read/mark-spam)
 app.use('/api/businesses', require('./routes/email_threads'));
@@ -737,6 +738,7 @@ app.use('/api/app-nudge', require('./routes/app_nudge'));
 app.use('/api/mind-weather', require('./routes/mind_weather'));
 app.use('/api/admin/mind-weather', require('./routes/admin_mind_weather'));
 // 플랫폼 관리자 > 사용 통계(접속·흐름·AI 비율) — platform_admin 전용 · 읽기만
+app.use('/api/admin/mail-blocks', require('./routes/admin_mail_blocks'));   // 막힌 메일 서버 목록(읽기)
 app.use('/api/admin/usage-stats', require('./routes/admin_usage_stats'));
 // 배포별 개발 현황 — platform_admin 전용. 라우터 자체가 authenticateToken+requireRole 로 닫혀 있다.
 app.use('/api/admin', require('./routes/admin_dev_status'));

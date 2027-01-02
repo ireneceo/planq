@@ -1,3 +1,7 @@
+### ✅ 메일 서버가 막혔을 때 — 안내 · 허용 요청 메일 · 알림 · 노란 줄 · 관리자 목록 (방 997122dc · 2027-01-02 · D170 · [Opus] · 완료 검증 [Fable]) · 운영 반영: 다음 배포 때
+- 판정·알림·풀림 `services/mailBlocks` 한 곳 · 새 표 `mail_server_blocks`(배포 슬롯 있음) · 설계 `docs/MAIL_BLOCK_GUIDE_DESIGN.md`
+- 검사 `node dev-backend/scripts/checks/mail-blocks.js`(39) · `--suite mailblocked`(48 · 연달아 돌리면 429 헛빨강 — 1분 띄운다) · 확인용 데이터 ws6 `blocked-check@example.com`·`blocked-new@example.com`
+
 ### ✅ AI 금액에 캐시 쓰기 요금 반영 · 시스템 틀 비교 값은 «PlanQ 자체 작업» 으로 (방 a60e8e27 · 2027-01-02 · 커밋 3e054e621 · [Opus] · [Fable] 완료 PASS) · 운영 반영: 다음 배포 때(DB 변경 없음)
 - 식은 `llmPricing.costOf` 한 곳 · 사실과 범위 `docs/AI_COST_UNIFIED_DESIGN.md` §11 · 검사 `node dev-backend/scripts/check-ai-cost-calc.js [--live]`
 - 12월 luna 차이 중 약 $0.31(12-24 하루)은 쓰기 요금이 아니라 장부를 안 거친 호출로 추정 — 모델 비교 시험 날

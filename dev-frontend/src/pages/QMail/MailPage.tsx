@@ -79,6 +79,7 @@ import { promoteInboxItem, promoteErrorKey } from '../../services/sale';
 import { readComposeIntent, returnAfterCompose } from './composeReturn';
 import { goMainOr } from '../../components/Common/PopoutBridge';
 import { MailNoAccountEmpty, useNoMailAccount } from './MailNoAccount';
+import MailBlockedBar from './MailBlockedBar';
 import { launchDockTool } from '../../components/Common/RightDock';
 import { canOpenSeparateWindow } from '../../utils/popout';
 import { useMailClientAdd, openClientTab } from './useMailClientAdd';
@@ -2740,6 +2741,7 @@ const MailPage: React.FC = () => {
         <MailLearnBar businessId={businessId} note={learnNote} setNote={setLearnNote}
           onApplied={() => { loadCounts(); loadList(); window.dispatchEvent(new CustomEvent('inbox:refresh')); }}
           onSettings={() => goMainOr('/business/settings/mail-accounts', navigate)} />
+        <MailBlockedBar businessId={businessId} accountId={accountFilter} onOpen={(to) => goMainOr(to, navigate)} />
         {rowTask.bar}
         {/* 계정(이메일주소) 선택 — 같은 줄. */}
         {showFilter && filtersOpen && accounts.length >= 1 && (

@@ -2726,6 +2726,28 @@
       "match_field",
       "mark_important"
     ],
+    "mail_server_blocks": [
+      "id",
+      "slot",
+      "business_id",
+      "email_account_id",
+      "user_id",
+      "scope",
+      "email",
+      "imap_host",
+      "imap_port",
+      "smtp_host",
+      "smtp_port",
+      "imap_blocked",
+      "smtp_blocked",
+      "first_detected_at",
+      "last_tried_at",
+      "notified_at",
+      "notice_open",
+      "resolved_at",
+      "created_at",
+      "updated_at"
+    ],
     "marketing_videos": [
       "id",
       "title_ko",

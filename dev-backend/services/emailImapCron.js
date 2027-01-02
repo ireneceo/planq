@@ -1275,6 +1275,7 @@ async function syncOne(account, opts = {}) {
       last_sync_error: null,
       fail_count: 0,
     });
+    await require('./mailBlocks').report(account, { imap: 'ok' });   // 막혔던 계정이면 여기서 풀린다 → 안내줄이 사라지고 «다시 연결됐어요» 1건
 
     // ── 업체 보낸편지함·스팸함 (docs/MAIL_SENT_SPAM_SYNC_DESIGN.md) ──
     //   받은편지함 커서를 **먼저** 저장한 뒤 같은 연결로 연다 — 여기서 무엇이 실패해도 받은편지함 저장은 되돌아가지 않는다.
@@ -1322,6 +1323,7 @@ async function tick() {
       .filter((a) => { const bo = syncBackoff(a); if (bo.backoff && !bo.due) { backoffSkipped += 1; return false; } return true; })
       .slice(0, 50);
 
+    require('./mailBlocks').reprobe();   // 등록하다 막힌 주소·보내기만 막힌 계정 — 6시간마다 문만 두드린다(로그인 없음). 기다리지 않는다(다른 메일함 받기가 밀리지 않게)
     await mailRoute.reprobeRelayAccounts(accounts);   // 중계 계정 하루 한 번 직접 TCP 재확인(IDLE 안 끊음)
     for (const acc of accounts) {
       // 실시간 IDLE 연결이 살아있는 계정은 이미 즉시 수신 중 — 폴링이 2번째 연결을 열어
@@ -1347,6 +1349,7 @@ async function tick() {
           fail_count: failCount,
         });
         console.error(`[emailImapCron] account #${acc.id} sync failed (${failCount} consecutive):`, e.message);
+        await require('./mailBlocks').syncFailed(acc, e, failCount);   // 응답 없음이 이어지면 막힘 기록·알림(주인·관리자)
         // 3회 연속 실패 → admin alert.
         // 단, "인증/설정이 안 된 계정"은 자동알림(메일) 발송 X — 노이즈 + 잘못된/없는 주소로 반송 방지.
         //   · neverSynced: 한 번도 성공 sync 안 됨 (검증 안 된 신규/잘못 등록 계정)
@@ -1631,7 +1634,7 @@ function init() {
   cron.schedule('*/3 * * * *', () => { tick().catch(() => {}); });
   // (3) 업체 스팸함에서 가져온 메일의 30일 보존 — 매일 04:40. 스위치(QMAIL_EXTRA_FOLDERS=0)와 무관하게 돈다
   //     (롤백으로 수집을 꺼도 이미 들어온 스팸은 30일 뒤 사라진다 — 설계 «켜고 끄기·롤백»).
-  cron.schedule('40 4 * * *', () => { purgeProviderSpam().catch((e) => console.error('[emailImapCron] spam purge', e.message)); });
+  cron.schedule('40 4 * * *', () => { purgeProviderSpam().catch((e) => console.error('[emailImapCron] spam purge', e.message)); require('./mailBlocks').purge().catch((e) => console.error('[mailBlocks] purge', e.message)); });
   console.log('[emailImapCron] initialized — IMAP IDLE (실시간) + 3분 backstop 폴링');
 }
 

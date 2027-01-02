@@ -552,6 +552,29 @@
     "empty": {
       "title": "No email logs",
       "message": "All emails sent by the system will appear here."
+    },
+    "blocks": {
+      "tab": "Blocked mail servers",
+      "desc": "Mailboxes whose mail server doesn’t respond to ours. Customers see how to request access, and entries move to “Resolved” on their own.",
+      "open": "Blocked",
+      "resolved": "Resolved",
+      "openEmpty": "No blocked mail servers",
+      "resolvedEmpty": "Nothing resolved yet",
+      "emptyDesc": "Blocks are listed here when detected. Resolved entries are kept for 90 days.",
+      "col": {
+        "workspace": "Workspace",
+        "email": "Email",
+        "server": "Mail server",
+        "first": "First detected",
+        "last": "Last retry",
+        "stage": "Status",
+        "resolvedAt": "Resolved"
+      },
+      "stage": {
+        "registering": "Blocked while adding",
+        "connected": "Connected mailbox",
+        "off": "Turned off"
+      }
     }
   },
   "exemptKind": {
