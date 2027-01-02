@@ -7,6 +7,11 @@
 - 운영·개발 .env MAIL_RELAY_URL 줄 삭제(백업 `.env.bak-relay-off-20270102`) → 재시작 → health 200 · 운영 IDLE 11/11 · 수신 11/11 오류 0 · 중계 서버에 붙은 연결 0.
 - `docs/MAIL_KR_RELAY_DESIGN.md` 11절 · RELAY-PROD-OK 표시 삭제(배포 점검이 되살아난 설정을 막음). 옛 주소를 .env 에 되살리지 않는다(삭제 뒤 남에게 배정될 수 있음).
 
+### 나중에 — 메일 학습 되돌림 잠긴 사본 지우기 · 2027-01-12 · Irene 에게 물어보고 지운다 (서버 방 7e45f644 에서 넘김 · 2027-01-02 · [Opus])
+- 무엇: `backups/prod-ops/2026-12-08-rule14-before.tsv.gpg` · `2026-12-08-rule14-before.tsv.gpg.json` 두 파일
+- 왜 그날: 백업 최대 35일 보관 기준이 차는 날(12-08 + 35일) · Fable 도 그날 지우기를 권고
+- 그때 할 일: 지우기는 **아직 Irene 가 정하지 않았다** — 그날 «지울까요?» 를 묻고 «예» 일 때만 두 파일을 지운 뒤, 아래 «메일 학습 되돌림» 절(12-08)의 백업 줄도 «삭제함» 으로 고친다
+
 ### 나중에 — 운영 nginx 없는 글 404 · www 한 번에 (방 a48b1ec9 · 2027-01-02 · [Opus] · Fable 안 씀: 200/404 로 기계가 가르고 한 줄로 되돌림) · 다음 배포 뒤 · Irene sudo 한 번
 - 운영에 e6fa170d1 아직 없음(38c16a374). `scripts/apply-nginx-missing-page.sh` 준비 — 배포가 서버로 보냄(`sync_nginx_headers`), 배포 전에 치면 스스로 멈춤, 끝나고 12곳을 재서 틀리면 되돌림
 - 같이 고침: 새 소식 발행(`publish-release-note.js`)이 검색용 페이지를 바로 만든다 — 안 그러면 새 소식이 자정까지 404
@@ -3333,7 +3338,7 @@
 ### ✅ 메일 학습 되돌림 · 학습 전에 묻기 · 목록에서 «업무로» (방 89d9e1d8 · 2026-12-08 · [Opus])
 - Irene 원문: «답변필요로 눌렀더니 그게 자동메일이었는데 500개 넘게 답변필요로 와버렸어. 운영서버에서 … 다시 돌려둘 수 있어? … 이런 짓은 하기 전에 자동으로 적용한다고 물어봐야지 … 메일에서 추가확인할 업무로 리스트에서 바로 업무등록하면 좋겠어»
 - 원인: help@irenewp.com 메일 2통(9152·9184)을 «답변 필요로» → 학습 문턱 2회 → always_reply 규칙(운영 rule 14) 즉시 생성 + 소급 652건. 되돌리기(규칙 삭제)도 확인 권장 상태를 지워 원상복구가 안 되는 구조였다.
-- 운영 되돌림(Irene 지시 · 21:1x UTC): 648건 원래 폴더로(스팸 11건은 스팸함) · 4건 뱃지만 정리 · rule 14 삭제 · 감사 로그 `mail.rule_revert_ops`. 백업 `backups/prod-ops/2026-12-08-rule14-before.tsv`. Irene 가 손으로 올린 9125·9152 두 건은 답변 필요 그대로.
+- 운영 되돌림(Irene 지시 · 21:1x UTC): 648건 원래 폴더로(스팸 11건은 스팸함) · 4건 뱃지만 정리 · rule 14 삭제 · 감사 로그 `mail.rule_revert_ops`. 백업 `backups/prod-ops/2026-12-08-rule14-before.tsv.gpg` 로 잠금(2027-01-01) · 평문 삭제 · 원본 지문은 옆 `.tsv.gpg.json` 의 `plain_sha256` · 푸는 열쇠는 Irene 만. Irene 가 손으로 올린 9125·9152 두 건은 답변 필요 그대로.
 - 고친 것: 학습이 문턱에 닿으면 **묻기만**(`ready`·`would_move`) → 목록 위 줄 [앞으로도 그렇게]/[이번만] → `POST …/email-threads/learn-confirm` 이 다시 세고 규칙 생성(«답변 필요로»·«확인 권장으로»·«답변 불필요» 셋 다) · always_reply 되돌리기는 답변 필요만 끄고 상태 유지 · 행 «업무로»(담당 나, 메일에 연결 — 기존 ai-create/confirm 문).
 - 파일: services/mailSenderRules.js · routes/email_threads.js · pages/QMail/MailRowNotes.tsx(새) · MailThreadRow.tsx · MailPage.tsx · services/mail.ts · locales qmail.
 - Fable 1차 FAIL(되돌리기가 원래 답변 필요까지 끄고·스팸 해제한 메일을 스팸함으로 되돌림) → 소급은 «규칙이 바꿀 것만» 표시하도록 고침 + 스팸 학습도 묻기 → **Fable 2차 PASS**(삭제 전후 차이 0행 · always_reply 24=24 · review 6=6 · no_reply 9=9).
