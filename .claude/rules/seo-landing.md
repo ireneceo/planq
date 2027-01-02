@@ -127,5 +127,7 @@ seo-pages.json 의 `sectionsKo` 는 한국어 화면의 구역이 영어와 다�
 - 인사이트 순서(의도형 글 → 그 밖 → 업데이트)는 `contentLinks.sortInsights` 한 곳 — 목록 API 와 검색용 목록이 같이 쓴다.
 - 없는 주소: 로그인 안 한 사람에게 `NotFoundPage`(noindex · 대표 주소 뗌). 로그인·앱은 종전대로. ★ `useNoindex` 는 서버가 404 라고 답했을 때만 — 연결 실패에 쓰면 멀쩡한 글이 검색에서 빠진다.
 - 글을 발행·고침·내림 하는 새 길을 만들면 `regenerateSoon()` 을 부른다(안 부르면 자정까지 검색용 페이지가 옛것).
+- ★ 운영 nginx 는 `/insights/<글>/`·`/guide/a/<글>/`·`/compare/<글>/`(+`/en/`)에 **파일이 없으면 404** 를 준다(2027-01-02 · `scripts/apply-nginx-missing-page.sh`, 켜진 뒤부터). 이 세 자리 밑에 새 화면을 만들면 `seo-pages.json` 이나 생성기에 파일을 만들게 한다. 서버 밖에서 도는 발행 스크립트도 `generateSeoArtifacts` 를 부른다.
+  안드로이드 앱 웹뷰(`; wv)`)에만 200 — 첫 문서가 404 면 Capacitor 가 오프라인 화면으로 바꾼다. 이 예외를 지우지 않는다.
 - 사이트맵 lastmod = 글은 고친 날, 정적 페이지는 글자가 바뀐 날(지문). 배포한 날을 쓰지 않는다.
 - 검사 `node dev-backend/scripts/check-seo-links.js` · `node scripts/e2e/run.js --suite seolinks`(대조군 `SEOLINKS_BASE=https://planq.kr`).

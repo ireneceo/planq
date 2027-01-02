@@ -360,6 +360,14 @@ preflight_check() {
     warn "운영 nginx 가 미리보기 봇을 백엔드로 안 넘김 — 파일·폴더·업무 공유 링크가 카톡·SNS 에서 기본 문구로 보인다. 운영에서 sudo bash /opt/planq/scripts/apply-nginx-share-bot.sh /etc/nginx/sites-enabled/planq.kr 3004 (Irene)"
   fi
 
+  # 2c-2) 없는 글 주소 404 · www 한 번에(2027-01-02) — 운영 nginx 에 켜졌는가. 경고만(nginx 는 sudo).
+  #   스크립트는 이 배포가 서버로 보낸다(sync_nginx_headers). 켜기 전 조건(발행 즉시 생성 코드)은 스크립트가 스스로 본다.
+  if [ "$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' https://planq.kr/insights/zz-no-such-page/)" = "404" ]; then
+    success "운영 없는 글 주소 404 OK"
+  else
+    warn "운영 없는 글 주소가 404 가 아님 — 배포 뒤 운영에서 sudo bash /opt/planq/scripts/apply-nginx-missing-page.sh (Irene)"
+  fi
+
   # 2d) 보호 목록이 커밋된 파일을 빼는지 — 빌드·백업 전에 먼저 본다(2026-12-31: 10분 뒤 전송 단계에서야 걸렸다).
   #   q-note 는 전송 순서가 백엔드 뒤라, 거기서 처음 걸리면 운영이 반만 바뀐다. 전송 직전 검사도 그대로 둔다.
   local PF
@@ -1813,6 +1821,12 @@ sync_nginx_headers() {
     success "nginx 보안헤더 스크립트 전달됨 (적용은 sudo 필요)"
   else
     warn "nginx 보안헤더 스크립트 전달 실패 — 수동 scp 필요"
+  fi
+  # 없는 글 404 · www 한 번에 (2027-01-02) — 같은 이유로 파일만 보낸다. 적용은 sudo.
+  if scp $SSH_OPTS -q "$SNAP/scripts/apply-nginx-missing-page.sh" "$PROD_HOST:/opt/planq/scripts/" 2>/dev/null; then
+    success "nginx 없는 글 404 스크립트 전달됨 (적용은 sudo 필요)"
+  else
+    warn "nginx 없는 글 404 스크립트 전달 실패 — 수동 scp 필요"
   fi
 }
 

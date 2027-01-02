@@ -1,3 +1,9 @@
+### 나중에 — 운영 nginx 없는 글 404 · www 한 번에 (방 a48b1ec9 · 2027-01-02 · [Opus] · Fable 안 씀: 200/404 로 기계가 가르고 한 줄로 되돌림) · 다음 배포 뒤 · Irene sudo 한 번
+- 운영에 e6fa170d1 아직 없음(38c16a374). `scripts/apply-nginx-missing-page.sh` 준비 — 배포가 서버로 보냄(`sync_nginx_headers`), 배포 전에 치면 스스로 멈춤, 끝나고 12곳을 재서 틀리면 되돌림
+- 같이 고침: 새 소식 발행(`publish-release-note.js`)이 검색용 페이지를 바로 만든다 — 안 그러면 새 소식이 자정까지 404
+- 안드로이드 앱 웹뷰는 200(Capacitor errorPath). 시험: 운영 헤더·map 으로 만든 임시 nginx — 운영 설정 파일 자체는 읽기 권한이 없어 못 봄
+- 그때 할 일: 적용 뒤 바깥에서 있는 글·없는 글·앱 화면·www 재기 → `SEOLINKS_BASE=https://planq.kr node scripts/e2e/run.js --suite seolinks`
+
 ### ✅ 배포 커밋 고정(`DEPLOY_PIN_COMMIT` · `[pin]`) · 새 소식 뒤 버전 줄만 · 밤 검사가 묶음 검증을 기다림 (방 97c2c1a4 · 2027-01-02 · [Opus] · 설계 Fable «수정 후 PASS» 는 ~/dev-server/DEPLOY_SCOPE_PLAN.md · 완료는 Fable 미검증(자체 검증))
 - `scripts/deploy-planq.sh`: 고정 커밋은 40자·존재·HEAD 조상·wip 아님 아니면 멈춤. 없으면 전과 같이 HEAD. 규칙 `.claude/commands/배포.md` «누른 때의 커밋».
 - `scripts/e2e/lib/wait-verify.sh`: 예약 실행(cron)만 기다림(3시간 · 75) · 기다리는 동안 순찰 잠금을 내놓음(쥔 채 기다리면 검증 방의 전체 검사와 서로 막힘).

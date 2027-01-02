@@ -104,5 +104,12 @@ function blocksFrom(items, lang) {
   console.log(`  ko: ${payload.title_ko} · 블록 ${payload.body_ko.length}개`);
   console.log(`  en: ${payload.title_en} · 블록 ${payload.body_en.length}개`);
   console.log(`  주소: /insights/${slug}`);
+  // ★ 2027-01-02 — 검색용 페이지를 여기서 바로 만든다. 배포는 검색용 페이지를 만든 **뒤에** 새 소식을 내고, 운영 nginx 는
+  //   파일 없는 글 주소에 404 를 준다(scripts/apply-nginx-missing-page.sh) → 안 만들면 방금 낸 글이 자정까지 404 다.
+  //   글은 이미 나갔으므로 실패해도 종료 코드는 0 — 자정·다음 시작 때 다시 만든다.
+  try {
+    const r = await require('../services/seoArtifacts').generateSeoArtifacts({ log: null });
+    if (r.ok) console.log('  검색용 페이지 갱신됨'); else console.warn(`  ⚠ 검색용 페이지 못 만듦: ${r.reason}`);
+  } catch (e) { console.warn(`  ⚠ 검색용 페이지 못 만듦: ${e.message}`); }
   process.exit(0);
 })().catch((e) => { console.error('오류:', e.message); process.exit(1); });
