@@ -13,6 +13,7 @@
 const fs = require('fs');
 const bcrypt = require('/opt/planq/dev-backend/node_modules/bcryptjs');
 const b = require('./lib/browser');
+const { purgeResult, seedBlocker } = require('./lib/purge-fixture');
 const { sequelize } = require('/opt/planq/dev-backend/config/database');
 const M = require('/opt/planq/dev-backend/models');
 
@@ -70,7 +71,7 @@ function bannerVerdict(src) {
 async function run() {
   const results = [];
   const push = (name, ok, msg) => results.push({ name, fail: ok ? 0 : 1, details: [typeof msg === 'string' ? msg : JSON.stringify(msg)] });
-  const made = { users: [], biz: null, members: [], clients: [] };
+  const made = { users: [], biz: null };
   let browser = null;
   try {
     // ── ⑩ 정적: 신호를 쏘는 곳 ──
@@ -105,9 +106,9 @@ async function run() {
     const owner = await mkUser('owner');
     const biz = await M.Business.create({ name: `[확인용] 근무권유 ${stamp}`, slug: `whn-${stamp}`, owner_id: owner.id });
     made.biz = biz.id;
+    await seedBlocker(biz.id);
     const addMember = async (u, role = 'member') => {
       const m = await M.BusinessMember.create({ business_id: biz.id, user_id: u.id, role, joined_at: new Date() });
-      made.members.push(m.id);
       await M.User.update({ active_business_id: biz.id }, { where: { id: u.id } });
     };
     await addMember(owner, 'owner');
@@ -115,7 +116,6 @@ async function run() {
     for (const tag of ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'mDesk', 'mTab', 'mWs']) { users[tag] = await mkUser(tag); await addMember(users[tag]); }
     const clientU = await mkUser('client');
     const cl = await M.Client.create({ business_id: biz.id, user_id: clientU.id, display_name: '[확인용] 근무권유 고객', status: 'active' });
-    made.clients.push(cl.id);
     await M.User.update({ active_business_id: biz.id }, { where: { id: clientU.id } });
 
     const row = (uid) => M.NotificationWorkHours.findByPk(uid, { raw: true });
@@ -348,20 +348,8 @@ async function run() {
     push('오류', false, String(e && e.stack || e).slice(0, 400));
   } finally {
     if (browser) await browser.close().catch(() => {});
-    if (made.users.length) {
-      await M.NotificationWorkHours.destroy({ where: { user_id: made.users } }).catch((e) => console.warn('cleanup wh', e.message));
-      await sequelize.query('DELETE FROM notification_prefs WHERE user_id IN (?)', { replacements: [made.users] }).catch((e) => console.warn('cleanup prefs', e.message));
-      await M.RefreshToken.destroy({ where: { user_id: made.users } }).catch(() => {});
-    }
-    if (made.clients.length) await M.Client.destroy({ where: { id: made.clients }, force: true }).catch((e) => console.warn('cleanup client', e.message));
-    if (made.biz) {
-      await sequelize.query('UPDATE users SET active_business_id = NULL WHERE id IN (?)', { replacements: [made.users] }).catch(() => {});
-      await M.BusinessMember.unscoped().destroy({ where: { id: made.members } }).catch((e) => console.warn('cleanup bm', e.message));
-      // 감사 행을 먼저 — 워크스페이스를 지우면 FK(SET NULL)가 business_id 를 비워 health-check [retention] 고아 행이 된다(2026-12-15)
-      await sequelize.query('DELETE FROM audit_logs WHERE business_id = ?', { replacements: [made.biz] }).catch((e) => console.warn('cleanup audit', e.message));
-      await M.Business.destroy({ where: { id: made.biz } }).catch((e) => console.warn('cleanup biz', e.message));
-    }
-    if (made.users.length) await M.User.destroy({ where: { id: made.users }, force: true }).catch((e) => console.warn('cleanup users', e.message));
+    // 막는 표는 purgeFixture 가 외래키를 읽어 지운다 — 손으로 적은 목록은 새 표가 생기면 조용히 샌다. 남으면 빨강
+    results.push(await purgeResult('cleanup:workhoursnudge', made));
   }
   return results;
 }

@@ -4,7 +4,7 @@
 //   ★ 못 지웠으면 throw — 부르는 카나리가 빨강으로 낸다(경고만 찍고 초록이던 것이 문제였다).
 const { sequelize } = require('/opt/planq/dev-backend/config/database');
 
-const TEST_EMAIL = /^[a-z]+-[a-z]+-\d{13}@(test\.planq\.kr|[a-z]+\.example)$/;
+const TEST_EMAIL = /^[a-z]+-[a-zA-Z0-9]+-\d{13}@(test\.planq\.kr|[a-z]+\.example)$/;
 
 async function purgeFixture(userIds) {
   const ids = [...new Set((userIds || []).map(Number).filter(Boolean))];
@@ -47,4 +47,23 @@ async function purgeFixture(userIds) {
   await q('DELETE FROM users WHERE id IN (:ids)', { ids });
   return { users: users.length, businesses: biz.length };
 }
-module.exports = { purgeFixture };
+
+/** 지우고 남은 수를 세어 러너 결과 한 줄로 — 하나라도 남거나 오류면 빨강. pre = 먼저 난 청소 오류 */
+async function purgeResult(name, made, pre = '') {
+  let err = pre;
+  const users = made.users || [];
+  const note = (e) => { err = [err, e.message].filter(Boolean).join(' · '); };
+  await purgeFixture(users).catch(note);
+  const left = async (sql, v) => Number((await sequelize.query(sql, { replacements: [v] }))[0][0].n);
+  let nu = '?'; let nb = '?';   // 세지 못했으면 0 이라고 쓰지 않는다
+  try {
+    nu = users.length ? await left('SELECT COUNT(*) n FROM users WHERE id IN (?)', users) : 0;
+    nb = made.biz ? await left('SELECT COUNT(*) n FROM businesses WHERE id = ?', made.biz) : 0;
+  } catch (e) { note(e); }
+  return { name, fail: nu || nb || err ? 1 : 0, details: [`남은 계정 ${nu} · 워크스페이스 ${nb}${err ? ` · ${err}` : ''}`] };
+}
+/** 늘 막는 행 하나(주간 보고) — 청소가 막는 표까지 지우는지를 매번 잰다. 옛 주라 cron 행과 겹치지 않는다 */
+const seedBlocker = (businessId) => require('/opt/planq/dev-backend/models').BusinessWeeklyReport.create({
+  business_id: businessId, week_start: '2020-01-06', week_end: '2020-01-12', finalized_at: new Date(), finalized_by: 'auto', snapshot_data: {},
+});
+module.exports = { purgeFixture, purgeResult, seedBlocker };

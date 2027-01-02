@@ -16,6 +16,7 @@
 const bcrypt = require('/opt/planq/dev-backend/node_modules/bcryptjs');
 const b = require('./lib/browser');
 require('/opt/planq/dev-backend/node_modules/dotenv').config({ path: '/opt/planq/dev-backend/.env' });
+const { purgeResult, seedBlocker } = require('./lib/purge-fixture');
 const { sequelize } = require('/opt/planq/dev-backend/config/database');
 const M = require('/opt/planq/dev-backend/models');
 
@@ -56,7 +57,7 @@ const fs = require('fs');
 async function run() {
   const results = [];
   const push = (name, ok, msg, extra = {}) => results.push({ name, fail: ok ? 0 : 1, details: [String(msg ?? '')], ...extra });
-  const made = { users: [], biz: null, members: [], clients: [], mail: [], conns: [], push: [], rts: [], grants: [], tasks: [], convs: [], perms: [] };
+  const made = { users: [], biz: null, tasks: [], convs: [] };
   let browser = null;
   try {
     // ── 픽스처: 새 워크스페이스 + owner·member·client ──
@@ -78,9 +79,9 @@ async function run() {
     const clientU = await mkUser('client');
     const biz = await M.Business.create({ name: `Onb Canary ${stamp}`, slug: `onb-canary-${stamp}`, owner_id: owner.id });
     made.biz = biz.id;
+    await seedBlocker(biz.id);
     for (const [u, role] of [[owner, 'owner'], [member, 'member']]) {
       const m = await M.BusinessMember.create({ business_id: biz.id, user_id: u.id, role, joined_at: new Date() });
-      made.members.push(m.id);
     }
     await M.User.update({ active_business_id: biz.id }, { where: { id: [owner.id, member.id, clientU.id] } });
     const tOwner = await login(owner.email);
@@ -107,7 +108,6 @@ async function run() {
 
     // client — 고객 행을 만들면 invite_client 의 양성도 된다
     const cl = await M.Client.create({ business_id: biz.id, user_id: clientU.id, display_name: 'Onb Client', status: 'active' });
-    made.clients.push(cl.id);
     const tClient = await login(clientU.email);
     const sc = await api(tClient, 'GET', P);
     push('① client — 403 (카드 없음)', sc.status === 403 || (sc.status === 200 && sc.data === null), `status ${sc.status}`);
@@ -116,23 +116,19 @@ async function run() {
 
     // ── ② connect_mail ──
     const mailOff = await M.EmailAccount.create({ business_id: biz.id, email: `onb-off-${stamp}@example.com`, is_active: false, imap_host: 'imap.invalid', imap_username: 'onb' });
-    made.mail.push(mailOff.id);
     so = await get(tOwner);
     push('② connect_mail 음성 — 비활성 계정만 → false', stepDone(so, 'workspace', 'connect_mail') === false, String(stepDone(so, 'workspace', 'connect_mail')));
     // 활성 계정은 IMAP 동기화가 집을 수 있으므로 판정 직후 바로 지운다(잘못된 호스트 — 외부로 나가는 것은 없다).
     const mailOn = await M.EmailAccount.create({ business_id: biz.id, email: `onb-on-${stamp}@example.com`, is_active: true, imap_host: 'imap.invalid', imap_username: 'onb' });
-    made.mail.push(mailOn.id);
     so = await get(tOwner);
     const mailOnDone = stepDone(so, 'workspace', 'connect_mail');
     await M.EmailAccount.destroy({ where: { id: mailOn.id } });
-    made.mail = made.mail.filter((x) => x !== mailOn.id);
     push('② connect_mail 양성 — 활성 계정 → true', mailOnDone === true, String(mailOnDone));
     so = await get(tOwner);
     push('② connect_mail 지우면 다시 false', stepDone(so, 'workspace', 'connect_mail') === false, String(stepDone(so, 'workspace', 'connect_mail')));
 
     // ── ② connect_calendar (member 기준 — 개인 묶음은 모든 멤버) ──
     const calOff = await M.ExternalConnection.create({ owner_scope: 'user', business_id: biz.id, user_id: member.id, provider: 'google_calendar', auth_type: 'oauth', account_email: `onb-cal-${stamp}@example.com`, is_active: false });
-    made.conns.push(calOff.id);
     let s2 = await get(tMember);
     push('② connect_calendar 음성 — 비활성 연결 → false', stepDone(s2, 'me', 'connect_calendar') === false, String(stepDone(s2, 'me', 'connect_calendar')));
     await M.ExternalConnection.update({ is_active: true }, { where: { id: calOff.id } });
@@ -142,18 +138,15 @@ async function run() {
       stepDone(s2, 'me', 'connect_calendar') === true && stepDone(so2, 'me', 'connect_calendar') === false,
       JSON.stringify({ member: stepDone(s2, 'me', 'connect_calendar'), owner: stepDone(so2, 'me', 'connect_calendar') }));
     const drive = await M.ExternalConnection.create({ owner_scope: 'user', business_id: biz.id, user_id: owner.id, provider: 'google_drive', auth_type: 'oauth', account_email: `onb-drv-${stamp}@example.com`, is_active: true });
-    made.conns.push(drive.id);
     push('② connect_calendar 음성 — 드라이브 연결은 캘린더 아님', stepDone(await get(tOwner), 'me', 'connect_calendar') === false, '');
 
     // ── ② enable_notifications / install_app ──
     const web = await M.PushSubscription.create({ user_id: member.id, kind: 'webpush', endpoint: `https://fcm.googleapis.com/onb-${stamp}`, p256dh: 'x'.repeat(88), auth: 'y'.repeat(22) });
-    made.push.push(web.id);
     s2 = await get(tMember);
     push('② 웹 푸시 구독 → 알림 true · 앱 설치 false(음성)',
       stepDone(s2, 'me', 'enable_notifications') === true && stepDone(s2, 'me', 'install_app') === false,
       JSON.stringify({ n: stepDone(s2, 'me', 'enable_notifications'), app: stepDone(s2, 'me', 'install_app') }));
     const apns = await M.PushSubscription.create({ user_id: member.id, kind: 'apns', endpoint: `apns:onb-${stamp}`, device_token: `onb-${stamp}` });
-    made.push.push(apns.id);
     s2 = await get(tMember);
     push('② install_app 양성 — 네이티브(apns) 구독 → true', stepDone(s2, 'me', 'install_app') === true, String(stepDone(s2, 'me', 'install_app')));
     await M.PushSubscription.update({ expired_at: new Date() }, { where: { id: apns.id } });
@@ -161,7 +154,6 @@ async function run() {
     push('② install_app — 만료된 네이티브 구독은 false', stepDone(s2, 'me', 'install_app') === false, String(stepDone(s2, 'me', 'install_app')));
     // 로그인으로 생긴 세션은 'web' 이다 → 이미 위에서 false. 앱 세션(pwa)을 만들면 true.
     const rt = await M.RefreshToken.create({ user_id: member.id, token_hash: `onb-${stamp}-${Math.random()}`, client_kind: 'pwa', expires_at: new Date(Date.now() + 86400000) });
-    made.rts.push(rt.id);
     s2 = await get(tMember);
     push('② install_app 양성 — 앱(pwa) 세션 → true', stepDone(s2, 'me', 'install_app') === true, String(stepDone(s2, 'me', 'install_app')));
     await M.RefreshToken.update({ revoked_at: new Date() }, { where: { id: rt.id } });
@@ -170,7 +162,6 @@ async function run() {
 
     // ── ② connect_ai_app ──
     const g = await M.AgentGrant.create({ user_id: member.id, business_id: biz.id, client_id: `onb-canary-${stamp}`, scopes: ['tasks:read'] });
-    made.grants.push(g.id);
     s2 = await get(tMember);
     push('② connect_ai_app 음성 — 동의 전(activated_at 없음) → false', stepDone(s2, 'me', 'connect_ai_app') === false, String(stepDone(s2, 'me', 'connect_ai_app')));
     await M.AgentGrant.update({ activated_at: new Date() }, { where: { id: g.id } });
@@ -235,7 +226,6 @@ async function run() {
       // 남에게 맡긴 것이 Cue(AI 멤버)면 요청이 아니다 — 음성 대조군
       const aiU = await mkUser('ai');
       const aiM = await M.BusinessMember.create({ business_id: biz.id, user_id: aiU.id, role: 'ai', joined_at: new Date() });
-      made.members.push(aiM.id);
       const t2 = await M.Task.create({ business_id: biz.id, title: 'onb ai', created_by: member.id, assignee_id: aiU.id });
       made.tasks.push(t2.id);
       m = await get(tMember);
@@ -257,11 +247,9 @@ async function run() {
       push('⑧ 팀 대화방 메시지 → team_chat true', stageStep(o, 'team_chat')?.done === true, JSON.stringify(stageStep(o, 'team_chat')));
       // 메뉴 권한 none 이면 그 줄을 보여주지 않는다(누르면 403 으로 가는 줄을 두지 않는다)
       const perm = await M.BusinessMemberPermission.create({ business_id: biz.id, user_id: member.id, menu_key: 'qmail', level: 'none' });
-      made.perms.push(perm.id);
       m = await get(tMember);
       push('⑧ 메뉴 권한 none(qmail) → member 에게 connect_mail 줄 없음', !stageStep(m, 'connect_mail'), JSON.stringify((m?.stages?.steps || []).map((x) => x.key)));
       await M.BusinessMemberPermission.destroy({ where: { id: perm.id } });
-      made.perms = [];
       // 닫기 — 단계가 나오기 전(옛 카드)에 닫은 것은 단계에 먹지 않는다 · 지금 닫으면 단계도 닫힌다
       await M.BusinessMember.update({ onboarding_dismissed_at: new Date('2026-10-01T00:00:00Z') }, { where: { business_id: biz.id, user_id: member.id } });
       m = await get(tMember);
@@ -515,27 +503,8 @@ async function run() {
     push('오류', false, e.message.slice(0, 300));
   } finally {
     if (browser) await browser.close().catch(() => {});
-    const del = (model, ids) => (ids.length ? model.destroy({ where: { id: ids }, force: true }).catch((e) => console.warn('cleanup', e.message)) : null);
-    if (made.convs.length) await M.Message.destroy({ where: { conversation_id: made.convs } }).catch(() => {});
-    await del(M.Conversation, made.convs);
-    if (made.tasks.length) await sequelize.query('DELETE FROM task_status_history WHERE task_id IN (?)', { replacements: [made.tasks] }).catch(() => {});
-    await del(M.Task, made.tasks);
-    await del(M.BusinessMemberPermission, made.perms);
-    await del(M.AgentGrant, made.grants);
-    await del(M.RefreshToken, made.rts);
-    await del(M.PushSubscription, made.push);
-    await del(M.ExternalConnection, made.conns);
-    await del(M.EmailAccount, made.mail);
-    await del(M.Client, made.clients);
-    if (made.users.length) await M.RefreshToken.destroy({ where: { user_id: made.users } }).catch(() => {});
-    if (made.biz) {
-      await sequelize.query('UPDATE users SET active_business_id = NULL WHERE id IN (?)', { replacements: [made.users] }).catch(() => {});
-      await M.BusinessMember.unscoped().destroy({ where: { id: made.members } }).catch((e) => console.warn('cleanup bm', e.message));
-      // 감사 행을 먼저 — 워크스페이스를 지우면 FK(SET NULL)가 business_id 를 비워 health-check [retention] 고아 행이 된다(2026-12-15)
-      await sequelize.query('DELETE FROM audit_logs WHERE business_id = ?', { replacements: [made.biz] }).catch((e) => console.warn('cleanup audit', e.message));
-      await M.Business.destroy({ where: { id: made.biz } }).catch((e) => console.warn('cleanup biz', e.message));
-    }
-    await del(M.User, made.users);
+    // 막는 표는 purgeFixture 가 외래키를 읽어 지운다 — 손으로 적은 목록은 새 표가 생기면 조용히 샌다. 남으면 빨강
+    results.push(await purgeResult('cleanup:onboarding', made));
   }
   return results;
 }
